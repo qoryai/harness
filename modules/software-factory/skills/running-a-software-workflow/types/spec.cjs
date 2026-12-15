@@ -11,15 +11,10 @@ const REVIEWER = 'spec-reviewer';
 
 module.exports = (lib) => {
   const {
-    Missing, blank, characters, firstFilled, headings, idHistory, isObject, isPoint,
-    lines, markdownText, paths, plural, quote, readFile, same, sections,
-    short: brief, table, topSections,
+    Missing, characters, idHistory, isObject, isPoint, lines, markdownText, paths, plural,
+    quote, readFile, sections, short: brief,
   } = lib;
   const { agentOf } = require('../lib/roles.cjs')(lib);
-
-  const SPEC_SECTIONS = ['Summary', 'Background', 'Changes', 'Sources'];
-
-  const RULE_COLUMNS = ['Rule', 'Today', 'After'];
 
   // A point "Mockup screen: <screen id>", as pack-mockups.cjs of designing-mockups reads it
   // (SPEC_SCREEN and SCREEN_ID): one screen id, which may have backticks and a full stop after
@@ -50,36 +45,12 @@ module.exports = (lib) => {
     }
   }
 
+  // spec checks only what a program reads in spec.md: the points "Mockup screen:", which
+  // pack-mockups.cjs reads, and the text rules of every Markdown document.
   function spec(run, files) {
     const md = files.get('spec.md');
-    const list = lines(md);
-    // writing-specs (SKILL.md:20-32: "`## Changes` and `## Sources`, in this order"): the four
-    // sections, and a Rule, Today, After table that opens each part under ## Changes.
-    run.did('sections');
-    const parts = topSections(run, 'spec.md', list);
-    const titles = parts.map((part) => part.title);
-    if (!same(titles, SPEC_SECTIONS)) {
-      run.find(`Give spec.md the sections ${headings(SPEC_SECTIONS)}, in this order.\nIt has ` +
-        `${headings(titles)}.`);
-    }
-    const changes = parts.find((one) => one.title === 'Changes');
-    if (changes) {
-      const units = sections(changes.lines, 3);
-      if (units[0].lines.some((line) => !blank(line))) {
-        run.find('Start ## Changes in spec.md with a ### part: it has text before the first part.');
-      }
-      if (units.length < 2) run.find('Add at least one ### part under ## Changes in spec.md.');
-      run.did('parts');
-      for (const unit of units.slice(1)) {
-        const found = table(unit.lines, firstFilled(unit.lines));
-        if (!found || !same(found.header, RULE_COLUMNS)) {
-          const shown = brief(unit.title, 32);
-          run.find(`Open the part ${quote(shown)} of spec.md with a Rule, Today, After table.` +
-            (shown === unit.title ? '' : `\nThe whole title is ${quote(unit.title)}.`));
-        }
-      }
-    }
-    screenPoints(run, list);
+    run.did('screen points');
+    screenPoints(run, lines(md));
     // checking-specs (SKILL.md:40: "no `![` or `<img`"): no image, as the decision record
     // refuses it, also in code.
     markdownText(run, 'spec.md', md, { everyImage: true });

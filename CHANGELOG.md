@@ -4372,6 +4372,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the
   glob, brace, `~` and link reading of the guard of `.reports/`; and the ledger's caps on
   rows, escalations, replays, `--attempt` and `--pushed`.
+- Checks of prose that no program reads: of a spec, its sections, `Rule`, `Today`, `After`
+  tables, Mermaid blocks, version ranges and the place of `Mockup screen:`; of a decision
+  record, its sections, items, ids, `Rests on:` and `Question:` lines, and the count and
+  place of its diagrams; of demo scenarios, their sections, starting state, links and the
+  place of the Evidence line; of a walkthrough, its code blocks and the place of a diagram;
+  of a verification, its quotes and the form of a demo's evidence; of a proposal,
+  `## Sources` against `sources.json` and the destination lines; "new file" in a build
+  plan; and `report --returned`. The checks of what a program reads stay.
 
 ### Fixed
 

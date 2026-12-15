@@ -35,7 +35,7 @@ spec", then the check list.
 
 ## Check list
 
-A break that the checks script checks is no finding: the form of both drafts, a
+A break that the checks script checks is no finding: the form of the criteria, a
 `Mockup screen:` point with exactly one screen id, each path of the machine the run is on,
 and no `![` or `<img`. Judge the rest:
 

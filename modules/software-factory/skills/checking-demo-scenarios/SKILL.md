@@ -33,7 +33,7 @@ of demo scenarios", then the check list.
 A break of a rule of the checks script is no finding, such as: each step's Screen is a
 screen id of the newest mockup; each criterion planned as `Demo: <title>` is on the `Shows:`
 line of the scenario with that title, and each `ac-N` there is planned so; the file has no
-image and no link. Judge the rest:
+image. Judge the rest:
 
 - In the writer's list "Version note:", each reason is one short clause that the criteria, a
   person's word or the scenario's `Removed, because` line states. The note has no Markdown.

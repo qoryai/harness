@@ -15,8 +15,8 @@ module.exports = (lib) => {
   // writing-specs (SKILL.md:30-31: "a file of a further repository the folder's path") and
   // writing-decisions (SKILL.md:47-48: "A file of a further repository is the folder's path")
   // state only the form of a file of a further repository, and only
-  // checking-specs (SKILL.md:41: "each path of the machine the run is on") and
-  // checking-decisions (SKILL.md:48-49: "each path of the machine the run is on") list paths.
+  // checking-specs (SKILL.md:39: "each path of the machine the run is on") and
+  // checking-decisions (SKILL.md:45: "each path of the machine the run is on") list paths.
   function paths(run, file, where, text) {
     run.did('paths');
     const at = where ? `${where} of ${file}` : file;
@@ -42,10 +42,9 @@ module.exports = (lib) => {
   // idHistory checks that each id is there once, and against the newest version: an id stays, a
   // removed id stays removed, unless previous.back, when it has one, returns true for it, and
   // a new id takes a number above the highest:
-  // writing-specs (SKILL.md:47-48: "kept in every later version"),
-  // writing-demo-scenarios (SKILL.md:49-52: "An id is `scenario-` and a number") and
-  // writing-decisions (SKILL.md:66: "An id is `decision-` and a number"). kind is the word for
-  // one item, such as "criterion".
+  // writing-specs (SKILL.md:47-48: "kept in every later version") and
+  // writing-demo-scenarios (SKILL.md:49-52: "An id is `scenario-` and a number"). kind is the
+  // word for one item, such as "criterion".
   function idHistory(run, file, kind, current, previous) {
     run.did('ids once');
     const seen = new Set();

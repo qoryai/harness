@@ -1,18 +1,10 @@
-// The check of the type decision-record, as writing-decisions lists its rules.
+// The check of the type decision-record: only its Mermaid blocks, which Qory Apiary draws, and
+// the text rules of every Markdown document. No program reads the rest of the record.
 'use strict';
 
 module.exports = (lib) => {
-  const {
-    blank, brief, criterionMap, headings, idHistory, isObject, lines, markdownText, parseJson,
-    quote, REMOVED, runNumber, same, sections, topSections, valueText,
-  } = lib;
+  const { brief, lines, markdownText, quote, sections } = lib;
   const mermaid = require('../lib/mermaid.cjs');
-
-  const DECISION_ITEMS = ['Decision', 'Rests on', 'Today', 'Why', 'Question', 'Cost'];
-
-  const OPEN_DECISION = 'open until the questions are answered.';
-
-  const NO_CHOICE = 'The spec leaves no technical choice open.';
 
   // A fence line, after spaces, ">" marks and list marks, with mermaid as the first word of its
   // info string, in any case, or with an "&" in it: a parser decodes an entity there. The info
@@ -29,69 +21,42 @@ module.exports = (lib) => {
   const idOf = (id) => brief(id, 16);
   const whole = (id) => (idOf(id) === id ? '' : `\nThe whole id is ${id}.`);
 
-  // decisions reads decision-record.md: one entry per ### heading, with its items and its
-  // Mermaid blocks, which end the item before them. diagrams counts the blocks, drawn the
-  // MERMAID_LINE lines, off those that no block starts at, and unclosed is the block with no
-  // closing fence.
+  // decisions reads decision-record.md: one entry per ### heading, with its Mermaid blocks.
+  // drawn counts the blocks and the MERMAID_LINE lines, off those that no block starts at, and
+  // unclosed is the block with no closing fence.
   function decisions(text) {
     return sections(lines(text), 3)
       .slice(1)
       .map((part) => {
         const heading = /^`(decision-\d+)`: .+$/.exec(part.title);
-        const items = [];
         const blocks = [];
         let block = null;
-        // A line right after an item continues it, indented or not, as in Markdown.
-        let continues = false;
         part.lines.forEach((line, index) => {
-          if (line.fenced && (line.info === 'mermaid' || line.amp)) {
-            const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line.text);
-            // The opening line may start with a list mark, as in "- ```mermaid".
-            const run = /(`{3,}|~{3,})/.exec(line.text);
-            if (!block && run) {
-              block = {
-                char: run[1][0], size: run[1].length, start: index, end: null, open: line.text,
-              };
-              blocks.push(block);
-            } else if (block && mark && mark[1][0] === block.char && mark[1].length >= block.size &&
-              /^ {0,3}(`{3,}|~{3,})\s*$/.test(line.text)) {
-              block.end = index;
-              block.text = part.lines.slice(block.start + 1, index).map((one) => one.text)
-                .join('\n');
-              block = null;
-            }
-            continues = false;
-            return;
+          if (!line.fenced || !(line.info === 'mermaid' || line.amp)) return;
+          const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line.text);
+          // The opening line may start with a list mark, as in "- ```mermaid".
+          const run = /(`{3,}|~{3,})/.exec(line.text);
+          if (!block && run) {
+            block = { char: run[1][0], size: run[1].length, start: index, end: null,
+              open: line.text };
+            blocks.push(block);
+          } else if (block && mark && mark[1][0] === block.char && mark[1].length >= block.size &&
+            /^ {0,3}(`{3,}|~{3,})\s*$/.test(line.text)) {
+            block.end = index;
+            block.text = part.lines.slice(block.start + 1, index).map((one) => one.text)
+              .join('\n');
+            block = null;
           }
-          if (blank(line)) {
-            continues = false;
-            return;
-          }
-          if (/^- /.test(line.text)) items.push(line.text.slice(2).trim());
-          else if (items.length && items[items.length - 1] !== null &&
-            (continues || /^\s+\S/.test(line.text))) {
-            items[items.length - 1] += ` ${line.text.trim()}`;
-          } else items.push(null);
-          continues = items[items.length - 1] !== null;
         });
         const drawn = part.lines.flatMap((line, index) => (
           MERMAID_LINE.test(line.text) ? [index] : []));
-        const fields = items.map((item) => {
-          const match = item === null ? null : /^([^:]+): (.*)$/.exec(item);
-          return match ? { name: match[1], value: match[2] } : { name: null, value: item };
-        });
-        const decision = fields.find((field) => field.name === 'Decision');
         return {
-          heading: part.title,
           id: heading ? heading[1] : null,
-          fields,
           diagrams: blocks.length,
           drawn: Math.max(blocks.length, drawn.length),
           off: drawn.filter((index) => !blocks.some((one) => one.start === index)).length,
           blocks,
-          open: Boolean(decision && decision.value === OPEN_DECISION),
           unclosed: blocks.find((one) => one.end === null) || null,
-          removed: items.length === 1 && items[0] !== null && REMOVED.test(items[0]),
         };
       });
   }
@@ -153,189 +118,17 @@ module.exports = (lib) => {
     if (decision.off && fix !== fenceFix(id)) run.find(fenceFix(id) + whole(decision.id));
   }
 
-  // recommends reports whether an option of question has recommended: true.
-  const recommends = (question) => Array.isArray(question.options) &&
-    question.options.some((option) => isObject(option) && option.recommended === true);
-
-  // askedIn reports whether the run whose number is number asked question, by asked.run. No
-  // run reopens a question: the check of the questions refuses it.
-  const askedIn = (question, number) => isObject(question.asked) &&
-    question.asked.run === number;
-
-  // waitingIds returns the ids of the questions that are open in the newest questions version
-  // of context: each still waits for a person's answer, whichever run asked it.
-  function waitingIds(context) {
-    const newest = context.newest('questions', 'questions.json');
-    if (!newest) return new Set();
-    return new Set(parseJson(newest.text, 'questions.json', 'questions').questions
-      .filter((question) => isObject(question) && question.state === 'open')
-      .map((question) => question.id));
-  }
-
   function decisionRecord(run, files) {
     const md = files.get('decision-record.md');
     const list = lines(md);
-    // writing-decisions (SKILL.md:26-39, 68-69: "Use this form, in this order"): ## Decisions only,
-    // each decision with its items in order, or only its reason when removed. The no-choice line
-    // alone only
-    // checking-decisions (SKILL.md:45-46, 51: "The spec leaves no technical choice open.") has.
-    run.did('sections');
-    const parts = topSections(run, 'decision-record.md', list);
-    const titles = parts.map((part) => part.title);
     const all = decisions(md);
-    if (!same(titles, ['Decisions'])) {
-      run.find('Give decision-record.md only the section ## Decisions.\nIt has ' +
-        `${headings(titles)}.`);
-    } else {
-      const units = sections(parts[0].lines, 3);
-      const before = units[0].lines.filter((line) => !blank(line)).map((line) => line.text.trim());
-      if (units.length === 1 && !same(before, [NO_CHOICE])) {
-        run.find('Add a decision to decision-record.md, or write only one line under ## ' +
-          `Decisions.\nThat line is "${NO_CHOICE}"`);
-      }
-      if (units.length > 1 && before.length) {
-        run.find(
-          'Start ## Decisions in decision-record.md with a ### decision: ' +
-            'it has text before the first.',
-        );
-      }
-    }
+    run.did('diagrams');
     // A fence outside the decisions or under a heading that is no decision heading is no block of
     // a decision, and Qory Apiary draws it too: the record gets the fix.
     const outside = sections(list, 3)[0].lines.filter((line) => MERMAID_LINE.test(line.text))
       .length + all.reduce((sum, decision) => sum + (decision.id ? 0 : decision.drawn), 0);
     if (outside) run.find(fenceFix('decision-record.md'));
-    for (const decision of all) {
-      if (!decision.id) {
-        const shown = brief(decision.heading, 32);
-        const more = shown === decision.heading ? ''
-          : `\nThe whole heading is ${quote(decision.heading)}.`;
-        run.find(
-          `Write the heading ${quote(shown)} of decision-record.md as a decision heading.\nA ` +
-            `decision heading is ### and decision-<N> in backticks, a colon and the choice.${more}`,
-        );
-        continue;
-      }
-      diagramFinding(run, decision);
-      if (decision.removed) continue;
-      const expected = decision.open ? DECISION_ITEMS.slice(0, -1) : DECISION_ITEMS;
-      const names = decision.fields.map((field) => field.name);
-      if (!same(names, expected)) {
-        run.find(`Give ${idOf(decision.id)} its ${expected.length} items in their order, or only ` +
-          `"- Removed, because <the reason>."\nThe items are ` +
-          `${expected.map((name) => `"${name}:"`).join(', ')}.${whole(decision.id)}`);
-      }
-    }
-    // writing-decisions (SKILL.md:71: "an open decision with `- Rests on: no criterion yet.`"):
-    // "Rests on:" lists ac-N of the newest criteria that are not removed; an open decision may have
-    // "no criterion yet.", and after a person's no, a decision has "no criterion, by the answer."
-    let byId = null;
-    for (const decision of all) {
-      const field = decision.fields.find((candidate) => candidate.name === 'Rests on');
-      if (!field || decision.removed) continue;
-      run.did('rests on');
-      if (field.value === 'no criterion, by the answer.') continue;
-      if (field.value === 'no criterion yet.') {
-        if (!decision.open) {
-          run.find(`List the ac-N that ${idOf(decision.id)} rests on, or write "Rests on: no ` +
-            `criterion, by the answer."\n${decision.id} is decided. Only an open decision has ` +
-            '"Rests on: no criterion yet."');
-        }
-        continue;
-      }
-      const cited = field.value.match(/ac-\d+/g) || [];
-      if (cited.length === 0) {
-        run.find(`List the ac-N that ${idOf(decision.id)} rests on, on its "Rests on:" line.` +
-          whole(decision.id));
-      }
-      if (cited.length && !byId) {
-        byId = criterionMap(run);
-      }
-      for (const id of cited) {
-        const criterion = byId.get(id);
-        if (!criterion || criterion.removed) {
-          run.find(`Cite on "Rests on:" of ${idOf(decision.id)} only criteria that exist and are ` +
-            `not removed.\n${id} is ${criterion ? 'removed' : 'not in the newest criteria'}.` +
-            whole(decision.id));
-        }
-      }
-    }
-    // writing-decisions (SKILL.md:37: "- Question: `q6`."): "Question:" cites a question
-    // of this run. That it is decided or answered, and open for an open decision, only
-    // checking-decisions (SKILL.md:46-47: "in the state that the decision needs") states.
-    let questions = null;
-    // The run's number and the open questions of the newest version, each read once, and only
-    // for an open decision that cites an open question.
-    let number;
-    let waiting;
-    for (const decision of all) {
-      const field = decision.fields.find((candidate) => candidate.name === 'Question');
-      if (!field || decision.removed) continue;
-      run.did('questions cited');
-      const cited = field.value.match(/q\d+/g) || [];
-      if (cited.length === 0) {
-        run.find(`Cite the question of ${idOf(decision.id)} on its "Question:" line.` +
-          whole(decision.id));
-      }
-      if (cited.length && !questions) {
-        questions = new Map(run.context.questions().map((question) => [question.id, question]));
-      }
-      const states = decision.open ? ['open'] : ['decided', 'answered'];
-      // found has the question of each cited id, undefined when it is not there.
-      const found = [];
-      for (const id of cited) {
-        const question = questions.get(id);
-        // A push reads only the newest questions, which do not have this run's new questions
-        // yet, so only the check form finds an id that is not there.
-        if (!question) {
-          if (run.context.mode === 'check') {
-            run.find(`Cite on "Question:" of ${idOf(decision.id)} a question of this run's ` +
-              `questions.\n${id} is not there.${whole(decision.id)}`);
-          }
-        } else if (!states.includes(question.state)) {
-          run.find(`Cite on "Question:" of ${idOf(decision.id)} a question that is ` +
-            `${states.join(' or ')}.\n${id} is ${question.state}.${whole(decision.id)}`);
-        }
-        found.push(question);
-      }
-      // checking-decisions (SKILL.md:48: "that this run asked"): in a run, each open
-      // question that an open decision cites is open in the newest questions, or is one that
-      // the run asked.
-      for (const [place, question] of found.entries()) {
-        if (!decision.open || !question || question.state !== 'open' ||
-          cited.indexOf(cited[place]) !== place) continue;
-        if (number === undefined) number = runNumber(run.context);
-        if (number === null) break;
-        run.did('questions of the run');
-        if (askedIn(question, number)) continue;
-        if (!waiting) waiting = waitingIds(run.context);
-        if (waiting.has(cited[place])) continue;
-        const asked = isObject(question.asked) ? question.asked.run : undefined;
-        run.find(`Cite on "Question:" of ${idOf(decision.id)} a question this run asked, or ` +
-          `one open before it.\n${cited[place]} has asked.run ` +
-          `${valueText(asked)}, and the run's number is ${number}. No stored questions ` +
-          `version has ${cited[place]} open.${whole(decision.id)}`);
-      }
-      // checking-decisions (SKILL.md:47-48: "for an open decision, one"): an open decision
-      // cites a question that recommends no option. Only when each cited question is there and
-      // open: one that is not there may be a new question of this run.
-      if (decision.open && found.length &&
-        found.every((question) => question && question.state === 'open') &&
-        found.every(recommends)) {
-        run.find(`Write ${idOf(decision.id)} as its question recommends, or cite a question ` +
-          `with no recommended option.\n${decision.id} is open, and ` +
-          `${[...new Set(cited)].join(', ')} ${new Set(cited).size === 1 ? 'recommends'
-            : 'recommend'} an option.`);
-      }
-    }
-    const previous = run.context.history('decision-record', 'decision-record.md');
-    idHistory(
-      run,
-      'decision-record.md',
-      'decision',
-      all,
-      previous && { number: previous.number, items: decisions(previous.text) },
-    );
+    for (const decision of all.filter((one) => one.id)) diagramFinding(run, decision);
     // artifact-text (SKILL.md:13-14: "Use no image in Markdown"): no image, and writing-decisions
     // allows none.
     markdownText(run, 'decision-record.md', md, { everyImage: true });
@@ -346,8 +139,6 @@ module.exports = (lib) => {
     main: 'decision-record.md',
     words: 'technical decision record',
     reviewer: 'decision-reviewer',
-    // Its check reads the version that Context.history reads, which end --offline needs.
-    history: true,
     check: decisionRecord,
   };
 };

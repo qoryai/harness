@@ -56,6 +56,9 @@ const VERSIONED = ['acceptance-criteria', 'questions'];
 
 // fixture copies the testdata to a new artifact folder, with version 1 of each type of
 // VERSIONED, and applies each [file, from, to] edit to the top copy and the version copy.
+// IMAGE_SPEC is the edit of ## Background in spec.md that breaks a rule of its check: an image.
+const IMAGE_SPEC = '## Background\n\n![a](b.png)';
+
 function fixture(...edits) {
   const root = path.join(tmp, `run-${++folders}`);
   fs.cpSync(TESTDATA, root, { recursive: true });
@@ -1595,16 +1598,6 @@ test('proposal: no file ref or text has the folder of the copied destinations', 
   passes(checkTargets(named, destinationsInputs(2)));
 });
 
-test('spec: its four sections, in order', () => {
-  const root = fixture(['spec.md', /^## Background$/m, '## Context']);
-  fails(push(root, 'spec'), /in this order\. It has ## Summary, ## Context/);
-});
-
-test('spec: each part opens with a Rule, Today, After table', () => {
-  const root = fixture(['spec.md', '| Rule | Today | After |', '| Value | Today | After |']);
-  fails(push(root, 'spec'), /^Open the part ".*" of spec\.md with a Rule, Today, After table\.$/);
-});
-
 test('spec: a point "Mockup screen:" has exactly one screen id and no other word', () => {
   const point = (text) => fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.', text]);
   // The id may have backticks and a full stop after it, as the pack script reads it.
@@ -1672,14 +1665,7 @@ test('criteria: only the members summary and criteria, as the schema has them', 
   assert.equal(after.lines[0], 'Write acceptance-criteria.json as valid JSON.');
 });
 
-test('scenarios: only ## Summary', () => {
-  fails(push(fixture(['demo-scenarios.md', '## Summary', '## Background']), 'demo-scenarios'),
-    /only the section ## Summary\. It has ## Background/);
-});
-
-test('scenarios: a starting state, the step table and a Shows: line', () => {
-  fails(push(fixture(['demo-scenarios.md', /^Starting state:/m, 'State:']), 'demo-scenarios'),
-    /^Start scenario-1 with a line "Starting state/);
+test('scenarios: a Shows: line', () => {
   fails(push(fixture(['demo-scenarios.md', /^Shows: ac-3\n/m, '']), 'demo-scenarios'),
     /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2/);
 });
@@ -1724,7 +1710,7 @@ test('scenarios: a check of the stored newest version finds a Screen the mockup 
   passes(check(root, 'demo-scenarios', stored));
 });
 
-test('scenarios: each scenario ends with Evidence: film or Evidence: pictures', () => {
+test('scenarios: each scenario has Evidence: film or Evidence: pictures', () => {
   passes(push(fixture(), 'demo-scenarios'));
   passes(push(fixture(['demo-scenarios.md', 'Evidence: pictures', 'Evidence: film']), 'demo-scenarios'));
   passes(push(fixture(['demo-scenarios.md', /Evidence: pictures(?![\s\S]*Evidence)/, 'Evidence: film']), 'demo-scenarios'));
@@ -1737,11 +1723,9 @@ test('scenarios: each scenario ends with Evidence: film or Evidence: pictures', 
   fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence:\n']), 'demo-scenarios'),
     /^Set the Evidence line of scenario-2 to .*\. The Evidence line is "Evidence:"\.$/);
   fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Proof: pictures\n']), 'demo-scenarios'),
-    /^Put an Evidence line right after the Shows: line of scenario-2\. The Evidence line is "Evidence: film" or "Evidence: pictures"\. "Proof: pictures" is there\.$/);
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures\n\nOne more line.\n']), 'demo-scenarios'),
-    /^End scenario-2 with its Evidence line\. "One more line\." comes after the Evidence line\.$/);
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures\n\nEvidence: film\n']), 'demo-scenarios'),
-    /^End scenario-2 with its Evidence line\. "Evidence: film" comes after the Evidence line\.$/);
+    /^Add an Evidence line after the Shows: line of scenario-2, with a blank line between\./);
+  passes(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/,
+    'Evidence: pictures\n\nOne more line.\n']), 'demo-scenarios'));
 });
 
 test('scenarios: a long scenario id is shortened on line 1 and whole on a later line', () => {
@@ -1765,21 +1749,7 @@ test('scenarios: with no Shows: line, the same round checks the Evidence line', 
   assert.ok(!noShows.lines.some((line) => /Evidence/.test(line)), noShows.out);
 });
 
-test('scenarios: the Evidence line follows the Shows: line after one blank line', () => {
-  fails(push(fixture(['demo-scenarios.md', 'Shows: ac-3\n\nEvidence: pictures', 'Shows: ac-3\nEvidence: pictures']), 'demo-scenarios'),
-    /^Put a blank line between the Shows: line and the Evidence line of scenario-2\. Without the blank line, Markdown shows the two lines as one paragraph\.$/);
-  const stray = push(fixture(['demo-scenarios.md', 'Shows: ac-3\n\nEvidence: pictures', 'Shows: ac-3\n\nA stray line.\n\nEvidence: pictures']), 'demo-scenarios');
-  assert.equal(stray.status, 1, stray.out);
-  assert.deepEqual(stray.lines.slice(0, -1),
-    ['Remove "A stray line." from scenario-2.',
-      '  The line is "A stray line.". Only the Evidence line follows the Shows: line.']);
-  fails(push(fixture(['demo-scenarios.md', 'Shows: ac-3\n\nEvidence: pictures', 'Evidence: pictures\n\nShows: ac-3']), 'demo-scenarios'),
-    /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2\.$/);
-});
-
-test('scenarios: the Evidence line takes the same spaces as the Shows: line', () => {
-  fails(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, '    Evidence: pictures\n']), 'demo-scenarios'),
-    /^Start the Evidence line of scenario-2 with "Evidence:", with no space before it\.$/);
+test('scenarios: a Shows: line starts with no space, and an Evidence line may end in one', () => {
   fails(push(fixture(['demo-scenarios.md', 'Shows: ac-3', '    Shows: ac-3']), 'demo-scenarios'),
     /^Put one line "Shows: <ac-N>, \.\.\." right after the table of scenario-2\.$/);
   passes(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures   \n']), 'demo-scenarios'));
@@ -1787,8 +1757,6 @@ test('scenarios: the Evidence line takes the same spaces as the Shows: line', ()
 
 test('scenarios: the Evidence check reads CRLF line ends and blank lines at the end', () => {
   passes(push(fixture(['demo-scenarios.md', /\n/g, '\r\n']), 'demo-scenarios'));
-  fails(push(fixture(['demo-scenarios.md', /\n/g, '\r\n'], ['demo-scenarios.md', 'Shows: ac-3\r\n\r\nEvidence: pictures', 'Shows: ac-3\r\nEvidence: pictures']), 'demo-scenarios'),
-    /^Put a blank line between the Shows: line and the Evidence line of scenario-2/);
   fails(push(fixture(['demo-scenarios.md', /\n/g, '\r\n'], ['demo-scenarios.md', 'Evidence: pictures\r\n\r\n### scenario-2', 'Evidence: film\r\n\r\n### scenario-2'], ['demo-scenarios.md', /Evidence: pictures\r\n$/, 'Evidence: films\r\n']), 'demo-scenarios'),
     /^Set the Evidence line of scenario-2 to .*\. The Evidence line is "Evidence: films"\.$/);
   passes(push(fixture(['demo-scenarios.md', /Evidence: pictures\n$/, 'Evidence: pictures\n\n  \n\n']), 'demo-scenarios'));
@@ -1849,7 +1817,7 @@ test('scenarios: an empty file passes only with 0 bytes and with no criterion pl
     fails(push(empty, 'demo-scenarios'), /^Write demo-scenarios.md with 0 bytes when no scenario is left/);
   }
   write(empty, 'demo-scenarios.md', 'No scenario is left.\n');
-  fails(push(empty, 'demo-scenarios'), /^Add a ### scenario-<N>: <title> heading to demo-scenarios.md/);
+  fails(push(empty, 'demo-scenarios'), /^Keep scenario-1 in demo-scenarios\.md/);
 });
 
 test('scenarios: an empty file with no version fails', () => {
@@ -2025,13 +1993,6 @@ test('scenarios: after an empty version, the ids in its note stay removed and ar
     /^Give the new scenario scenario-2 in demo-scenarios.md a number above 3\. The highest number of version 2 is 3\./);
 });
 
-test('decision record: each decision has its items in order, and its id in the heading', () => {
-  fails(push(fixture(['decision-record.md', /^- Cost:.*\n/m, '']), 'decision-record'),
-    /^Give decision-1 its 6 items in their order, or only "- Removed, because <the reason>\." The items are "Decision:", "Rests on:", "Today:", "Why:", "Question:", "Cost:"\.$/);
-  fails(push(fixture(['decision-record.md', '### `decision-1`', '### decision-1']), 'decision-record'),
-    /decision-<N>/);
-});
-
 // The record of the fixture has decision-1, whose last item is Cost. diagram(count, fence) is
 // the edit that adds count Mermaid blocks of the fence after it, each after a blank line.
 const COST = /^- Cost: .*$/m;
@@ -2118,12 +2079,6 @@ test('decision record: an image is refused', () => {
 test('decision record: a ~~~ fence is a Mermaid block, and an info string after mermaid is not', () => {
   passes(push(fixture(diagram(1, '~~~')), 'decision-record'));
   fails(push(fixture(diagram(1, '```', 'mermaid title')), 'decision-record'), FENCE);
-});
-
-test('decision record: a code block that is no Mermaid block is still refused', () => {
-  const code = ['decision-record.md', COST, (item) => `${item}\n\n\`\`\`text\nA --> B\n\`\`\``];
-  fails(push(fixture(code), 'decision-record'),
-    /^Give decision-1 its 6 items in their order, or only "- Removed, because <the reason>\."/);
 });
 
 test('decision record: an unclosed Mermaid block is refused, and leaves nothing unchecked', () => {
@@ -3026,15 +2981,6 @@ test('scenarios: no id renumbered or reused against the newest version', () => {
   fails(result, /^Keep scenario-2 in demo-scenarios.md/);
 });
 
-test('decision record: no id renumbered or reused against the newest version', () => {
-  const root = fixture();
-  const text = fs.readFileSync(path.join(root, 'decision-record.md'), 'utf8');
-  version(root, 'decision-record', 3, 'decision-record.md', text);
-  withdrawIn(root, 'decision-record', 3, false);
-  write(root, 'decision-record.md', text.replace('`decision-1`', '`decision-2`'));
-  fails(push(root, 'decision-record'), /^Keep decision-1 in decision-record.md.*Version 3 has it/);
-});
-
 // withdrawIn lists version number of type in index.json of root as a withdrawal of main, as
 // `qory artifact push --withdraw` stores it: `withdrawn` set to true and no files. With
 // withdraw false, it lists a push of files instead.
@@ -3053,8 +2999,6 @@ test('ids: a withdrawal and a new push drop no id of the version before it', () 
   for (const [type, file, from, to, finding] of [
     ['acceptance-criteria', CRITERIA, /,\n *\{"id": "ac-4".*/, '',
       /^Keep ac-4 in acceptance-criteria\.json.*Version 1 has it/],
-    ['decision-record', 'decision-record.md', '`decision-1`', '`decision-2`',
-      /^Keep decision-1 in decision-record.md.*Version 1 has it/],
     ['demo-scenarios', 'demo-scenarios.md', '### scenario-2:', '### scenario-3:',
       /^Keep scenario-2 in demo-scenarios.md.*Version 1 has it/],
   ]) {
@@ -3715,100 +3659,6 @@ test('review comments: a reply cites a question that exists and, when asked, is 
   fails(push(root, 'review-comments'), /^Cite a question that is not withdrawn in reply 1 of c2\. q2, in reply 1 of c2, is withdrawn\.$/);
 });
 
-test('decision record: Rests on: cites criteria that exist and are not removed', () => {
-  fails(push(fixture(['decision-record.md', '`ac-3`', '`ac-9`']), 'decision-record'),
-    /ac-9 is not in the newest criteria/);
-  fails(push(fixture(setCriterion('ac-3', { removed: { reason: 'The day stays open.' } })),
-    'decision-record'),
-    /ac-3 is removed/);
-  fails(push(fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: all of them.']), 'decision-record'),
-    /^List the ac-N that decision-1 rests on/);
-});
-
-test('decision record: Question: cites a decided or answered question of this run', () => {
-  const missing = fixture(['decision-record.md', '`q6`', '`q9`']);
-  fails(check(missing, 'decision-record', path.join(missing, 'decision-record.md')), /q9 is not there/);
-  // A push reads only the newest questions, and the run pushes its new questions later.
-  passes(push(missing, 'decision-record'));
-  fails(push(fixture(['decision-record.md', '`q6`', '`q4`']), 'decision-record'), /q4 is open/);
-});
-
-// openCiting returns a fixture whose decision-1 is open and cites the questions of cited.
-const openCiting = (cited) => fixture(
-  ['decision-record.md', '- Decision: The hours stay in the text of the reply.',
-    '- Decision: open until the questions are answered.'],
-  ['decision-record.md', '`q6`', cited],
-  ['decision-record.md', /^- Cost:.*\n?/m, ''],
-);
-
-test('decision record: an open decision cites a question with no recommended option', () => {
-  // q4 is open and recommends an option; q3 is open with no option.
-  exactly(push(openCiting('`q4`'), 'decision-record'), 'Write decision-1 as its question ' +
-    'recommends, or cite a question with no recommended option.\n  decision-1 is open, and q4 ' +
-    'recommends an option.');
-  fails(push(openCiting('`q4`, `q5`'), 'decision-record'), /^Write decision-1 as its question recommends, .* q4, q5 recommend an option\.$/);
-  passes(push(openCiting('`q3`'), 'decision-record'));
-  passes(push(openCiting('`q3`, `q4`'), 'decision-record'));
-  // A question that the newest questions do not have may be a new question of this run.
-  passes(push(openCiting('`q4`, `q9`'), 'decision-record'));
-});
-
-// checkDecisions runs the check of the decision record at the top of root, as a session does.
-// With show, the check runs inside the wall of a run, and `qory work-item show` prints show, or
-// exits 1 when show is null; started lists each call of qory.
-function checkDecisions(root, show) {
-  const started = [];
-  const spawn = (program, args) => {
-    started.push(args.join(' '));
-    return show === null ? { status: 1, stdout: '', stderr: 'No run.\n' }
-      : { status: 0, stdout: JSON.stringify(show), stderr: '' };
-  };
-  const result = call({ cwd: tmp, artifacts: [root], plugin: checkPlugin, spawn,
-    walled: () => show !== undefined },
-  ['check', 'decision-record', path.join(root, 'decision-record.md')]);
-  return { ...result, started };
-}
-
-test('decision record: in a run, an open decision cites a question that the run asked', () => {
-  const run = (number) => ({ run: { id: 'run_a', number } });
-  // q3 is open: run 1 asked it, and its history has a reopen of run 2, in the old form.
-  const root = openCiting('`q3`');
-  const asked = checkDecisions(root, run(1));
-  passes(asked);
-  assert.deepEqual(asked.started, ['work-item show']);
-  passes(checkDecisions(root, run(2)));
-  // q3 is still open in the newest questions, so a later run may cite it: no run can reopen
-  // an open question, and a second question on the same subject is a duplicate.
-  passes(checkDecisions(root, run(3)));
-  // The newest questions have q3 answered, and the draft has it open: run 3 did not ask it.
-  const stale = openCiting('`q3`');
-  const stored = path.join(stale, 'questions', 'main', 'v1', 'questions.json');
-  const data = JSON.parse(fs.readFileSync(stored, 'utf8'));
-  data.questions.find((question) => question.id === 'q3').state = 'answered';
-  fs.writeFileSync(stored, JSON.stringify(data));
-  const cite = (number) => 'Cite on "Question:" of decision-1 a question this run asked, or ' +
-    `one open before it.\n  q3 has asked.run 1, and the run's number is ${number}. No stored ` +
-    'questions version has q3 open.';
-  exactly(checkDecisions(stale, run(3)), cite(3));
-  // A reopen counts for no run: no run reopens a question, and the check of the questions
-  // refuses a draft that does. Before, run 2 passed here by the reopen in the history.
-  exactly(checkDecisions(stale, run(2)), cite(2));
-  passes(checkDecisions(stale, run(1)));
-  // An entry that is no object in the newest questions is skipped, with no crash.
-  fs.writeFileSync(stored, JSON.stringify({ questions: [null, ...data.questions] }));
-  fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
-  // With no questions version, only a question of the run passes.
-  fs.rmSync(path.join(stale, 'questions'), { recursive: true });
-  fails(checkDecisions(stale, run(3)), /^Cite on "Question:" of decision-1 a question this run/);
-  // No work item, no number, a check outside a run and a push: no check of the number.
-  for (const show of [null, { run: { id: 'run_a' } }, undefined]) passes(checkDecisions(root, show));
-  passes(push(root, 'decision-record'));
-  // A decided decision reads no work item.
-  const decided = checkDecisions(fixture(), run(3));
-  passes(decided);
-  assert.deepEqual(decided.started, []);
-});
-
 test('decision record: a file is its path, not a link', () => {
   fails(push(fixture(['decision-record.md', '- Today: The ticket has no target.',
     '- Today: [The reply](src/reply.ts) has the hours.']), 'decision-record'),
@@ -3957,11 +3807,6 @@ test('an image only where the skill allows it', () => {
   const root = fixture();
   fails(push(root, 'proposal', ['proposal.md', 'sources.json']),
     /^Remove the image "delayed-order-reply.svg" from proposal.md/);
-});
-
-test('scenarios: no link', () => {
-  fails(push(fixture(['demo-scenarios.md', 'Two scenarios show', 'Two [scenarios](https://example.com/v) show']), 'demo-scenarios'),
-    /^Remove the link "https:\/\/example.com\/v" from demo-scenarios.md\. The link is "https:\/\/example.com\/v", and demo-scenarios.md may have no link\.$/);
 });
 
 test('no .qory/repositories and no path of the machine the run is on', () => {
@@ -4117,9 +3962,7 @@ test('push: a related type with no version yet is an empty set, never exit 3', (
     fs.copyFileSync(path.join(TESTDATA, file), path.join(store, file));
   }
   fails(push(store, 'demo-scenarios'), /^Remove ac-1 from the Shows: line of scenario-1/);
-  fails(push(store, 'decision-record'), /ac-1 is not in the newest criteria/);
   fails(push(store, 'review-comments'), /is "q4", which is not there\.$/);
-  write(store, 'decision-record.md', '## Decisions\n\nThe spec leaves no technical choice open.\n');
   passes(push(store, 'decision-record'));
 });
 
@@ -7396,9 +7239,7 @@ test('push: a file that is a link is refused', () => {
 
 // ---- Ids, scenarios and decisions ---------------------------------------------------------
 
-test('a decision or scenario id that is there twice is a finding', () => {
-  fails(push(fixture(['decision-record.md', /$/, '\n### `decision-1`: the same id\n\n- Removed, because it moved.\n']), 'decision-record'),
-    /^Give each decision of decision-record.md a different id\. decision-1 is there twice/);
+test('a scenario id that is there twice is a finding', () => {
   fails(push(fixture(['demo-scenarios.md', '### scenario-2:', '### scenario-1:']), 'demo-scenarios'),
     /^Give each scenario of demo-scenarios.md a different id\. scenario-1 is there twice/);
 });
@@ -7411,25 +7252,6 @@ test('scenarios: one scenario per title, and a Shows: line with at least one id'
   fails(push(root, 'demo-scenarios'), /^Give scenario-3 a title that no other scenario has\. scenario-1 has the title "Read the new hours" too\./);
   fails(push(fixture(['demo-scenarios.md', 'Shows: ac-3', 'Shows:']), 'demo-scenarios'),
     /^List at least one ac-N on the Shows: line of scenario-2/);
-});
-
-test('decision record: "no criterion yet." only on an open decision', () => {
-  fails(push(fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: no criterion yet.']), 'decision-record'),
-    /^List the ac-N that decision-1 rests on, or write "Rests on: no criterion, by the answer\." decision-1 is decided\. Only an open decision has "Rests on: no criterion yet\."$/);
-  passes(push(fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: no criterion, by the answer.']), 'decision-record'));
-  const open = fixture(
-    ['decision-record.md', '- Decision: The hours stay in the text of the reply.', '- Decision: open until the questions are answered.'],
-    ['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.', '- Rests on: no criterion yet.'],
-    ['decision-record.md', '`q6`', '`q3`'],
-    ['decision-record.md', /^- Cost:.*\n?/m, ''],
-  );
-  passes(push(open, 'decision-record'));
-});
-
-test('decision record: a line right after an item continues it, also with no indent', () => {
-  passes(push(fixture(['decision-record.md', '- Today: The ticket has no target.', '- Today: The ticket\nhas no target.']), 'decision-record'));
-  fails(push(fixture(['decision-record.md', '- Today: The ticket has no target.', '- Today: The ticket.\n\nA paragraph.']), 'decision-record'),
-    /^Give decision-1 its 6 items in their order/);
 });
 
 test('criteria: only the member removed marks a criterion removed', () => {
@@ -9993,7 +9815,7 @@ test('a quote cuts no surrogate pair, and one finding is singular', () => {
   const quoted = result.lines.find((line) => line.startsWith('  The heading is'));
   assert.ok(quoted.includes(`"${'a'.repeat(76)}\u{1F600}..."`), quoted);
   assert.doesNotMatch(quoted, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
-  const one = push(fixture(['spec.md', '## Background', '## Context']), 'spec');
+  const one = push(fixture(['spec.md', '## Background', IMAGE_SPEC]), 'spec');
   assert.match(one.lines.at(-1), /; 1 finding\.$/);
   const criteria = fixture();
   write(criteria, CRITERIA, withCriteria((data) => {
@@ -10005,34 +9827,17 @@ test('a quote cuts no surrogate pair, and one finding is singular', () => {
 // ---- Each finding of the form checks -------------------------------------------------------
 
 test('each finding of the sections and files fires on a draft that breaks it', () => {
-  fails(push(fixture(['spec.md', '## Summary', 'Text first.\n\n## Summary']), 'spec'),
-    /^Start spec.md with its first ## heading: it has text before that heading/);
   const page = fixture(['proposal.md', 'No public page and no file.', '- [Hours](http://help.example.com/hours)']);
   write(page, 'sources.json', { sources: [{ kind: 'page', ref: 'http://help.example.com/hours', why: 'A.' }] });
   fails(push(page, 'proposal'), /^Fix the ref of source 1 in sources.json: write it as https:\/\/, never http:\/\/\. The ref is "http:\/\/help.example.com\/hours"\.$/);
-  fails(push(fixture(['spec.md', /^## Changes\n/m, '## Changes\n\nText first.\n']), 'spec'),
-    /^Start ## Changes in spec.md with a ### part/);
-  fails(push(fixture(['spec.md', /^### .*$/gm, 'A line.']), 'spec'),
-    /^Add at least one ### part under ## Changes in spec.md/);
   fails(push(fixture(setCriterion('ac-4', { id: 'criterion-4' })), 'acceptance-criteria'),
     new RegExp('^Write /criteria/3/id of acceptance-criteria\\.json so that it matches its ' +
       'pattern\\. A criterion\'s id: ac- and a number from 1 to 9999 with no leading zero, ' +
       'such as ac-3\\. It is "criterion-4"\\.$'));
-  fails(push(fixture(['demo-scenarios.md', /^### .*$/gm, 'A line.']), 'demo-scenarios'),
-    /^Add a ### scenario-<N>: <title> heading to demo-scenarios.md/);
   fails(push(fixture(['demo-scenarios.md', /Starting state: the support member `sam@example.com` signs in with a password\. The account is in the support team, which has the saved reply for delayed orders\. The list of saved replies is open\.\n\n\| Step \| Action \| What the viewer sees \| Screen \|\n\|---\|---\|---\|---\|\n\| 1 \| Open the saved reply for delayed orders\. \| The reply states[^\n]*\n\nShows: ac-3/, 'Removed, because it ended.\n\nA second line.']), 'demo-scenarios'),
     /^Give the removed scenario-2 only the line/);
   fails(push(fixture(['demo-scenarios.md', '| Step | Action | What the viewer sees | Screen |', '| Step | Action | Screen |']), 'demo-scenarios'),
     /^Put a step table after the starting state of scenario-1\. The step table has the columns Step, Action, What the viewer sees, Screen\./);
-  fails(push(fixture(['decision-record.md', '## Decisions', '## Choices']), 'decision-record'),
-    /^Give decision-record.md only the section ## Decisions\. It has ## Choices/);
-  const nothing = fixture();
-  write(nothing, 'decision-record.md', '## Decisions\n\nNo choice.\n');
-  fails(push(nothing, 'decision-record'), /^Add a decision to decision-record.md, or write only one line under ## Decisions\. That line is "The spec leaves no technical choice open\."$/);
-  fails(push(fixture(['decision-record.md', '## Decisions\n', '## Decisions\n\nText first.\n']), 'decision-record'),
-    /^Start ## Decisions in decision-record.md with a ### decision/);
-  fails(push(fixture(['decision-record.md', '- Question: `q6`.', '- Question: none.']), 'decision-record'),
-    /^Cite the question of decision-1 on its "Question:" line/);
   const decided = fixture();
   const data = JSON.parse(fs.readFileSync(path.join(decided, 'questions.json'), 'utf8'));
   data.questions[5].options.pop();
@@ -10274,7 +10079,7 @@ test('check, push, end and end --offline print only the findings on stdout, and 
   // The lines at column 0 of stdout are the findings that the line on stderr counts.
   const starts = (stdout) => stdout.split('\n').filter((line) => /^\S/.test(line)).length;
   // end in a run, with a finding in a draft: the home has the inputs.json of the run.
-  const broken = fixture(['spec.md', '## Background', '## Context']);
+  const broken = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(broken, {});
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1' } }));
   const inRun = spawnSync(process.execPath, [checks, 'end', broken],
@@ -10287,7 +10092,7 @@ test('check, push, end and end --offline print only the findings on stdout, and 
   // end --offline, with a finding in a draft, and with none.
   const offlineChild = (run) => spawnSync(process.execPath, [OFFLINE_SCRIPT, ...run.args],
     { cwd: tmp, env: { PATH: process.env.PATH, HOME: tmp }, encoding: 'utf8' });
-  const found = offlineChild(offlineRun({ edits: [['spec.md', '## Background', '## Context']] }));
+  const found = offlineChild(offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] }));
   assert.equal(found.status, 1, found.stdout + found.stderr);
   assert.match(found.stdout, /^Fix the \d+ findings? of the spec draft in the lines after this one:\n  The spec draft has 1 file: spec\.md\.\n/);
   assert.doesNotMatch(found.stdout, /^Checked /m);
@@ -10831,12 +10636,12 @@ test('fixes exits 3 when it cannot read the work item, and 2 with an argument', 
 });
 
 test('check takes the artifact folder of its files, never one left from an earlier run', () => {
-  const stale = fixture(['spec.md', '## Background', '## Context']);
+  const stale = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   const root = fixture();
   const result = call({ cwd: tmp, artifacts: [stale, root] }, ['check', 'spec', path.join(root, 'spec.md')]);
   passes(result);
   fails(call({ cwd: tmp, artifacts: [stale, root] }, ['check', 'spec', path.join(stale, 'spec.md')]),
-    /in this order\. It has ## Summary, ## Context/);
+    /^Remove `!\[` and `<img` from spec\.md/);
 });
 
 test('review comments: a comment with no "on" object is a finding', () => {
@@ -11265,7 +11070,7 @@ test('runId reads qory.run_id of inputs.json in the harness home, and fails clos
 });
 
 test('end: does nothing outside a run', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   // A harness home with no inputs.json is outside a run, though QORY_RUN_ID is set.
   const outside = end(root, RUN_ENV, PLUGIN);
@@ -11303,7 +11108,7 @@ const AGAIN_POINT = { text: 'The run could not run its checks script.',
   action: 'run_again' };
 
 test('end: a run that ended with points.json records the verdict escalate, also when it fails', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   const points = path.join(root, 'points.json');
   write(root, 'points.json', [AGAIN_POINT]);
@@ -11409,7 +11214,7 @@ test('end: an Explore run that escalates with a run_again point and answer point
   assert.match(end(root, env).lines.at(-1), /^Checked points\.json: the run ended with it, and qory run verdict/);
   assert.equal(verdicts(args).length, 1);
   // A draft after points.json that breaks its rules: the third check keeps both points.
-  fs.appendFileSync(path.join(root, 'spec.md'), '\n## Context\n');
+  fs.appendFileSync(path.join(root, 'spec.md'), '\n![a](b.png)\n');
   fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
   passes(end(root, env));
   const points = JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8'));
@@ -11418,7 +11223,7 @@ test('end: an Explore run that escalates with a run_again point and answer point
 });
 
 test('end: points.json older than a report or a draft ends nothing, as under Shape', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
@@ -11470,7 +11275,7 @@ function trackQory(body) {
 test('end: a stored verdict of this run: end checks nothing', () => {
   // As under Shape: a spec draft that fails, a planner report after points.json, and the
   // verdict.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
@@ -11493,7 +11298,7 @@ test('end: a stored verdict of this run: end checks nothing', () => {
 test('end: points.json beside a stored verdict passed ends nothing and keeps no point', () => {
   // As under Shape after a follow that settled a small workflow's stop: points.json is left
   // from that stop, and the run recorded passed. end checks the drafts and reports.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
@@ -11587,7 +11392,7 @@ test('end: in a run, a failed lookup of the verdict is a finding when a draft ne
 
 test('end: a forged work item in the cache of the run changes nothing', () => {
   // A process of an agent can write the cache: end reads the run's id from qory each time.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   const mine = trackQory({ verdict: 'passed', track: STANDARD });
   const cwd = path.join(tmp, `forged-${++folders}`);
@@ -11604,7 +11409,7 @@ test('end: a forged work item in the cache of the run changes nothing', () => {
 test('end: a run with a verdict and no points.json is still checked', () => {
   // As after `verdict passed`: a failing spec draft and no points.json. end checks it and runs
   // no verdict. It looks up the stored verdict only for the track of proposal.md.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   const mine = trackQory({ verdict: 'passed', track: STANDARD });
   fails(end(root, mine.env), /^Fix the \d+ findings? of the spec draft/);
@@ -11768,7 +11573,7 @@ test('end: a points.json beside a changes-requested of an earlier session ends n
   assert.equal(second.lines.at(-1), 'Checked the drafts and reports at the end: 0 findings.');
   assert.deepEqual(verdicts(qory.args), []);
   // At the third failed check of session 2, its points are its own.
-  const later = fixture(['spec.md', '## Background', '## Context']);
+  const later = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(later, {});
   write(later, 'points.json', [STOP_POINT]);
   older(later);
@@ -11801,7 +11606,7 @@ test('end: a listed workflow ends with no verdict at the third failed check', ()
   // A spec draft that fails its check, and points.json, if any, written before the draft
   // changed last.
   const folder = (points) => {
-    const root = fixture(['spec.md', '## Background', '## Context']);
+    const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
     started(root, {});
     if (points) {
       write(root, 'points.json', points);
@@ -12173,7 +11978,7 @@ test('end: with no point in the last round, the run escalates with one line', ()
 // after two failed checks leaves its count, and the next session, the next round, counts its
 // failed checks from 0.
 test('end: each session counts its own failed checks', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   const qory = sessionsQory({ 5: { verdict: 'changes-requested', points: [STOP_POINT],
     track: STANDARD } });
@@ -12262,7 +12067,7 @@ test('end: without QORY_SESSION, a verdict of the run counts as today', () => {
 });
 
 test('end: points.json beside a passed of this session ends nothing, with QORY_SESSION', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   write(root, 'points.json', [AGAIN_POINT]);
   older(root);
@@ -12334,7 +12139,7 @@ test('end --offline: the track of the --verdict body is that of proposal.md', ()
 });
 
 test('end: at most 20 points, with one point of end in place of its others', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-questions-reviewer': 1 });
   write(root, 'points.json', Array(19).fill(AGAIN_POINT));
   older(root);
@@ -12363,7 +12168,7 @@ test('end: at most 20 points, with one point of end in place of its others', () 
 });
 
 test('end: no verdict when the run stored one already', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   older(root);
   write(root, 'points.json', [AGAIN_POINT]);
@@ -12455,7 +12260,8 @@ test('end: a copy with the bytes of its newest version is no draft of the run', 
   const root = fixture();
   started(root, {});
   // A stored spec that breaks a rule, and its copy at the top, unchanged.
-  write(root, 'spec.md', fs.readFileSync(path.join(root, 'spec.md'), 'utf8').replace('## Background', '## Context'));
+  write(root, 'spec.md', fs.readFileSync(path.join(root, 'spec.md'), 'utf8')
+    .replace('## Background', IMAGE_SPEC));
   version(root, 'spec', 1, 'spec.md', fs.readFileSync(path.join(root, 'spec.md'), 'utf8'));
   passes(end(root));
   fs.appendFileSync(path.join(root, 'spec.md'), '\nOne more line.\n');
@@ -12478,7 +12284,7 @@ test('end: an agent that starts.json counts and that wrote no report is a findin
 });
 
 test('end: the third failed check writes points.json and records the verdict escalate', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1,
     'write-requirements-1-questions-reviewer': 1,
     'write-requirements-1-decision-reviewer': 1 });
@@ -12539,7 +12345,7 @@ test('end: a review session needs no report in .reports of the reviewers it star
 // inputs.json at inputs (none when null), and returns the third result, the stub's calls of
 // qory and the folder.
 function endThrice(inputs) {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1,
     'write-requirements-1-questions-reviewer': 1,
     'write-requirements-1-decision-reviewer': 1 });
@@ -12585,7 +12391,7 @@ test('end: the third failed check runs the verdict escalate, whatever qory.workf
     assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`],
       String(inputs));
   }
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', CLEAN));
   const first = call({ cwd: tmp, plugin: RUN_PLUGIN, env: RUN_ENV },
@@ -12600,7 +12406,7 @@ test('end: the third failed check runs the verdict escalate, whatever qory.workf
 // artifact folder. It returns the folder, the outbox, the inputs file, the calls of the stub
 // qory, by default one that recorded no verdict, and run, which runs end with that inputs.json.
 function faultRun(reason, { clean = false, qory = stub() } = {}) {
-  const root = clean ? fixture() : fixture(['spec.md', '## Background', '## Context']);
+  const root = clean ? fixture() : fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, clean ? {}
     : { 'write-requirements-1-spec-reviewer': 1, 'write-requirements-1-questions-reviewer': 1 });
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
@@ -13094,7 +12900,7 @@ test('Points: changes-requested only for a run that goes round, after its starts
 
 test('end: an end.json that cannot be read counts as the last check', () => {
   for (const text of ['{', '{"failures": 1.5}', '{"failures": -1}', '{"failures": "x"}', '[]']) {
-    const root = fixture(['spec.md', '## Background', '## Context']);
+    const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
     started(root, {});
     fs.writeFileSync(path.join(root, '.reports', 'end.json'), text);
     const { args, env } = stub();
@@ -13107,7 +12913,7 @@ test('end: an end.json that cannot be read counts as the last check', () => {
 });
 
 test('end: a passing check sets the count back to 0', () => {
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   assert.equal(end(root).status, 1);
   assert.equal(end(root).status, 1);
@@ -13521,7 +13327,7 @@ test('each end-gate adapter turns the end check into what its runtime reads', (t
   fs.mkdirSync(path.join(work, '.git'));
   fs.mkdirSync(path.join(work, 'src'));
   const root = path.join(work, '.qory', 'artifacts');
-  fs.cpSync(fixture(['spec.md', '## Background', '## Context']), root, { recursive: true });
+  fs.cpSync(fixture(['spec.md', '## Background', IMAGE_SPEC]), root, { recursive: true });
   started(root, { 'write-requirements-1-spec-reviewer': 1 });
   passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', CLEAN));
   const { env } = stub();
@@ -14001,7 +13807,7 @@ test('end --offline: exit 0 when the drafts pass', () => {
 // A finding with no point is work of the session alone. No check of this checkout gives
 // end --offline such a finding alone, so a preload takes the point of each finding away.
 test('end --offline: with no point to write, it writes no points.json and exits 0', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const preload = path.join(tmp, `no-point-preload-${++folders}.cjs`);
   const lib = path.join(fs.realpathSync(path.dirname(OFFLINE_SCRIPT)), 'lib', 'end.cjs');
   fs.writeFileSync(preload, `const end = require(${JSON.stringify(lib)});\n` +
@@ -14023,7 +13829,7 @@ test('end --offline: with no point to write, it writes no points.json and exits 
 });
 
 test('end --offline: a finding fails at once, with exit 1 and points.json in --out', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const result = offline(run);
   fails(result, /^Fix the \d+ findings? of the spec draft in the lines after this one: The spec draft has 1 file: spec\.md\.$/);
   assert.equal(result.lines.at(-1), 'Checked the drafts after the session: ' +
@@ -14061,9 +13867,9 @@ test('end --offline: exit 2 for a missing or wrong argument', () => {
 });
 
 test('end --offline: exit 3 when an input is missing or unreadable', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const broken = (change) => {
-    const one = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+    const one = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
     change(one);
     return one;
   };
@@ -14105,7 +13911,7 @@ test('end --offline: exit 4 with the fix first when the script crashes', () => {
 });
 
 test('end --offline: ignores results.json, starts.json, end.json, points.json, copies and file times', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const reports = path.join(run.artifacts, '.reports');
   // A report that a planted results.json lists.
   const broken = 'What you read:\n- a\n\nDone.\n';
@@ -14275,7 +14081,7 @@ test('end --offline: a Blocked: line of the agent bound to planner needs the thr
 });
 
 test('end --offline: writes only to --out, and runs no qory', () => {
-  const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
+  const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const home = path.join(tmp, `empty-home-${++folders}`);
   fs.mkdirSync(home);
   // A qory on PATH that records each call, and QORY_RUN_ID set: neither changes the check.
@@ -14312,7 +14118,7 @@ test('end --offline: writes only to --out, and runs no qory', () => {
 });
 
 test('end --offline: after the verdict escalate, checks nothing', () => {
-  const run = offlineRun({ reviewed: false, edits: [['spec.md', '## Background', '## Context']],
+  const run = offlineRun({ reviewed: false, edits: [['spec.md', '## Background', IMAGE_SPEC]],
     verdict: { verdict: 'escalate', points: [AGAIN_POINT] } });
   const result = offline(run);
   passes(result);
@@ -14325,7 +14131,7 @@ test('end --offline: takes changes-requested, passed and no verdict alike', () =
   for (const verdict of [{ verdict: 'changes-requested', track: STANDARD },
     { verdict: 'passed', track: STANDARD }, { verdict: null }]) {
     passes(offline(offlineRun({ verdict })));
-    const failing = offlineRun({ verdict, edits: [['spec.md', '## Background', '## Context']] });
+    const failing = offlineRun({ verdict, edits: [['spec.md', '## Background', IMAGE_SPEC]] });
     fails(offline(failing), /^Fix the \d+ findings? of the spec draft/);
     assert.equal(outPoints(failing).length, 1);
   }
@@ -14976,7 +14782,7 @@ test('registry: the hash is the sha256 of the JSON of the sorted pairs of path a
 test('core alone: end and end --offline check only questions and review-comments', () => {
   const plugin = inRun(corePlugin());
   // In a run, end checks the questions draft and no draft of another module.
-  const root = fixture(['spec.md', '## Background', '## Context']);
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, {});
   passes(call({ cwd: tmp, plugin, env: RUN_ENV }, ['end', root]));
   write(root, 'questions.json', '{');
@@ -15405,7 +15211,7 @@ test('first lines: a long agent name and long paths keep each first line to 100 
   const file = path.join(root, '.reports', `${agent}-1.md`);
   fs.writeFileSync(file, ['What you read:', '- notes.md', '', 'Findings:', '1. Quote: "x"',
     '   Problem: The notes break a rule.', '', 'changes-needed', ''].join('\n'));
-  fs.writeFileSync(path.join(root, 'spec.md'), '# Spec\n');
+  fs.writeFileSync(path.join(root, 'spec.md'), '# Spec\n\n![a](b.png)\n');
   const deps = { cwd: deep, artifacts: [root], plugin };
   passes(call(deps, ['starts', 'r1', agent, '1']));
   // The disk has no room, so the member waits.

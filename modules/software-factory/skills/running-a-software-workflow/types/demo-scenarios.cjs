@@ -6,8 +6,8 @@ const path = require('node:path');
 
 module.exports = (lib) => {
   const {
-    blank, criterionMap, firstFilled, headings, idHistory, lines, markdownText,
-    quote, REMOVED, same, sections, short, table, topSections,
+    blank, criterionMap, firstFilled, idHistory, lines, markdownText, quote, REMOVED, same,
+    sections, short, table,
   } = lib;
 
   const STEP_COLUMNS = ['Step', 'Action', 'What the viewer sees', 'Screen'];
@@ -44,45 +44,17 @@ module.exports = (lib) => {
       });
   }
 
-  // evidence checks tail, the lines of scenario id after its Shows: line: a blank line, then
-  // one line "Evidence: film" or "Evidence: pictures", and nothing after it, as
-  // writing-demo-scenarios (SKILL.md:43: "the last line") lists. Like the Shows: line, the
-  // Evidence line starts with no space, and a space at its end does not count.
-  function evidence(run, id, tail) {
+  // evidence checks the Evidence line of scenario id, which evidenceOf of lib/demo-script.cjs
+  // reads anywhere in the scenario: one line "Evidence: film" or "Evidence: pictures".
+  function evidence(run, id, list) {
     const name = idOf(id);
-    const filled = tail
-      .map((line, at) => ({ text: line.text.trimEnd(), at, line }))
-      .filter((entry) => !blank(entry.line));
-    const at = filled.findIndex((entry) => entry.text.trim().startsWith('Evidence:'));
-    if (at === -1) {
-      if (filled.length === 0) {
-        run.find(`Add an Evidence line after the Shows: line of ${name}, with a blank line ` +
-          `between.\nThe Evidence line is ${EVIDENCE_TEXT}.\n${id} has no Evidence line.`);
-      } else {
-        run.find(`Put an Evidence line right after the Shows: line of ${name}.\nThe Evidence ` +
-          `line is ${EVIDENCE_TEXT}.\n${quote(filled[0].text)} is there.${whole(id)}`);
-      }
-      return;
-    }
-    for (const stray of filled.slice(0, at)) {
-      run.find(`Remove ${quote(short(stray.text))} from ${name}.\nThe line is ` +
-        `${quote(stray.text)}. Only the Evidence line follows the Shows: line.${whole(id)}`);
-    }
-    for (const extra of filled.slice(at + 1)) {
-      run.find(`End ${name} with its Evidence line.\n${quote(extra.text)} comes after the ` +
-        `Evidence line.${whole(id)}`);
-    }
-    const line = filled[at];
-    if (/^\s/.test(line.text)) {
-      run.find(`Start the Evidence line of ${name} with "Evidence:", with no space before it.` +
-        whole(id));
-    } else if (!EVIDENCE.includes(line.text)) {
+    const line = list.find((one) => !one.fenced && one.text.trim().startsWith('Evidence:'));
+    if (!line) {
+      run.find(`Add an Evidence line after the Shows: line of ${name}, with a blank line ` +
+        `between.\nThe Evidence line is ${EVIDENCE_TEXT}.\n${id} has no Evidence line.`);
+    } else if (!EVIDENCE.includes(line.text.trim())) {
       run.find(`Set the Evidence line of ${name} to ${EVIDENCE_TEXT}.\nThe Evidence line is ` +
-        `${quote(line.text)}.${whole(id)}`);
-    }
-    if (at === 0 && line.at === 0) {
-      run.find(`Put a blank line between the Shows: line and the Evidence line of ${name}.\n` +
-        `Without the blank line, Markdown shows the two lines as one paragraph.${whole(id)}`);
+        `${quote(line.text.trim())}.${whole(id)}`);
     }
   }
 
@@ -216,19 +188,10 @@ module.exports = (lib) => {
         'demo-scenarios.md has only blank characters or a byte order mark.');
       return;
     }
-    const list = lines(md);
-    // writing-demo-scenarios (SKILL.md:18-45, 51-52: "The file has no Background"):
-    // ## Summary only, and each scenario has its heading, starting state, step table of at most 8
-    // rows, Shows: line with each ac-N it shows and Evidence line, or only its reason when
-    // removed.
-    run.did('sections');
-    const titles = topSections(run, 'demo-scenarios.md', list).map((part) => part.title);
-    if (!same(titles, ['Summary'])) {
-      run.find('Give demo-scenarios.md only the section ## Summary.\nIt has ' +
-        `${headings(titles)}.`);
-    }
+    // What a program reads of each scenario: its heading, its step table of at most 8 rows
+    // (the steps of its demo script), its Shows: line and its Evidence line, or only its
+    // reason when removed; and at most 12 scenarios.
     const all = scenarios(md);
-    if (all.length === 0) run.find('Add a ### scenario-<N>: <title> heading to demo-scenarios.md.');
     run.did('scenarios');
     run.did('ids in steps');
     const mockup = mockupScreens(run.context);
@@ -249,27 +212,17 @@ module.exports = (lib) => {
       }
       shown += 1;
       const start = firstFilled(scenario.lines);
-      const first = scenario.lines[start];
       const found = table(scenario.lines, firstFilled(scenario.lines, start + 1));
-      const tail = found ? scenario.lines.slice(found.end) : [];
-      const shows = tail.findIndex((line) => !blank(line));
-      if (!first || !first.text.startsWith('Starting state: ')) {
-        run.find(`Start ${name} with a line "Starting state: <the state>".${full}`);
-      } else if (!found || !same(found.header, STEP_COLUMNS)) {
+      if (!found || !same(found.header, STEP_COLUMNS)) {
         run.find(`Put a step table after the starting state of ${name}.\nThe step table has ` +
           `the columns ${STEP_COLUMNS.join(', ')}.${full}`);
-      } else if (shows === -1 || !tail[shows].text.startsWith('Shows:')) {
-        run.find(`Put one line "Shows: <ac-N>, ..." right after the table of ${name}.${full}`);
-        // With no Shows: line at all, the same round also checks the Evidence line.
-        if (!tail.some((line) => line.text.trim().startsWith('Shows:'))) {
-          evidence(run, scenario.id, tail);
-        }
-      } else {
-        if (scenario.shows.length === 0) {
-          run.find(`List at least one ac-N on the Shows: line of ${name}.${full}`);
-        }
-        evidence(run, scenario.id, tail.slice(shows + 1));
       }
+      if (!scenario.lines.some((line) => line.text.startsWith('Shows:'))) {
+        run.find(`Put one line "Shows: <ac-N>, ..." right after the table of ${name}.${full}`);
+      } else if (scenario.shows.length === 0) {
+        run.find(`List at least one ac-N on the Shows: line of ${name}.${full}`);
+      }
+      evidence(run, scenario.id, scenario.lines);
       if (mockup && found && same(found.header, STEP_COLUMNS)) {
         screens(run, scenario.id, found.rows, mockup);
       }
@@ -277,6 +230,8 @@ module.exports = (lib) => {
         run.find(`Cut ${name} to 8 steps: it has ${found.rows.length}.${full}`);
       }
     }
+    // The limit of starts implement-plan-first-scripts 12 in scripting-demos reviews the first
+    // script of 12 scenarios at most.
     if (shown > 12) run.find(`Cut demo-scenarios.md to 12 scenarios that are not removed: it has ` +
       `${shown}.`);
     if (all.length && all.every((scenario) => scenario.id && scenario.removed) && !planned(run)) {
@@ -291,10 +246,8 @@ module.exports = (lib) => {
     if (previous && previous.text === '') history = emptyHistory(run, previous);
     idHistory(run, 'demo-scenarios.md', 'scenario', all, history);
     // artifact-text (SKILL.md:13-14: "Use no image in Markdown"): no image, and
-    // writing-demo-scenarios allows none. Only
-    // checking-demo-scenarios (SKILL.md:35-36: "the file has no image and no link") lists links: no
-    // link.
-    markdownText(run, 'demo-scenarios.md', md, { allowLinks: false });
+    // writing-demo-scenarios allows none.
+    markdownText(run, 'demo-scenarios.md', md);
   }
 
   // plannedDemos checks open, the scenarios that are not removed, against the criteria.
