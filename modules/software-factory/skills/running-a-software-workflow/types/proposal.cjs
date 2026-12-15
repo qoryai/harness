@@ -36,13 +36,13 @@ module.exports = (lib) => {
   const WHY = 500;
 
   // The most files of a proposal version, as
-  // checking-proposals (SKILL.md:76-79: "has at most 10 files and 5 MiB in total") lists. Each
+  // checking-proposals (SKILL.md:14: "has at most 10 files and 5 MiB in total") lists. Each
   // file has at most the 256 KB that checkFiles of core allows, so 10 files stay below 5 MiB,
   // and sources.json below 1 MiB.
   const MAX_FILES = 10;
 
   // The members of an entry of sources.json, each with the most characters of its text, as
-  // checking-proposals (SKILL.md:30-47: "Each entry has these members, and no other") lists
+  // checking-proposals (SKILL.md:26: "Each entry has these members, and no other") lists
   // them. kind, ref and why are required. A kind is open: any word of this form.
   const SOURCE_MEMBERS = new Map([['kind', 32], ['ref', 2048], ['container', 200],
     ['locator', 500], ['why', WHY]]);
@@ -121,12 +121,12 @@ module.exports = (lib) => {
   }
 
   // trackForm checks the form of ## Track that
-  // writing-proposals (SKILL.md:287: "a full stop right after it") lists, and returns
+  // writing-proposals (SKILL.md:131: "a full stop right after it") lists, and returns
   // the fast track as { kind, change, lines, lists }, or null for another track, a missing
   // section or a form it refuses. lists is what trackLists returns for the check: the track
   // id, the kinds of the fast track and the sensitive areas of short-path.json in this
   // skill's folder, as
-  // writing-proposals (SKILL.md:230: "whole change is of one of the kinds")
+  // writing-proposals (SKILL.md:97: "whole change is of one of the kinds")
   // and checking-proposals list them, each area with the patterns of its files, as the
   // repository changes them. The form: the line "<Name> track." alone for a track that takes
   // no kind, or, for the track of short-path.json, the line "<Name>: <kind>. <exact
@@ -239,7 +239,7 @@ module.exports = (lib) => {
   }
 
   // explorerPlaces returns the places of the fast track, which
-  // writing-proposals (SKILL.md:275: "refuses the fast track with a changed file that no line")
+  // writing-proposals (SKILL.md:122: "refuses the fast track with a changed file that no line")
   // lists: the set of each file that a line under "Facts:" of a report of the code explorer
   // under .reports/ of the artifact folder names, by placeKey. A later start of the code
   // explorer, such as one with more destinations, keeps the places of an earlier one. A push
@@ -429,7 +429,7 @@ module.exports = (lib) => {
 
   // sourceForm checks that each ## Sources section of a proposal has only blank lines and list
   // items, or only the line NO_SOURCE, as sourceLines reads them:
-  // writing-proposals (SKILL.md:394-397: "write only this line under the heading") states it.
+  // writing-proposals (SKILL.md:195-197: "write only this line under the heading") states it.
   // A section with only blank lines has neither: that is a finding only with written, in a
   // check, since a push may be a version that a person uploads.
   function sourceForm(run, list, written) {
@@ -447,7 +447,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:477-478: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:239-240: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -505,7 +505,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:478-480: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:241-242: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:36-37: "The one exception is a file of the same artifact version")
     // allows that one exception.
@@ -515,14 +515,14 @@ module.exports = (lib) => {
     for (const [name, text] of files) {
       if (name.endsWith('.svg')) characters(run, name, null, text);
     }
-    // writing-proposals (SKILL.md:379-384: "List every public page and every file"):
+    // writing-proposals (SKILL.md:185-192: "List every public page and every file"):
     // sources.json and ## Sources list each page and file. That both list the same, and that no
     // file ref has .qory/repositories, a .. part or a machine path, only
-    // checking-proposals (SKILL.md:48-52: "never contains `.qory/repositories`") states.
+    // checking-proposals (SKILL.md:37: "never contains `.qory/repositories`") states.
     run.did('sources');
     sourceForm(run, list, written);
     const json = files.get('sources.json');
-    // writing-proposals (SKILL.md:26-28: "`sources.json` next to it"): the draft of a session
+    // writing-proposals (SKILL.md:16-18: "`sources.json` next to it"): the draft of a session
     // has the file, also with no source. A push may be a person's version, which has none.
     if (json === undefined && run.context.mode === 'check' && !run.context.offline) {
       run.find('Add sources.json to the files of the proposal.\nA proposal with no source has ' +
@@ -578,7 +578,7 @@ module.exports = (lib) => {
           `from sources.json.\nThe item is ${quote(item)}.`);
       }
     }
-    // writing-proposals (SKILL.md:382: "a Markdown link on words that describe the page"): an
+    // writing-proposals (SKILL.md:187: "a Markdown link on words that describe the page"): an
     // item of a page that is its bare address.
     for (const ref of written ? pages : []) {
       if (listed.get(ref) === false) {
@@ -591,7 +591,7 @@ module.exports = (lib) => {
   }
 
   // targetsCheck checks targets.json and the destination line of each part, as
-  // checking-proposals (SKILL.md:58-72: "A proposal of a run whose input file has") lists:
+  // checking-proposals (SKILL.md:44: "A proposal of a run whose input file has") lists:
   // required with destinations in the inputs, and their ids only.
   function targetsCheck(run, files, list) {
     const listed = run.context.destinations();
@@ -705,7 +705,7 @@ module.exports = (lib) => {
   }
 
   // unlistedContainer finds a container that starts with tg_ and that the inputs do not
-  // list, as checking-proposals (SKILL.md:42-43: "A `container` that starts with `tg_`")
+  // list, as checking-proposals (SKILL.md:33: "A `container` that starts with `tg_`")
   // lists. With no inputs, or with the inputs of a run with no store, such as a person's run
   // (personRun), which has no destinations, it finds nothing.
   function unlistedContainer(run, where, container) {
@@ -753,7 +753,7 @@ module.exports = (lib) => {
   // folderRef reads its ref, that no changed file matches a pattern of a sensitive area, that a
   // line under "Facts:" of a report of the code explorer names each changed file, as explorerPlaces reads them, and that the newest review read exactly
   // this ## Track and found nothing wrong with it, as
-  // checking-proposals (SKILL.md:210: "refuses the fast track unless") lists. fileEntries
+  // checking-proposals (SKILL.md:144: "refuses the fast track unless") lists. fileEntries
   // maps each file of sources.json, as ## Sources lists it, to its ref, the path from the root
   // of its repository, which the patterns match, and its container.
   function fastTrack(run, fast, fileEntries) {

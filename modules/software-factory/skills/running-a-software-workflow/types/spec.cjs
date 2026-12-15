@@ -71,7 +71,7 @@ module.exports = (lib) => {
     return { workItem: url('work_item'), ticket: url('ticket') };
   }
 
-  // checking-specs (SKILL.md:72-73: "This spec follows the ticket."): the first sentence of the
+  // checking-specs (SKILL.md:44-45: "This spec follows the ticket."): the first sentence of the
   // background is TICKET or links to the work item: by an inline link, an autolink, a bare
   // address, or a reference link whose label defined has, the map that definitions returns.
   // With no work_item.url in the inputs it checks nothing: whether the sentence names the right
@@ -116,7 +116,7 @@ module.exports = (lib) => {
   const SCREEN_POINT = /^Mockup screen:[ \t]*(`?)[a-z0-9][a-z0-9-]{0,31}\1\.?$/;
 
   // screenPoints finds each point "Mockup screen:" of list, the lines of spec.md, that is not
-  // SCREEN_POINT, as checking-specs (SKILL.md:73-76: "with exactly one screen id") lists. It
+  // SCREEN_POINT, as checking-specs (SKILL.md:40: "with exactly one screen id") lists. It
   // reads each point outside a code block, in any section, as the pack reads them, and names
   // the ### part of ## Changes that has the point, or spec.md for a point in no part.
   function screenPoints(run, list) {
@@ -139,7 +139,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:73-76: "has it as its first point"): no Mermaid block in a part,
+  // checking-specs (SKILL.md:40: "as its first point"): no Mermaid block in a part,
   // a point "Mockup screen:" first when the part has one, and in a
   // part ### Versions no range as a version today or after. Whether a part changes a screen,
   // and which packages move, are the reviewer's.
@@ -171,7 +171,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:79: "Waits for the answer on <the point>."): an After that
+  // checking-specs (SKILL.md:41: "Waits for the answer on <the point>."): an After that
   // starts with WAITS, in any part. Whether a rule waits is the reviewer's.
   function waits(run, unit, found) {
     if (!found) return;
@@ -215,7 +215,7 @@ module.exports = (lib) => {
     return null;
   }
 
-  // checking-specs (SKILL.md:95-97: "a file name"): no path of a file, as filePath reads it,
+  // checking-specs (SKILL.md:48: "a file name"): no path of a file, as filePath reads it,
   // in a cell of a rule. The rules of ### Versions are packages, whose names may have a /.
   // A file name with no folder stays with the reviewer.
   function ruleFiles(run, unit, found) {
@@ -232,7 +232,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:79-80: "no link to `work_item.url` or `ticket.url`"): ## Sources
+  // checking-specs (SKILL.md:41: "no link to `work_item.url` or `ticket.url`"): ## Sources
   // links neither the work item nor the ticket. Whether a source fits is the reviewer's.
   function sources(run, list, urls) {
     const given = [['the work item', urls.workItem], ['the ticket', urls.ticket]]
@@ -251,7 +251,7 @@ module.exports = (lib) => {
   function spec(run, files) {
     const md = files.get('spec.md');
     const list = lines(md);
-    // writing-specs (SKILL.md:24-31: "`## Changes` and `## Sources`, in this order"): the four
+    // writing-specs (SKILL.md:20-32: "`## Changes` and `## Sources`, in this order"): the four
     // sections, and a Rule, Today, After table that opens each part under ## Changes.
     run.did('sections');
     const parts = topSections(run, 'spec.md', list);
@@ -287,7 +287,7 @@ module.exports = (lib) => {
     const listed = parts.find((one) => one.title === 'Sources');
     if (listed) sources(run, listed.lines, urls);
     screenPoints(run, list);
-    // checking-specs (SKILL.md:83-85: "no `![`, `<img` or `<svg`"): no image, as the decision
+    // checking-specs (SKILL.md:42: "no `![`, `<img` or `<svg`"): no image, as the decision
     // record refuses it, also in code, and no inline SVG, also in an SVG code block. A
     // wireframe drawn in text stays with the reviewer.
     markdownText(run, 'spec.md', md, { everyImage: true });
@@ -342,13 +342,13 @@ module.exports = (lib) => {
 
   function acceptanceCriteria(run, files) {
     // The schema, the contract's acceptance criteria format, states the members and the ids:
-    // writing-specs (SKILL.md:42-44: "`acceptance-criteria.json` is JSON with two members").
+    // writing-specs (SKILL.md:36-38: "`acceptance-criteria.json` is JSON with two members").
     const data = lib.jsonFile(run, 'acceptance-criteria', FILE, files.get(FILE));
     if (!data) return;
     const all = criteria(files.get(FILE));
     run.did('criteria');
     for (const criterion of all) {
-      // writing-specs (SKILL.md:60-64: "the rest `Tests`"): the check is Demo: <title> or
+      // writing-specs (SKILL.md:44-45: "else `Tests`"): the check is Demo: <title> or
       // Tests. The text is the writer's: its length and sentences are not checked. A removed
       // criterion keeps its text and its check as they were.
       if (criterion.removed) continue;
@@ -358,7 +358,7 @@ module.exports = (lib) => {
           `check is ${quote(brief(criterion.check, 80))}.`);
       }
     }
-    // writing-specs (SKILL.md:67-70: "kept in every later version"): each id
+    // writing-specs (SKILL.md:47-48: "kept in every later version"): each id
     // once, kept in every later version, and a removed criterion stays removed. Only a
     // member's undo of the record of its removal brings it back (undoneBack of
     // lib/criteria-limit.cjs).
@@ -366,7 +366,7 @@ module.exports = (lib) => {
     const before = previous ? criteria(previous.text) : [];
     idHistory(run, FILE, 'criterion', all, previous && { number: previous.number,
       items: before, back: lib.undoneBack(run.context, files.get(FILE), previous.text) });
-    // writing-specs (SKILL.md:67-70: "kept in every later version"): a criterion that the newest
+    // writing-specs (SKILL.md:47-48: "kept in every later version"): a criterion that the newest
     // version has as removed keeps its text and its check.
     for (const old of before.filter((criterion) => criterion.removed && criterion.id)) {
       const kept = all.find((criterion) => criterion.id === old.id && criterion.removed);
@@ -383,7 +383,7 @@ module.exports = (lib) => {
     // In a stage whose criteria are locked, a push changes only the criteria that a member
     // ticked or answered (lib/criteria-limit.cjs, loaded after this file).
     lib.criteriaLimit(run, files.get(FILE));
-    // writing-specs (SKILL.md:71-74: "**At most 7 criteria** that are not removed"): the count
+    // writing-specs (SKILL.md:50: "**At most 7 criteria** that are not removed"): the count
     // goes on the last line and is no finding.
     const kept = all.filter((criterion) => !criterion.removed).length;
     run.note = `${plural(kept, 'criterion', 'criteria')} that ${kept === 1 ? 'is' : 'are'} ` +

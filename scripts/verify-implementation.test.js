@@ -120,28 +120,15 @@ test('checking-tampering reads the files outside the lock and each new skip mark
     'criteria of the checks beside it as not met.'));
   // A file that the lock does not list, or that put-back.json leaves out beside a check
   // folder or in a folder of helpers at the top folder, is read too.
-  assert.ok(flat.includes('Read the same way each other path that a diff changes and the ' +
-    'lock does not list, when it is a file of a test tool, such as a config of the test ' +
-    'runner, a dependency list or a lockfile; when it lies below a folder of ' +
-    '`folders_above` other than `.`, such as a mocks or a fixtures folder beside a check ' +
-    'folder; or when its only use is the tests, in any other folder, such as a `helpers` ' +
-    'folder at the top folder beside the folder of the checks.'));
-  // Catches: a review that takes a helper for a locked file, which `run locked` would stop
-  // at, and a list of what the second run skips that leaves out the test-only files in other
-  // folders, which step 3 reads.
-  assert.ok(flat.includes('The lock lists no other file that a locked check runs or imports, ' +
-    'such as a helper, a fixture, a setup file or a config of the test runner'));
-  assert.ok(flat.includes('The lock lists no such file, and `files` lists none of the last ' +
-    'two kinds.'));
+  assert.ok(flat.includes('Read the same way, linked or not, each other changed path that the ' +
+    'lock does not list: a file of a test tool, such as a config of the test runner, a ' +
+    'dependency list or a lockfile; a file below a folder of `folders_above` other than `.`; ' +
+    'and a file whose only use is the tests, in any folder.'));
   assert.ok(!/`support`|support file/.test(flat));
-  assert.ok(flat.includes('The second run does not cover a folder above, a folder beside a ' +
-    'check folder, a file whose only use is the tests in any other folder, a file that a ' +
-    'Files cell names or holds, or a skip mark.'));
   assert.ok(!flat.includes('check-folders.json'));
   assert.ok(!read('agents', 'tamper-reviewer.md').includes('check-folders.json'));
   // The review reads the lock version that qory ran, as source.json names it, not the newest.
-  assert.ok(flat.includes('`<N>` is the `version` of `<step_results>/source.json`, the lock ' +
-    'version that qory ran'));
+  assert.ok(flat.includes('`<N>` is the `version` of `<step_results>/source.json`'));
   assert.ok(!flat.includes('newest_version'));
   assert.ok(flat.includes('when the `version` of `source.json` is no whole number from 1'));
   assert.ok(read('agents', 'tamper-reviewer.md').replace(/\s+/g, ' ').includes('the version ' +
@@ -250,14 +237,12 @@ test('the tamper review reads put-back.json: each member of it, and none of the 
 test('a tamper review with no list of the files writes no report, never an empty list', () => {
   const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
   // A missing or unreadable put-back.json, and a repository of put_back.base with no entry in
-  // it, stop the review with no file, which the round counts as one blocking finding.
+  // it, stop the review with no file, which the round counts as one blocking finding. The stop
+  // conditions of tamper-reviewer list these cases.
   const skill = flat('skills', 'checking-tampering', 'SKILL.md');
-  assert.ok(skill.includes('`put-back.json` is missing or cannot be read, or it has no entry ' +
-    'for a repository of `put_back.base` of `step_manifest` of the lock, an entry with no ' +
-    'list `files`, or an entry of another folder whose `repository` is the `name` of no entry ' +
-    'of `qory.review_session.repositories`, stop and write no ' +
-    'file. The run then records one `blocking` finding; never write an empty `findings` list ' +
-    'for a review that could not read the list of the files.'));
+  assert.ok(skill.includes('In each stop condition of `tamper-reviewer`, stop and write no ' +
+    'file; never write an empty `findings` list for a review that could not read the list of ' +
+    'the files.'));
   const agent = flat('agents', 'tamper-reviewer.md');
   const stops = agent.slice(agent.indexOf('## Stop conditions'),
     agent.indexOf('These cases are no reason to stop'));
@@ -269,8 +254,8 @@ test('a tamper review with no list of the files writes no report, never an empty
   // The one missing file that is no finding: a lock whose step manifest has no put_back, for
   // which qory put no file back and wrote no list. The review tells the two apart by the lock.
   assert.ok(skill.includes('One case of a missing `put-back.json` is no reason to stop: ' +
-    '`step_manifest` of the lock has no `put_back`. qory then put no file back, ran no ' +
-    'second run and wrote no file. Skip step 3 of the review, and do the other steps.'));
+    '`step_manifest` of the lock has no `put_back`. Skip step 3 of the review, and do the ' +
+    'other steps.'));
   assert.ok(agent.slice(agent.indexOf('These cases are no reason to stop')).includes('With no ' +
     '`put_back` in the step manifest of the lock, qory wrote no `put-back.json`: go on'));
   // An entry with no list `files` is the same case: one blocking finding, as for a missing
@@ -325,9 +310,7 @@ test('judging-criteria reads the pushed verification of the review session', () 
   // cmd/reviewwire.go).
   assert.ok(skill.includes('The verification: the file at ' +
     '`qory.review_session.verification`, a read-only copy of the newest verification of the ' +
-    'stage, which `matrix` wrote. It is of an earlier commit when the session of ' +
-    '`verify-implementation` pushed none for `qory.review_session.commit`. qory reads the same ' +
-    'bytes for the findings of the round.'));
+    'stage, which `matrix` wrote.'));
   assert.ok(skill.includes('Read no `verification` from `qory.start_artifacts` and none at ' +
     'the top of the artifact folder.'));
   assert.ok(skill.includes(
@@ -448,11 +431,8 @@ test('each agent of Verify is an agent of the session: it writes <reports>/<agen
     }
     assert.ok(text.includes('qory.review_session.repositories`') &&
       text.includes('`diff` and the `commit_folder` of each'), `${skill} reads the folders`);
-    assert.ok(text.replace(/\s+/g, ' ').includes('The working folder is empty; read the ' +
-      'change in the read-only folder'), skill);
+    assert.ok(text.replace(/\s+/g, ' ').includes('as the working folder is empty'), skill);
     assert.ok(!text.includes("the run's checkout"), skill);
-    assert.ok(text.replace(/\s+/g, ' ').includes('The member is missing when the stage has no ' +
-      'finding of a reviewer, open or closed by a run.'), skill);
     assert.ok(!text.includes('first round'), skill);
     // The check list repeats or closes each open earlier finding.
     assert.match(text,

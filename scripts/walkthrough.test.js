@@ -475,7 +475,7 @@ test('the skills of the walkthrough state the layout and cite the limits of the 
   assert.equal(LIMITS.SHORT_CHANGE, 30);
   for (const heading of ['What and why', 'Changes, in <order rule>', 'Criteria',
     'Risk on merge', 'Not checked']) assert.ok(writing.includes(`## ${heading}`), heading);
-  assert.ok(writing.includes('120 words') && checking.includes('at most 7 '), 'limits');
+  assert.ok(writing.includes('at most 7 groups') && checking.includes('at most 7 '), 'limits');
   assert.ok(writing.includes('shortcut: after more than one Build run'));
   assert.ok(writing.includes('shortcut: the push check reads'));
   assert.ok(writing.includes('Nothing.'));

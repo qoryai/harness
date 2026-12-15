@@ -186,24 +186,21 @@ test('each change of the plan is reviewed again, also after the last review', ()
     .replace(/\s+/g, ' ');
   for (const part of ['Run `checks.cjs step end <id> done` with no flag before each start of ' +
     'that reviewer, also when the file did not change, and after each review, before you push, ' +
-    'lock or run the file. This call records nothing. When it only answers, it exits with 0 ' +
-    'and its last line is "Recorded nothing."; with another finding, such as an edit that no ' +
-    'step committed, it exits with 1. For `checks`, such an edit is no finding of this call: ' +
-    '`freeze` commits the checks after their review. Read the lines that these cases list with ' +
-    'either exit, and do nothing on a line that they do not list:',
-  'Start the same reviewer again with the input it got, the path of its text report and those ' +
-    'lines, and tell it to write only its report file, with the findings of that text report. ' +
+    'lock or run the file. This call records nothing: it exits 0 with the last line "Recorded ' +
+    'nothing.", or 1 with a finding, such as an edit that no step committed, except for ' +
+    '`checks`, which `freeze` commits after their review. Act only on these lines, with either ' +
+    'exit:',
+  'When the reviewed content did not change, start the same reviewer again with its input, the ' +
+    'path of its text report and those lines, to write only its report file. ' +
     // A start that writes only the report runs no `starts`, for a demo script too.
-    'That start does not count toward the reviewer\'s start limit, so run no `starts` before ' +
-      'it. This applies only when the file did not change since that review; a review of a ' +
-      'changed file counts as the skill of your workflow lists. The reviewed content changed ' +
-      'when the path in the line "The report of this file is <path>." differs from the path ' +
-      'that the call before the start printed. For `checks`, the reviewed content also ' +
-      'includes the files that the lock lists, and the session and the causes of the run that ' +
-      'name a criterion of the draft. Then run the call again.',
+    'That start does not count toward its start limit, so run no `starts` before it. Then run ' +
+      'the call again. The content changed when the path in "The report of this file is ' +
+      '<path>." differs from the one printed before the start; for `checks`, the content also ' +
+      'covers the files that the lock lists and the causes of the run that name a criterion of ' +
+      'the draft.',
   'When the line is still there after two such starts, run `step end <id> failed`',
-  'a line that starts with "Fix the blocking findings" means that the report file has a ' +
-    'blocking finding: push, lock and run nothing.']) {
+  'a line that starts with "Fix the blocking findings": the report file has a blocking ' +
+    'finding. Push, lock and run nothing']) {
     assert.ok(ledger.includes(part), part);
   }
   assert.ok(order.includes('After the last review, start the planner no more, not for a ' +
@@ -443,8 +440,6 @@ test('exploring-code keeps the form of its Report, so checking-proposals still r
   const explorer = fenced(section(agent('code-explorer'), 'Expected output'));
   assert.equal(form, explorer);
   for (const heading of headings) assert.ok(form.includes(heading), heading);
-  // The check of a proposal reads the places of the fast track from "Facts:" of this report.
-  assert.match(skill('checking-proposals'), /report lists each changed\sfile under\s"Facts:"/);
   assert.match(skill('exploring-code'), /\n## For a build plan\n/);
 });
 
@@ -471,9 +466,8 @@ test('exploring-code lists one source folder at a time, never with a bare patter
   'List one source folder at a time:',
   'With Glob, give `path: "<folder>"`, or a pattern that starts with the folder, such as ' +
     '`src/**/*.py`.',
-  'Give Glob no bare pattern, such as `*` or `**/*.ts`, on the whole working folder,',
-  'A bare pattern matches files at any depth, so it lists the dependency and build folders ' +
-    'too, and the list stops at 100 files.']) assert.ok(list.includes(rule), rule);
+  'Give Glob no bare pattern, such as `*` or `**/*.ts`, on the whole working folder,'])
+    assert.ok(list.includes(rule), rule);
   const leave = flat(section(text, 'What to leave out'));
   assert.ok(leave.includes('Once it knows the source folders, it searches one at a time, with ' +
     '`path: "<folder>"`, and the files at the top by name, so that no search reaches a folder ' +
@@ -563,12 +557,7 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   for (const sentence of ['the Files also list a folder for the new helpers and fixtures of ' +
     `the check: ${helperFolder}`,
   'A folder cell covers every file in it, existing and new. List the narrowest folder that a ' +
-    'step changes, such as `tests/support/`, not `tests/`: Verify runs each locked check a ' +
-    'second time, and there it keeps each file that a Files cell names or holds as the change ' +
-    'has it, and puts each other file in the folder of a check back as on its base commit.',
-  'The acceptance lock holds only the files of the checks. Build\'s test review and the ' +
-    'tamper review of Verify read each change to a helper, a fixture, a setup file or a ' +
-    'config of the test runner.']) {
+    'step changes, such as `tests/support/`, not `tests/`.']) {
     assert.ok(flat(text).includes(sentence), sentence);
   }
   assert.ok(flat(skill('checking-build-plans')).includes(helperFolder));
@@ -1822,7 +1811,7 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
     'changes or removes a criterion that a demo checks, or asks for other evidence');
   says(flat(skill('workflow-analyze-feedback')), '`plan-implementation` of this run changes the ' +
     'criteria and records the change, so this run writes no version and asks no member for it.');
-  says(flat(section(skill('running-a-software-workflow'), 'Change mode')), 'A line "Feedback ' +
+  says(flat(section(skill('running-a-software-workflow'), 'Change mode')), 'a line "Feedback ' +
     'changes: ac-2." before it lists the criteria whose words a person asks to change in a ' +
     'comment or a reply');
   // The ledger: a done plan replays for the same files, and runs as a new pass with the
@@ -2364,8 +2353,7 @@ test('the plan pins the criteria file, and a changed deliverable gets a new id',
   assert.ok(planning.includes('Plan from the `acceptance-criteria.json` whose path the run ' +
     'gives you'), planning);
   assert.ok(planning.includes('A deliverable that you change in its Change, Criteria, Files ' +
-    'or Check gets a new id, the next unused number above the highest id in the newest ' +
-    '`build-plan`'), planning);
+    'or Check gets the next unused id above the highest in the newest `build-plan`'), planning);
   const checking = flat(skill('checking-build-plans'));
   assert.ok(checking.includes('a new id for a row that differs from the row of its id in the ' +
     'newest version in its Change, Criteria, Files or Check'), checking);
@@ -2560,10 +2548,9 @@ test('the two sections on more than 7 deliverables are in running-a-software-wor
   'unchanged', () => {
   const text = MORE.slice(MORE.indexOf('## More than 7 deliverables\n'),
     MORE.indexOf('## Checks per type\n'));
-  // The SHA-256 of the two sections as workflow-plan-implementation had them, with each
-  // `${qory:agents/questions-writer}` written as `questions-writer`.
+  // The SHA-256 of the two sections, as cut to half for 1243 (a).
   assert.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),
-    'a22a0b87647c8f4afc09dc668fbc2ccd51a1b7ddb44fa653f19ca4fda071b869');
+    '9d39ade6c4e62e538b55a7d60e1e28c5e700dfbd830f741f673fe3b96b1ee98b');
   // The skill has no ${qory:...}: a compose writes a skill with one as a folder of links to
   // its files, and the checks script refuses the checks of a folder with a link.
   assert.doesNotMatch(MORE, /\$\{qory:/);

@@ -1187,8 +1187,10 @@ test('Explore copies only the destinations that the code explorer names, with on
   // The code explorer and the planner read and search each other folder of the run.
   has(read('skills/exploring-code/SKILL.md').replace(/\s+/g, ' '),
     'When you got the line "Folders:", the target\'s files also include each folder on it',
-    'give each source folder of each folder on it as `<source folder>` too',
-    'and of each folder on the line "Folders:" too',
+    'on it, an item `<name> at <folder>` below the top of the working folder: a target\'s ' +
+      'folder, which you read and search as the working folder.',
+    'search each source folder of each target\'s folder with',
+    'It searches the source folders of each target\'s folder.',
     'Write a file of a folder on the line "Folders:" as its name, a colon and the path');
   has(read('agents/code-explorer.md').replace(/\s+/g, ' '),
     'When you got the line "Folders:", read and search each folder on it too');
@@ -3777,7 +3779,6 @@ test('a word that asks for a screen the spec lacks: no second write-requirements
     /After a push of the spec or the acceptance criteria, or after a follow of `write-requirements` that pushed no spec while a later workflow of the same pass is still listed or has a pending item, do step 2\. Other pending items stay pending\./);
   // The rule and its end agree: write-requirements runs for the word until that follow.
   assert.match(planning, /does not list as `Mockup screen:`, until a follow of `write-requirements` after the word's `at` \(rule \d of/);
-  assert.match(planning, /it reruns `write-requirements`, then `draw-mockups`, until a follow of `write-requirements` after the word's `at`/);
   assert.match(planning, /and the log has no follow of `write-requirements` after the word's `at`: the spec needs a change/);
   // checking-shape covers the same word, so shape-reviewer sends it to write-requirements no more.
   const shape = read('skills/checking-shape/SKILL.md');
