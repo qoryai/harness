@@ -1242,15 +1242,50 @@ function plainRedirects(text) {
     .replace(/>(>?)[|!]/g, '>$1');
 }
 
-// zshGroups returns text with each group of zsh in a word, as zshGroup of the reports guard
-// reads it, as its braces: chec(k|x)s as chec{k,x,}s. A ( after =, <, > or $ starts a command
+// zshCloses returns the index of the ) of each ( of command that a ) closes before white
+// space, a quote, a backslash, ; & < > $ or a backtick, in one pass, for zshGroup.
+function zshCloses(command) {
+  const closes = new Map();
+  const open = [];
+  for (let at = 0; at < command.length; at += 1) {
+    const ch = command[at];
+    if (/[\s'"\;&<>$`]/.test(ch)) open.length = 0;
+    else if (ch === '(') open.push(at);
+    else if (ch === ')' && open.length) closes.set(open.pop(), at);
+  }
+  return closes;
+}
+
+// zshGroup returns { value, end } for the group of zsh whose ( is at start of command, such as
+// (r|x) in .(r|x)eports, or null for a ( that starts no such group. zsh reads a group in a word
+// as a glob: its | parts are alternatives, and a group at the end of a word can be a qualifier,
+// as in .rep*(N). A group is one in a word, inside, or one that a character of a word follows;
+// with no white space, quote, backslash, ; & < > or $ in it, and with no $ before it, which
+// starts $( ... ). value is the group as braces with one more alternative that is empty, as
+// {r,x,} for (r|x), so the guard expands it to every name that zsh can match and more; end is
+// the index of its closing ). closes is zshCloses of command: a caller that reads each ( of a
+// command passes it, so that the reads take time in the length of the command.
+function zshGroup(command, start, inside, closes = zshCloses(command)) {
+  if (command[start - 1] === '$') return null;
+  const end = closes.get(start);
+  if (end === undefined || end === start + 1) return null;
+  const next = command[end + 1];
+  const glued = next !== undefined && !/[\s;&|<>()]/.test(next);
+  if (!(inside || glued)) return null;
+  const value = command.slice(start, end + 1).replace(/\(/g, '{').replace(/\)/g, ',}')
+    .replace(/\|/g, ',');
+  return { value, end };
+}
+
+// zshGroups returns text with each group of zsh in a word, as zshGroup reads it, as its
+// braces: chec(k|x)s as chec{k,x,}s. A ( after =, <, > or $ starts a command
 // of zsh or an array, as in =(ls), <(ls), $(ls) or a=(b), and stays. zshCloses finds the ) of
 // each ( in one pass, so that a command of many (, as in a minified script, takes time in its
 // length, not in its square. A ( in quotes or after a backslash is text: zsh reads no glob
 // there, as in python3 -c "f(a)".
 function zshGroups(text) {
   if (!text.includes('(')) return text;
-  const closes = reportsGuard.zshCloses(text);
+  const closes = zshCloses(text);
   const quoted = new Set();
   let quote = null;
   for (let at = 0; at < text.length; at += 1) {
@@ -1269,7 +1304,7 @@ function zshGroups(text) {
   for (const at of [...closes.keys()].sort((a, b) => a - b)) {
     const before = text[at - 1];
     if (at < from || quoted.has(at) || /[=<>$]/.test(before || '')) continue;
-    const group = reportsGuard.zshGroup(text, at,
+    const group = zshGroup(text, at,
       before !== undefined && !/[\s;&|()`]/.test(before), closes);
     if (group === null) continue;
     parts.push(text.slice(from, at), group.value);
