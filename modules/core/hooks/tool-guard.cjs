@@ -821,7 +821,8 @@ function lockedFiles(args) {
       return { type: def.type, fix: 'Restore $QORY_HARNESS_HOME/inputs.json',
         problem: error.more.join('\n') };
     }
-    return { type: def.type, problem: error.message };
+    // The deny starts with the pull of the type, so it drops the line that says to pull again.
+    return { type: def.type, problem: error.message.replace(/^Pull the artifacts again\.\n/, '') };
   }
 }
 
