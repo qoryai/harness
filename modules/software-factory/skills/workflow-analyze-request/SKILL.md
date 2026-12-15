@@ -461,8 +461,7 @@ only these forms:
 <script folder>/versions.cjs compare proposal <N> <file>...
 ```
 
-Run the script only when your artifact folder is `/tmp/qory-artifacts`. With
-`.qory/artifacts`, which the script never reads, run no `copy`,
+When `copy` fails,
 tell the proposal writer at each start that the copy failed, and push the proposal without
 `compare`.
 

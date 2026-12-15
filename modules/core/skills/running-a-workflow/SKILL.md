@@ -346,8 +346,7 @@ forms:
 `<type>` has only lower-case letters and hyphens, `<N>` only digits, and each `<file>` is a
 whole path under the artifact folder. Exit status 2 means wrong arguments.
 
-Run the script only when your artifact folder is `/tmp/qory-artifacts`. With another folder,
-run no `copy`, tell the writer at each start that the copy failed, and push
+When `copy` fails, tell the writer at each start that the copy failed, and push
 each output without `compare`.
 
 ## Copy the newest version

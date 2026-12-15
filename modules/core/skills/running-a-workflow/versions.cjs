@@ -17,7 +17,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ARTIFACTS = '/tmp/qory-artifacts';
+const { moduleFolders } = require('./lib/module-folders.cjs');
+const { pluginFolder } = require('./lib/plugin.cjs');
+
 const TYPE = /^[a-z-]+$/;
 const NUMBER = /^[0-9]+$/;
 const USAGE = 'Usage: versions.cjs copy <type> <N> | compare <type> <N> <file>...';
@@ -33,6 +35,15 @@ function inside(file, root) {
     !relative.startsWith(`..${path.sep}`) &&
     !path.isAbsolute(relative)
   );
+}
+
+// artifactsOf returns the artifact folder that the tool guard uses: folder of hooks/end-gate.cjs
+// of the core module in the harness home of script, from the working folder. With no core
+// module, it is .qory/artifacts of the working folder.
+function artifactsOf(script) {
+  const core = moduleFolders(pluginFolder(script)).find(({ name }) => name === 'core');
+  if (!core) return path.resolve('.qory', 'artifacts');
+  return require(path.join(core.folder, 'hooks', 'end-gate.cjs')).folder(process.cwd());
 }
 
 // versionFiles returns the regular files of <root>/<type>/main/v<N>/, by name.
@@ -103,7 +114,9 @@ function compare(root, type, number, given) {
   return lines;
 }
 
-function main(argv, deps = { artifacts: ARTIFACTS, out: process.stdout, err: process.stderr }) {
+function main(argv, deps = {
+  artifacts: artifactsOf(process.argv[1]), out: process.stdout, err: process.stderr,
+}) {
   const [verb, type, number, ...files] = argv;
   const wrong = (why) => {
     deps.err.write(`${why}\n${USAGE}\n`);
@@ -124,9 +137,8 @@ function main(argv, deps = { artifacts: ARTIFACTS, out: process.stdout, err: pro
     try {
       root = fs.realpathSync(deps.artifacts);
     } catch {
-      throw new Refusal(
-        `Run the script only in a run.\nThe artifact folder ${deps.artifacts} does not exist.`,
-      );
+      throw new Refusal(`Pull the work item's artifacts first.\nThe artifact folder ` +
+        `${deps.artifacts} does not exist.`);
     }
     if (verb === 'copy') {
       deps.out.write(`${copy(root, type, number)}\n`);
