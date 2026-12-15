@@ -2501,10 +2501,8 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     ...call.paths.map((one) => path.resolve(joined(cwd, one)))], [artifacts,
     path.join(root, '.qory', 'artifacts')], fold) : null;
   if (other) return `${REPORT_KEPT}The call writes ${other}.`;
-  // An agent whose file has a writes key writes those files of the artifact folder only, and a
-  // reviewer with no such key writes only its reports.
-  const scope = agent && !own
-    ? scopeOf(input, runtime, env, root) ?? (reviewer ? [] : null) : null;
+  // An agent whose file has a writes key writes those files of the artifact folder only.
+  const scope = agent && !own ? scopeOf(input, runtime, env, root) : null;
   if (scope !== null) {
     const refused = scopedDeny({ call, scope, artifacts, walked, reads, fold });
     if (refused !== null) return refused;
@@ -2517,6 +2515,13 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     words: () => segments(call.command, cwd).map((one) => plainWords(one.words)),
   }) : null;
   if (refusedStart !== null) return `${refusedStart}The command is ${reviewShown(call.command)}.`;
+  // A reviewer with no writes key writes only its reports, as an agent whose key lists no file
+  // does, after the denies of the shell above and of the lock below.
+  const confinedReviewer = reviewer && !own && scope === null;
+  if (confinedReviewer && call.kind === 'shell') {
+    const refused = scopedDeny({ call, scope: [], artifacts, walked, reads, fold });
+    if (refused !== null) return refused;
+  }
   const multi = call.kind === 'shell' ? multiRedirect(call.command, cwd) : null;
   if (multi !== null) {
     return `${MULTI}The redirect target ${reviewShown(multi)} has a brace list of more than one ` +
@@ -2547,6 +2552,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   }
   const unsure = walked.find((one) => one.unsure);
   if (unsure) return `${UNSURE}The call writes ${unsure.real}.`;
+  if (confinedReviewer) return scopedDeny({ call, scope: [], artifacts, walked, reads, fold });
   // The main session of a reviewer, which qory starts with qory.review or qory.hook_session in
   // inputs.json, writes its report outside the artifact folder.
   if (agent || reviewerSession(env)) return null;
