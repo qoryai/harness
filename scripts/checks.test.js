@@ -15187,29 +15187,40 @@ test('end: with no point to write, the third failed check ends with no verdict',
   assert.match(verdicts(qory.args)[0], ESCALATED);
 });
 
-// With an outbox folder, the third failed check of a session that recorded no verdict writes
-// fault.json there, so that the run stops as a fault of the harness and never reads as
-// succeeded.
+// With an outbox folder, the third failed check of a judging session that recorded no verdict
+// writes fault.json there, also in a round before the last, so that the run stops as a fault of
+// the harness and never reads as succeeded. In the last round, an unfinished line escalates.
 test('end: with no point to write and an outbox, the third failed check writes fault.json', () => {
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
   const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
   composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
-  const ending = (judges) => {
-    const placed = noPointPlugin('write-notes', '', judges);
+  const ending = (judges, round, more = '') => {
+    const placed = noPointPlugin('write-notes', more, judges);
     const root = fixture();
-    const qory = stub();
+    const qory = stub(0, { stage: { round, rounds: 2 } });
     const run = () => call({ cwd: tmp, env: inSession(qory, '1'), ...placed },
       ['end', root, '--inputs', inputs]);
     return { root, qory, run };
   };
   // A workflow that does not judge ends with no verdict: a later session of the round judges.
-  const later = ending(false);
+  const later = ending(false, 1);
   later.run();
   later.run();
   assert.match(later.run().lines.at(-1), /; check 3 of 3, so end sends no verdict\.$/);
   assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
-  const { root, qory, run } = ending(true);
+  // In the last round, the line that the registry has under unfinished still escalates.
+  const LINE = 'The notes could not be written.';
+  const last = ending(true, 2, `unfinished: { 'write-notes': ${JSON.stringify(LINE)} },`);
+  assert.match(last.run().lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/);
+  last.run();
+  assert.match(last.run().lines.at(-1), /; check 3 of 3, so the run ends: wrote 1 point /);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(last.root, 'points.json'), 'utf8')),
+    [{ text: LINE, action: 'run_again' }]);
+  assert.match(verdicts(last.qory.args)[0], ESCALATED);
+  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+  // In a round before the last, the fault stops the run: a later round would fail the same way.
+  const { root, qory, run } = ending(true, 1);
   assert.match(run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
   run();
   const third = run();
