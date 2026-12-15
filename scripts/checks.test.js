@@ -2059,6 +2059,11 @@ test('decision record: every Mermaid block that Qory Apiary draws starts its lin
     const above = ['decision-record.md', '## Decisions\n', `## Decisions\n\n${block}\n`];
     fails(push(fixture(above), 'decision-record'), RECORD_FENCE);
   }
+  // A block at the line start above the decisions gets every check of a block.
+  const top = (text) => ['decision-record.md', '## Decisions\n', `## Decisions\n\n${text}\n`];
+  passes(push(fixture(top('```mermaid\nflowchart LR\n  A --> B\n```')), 'decision-record'));
+  fails(push(fixture(top('```mermaid\nsankey-beta\n```')), 'decision-record'),
+    /^Start the Mermaid block of decision-record\.md with a type that Qory Apiary draws\./);
   // A block at the line start with url( is refused, whatever the entity in the info string.
   fails(push(fixture(third('```&#109;ermaid\nflowchart LR\n  A --> url(x)\n%%{init: {}}%%\n```')),
     'decision-record'), FENCE);

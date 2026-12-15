@@ -3753,7 +3753,6 @@ test('every type family exits 3 when the store lacks the newest version that cou
       'main', 'questions.json', data('questions.json')],
     // The documents of software-factory.
     same('acceptance-criteria', 'acceptance-criteria.json'),
-    same('decision-record', 'decision-record.md'),
     same('demo-scenarios', 'demo-scenarios.md'),
     // The types of Build and Verify, and a type of several names.
     ['build-ledger', 'build-ledger.json', sample('build-ledger'), 'build-ledger', 'main',

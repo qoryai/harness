@@ -20,7 +20,7 @@ check read the newest such answer as the limit (`skills/planning-builds/SKILL.md
 The session ends the ledger step `plan` as `failed`
 (`skills/running-a-software-workflow/SKILL.md:71`). The ledger schema has the escalation
 reason `plan-limit`, but no code writes it
-(`skills/running-a-software-workflow/schemas/build-ledger.schema.json:292`).
+(`skills/running-a-software-workflow/schemas/build-ledger.schema.json:287`).
 
 ## The members' answers
 

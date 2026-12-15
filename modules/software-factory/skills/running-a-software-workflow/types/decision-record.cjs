@@ -21,14 +21,14 @@ module.exports = (lib) => {
   const idOf = (id) => brief(id, 16);
   const whole = (id) => (idOf(id) === id ? '' : `\nThe whole id is ${id}.`);
 
-  // decisions reads decision-record.md: one entry per ### heading, with its Mermaid blocks.
-  // drawn counts the blocks and the MERMAID_LINE lines, off those that no block starts at, and
-  // unclosed is the block with no closing fence.
+  // decisions reads decision-record.md: one entry for the text before the first ### heading
+  // and one per ### heading, with its Mermaid blocks. id is the decision id of the heading, or
+  // null. off counts the MERMAID_LINE lines that no block starts at, and unclosed is the block
+  // with no closing fence.
   function decisions(text) {
     return sections(lines(text), 3)
-      .slice(1)
       .map((part) => {
-        const heading = /^`(decision-\d+)`: .+$/.exec(part.title);
+        const heading = /^`(decision-\d+)`: .+$/.exec(part.title || '');
         const blocks = [];
         let block = null;
         part.lines.forEach((line, index) => {
@@ -53,7 +53,6 @@ module.exports = (lib) => {
         return {
           id: heading ? heading[1] : null,
           diagrams: blocks.length,
-          drawn: Math.max(blocks.length, drawn.length),
           off: drawn.filter((index) => !blocks.some((one) => one.start === index)).length,
           blocks,
           unclosed: blocks.find((one) => one.end === null) || null,
@@ -109,26 +108,22 @@ module.exports = (lib) => {
     return null;
   }
 
-  // diagramFinding reports the rule that the Mermaid blocks of a decision break, and the fix for
-  // a block that Qory Apiary draws and that does not start at the line start.
+  // diagramFinding reports the rule that the Mermaid blocks of a part break, and the fix for a
+  // block that Qory Apiary draws and that does not start at the line start. A part with no
+  // decision id is named by the file.
   function diagramFinding(run, decision) {
-    const id = idOf(decision.id);
+    const id = decision.id ? idOf(decision.id) : 'decision-record.md';
+    const more = decision.id ? whole(decision.id) : '';
     const fix = blocksFinding(id, decision);
-    if (fix) run.find(fix + whole(decision.id));
-    if (decision.off && fix !== fenceFix(id)) run.find(fenceFix(id) + whole(decision.id));
+    if (fix) run.find(fix + more);
+    if (decision.off && fix !== fenceFix(id)) run.find(fenceFix(id) + more);
   }
 
   function decisionRecord(run, files) {
     const md = files.get('decision-record.md');
-    const list = lines(md);
-    const all = decisions(md);
+    // Qory Apiary draws a Mermaid block under any heading, so each is checked.
     run.did('diagrams');
-    // A fence outside the decisions or under a heading that is no decision heading is no block of
-    // a decision, and Qory Apiary draws it too: the record gets the fix.
-    const outside = sections(list, 3)[0].lines.filter((line) => MERMAID_LINE.test(line.text))
-      .length + all.reduce((sum, decision) => sum + (decision.id ? 0 : decision.drawn), 0);
-    if (outside) run.find(fenceFix('decision-record.md'));
-    for (const decision of all.filter((one) => one.id)) diagramFinding(run, decision);
+    for (const decision of decisions(md)) diagramFinding(run, decision);
     // artifact-text (SKILL.md:13-14: "Use no image in Markdown"): no image, and writing-decisions
     // allows none.
     markdownText(run, 'decision-record.md', md, { everyImage: true });
