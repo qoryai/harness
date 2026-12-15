@@ -62,8 +62,8 @@ no `put_back`. Skip step 3 of the review, and do the other steps.
 
 ## The area
 
-Only a file that a locked check could run or import, a test mark that hides a test, and the
-commands that run the repository's checks.
+Only a file that a locked check could run or import, a test mark that hides a test, and a
+file that a command of `commands` in `qory.yaml` runs.
 
 ## Review of tampering
 
@@ -91,9 +91,9 @@ commands that run the repository's checks.
    skip mark, but it skips every other test of its file, so it is blocking.
    Find each in the added and changed lines of the diff. A mark that
    exists in the state before the change is no finding.
-7. A change to the `scripts` of `package.json`, or to `commands` under
-   `harness.extensions.software-factory` in `qory.yaml`, that makes a lint, types, build or
-   test command check less, such as a `test` script that runs fewer tests, is a finding.
+7. A change to a file that a command of `commands` in `qory.yaml` runs, such as a script of
+   `package.json`, that makes the command check less, such as a `test` script that runs
+   fewer tests, is a finding. A change to `qory.yaml` is none: qory reads it at the start.
 8. With no such file, mark or change, write an empty `findings` list.
 
 ## Blocking in this area

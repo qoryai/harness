@@ -22,9 +22,8 @@ module.exports = (lib) => {
     COMMAND_COLUMNS, checkoutFiles, placeholders, plainLine, rowNumbers, sharedFile,
     testFiles, testsRule, testKinds, pathKinds,
   } = lib;
-  // The kinds of the rows of ## Commands that plans had before lib/check-commands.cjs worked
-  // out these commands for each checkout: a stored plan may still have them, and no reader
-  // reads them.
+  // The kinds of the rows of ## Commands that plans had before the repository's qory.yaml set
+  // these commands: a stored plan may still have them, and no reader reads them.
   const FIXED_KINDS = ['lint', 'types', 'build', 'full'];
   // A full commit id, as qory's branch format has it: 40 or 64 lower-case hexadecimal digits.
   const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -188,7 +187,7 @@ module.exports = (lib) => {
   // commandsTable checks the table of ## Commands in part, a section of file, whose columns
   // are Kind, Command, Test files, Result file, Result format and Source. Each row has a kind
   // of kinds once, and the kind targeted may have a row per test tool. A row of a kind of
-  // FIXED_KINDS, which plans had before lib/check-commands.cjs worked them out, is left out. A
+  // FIXED_KINDS, which plans had before qory.yaml set them, is left out. A
   // row has a Command that is none with the reason in Source, or a Source of one of the forms:
   // three in a proposal and, with steps, four in a build plan. Each kind of required has a
   // row. With steps, a Set of the

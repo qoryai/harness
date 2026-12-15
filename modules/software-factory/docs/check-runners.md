@@ -382,12 +382,12 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 `## Commands in <name>` of the build plan, and the time limit of the
 `command_limits_minutes` of the folder's entry
 (`skills/running-a-software-workflow/verbs/probe.cjs:219-220`, `:254-255`). `run targeted`,
-`run lint`, `run types` and `run build` take `--folder <name>` with `--inputs` too: the kind
-runs the row of `## Commands in <name>` in the folder's checkout, with the
-`command_limits_minutes` of the `harness_extensions` of its entry, and its record has
-`folder: <name>`. `run locked` takes no `--folder`
-(`skills/running-a-software-workflow/verbs/run.cjs:153-159`, `:181-184`, `:199`, `:990-999`,
-`skills/running-a-software-workflow/lib/repository-settings.cjs:344`).
+`run lint`, `run types` and `run build` take `--folder <name>` with `--inputs` too: in the
+folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
+run the `commands` of its entry, each with the `command_limits_minutes` of the
+`harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:156-166`, `:182-184`, `:198`,
+`:996-1005`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`, `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
 member `folders`.

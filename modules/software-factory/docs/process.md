@@ -459,8 +459,9 @@ holds them.
   members (qory `docs/run.md:4001-4003`).
 - The clone of qory's push check of a lock has the folder of each change request other than
   `.` at its head, under `.qory/change-requests/<name>` (qory `docs/run.md:8926-8933`).
-- qory also runs the full suite of each folder of the run, after that of the working
-  folder, with the command that `checks.cjs fixed --kind test --folder <name>` prints. The review reads it as that of the working folder, from
+- qory also runs the full suite of each folder of the run that sets `commands.test` in its
+  `qory.yaml`, after that of the working folder. The review reads it as that of the working
+  folder, from
   the `suite_result` of the folder's entry in `qory.review_session.repositories` (qory
   `docs/run.md:5872-5883`, `:8213-8219`).
 

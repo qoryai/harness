@@ -76,8 +76,8 @@ with its Criteria cell.
 ## The commands
 
 One `targeted` row per test tool, and a `serve` row when a criterion is planned as `Demo`, in
-the columns of the example. The run works out lint, types, build and the full suite for each
-folder, so write no row for them.
+the columns of the example. Lint, types, build and the full suite run the commands of the
+repository's `qory.yaml`, so write no row for them.
 
 - **targeted:** one row per test tool. Write `{path}` where the paths of the test files go,
   or `{folder}` where their folder goes. Test files are globs in backticks; no file matches
@@ -100,8 +100,7 @@ line into a separate row, with its `{path}` or `{folder}` unchanged. A line
 ## No full test suite
 
 When the repository has no full test suite, make the first deliverable, `d-1`, create it,
-with the command that runs every test, such as the `test` script of `package.json`. Write the
-`targeted` rows with its commands, and `plan: d-1` as their Source. Never ask a person for
+with the command that runs every test. Write the `targeted` rows with its commands, and `plan: d-1` as their Source. Never ask a person for
 the command.
 
 ## The app address

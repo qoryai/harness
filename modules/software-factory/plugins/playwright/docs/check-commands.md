@@ -43,11 +43,6 @@ The command sets the reporters and the result file, so the project needs no chan
 
 ## Limits
 
-- Playwright has no `test` row, so `test` runs Vitest only, unless `package.json` has a
-  `test` script that a package manager's row runs. The kind `test` takes the row of one
-  module, and a second module with a `test` row would need `commands.test` in `qory.yaml` in
-  each repository with both. Code: `fixedOf` of
-  `modules/software-factory/skills/running-a-software-workflow/lib/check-commands.cjs`.
 - A repository whose Vitest tests are named `*.spec.ts` gets them run by the `playwright`
   row. One whose Playwright tests are named `*.test.ts` gets them run by the `vitest` row.
   Rename such files to fit the `tests` of their tool.

@@ -150,8 +150,9 @@ write "Standard track.", with no `## Commands`.
 
 On the fast track, write `## Commands` after `## Track`: one table with the columns `Kind`,
 `Command`, `Test files`, `Result file`, `Result format` and `Source`, with a row `serve` when
-a report, a file or a module line shows the command that starts the app, else no row. The
-run works out lint, build and the full suite, so write no row for them.
+a report, a file or a module line shows the command that starts the app, else no row. Lint,
+build and the full suite run the commands of the repository's `qory.yaml`, so write no row
+for them.
 
 - **Test files, Result file, Result format:** `none`.
 - **Command:** one that the code explorer's report, a file or a module line shows.

@@ -222,13 +222,6 @@ every key of `software-factory` and its shape:
   line, with no tab, no other control character (U+0000 to U+001F and U+007F to U+009F), no
   line or paragraph separator (U+2028, U+2029) and no bidirectional control or mark
   (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C).
-- `commands`: the command of each kind of check in the repository of the file, with the
-  optional keys `install`, `lint`, `types`, `build` and `test`, each one line of 1 to 1000
-  characters, such as `"test": "npm test"`, and no other key. A command set here counts
-  before the commands of the modules. `install` installs what the checks need: the
-  acceptance lock writes it into the step manifest, and qory runs it before the full test
-  suite, `test`. The file of a change request's folder sets them for the checks in that
-  folder, and so do its `command_limits_minutes`.
 - `command_limits_minutes`: time limits for the checks' commands, in whole minutes, with
   the optional keys `full_suite`, `fast_checks` and `targeted_checks`, each a whole number
   from 1 to 60, and no other key.

@@ -84,8 +84,7 @@ test('each check-commands.json, change-commands.json and surface-rules.json pass
       assert.deepEqual(schema.errors(loaded, readJson(full), `${name}/${file}`), [], full);
     }
   }
-  assert.deepEqual(found.commands.sort(), ['nextjs', 'playwright', 'pnpm', 'typescript',
-    'vitest']);
+  assert.deepEqual(found.commands.sort(), ['nextjs', 'playwright', 'vitest']);
   assert.deepEqual(found.changes.sort(), ['drizzle', 'pnpm']);
   assert.deepEqual(found.rules, ['nextjs']);
   assert.deepEqual(readJson(path.join(PLUGINS, 'nextjs/surface-rules.json')).screens,
@@ -108,21 +107,15 @@ const MANAGERS = [['pnpm-lock.yaml', PNPM], ['package-lock.json', 'npx'], ['yarn
 test('each module has one row set per package manager, pnpm first', () => {
   const rows = (name) => readJson(path.join(PLUGINS, name, 'check-commands.json'))
     .map((row) => `${row.kind} ${row.when.join(',')} ${row.command}`);
-  assert.deepEqual(rows('typescript'), [
-    ...MANAGERS.map(([lock, run]) => `types ${lock} ${run} tsc --noEmit`),
-    ...MANAGERS.flatMap(([lock, run]) => ['eslint.config.*', '.eslintrc.*']
-      .map((config) => `lint ${lock},${config} ${run} eslint .`))]);
-  assert.deepEqual(rows('nextjs'), [
-    ...MANAGERS.map(([lock, run]) => `build ${lock} ${run} next build`),
-    ...MANAGERS.map(([lock, run]) => `serve ${lock} ${run} next dev`)]);
+  assert.deepEqual(rows('nextjs'), MANAGERS.map(([lock, run]) =>
+    `serve ${lock} ${run} next dev`));
   const vitest = (run) => `${run} vitest run --reporter=default --reporter=junit ` +
     '--outputFile.junit=node_modules/.cache/qory/junit.xml';
-  assert.deepEqual(rows('vitest'), ['targeted', 'test'].flatMap((kind) =>
-    MANAGERS.map(([lock, run]) => `${kind} ${lock} ${vitest(run)}`)));
+  assert.deepEqual(rows('vitest'), MANAGERS.map(([lock, run]) =>
+    `targeted ${lock} ${vitest(run)}`));
   // The targeted rows run the unit tests only, so a Playwright spec matches no row.
   for (const row of readJson(path.join(PLUGINS, 'vitest/check-commands.json'))) {
-    assert.deepEqual(row.tests, row.kind === 'targeted' ? ['**/*.test.ts', '**/*.test.tsx']
-      : undefined);
+    assert.deepEqual(row.tests, ['**/*.test.ts', '**/*.test.tsx']);
   }
   // Playwright offers targeted only: the variable sets the JUnit file, so that the project
   // needs no reporter in its config, and --output keeps test-results/ out of the checkout.
@@ -132,22 +125,6 @@ test('each module has one row set per package manager, pnpm first', () => {
     assert.deepEqual([row.tests, row.result], [SPEC_GLOBS,
       { file: PLAYWRIGHT_JUNIT, format: 'junit' }]);
   }
-});
-
-test('pnpm offers one install row, with the store folder of its variables', () => {
-  // Catches: a row with no --store-dir, whose pnpm uses another store than the session and
-  // stops pnpm add (ERR_PNPM_UNEXPECTED_STORE), as the step gets no variable of the module.
-  // The other rows run a script of package.json, with the option before run.
-  const run = (kind, script) => ({ kind, when: ['pnpm-lock.yaml'], script,
-    command: `pnpm --config.verify-deps-before-run=false run ${script}` });
-  assert.deepEqual(readJson(path.join(PLUGINS, 'pnpm/check-commands.json')), [{
-    kind: 'install', when: ['pnpm-lock.yaml'],
-    command: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store' },
-  run('lint', 'lint'), run('types', 'typecheck'), run('build', 'build'), run('test', 'test')]);
-  const store = /^ {2}pnpm_config_store_dir: (.+)$/m.exec(fs.readFileSync(path.join(PLUGINS,
-    'pnpm/qory-module.yaml'), 'utf8'))[1];
-  assert.ok(readJson(path.join(PLUGINS, 'pnpm/check-commands.json'))[0].command
-    .endsWith(` --store-dir ${store}`));
 });
 
 test('the settings of nextjs allow its skill and its agent, and nothing else', () => {
@@ -405,32 +382,6 @@ test('the verb commands prints the rows of the package manager of the checkout',
   assert.deepEqual(commandLines('package.json'), ['No module offers check commands.']);
 });
 
-test('the verb fixed takes a script of package.json before the row of a tool', () => {
-  // fixedOf returns the command of kind in a checkout with files, whose package.json has
-  // scripts.
-  const fixedOf = (kind, scripts, ...files) => {
-    const cwd = checkoutWith('package.json', ...files);
-    fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({ scripts }));
-    const result = call(['fixed', '--kind', kind], { cwd });
-    assert.equal(result.status, 0, result.out + result.err);
-    return JSON.parse(result.out);
-  };
-  const pnpm = 'pnpm --config.verify-deps-before-run=false run';
-  assert.deepEqual(fixedOf('lint', { lint: 'eslint .' }, 'pnpm-lock.yaml', 'eslint.config.mjs'),
-    { install: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store',
-      command: `${pnpm} lint`, result: 'none', format: 'none' });
-  assert.equal(fixedOf('types', {}, 'pnpm-lock.yaml').command, `${PNPM} tsc --noEmit`);
-  assert.equal(fixedOf('types', { typecheck: 'tsc -b' }, 'pnpm-lock.yaml').command,
-    `${pnpm} typecheck`);
-  assert.deepEqual(fixedOf('test', {}, 'pnpm-lock.yaml'), { install: 'pnpm install ' +
-    '--frozen-lockfile --store-dir /tmp/pnpm-store', command: vitestLine(PNPM),
-  result: 'node_modules/.cache/qory/junit.xml', format: 'junit' });
-  // No pnpm module row for npm: the tool's row counts, and no ESLint configuration, no lint.
-  assert.equal(fixedOf('test', { test: 'vitest' }, 'package-lock.json').command,
-    vitestLine('npx'));
-  assert.equal(fixedOf('lint', { lint: 'eslint .' }, 'yarn.lock').command, null);
-});
-
 // The test files of usual layouts: Playwright specs in e2e/ or tests/, and Vitest tests beside
 // the code or in tests/.
 const LAYOUTS = ['e2e/orders.spec.ts', 'e2e/orders/list.spec.ts', 'tests/home.spec.ts',
@@ -573,7 +524,7 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
     assert.match(ask(words) || '', new RegExp(`^Run checks\\.cjs command ${name} in place of `),
       words.join(' '));
   }
-  const checkRows = ['typescript', 'nextjs', 'vitest', 'playwright'].flatMap((name) =>
+  const checkRows = ['nextjs', 'vitest', 'playwright'].flatMap((name) =>
     readJson(path.join(PLUGINS, name, 'check-commands.json'))).map((row) => row.command);
   // The guard reads the words right after pnpm, its options and the values that may follow
   // them, so a word of a row later in the command is no run. The hook passes the words of the

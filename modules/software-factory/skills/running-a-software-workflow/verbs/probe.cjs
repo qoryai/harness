@@ -239,7 +239,7 @@ module.exports = (lib) => {
       throw new Missing('Commit once, then probe again: the checkout has no commit to copy.');
     }
     if (work.excluded) throw new Missing(work.excluded);
-    const changed = lib.changesOf(work, plan, undefined, io.plugin);
+    const changed = lib.changesOf(work, plan);
     if (changed.length) {
       throw new Missing('Freeze the step first, then probe again: the checkout has ' +
         `${plural(changed.length, 'changed path')}.`);

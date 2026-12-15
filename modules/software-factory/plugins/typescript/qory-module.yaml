@@ -1,6 +1,5 @@
 apiVersion: qory.dev/v1alpha1
 name: typescript
 description: >-
-  The plugin of the software factory for TypeScript: the role note typescript-code, and
-  check commands for types and lint.
+  The plugin of the software factory for TypeScript: the role note typescript-code.
 egress: []

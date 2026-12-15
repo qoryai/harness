@@ -54,9 +54,7 @@ module.exports = (lib) => {
     // The result files of the plan are of the working folder.
     let changed = work.changed;
     try {
-      if (name === undefined) {
-        changed = lib.changesOf(work, lib.readPlan(io), undefined, io.plugin);
-      }
+      if (name === undefined) changed = lib.changesOf(work, lib.readPlan(io));
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
     }

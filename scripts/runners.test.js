@@ -162,20 +162,14 @@ function pulled(dir, newest) {
   }] }));
 }
 
-// LINT is the lint command of a harness report that checkout writes.
+// LINT is the lint command that the qory.yaml of a checkout sets, which commandsIn passes.
 const LINT = { lint: 'node tool/lint.js' };
 // NO_TOOL is a targeted row whose test tool does not exist.
 const NO_TOOL = '| targeted | `no-such-tool-y` | `**` | `out/junit.xml` | junit | x |';
 
-// commandsOf returns the harness report of a repository whose qory.yaml sets commands, and
-// limits as command_limits_minutes when given.
-const commandsOf = (commands, limits) => ({ extensions: { 'software-factory': { commands,
-  ...(limits ? { command_limits_minutes: limits } : {}) } } });
-
 // checkout makes a checkout with one commit and the build plan as version 1 in
-// .qory/artifacts, or with no build plan when plan is null, and a harness report whose
-// commands are commands when given, and returns its folder.
-function checkout(plan = PLAN(), commands = null) {
+// .qory/artifacts, or with no build plan when plan is null, and returns its folder.
+function checkout(plan = PLAN()) {
   count += 1;
   const dir = path.join(tmp, `c${count}`);
   newest = dir;
@@ -194,7 +188,6 @@ function checkout(plan = PLAN(), commands = null) {
   sh(dir, 'init', '-q');
   sh(dir, 'add', '-A');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'start');
-  if (commands) write(dir, '.qory/harness-report.json', JSON.stringify(commandsOf(commands)));
   if (plan === null) {
     write(dir, '.qory/artifacts/index.json', JSON.stringify({ artifacts: [] }));
     return dir;
@@ -725,8 +718,9 @@ test('run targeted: a failed test that passes alone counts as passed, and the li
 });
 
 test('run: a missing tool and a timeout are red', () => {
-  const dir = checkout(PLAN(), { lint: 'no-such-tool-of-the-test' });
-  const missing = call(dir, ['run', 'lint']);
+  const dir = checkout();
+  const inputs = inputsFile(commandsIn({ lint: 'no-such-tool-of-the-test' }));
+  const missing = call(dir, ['run', 'lint', '--inputs', inputs]);
   assert.equal(missing.status, 1);
   assert.deepEqual(missing.lines.slice(0, 2), ['Install the tool that the lint command needs.',
     '  The shell exited 127, so the program does not exist or cannot run.']);
@@ -770,15 +764,19 @@ test('run: a result file that the run did not write is red', () => {
 });
 
 test('run: lint by its exit status, a kind with no command, and wrong arguments', () => {
-  const dir = checkout(PLAN(), LINT);
-  assert.equal(call(dir, ['run', 'lint']).status, 0);
-  const red = call(dir, ['run', 'lint'], { env: { FAKE_LINT: '1' } });
+  const dir = checkout();
+  const inputs = inputsFile(commandsIn(LINT));
+  assert.equal(call(dir, ['run', 'lint', '--inputs', inputs]).status, 0);
+  const red = call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_LINT: '1' } });
   assert.equal(red.status, 1);
   assert.deepEqual(red.lines.slice(0, 2), ['Fix what the lint command reports, then run lint again.',
     '  It exited 2.']);
-  const none = call(dir, ['run', 'types']);
-  assert.equal(none.status, 0);
-  assert.match(none.lines.at(-1), /^Ran no types command on [0-9a-f]{12}: no module offers one, and qory\.yaml sets none\.$/);
+  // A kind that qory.yaml does not set runs nothing, and so does each kind outside a run.
+  for (const argv of [['run', 'types', '--inputs', inputs], ['run', 'lint']]) {
+    const none = call(dir, argv);
+    assert.equal(none.status, 0, none.out);
+    assert.match(none.lines.at(-1), /^Ran no (types|lint) command on [0-9a-f]{12}: qory\.yaml sets none\.$/);
+  }
   assert.equal(call(dir, ['run', 'locked']).status, 3);
   assert.equal(call(dir, ['run', 'locked', 'ac-x']).status, 2);
   assert.equal(call(dir, ['run', 'lint', 'a.js']).status, 2);
@@ -907,10 +905,10 @@ function proposed(dir, text, { approved = 'ver_p1', file = true, track = 'fast-t
   fs.writeFileSync(path.join(folder, 'index.json'), JSON.stringify(index));
   if (file) write(folder, 'proposal/main/v1/proposal.md', text);
   return inputsFile({ ...(track === null ? {} : { track }),
-    qory: { harness_extensions: commandsOf(commands).extensions, start_artifacts: folder } });
+    qory: { harness_extensions: {}, commands, start_artifacts: folder } });
 }
 
-test('run: on the fast track, lint and build run the fixed commands of the inputs', () => {
+test('run: on the fast track, lint and build run the commands of qory.yaml', () => {
   const dir = checkout();
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS), { commands: LINT });
   const lint = call(dir, ['run', 'lint', '--inputs', inputs]);
@@ -921,7 +919,7 @@ test('run: on the fast track, lint and build run the fixed commands of the input
   const build = call(dir, ['run', 'build', '--inputs', inputs]);
   assert.equal(build.status, 0, build.out);
   assert.match(build.lines.at(-1),
-    /^Ran no build command on [0-9a-f]{12}: no module offers one, and qory\.yaml sets none\.$/);
+    /^Ran no build command on [0-9a-f]{12}: qory\.yaml sets none\.$/);
 });
 
 test('run: on the fast track, targeted exits 3, and a proposal with no table too', () => {
@@ -1000,8 +998,8 @@ const inputsFile = (value, { bare = false } = {}) => {
 const ofInputs = (value) => ({ qory: { harness_extensions: { 'software-factory': { command_limits_minutes: value } } } });
 const ofLimits = (value) => ({ extensions: { 'software-factory': { command_limits_minutes: value } } });
 // commandsIn returns the inputs of a run whose qory.yaml sets commands, and limits when given.
-const commandsIn = (commands, limits) => ({ qory: { harness_extensions:
-  commandsOf(commands, limits).extensions } });
+const commandsIn = (commands, limits) => ({ qory: { commands, harness_extensions: limits
+  ? { 'software-factory': { command_limits_minutes: limits } } : {} } });
 
 test('limits: no --inputs and no harness report give the defaults', () => {
   const dir = checkout();
@@ -3230,8 +3228,8 @@ function stepOf(file, fields) {
 // lockedCheckout returns a checkout with the checks of ac-1 and ac-2 committed and locked, and
 // a helper, tests/helper.js, committed beside them, with more as more fields of the lock
 // version, and plan as the build plan of checkout.
-function lockedCheckout(more = {}, plan = PLAN(), commands = null) {
-  const dir = checkout(plan, commands);
+function lockedCheckout(more = {}, plan = PLAN()) {
+  const dir = checkout(plan);
   write(dir, 'tests/ac1.test.js', "if (require('../src/a.js').add(2, 2) !== 4) throw new Error('ac-1');\n");
   write(dir, 'tests/ac2.test.js', "if (require('../src/a.js').add(0, 1) !== 1) throw new Error('ac-2');\n");
   write(dir, 'tests/helper.js', 'module.exports = 1;\n');
@@ -3557,7 +3555,7 @@ test('run locked: the newest lock that no cancelled run wrote counts, and no loc
 test('cap: a command that would run past the cap of the Bash call stops 60 seconds before it, with its record and red line', () => {
   // The cap is 61.5 s from the call, so the commands stop after 1.5 s, far below their limit.
   const capMs = 61500;
-  const dir = lockedCheckout({}, PLAN(), LINT);
+  const dir = lockedCheckout();
   const started = Date.now();
   const got = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'sleep' }, capMs });
   assert.ok(Date.now() - started < 20000, 'the command ran to its limit');
@@ -3567,7 +3565,7 @@ test('cap: a command that would run past the cap of the Bash call stops 60 secon
   assert.match(got.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: red\.$/);
   assert.deepEqual([lastRecord(dir).state, lastRecord(dir).timed_out, lastRecord(dir).limit_minutes], ['red', true, 5]);
   write(dir, 'tool/lint.js', 'setInterval(() => {}, 1000);\n');
-  const lint = call(dir, ['run', 'lint'], { capMs });
+  const lint = call(dir, ['run', 'lint', '--inputs', inputsFile(commandsIn(LINT))], { capMs });
   assert.equal(lint.lines[0], 'Split the lint command into faster commands.');
   sh(dir, 'checkout', '-q', 'tool/lint.js');
   // Both locked checks share the call's time: the first stops at the reserve, the second
@@ -3718,12 +3716,13 @@ test('run: the stop reaches the process group, exit 126 is red, and a plan with 
   const background = `node -e "setTimeout(() => require('fs').writeFileSync('${marker}', 'x'), 1500)" & true`;
   const dir = checkout(PLAN({
     targeted: '| targeted | none | none | none | none | No tests. |',
-  }), { lint: background, types: './tool/lint.js' });
-  assert.equal(call(dir, ['run', 'lint']).status, 0);
+  }));
+  const inputs = inputsFile(commandsIn({ lint: background, types: './tool/lint.js' }));
+  assert.equal(call(dir, ['run', 'lint', '--inputs', inputs]).status, 0);
   const until = Date.now() + 2500;
   while (Date.now() < until) { /* wait past the background timer */ }
   assert.ok(!fs.existsSync(marker), 'a process of the group outlived the command');
-  const notExecutable = call(dir, ['run', 'types']);
+  const notExecutable = call(dir, ['run', 'types', '--inputs', inputs]);
   assert.equal(notExecutable.status, 1);
   assert.equal(notExecutable.lines[1], '  The shell exited 126, so the program does not exist or cannot run.');
   const none = call(dir, ['run', 'targeted']);
@@ -3791,8 +3790,9 @@ test('junit: a mismatch of the counts, a failure outside a testcase, and element
 test('run: a lint command that runs past its limit has its whole process group stopped', () => {
   const marker = path.join(tmp, `timeout-${count + 1}`);
   const background = `node -e "setTimeout(() => require('fs').writeFileSync('${marker}', 'x'), 1500)" & sleep 30`;
-  const dir = checkout(PLAN(), { lint: background });
-  const got = call(dir, ['run', 'lint'], { minuteMs: 30 });
+  const dir = checkout();
+  const inputs = inputsFile(commandsIn({ lint: background }));
+  const got = call(dir, ['run', 'lint', '--inputs', inputs], { minuteMs: 30 });
   assert.equal(got.status, 1, got.out);
   assert.match(got.lines[0], /^Make the lint command faster/);
   const until = Date.now() + 2500;
@@ -3870,12 +3870,11 @@ test('run locked and probe: the line that qory writes to .git/info/exclude is no
 
 test('limits: run reads the harness report at the top of the checkout, and never qory.yaml', () => {
   const dir = checkout();
-  write(dir, 'qory.yaml', 'harness:\n  extensions:\n    software-factory:\n      commands: {lint: node tool/lint.js}\n      command_limits_minutes: {fast_checks: 2}\n');
-  const none = call(dir, ['run', 'lint']);
-  assert.equal(none.status, 0, none.out);
-  assert.match(none.lines.at(-1), /^Ran no lint command on /);
-  write(dir, '.qory/harness-report.json', JSON.stringify(commandsOf(LINT, { fast_checks: 3 })));
-  const below = call(dir, ['run', 'lint'], { cwd: path.join(dir, 'src'), artifacts: [path.join(dir, '.qory/artifacts')] });
+  write(dir, 'qory.yaml', 'harness:\n  extensions:\n    software-factory:\n      command_limits_minutes: {targeted_checks: 2}\n');
+  assert.equal(call(dir, ['run', 'targeted']).status, 0);
+  assert.deepEqual([lastRecord(dir).limit_minutes, lastRecord(dir).limit_source], [5, 'no harness report']);
+  write(dir, '.qory/harness-report.json', JSON.stringify(ofLimits({ targeted_checks: 3 })));
+  const below = call(dir, ['run', 'targeted'], { cwd: path.join(dir, 'src'), artifacts: [path.join(dir, '.qory/artifacts')] });
   assert.equal(below.status, 0, below.out);
   assert.deepEqual([lastRecord(dir).limit_minutes, lastRecord(dir).limit_source], [3, '.qory/harness-report.json']);
 });
@@ -5349,7 +5348,8 @@ else {
 `;
 
 test('run: a process that leaves the group by setsid stops with the command, and one that still runs is red', () => {
-  const dir = checkout(PLAN(), { lint: 'node tool/escape.js' });
+  const dir = checkout();
+  const inputs = inputsFile(commandsIn({ lint: 'node tool/escape.js' }));
   write(dir, 'tool/escape.js', ESCAPE);
   // On Linux the supervisor reads /proc; elsewhere the test passes it a folder of that shape.
   const fake = path.join(tmp, `proc-${count}`);
@@ -5358,7 +5358,7 @@ test('run: a process that leaves the group by setsid stops with the command, and
   const pidFile = path.join(tmp, `pid-${count}`);
   let pid = null;
   try {
-    const got = call(dir, ['run', 'lint'], { env: { FAKE_PROC: fake, FAKE_PID: pidFile }, proc });
+    const got = call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_PROC: fake, FAKE_PID: pidFile }, proc });
     pid = Number(fs.readFileSync(pidFile, 'utf8'));
     assert.equal(got.status, 0, got.out);
     const until = Date.now() + 2000;
@@ -5371,7 +5371,7 @@ test('run: a process that leaves the group by setsid stops with the command, and
   // SIGKILL.
   const zombie = childProcess.spawn(process.execPath, ['-e', '']);
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
-  const left = call(dir, ['run', 'lint'], { env: { FAKE_PROC: fake, FAKE_ZOMBIE: String(zombie.pid) }, proc: fake });
+  const left = call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_PROC: fake, FAKE_ZOMBIE: String(zombie.pid) }, proc: fake });
   assert.equal(left.status, 1, left.out);
   assert.deepEqual(left.lines.slice(0, 2), ['Make the lint command end every process that it starts, then run lint again.',
     '  1 process of the command still ran after SIGKILL, so the check is red.']);
@@ -5380,10 +5380,11 @@ test('run: a process that leaves the group by setsid stops with the command, and
 test('run: an exit that a shell gives for a signal is the signal', () => {
   // Catches: a check that ran out of memory and counts as one that failed, because the shell
   // of the machine waits for the command and exits with 128 plus the number of its signal.
-  const dir = checkout(PLAN(), { lint: 'node tool/exit.js' });
+  const dir = checkout();
+  const inputs = inputsFile(commandsIn({ lint: 'node tool/exit.js' }));
   const lines = (code) => {
     write(dir, 'tool/exit.js', `process.exit(${code});\n`);
-    const got = call(dir, ['run', 'lint']);
+    const got = call(dir, ['run', 'lint', '--inputs', inputs]);
     assert.equal(got.status, 1, got.out);
     return got.lines.slice(0, 2).map((line) => line.trim());
   };
@@ -5416,7 +5417,8 @@ test('run, run targeted, run locked and probe: a check runs without the variable
   const file = path.join(tmp, `names-${count}`);
   const env = { ...Object.fromEntries(agent.map((name) => [name, '1'])), ...kept,
     FAKE_NAMES: file };
-  const dir = lockedCheckout({}, PLAN(), { lint: 'node tool/names.js' });
+  const dir = lockedCheckout();
+  const inputs = inputsFile(commandsIn({ lint: 'node tool/names.js' }));
   write(dir, 'tool/names.js', NAMES);
   // The code under test writes the names in each run of a test that imports it.
   write(dir, 'src/a.js', `${NAMES}exports.add = (a, b) => a + b;\n`);
@@ -5426,7 +5428,7 @@ test('run, run targeted, run locked and probe: a check runs without the variable
   write(dir, '.qory/artifacts/p.patch', ['diff --git a/src/a.js b/src/a.js', '--- a/src/a.js',
     '+++ b/src/a.js', '@@ -2 +2 @@', '-exports.add = (a, b) => a + b;',
     '+exports.add = (a, b) => a - b;', ''].join('\n'));
-  for (const argv of [['run', 'lint'], ['run', 'targeted'], ['run', 'locked'],
+  for (const argv of [['run', 'lint', '--inputs', inputs], ['run', 'targeted'], ['run', 'locked'],
     ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js']]) {
     fs.rmSync(file, { force: true });
     const got = call(dir, argv, { env });
@@ -6755,10 +6757,11 @@ test('run locked --second-run: a read-only folder that a check leaves in the cop
 
 test('cap: a types or build command stops 60 seconds before the cap of the Bash call', () => {
   const slow = 'node -e "setInterval(() => {}, 1000)"';
-  const dir = checkout(PLAN(), { types: slow, build: slow });
+  const dir = checkout();
+  const inputs = inputsFile(commandsIn({ types: slow, build: slow }));
   for (const kind of ['types', 'build']) {
     const started = Date.now();
-    const got = call(dir, ['run', kind], { capMs: 61500 });
+    const got = call(dir, ['run', kind, '--inputs', inputs], { capMs: 61500 });
     assert.ok(Date.now() - started < 20000, `${kind} ran to its limit`);
     assert.equal(got.status, 1, got.out);
     assert.deepEqual(got.lines.slice(0, 2), [`Split the ${kind} command into faster commands.`,
@@ -10797,8 +10800,8 @@ function argsFolder(plan = FOLDER_PLAN(FOLDER_ROWS), name = undefined) {
 
 test('run --folder: each kind runs its command of the folder in the folder, with the folder\'s limits', () => {
   const run = argsFolder();
-  const inputs = run.inputs({ harness_extensions: commandsOf(FOLDER_COMMANDS,
-    { fast_checks: 7 }).extensions });
+  const inputs = run.inputs({ harness_extensions: { 'software-factory': {
+    command_limits_minutes: { fast_checks: 7 } } }, commands: FOLDER_COMMANDS });
   const head = sh(run.folder, 'rev-parse', 'HEAD');
   for (const [kind, name, minutes, ...paths] of [['lint', 'lint2', 7], ['types', 'types2', 7],
     ['build', 'build2', 7], ['targeted', 't2', 5, 'tests/a.test.js']]) {
@@ -10811,7 +10814,7 @@ test('run --folder: each kind runs its command of the folder in the folder, with
     assert.deepEqual([record.folder, record.commit, record.clean, record.limit_minutes],
       ['r-2', head, true, minutes], kind);
   }
-  // Without --folder, the working folder takes its own settings, which set no command, and its
+  // Without --folder, the working folder takes its own commands, which set none, and its
   // record has no folder.
   const working = call(run.dir, ['run', 'lint', '--inputs', inputs]);
   assert.equal(working.status, 0, working.out);
@@ -10860,8 +10863,7 @@ test('run --folder: with a long folder name, a first line says the folder\'s sec
   const run = argsFolder(FOLDER_PLAN([
     '| targeted | none | none | none | none | The folder has no tests. |',
   ]).replaceAll('r-2', name), name);
-  const inputs = run.inputs({ harness_extensions: commandsOf({ lint: FOLDER_COMMANDS.lint })
-    .extensions });
+  const inputs = run.inputs({ harness_extensions: {}, commands: { lint: FOLDER_COMMANDS.lint } });
   const inIt = (kind) => call(run.dir, ['run', kind, '--inputs', inputs, '--folder', name]);
   const section = `  The section is ## Commands in ${name}.`;
   const targeted = inIt('targeted');

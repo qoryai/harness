@@ -104,8 +104,8 @@ such as `vitest-tests` of `vitest`.
 A module may ship three JSON files at its top folder. A new tool is data in these files and
 needs no change to the harness.
 
-- `check-commands.json`, a list of rows: commands for the kinds of checks, such as the
-  targeted tests of a build plan, or the lint and the full test suite of a checkout.
+- `check-commands.json`, a list of rows: commands for the kinds of checks of a build plan,
+  such as the targeted tests.
 - `change-commands.json`, a list of rows: commands that change the files of a checkout,
   such as the add of a package or the generate of a migration. The developer and the
   debugger run them only through `checks.cjs command`.
@@ -121,18 +121,13 @@ A plugin of the software factory lists generic rows, such as the add of its pack
 manager. The module of a repository adds rows, or replaces a row, such as with an add with
 the filter option of a folder of a monorepo.
 
-The commands of `install`, `lint`, `types`, `build` and `test` are fixed for a checkout,
-and `checks.cjs fixed --kind <kind>` prints one. Each comes from the first of:
+When two modules offer a change command of one name, the repository picks the module under
+`change_commands` of `harness.extensions.software-factory` in its `qory.yaml`.
 
-1. `commands.<kind>` under `harness.extensions.software-factory` of the repository's
-   `qory.yaml`;
-2. a row with `script`: a package manager's command that runs that script of
-   `package.json`, such as `pnpm run test` of `pnpm`;
-3. a row with no `script`: a tool's command, such as `vitest run` of `vitest`.
-
-When two modules offer a row of one kind at the same place in that order, set
-`commands.<kind>`. When two modules offer a change command of one name, the repository picks
-the module under `change_commands`.
+No module offers the commands of `install`, `lint`, `types`, `build` and `test`. They are
+those that `commands` of the repository's `qory.yaml` sets, such as `test: npm test`, which
+qory passes to the harness as `qory.commands` in `inputs.json`. A kind that is not set runs
+nothing.
 
 ## Agents
 

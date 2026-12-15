@@ -3116,22 +3116,6 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.deepEqual(lib.changesOf(work, plan), ['src/a.js', 'reports/other.xml']);
 });
 
-test('changesOf leaves out the untracked Result file of a test row of a module', () => {
-  // A harness home with the module vitest of this tree, whose test rows write this file.
-  const home = path.join(tmp, `module-home-${++folders}`);
-  fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
-  for (const name of ['core', 'software-factory', 'vitest']) {
-    fs.symlinkSync(folderOf(name), path.join(home, 'modules', name));
-  }
-  const lib = softwareLibrary();
-  const result = 'node_modules/.cache/qory/junit.xml';
-  const work = { top: '/work', changed: ['src/a.js', result], untracked: new Set([result]) };
-  const plan = { commands: {} };
-  assert.deepEqual(lib.changesOf(work, plan, undefined, path.join(home, 'modules', 'core')),
-    ['src/a.js']);
-  assert.deepEqual(lib.changesOf(work, plan), ['src/a.js', result]);
-});
-
 test('the schema of check-commands.json and the table read one placeholder rule', () => {
   const lib = softwareLibrary();
   const skill = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');

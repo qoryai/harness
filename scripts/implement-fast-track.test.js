@@ -320,8 +320,7 @@ const TEXT_KIND = 'a text that the product shows';
 const CODE_KIND = 'a text value in a code file';
 
 // proposal returns an approved proposal on the fast track for the kind and the exact change,
-// with the commands that the run reads: a build command only with build set, and with serve, a
-// serve row and the App address, which film pages reads.
+// with serve a serve row and the App address, which film pages reads.
 const proposal = (kind, change, serve) => `# Change the label of the button
 
 ## Summary
@@ -476,7 +475,7 @@ exit 9
   w.inputs = path.join(w.in, 'inputs.json');
   // qory.yaml sets the lint command, and the build command with build.
   const commands = { lint: 'node tool/lint.cjs', ...(build ? { build: 'node tool/build.cjs' } : {}) };
-  const qory = { harness_extensions: { 'software-factory': { commands } },
+  const qory = { harness_extensions: {}, commands,
     start_commits: [{ path: w.repo, commit: w.startCommit }],
     start_artifacts: w.start, workflow: { name: 'implement-fast-track', judges: false } };
   homes.writeInputs(w.inputs, { ...(track ? { track } : {}), qory });
@@ -733,7 +732,7 @@ function passes(w, kind, files, message) {
   assert.equal(ran[0][1].lines.at(-1), `Passed: ${files.length} changed ` +
     `path${files.length === 1 ? '' : 's'} prove "${kind}".`);
   assert.match(ran[1][1].lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);
-  assert.match(ran[2][1].lines.at(-1), /^Ran no build command on [0-9a-f]{12}: no module offers one, and qory\.yaml sets none\.$/);
+  assert.match(ran[2][1].lines.at(-1), /^Ran no build command on [0-9a-f]{12}: qory\.yaml sets none\.$/);
   // freeze makes no commit on the fast track.
   assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), commit);
   const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
@@ -804,7 +803,7 @@ function inFolder(w, name) {
       { path: folder, commit: git(folder, w.env, 'rev-parse', 'HEAD') }],
     change_requests: [{ name: 'shop-3-0a0b0c0d', folder: '.', why: 'source' },
       { name, folder: `.qory/change-requests/${name}`, why: 'source',
-        harness_extensions: { 'software-factory': { commands: { lint: 'node tool/lint.cjs' } } } }] } });
+        harness_extensions: {}, commands: { lint: 'node tool/lint.cjs' } }] } });
   return folder;
 }
 

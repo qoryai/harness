@@ -1,7 +1,7 @@
 // run: the targeted checks, with the commands that the newest pulled build plan lists, the
-// fast checks, lint, types and build, with the command that fixedOf of lib/check-commands.cjs
-// works out for the checkout, and the locked checks, with the commands of the acceptance lock
-// that counts. The build plan is the one of the folder of --artifacts, or
+// fast checks, lint, types and build, with the command that the repository's qory.yaml sets
+// (commands of lib/repository-settings.cjs), and the locked checks, with the commands of the
+// acceptance lock that counts. The build plan is the one of the folder of --artifacts, or
 // of qory.start_artifacts in inputs.json, else of the artifact folder of the session
 // (lib/start.cjs). In a run, whose inputs.json in the harness home has qory.run_id, every kind
 // but locked reads only qory.start_artifacts: with no --inputs, run exits 3 (startOnly), and an
@@ -11,8 +11,9 @@
 // each kind.
 // With --folder <name>, which needs --inputs, run targeted, lint, types and build run in the
 // checkout of the folder of that name in qory.change_requests of inputs.json (namedFolder of
-// lib/start.cjs), with the rows of ## Commands in <name> of the build plan, or the settings of
-// the folder's entry, and its limits, and the record has the name as folder. run locked takes no --folder.
+// lib/start.cjs), with the rows of ## Commands in <name> of the build plan, or the commands of
+// the folder's entry, and its limits, and the record has the name as folder. run locked takes
+// no --folder.
 //
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. In Verify, qory runs each locked check in
@@ -153,14 +154,15 @@ module.exports = (lib) => {
       return runLocked(io, pinned, paths, inputs, again && start, home && home.steps.folder);
     }
     // With --folder, the kind runs in the checkout of that folder, with the rows of
-    // ## Commands in <name>, its limits and its start commit.
+    // ## Commands in <name> or the commands of its entry, its limits and its start commit.
     const place = starts.namedFolder(io, given, folder, `run ${kind}`);
     const section = `## ${lib.commandsTitle(place.name)}`;
     // fit returns a finding whose first line names section, cut as folderLines cuts it.
     const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
     const plan = lib.readPlan(pinned, { folder: place.name });
     const work = git.checkout(Missing, { ...io, cwd: place.cwd });
-    // run targeted takes each targeted row of its paths, and a fast kind its fixed command.
+    // run targeted takes each targeted row of its paths, and a fast kind the command of
+    // qory.yaml.
     const rows = kind === 'targeted' ? plan.commands.targeted || [] : null;
     const row = rows ? rows[0] : fixedRow(io, kind, inputs, work.top, place.folder);
     if (!row) {
@@ -183,7 +185,7 @@ module.exports = (lib) => {
     if (inputs !== undefined && limit.problem) {
       throw new Missing(limit.problem, limit.more, limit.listed);
     }
-    const changed = lib.changesOf(work, plan, undefined, io.plugin);
+    const changed = lib.changesOf(work, plan);
     const record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const shown = (file) => secrets.shown(file, values);
@@ -220,8 +222,7 @@ module.exports = (lib) => {
       `Ran no targeted command ${where}.`);
     }
     if (kind !== 'targeted' && !row.command) {
-      return done('none', [], `Ran no ${kind} command ${where}: no module offers one, and ` +
-        'qory.yaml sets none.');
+      return done('none', [], `Ran no ${kind} command ${where}: qory.yaml sets none.`);
     }
     if (limit.problem) {
       return done('red', limitFindings(limit), `Ran no ${kind} command ` +
@@ -298,17 +299,15 @@ module.exports = (lib) => {
     }, designed ? 0 : mustFail ? 1 : undefined);
   }
 
-  // fixedRow returns { command } of kind, a fast kind, for the checkout whose top folder is top,
-  // as fixedCommand of lib/check-commands.cjs works it out with the settings of inputs, or of
-  // the entry of folder, a folder of the run below the working folder. command is null for
-  // none. Settings that cannot be read exit 3.
+  // fixedRow returns { command } of kind, a fast kind, as the qory.yaml of the checkout whose
+  // top folder is top sets it, from inputs, or from the entry of folder, a folder of the run
+  // below the working folder (commands of lib/repository-settings.cjs). command is null for
+  // none. Inputs that cannot be read exit 3.
   function fixedRow(io, kind, inputs, top, folder) {
-    const got = repositorySettings.read({ inputs: inputs && path.resolve(io.cwd, inputs), top,
-      env: io.env, folder });
+    const got = repositorySettings.commands({ inputs: inputs && path.resolve(io.cwd, inputs),
+      top, env: io.env, folder });
     if (got.problem) throw new Missing(got.problem, got.more);
-    const { command } = lib.fixedCommand({ plugin: io.plugin, env: io.env, top,
-      settings: got.settings, kind, folder });
-    return { command };
+    return { command: got.commands[kind] || null };
   }
 
   // checksRunning reports whether the build ledger of the session of io has a running row of
@@ -461,8 +460,8 @@ module.exports = (lib) => {
     const places = placesOf(lock, table, steps, work.top);
     const filesIn = (folder) => new Set([...places.values()].filter((one) =>
       one.folder === folder && one.file).map((one) => path.posix.normalize(one.file)));
-    const changed = steps ? lib.changesOf(work, null, [...filesIn('')], io.plugin)
-      : lib.changesOf(work, plan, undefined, io.plugin);
+    const changed = steps ? lib.changesOf(work, null, [...filesIn('')])
+      : lib.changesOf(work, plan);
     // Each further repository of the lock counts for a clean run too, with its paths under
     // .qory, and with no Result file of its checks.
     const further = [...new Set(lock.files.map((one) => one.folder).filter(Boolean))];
