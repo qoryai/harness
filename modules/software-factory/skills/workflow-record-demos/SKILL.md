@@ -14,10 +14,10 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `record-demos
 "The run could not load the rules it needs, so no demo was filmed."
 
 `<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the input file. `<id>`
-is a scenario id, such as `scenario-2`, and `<N>` its number. `<V>` is the newest version
-of the `demo-script` named `<id>` in `<folder>/index.json` with no `cancelled` set to
-`true`. `<title>` is the `title` in `<folder>/demo-script/<id>/v<V>/<id>.json`. Run each call of `preflight` and `film` with a tool timeout of
-at least 600 s.
+is a scenario id, such as `scenario-2`, and `<N>` its number. `<V>` is the newest version of
+the `demo-script` named `<id>` in `<folder>/index.json` with no `cancelled` set to `true`.
+`<title>` is the `title` in `<folder>/demo-script/<id>/v<V>/<id>.json`. Run each call of
+`preflight` and `film` with a tool timeout of at least 600 s.
 
 ## The order of the run
 
@@ -62,10 +62,11 @@ at least 600 s.
    "Kind: outside", do "An outside cause". With the evidence `pictures`, the pictures
    `<folder>/.film/<id>/<id>-step-<N>.png` are the frames.
 3. Do "The review".
-4. Push the media once, and take the number that the push printed: with `film`,
-   `<qory> artifact push demo-video --name <id> <folder>/.film/<id>/<id>.mp4
+4. Push the media once, and take the number that the push printed: with `film`, `<qory>
+   artifact push demo-video --name <id> <folder>/.film/<id>/<id>.mp4
    <folder>/.film/<id>/<id>.vtt`; with `pictures`, `<qory> artifact push screenshot --name
-   <id> <folder>/.film/<id>/<id>-step-*.png`. Skip this step for a run that failed in a step.
+   <id> <folder>/.film/<id>/<id>-step-*.png`. Skip this step for a run that failed in a
+   step.
 5. Run `<skill folder>/checks.cjs film record <id> --review <report> --media <number>`,
    where `<report>` is `<folder>/.reports/demo-reviewer-<n>.md`; with no `--media` for a run
    that failed in a step. For a scenario that has no film, run
@@ -73,11 +74,11 @@ at least 600 s.
    the lines of a cause with a space, without the line "Kind:". With 1, fix the input
    that its first line points to and run it again, at most twice, then end as "Failures"
    lists.
-6. Run `<skill folder>/checks.cjs check demo-evidence <folder>/<id>.json`. With 1, do the fix
-   in its first line, at most twice. Then push
-   `<qory> artifact push demo-evidence --name <id> <folder>/<id>.json`. When a push of steps
-   4 or 6 is still refused after the third attempt, end with "The run could not push its
-   demo evidence." and record no verdict.
+6. Run `<skill folder>/checks.cjs check demo-evidence <folder>/<id>.json`. With 1, do the
+   fix in its first line, at most twice. Then push `<qory> artifact push demo-evidence
+   --name <id> <folder>/<id>.json`. When a push of steps 4 or 6 is still refused after the
+   third attempt, end with "The run could not push its demo evidence." and record no
+   verdict.
 
 ## The review
 
@@ -89,9 +90,9 @@ at least 600 s.
    scenario, and the path of the notes file. For a run that failed in step `<k>`, add the
    line "The run failed in step <k>: <the reason that `film` printed>". Read no
    frame yourself.
-3. When its report ends `blocked`, end as "Failures" lists, with "The review of the frames of
-   <id>, "<title>", did not finish, because <its Blocked: line, in plain words>, so the run
-   pushed no demo evidence for it."
+3. When its report ends `blocked`, end as "Failures" lists, with "The review of the frames
+   of <id>, "<title>", did not finish, because <its Blocked: line, in plain words>, so the
+   run pushed no demo evidence for it."
 4. When the report has "Needs film:" and the evidence is `pictures`, run
    `film <id> --film --inputs <inputs>` as step 1 of "One scenario", then step 2 and this
    section again.

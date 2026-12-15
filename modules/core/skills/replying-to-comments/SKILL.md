@@ -8,7 +8,8 @@ description: Load before you decide on or reply to review comments.
 ## Which comments you decide
 
 Decide each open review comment whose text concerns an output of your workflow, whatever its
-`on`, and leave the others open. A workflow for one artifact type decides as that type's skill lists.
+`on`, and leave the others open. A workflow for one artifact type decides as that type's
+skill lists.
 
 A round comment, with `on` set to `{"run": N}`, is an instruction for every output of run N:
 read it first, and apply it to the output it names, else wherever it fits. When it conflicts

@@ -13,14 +13,14 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `review-imple
 and `<output>` stands for "review of the change". Without one, start nothing and end with
 "The run could not load the rules it needs, so the review of the change did not start."
 
-`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
-`<folder>` when that is `""`. `<reports>` is `qory.review_session.reports`, and `<suite>` is
-`qory.review_session.suite_result`. `<previous>` is
-`--previous <qory.review_session.previous_findings>` when the input file has that member,
-else nothing.
+`<skill folder>` is the folder of `running-a-workflow`. `<inputs>` is the input file.
+`<start>` is the folder in `qory.start_artifacts`, or `<folder>` when that is `""`.
+`<reports>` is `qory.review_session.reports`, and `<suite>` is
+`qory.review_session.suite_result`. `<previous>` is `--previous
+<qory.review_session.previous_findings>` when the input file has that member, else nothing.
 
-Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lock --verify`, no
-`step begin` and no `step end`.
+Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lock
+--verify`, no `step begin` and no `step end`.
 
 ## The order of the run
 
@@ -111,16 +111,13 @@ ${qory:agents/code-reviewer}, ${qory:agents/test-reviewer} and
 ${qory:agents/acceptance-reviewer}.
 
 1. Read the diff at `qory.review_session.diff`, and the `diff` of each entry of
-   `repositories`. Take the path of each file from the header lines:
-   - From each line that starts with `+++ `, take the rest of the line; when it is
-     `/dev/null`, take the rest of the `--- ` line before it.
-   - Remove one tab at the end.
-   - When the rest starts with `"`, remove the quotes and read the C escapes, so that
-     `\303\251` is `é`.
-   - Remove the `a/` or `b/` in front.
-   - For `rename from <old>` and `rename to <new>`, or `copy from` and `copy to`, take both
-     paths, unquoted.
-   - For any other file with no `+++ ` line, take the path of `diff --git a/<path> b/<path>`.
+   `repositories`. Take the path of each file from the header lines: - From each line that
+   starts with `+++ `, take the rest of the line; when it is `/dev/null`, take the rest of
+   the `--- ` line before it. - Remove one tab at the end. - When the rest starts with `"`,
+   remove the quotes and read the C escapes, so that `\303\251` is `é`. - Remove the `a/` or
+   `b/` in front. - For `rename from <old>` and `rename to <new>`, or `copy from` and `copy
+   to`, take both paths, unquoted. - For any other file with no `+++ ` line, take the path
+   of `diff --git a/<path> b/<path>`.
 
    Write each path once, one per line, to `<folder>/.notes/changed-files.txt`, which is
    `<paths>`. Also write them to `<folder>/.notes/folder-paths.txt`, which is `<folder
@@ -141,11 +138,11 @@ ${qory:agents/acceptance-reviewer}.
    checks could not load."
 3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. Start each member of a `Start:` line in turn, each in the
-   foreground. After "Run panel again with --after <n>", run it again so once those members returned,
-   and start the members of its `Start:` lines.
-   With 1, start no member, and end as "Points" lists, with "The run stopped at the start of
-   the reviewers, because the disk has no room for their copies of the working folder."
-   With 2 or more, end as "Failures" lists for the checks script.
+   foreground. After "Run panel again with --after <n>", run it again so once those members
+   returned, and start the members of its `Start:` lines. With 1, start no member, and end
+   as "Points" lists, with "The run stopped at the start of the reviewers, because the disk
+   has no room for their copies of the working folder." With 2 or more, end as "Failures"
+   lists for the checks script.
 
 Before each start, run `notes <agent> --files <paths>` and count the start with
 `review-implementation-1-<agent>` as `<name>`. When `starts` exits with 1, start no

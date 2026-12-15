@@ -7,9 +7,9 @@ description: Load in the main session of a small or high-level workflow, after r
 
 `<output>` is the artifact type that the small workflow's skill pushes, and `<workflow>` is
 that workflow's name. The writer drafts `<output>`, and the reviewer reviews it. Each start
-of the small workflow's skill is one follow of `<workflow>`; each limit, first pull and first
-push counts per follow. A small workflow alone that cannot load a skill it needs ends with
-no verdict.
+of the small workflow's skill is one follow of `<workflow>`; each limit, first pull and
+first push counts per follow. A small workflow alone that cannot load a skill it needs ends
+with no verdict.
 
 ## What you do
 
@@ -102,9 +102,9 @@ first line when it has no `Point:` line.
 A finding marked `break` fails a push: push no <output>, and end with "The run could not
 settle its review findings, so it pushed no <output>." With any other finding left that gets
 a point, do the pushes, and end with "The run pushed <output> with review findings left."
-The first of these ends can go round, as "Points" lists. The second goes round only when
-the skill of your workflow names it as an end that goes round, with these points as its
-lines "Fix first:". Otherwise the pushed <output> stands, so a member decides on the findings
+The first of these ends can go round, as "Points" lists. The second goes round only when the
+skill of your workflow names it as an end that goes round, with these points as its lines
+"Fix first:". Otherwise the pushed <output> stands, so a member decides on the findings
 left.
 
 ## Failures
@@ -123,9 +123,9 @@ in plain words, such as "questions writer", and `<runtime>` is the name of your 
 in Workspace settings > Model."
 
 When the checks script exits with 2 or 3, cannot run or is refused, except for `fixes` and
-an exit with 3 that another skill of your workflow names, push nothing more, and use "The run stopped at <the step>, because <the cause>." The step is
-in plain words, such as "the check of the proposal before its review". The cause is one of
-these:
+an exit with 3 that another skill of your workflow names, push nothing more, and use "The
+run stopped at <the step>, because <the cause>." The step is in plain words, such as "the
+check of the proposal before its review". The cause is one of these:
 
 - refused: "the settings of the run do not allow its format checks";
 - cannot run: "its format checks could not start: <the error, in one clause>";
@@ -134,11 +134,12 @@ these:
 
 When `qory.outbox` of the input file is an absolute path, write that line to
 `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file there, and run
-`<skill folder>/checks.cjs end <folder> --inputs <input file>`. When it exits with 0 and its last line contains "so the run stops", "so it has ended"
-or "the session ends with no verdict", or "cannot take the file" with "run verdict escalate
-exited with 0", write no `points.json`, run no verdict command, and end the session with the
-line of the stop, also under a higher workflow. Otherwise, end as "Points" lists, with the
-line of the stop and no more calls.
+`<skill folder>/checks.cjs end <folder> --inputs <input file>`. When it exits with 0 and its
+last line contains "so the run stops", "so it has ended" or "the session ends with no
+verdict", or "cannot take the file" with "run verdict escalate exited with 0", write no
+`points.json`, run no verdict command, and end the session with the line of the stop, also
+under a higher workflow. Otherwise, end as "Points" lists, with the line of the stop and no
+more calls.
 
 Before the first push, push nothing and use one of these lines:
 
@@ -166,8 +167,9 @@ stopped before it pushed its questions or replies, and the <output> did not chan
 A point is what the run needs from a member: what is wrong or missing, and its action. A
 point says nothing about what another round does. Each line that ends the run as this
 section lists, here or in your workflow's skill, keeps its words and is the text of one
-`run_again` point, unless marked `answer`. `<output>` and `<type>` stand for plain words, such as "replies to review comments" for `review-comments`, or the words
-that your workflow's skill lists.
+`run_again` point, unless marked `answer`. `<output>` and `<type>` stand for plain words,
+such as "replies to review comments" for `review-comments`, or the words that your
+workflow's skill lists.
 
 For each `answer` point, start ${qory:agents/questions-writer} with the input file's path,
 the artifact folder, the run's number, the writer's newest list "Decided", and its list
@@ -280,9 +282,9 @@ allow rule matches these forms:
 <skill folder>/checks.cjs end <folder> --inputs <input file>
 ```
 
-`<type>` is the files' type, or `points`, and `<file>` is as for `versions.cjs`. Each finding has its fix on its first line. The script
-exits with 0 when it found nothing, 1 when it found something, 2 for wrong arguments, and 3
-when it cannot read an input.
+`<type>` is the files' type, or `points`, and `<file>` is as for `versions.cjs`. Each
+finding has its fix on its first line. The script exits with 0 when it found nothing, 1 when
+it found something, 2 for wrong arguments, and 3 when it cannot read an input.
 
 ## Check before each review
 
@@ -290,11 +292,12 @@ Before each start of a reviewer, run `check` on each draft file that it reviews,
 file's type: `questions` with `questions.json`, and each type and file that another skill of
 your workflow lists, each at the top of the artifact folder.
 
-Its lines are errors for the agent that wrote the file, not review findings. After a `check` that exits with 1, start that agent with each finding quoted,
-at most twice, and tell it to change only the lines that the findings quote or name, and to
-add a section that a finding names as missing. Then run `check` again. When it exits with 0,
-start the reviewer, and pass it no line of the script. When it still exits with 1, start no
-reviewer, and end as "Check before each push" lists for that case.
+Its lines are errors for the agent that wrote the file, not review findings. After a `check`
+that exits with 1, start that agent with each finding quoted, at most twice, and tell it to
+change only the lines that the findings quote or name, and to add a section that a finding
+names as missing. Then run `check` again. When it exits with 0, start the reviewer, and pass
+it no line of the script. When it still exits with 1, start no reviewer, and end as "Check
+before each push" lists for that case.
 
 ## Check before each push
 
@@ -303,12 +306,12 @@ sends; when the prompt gives an input file, run
 `checks.cjs check <type> --inputs <input file> <file>...`. A push that exits with 4 was
 refused by qory's checks, which printed the findings.
 
-After a `check` that exits with 1, or a push that exits with 4, start the writer of the files
-as "Check before each review" lists, at most twice per push. When a step needs the report
-file of its reviewer, review the file again after each such start. Push only when `check`
-exits with 0. Otherwise push nothing more, and end as "Failures" lists for a later step, or,
-before the push of `<output>`, with "The draft of the <output> still breaks its format rules,
-so the run pushed no <output>."
+After a `check` that exits with 1, or a push that exits with 4, start the writer of the
+files as "Check before each review" lists, at most twice per push. When a step needs the
+report file of its reviewer, review the file again after each such start. Push only when
+`check` exits with 0. Otherwise push nothing more, and end as "Failures" lists for a later
+step, or, before the push of `<output>`, with "The draft of the <output> still breaks its
+format rules, so the run pushed no <output>."
 
 ## Check each report
 
@@ -328,11 +331,11 @@ finding it prints as for `check`, push what changed, and end again. At its third
 check, the hook records the verdict itself.
 
 It also checks each output that the stage declares in `outputs.json`, beside the
-`inputs.json` of the session. Create the outbox folder, the absolute path in `qory.outbox` of
-`inputs.json`, and write each output to `<outbox>/<type>/<type>.json`, such as
+`inputs.json` of the session. Create the outbox folder, the absolute path in `qory.outbox`
+of `inputs.json`, and write each output to `<outbox>/<type>/<type>.json`, such as
 `<outbox>/reply/reply.json`. Write no `outputs.json`, and no member that qory sets or fills,
-such as `target` or a member that the schema marks `x-qory-fill`. A finding names a member by
-its JSON pointer: write the output file again, then end again.
+such as `target` or a member that the schema marks `x-qory-fill`. A finding names a member
+by its JSON pointer: write the output file again, then end again.
 
 ## Count the starts
 
@@ -344,7 +347,8 @@ Before each start of a reviewer, run `checks.cjs starts <run> <name> 3`:
   `<reviewer>` is the reviewer's name without the prefix of the runtime, and `<n>` is 1 when
   the run is alone, and under a higher workflow the number that its `starts` printed.
 
-When `starts` exits with 0, start the reviewer. With 1, start no reviewer, and keep each finding as "Findings" lists.
+When `starts` exits with 0, start the reviewer. With 1, start no reviewer, and keep each
+finding as "Findings" lists.
 
 ## The end
 
@@ -352,10 +356,10 @@ When the run is alone and no case in this skill ended it, run `<qory> run verdic
 with questions open or not. When `qory.workflow.judges` of `inputs.json` is `false`, run no
 verdict command; a case of "Points" still records its verdict. Then, in a run, end with one
 line that lists the newest version you pushed of each type, in the order of the pushes, in
-this form: "The run pushed version 3 of the proposal, version 2 of the questions, and version
-4 of the replies to review comments." Join two types with "and" and no comma. When the run
-pushed nothing, because no file changed, end with "The <output> did not change, so the run
-pushed no new version." Outside a run, end with the line that the push of `<output>`
+this form: "The run pushed version 3 of the proposal, version 2 of the questions, and
+version 4 of the replies to review comments." Join two types with "and" and no comma. When
+the run pushed nothing, because no file changed, end with "The <output> did not change, so
+the run pushed no new version." Outside a run, end with the line that the push of `<output>`
 printed. Add no sentence of your own: that text is the run's result on the Run page.
 
 Under a higher workflow, record no verdict. Return a report of at most 150 words: what you
@@ -399,18 +403,19 @@ Lock and verify files only where your workflow's skill says. The allow rule matc
   "Points" lists, with one `run_again` point. Write its text from that line and the indented
   lines after it: the action for the member, a colon, then the reason. Leave out the step
   after "then", and name a version of the lock with no number. "Ask a member to approve X,
-  then lock the checks: no version is approved." becomes "Approve X: no version is approved."
+  then lock the checks: no version is approved." becomes "Approve X: no version is
+  approved."
 - When `lock --verify` exits with 1, follow your workflow's skill, and start no agent to
   edit a locked file.
 
 ## Notes in a start
 
 Before each start of an agent, run `<skill folder>/checks.cjs notes <agent>`. When its work
-has files, write their paths to `<folder>/.notes/<agent>-files.txt`, one per line, from the top
-of the working folder, and add `--files <that file>`. Write a file of another folder of the
-run as `<name>: <path>`, with the folder's `name` from `qory.change_requests` of the input
-file. When the work is the whole working folder, add `--tree` in place of `--files`, and
-`--inputs <input file>` after it when the workflow reads the working folder only for a run
-with a target. Add `--ranked` after `--files <that file>` only when the workflow says so.
-Pass the notes file's absolute path, on its last line, to the agent, and tell it to
-read that file first. A role note is not one of "the notes" of the work item.
+has files, write their paths to `<folder>/.notes/<agent>-files.txt`, one per line, from the
+top of the working folder, and add `--files <that file>`. Write a file of another folder of
+the run as `<name>: <path>`, with the folder's `name` from `qory.change_requests` of the
+input file. When the work is the whole working folder, add `--tree` in place of `--files`,
+and `--inputs <input file>` after it when the workflow reads the working folder only for a
+run with a target. Add `--ranked` after `--files <that file>` only when the workflow says
+so. Pass the notes file's absolute path, on its last line, to the agent, and tell it to read
+that file first. A role note is not one of "the notes" of the work item.

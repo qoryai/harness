@@ -141,10 +141,10 @@ Write `points.json` with one `answer` point per line "Waiting for an answer:", w
 `question` is the id on that line, and end as "Points" lists. An `answer` point that
 "Criterion changes" kept on the same question is that point. For a line followed by "Words
 of <id>: <words>", the text is as "Criterion changes" lists, by the `output` of the group of
-`<id>` in the newest `feedback points`. For any other line, read the question in `<folder>/questions.json`,
-else in the newest version: `<words>` is what its context has in its first double quotes,
-and `<criterion text>` what it has in its second. The text is one of these, by the words
-that follow in the context:
+`<id>` in the newest `feedback points`. For any other line, read the question in
+`<folder>/questions.json`, else in the newest version: `<words>` is what its context has in
+its first double quotes, and `<criterion text>` what it has in its second. The text is one
+of these, by the words that follow in the context:
 
 - "can mean": "The feedback "<words>" can be read 2 ways, and a user sees a different result
   for each." With 3 or 4 readings, write that number.

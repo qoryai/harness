@@ -47,9 +47,9 @@ a JSON file written on one line or a minified file: read that file with Read ins
 ## Change only what a word concerns
 
 The run copies each file of the newest version of your artifact to the top of the artifact
-folder before your first start, unless your artifact's skill lists another start. Edit them in
-place: change only what an answer, a review comment, a note or a finding concerns, what that
-change makes wrong, and what your artifact's skill needs, and keep every other byte.
+folder before your first start, unless your artifact's skill lists another start. Edit them
+in place: change only what an answer, a review comment, a note or a finding concerns, what
+that change makes wrong, and what your artifact's skill needs, and keep every other byte.
 
 Only when the run tells you that its copy failed, copy each file of the newest version
 yourself, unchanged, then edit the copy, and list it under "What you read:" as

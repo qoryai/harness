@@ -94,11 +94,11 @@ except for these three changes:
   "Decided" withdraws: set its `state` to `withdrawn`.
 
 Never add or change an `answer`, and never change a `decision` that exists. Never change
-`history`, and never set an existing question to `decided`. Never remove a question or change
-the order of the newest questions, and never change the `id`, `question`, `options`,
-`recommended` included, `asked`, `follows` or `about` of a question that exists. Never change
-the state of a question that a member answered, or the `context` of a question that stays
-answered or stays decided. A new question has the run's number as `asked.run`, and as
+`history`, and never set an existing question to `decided`. Never remove a question or
+change the order of the newest questions, and never change the `id`, `question`, `options`,
+`recommended` included, `asked`, `follows` or `about` of a question that exists. Never
+change the state of a question that a member answered, or the `context` of a question that
+stays answered or stays decided. A new question has the run's number as `asked.run`, and as
 `decision.run` when decided; its `follows` lists only questions before it. Write each key
 once in each object.
 

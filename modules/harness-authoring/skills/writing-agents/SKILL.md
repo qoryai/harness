@@ -9,8 +9,8 @@ For rules of the work that need no separate worker, load ${qory:skills/writing-s
 and write a skill. Load ${qory:skills/simple-communication}
 before you write the text.
 
-Each task of a workflow needs an agent. Outside a workflow, write an agent only when the work
-reads far more than it reports, or needs a judgment independent of the writer.
+Each task of a workflow needs an agent. Outside a workflow, write an agent only when the
+work reads far more than it reports, or needs a judgment independent of the writer.
 
 ## The template
 

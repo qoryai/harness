@@ -36,16 +36,15 @@ plan reviewer, the scenario writer and the questions writer.
    `target` of `.qory/build/changes.json` in the working folder, else the largest `number`
    of the versions of `acceptance-criteria` in `<folder>/index.json` with no `cancelled`
    set to `true`. With "Replay plan", start no agent and push nothing: go to "The end".
-3. Copy the newest `build-plan`, and copy `acceptance-criteria` with
-   `<T>` as its version. Run `<skill folder>/checks.cjs commands --inputs <input file>` once,
-   as "Module commands" lists, and do "Folders of the run". Run `notes` for the explorer
-   with `--tree`, and start ${qory:agents/explorer} with the input file's path, the artifact
-   folder, the "Further repositories" line, the module lines, the lines of "Folders of the
-   run", and what to settle: for each criterion of the `acceptance-criteria.json` of step
-   2, whose path you give it, the files that its change touches, the tests of that area,
-   and the commands that run the tests, the linter, the type check, the build and the app.
-   In change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, for those
-   criteria only.
+3. Copy the newest `build-plan`, and copy `acceptance-criteria` with `<T>` as its version.
+   Run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module commands"
+   lists, and do "Folders of the run". Run `notes` for the explorer with `--tree`, and start
+   ${qory:agents/explorer} with the input file's path, the artifact folder, the "Further
+   repositories" line, the module lines, the lines of "Folders of the run", and what to
+   settle: for each criterion of the `acceptance-criteria.json` of step 2, whose path you
+   give it, the files that its change touches, the tests of that area, and the commands that
+   run the tests, the linter, the type check, the build and the app. In change mode, give it
+   the lines "Changed:" and "Added:" of `changes`, quoted, for those criteria only.
 4. Run `notes` for the planner with `--files` and the paths under the explorer's "Facts:".
    Start ${qory:agents/planner} with the input file's path, the artifact
    folder, the run's number, the notes, the "Further repositories" line, the lines of
@@ -67,10 +66,10 @@ plan reviewer, the scenario writer and the questions writer.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file. Count
    each start of the plan reviewer with `plan-implementation-<n>-plan-reviewer` as `<name>`,
    where `<n>` is the pass that `step begin` printed in step 2, such as 2 for "Run plan as
-   pass 2". Start ${qory:agents/plan-reviewer} with the input file's path, the artifact folder,
-   the run's number, the notes, the code explorer's report, unchanged, and the path of the
-   report file. After each review, run the same call for the reviewer's report, and do no
-   step 7 while it prints a line that starts with "Start plan-reviewer" or "Fix the
+   pass 2". Start ${qory:agents/plan-reviewer} with the input file's path, the artifact
+   folder, the run's number, the notes, the code explorer's report, unchanged, and the path
+   of the report file. After each review, run the same call for the reviewer's report, and
+   do no step 7 while it prints a line that starts with "Start plan-reviewer" or "Fix the
    blocking findings". After each start of the planner, do steps 5 and 6 again, also when
    the plan did not change. After the last review, start the planner no more.
 7. Push the build plan only when it changed:
@@ -125,7 +124,8 @@ commands.", are the module lines: give them unchanged to the code explorer and t
 When it exits with 1, each line after the module lines that starts with `Set ` or `Remove `
 is a finding. Run `step end plan failed`, start no agent, push nothing, and end the run as
 "Points" lists, with one `run_again` point per finding: its text is the indented line after
-it, without the indent, and its `fix` is the finding's line. With 2 or 3, end as "Failures" lists for the checks script.
+it, without the indent, and its `fix` is the finding's line. With 2 or 3, end as "Failures"
+lists for the checks script.
 
 ## A person's comment on a criterion
 
@@ -168,8 +168,8 @@ all before `check build-plan`.
    ```
 
    When the push fails with a finding, do the same. Start the planner at most twice for the
-   findings of steps 3 and 4. With a finding left, run `step end plan failed`, push nothing more, and end as
-   "Failures" lists.
+   findings of steps 3 and 4. With a finding left, run `step end plan failed`, push nothing
+   more, and end as "Failures" lists.
 5. Pull, then run `<skill folder>/checks.cjs changes` again. The pushed version is now
    `<T>`: each later start of an agent gets its path and the lines of this `changes`. Run no
    second `step begin`. For a criterion whose `check` starts with `Demo: `, do steps 2 to 4
@@ -233,17 +233,18 @@ the verdict at `<path>`.
 
 ## No criterion changed
 
-In this case of step 1, run no `step begin`, start no agent, and push nothing. When the run is alone, run `<qory> run verdict passed`, and end with
-"No criterion changed since acceptance-lock version <N>, so the run changed no plan and wrote
-no checks." Under a higher workflow, return that line as the report.
+In this case of step 1, run no `step begin`, start no agent, and push nothing. When the run
+is alone, run `<qory> run verdict passed`, and end with "No criterion changed since
+acceptance-lock version <N>, so the run changed no plan and wrote no checks." Under a higher
+workflow, return that line as the report.
 
 ## Failures
 
 Before the first push, a planner's "Blocked:" line ends the run as a section of
 `running-a-software-workflow` lists: one that starts with `needs a change to criterion` as
-"A blocked criterion", `needs a change to the answer of` as "A blocked answer", and any other
-`needs` as "Stops on the spec". After `step begin`, run `step end plan failed` before you
-end the run on a failure. When the planner's newest report lists a change under
+"A blocked criterion", `needs a change to the answer of` as "A blocked answer", and any
+other `needs` as "Stops on the spec". After `step begin`, run `step end plan failed` before
+you end the run on a failure. When the planner's newest report lists a change under
 "Changed:" that "A criterion that the planner rewords" did not record, do "A change an agent
 made" of `running-a-software-workflow` before `step end plan done`. When `step begin` prints
 "Start no new step", end as "The build ledger" lists.

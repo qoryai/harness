@@ -16,8 +16,8 @@ ${qory:skills/workflow-record-technical-decisions}, ${qory:skills/workflow-draw-
 ${qory:skills/workflow-write-demo-scenarios} when step 3 first reaches each. When a skill
 cannot be loaded, end with "The run could not load the rules it needs."
 
-`<skill folder>` is the folder of `running-a-workflow`. Write each report in the turn of your
-next tool call: a turn with text and no tool call ends a headless run.
+`<skill folder>` is the folder of `running-a-workflow`. Write each report in the turn of
+your next tool call: a turn with text and no tool call ends a headless run.
 
 Give the line "Working folder: read" at each start of the planner and the questions writer.
 

@@ -19,10 +19,11 @@ writer, the questions reviewer and the reply writer.
 1. Pull, then run `<qory> work-item show`.
 2. Copy the newest `demo-scenarios`. Start ${qory:agents/scenario-writer} with the input
    file's path, the artifact folder, the run's number, the notes and any fact or finding of
-   a higher workflow. With `- none` under "Files:", skip steps 4 and 5, and end "The end" with "No acceptance criterion is shown in a demo, so
-   the run pushed no demo scenarios.", or, when a push of questions or replies fails or
-   there is no `at`, with "The run stopped before it pushed its questions or replies, and no
-   acceptance criterion is shown in a demo, so it pushed no demo scenarios."
+   a higher workflow. With `- none` under "Files:", skip steps 4 and 5, and end "The end"
+   with "No acceptance criterion is shown in a demo, so the run pushed no demo scenarios.",
+   or, when a push of questions or replies fails or there is no `at`, with "The run stopped
+   before it pushed its questions or replies, and no acceptance criterion is shown in a
+   demo, so it pushed no demo scenarios."
 3. Do the first item of "Questions and replies".
 4. Start ${qory:agents/scenario-reviewer} with the same inputs, the
    writer's newest lists "What only a person can settle", "Review comments" and "Version

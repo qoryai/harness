@@ -63,13 +63,12 @@ reviewer and the questions writer.
    nothing, and go to "The end".
 4. Write the check paths of step 2, then its other Files, to
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
-   `--files <that file> --ranked`.
-   Start ${qory:agents/check-writer} with the input file's path, the artifact folder, the
-   line "Working folder: read", the run's number, the notes, the "Further repositories" line,
-   the paths of the checks, and any finding or line to fix. Once a writer's report has an
-   item "not run: Build's commits possible", give each later start of the writer the line
-   "Run no check: the checkout can have Build's commits." in place of any line that asks it
-   to run the checks.
+   `--files <that file> --ranked`. Start ${qory:agents/check-writer} with the input file's
+   path, the artifact folder, the line "Working folder: read", the run's number, the notes,
+   the "Further repositories" line, the paths of the checks, and any finding or line to fix.
+   Once a writer's report has an item "not run: Build's commits possible", give each later
+   start of the writer the line "Run no check: the checkout can have Build's commits." in
+   place of any line that asks it to run the checks.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:", "Causes of the run:"
@@ -111,17 +110,16 @@ reviewer and the questions writer.
    check-reviewer" or "Fix the blocking findings" sends the run to step 6, and starts no
    writer. When it exits with 1 otherwise, give the writer every line that does not start
    with "Ask a member", "Report to a member", "Push again", "Fix the setup" or "Keep
-   acceptance-lock version", at most twice, then do steps 5 to 8 again. With no start of
-   the reviewer left, end as "Failures" lists.
-   - A line that starts with "Report to a member" or "Fix the setup": start no writer, and
-     end as "Failures" lists.
-   - A line that starts with "Push again": start no writer, and end as "Points" lists, with
-     one `run_again` point, "Qory lacks the newest acceptance lock, so the run could not lock
-     the checks.", whose `fix` is "Tell the person who runs Qory."
-   - A line that starts with "Keep acceptance-lock version <N>": start no writer and push
-     nothing more. Copy `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json` to
-     `<folder>/acceptance-lock.json` with Read and Write, and do steps 9 and 10 with lock
-     version `<N>`, with no `--pushed` in step 10.
+   acceptance-lock version", at most twice, then do steps 5 to 8 again. With no start of the
+   reviewer left, end as "Failures" lists. - A line that starts with "Report to a member" or
+   "Fix the setup": start no writer, and end as "Failures" lists. - A line that starts with
+   "Push again": start no writer, and end as "Points" lists, with one `run_again` point,
+   "Qory lacks the newest acceptance lock, so the run could not lock the checks.", whose
+   `fix` is "Tell the person who runs Qory." - A line that starts with "Keep acceptance-lock
+   version <N>": start no writer and push nothing more. Copy
+   `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json` to
+   `<folder>/acceptance-lock.json` with Read and Write, and do steps 9 and 10 with lock
+   version `<N>`, with no `--pushed` in step 10.
 9. Do "The run on the start commit".
 10. Run `step end checks done` with the writer's last report, one `--attempt
    <agent>,check-writer,thinking` for each of the last 3 starts of the writer, where

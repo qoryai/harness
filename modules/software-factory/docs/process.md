@@ -396,7 +396,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:222-239`).
+  request." (`skills/workflow-implement-plan/SKILL.md:128-140`).
 - The form `<name>: <path>` is that of qory's file references
   (`skills/running-a-software-workflow/lib/plan.cjs:32-49`). A deliverable has the files of
   one folder (`skills/running-a-software-workflow/lib/plan.cjs:54-79`). In a run with one
@@ -432,7 +432,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:181-220`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:103-126`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder

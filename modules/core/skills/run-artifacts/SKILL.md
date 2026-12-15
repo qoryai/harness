@@ -49,8 +49,9 @@ If the pull fails, push nothing, and end with its error line.
 
 ## The run's number
 
-After the pull, run `<qory> work-item show`. Its `run.number` is the run's number. When the command fails, or `run.number` is missing or 0, the run has
-no number: your workflow lists what you push then.
+After the pull, run `<qory> work-item show`. Its `run.number` is the run's number. When the
+command fails, or `run.number` is missing or 0, the run has no number: your workflow lists
+what you push then.
 
 ## When a push fails
 
@@ -69,7 +70,7 @@ nothing that needs the time.
 
 ## The verdict
 
-Run `<qory> run verdict passed` once, after the last push, as the last command. A run that ends earlier or with another line runs no `passed`; its
-workflow's skill lists each end that runs `<qory> run verdict escalate`. After a command
-printed that the run has ended, or a verdict command failed, run no verdict, and end with
-its line.
+Run `<qory> run verdict passed` once, after the last push, as the last command. A run that
+ends earlier or with another line runs no `passed`; its workflow's skill lists each end that
+runs `<qory> run verdict escalate`. After a command printed that the run has ended, or a
+verdict command failed, run no verdict, and end with its line.
