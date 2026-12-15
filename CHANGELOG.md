@@ -4376,9 +4376,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
-- Guards and limits that no run needed: the tool guard's rules for review sessions,
-  `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the glob, brace, `~` and link reading of the guard of `.reports/`; and the
-  ledger's caps on rows, escalations, replays, `--attempt` and `--pushed`.
+- Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
+  sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the
+  glob, brace, `~` and link reading of the guard of `.reports/`; and the ledger's caps on
+  rows, escalations, replays, `--attempt` and `--pushed`.
 
 ### Fixed
 

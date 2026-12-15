@@ -5048,6 +5048,7 @@ test('a reviewer writes only its reports', () => {
   const type = 'harness:check-reviewer';
   firstLine(call(writeAs(path.join(WORK, 'src', 'reply.ts'), type)), REPORT_ONLY);
   firstLine(call(writeAs(path.join(runFolder, 'notes.md'), type)), REPORT_ONLY);
+  firstLine(call(bashAs('touch notes.md', type)), 'Run only read commands');
   // Its report file and its step report pass.
   assert.equal(call(writeAs(path.join(runFolder, '.reports', 'check-reviewer-1.md'), type)), null);
   const step = path.join(runFolder, '.step-reports', 'check-reviewer', `${'a'.repeat(64)}.json`);
