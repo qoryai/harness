@@ -46,7 +46,7 @@ module.exports = (lib) => {
 
   // evidence checks tail, the lines of scenario id after its Shows: line: a blank line, then
   // one line "Evidence: film" or "Evidence: pictures", and nothing after it, as
-  // writing-demo-scenarios (SKILL.md:58: "the last line") lists. Like the Shows: line, the
+  // writing-demo-scenarios (SKILL.md:43: "the last line") lists. Like the Shows: line, the
   // Evidence line starts with no space, and a space at its end does not count.
   function evidence(run, id, tail) {
     const name = idOf(id);
@@ -169,7 +169,7 @@ module.exports = (lib) => {
 
   // screens checks the Screen of each row of the step table of the scenario id against mockup,
   // what mockupScreens returns, as
-  // checking-demo-scenarios (SKILL.md:60: "each step's Screen is a screen id") lists.
+  // checking-demo-scenarios (SKILL.md:33-34: "each step's Screen is a screen id") lists.
   function screens(run, id, rows, mockup) {
     rows.forEach((row, at) => {
       const screen = (row[3] || '').replace(/`/g, '').trim();
@@ -190,7 +190,7 @@ module.exports = (lib) => {
   function demoScenarios(run, files) {
     const md = files.get('demo-scenarios.md');
     const previous = run.context.history('demo-scenarios', 'demo-scenarios.md');
-    // writing-demo-scenarios (SKILL.md:107-108: "no summary, no heading and no blank line"): a
+    // writing-demo-scenarios (SKILL.md:72-73: "no summary, no heading and no blank line"): a
     // version with no scenario is a file of 0 bytes, with the reasons in the version's note.
     // It replaces a newest version that has scenarios. A criterion planned as a demo still
     // needs its scenario.
@@ -217,7 +217,7 @@ module.exports = (lib) => {
       return;
     }
     const list = lines(md);
-    // writing-demo-scenarios (SKILL.md:30-63, 69-70: "The file has no Background"):
+    // writing-demo-scenarios (SKILL.md:18-45, 51-52: "The file has no Background"):
     // ## Summary only, and each scenario has its heading, starting state, step table of at most 8
     // rows, Shows: line with each ac-N it shows and Evidence line, or only its reason when
     // removed.
@@ -285,25 +285,25 @@ module.exports = (lib) => {
           'is removed.');
     }
     plannedDemos(run, all.filter((scenario) => scenario.id && !scenario.removed));
-    // writing-demo-scenarios (SKILL.md:71-73: "for each id that its note lists"): an empty
+    // writing-demo-scenarios (SKILL.md:53-54: "for each id that its note lists"): an empty
     // newest version has its ids in its note, each removed.
     let history = previous && { number: previous.number, items: scenarios(previous.text) };
     if (previous && previous.text === '') history = emptyHistory(run, previous);
     idHistory(run, 'demo-scenarios.md', 'scenario', all, history);
     // artifact-text (SKILL.md:13-14: "Use no image in Markdown"): no image, and
     // writing-demo-scenarios allows none. Only
-    // checking-demo-scenarios (SKILL.md:65: "the file has no image and no link") lists links: no
+    // checking-demo-scenarios (SKILL.md:35-36: "the file has no image and no link") lists links: no
     // link.
     markdownText(run, 'demo-scenarios.md', md, { allowLinks: false });
   }
 
   // plannedDemos checks open, the scenarios that are not removed, against the criteria.
   function plannedDemos(run, open) {
-    // writing-demo-scenarios (SKILL.md:50-51, 57: "with the title of the criteria's") and
-    // writing-specs (SKILL.md:65-66: "The demo scenario with that title shows the criterion"):
+    // writing-demo-scenarios (SKILL.md:38-39, 42: "with the title of the criteria's") and
+    // writing-specs (SKILL.md:45-46: "The demo scenario with that title shows the criterion"):
     // each Demo: <title> is on the Shows: line of the one scenario with that title, and each ac-N
     // on a Shows: line is planned so. Only
-    // checking-demo-scenarios (SKILL.md:62-63: "line of the scenario with that title")
+    // checking-demo-scenarios (SKILL.md:35: "line of the scenario with that title")
     // states the match both ways.
     run.did('planned demos');
     const byId = criterionMap(run);

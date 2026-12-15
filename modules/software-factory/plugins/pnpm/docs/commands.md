@@ -38,7 +38,7 @@ the checkout is on another disk than the home folder, such as a mount.
 With `wall.setup` set to `outside`, the default (`qory internal/config/forager.go:386-388`),
 the set-up and the session run in separate containers, each with a separate
 `/tmp/pnpm-store`. Do not share the folder between the two containers. The cost is the
-second download through the proxy that `skills/pnpm-packages/SKILL.md:15-17` describes.
+second download through the proxy that `skills/pnpm-packages/SKILL.md:13` describes.
 
 A step container gets no variable of a module. The step shell sets only `HOME`, to
 `/home/qory-step` (`qory cmd/steprun.go:394-399` and `:425-431`). So the `install` row has

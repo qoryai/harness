@@ -20,7 +20,7 @@ is in the qory repository at commit `b49421da`.
   link: a glob, and a recursive read that follows links. The shell search forms of
   `run-artifacts` and `exploring-code` use neither
   (`modules/core/skills/run-artifacts/SKILL.md:25-28`,
-  `skills/exploring-code/SKILL.md:131-137`).
+  `skills/exploring-code/SKILL.md:75-77`).
 - No test in `scripts/` checks `blockReadsOutsideWorkingDirectories` or the shell rule.
 
 ## Codex

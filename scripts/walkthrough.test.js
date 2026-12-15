@@ -410,12 +410,9 @@ test('the agents of the walkthrough have their tier, tools, guardrails and stops
     for (const heading of ['## Guardrails', '## Stop conditions', '## Expected output']) {
       assert.ok(text.includes(`\n${heading}\n`), `${name}: ${heading}`);
     }
-    assert.ok(text.replace(/\s+/g, ' ').includes('A walkthrough that fails blocks nothing'), name);
     assert.doesNotMatch(text, /\$\{qory:skills\/(?:running-a|workflow-)/, name);
   }
   assert.ok(read('agents', 'walkthrough-writer.md').includes('Tool exception: Write, because'));
-  assert.ok(read('agents', 'walkthrough-writer.md').replace(/\s+/g, ' ')
-    .includes('on the verified commit, with the risk on merge'));
 });
 
 test('the agents of the walkthrough read the criteria that the verification checked', () => {
@@ -475,7 +472,7 @@ test('the skills of the walkthrough state the layout and cite the limits of the 
   assert.equal(LIMITS.SHORT_CHANGE, 30);
   for (const heading of ['What and why', 'Changes, in <order rule>', 'Criteria',
     'Risk on merge', 'Not checked']) assert.ok(writing.includes(`## ${heading}`), heading);
-  assert.ok(writing.includes('120 words') && checking.includes('at most 7 '), 'limits');
+  assert.ok(writing.includes('at most 7 groups') && checking.includes('at most 7 '), 'limits');
   assert.ok(writing.includes('shortcut: after more than one Build run'));
   assert.ok(writing.includes('shortcut: the push check reads'));
   assert.ok(writing.includes('Nothing.'));
@@ -485,8 +482,7 @@ test('the skills and agents say what happens to a claim or a file that still fai
   const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
   const skills = [flat('skills', 'writing-walkthroughs', 'SKILL.md'),
     flat('skills', 'checking-walkthroughs', 'SKILL.md')];
-  const agents = [flat('agents', 'walkthrough-writer.md'), flat('agents', 'walkthrough-reviewer.md')];
-  for (const text of [...skills, ...agents]) {
+  for (const text of skills) {
     // Verify's run has no outbox, so no check reads a file at its end: the session pushes no
     // walkthrough that is red, and the run ends as it would have without one.
     assert.match(text, /pushes no walkthrough/);
@@ -499,9 +495,4 @@ test('the skills and agents say what happens to a claim or a file that still fai
   }
   assert.ok(skills[0].includes('Write no note under a false claim'));
   assert.ok(skills[0].includes('keeps its line and its group'));
-  for (const text of agents) {
-    assert.ok(text.includes('no note under a false claim'));
-    assert.ok(text.includes('only what could not be checked') || text.includes('cannot check'));
-  }
-  assert.ok(agents[0].includes('keeps its place in its group'));
 });

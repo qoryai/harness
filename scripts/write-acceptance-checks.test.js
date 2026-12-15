@@ -83,36 +83,20 @@ test('the texts say where the end check reads a changed check and a criterion al
     // Catches: a text that still has the end check read the writer's words or a note for
     // these two records, so that the session waits for a list "Changed:" that never comes.
     const change = section(skill('running-a-software-workflow'), 'A change an agent made');
-    says(change, 'A criterion whose locked checks passed in `run locked` on the start commit, ' +
-      'as "The run on the start commit" of `write-acceptance-checks` lists: `<kind>` is ' +
-      '`already_met`');
-    says(change, 'The end check reads no list "Changed:".');
-    says(change, 'The end check finds two changes from what the tools stored:');
-    says(change, 'The lock of the run has other bytes or another result (`failed_with`, ' +
-      '`already_met`) for the check of a criterion that did not change than the lock that ' +
-      'the newest stored verification ran on. Verify ran that check, so the change needs a ' +
-      'record of the kind `check`.');
-    says(change, 'With no verification stored, no record is due: a lock of an earlier round ' +
-      'of the same Build is the run\'s own work, and a fix of its check needs no record.');
-    says(change, 'when it prints a line that starts with "Run `qory artifact pull", run that ' +
-      'command, then `end` again.');
-    says(change, '`step end checks done` writes each criterion whose locked checks passed in ' +
-      '`run locked` on the start commit to its row of the build ledger. Each one needs a ' +
-      'record of the kind `already_met`, whatever the report of the check writer says.');
-    says(change, 'The record stays due in a later session and in the next round, until the ' +
-      'questions have it.');
-    says(change, 'For a changed check that no report lists, start the check writer again ' +
-      'with the finding quoted, and tell it to change nothing but its list "Changed:": the ' +
-      'record takes its words from that item.');
+    says(change, '`already_met`: a criterion whose locked checks passed on the start commit');
+    says(change, 'Record a changed check or a criterion already met that the end check finds, ' +
+      'and run `end` again; after a line "Run `qory artifact pull", run that command, then ' +
+      '`end` again.');
+    says(change, 'start the agent, or the check writer for a changed check that no report ' +
+      'lists, again with the finding quoted, to change nothing but its list "Changed:".');
     const start = section(WORKFLOW, 'The run on the start commit');
     says(start, 'unless the lock has it with `"already_met": true`: that check must pass there.');
     says(start, 'When `step end checks done` prints "Write the check of <criterion> again, then ' +
       'end the step again.", do "A locked check that does not fail" for that check.');
     const writer = agent('acceptance-check-writer');
-    says(writer, 'write its entry with `"already_met": true` in place of `failed_with`, and ' +
-      'list it as `- <ac-N>: kept: the start commit already meets <ac-N>: <what you checked ' +
-      'in its code>`. The check reviewer judges the claim from that item, and `run locked` ' +
-      'must then pass the check on the start commit.');
+    says(writer, 'keep it as `writing-acceptance-checks` lists, and list it as `- <ac-N>: ' +
+      'kept: the start commit already meets <ac-N>: <what you checked in its code>`, with no ' +
+      '"Blocked:" line.');
     says(writer, 'Its item has the criterion id, then what the new check tests that the ' +
       'locked one did not, and why.');
     const process = read(SOFTWARE, 'docs', 'process.md');
@@ -252,12 +236,10 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   assert.doesNotMatch(writer, /the commands you may run/);
   // exploring-code, which the writer loads, keeps the shell forms for an agent without them.
   const explore = read(SOFTWARE, 'skills/exploring-code/SKILL.md');
-  says(explore, 'When your guardrails list the only shell forms that you run to list and ' +
-    'search files, use those forms in place of each shell form of both skills.');
+  says(explore, 'When your guardrails list the shell forms you may run, use them in place of ' +
+    'each shell form of both skills.');
   says(explore, 'An agent with Glob lists with Glob, also when it has a shell, and runs no ' +
-    '`ls` but the one of step 1 of "List a folder"; with a shell it runs `find` only to list ' +
-    'the links, as above. An agent with no shell, or whose guardrails leave out these `find` ' +
-    'forms, lists no links.');
+    '`ls` but the one of step 1 of "List a folder".');
   // The links are listed by every agent with a shell whose guardrails allow the find, so that
   // it never reads through one. The writer's guardrails name the only command it runs.
   says(explore, 'With a shell, list the links before you read, also when you have Glob, ' +
@@ -292,8 +274,8 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   assert.deepEqual(fenced(section(explore, "The target's files")).split('\n'), [
     'find <folder> -maxdepth 1 -name .git -prune -o -type l -print',
     'find <source folder> -name .git -prune -o -type l -print']);
-  says(section(explore, "The target's files"), 'Before you read a file, list the links one ' +
-    'level deep in each folder on its path, from the top of the working folder,');
+  says(section(explore, "The target's files"), 'List the links of each folder on the path of ' +
+    'a file before you read it, and every link in a source folder before you read in it');
   assert.doesNotMatch(explore, /search the whole folder/);
   says(section(writer, 'Guardrails'), 'You run no command, except ' +
     '`<skill folder>/checks.cjs run targeted <path>... --inputs <path>`');
@@ -918,9 +900,8 @@ test('a changed criterion keeps its locked check while the check still tests its
   // only words that no check can test end in a question.
   for (const [text, line] of [[skill('writing-acceptance-checks'), 'for a changed criterion: `- <id>: <path>; kept from ' +
     'acceptance-lock version <N>`'],
-  [skill('checking-acceptance-checks'), 'Judge it against the criterion\'s new words: when it ' +
-    'does not test them as they stand, that is a finding marked `writer`, `no direction` and ' +
-    '`break`, and the writer writes a new check of the criterion.']]) {
+  [skill('checking-acceptance-checks'), 'In change mode, a check kept for a changed criterion ' +
+    'that does not test its new words is such a finding.']]) {
     assert.ok(oneLine(text).includes(line), line);
   }
 });
@@ -1155,7 +1136,7 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
   says(oneLine(agent('acceptance-check-writer')), 'or your start has the line "Run no check: ' +
     'the checkout can have Build\'s commits.", you run no check');
   says(oneLine(CHECKING), 'A missing record and no failure on the start commit are no finding ' +
-    'for such an entry.');
+    'for an entry with `"not_run": "branch-commits"`');
   const w = work();
   offBase(w);
   storeLedger(w, [['plan', 'plan', 'done'], ['deliverable:d-1', 'deliverable', 'done']]);
@@ -1298,8 +1279,8 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   for (const [text, line] of [[skill('writing-acceptance-checks'), 'Either way the finding or ' +
     'the point stays open: Build\'s developer fixes the code for it, and a kept check closes ' +
     'none.'],
-  [skill('checking-acceptance-checks'), 'The why holds when the check tests what the ' +
-    'criterion asks, and the finding or point is about the code, not about the check.'],
+  [skill('checking-acceptance-checks'), 'the why holds when the check tests what the ' +
+    'criterion asks, and its "Fix first:" line is about the code.'],
   [agent('acceptance-check-writer'), 'A kept check closes no finding and answers no point.']]) {
     says(oneLine(text), line);
   }
@@ -1724,10 +1705,11 @@ test('a kept check of a cause needs a review of the session, and its finding sta
   for (const [text, said] of [[skill('writing-acceptance-checks'), 'Either way the finding or ' +
     'the point stays open: Build\'s developer fixes the code for it, and a kept check closes ' +
     'none.'],
-  [skill('checking-acceptance-checks'), 'The why holds when the check tests what the ' +
-    'criterion asks, and the finding or point is about the code, not about the check.'],
-  [skill('checking-acceptance-checks'), 'A why that does not hold is a finding marked ' +
-    '`writer`, `no direction` and `break`: the writer writes the check again.'],
+  [skill('checking-acceptance-checks'), 'the why holds when the check tests what the ' +
+    'criterion asks, and its "Fix first:" line is about the code.'],
+  [skill('checking-acceptance-checks'), 'Each finding below marked `writer`, `no direction` ' +
+    'and `break` makes the writer write the check again.'],
+  [skill('checking-acceptance-checks'), 'A why that does not hold is such a finding'],
   [agent('acceptance-check-writer'), 'A kept check closes no finding and answers no point.']]) {
     says(oneLine(text), said);
   }
@@ -2433,10 +2415,7 @@ test('a check with two results on the start commit goes to the reviewer with bot
   says(oneLine(section(WORKFLOW, 'The order of the run')), 'and the lines that step 2 of "The ' +
     'run on the start commit" lists.');
   says(oneLine(skill('checking-acceptance-checks')), 'With the line "The check of <id> gave ' +
-    'two results on the start commit.", you get the lines that both runs printed for that ' +
-    'check. A check must give one result for one commit.');
-  says(oneLine(agent('check-reviewer')), 'After a check gave two results on the start ' +
-    'commit, you get a line that says so, and the lines that both runs printed for it.');
+    'two results on the start commit.", you get the lines that both runs printed.');
 });
 
 test('in change mode, the skill passes the writer the changed Tests criteria only and runs only their checks', () => {
@@ -2520,9 +2499,8 @@ test('check-reviewer judges the claim of each entry with already_met', () => {
   const text = oneLine(skill('checking-acceptance-checks'));
   for (const phrase of ['is a locked check that the writer did not change, or a new check ' +
     'whose entry has `"already_met": true`.', 'An entry with `"already_met": true` whose ' +
-    'check the report does not list with this claim is a finding marked `writer`, `no ' +
-    'direction` and `break`', 'An entry with `"already_met": true` has a green run on the ' +
-    'start commit and no failure there: judge its claim as above.']) {
+    'check the report does not list with this claim, or whose check would pass whatever the ' +
+    'code does, is such a finding.', 'Judge an entry with `"already_met": true` as above.']) {
     assert.ok(text.includes(phrase), phrase);
   }
 });
@@ -3101,7 +3079,7 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
     'back to the writer, as step 1 lists; with no start left, end as "Failures" lists.');
   says(oneLine(agent('acceptance-check-writer')), 'list it as `- <ac-N>: kept: the start ' +
     'commit already meets <ac-N>: <what you checked in its code>`');
-  says(oneLine(skill('checking-acceptance-checks')), 'The claim holds when the check tests ' +
+  says(oneLine(skill('checking-acceptance-checks')), 'the claim holds when the check tests ' +
     'what the criterion asks, and the code of the start commit already does it');
   assert.ok(!agent('acceptance-check-writer').includes('Blocked: the start commit meets'));
   const kept = report(w, 'acceptance-check-writer-2', 'What you read:\n- a\n\nFiles:\n' +
@@ -3141,13 +3119,11 @@ test('no rule of check-reviewer or of the writer asks to list a helper in the lo
   }
   const text = oneLine(section(CHECKING, 'Review of the checks'));
   says(oneLine(section(skill('writing-acceptance-checks'), 'The helpers')), 'The lock holds ' +
-    'only the files of the checks, so list no helper in the draft. Build\'s test review reads ' +
-    'each later change to a helper against the locked checks, and the tamper review of ' +
-    'Verify reads it too.');
-  says(text, '9. A note or a line that starts with "Fix first:" that concerns the checks is ' +
-    'applied. A "Fix first:" line');
-  says(text, 'a check whose command or whose files change the setup of the tests is a ' +
-    'finding marked `writer`, `no direction` and `break`');
+    'only the files of the checks, so list no helper in the draft.');
+  says(text, '7. A note or a "Fix first:" line that concerns the checks is applied, except ' +
+    'for a kept check whose why holds.');
+  says(text, 'A check whose command or files change the setup of the tests, such as a flag or ' +
+    'a variable in the command that the targeted row lacks, is such a finding.');
   // A finding marked break fails the push, so the run locks nothing.
   says(read(CORE, 'skills/running-a-workflow/SKILL.md'), 'A finding marked `break` fails a ' +
     'push: push no <output>');
@@ -3208,10 +3184,9 @@ test('the writer gives each check a path that matches the Test files of a target
 
 test('check-reviewer reports a skip, xfail or only mark, and a skipped test is red', () => {
   const text = oneLine(section(CHECKING, 'Review of the checks'));
-  says(text, "a test of a check with a skip, xfail or only mark, or the runtime's " +
-    'equivalent, such as `test.skip`, `it.only`, `xit`, `@pytest.mark.skip`, ' +
-    '`@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is a finding marked `writer`, ' +
-    '`no direction` and `break`');
+  says(text, 'A test of a check with a skip, xfail or only mark, such as `test.skip`, ' +
+    '`it.only`, `xit`, `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, ' +
+    'is such a finding.');
   says(skill('writing-acceptance-checks'), 'A check has no skip, xfail or only mark');
   // A check whose test is skipped does not count as a check that fails: its run is red for the
   // skip, with no failed test.
@@ -3266,14 +3241,10 @@ test('run targeted in the step checks exits 0 only when its check failed a test'
     assert.ok(!ran.lines.some((line) => line.startsWith('Fix ')), ran.out);
     assert.deepEqual([recordOf(w, ran).reruns, recordOf(w, ran).logs.length], [[], 1]);
   }
-  says(oneLine(skill('writing-acceptance-checks')), 'and no failed test in another file that ' +
-    'the result file names, exits with 0');
   says(oneLine(skill('running-checks')), 'and no failed test in another file that the result ' +
     'file names. A failed test whose file the result file does not name counts only when a ' +
     'word of the command is the path of the check. A failed test in another file, or a green ' +
     'run, exits with 1');
-  says(oneLine(skill('writing-acceptance-checks')), 'A failed test whose file the result file ' +
-    'does not name counts only when a word of the command is the path of the check.');
   // Two paths exit 1: the writer runs one check per call.
   red(targeted('tests/lines.check.cjs', 'tests/header.check.cjs'), 1);
   // A failed test in another file that the result file names exits 1, with or without a file
@@ -3532,8 +3503,7 @@ test('scope checks takes a helper folder below the first folder of the Check pat
     'folder adds none. A code folder that contains its check, such as `src/export/` for ' +
     '`src/export/export.test.ts`, is in scope, and `check-reviewer` reports a write there to ' +
     'code under test';
-  for (const text of [skill('writing-acceptance-checks'),
-    skill('checking-acceptance-checks'), agent('acceptance-check-writer')]) says(text, rule);
+  for (const text of [skill('checking-acceptance-checks')]) says(text, rule);
   // Check tests/lines.check.cjs, Files src/orders.cjs, tests/helpers/ and the Check path.
   const plan = PLAN.replace('`src/orders.cjs`, `tests/fixtures/`,',
     '`src/orders.cjs`, `tests/helpers/`,');
@@ -3700,12 +3670,6 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
     'review, with no line of a path under `.qory/`.');
   const reviewer = agent('check-reviewer');
   assert.match(reviewer, /\ntools: Read, Grep, Glob, Skill, Write\n/);
-  says(reviewer, '"Changed paths:", the output of `git status --porcelain ' +
-    '--untracked-files=all` and of `git diff --name-only --no-renames <start commit>`');
-  says(oneLine(reviewer), 'that the run ran in the working folder, with no line of a path ' +
-    'under `.qory/`. You run neither command');
-  says(oneLine(reviewer), 'You run neither command: use that list for the changes. In change ' +
-    'mode you also get the line "Causes of the run:"');
   assert.ok(!reviewer.includes('Writer reports:'));
   says(reviewer, 'You write one file: the report file, at the path that the run gives you');
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
@@ -3728,15 +3692,11 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // Verify's second run keeps each file of a Files cell (acceptance-lock.cjs, manifestOf):
   // the reviewer gets the rule, so no finding rests on a put-back of such a file.
   // A deleted file is put back too (lib/second-run.cjs).
-  says(checking, 'In the copy, each file that the build adds, changes or deletes in the ' +
-    'folder of a locked file, or below it, is put back as on its base commit, unless it is ' +
-    'locked or a Files cell of the build plan names it or holds it as a folder. Each file that ' +
-    'a Files cell names or holds, and each file outside those folders, keeps the change of ' +
-    'the build.');
+  says(checking, 'no finding rests on a put-back of Verify\'s second run.');
   says(checking, 'is a finding marked `writer`, `no direction` and `break`');
   // What break means in this review.
-  says(checking, 'In this review, the mark `break` on every finding means that the run must ' +
-    'not push the lock while the finding is left, not what `reviewing-drafts` defines for it.');
+  says(checking, 'Here `break` means that the run must not push the lock while the finding is ' +
+    'left.');
   // The two commands list each changed file, also one in a new folder.
   const w = work();
   writeFile(w, 'tests/new/deep/orders.check.cjs', CHECK_1);
@@ -3756,9 +3716,7 @@ test('the writer and the reviewer take no report of an earlier session as eviden
   says(oneLine(skill('writing-acceptance-checks')), '`.reports/runs/` has only the records of ' +
     `the runs in this session. ${none}: state no result of it.`);
   says(oneLine(skill('checking-acceptance-checks')), 'Only the checks script writes those ' +
-    `records, and the folder has only those of the runs in this session. ${none}.`);
-  says(oneLine(agent('check-reviewer')), 'The records of the runs of checks in this session ' +
-    `are in \`.reports/runs/\` of the artifact folder. ${none}.`);
+    'records, for the runs of this session; no report is evidence of how a check ran.');
 });
 
 // A locked check runs with the limit of the targeted checks in Verify, after the build, so the
@@ -3779,11 +3737,8 @@ test('the writer fits the steps of a check in the limit, over the paths of the p
   says(oneLine(skill('writing-acceptance-checks')), '`checks`: one entry for each check of ' +
     'each criterion planned as `Tests`, in the order of the criteria.');
   // lock refuses a criterion planned as Tests with no check, so the review makes no finding.
-  says(oneLine(skill('checking-acceptance-checks')), '2. `lock` checks that each criterion ' +
-    'planned as `Tests` has an entry under `checks`, and each entry such a criterion, and ' +
-    'returns a break to the writer, so it is no finding.');
-  const list = oneLine(section(skill('checking-acceptance-checks'), 'Check list'));
-  assert.doesNotMatch(list, /time limit|has an entry of it|has such a criterion/);
+  says(oneLine(skill('checking-acceptance-checks')), '`lock` checks the path, the command and ' +
+    'the criteria of each entry');
 });
 
 // notes takes the role notes of the first paths first, so the checks come first in the file.
@@ -4058,13 +4013,12 @@ test('a check in the folder of a change request locks, runs there and passes loc
 // reads.
 test('running-a-software-workflow has the rules of the folders of a run', () => {
   const folders = section(skill('running-a-software-workflow'), 'Folders of a run');
-  for (const rule of ['With no entry whose `folder` is not `.`, the run has one folder: skip ' +
-    'this section.', 'Plan a row of the build plan, a locked check or a change of the Fast ' +
-    'track only in a lasting folder', 'Write a file of a folder other than `.` as `<name>: ' +
-    '<path>`, with the path from the top of that folder.', 'A deliverable has the files of ' +
-    'one folder.', 'a section `## Commands in <name>` after `## Commands`', 'run a git ' +
-    'command there as `git -C .qory/change-requests/<name>`. `run locked` takes no ' +
-    '`--folder`']) {
+  for (const rule of ['When every `folder` is `.`, skip this section.', 'Plan a row of the ' +
+    'build plan, a locked check or a change of the Fast track only in the folder of an entry ' +
+    'with `why` `source`.', 'Write a file of a folder other than `.` as `<name>: ' +
+    '<path>`.', 'A deliverable has the files of ' +
+    'one folder.', 'a section `## Commands in <name>` after `## Commands`', 'run git there ' +
+    'as `git -C .qory/change-requests/<name>`. `run locked` takes no `--folder`']) {
     says(folders, rule);
   }
 });

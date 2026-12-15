@@ -1184,10 +1184,10 @@ test('Explore copies only the destinations that the code explorer names, with on
   has(read('skills/exploring-code/SKILL.md'), 'When you got the line "Further repositories: yes"');
   // The code explorer and the planner read and search each other folder of the run.
   has(read('skills/exploring-code/SKILL.md').replace(/\s+/g, ' '),
-    'When you got the line "Folders:", the target\'s files also include each folder on it',
-    'give each source folder of each folder on it as `<source folder>` too',
-    'and of each folder on the line "Folders:" too',
-    'Write a file of a folder on the line "Folders:" as its name, a colon and the path');
+    'Each item `<name> at <folder>` of the line "Folders:" is a target\'s folder too.',
+    'search each source folder with',
+    'Write a file of a folder on the line "Folders:", or of a destination, as its name or id, ' +
+      'a colon and the path inside that folder');
   has(read('agents/code-explorer.md').replace(/\s+/g, ' '),
     'When you got the line "Folders:", read and search each folder on it too');
   has(read('agents/build-planner.md').replace(/\s+/g, ' '),
@@ -1196,8 +1196,8 @@ test('Explore copies only the destinations that the code explorer names, with on
     'Ask the code explorer to settle each folder too.');
   has(read('skills/running-a-software-workflow/SKILL.md'),
     'find . -maxdepth 2 -path ./.qory/repositories -type d');
-  has(read('agents/code-explorer.md'), 'Leave out "Destinations:", "Facts:" or "What the ' +
-    'files cannot show:" when it has no item.');
+  has(read('skills/exploring-code/SKILL.md'), 'Leave out "Destinations:", "Facts:" or ' +
+    '"What the files cannot show:" when it has no item.');
 });
 
 // Catches an Explore whose proposal writer never learns the folders of the run, so a fast
@@ -3742,20 +3742,19 @@ test('a word that asks for a screen the spec lacks: the rule number that plannin
     .split(/^## /m)[0];
   const items = [...section.matchAll(/^(\d+)\. ([\s\S]*?)(?=^\d+\. |(?![\s\S]))/gm)]
     .map((found) => ({ number: Number(found[1]), text: found[2].replace(/\s+/g, ' ') }));
-  assert.ok(items.length >= 4, 'the section has its numbered items');
+  assert.ok(items.length >= 3, 'the section has its numbered items');
   const screen = items.filter((item) => item.text.includes('Mockup screen:'));
   assert.equal(screen.length, 1, 'one item routes a word that asks for a screen');
   const n = screen[0].number;
   const flat = planning.replace(/\s+/g, ' ');
   // Both places that cite the item cite its number.
-  assert.ok(flat.includes(`Rule ${n} adds \`write-requirements\` to a comment that asks for a ` +
-    `screen`),
-    `item 1 cites rule ${n}`);
   assert.ok(flat.includes(`(rule ${n} of "Which workflow a person's word concerns")`),
     `the write-requirements bullet cites rule ${n}`);
+  assert.ok(flat.includes(`the line about no mockup while rule ${n} lists`),
+    `"A stop in the log" cites rule ${n}`);
   // The item routes write-requirements, then draw-mockups, as checking-shape routes a word on the
   // spec.
-  assert.match(screen[0].text, /List `write-requirements`, then `draw-mockups`, each with a fact/);
+  assert.match(screen[0].text, /list `write-requirements`, then `draw-mockups`, until a follow/);
   assert.match(read('skills/checking-shape/SKILL.md').replace(/\s+/g, ' '),
     /Where a person's word needs the spec or a criterion to change, the finding goes to `write-requirements`/);
 });
@@ -3764,17 +3763,13 @@ test('a word that asks for a screen the spec lacks: no second write-requirements
   const module = path.join(MODULES, 'software-factory');
   const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
   const planning = read('skills/planning-shape/SKILL.md');
-  assert.match(planning, /After a follow of `write-requirements` in the log after the word's `at`, the spec needs no further change for the word, also when the reply of the spec writer has outcome `declined` or `asked`\. Then list `draw-mockups` when the newest spec lists the screen and the newest mockup lacks it\./);
-  // Otherwise the screen has no spec part, so draw-mockups is "Not run", with the reason.
-  assert.match(planning, /Otherwise, when the spec does not list the screen and no other word or change needs `draw-mockups`, list it under "Not run", with that reason/);
+  assert.match(planning, /until a follow of `write-requirements` after the word's `at`, whatever its outcome\. Then list `draw-mockups` only when the newest spec lists the screen and the mockup lacks it\./);
   // The session plans again after a follow of write-requirements that pushed no spec, or the case
   // never starts: no push, so no other case of step 3 does step 2.
   assert.match(read('skills/workflow-write-specification/SKILL.md'),
     /After a push of the spec or the acceptance criteria, or after a follow of `write-requirements` that pushed no spec while a later workflow of the same pass is still listed or has a pending item, do step 2\. Other pending items stay pending\./);
   // The rule and its end agree: write-requirements runs for the word until that follow.
-  assert.match(planning, /does not list as `Mockup screen:`, until a follow of `write-requirements` after the word's `at` \(rule \d of/);
-  assert.match(planning, /it reruns `write-requirements`, then `draw-mockups`, until a follow of `write-requirements` after the word's `at`/);
-  assert.match(planning, /and the log has no follow of `write-requirements` after the word's `at`: the spec needs a change/);
+  assert.match(planning, /`write-requirements`: when no spec exists, and for a word on a screen \(rule \d of/);
   // checking-shape covers the same word, so shape-reviewer sends it to write-requirements no more.
   const shape = read('skills/checking-shape/SKILL.md');
   // shape-reviewer gets no follow log, so the follow is no part of its rule.
@@ -3821,8 +3816,8 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   assert.ok(read('core/skills/running-a-workflow/SKILL.md').includes(
     '<skill folder>/checks.cjs keep-points <name> [--back]'));
   assert.ok(shape.includes('A lost log starts again with the entry `lost`.'));
-  assert.ok(stop.includes('When the workflow wrote `points.json`, the log also has the points ' +
-    'of the stop, each as `<action>: <text>` or `person: <text>`.'));
+  assert.ok(stop.includes('When a small workflow that stopped wrote `points.json`, the log also ' +
+    'has the points of the stop, each as `<action>: <text>` or `person: <text>`.'));
   // Follows left: only the two lines of "Findings" route, with no point for a person and no
   // point on points left out (F6).
   const lines = ['The run pushed <output> with review findings left.',
@@ -3834,10 +3829,6 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     `"${lines[0]}" or "${lines[1]}" No point starts with \`answer:\`, \`person:\` or "The run ` +
     'left out". List the stopped workflow, with the fact "Its review left findings for the ' +
     'writers; the points of the stop are in the log."'));
-  assert.ok(stop.includes('- A stop with a point that starts with `answer:` or `person:`: a ' +
-    'person must answer it.'));
-  assert.ok(stop.includes('- A stop with a point that starts with "The run left out": the ' +
-    'writers cannot get the points that the run left out.'));
   assert.ok(running.includes('"The run left out <m> more points."'));
   // A failure ends with a line of "Failures", never with a line of "Findings", so its
   // run_again point routes nowhere and goes after "Stop:".
@@ -3880,7 +3871,7 @@ test('a word that asks for a screen the spec lacks: the spec writer can add its 
   assert.match(read('skills/designing-mockups/SKILL.md'),
     /6\. Draw each screen that the spec lists as `Mockup screen:`, and each state of it that the spec states, and no other screen\. Note each `ac-N` that a person sees there\./);
   assert.match(read('skills/writing-specs/SKILL.md'),
-    /## A screen that a person asks for A person's word that asks for a screen/);
+    /## A screen that a person asks for When a person asks for a screen that the spec lacks/);
   assert.match(read('agents/spec-writer.md'),
     /under "A screen that a person asks for", with a `Mockup screen:` line/);
   // A spec with a new part for the screen and a new criterion for it passes the checks.
@@ -3945,8 +3936,7 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
       'The table of a `### Versions` part is one rule, with one criterion.',
-      'that no version today or after in a `### Versions` part is a range, such as ^4.2, 4.2+, ' +
-        '"at least 4.2" or "the newest release"',
+      'no range as a version in a `### Versions` part',
     ],
     'agents/spec-writer.md': [
       'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
@@ -8475,8 +8465,7 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     '"Write in the note how."', '"AC-3, "<first sentence>", stays in the criteria, marked ' +
       'withdrawn by you."', '"AC-3, "<first sentence>", cannot be met as approved: <the cause>."',
     '"The criterion reads as proposed, with a new check."',
-    'Write in the item the members below, filled in, with the two paragraphs of `context` and ' +
-      'the rule on 120 words: the writer adds a question with these members:']) {
+    'with these members:']) {
     assert.ok(BLOCKED_SKILL.includes(text), text);
   }
   assert.ok(!BLOCKED_SKILL.includes('leaves the acceptance criteria'));
@@ -8818,14 +8807,11 @@ function answerRun({ report = 'build-planner-1.md', text = BLOCKED_ANSWER, ask =
 }
 
 test('blocked answer: the skill asks one new question that follows the answered one', () => {
-  for (const text of ['The run never asks the\nquestion again: one new question says what ' +
-      'blocks the answer.',
-    'The writer adds a question whose\n   `follows` lists the answered question, and whose ' +
-      '`context` has a paragraph that starts\n   with `**Why:**`, with what blocks the answer, ' +
-      'and one that starts with `**Checked:**`,\n   with what the agent checked. The question ' +
-      'asks what to do now, never whether the member\n   still wants the answer.',
-    '"The build cannot follow\n   the answer "<answer>": <the cause>."',
-    'Then end as "Points" lists, with `escalate`.']) {
+  for (const text of ['The writer adds a question that follows the answered one, with ' +
+      '`**Why:**` and `**Checked:**` paragraphs, on what to do now, never whether the member ' +
+      'still wants the answer.',
+    '"The build cannot follow the answer "<answer>": <the cause>."',
+    'End as "Points" lists, with `escalate`.']) {
     assert.ok(BLOCKED_SKILL.split(' ## A blocked answer ')[1].split(' ## ')[0]
       .includes(text.replace(/\s+/g, ' ')), text);
   }
@@ -8881,8 +8867,8 @@ test('blocked answer: report records the line, and the end check stops a session
   for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
     'software-debugger']) {
     assert.ok(fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`), 'utf8')
-      .includes('\nBlocked: needs a change to the answer of <question id>: <what blocks it>\n'),
-    agent);
+      .replace(/\s+/g, ' ')
+      .includes('Blocked: needs a change to the answer of <question id>: <what blocks it>'), agent);
     const root = answerRun({ report: null, points: null });
     started(root, {});
     passes(reportIn(root, agent, `${agent}-1.md`, BLOCKED_ANSWER));
@@ -9089,7 +9075,7 @@ test('a criterion that a point added: the end check of plan-implementation finds
 });
 
 test('a change an agent made: each agent of Build lists its changes under Changed:', () => {
-  // The skill records each change; the end check reads no list "Changed:".
+  // The skill records each change.
   for (const agent of ['build-planner', 'acceptance-check-writer', 'software-developer',
     'software-debugger']) {
     const text = fs.readFileSync(path.join(MODULES, `software-factory/agents/${agent}.md`),
@@ -9098,8 +9084,7 @@ test('a change an agent made: each agent of Build lists its changes under Change
       agent);
     assert.ok(text.replace(/\s+/g, ' ').includes('meet its intent another way'), agent);
   }
-  assert.ok(BLOCKED_SKILL.includes('## A change an agent made In a Build workflow'));
-  assert.ok(BLOCKED_SKILL.includes('The end check reads no list "Changed:".'));
+  assert.ok(BLOCKED_SKILL.includes('## A change an agent made Such an agent lists'));
 });
 
 // A report of the check writer that keeps the check of ac-4 with the claim that the start
@@ -9239,8 +9224,8 @@ test('a criterion already met: the end check finds it in the done row checks wit
     assert.ok(!answered('2099-01-01T00:00:00Z').out.includes(MET_LINE));
     assert.ok(answered('2001-01-01T00:00:00Z').out.includes(MET_LINE));
     // The skill names the record.
-    assert.ok(BLOCKED_SKILL.includes('`<kind>` is `already_met`, and "Record:" and "Why:" are ' +
-      'the `change` and the `why` of the kind, as they are.'));
+    assert.ok(BLOCKED_SKILL.includes('`already_met`: a criterion whose locked checks passed on ' +
+      'the start commit, with the `change` and `why` of the kind as "Record:" and "Why:".'));
   });
 
 test('a changed check: the end check compares the lock of the run with the one Verify ran',
@@ -9480,8 +9465,7 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   const outside = pulledPoints(run(), { walled: false });
   exactly(outside.result, missing);
   assert.deepEqual(outside.calls, []);
-  assert.ok(BLOCKED_SKILL.includes('When the push of the questions fails, the point is ' +
-    '`run_again`, as "Points" lists.'));
+  assert.ok(BLOCKED_SKILL.includes('`run_again` when the questions fail to push.'));
   assert.ok(!BLOCKED_SKILL.includes('was not sent.'));
 });
 
@@ -13741,8 +13725,8 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
   const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   for (const [name, text] of [
-    ['running-a-software-workflow', 'When `changes` exits with 2 or 3, end as "Failures" lists ' +
-      'for the checks script. With 1, end as "Points" lists, with "The run stopped at the ' +
+    ['running-a-software-workflow', 'When `changes` exits with 1, end as "Points" lists, with ' +
+      '"The run stopped at the ' +
       'comparison of the criteria with the acceptance lock, because its format checks could ' +
       'not load."'],
     ['workflow-review-implementation', 'With 1, start no member, and end as "Points" lists, with ' +

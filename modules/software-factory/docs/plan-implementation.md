@@ -8,17 +8,17 @@ Paths are relative to `modules/software-factory/`.
 ## The member's answer to the limit of 7
 
 The explanation of option 2 contains "the build report records your answer and its date"
-(`skills/running-a-software-workflow/SKILL.md:107-108`, `:174-175`). No code writes the
+(`skills/running-a-software-workflow/SKILL.md:85`, `:148-149`). No code writes the
 answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs` of
 `skills/running-a-software-workflow/` read no such note.
 
 The answer still sets the limit for the next round: the session passes the notes to the
 planner (`skills/workflow-plan-implementation/SKILL.md:51-52`), and the planner and the
-check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:142-145`,
+check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:71-73`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
 The session ends the ledger step `plan` as `failed`
-(`skills/running-a-software-workflow/SKILL.md:94`). The ledger schema has the escalation
+(`skills/running-a-software-workflow/SKILL.md:71`). The ledger schema has the escalation
 reason `plan-limit`, but no code writes it
 (`skills/running-a-software-workflow/schemas/build-ledger.schema.json:292`).
 
@@ -28,9 +28,9 @@ Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
 (`skills/workflow-plan-implementation/SKILL.md:55-56`,
 `skills/workflow-implement-plan/SKILL.md:235-238`). The planner follows each answer
-(`agents/build-planner.md:65-69`). The plan reviewer counts the answers among the person's
+(`agents/build-planner.md:41-42`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
-(`skills/checking-build-plans/SKILL.md:23-30`).
+(`skills/checking-build-plans/SKILL.md:14-19`).
 
 When the planner, the check writer, the developer or the debugger cannot follow an answer as
 given, it meets its intent another way and lists the change under "Changed:". The run records

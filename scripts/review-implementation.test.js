@@ -158,10 +158,9 @@ test('the session runs screens and passes the line of the files that the script 
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
   inOrder(steps, '7. Screen changes with no demo criterion. A screen file that `checks.cjs ' +
-    'screens` finds is no finding: the session of `review-implementation` runs that script on ' +
-    'the whole change, and sends the work back to the plan for such a file before it starts you.',
-    'the session of `review-implementation` copies its line that starts with `Check the review ' +
-    'for screen changes: ` into your prompt, after the path of the input file.',
+    'screens` finds is no finding.',
+    'your prompt has its line that starts with `Check the review for screen changes: `, after ' +
+    'the path of the input file.',
     'With no line `Check the review for screen changes: `, judge no file from the diff for a ' +
     'new finding of this step.',
     '8. A change that meets every criterion and builds every deliverable, with no finding of ' +
@@ -176,28 +175,24 @@ test('the session runs screens and passes the line of the files that the script 
   assert.doesNotMatch(rest, /step 7/);
   // An earlier finding of the script follows the lines of the prompt; a judged one is judged
   // again in a review session, and a session of qory.review gets no line, so it stays open.
-  says(steps, 'Close one whose proof is a `failing check` as `dismissed`: the script found ' +
-    'its `file`, and the run sends the work back to the plan for such a file.');
+  says(steps, 'In a review session, close an earlier finding of this step whose proof is a ' +
+    '`failing check` as `dismissed`.');
   says(steps, 'Judge the `file` of each other earlier finding of this step from the diff ' +
     'again, and repeat it or close it as `fixed`.');
-  says(steps, 'In a session that qory starts for this review alone, you get no line, so ' +
-    'neither repeat nor close an earlier finding of this step: it stays open.');
-  // The check list agrees with step 7 on such a finding.
-  says(section(checking, 'Check list'), 'The one exception is a finding of step 7 in a ' +
-    'session that qory starts for this review alone: it stays open, as step 7 lists.');
-  says(section(checking, 'Earlier findings'), 'repeat or close each of them by its id, ' +
-    'except a finding of step 7 that stays open as that step lists.');
+  says(steps, 'In a session that qory starts for this review alone, neither repeat nor close ' +
+    'an earlier finding of this step: it stays open.');
+  says(section(checking, 'Earlier findings'), 'for the findings of your role, except a ' +
+    'finding of step 7 that stays open as that step lists.');
   const judging = skill('judging-findings');
-  says(judging, 'the session passes none, except the lines that step 7 of ' +
-    '`checking-acceptance` lists for the review of the acceptance, and the path');
+  says(judging, 'Read no value of the review from your prompt, except the lines and paths that ' +
+    '`checking-acceptance` and `checking-tests` list.');
   assert.doesNotMatch(judging, /The one exception is the `failing check` of step 7/);
-  says(blocking, 'You judge the file after the line `Check the review for screen changes: `, ' +
-    'so the proof is a `failing input`');
+  says(blocking, 'The proof is a `failing input`: the path');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
     'no demo for: <path>."');
   says(blocking, 'The `fix` is "Either a member adds a demo of the screen in <path> to the ' +
     'acceptance criteria, or the change to <path> is undone."');
-  says(blocking, 'the writer of the fix changes no file and reports `Blocked: needs a demo ' +
+  says(blocking, 'The writer of the fix changes no file and reports `Blocked: needs a demo ' +
     'criterion for a screen change: <path>`.');
   says(agent('acceptance-reviewer'), 'The prompt contains the path of the input file and, in ' +
     'a review session, the lines of `checks.cjs screens` that step 7 of ' +
@@ -230,10 +225,8 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     '`test-reviewer` gets after it, in that order, when they exist.');
   assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-(lock|criteria)/);
   // judging-findings names the two more values of the prompt.
-  says(skill('judging-findings'), 'the session passes none, except the lines that step 7 of ' +
-    '`checking-acceptance` lists for the review of the acceptance, and the paths of the ' +
-    'acceptance lock and of its criteria that `checking-tests` lists for the review of the ' +
-    'tests.');
+  says(skill('judging-findings'), 'Read no value of the review from your prompt, except the ' +
+    'lines and paths that `checking-acceptance` and `checking-tests` list.');
   // The reviewer reads both files from its prompt, never the criteria of the launch snapshot;
   // a file that it cannot read is no report, so a blocking finding of the round.
   const checking = skill('checking-tests');
@@ -245,12 +238,9 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     // A check of another folder of the run has the name of that folder as its repository.
     'An entry whose `repository` is the `name` of an entry of `repositories` is a check of ' +
     'that folder: read its `path` and trace its command in the `commit_folder` of that entry.',
-    'Leave out an entry with any other `repository`, a check of a further repository: no ' +
-    'review copy holds its folder, which is under `.qory/repositories`. Each check with no ' +
-    '`repository` is of the first folder. A file with the same path in another folder is not ' +
-    'the file of the check.',
-    'The acceptance criteria: the version `criteria.version` of the lock, which the session ' +
-    'pulled for this review.',
+    'Leave out an entry with any other `repository`. Each check with no `repository` is of the ' +
+    'first folder. A file with the same path in another folder is not the file of the check.',
+    'The acceptance criteria: the version `criteria.version` of the lock.',
     'The criterion of a locked check is the entry of `criteria` whose `id` is the check\'s ' +
     '`criterion`. Leave out a check whose criterion has no such entry, or one with `removed`',
     'When your prompt has the path of the lock, and the path of the criteria is missing, or ' +
@@ -263,14 +253,11 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   says(section(reviewer, 'Stop conditions'), 'The prompt has the path of the acceptance lock, ' +
     'and the path of its criteria is missing, or the lock or the criteria cannot be read, as ' +
     '`checking-tests` lists.');
-  says(reviewer.split('\n').find((line) => line.startsWith('description: ')), 'and on a ' +
-    'change after which a locked acceptance check no longer proves its criterion.');
   // The area: helpers, runner configs and setup files count; dependency lists and lockfiles
   // go to the review of the code.
   const area = section(checking, 'The area');
   says(area, 'a config of the test runner, a setup file, a helper or a fixture that a test uses.');
   says(area, 'A dependency list or a lockfile is no test file: the review of the code reads it.');
-  says(area, 'a change after which a locked check no longer proves its criterion.');
   // The step judges the goal: does the check still prove its criterion. No bookkeeping.
   const steps = section(checking, 'Review of the tests');
   inOrder(steps, '6. The test setup', '7. The locked checks: for each locked check, find each ' +
@@ -302,8 +289,6 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   says(skill('checking-tampering'), 'A check whose `repository` is the `name` of an entry is ' +
     'of that folder: read its file, and trace its command and imports, in the `commit_folder` ' +
     'of that entry.');
-  says(agent('tamper-reviewer'), 'A locked check whose `repository` is the `name` of such a ' +
-    'folder is in the `commit_folder` of that folder.');
   // A dependency list goes to the code review, so the doc names Build's review, not one
   // reviewer.
   assert.doesNotMatch(doc, /only `test-reviewer` in Build/);
@@ -312,11 +297,9 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
 
 test('each reviewer reads qory.review, or qory.review_session in a review session', () => {
   const judging = skill('judging-findings');
-  says(judging, 'When `inputs.json` has the member `qory.review`, qory started you as the main ' +
-    'agent of a session for this review.');
-  says(judging, 'When `inputs.json` has no `qory.review` and has the member ' +
-    '`qory.review_session`, the session of `review-implementation` started you as one of its ' +
-    'agents.');
+  says(judging, 'In a session for this review alone, `inputs.json` has `qory.review`.');
+  says(judging, 'In a session of `review-implementation`, `inputs.json` has ' +
+    '`qory.review_session`.');
   says(judging, SESSION_VALUES);
   // outputs is no path: the outputs that passed their schema check, inline, by type.
   says(judging, '`outputs`: no path. An object in the input file whose members are the ' +
@@ -351,7 +334,7 @@ test('each reviewer reads every folder of the change, and a finding has the name
   inOrder(values, '- `repositories`: in a review session, the other folders of the change, a ' +
     'list with one entry per folder. It is missing when the change has one folder.',
     'Two folders may be of one repository.',
-    'each step and each stop condition of your review that names the diff, the copy or a file ' +
+    'Each step and each stop condition of your review that names the diff, the copy or a file ' +
     'of the change covers those of each entry too. A criterion, a deliverable or a point of ' +
     'feedback that the folders together meet is met.',
     'In a finding in such a folder, `file` is `<name>: <path>`: the entry\'s `name`, a ' +
@@ -826,20 +809,15 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
   // Catches: a rule that dismisses a finding of a deliverable whose Files the work branch does
   // not change, in a case where freeze does not check it (verbs/scope.cjs notBuilt).
   const tools = oneLine(section(skill('checking-acceptance'), 'What the tools check'));
-  says(tools, 'The run checks these with tools, so a break of them is no finding: a ' +
-    'deliverable that is not `done` in the build ledger, a changed path that no Files cell ' +
-    'lists, and the build report, which the run writes from its records and checks against ' +
-    'them.');
+  says(tools, 'No finding for a deliverable that is not `done` in the build ledger, a changed ' +
+    'path that no Files cell lists, or the build report.');
   // The tool checks a deliverable at its freeze only, so a later fix: step can undo it.
-  says(tools, 'A tool also checks that the work branch changes the Files of each deliverable, ' +
-    'only when it freezes the step of that deliverable: a later `fix:` step that undoes the ' +
-    'change is a finding of step 3.');
+  says(tools, 'A tool checks that the work branch changes the Files of a deliverable only when ' +
+    'it freezes its step: a later `fix:` step that undoes the change is a finding of step 3.');
   // Each case in which notBuilt prints "Did not check that <id> changes its Files".
-  says(tools, 'The tool does not check a deliverable with a Files path under `.qory` or in a ' +
-    'further repository, or with no Files path in the copy of the first folder. It checks none ' +
-    'in a run whose input file has no `qory.branch_base`, or whose checkout lacks the tree of ' +
-    '`qory.branch_base`. In those cases, a deliverable whose Files the diff does not change ' +
-    'is a finding of step 3.');
+  says(tools, 'So is a deliverable whose Files the diff does not change, when a Files path is ' +
+    'under `.qory` or in a further repository, or none is in the copy of the first folder, or ' +
+    'the input file has no `qory.branch_base`, or the checkout lacks its tree.');
   assert.doesNotMatch(tools, /or whose Files the work branch does not change/);
   says(section(skill('checking-acceptance'), 'Earlier findings'), 'Close as `dismissed` each ' +
     'earlier finding that "What the tools check" lists as no finding.');
@@ -1191,29 +1169,22 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   assert.doesNotMatch(oneLine(reviewers), /changes nothing in the review/);
   const checking = skill('checking-acceptance');
   const steps = section(checking, 'Review of the acceptance');
-  says(steps, 'When the script did not check some files of the change, the session of ' +
-    '`review-implementation` copies its line that starts with `Check the review for screen ' +
-    'changes: ` into your prompt, after the path of the input file.');
-  says(steps, 'With that line, judge those files from the diff: - When the line ' +
-    'lists paths after "changed files: ", no rule matches those paths, though a rule matches ' +
-    'other files of the change: judge each path that it lists. When the line ends with ", and ' +
-    '<n> more.", it lists only the first 20, and the path of a file follows it in your prompt: ' +
-    'read that file, and judge the path of each of its lines `no screen rule matches: <path>`. ' +
-    '- Else no module has rules that find screens, or no rule matches any path of ' +
-    'the change, so the script checked no file: judge each file of the change. When no live ' +
-    'criterion has a `check` that starts with `Demo: `, find each file that you judge whose ' +
-    'lines change what a person sees on a screen of the product, such as a text, a field or a ' +
-    'button. Judge by the lines of the diff, not by the name or the kind of the file.');
+  says(steps, 'When the script did not check some files, your prompt has its line that starts ' +
+    'with `Check the review for screen changes: `, after the path of the input file.');
+  says(steps, 'With that line, judge the paths that it lists after "changed files: ". When it ' +
+    'ends with ", and <n> more.", also read the file whose path follows it, and judge the path ' +
+    'of each of its lines `no screen rule matches: <path>`. With no paths listed, judge each ' +
+    'file of the change. When no live criterion has a `check` that starts with `Demo: `, find ' +
+    'each file that you judge whose lines change what a person sees on a screen of the ' +
+    'product, such as a text, a field or a button. Judge by the lines of the diff, not by the ' +
+    'file name or kind.');
   says(steps, 'Judge the `file` of each other earlier finding of this step from the diff again');
   // A judged finding is blocking with a failing input, never judgement alone.
   const [blocking] = oneLine(section(checking, 'Blocking in this area'))
     .split('- `non-blocking`: ');
-  says(blocking, 'the proof is a `failing input`: the path, the lines of the diff that change ' +
+  says(blocking, 'The proof is a `failing input`: the path, the lines of the diff that change ' +
     'what a person sees, and the version of the acceptance criteria, in which no live ' +
     'criterion has a `check` that starts with `Demo: `.');
-  says(section(checking, 'Check list'), 'With the line `Check the review for screen changes: ` ' +
-    'and no live `Demo:` criterion, each file that you judge after that line, whose lines ' +
-    'change what a person sees on a screen, has a `blocking` finding.');
   // A report with a judged finding passes the check of the round.
   const w = work(CLEAN);
   const file = 'src/pages/list.cjs';

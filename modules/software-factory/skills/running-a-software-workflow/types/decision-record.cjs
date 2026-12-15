@@ -14,7 +14,7 @@ module.exports = (lib) => {
 
   const NO_CHOICE = 'The spec leaves no technical choice open.';
 
-  // writing-decisions (SKILL.md:110: "the record at most 2"): at most 2
+  // writing-decisions (SKILL.md:81: "the record at most 2"): at most 2
   // Mermaid diagrams in decisions that are not removed.
   const MAX_DIAGRAMS = 2;
 
@@ -144,7 +144,7 @@ module.exports = (lib) => {
   }
 
   // blocksFinding returns the first rule that the Mermaid blocks of a decision break, as
-  // writing-decisions (SKILL.md:123: "Write the diagram in a") lists them, or null.
+  // writing-decisions (SKILL.md:87: "Write the diagram in a") lists them, or null.
   function blocksFinding(id, decision) {
     if (!decision.diagrams) return null;
     if (decision.unclosed) {
@@ -212,10 +212,10 @@ module.exports = (lib) => {
   function decisionRecord(run, files) {
     const md = files.get('decision-record.md');
     const list = lines(md);
-    // writing-decisions (SKILL.md:32-48, 80-81: "Use this form, in this order"): ## Decisions only,
+    // writing-decisions (SKILL.md:26-39, 68-69: "Use this form, in this order"): ## Decisions only,
     // each decision with its items in order, or only its reason when removed. The no-choice line
     // alone only
-    // checking-decisions (SKILL.md:77-78, 102: "The spec leaves no technical choice open.") has.
+    // checking-decisions (SKILL.md:45-46, 51: "The spec leaves no technical choice open.") has.
     run.did('sections');
     const parts = topSections(run, 'decision-record.md', list);
     const titles = parts.map((part) => part.title);
@@ -263,7 +263,7 @@ module.exports = (lib) => {
           `${expected.map((name) => `"${name}:"`).join(', ')}.${whole(decision.id)}`);
       }
     }
-    // writing-decisions (SKILL.md:152: "a third diagram in the record fail"): the Mermaid
+    // writing-decisions (SKILL.md:81: "the record at most 2"): the Mermaid
     // blocks of decisions that are not removed, wherever they stand.
     const diagrams = all.reduce((sum, decision) => sum + (decision.removed ? 0 : decision.drawn),
       0);
@@ -272,7 +272,7 @@ module.exports = (lib) => {
         'Keep the diagrams of the decisions that change how two parts call each other or a ' +
         'state flow.');
     }
-    // writing-decisions (SKILL.md:89-90: "an open decision with `- Rests on: no criterion yet.`"):
+    // writing-decisions (SKILL.md:71: "an open decision with `- Rests on: no criterion yet.`"):
     // "Rests on:" lists ac-N of the newest criteria that are not removed; an open decision may have
     // "no criterion yet.", and after a person's no, a decision has "no criterion, by the answer."
     let byId = null;
@@ -306,16 +306,16 @@ module.exports = (lib) => {
             whole(decision.id));
         } else if (!copies.includes(id) && copied(field.value, criterion.text)) copies.push(id);
       }
-      // checking-decisions (SKILL.md:91: "copies no sentence of a criterion it cites"): "Rests
+      // checking-decisions (SKILL.md:46: "copies no sentence of a criterion it cites"): "Rests
       // on:" copies no sentence of a criterion that it cites.
       if (copies.length) {
         run.find(`Cut the criterion text from "Rests on:" of ${idOf(decision.id)}: list only ` +
           `the ac-N.\nThe line copies the text of ${copies.join(', ')}.${whole(decision.id)}`);
       }
     }
-    // writing-decisions (SKILL.md:43: "- Question: `q6`."): "Question:" cites a question
+    // writing-decisions (SKILL.md:37: "- Question: `q6`."): "Question:" cites a question
     // of this run. That it is decided or answered, and open for an open decision, only
-    // checking-decisions (SKILL.md:92: "in the state that the decision needs") states.
+    // checking-decisions (SKILL.md:47: "in the state that the decision needs") states.
     let questions = null;
     // The run's number and the open questions of the newest version, each read once, and only
     // for an open decision that cites an open question.
@@ -351,7 +351,7 @@ module.exports = (lib) => {
         }
         found.push(question);
       }
-      // checking-decisions (SKILL.md:93-95: "that this run asked"): in a run, each open
+      // checking-decisions (SKILL.md:48: "that this run asked"): in a run, each open
       // question that an open decision cites is open in the newest questions, or is one that
       // the run asked.
       for (const [place, question] of found.entries()) {
@@ -369,7 +369,7 @@ module.exports = (lib) => {
           `${valueText(asked)}, and the run's number is ${number}. No stored questions ` +
           `version has ${cited[place]} open.${whole(decision.id)}`);
       }
-      // checking-decisions (SKILL.md:91-92: "for an open decision, one"): an open decision
+      // checking-decisions (SKILL.md:47-48: "for an open decision, one"): an open decision
       // cites a question that recommends no option. Only when each cited question is there and
       // open: one that is not there may be a new question of this run.
       if (decision.open && found.length &&
