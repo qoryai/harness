@@ -59,7 +59,7 @@ pull request and go on. Leave out a finding outside this area.
 ## Expected output
 
 Write the report once, at the end, as the section "The report" of `reviewing-changes`
-lists.
+lists. Report at most 100 findings, the blocking ones first.
 
 ```json
 {

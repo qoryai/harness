@@ -66,8 +66,8 @@ These cases are no reason to stop:
 ## Expected output
 
 Each lowered state is one `blocking` finding. Write the report as the section "The report"
-of `reviewing-changes` lists. Write it once, as your last step, at
-`<reports>/verification-reviewer.json`.
+of `reviewing-changes` lists. Report at most 100 findings, the blocking ones first. Write it
+once, as your last step, at `<reports>/verification-reviewer.json`.
 
 ```json
 {
