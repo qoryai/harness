@@ -125,26 +125,6 @@ On the fast track, each command of `## Commands` and the line `App address:` com
 code explorer's report, a file or a module line: read each `found:` Source. A command that its
 source does not state is a finding.
 
-A reviewer ends each report that is not `blocked` with the record of the track, right before
-the last word: "Track read:", a code block with the lines of `## Track` as the draft has them,
-then "Track review: changes-needed" with a finding on the track, else "Track review: clean",
-each line and fence at the start of its line:
-
-```text
-Track read:
-~~~text
-Fast track: a text that the product shows. The label "Go" becomes "OK" in `i18n/en.json`.
-Reason: only the shown words change, and no code reads them.
-~~~
-Track review: clean
-
-clean
-```
-
-`check proposal` refuses the fast track unless the newest report of the proposal reviewer has
-this record of `## Track` as the draft has it now, with "Track review: clean". Then the
-writer writes "Standard track.".
-
 ## Check list
 
 A break that the checks script checks is no finding, as `reviewing-drafts` lists.

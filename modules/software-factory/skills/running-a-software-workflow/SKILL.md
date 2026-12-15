@@ -6,8 +6,8 @@ description: Load in the main session of a software-factory workflow, after runn
 # Running a software workflow
 
 Give the line "Working folder: read" at each start of `questions-writer`,
-`questions-reviewer` and `reply-writer`, whatever its reason: the checkout is the target also
-of a run whose input file has no `target`.
+`questions-reviewer` and `reply-writer`, whatever its reason: the checkout is the target
+also of a run whose input file has no `target`.
 
 ## Further repositories
 
@@ -59,8 +59,8 @@ Build, a line that starts with `needs a demo criterion for a screen change: `, a
 
 A build plan has at most 7 deliverables, and `check build-plan` fails a plan with more,
 unless a member answered "Build all <n> changes in this work item." with `<n>` of 8 or
-more: then the newest such answer sets the limit. Send that finding to no writer, cut nothing
-yourself, start no reviewer, and push no build plan.
+more: then the newest such answer sets the limit. Send that finding to no writer, cut
+nothing yourself, start no reviewer, and push no build plan.
 
 1. Take `<n>`, the number of deliverables, and `<m>`, the limit, from the first line of the
    finding, "Plan at most <m> separate changes, ... the plan has <n>". With `<m>` above 7,
@@ -180,10 +180,10 @@ record" for `decision-record`, "mockups" for `mockup`, "demo scenarios" for
 
 ## The build ledger
 
-In a Build session, run each command with `<skill folder>/checks.cjs`. `<skill folder>` is the
-folder of the skill `running-a-workflow`, not the folder of this skill, beside it. On exit 3
-with "Run <verb> again after the other call finishes", run it again once. On any other exit 2,
-3 or 4, end as "Failures" lists for the checks script.
+In a Build session, run each command with `<skill folder>/checks.cjs`. `<skill folder>` is
+the folder of the skill `running-a-workflow`, not the folder of this skill, beside it. On
+exit 3 with "Run <verb> again after the other call finishes", run it again once. On any
+other exit 2, 3 or 4, end as "Failures" lists for the checks script.
 
 1. After the artifact pull, run `checks.cjs resume` once.
 2. Before each step, run `checks.cjs step begin <id> <workflow> --inputs <path> <file>...`
@@ -197,16 +197,16 @@ with "Run <verb> again after the other call finishes", run it again once. On any
 3. `plan`, `checks` and each demo-script step end `done` only with a valid report of their
    reviewer on the file as it is, with no blocking finding. Before each start of that
    reviewer, and after each review before you push, lock or run the file, run
-   `checks.cjs step end <id> done` with no flag. It records nothing. Act on these lines, with
-   exit 0 or 1:
+   `checks.cjs step end <id> done` with no flag. It records nothing. Act on these lines,
+   with exit 0 or 1:
    - "The report of this file is <path>.": give the reviewer `<folder>/<path>` as its report
      file. With no such line before a start, end as "Failures" lists.
    - A line that starts with "Start" and the reviewer's name: when the reviewed content did
-     not change, start that reviewer again with its input, its text report and those lines, to
-     write only its report file, with no `starts`, and run the call again. After two such
-     starts, run `step end <id> failed`, and end as "Failures" lists. The content changed with
-     another report path than the call before that start printed, or, for `checks`, a changed
-     file that the lock lists.
+     not change, start that reviewer again with its input, its text report and those lines,
+     to write only its report file, with no `starts`, and run the call again. After two such
+     starts, run `step end <id> failed`, and end as "Failures" lists. The content changed
+     with another report path than the call before that start printed, or, for `checks`, a
+     changed file that the lock lists.
    - A line that starts with "Fix the blocking findings": push, lock and run nothing until
      the writer fixed the file and it was reviewed again.
 4. After the step, run `checks.cjs step end <id> done`, or `failed`, with `--report <file>`,
@@ -324,8 +324,8 @@ causes:
 - In `review-implementation`: a line `needs a demo criterion for a screen change: <path>`
   that `checks.cjs screens` prints.
 
-Before the verdict, record each change under "Changed:" and commit each change of a done step:
-qory pushes only committed work.
+Before the verdict, record each change under "Changed:" and commit each change of a done
+step: qory pushes only committed work.
 
 For the causes of `implement-plan` and its own, `checks.cjs go-back` of
 `review-implementation` writes the points and the verdict. `write-acceptance-checks` runs
@@ -383,8 +383,8 @@ In `plan-implementation` and `write-acceptance-checks`, right after `checks.cjs 
 - "Full run: <reason>.": do the workflow whole.
 - "No criterion changed since acceptance-lock version <N>.": run no `step begin`, start no
   agent, push nothing, and end as the workflow's section "No criterion changed" lists.
-- "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed.": the lines
-  before it list the ids by kind, such as "Changed: ac-2, ac-4.".
+- "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed.": the
+  lines before it list the ids by kind, such as "Changed: ac-2, ac-4.".
 
-When `changes` exits with 1, end as "Points" lists, with "The run stopped at the comparison of
-the criteria with the acceptance lock, because its format checks could not load."
+When `changes` exits with 1, end as "Points" lists, with "The run stopped at the comparison
+of the criteria with the acceptance lock, because its format checks could not load."

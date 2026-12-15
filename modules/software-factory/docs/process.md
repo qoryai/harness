@@ -45,7 +45,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:267-270`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:261-264`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -403,7 +403,7 @@ holds them.
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
-  (`skills/running-a-software-workflow/types/build-plan.cjs:494-522`,
+  (`skills/running-a-software-workflow/types/build-plan.cjs:439-467`,
   `skills/running-a-software-workflow/types/proposal.cjs:121-143`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
@@ -450,7 +450,7 @@ holds them.
   shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),
   "The changed files of every folder"). `run locked` runs each locked check in its folder.
 - `notes` picks the role notes from the files of every folder
-  (`modules/core/skills/running-a-workflow/verbs/notes.cjs:128-160`, `:228-230`).
+  (`modules/core/skills/running-a-workflow/verbs/notes.cjs:128-160`, `:223-225`).
 
 ### What qory does in each folder
 

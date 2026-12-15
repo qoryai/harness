@@ -68,7 +68,7 @@ the track that the section "The track" of `checking-proposals` lists.
 
 ## Expected output
 
-Report as text, in this shape, with the record of the track before the last line:
+Report as text, in this shape:
 
 ```text
 What you read:
@@ -84,10 +84,6 @@ Findings:
 
 Unverified:
 - <the claim>: <why you could not check it>
-
-Track read:
-<a code block with the lines of ## Track, as the draft has them>
-Track review: <clean or changes-needed>
 
 Blocked: <the path or skill, and why>
 <clean, changes-needed or blocked>
