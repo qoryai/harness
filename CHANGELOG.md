@@ -8,6 +8,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `.github/workflows/check.yml` runs the check writer tests of qory's main against the
+  pull request, so a skill that types a checks script command that qory's rules deny
+  fails the check before it merges.
 - `implement-plan` builds each step in its folder of the run: a deliverable in the folder of
   its Files cell, a fix in the folder of its finding's file, else in the working folder.
   `step begin`, `step end`, `scope`, `freeze`, `run lint`, `run types`, `run build` and `run

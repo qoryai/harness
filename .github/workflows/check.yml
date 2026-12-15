@@ -143,6 +143,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y shellcheck
 
+      # qory's main gives the check writer's session its allow rules. Its tests fail when a
+      # skill of this harness types a checks script command that those rules deny, so a
+      # session of a run would stop on it. They read the harness at QORY_TEST_HARNESS.
+      - name: Check qory's check writer rules
+        if: matrix.shard == 1
+        run: |
+          git clone --depth 1 https://github.com/qoryai/qory "$RUNNER_TEMP/qory-main"
+          cd "$RUNNER_TEMP/qory-main"
+          QORY_TEST_HARNESS="$GITHUB_WORKSPACE" go test ./internal/render/claude/ -run 'CheckWriter' -count=1
+
       - name: Check
         env:
           CHECK_SHARD: ${{ matrix.shard }}
