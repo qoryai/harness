@@ -505,6 +505,6 @@ function clear(root, session, script = process.argv[1]) {
   }
 }
 
-module.exports = { LIMIT, REASON, UNWRITABLE, STEP_REVIEWERS, readOnly, reportOnly, limitOf,
+module.exports = { LIMIT, REASON, UNWRITABLE, readOnly, reportOnly, limitOf,
   reasonOf, writesOf, limited, endStep, stepWithoutCalls, appendCall, takeCalls, appendDenied,
   takeDenied, clear, folderOf, spareOf, rootOf, homeBelow };

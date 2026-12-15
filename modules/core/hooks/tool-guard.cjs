@@ -22,7 +22,9 @@
 //   rule does not apply there.
 // An agent writes its own report file, <artifacts>/.reports/<agent>-<n>.md, with a Write or an
 // apply_patch of reportPatch's form, past the writes key of its file, as ownReport reads the
-// call.
+// call, and no report file of another agent. A reviewer, an agent whose name ends in -reviewer,
+// writes only its reports, as an agent whose writes key lists no file does: also its step
+// report and its report of a review session, as reviewerReport reads them.
 // A write is a call of Write, Edit, MultiEdit or NotebookEdit, or a Codex apply_patch, with
 // the paths of its file_path, notebook_path or patch; or a shell command whose text
 // contains the path and writes, as WRITERS reads it. The guard gives a clear message for
@@ -31,10 +33,9 @@
 // word to $HOME. It reads a shell command as text and runs no shell, so a write whose path
 // only a variable, $HOME, ${HOME}, a ~user, a $( ... ), a backtick or eval makes passes, as
 // in `D=lock; echo x > ${D}ed/f`. Verify's `lock --verify --version <N>` keeps the lock for
-// that write, and the push check of build-ledger and the report checks keep the build
-// ledger, whose copy is .reports/build-ledger.json, and the reports. No rule covers
-// qory.yaml, .qory/ outside .qory/build/ and the harness home, the hooks or the modules
-// outside a harness home below the working folder: agents may change them.
+// that write. No rule covers qory.yaml, .qory/ outside .qory/build/ and the harness home, the
+// hooks or the modules outside a harness home below the working folder: agents may change
+// them.
 //
 // The adapter lies at <home>/hooks/, and checks.cjs at
 // <home>/modules/core/skills/running-a-workflow/checks.cjs, as end-gate.cjs lists.
@@ -1242,15 +1243,50 @@ function plainRedirects(text) {
     .replace(/>(>?)[|!]/g, '>$1');
 }
 
-// zshGroups returns text with each group of zsh in a word, as zshGroup of the reports guard
-// reads it, as its braces: chec(k|x)s as chec{k,x,}s. A ( after =, <, > or $ starts a command
+// zshCloses returns the index of the ) of each ( of command that a ) closes before white
+// space, a quote, a backslash, ; & < > $ or a backtick, in one pass, for zshGroup.
+function zshCloses(command) {
+  const closes = new Map();
+  const open = [];
+  for (let at = 0; at < command.length; at += 1) {
+    const ch = command[at];
+    if (/[\s'"\;&<>$`]/.test(ch)) open.length = 0;
+    else if (ch === '(') open.push(at);
+    else if (ch === ')' && open.length) closes.set(open.pop(), at);
+  }
+  return closes;
+}
+
+// zshGroup returns { value, end } for the group of zsh whose ( is at start of command, such as
+// (r|x) in .(r|x)eports, or null for a ( that starts no such group. zsh reads a group in a word
+// as a glob: its | parts are alternatives, and a group at the end of a word can be a qualifier,
+// as in .rep*(N). A group is one in a word, inside, or one that a character of a word follows;
+// with no white space, quote, backslash, ; & < > or $ in it, and with no $ before it, which
+// starts $( ... ). value is the group as braces with one more alternative that is empty, as
+// {r,x,} for (r|x), so the guard expands it to every name that zsh can match and more; end is
+// the index of its closing ). closes is zshCloses of command: a caller that reads each ( of a
+// command passes it, so that the reads take time in the length of the command.
+function zshGroup(command, start, inside, closes = zshCloses(command)) {
+  if (command[start - 1] === '$') return null;
+  const end = closes.get(start);
+  if (end === undefined || end === start + 1) return null;
+  const next = command[end + 1];
+  const glued = next !== undefined && !/[\s;&|<>()]/.test(next);
+  if (!(inside || glued)) return null;
+  const value = command.slice(start, end + 1).replace(/\(/g, '{').replace(/\)/g, ',}')
+    .replace(/\|/g, ',');
+  return { value, end };
+}
+
+// zshGroups returns text with each group of zsh in a word, as zshGroup reads it, as its
+// braces: chec(k|x)s as chec{k,x,}s. A ( after =, <, > or $ starts a command
 // of zsh or an array, as in =(ls), <(ls), $(ls) or a=(b), and stays. zshCloses finds the ) of
 // each ( in one pass, so that a command of many (, as in a minified script, takes time in its
 // length, not in its square. A ( in quotes or after a backslash is text: zsh reads no glob
 // there, as in python3 -c "f(a)".
 function zshGroups(text) {
   if (!text.includes('(')) return text;
-  const closes = reportsGuard.zshCloses(text);
+  const closes = zshCloses(text);
   const quoted = new Set();
   let quote = null;
   for (let at = 0; at < text.length; at += 1) {
@@ -1269,7 +1305,7 @@ function zshGroups(text) {
   for (const at of [...closes.keys()].sort((a, b) => a - b)) {
     const before = text[at - 1];
     if (at < from || quoted.has(at) || /[=<>$]/.test(before || '')) continue;
-    const group = reportsGuard.zshGroup(text, at,
+    const group = zshGroup(text, at,
       before !== undefined && !/[\s;&|()`]/.test(before), closes);
     if (group === null) continue;
     parts.push(text.slice(from, at), group.value);
@@ -1291,11 +1327,10 @@ function escaped(text, which, put) {
 // segments returns the simple commands of a shell command and of the text of each shell in
 // it that commands finds: each text split at ; & | ( ) ` and line breaks, but not at the |
 // or & of a redirect, which plainRedirects reads, so that a group such as `( cp a b )` or
-// `$(cp a b)` reads as its command, each as { text, words, cwds, at, dots, cut }. cut tells
-// that the split at a ( or a `, or at the & of a redirect such as 2>&1, can leave out words of
-// the command. words are the words that commandWords keeps; cwds the known folders that the
-// command can run in, as folders finds them from cwd; at the folder it runs in, as walk finds
-// it, or null when that is unknown; and dots whether a wildcard matches a leading dot.
+// `$(cp a b)` reads as its command, each as { text, words, cwds, at, dots }. words are the
+// words that commandWords keeps; cwds the known folders that the command can run in, as
+// folders finds them from cwd; at the folder it runs in, as walk finds it, or null when that
+// is unknown; and dots whether a wildcard matches a leading dot.
 function segments(command, cwd = process.cwd(), keep = () => true) {
   const texts = commands(dropBodies(command)).map((one, index) => {
     // An escaped parenthesis, as in `find . \( -name a \) -delete`, is a word of the command.
@@ -1311,9 +1346,7 @@ function segments(command, cwd = process.cwd(), keep = () => true) {
     const out = [];
     for (let at = 0; at < pieces.length; at += 2) {
       const after = pieces[at + 1] || '';
-      const cut = /^[(`]/.test(after) || (/[<>]\s*$/.test(pieces[at]) &&
-        !/^\s*[\d-]+(?:\s+\d*[<>]+\s*[^\s'"\\<>$]+)*\s*$/.test(pieces[at + 2]));
-      out.push({ text: pieces[at], before: pieces[at - 1] || '', after, cut, index,
+      out.push({ text: pieces[at], before: pieces[at - 1] || '', after, index,
         ...commandWords(pieces[at].trim().split(/\s+/).filter(Boolean).flatMap(braces)) });
     }
     return out;
@@ -1336,12 +1369,12 @@ function segments(command, cwd = process.cwd(), keep = () => true) {
   // A wildcard matches a leading dot only after the shell is set to: dotglob in bash,
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
-  return parts.filter(keep).map(({ text, words, dirs, outputs, at, lost, vars, blind, cut }) => {
+  return parts.filter(keep).map(({ text, words, dirs, outputs, at, lost, vars, blind }) => {
     const chdirs = [...dirs, ...toolDirs(words)];
     const known = chdirs.filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
     const sure = at !== null && known.length === chdirs.length;
-    return { text, words, outputs, cwds, lost, vars, blind, cut,
+    return { text, words, outputs, cwds, lost, vars, blind,
       at: sure ? into(at, known) : null, dots };
   });
 }
@@ -2159,55 +2192,6 @@ function contentsInto(words) {
   return has('rRa', ['--recursive', '--archive']) && has('T', ['--no-target-directory']);
 }
 
-// keepsPaths reports whether words, a cp or an rsync, write each source by its path below the
-// destination: cp with --parents, --path or a prefix from --pa, as GNU getopt reads one, and
-// rsync with -R, --relative or --files-from; rsync's popt reads no shortened long option.
-function keepsPaths(words) {
-  const tool = path.basename(words[0] || '');
-  const end = words.indexOf('--');
-  const options = words.slice(1, end < 0 ? words.length : end);
-  if (tool === 'cp') {
-    return options.some((word) => word.length >= 4 &&
-      ['--parents', '--path'].some((name) => name.startsWith(word)));
-  }
-  return tool === 'rsync' && options.some((word) => word === '--relative' ||
-    /^--files-from(?:=|$)/.test(word) || /^-[^-]*R/.test(word));
-}
-
-// movesInto reports whether words, a move of COPY_FORMS with dest and sources as copyParts
-// reads them, move the sources into the folder dest, so that dest itself stays where it is:
-// with a source, or with sources that xargs or parallel add, as FED finds in text, and with no
-// -T or --no-target-directory, or a start of that name, which moves a source to dest itself;
-// and with no option after a source, since a move that reads its options up to the first
-// source, as the mv of macOS does, reads such an option as a source, as in mv a <folder> -f.
-function movesInto(text, words, dest, sources) {
-  if (dest === undefined || sources.includes(dest)) return false;
-  const end = words.indexOf('--');
-  const options = words.slice(1, end < 0 ? words.length : end);
-  const first = options.findIndex((word) => !word.startsWith('-') || word === '-');
-  if (first >= 0 && options.slice(first).some((word) => word.startsWith('-') && word !== '-')) {
-    return false;
-  }
-  if (options.some((word) => (/^-[^-]/.test(word) && /^-[A-Za-z]*T/.test(word)) ||
-    (word.length > 4 && '--no-target-directory'.startsWith(word.split('=')[0])))) return false;
-  return sources.length > 0 || FED.test(text);
-}
-
-// copyWords returns the words of the copy or move of segment, a simple command, as the step
-// rule reads them: from the subcommand mv of a tool, as in `<tool> mv a <folder>`, and else
-// from the command; without a comment, which starts with a word that starts with #, and
-// without the words of its redirects, as unredirected leaves them out. It returns null for a
-// command that is neither a copy nor a move.
-function copyWords(segment) {
-  const plain = plainWords(segment.words);
-  const sub = subWrites(segment.words) ? subIndex(plain) : -1;
-  const from = sub > 0 && plain[sub] === 'mv' ? sub : 0;
-  const tool = from > 0 ? 'mv' : path.basename(plain[0] || '');
-  if (!Object.hasOwn(COPY_FORMS, tool) || tool === 'link' || archives(plain)) return null;
-  const cut = segment.words.findIndex((word, at) => at > from && word.startsWith('#'));
-  return unredirected(segment.words.slice(from, cut < 0 ? segment.words.length : cut));
-}
-
 // archives reports whether words, plain words of a command of COPY_FORMS, have a short option
 // of its archive letters before --, as in ditto -x -k a.zip <folder>.
 function archives(words) {
@@ -2217,55 +2201,13 @@ function archives(words) {
     /^-[^-]/.test(word) && [...word.slice(1)].some((one) => archive.includes(one)));
 }
 
-// unredirected returns words, as written, with no redirect and no file of one, as in 2>x, > x,
-// > "a b" or 2>&1. The file of a redirect ends at the first word after which its quotes are
-// closed. A redirect whose quote stays open to the end of words stays, with its words, since
-// the split of the command at a ; or | in the quote can have left out the rest.
-function unredirected(words) {
-  const out = [];
-  for (let at = 0; at < words.length; at += 1) {
-    if (!/^\d*[<>]/.test(words[at])) {
-      out.push(words[at]);
-      continue;
-    }
-    let end = at;
-    let file = words[at].replace(/^\d*[<>]+[&|!]?/, '');
-    if (file === '' && end + 1 < words.length) file = words[(end += 1)];
-    while (openQuote(file) && end + 1 < words.length) file += ` ${words[(end += 1)]}`;
-    if (openQuote(file)) out.push(...words.slice(at, end + 1));
-    at = end;
-  }
-  return out;
-}
-
-// openQuote reports whether text ends inside a quote, as the shell reads ' and ", or after a
-// backslash outside single quotes, which escapes a character that the split left out.
-function openQuote(text) {
-  let quote = null;
-  for (let at = 0; at < text.length; at += 1) {
-    const char = text[at];
-    if (quote === "'") {
-      if (char === "'") quote = null;
-    } else if (char === '\\') {
-      if (at + 1 === text.length) return true;
-      at += 1;
-    }
-    else if (quote === '"') {
-      if (char === '"') quote = null;
-    } else if (char === "'" || char === '"') quote = char;
-  }
-  return quote !== null;
-}
-
 // pathHits reports whether a simple command that writes changes full, as its words read once
 // each is resolved from a folder of the command's cwds: a word that is full, or below full
 // when folder is true, or a folder above full for a command of REMOVERS or, when full is a
 // file, a restore or a checkout of a path. A checkout with no `--` reads a word as a path only
 // when it exists, so `checkout .` is one and `checkout <name>` of a name that is no path is
-// not. fold and realOf compare and resolve paths. With step, full is the folder of the step
-// reports: a copy and a move read their words with no redirect, and a move that movesInto finds
-// counts as a copy of its sources.
-function pathHits(segment, full, folder, how, step = false) {
+// not. fold and realOf compare and resolve paths.
+function pathHits(segment, full, folder, how) {
   const { fold, realOf, spend } = how;
   const words = plainWords(segment.words);
   const sub = subWrites(segment.words) ? words[subIndex(words)] : null;
@@ -2280,7 +2222,7 @@ function pathHits(segment, full, folder, how, step = false) {
     // The redirects of the text are find's, so an -exec command is read by its words.
     // found tells that find adds paths to the words of the command.
     return find.exec.some((exec) => pathHits({ ...segment, words: exec, text: exec.join(' '),
-      outputs: [], found: true }, full, folder, how, step)) ||
+      outputs: [], found: true }, full, folder, how)) ||
       segment.cwds.some((cwd) => find.starts.some((start) => {
         spend();
         const at = fold(realOf(joined(cwd, start)));
@@ -2292,25 +2234,17 @@ function pathHits(segment, full, folder, how, step = false) {
   }
   // A copy into a folder above full writes full when a source has the name of the part of
   // full's path below that folder, or a source is vague, is . or .., or ends with /, /. or
-  // /... A recursive cp with -T or --no-target-directory, a command whose form copies the
-  // contents of a folder, and a move with -T write the contents of a source into that folder.
+  // /... A recursive cp with -T or --no-target-directory and a command whose form copies the
+  // contents of a folder write the contents of a source into that folder.
   // The sources that find or xargs add are vague: find's {} and each word that xargs adds.
-  // For the step reports, the copy and the move read as copyWords reads them.
-  const args = step ? copyWords(segment) : segment.words;
-  const tool = path.basename((args && plainWords(args)[0]) || words[0]);
-  const copies = LAST_WRITTEN.has(tool) && !archives(args ? plainWords(args) : words);
-  const moving = step && args !== null && COPY_FORMS[tool].move === true;
-  const parts = copies || moving ? copyParts(args) : {};
+  const tool = path.basename(words[0]);
+  const copies = LAST_WRITTEN.has(tool) && !archives(words);
+  const parts = copies ? copyParts(segment.words) : {};
   const { dest } = parts;
   const fed = segment.found || FED.test(segment.text);
   const sources = parts.sources && fed ? [...parts.sources, ''] : parts.sources;
-  const moves = moving && !segment.cut && movesInto(segment.text, plainWords(args), dest, sources);
-  const allInto = moving && !moves && !segment.cut && dest !== undefined && sources.length > 0;
-  if (copies || moves || allInto) {
-    // A copy that keepsPaths finds writes a source by its path, as a copy of contents does.
-    const plain = plainWords(args);
-    const into = allInto || contentsInto(plain) || (step && keepsPaths(plain)) ||
-      COPY_FORMS[tool].contents === true;
+  if (copies) {
+    const into = contentsInto(words) || COPY_FORMS[tool].contents === true;
     const named = (first) => into || sources.some((source) => vague(source) ||
       /(?:^|\/)\.{0,2}$/.test(source) ||
       globMatch(path.basename(source), first, { nocase, dots: segment.dots }));
@@ -2333,13 +2267,12 @@ function pathHits(segment, full, folder, how, step = false) {
   }
   return pathWords(segment).some((shown) => segment.cwds.some((cwd) => {
     spend(1 + (shown.length >> 8));
-    const removes = remover && !(moves && shown === dest);
     if (wild(shown)) {
       // A glob writes each path it matches: full, a folder above it for a remover or a
       // restore, or a path below full when full is a folder.
       const reach = globReach(path.resolve(cwd, shown), full, fold, segment.dots);
       return reach === 'equal' || (reach === 'below' && folder) ||
-        (reach === 'above' && (removes || (!folder && restorer)));
+        (reach === 'above' && (remover || (!folder && restorer)));
     }
     const word = literal(shown);
     const resolved = realOf(joined(cwd, word));
@@ -2348,7 +2281,7 @@ function pathHits(segment, full, folder, how, step = false) {
     if (!folder && sameFile(resolved, full)) return true;
     if (!under(target, exact)) return false;
     // A restore writes only tracked files, and .qory/build/ has none.
-    return removes || (!folder && restorer && (named || disk.exists(resolved)));
+    return remover || (!folder && restorer && (named || disk.exists(resolved)));
   }));
 }
 
@@ -2555,9 +2488,19 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const paths = walked.map((one) => one.real);
   const home = steps.homeBelow(env.QORY_HARNESS_HOME, root);
   const artifacts = artifactFolder(root, env, runFolder);
-  // An agent writes its report file past the limits of its type, as ownReport reads the call.
+  const name = agent ? reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME) : null;
+  const reviewer = /-reviewer$/.test(name || '');
+  // An agent writes its report file past the limits of its type, as ownReport reads the call,
+  // and a reviewer its other report, as reviewerReport reads it.
   const own = agent && call.kind === 'write' &&
-    ownReport({ call, input, env, runtime, cwd, artifacts, fold });
+    (ownReport({ call, input, env, runtime, cwd, artifacts, fold }) ||
+    (reviewer && reviewerReport({ call, input, env, name, cwd, artifacts, fold })));
+  // No agent writes the report file of another, so the report check reads what its agent wrote.
+  // A path as written counts too, so a link at the place of a report file is no way around.
+  const other = agent && !own && call.kind === 'write' ? reportFileOf([...paths,
+    ...call.paths.map((one) => path.resolve(joined(cwd, one)))], [artifacts,
+    path.join(root, '.qory', 'artifacts')], fold) : null;
+  if (other) return `${REPORT_KEPT}The call writes ${other}.`;
   // An agent whose file has a writes key writes those files of the artifact folder only.
   const scope = agent && !own ? scopeOf(input, runtime, env, root) : null;
   if (scope !== null) {
@@ -2572,6 +2515,13 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     words: () => segments(call.command, cwd).map((one) => plainWords(one.words)),
   }) : null;
   if (refusedStart !== null) return `${refusedStart}The command is ${reviewShown(call.command)}.`;
+  // A reviewer with no writes key writes only its reports, as an agent whose key lists no file
+  // does, after the denies of the shell above and of the lock below.
+  const confinedReviewer = reviewer && !own && scope === null;
+  if (confinedReviewer && call.kind === 'shell') {
+    const refused = scopedDeny({ call, scope: [], artifacts, walked, reads, fold });
+    if (refused !== null) return refused;
+  }
   const multi = call.kind === 'shell' ? multiRedirect(call.command, cwd) : null;
   if (multi !== null) {
     return `${MULTI}The redirect target ${reviewShown(multi)} has a brace list of more than one ` +
@@ -2602,6 +2552,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   }
   const unsure = walked.find((one) => one.unsure);
   if (unsure) return `${UNSURE}The call writes ${unsure.real}.`;
+  if (confinedReviewer) return scopedDeny({ call, scope: [], artifacts, walked, reads, fold });
   // The main session of a reviewer, which qory starts with qory.review or qory.hook_session in
   // inputs.json, writes its report outside the artifact folder.
   if (agent || reviewerSession(env)) return null;
@@ -2716,8 +2667,7 @@ function readsOnly(name, words) {
 // folder, is read from cwd, the working folder of the call, as well as by its name, and an
 // absolute word from any folder. The folder of a cd, which walk follows, is no word that
 // reaches.
-function reaches(parts, files, folder, root, { realOf, fold, spend, cwd, spare = false },
-  skip = null) {
+function reaches(parts, files, folder, root, { realOf, fold, spend, cwd, spare = false }) {
   const top = fold(root);
   const sizeOf = (full) => full.split(path.sep).filter(Boolean).length;
   const depth = sizeOf(top);
@@ -2743,9 +2693,7 @@ function reaches(parts, files, folder, root, { realOf, fold, spend, cwd, spare =
   }
   const longest = Math.max(0, ...[...named.keys()].map((name) => name.length));
   const full = fold(folder);
-  const left = skip && fold(skip);
-  const hit = (at) => reached.get(at) ||
-    (under(at, full) && !(left && under(at, left)) ? folder : null);
+  const hit = (at) => reached.get(at) || (under(at, full) ? folder : null);
   // reachedIn returns { word, file } of the first word of raw, a text of the command one,
   // that reaches a file, or null. With plain, raw is a word without quotes, read as it is.
   const reachedIn = (raw, plain, one) => {
@@ -2833,8 +2781,7 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, spare }) {
   };
   const how = { realOf, spend, cwd, listed: new Map(),
     fold: (full) => (nocase ? foldCase(full) : full) };
-  const hit = (full, folder, step) => parts.some((one) => pathHits(one, full, folder, how,
-    step)) ||
+  const hit = (full, folder) => parts.some((one) => pathHits(one, full, folder, how)) ||
     names(full, cwds, root).some((name) => parts.some((one) => {
       spend(1 + (one.text.length >> 12));
       return writes(one, name, nocase);
@@ -3166,12 +3113,14 @@ const SCOPED_SHELL = (files) => {
     `files under writes with Write or apply_patch.\nThe writes key lists ${files}, ${after}`;
 };
 
-// The denies of an agent whose writes key lists no file, which writes only its report file.
+// The denies of an agent whose writes key lists no file, and of a reviewer, which write only
+// their reports.
 const REPORT_ONLY = 'Write only your report file, .reports/<your name>-<n>.md, with your file ' +
-  'write tool.\nThe writes key of this agent lists no file, so it writes only its report. ';
+  'write tool.\nA reviewer, and an agent whose writes key lists no file, writes only its ' +
+  'report. ';
 const REPORT_SHELL = 'Run only read commands, such as cat or ls, and write your report file ' +
-  'with your file write tool.\nThe writes key of this agent lists no file, so it writes only ' +
-  'its report, and the guard does not read the files that a shell command writes. ';
+  'with your file write tool.\nA reviewer, and an agent whose writes key lists no file, writes ' +
+  'only its report, and the guard does not read the files that a shell command writes. ';
 
 // scopedDeny returns the deny of call by an agent whose writes key lists scope, or null: a
 // shell call passes when it only reads, as reads tells, and a write passes when each of its
@@ -3260,6 +3209,9 @@ function reportPath(call, input, cwd) {
 // read this file.
 const AGENT_REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 
+const REPORT_KEPT = 'Write only your own report file, .reports/<your name>-<n>.md, with your ' +
+  'file write tool.\nOnly its agent writes a report file. ';
+
 // ownReport reports whether call is the write of the report file of its agent:
 // <artifacts>/.reports/<name>-<n>.md, with name as reportName reads it, by a Write with one
 // path or an apply_patch of reportPatch's form, through no link, where the file, when it
@@ -3274,6 +3226,38 @@ function ownReport({ call, input, env, runtime, cwd, artifacts, fold }) {
   if (above.unsure || fold(above.real) !== fold(path.join(artifacts, '.reports'))) return false;
   const stat = disk.lstat(path.join(above.real, path.basename(given)));
   return !stat || (stat.isFile() && stat.nlink === 1);
+}
+
+// The name of a step report: the SHA-256 of what the reviewer reviewed.
+const STEP_REPORT = /^[0-9a-f]{64}\.json$/;
+
+// reviewerReport reports whether call, of the reviewer name, writes its step report,
+// <artifacts>/.step-reports/<name>/<sha256>.json, or in a review session its report,
+// <qory.review_session.reports>/<name>.json: by a Write with one path or an apply_patch of
+// reportPatch's form, through no link, where the file, when it exists, is a regular file with
+// one link. fold compares the paths.
+function reviewerReport({ call, input, env, name, cwd, artifacts, fold }) {
+  const given = reportPath(call, input, cwd);
+  if (given === null) return false;
+  const above = walkPath(path.dirname(given));
+  const file = path.basename(given);
+  const session = (qoryInputs(env) || {}).review_session;
+  const reports = session && typeof session.reports === 'string' ? real(session.reports) : null;
+  const step = Boolean(artifacts) && STEP_REPORT.test(file) &&
+    fold(above.real) === fold(path.join(artifacts, '.step-reports', name));
+  const review = reports !== null && file === `${name}.json` && fold(above.real) === fold(reports);
+  if (above.unsure || !(step || review)) return false;
+  const stat = disk.lstat(path.join(above.real, file));
+  return !stat || (stat.isFile() && stat.nlink === 1);
+}
+
+// reportFileOf returns the first of paths, the paths that a call writes, real or as written,
+// that is a report file of an agent, AGENT_REPORT in .reports of a folder of dirs, or null.
+// fold compares the folders, and the name is read as a disk that ignores case reads it.
+function reportFileOf(paths, dirs, fold) {
+  const folders = dirs.filter(Boolean).map((dir) => fold(path.join(dir, '.reports')));
+  return paths.find((full) => folders.includes(fold(path.dirname(full))) &&
+    AGENT_REPORT.test(foldCase(path.basename(full)))) || null;
 }
 
 // reportWrite reports whether a call of a write tool or apply_patch writes report files alone:

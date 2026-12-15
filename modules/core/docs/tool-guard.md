@@ -12,11 +12,10 @@ and `node -e 0` took 27.4 ms.
 
 ## What the guard does not cover
 
-- No guard protects `.step-reports` or the report files `.reports/<agent>-<n>.md` from
-  another agent, so the session and any agent can write a report there. qory writes no
-  `tools` key into an agent file for Gemini CLI and Cursor, so an agent there can write any
-  file. On Copilot CLI, qory drops Write from the `tools` key of an
-  agent whose `writes` key lists no file, such as `questions-reviewer` (qory 13304f24).
+- Only on Claude Code and Codex does the guard keep an agent to its own report, and a
+  reviewer to its reports. qory writes no `tools` key into an agent file for Gemini CLI and
+  Cursor, so an agent there can write any file. On Copilot CLI, qory drops Write from the
+  `tools` key of an agent whose `writes` key lists no file, such as `questions-reviewer` (qory 13304f24).
   That agent's report reaches `.reports` only through the session's copy of it.
 - An agent can write its report file again after `report` took it, or write the file of
   another start, such as `questions-reviewer-1.md` in place of `questions-reviewer-2.md`.

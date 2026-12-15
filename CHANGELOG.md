@@ -2012,22 +2012,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   standard track"; "a document" excludes `agents/**/*.md`, `AGENTS.local.md` and
   `GEMINI.local.md`.
 - The build ledger of a Build session, in the verbs `step` and `resume` of `checks.cjs`.
-  `core` keeps the rows: the pass of each id, the state, the agent starts, the report, the
-  replays, the 101st row and the escalation `ledger-full`; `running-a-software-workflow`
-  adds the type `build-ledger`, the members `base`, `commit` and `script_sha256`, and the
-  checks of edits made outside a step. `resume` pulls the newest version at the start of a
-  session, marks each `running` row `failed`, and writes the mark of the session in
-  `.reports/ledger.json`: its id, the pair of `QORY_RUN_ID` and `QORY_SESSION`, 1 when
-  unset, and the head at which it started; on Gemini CLI, the settings keep `QORY_SESSION`
-  in the environment. `step` refuses a mark of an earlier session.
-  `step begin <id> <workflow> <file>...` hashes the step's inputs, replays a step whose
-  newest row is `done` with the same inputs on a commit that the head has, and else adds a
-  `running` row with the next `pass`. It refuses a head that breaks the chain of `base`
-  within the session, and the 101st row before any agent starts: it prints "Start no new
-  step: the ledger has 100 rows, its limit. End the session with escalate.", writes to
-  `points.json` the point of the full ledger, with the criteria that are not built, and
-  records `ledger-full` once per session. `step end <id> done|failed` records the report,
-  the attempts, the pushed versions and `script_sha256`; `done` also records the head as
+  `core` keeps the rows: the pass of each id, the state, the agent starts, the report and
+  the replays; `running-a-software-workflow` adds the type `build-ledger`, the members
+  `base`, `commit` and `script_sha256`, and the checks of edits made outside a step.
+  `resume` pulls the newest version at the start of a session, marks each `running` row
+  `failed`, and writes the mark of the session in `.reports/ledger.json`: its id, the pair
+  of `QORY_RUN_ID` and `QORY_SESSION`, 1 when unset, and the head at which it started; on
+  Gemini CLI, the settings keep `QORY_SESSION` in the environment. `step` refuses a mark of
+  an earlier session. `step begin <id> <workflow> <file>...` hashes the step's inputs,
+  replays a step whose newest row is `done` with the same inputs on a commit that the head
+  has, and else adds a `running` row with the next `pass`. It refuses a head that breaks the
+  chain of `base` within the session. `step end <id> done|failed` records the report, the
+  attempts, the pushed versions and `script_sha256`; `done` also records the head as
   `commit`, and refuses a change of the checkout or a head that does not follow `base`.
   `failed` always records the row, and leaves out a report that is too long or cannot be
   read. Each change pushes a new version, and a failed push asks for `resume` first. A crash
@@ -2036,11 +2032,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   compares with: the newest version that `index.json` lists, with no version of a cancelled
   run, and while `main` is withdrawn, the version before the withdrawal. A version folder
   that `index.json` does not list counts for nothing. `step begin` takes `--inputs <path>`
-  and `--artifacts <folder>`, anywhere after the workflow, and reads the build plan of the
-  point of the full ledger from `qory.start_artifacts` or that folder, so a plan that the
-  session pushes again changes nothing in the point. Without either flag, the plan is the
-  newest pulled version, never a draft. An inputs.json without `qory.start_commits` or
-  `qory.start_artifacts` exits 3.
+  and `--artifacts <folder>`, anywhere after the workflow. An inputs.json without
+  `qory.start_commits` or `qory.start_artifacts` exits 3.
 - `step begin`, `step end` and `resume` hold the locks `.reports/build-ledger.json.lock` and
   `.reports/ledger.json.lock`, in that order, from their first read to their last write,
   across the pull and the push of qory, so each call in one artifact folder that exits 0 is
@@ -4383,10 +4376,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
-- Guards and limits that no run needed: the tool guard's rules for reviewers and review
-  sessions, `verification.json`, `.reports/matrix-record.json`, `.step-reports/` and other
-  agents' reports; the glob, brace, `~` and link reading of the guard of `.reports/`; and the
-  ledger's caps on escalations, replays, `--attempt` and `--pushed`.
+- Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
+  sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the
+  glob, brace, `~` and link reading of the guard of `.reports/`; and the ledger's caps on
+  rows, escalations, replays, `--attempt` and `--pushed`.
 
 ### Fixed
 
@@ -4716,9 +4709,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `$QORY_HARNESS_HOME` at its start, no glob, brace, parenthesis or quote, and the other
   words set no variable and have no parenthesis outside quotes, as `${x:=a}` and the `=(ls)`
   of zsh do.
-  The reports guard and the tool guard read a group of zsh, as in `.(r|x)eports` or
-  `rm -rf chec(k|x)s`, as a glob, and the Cursor matcher sends a command with `(` to the
-  guard.
+  The tool guard reads a group of zsh, as in `rm -rf chec(k|x)s`, as a glob.
 - Each git of a reviewer's shell runs with `--no-pager --no-optional-locks -c
   core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false`, and `git
   diff`, `git show` and `git log` with `--no-ext-diff --no-textconv`. A git without them is

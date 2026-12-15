@@ -34,7 +34,7 @@ does not match these calls:
 - a word that the shell builds, such as `$p add`;
 - a program that starts another, such as `<launcher> <program> add`, unless the launcher
   is a prefix that the core guard strips, such as `env`, `sudo` or `timeout`
-  (`modules/core/hooks/tool-guard.cjs:308-317`);
+  (`modules/core/hooks/tool-guard.cjs:309-318`);
 - a spelling that no row lists;
 - a script that runs the command, such as `<tool> run <script>`, or a script file.
 
@@ -66,7 +66,7 @@ too. `serveEnv` also removes the run's credentials and the variables that a demo
 
 `step begin`, `step end` and `resume` lock `.reports/build-ledger.json.lock` and
 `.reports/ledger.json.lock` of one artifact folder
-(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:42-47`). Calls in two artifact
+(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:39-44`). Calls in two artifact
 folders share no lock. The push check of the build ledger compares each stored row except
 its `replays` (`skills/running-a-software-workflow/types/build-ledger.cjs:180`), so a push
 from one folder can lose a `replays` count that the other folder pushed, and no check
@@ -75,7 +75,7 @@ stops it.
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
 folders (`skills/running-a-software-workflow/types/build-plan.cjs:59-69`,
-`modules/core/skills/running-a-workflow/verbs/ledger.cjs:544`, `:703-707`). The row then has
+`modules/core/skills/running-a-workflow/verbs/ledger.cjs:476`, `:635-639`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
 (`skills/running-a-software-workflow/lib/ledger.cjs:296-300`, `:310-322`, `:454`, `:691`).

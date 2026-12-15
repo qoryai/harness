@@ -23,10 +23,10 @@
 // process, safeDecide denies each call without reading it, and a hook process denies the call
 // that takes its size past 8 MiB, before it reads any text: the size is the length of each
 // string, the length of each key plus 16 for each entry of an object, 8 for each item of an
-// array, and the length of cwd. In a run, a child process, with no NODE_OPTIONS in its
-// environment, reads stdin and stops at 16 MiB + 1 byte, so the adapters deny an input of more
-// than 16 MiB before they parse it, an input that does not end by 8 s with the 8 s deny, and
-// an input that is not a JSON object. The adapters of Gemini CLI, Cursor and Copilot CLI call
+// array. In a run, a child process, with no NODE_OPTIONS in its environment, reads stdin and
+// stops at 16 MiB + 1 byte, so the adapters deny an input of more than 16 MiB before they parse
+// it, an input that does not end by 8 s with the 8 s deny, and an input that is not a JSON
+// object. The adapters of Gemini CLI, Cursor and Copilot CLI call
 // safeDecide, which denies a call for which decide throws. A guard that runs past the timeout
 // of its hook lets the command run on Cursor and Copilot CLI. Outside a run decide denies
 // nothing, as checks.cjs end checks nothing there.
@@ -314,8 +314,8 @@ function ansi(command, start) {
 // words returns the words of a shell command as { raw, value }: raw is the text of the word as
 // the command has it; value is that text with quotes and backslashes removed, a backslash and
 // line break dropped outside single quotes, and the escapes of a $'...' quote decoded. Spaces,
-// line breaks and ; & | < > ( ) end a word outside quotes, other than a group of zsh, as
-// zshGroup reads it. Other than in $'...', it reads $ and backticks as plain characters.
+// line breaks and ; & | < > ( ) end a word outside quotes. Other than in $'...', it reads $ and
+// backticks as plain characters.
 function words(command) {
   const out = [];
   let word = null;
@@ -328,17 +328,11 @@ function words(command) {
     }
     word = null;
   };
-  const closes = command.includes('(') ? zshCloses(command) : new Map();
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i];
     const start = i;
-    const group = ch === '(' ? zshGroup(command, i, word !== null, closes) : null;
     if (ch === '\\' && command[i + 1] === '\n') {
       i += 1;
-    } else if (group !== null) {
-      begin(start);
-      word.value += group.value;
-      i = group.end;
     } else if (/[\s;&|<>()]/.test(ch)) {
       end(i);
     } else if (ch === '\\' && i + 1 < command.length) {
@@ -373,41 +367,6 @@ function words(command) {
   }
   end(command.length);
   return out;
-}
-
-// zshCloses returns the index of the ) of each ( of command that a ) closes before white
-// space, a quote, a backslash, ; & < > $ or a backtick, in one pass, for zshGroup.
-function zshCloses(command) {
-  const closes = new Map();
-  const open = [];
-  for (let at = 0; at < command.length; at += 1) {
-    const ch = command[at];
-    if (/[\s'"\;&<>$`]/.test(ch)) open.length = 0;
-    else if (ch === '(') open.push(at);
-    else if (ch === ')' && open.length) closes.set(open.pop(), at);
-  }
-  return closes;
-}
-
-// zshGroup returns { value, end } for the group of zsh whose ( is at start of command, such as
-// (r|x) in .(r|x)eports, or null for a ( that starts no such group. zsh reads a group in a word
-// as a glob: its | parts are alternatives, and a group at the end of a word can be a qualifier,
-// as in .rep*(N). A group is one in a word, inside, or one that a character of a word follows;
-// with no white space, quote, backslash, ; & < > or $ in it, and with no $ before it, which
-// starts $( ... ). value is the group as braces with one more alternative that is empty, as
-// {r,x,} for (r|x), so the guard expands it to every name that zsh can match and more; end is
-// the index of its closing ). closes is zshCloses of command: a caller that reads each ( of a
-// command passes it, so that the reads take time in the length of the command.
-function zshGroup(command, start, inside, closes = zshCloses(command)) {
-  if (command[start - 1] === '$') return null;
-  const end = closes.get(start);
-  if (end === undefined || end === start + 1) return null;
-  const next = command[end + 1];
-  const glued = next !== undefined && !/[\s;&|<>()]/.test(next);
-  if (!(inside || glued)) return null;
-  const value = command.slice(start, end + 1).replace(/\(/g, '{').replace(/\)/g, ',}')
-    .replace(/\|/g, ',');
-  return { value, end };
 }
 
 // clock returns milliseconds from a monotonic clock, which a step of the system clock does not
@@ -587,8 +546,8 @@ function safeDecide(call) {
   try {
     if (run) {
       if (clock() > HOOK_MS) return TIME_REASON;
-      // cwd counts too: the guard reads it as a path. A throw here denies the call.
-      hookChars += textChars(call.args) + textChars(call.cwd);
+      // A throw here denies the call.
+      hookChars += textChars(call.args);
       if (hookChars > HOOK_CHARS) return SIZE_REASON;
     }
     return decide(call);
@@ -599,7 +558,7 @@ function safeDecide(call) {
   }
 }
 
-module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, zshGroup,
-  zshCloses, runsChecks, withoutRedirect, reportsJson, foldCase,
+module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, runsChecks,
+  withoutRedirect, reportsJson, foldCase,
   REPORTS, WRITE_REASON, ENV_REASON, ENV_SHELL_REASON, SHELL_REASON, FAILED_REASON,
   SPECIAL_REASON };
