@@ -93,7 +93,6 @@ function workflowChecks(core) {
   Object.assign(lib, require('./lib/proof.cjs')(lib));
   Object.assign(lib, require('./lib/submission-text.cjs')(lib));
   Object.assign(lib, require('./lib/report-build.cjs')(lib));
-  Object.assign(lib, require('./lib/track-record.cjs')(lib));
   Object.assign(lib, require('./lib/member-allowance.cjs')(lib));
   Object.assign(lib, require('./lib/models.cjs')(lib));
   const spec = require('./types/spec.cjs')(lib);
@@ -258,11 +257,6 @@ function workflowChecks(core) {
       return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io),
         ...demoDue.end(io), ...addedDue.end(io), ...keys];
     }),
-    // The rules of points.json: an answer point for each criterion and each answer with a
-    // Blocked: line, or a run_again point of a failed push, which it checks by a pull of the
-    // questions in a run. They read no list of the run, so they bind no home.
-    points: [(run, list, context) => blocked.points(run, list, context, acQuestion)],
-    ids: IDS,
     // The readers of the items of a type, which the check of an about of a question reads:
     // the criterion ids of the acceptance criteria, and the point ids of the feedback.
     items: [spec.items, feedback.items],

@@ -16,8 +16,8 @@ module.exports = (lib) => {
     folderRef, headingLevel, INLINE, isObject, jsonKind,
     lexists, lines, markdownText, parseJson, paths, personRun, plainRef,
     quote, readFile,
-    REPORT_FILE, results, same, sections, short,
-    TRACK_LISTS, trackHead, trackLine, trackLists, trackName, trackRecordOf,
+    REPORT_FILE, same, sections, short,
+    TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
   } = lib;
 
   // The kinds of ## Commands: each of REQUIRED_KINDS has a row, and serve, the command that
@@ -208,36 +208,6 @@ module.exports = (lib) => {
     return { kind, change: form[2], lines: [first, reason[0].text.trim()], lists };
   }
 
-  // trackReview returns the record of the track in the newest report of proposal-reviewer
-  // under .reports/ of the artifact folder, or { file, error } when the fast track has no
-  // review to rest on: no report, or a newest report with no record. A push reads no report, so
-  // it returns null. In a session, before the first review, no report and no result of
-  // proposal-reviewer exist, and it returns null too, because the check before that review runs
-  // on the fast track that the review then reads. end --offline reads no results.json, so there
-  // no report is no review.
-  function trackReview(context) {
-    if (context.mode !== 'check') return null;
-    const dir = path.join(context.root, '.reports');
-    let newest = null;
-    for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
-      const match = REPORT_FILE.exec(name);
-      if (match && match[1] === 'proposal-reviewer' &&
-        (!newest || newest.number < Number(match[2]))) {
-        newest = { number: Number(match[2]), name };
-      }
-    }
-    const checked = context.offline ? [] : results(context.root)
-      .filter((one) => one.agent === 'proposal-reviewer');
-    if (!newest) {
-      return context.offline || checked.length ?
-        { file: 'proposal-reviewer-<n>.md', error: 'does not exist' } : null;
-    }
-    const text = readFile(path.join(dir, newest.name), newest.name);
-    const found = trackRecordOf(text);
-    return found.error ? { file: newest.name, error: 'has no record of the track' } :
-      { file: newest.name, ...found };
-  }
-
   // explorerPlaces returns the places of the fast track, which
   // writing-proposals (SKILL.md:122: "refuses the fast track with a changed file that no line")
   // lists: the set of each file that a line under "Facts:" of a report of the code explorer
@@ -375,7 +345,7 @@ module.exports = (lib) => {
   // when it is indented to the item's text, as CommonMark reads a list item, a nested item
   // included. An unindented line is not, though CommonMark reads a paragraph line after an item
   // as part of it. A code block is no list item. The section ends at the next heading of any
-  // level. sourceForm reads the sections this way.
+  // level.
   function sourceLines(list) {
     const parts = [];
     list.forEach((line, index) => {
@@ -425,24 +395,6 @@ module.exports = (lib) => {
       }
     }
     return out;
-  }
-
-  // sourceForm checks that each ## Sources section of a proposal has only blank lines and list
-  // items, or only the line NO_SOURCE, as sourceLines reads them:
-  // writing-proposals (SKILL.md:195-197: "write only this line under the heading") states it.
-  // A section with only blank lines has neither: that is a finding only with written, in a
-  // check, since a push may be a version that a person uploads.
-  function sourceForm(run, list, written) {
-    for (const part of sourceLines(list)) {
-      const wrong = part.find((line) => line.kind === 'wrong');
-      if (wrong) {
-        run.find(`Write ## Sources of proposal.md as "- " items, or only "${NO_SOURCE}".\nLine ` +
-          `${wrong.number} is ${quote(wrong.text)}.`);
-      } else if (written && part.every((line) => line.kind === 'blank')) {
-        run.find(`Write ## Sources of proposal.md as "- " items, or only "${NO_SOURCE}".\n` +
-          '## Sources has no line.');
-      }
-    }
   }
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
@@ -520,7 +472,6 @@ module.exports = (lib) => {
     // file ref has .qory/repositories, a .. part or a machine path, only
     // checking-proposals (SKILL.md:37: "never contains `.qory/repositories`") states.
     run.did('sources');
-    sourceForm(run, list, written);
     const json = files.get('sources.json');
     // writing-proposals (SKILL.md:16-18: "`sources.json` next to it"): the draft of a session
     // has the file, also with no source. A push may be a person's version, which has none.
@@ -531,7 +482,6 @@ module.exports = (lib) => {
     const data = json === undefined ? { sources: [] } : parseJson(json, 'sources.json', 'sources');
     const entries = new Set();
     const fileEntries = new Map();
-    const pages = new Set();
     data.sources.forEach((entry, place) => {
       const where = `source ${place + 1}`;
       if (!isObject(entry)) {
@@ -551,7 +501,6 @@ module.exports = (lib) => {
           run.find(`Fix the ref of ${where} in sources.json: ${why}.\nThe ref is ${quote(ref)}.`);
         }
         entries.add(ref);
-        pages.add(ref);
       } else if (entry.kind === 'file') {
         paths(run, 'sources.json', `ref of ${where}`, ref);
         if (ref.replace(/\\/g, '/').split('/').includes('..')) {
@@ -576,14 +525,6 @@ module.exports = (lib) => {
       if (!listed.has(item)) {
         run.find(`List ${quote(brief(item, 28))} under ## Sources of proposal.md, or remove it ` +
           `from sources.json.\nThe item is ${quote(item)}.`);
-      }
-    }
-    // writing-proposals (SKILL.md:187: "a Markdown link on words that describe the page"): an
-    // item of a page that is its bare address.
-    for (const ref of written ? pages : []) {
-      if (listed.get(ref) === false) {
-        run.find('Write each page under ## Sources of proposal.md as a link on words that ' +
-          `describe it.\nThe item is the bare address ${quote(ref)}.`);
       }
     }
     if (fast) fastTrack(run, fast, fileEntries);
@@ -751,11 +692,10 @@ module.exports = (lib) => {
   // (runFolders), that sources.json lists each such file as a `file` entry, that no ref of a
   // changed file has a character of a glob, that no changed file is or may be a folder, as
   // folderRef reads its ref, that no changed file matches a pattern of a sensitive area, that a
-  // line under "Facts:" of a report of the code explorer names each changed file, as explorerPlaces reads them, and that the newest review read exactly
-  // this ## Track and found nothing wrong with it, as
-  // checking-proposals (SKILL.md:144: "refuses the fast track unless") lists. fileEntries
-  // maps each file of sources.json, as ## Sources lists it, to its ref, the path from the root
-  // of its repository, which the patterns match, and its container.
+  // line under "Facts:" of a report of the code explorer names each changed file, as
+  // explorerPlaces reads them. fileEntries maps each file of sources.json, as ## Sources lists
+  // it, to its ref, the path from the root of its repository, which the patterns match, and its
+  // container.
   function fastTrack(run, fast, fileEntries) {
     const files = trackFiles(fast.change);
     if (!files.length) {
@@ -807,17 +747,6 @@ module.exports = (lib) => {
           `area.\n${quote(file)} is in the sensitive area ${quote(area.name)} ` +
           `(${quote(area.pattern)}).`);
       }
-    }
-    const review = trackReview(run.context);
-    if (!review) return;
-    const where = 'Write "Standard track." in proposal.md: the fast track has no clean ' +
-      `review.\n.reports/${review.file}`;
-    if (review.error) {
-      run.find(`${where} ${review.error}.`);
-    } else if (!same(review.lines, fast.lines)) {
-      run.find(`${where} reviewed another ## Track.`);
-    } else if (review.result !== 'clean') {
-      run.find(`${where} has a finding on the fast track.`);
     }
   }
 

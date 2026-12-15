@@ -111,8 +111,8 @@ left.
 
 ## Failures
 
-A start that fails, a finding with a missing or unknown mark, and a report with `blocked`
-end the run as "Points" lists, with a line of this section. A draft reviewer's last word is
+A start that fails and a report with `blocked` end the run as "Points" lists, with a line
+of this section. A draft reviewer's last word is
 `clean` or `changes-needed`, and every other agent's is `done`. A finding has `person` or
 `writer`, `direction` or `no direction`, and `break` or `no break`; `sentence` comes only
 with `writer`, `no direction` and `no break`.
@@ -155,8 +155,7 @@ Before the first push, push nothing and use one of these lines:
 - Any other case: "<The work> did not finish, because <the cause>, so the run pushed no
   <output>." The work is what the agent does, in plain words, such as "The review of the
   proposal". The cause is the failure in one clause: its start failed, it returned no
-  report, a finding has a missing or unknown mark, or it stopped with "<its Blocked: line,
-  in plain words>".
+  report, or it stopped with "<its Blocked: line, in plain words>".
 
 When the push of `<output>` is still refused after the third attempt, use "The run could not
 push its <output>." When a later step fails, also when you cannot take the time, push

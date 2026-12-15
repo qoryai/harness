@@ -56,20 +56,20 @@
 // that is a link, or a draft file above 256 KB or above the limit that its type sets, is
 // refused. The check reads no byte of a file that its type marks binary, such as a film.
 // report takes a file in `<artifact folder>/.reports/`, by the agent or the session, and checks
-// none of its text. It takes --returned, the last word and the count of findings of the report
-// that the agent returned, and reads neither. starts keeps its count per run in `<artifact
-// folder>/.reports/starts.json`: <run> is the run id, and `local` when the session has none,
-// outside a run or in a run whose `qory work-item show` failed. begin makes a new key for `local`
-// and writes it to `<artifact folder>/.reports/local.json`; starts local counts under that key.
+// none of its text. It takes --returned with two values, and ignores them. starts keeps its
+// count per run in `<artifact folder>/.reports/starts.json`: <run> is the run id, and `local`
+// when the session has none, outside a run or in a run whose `qory work-item show` failed.
+// begin makes a new key for `local` and writes it to `<artifact folder>/.reports/local.json`;
+// starts local counts under that key.
 // report and starts take <agent> with the prefix of the runtime, as <prefix>:<agent>, and starts
 // <workflow>-<n>-<prefix>:<agent> too, such as harness:questions-writer; the record and the count
-// leave the prefix out. starts reads and writes
-// starts.json under the lock .reports/starts.json.lock, as withLock of lib/base.cjs takes it,
-// so that starts at once count each start once. begin and starts use the first artifact folder that exists.
+// leave the prefix out. starts reads and writes starts.json under the lock
+// .reports/starts.json.lock, as withLock of lib/base.cjs takes it, so that starts at once
+// count each start once. begin and starts use the first artifact folder that exists.
 // keep-points moves `points.json` of the first artifact folder that exists to
 // `.reports/points-<name>.json`, and with --back that file back to `points.json`: it exits 1 when
 // the file to move is no regular file, or when the other exists, which it never overwrites.
-// report adds each report, with its SHA-256 and passed true, to `.reports/results.json`, which
+// report adds each report, with its SHA-256, to `.reports/results.json`, which
 // the checks of a skill read, and exits 0. It adds no entry when the newest entry of the same
 // file has the same agent and SHA-256. It reads and writes results.json under the lock
 // .reports/results.json.lock, as starts does with its lock. A file in .reports that does
@@ -220,18 +220,16 @@
 // a "Left out:" line for each one that does not, and last the path of the notes file,
 // `.notes/<agent>-<k>.md` of the artifact folder, the first folder that exists, where <k>
 // is 1 more than the starts of <agent> that notes recorded in the run. The file has the
-// text of each attached role note after its front matter, in a code fence, and the
-// instruction to list their names under "Role notes read:" in the report. A role note of
+// text of each attached role note after its front matter, in a code fence. A role note of
 // more than 256 KB, or with a refused or control character, exits 3. A start for which no
 // role note applies has no notes file. notes records each start in
 // .reports/note-starts.json, under the run that the harness home or begin gives, else local:
 // the names that attached and were left out and, with a role note, the notes file and its
-// SHA-256, under the lock .reports/note-starts.json.lock. report adds a mark of each report
-// that it takes to the list of its agent. No check reads the list "Role notes read:" or the
-// marks. note-starts.json, its lock with the .break file, and the files under .notes/ are the only
-// files that notes and report write for this. notes exits 3 for a role-notes.json or
-// roles.json in another form, with the fix "Compose the harness with qory again", and for a
-// role note whose SKILL.md is a link or has no front matter.
+// SHA-256, under the lock .reports/note-starts.json.lock. note-starts.json, its lock with the
+// .break file, and the files under .notes/ are the only files that notes writes for this.
+// notes exits 3 for a role-notes.json or roles.json in another form, with the fix "Compose
+// the harness with qory again", and for a role note whose SKILL.md is a link or has no front
+// matter.
 //
 // surfaces reads the surface rules of the modules, surface-rules.json at the top of each folder
 // in <home>/modules, where home is the harness home that pluginHome of lib/plugin.cjs finds

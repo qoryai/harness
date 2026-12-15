@@ -7,8 +7,9 @@
 // the kind of an answer, and a module adds the kinds of its outputs through the registry
 // (changeKinds). decision.changed names the
 // kind; a kind of an answer has follows, and any other kind is about an item of its type. A
-// kind may have its own second option, and fixed words, `change` and `why`, which the record
-// states as they are, with <ID> the item in upper case and <words> its words.
+// kind may have its own second option, and fixed words, `change` and `why`, with <ID> the item
+// in upper case and <words> its words: the record states `why` as it is, and the check leaves
+// the words of the change to the run.
 'use strict';
 
 const path = require('node:path');
@@ -93,11 +94,6 @@ function check(run, which, record, list, added = []) {
   }
   const item = itemOf(record);
   if (kind && kind.change) {
-    // The fixed words of a kind are its module's data, which a member reads as they are.
-    if (typeof decision.option !== 'string' || !formOf(kind.change, item).test(decision.option)) {
-      run.find(`Write the change of the record ${who} in the fixed words of ${kind.kind}.\n` +
-        `They are "${kind.change}".`);
-    }
     if (decision.reason !== kind.why) {
       run.find(`Write the fixed reason of the record ${who}.\nIt is "${kind.why}"`);
     }

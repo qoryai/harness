@@ -211,11 +211,9 @@ with "Run <verb> again after the other call finishes", run it again once. On any
      the writer fixed the file and it was reviewed again.
 4. After the step, run `checks.cjs step end <id> done`, or `failed`, with `--report <file>`,
    the agent's last report; one `--attempt <agent>,<role>,<tier>` per start of the step's
-   writer, at most the last 3, with `<agent>` without the prefix of the runtime; one
+   writer, with `<agent>` without the prefix of the runtime; one
    `--pushed <type>/<name>/<version>` per stored version; and, for a `script:` step,
    `--script-sha256 <sha256>`. When it exits 1:
-   - With a line on `Left out:` or `Reply:`, have the writer fix the report and run it
-     again once; on exit 1 again, run `step end <id> failed --report <file>`.
    - With "Start check-reviewer", "Start plan-reviewer" or "Fix the blocking findings",
      redo your workflow from that reviewer, or from the writer, and run it again once. With
      no start left, or exit 1 again, run `step end <id> failed`, and end as "Failures"
@@ -289,9 +287,7 @@ sentence without its full stop, or the answer. The kinds:
   answer, else the first sentence of its `note` without its full stop: past 20 words, its
   first 20 words and "...".
 
-Push the questions, then run `step end`. With a finding of `check questions` on a record,
-start the agent, or the check writer for a changed check that no report lists, again with
-the finding quoted, to change nothing but its list "Changed:".
+Push the questions, then run `step end`.
 Record a changed check or a criterion already met that the end check finds, and run `end`
 again; after a line "Run `qory artifact pull", run that command, then `end` again.
 

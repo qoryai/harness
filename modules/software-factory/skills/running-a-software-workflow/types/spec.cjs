@@ -12,9 +12,9 @@ const REVIEWER = 'spec-reviewer';
 
 module.exports = (lib) => {
   const {
-    INLINE, Missing, blank, characters, firstFilled, headings, idHistory, isObject,
-    isPoint, lineList, lines, markdownText, paths, plain, plural, quote, readFile, same,
-    sections, sentenceParts, short: brief, table, topSections, withoutCode,
+    Missing, blank, characters, firstFilled, headings, idHistory, isObject, isPoint,
+    lineList, lines, markdownText, paths, plural, quote, readFile, same, sections,
+    short: brief, table, topSections,
   } = lib;
   const { agentOf } = require('../lib/roles.cjs')(lib);
 
@@ -22,8 +22,6 @@ module.exports = (lib) => {
 
   const RULE_COLUMNS = ['Rule', 'Today', 'After'];
 
-  // TICKET is the first sentence of the background of a spec that follows no proposal.
-  const TICKET = 'This spec follows the ticket.';
   // A range in place of a version: ^4.2, ~4.2, >=4.2, <5, 4.*, 4.x, 4.2 \|\| 5.0 (a table cell
   // escapes each |), 4.2 - 4.4, 4.2+ (not the build mark of 1.0.0+build.5), or words such as
   // "the newest release", "4.2 or later", "at least 4.2" or "the next major". Any other text
@@ -40,24 +38,6 @@ module.exports = (lib) => {
   const MERMAID = /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]+)*(?:`{3,}|~{3,})[ \t]*mermaid(?=\s|$)/i;
   // alike reports whether two addresses are the same, also when one ends with a slash.
   const alike = (a, b) => a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
-  // The definition of a reference link, [label]: address, as links() of lib/markdown.cjs reads
-  // it, and a label as Markdown compares it: without case and with each run of spaces as one.
-  const DEFINITION = /^\s{0,3}\[([^\]]+)\]:\s*<?(\S+?)>?(?:\s|$)/;
-  const labelOf = (text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
-  // A use of a reference link: [text][label], [text][] or [label] alone.
-  const REFERENCE = /\[([^[\]]+)\]\[([^[\]]*)\]|\[([^[\]]+)\](?![[(:])/g;
-
-  // definitions returns the address of each reference link that list, the lines of spec.md,
-  // defines outside code, by its label as labelOf writes it. The first definition counts.
-  function definitions(list) {
-    const out = new Map();
-    for (const line of list) {
-      const found = line.fenced ? null : DEFINITION.exec(line.text);
-      if (found && !out.has(labelOf(found[1]))) out.set(labelOf(found[1]), found[2]);
-    }
-    return out;
-  }
-
   // inputUrls returns the addresses of the work item and of the ticket in the inputs of the
   // run, work_item.url and ticket.url, each a text or undefined. With no inputs, or inputs that
   // cannot be read, it returns none: the checks that read them skip.
@@ -69,45 +49,6 @@ module.exports = (lib) => {
       return typeof value === 'string' && value ? value : undefined;
     };
     return { workItem: url('work_item'), ticket: url('ticket') };
-  }
-
-  // checking-specs (SKILL.md:44-45: "This spec follows the ticket."): the first sentence of the
-  // background is TICKET or links to the work item: by an inline link, an autolink, a bare
-  // address, or a reference link whose label defined has, the map that definitions returns.
-  // With no work_item.url in the inputs it checks nothing: whether the sentence names the right
-  // version is the reviewer's.
-  function background(run, list, url, defined) {
-    if (!url) return;
-    run.did('background');
-    const start = firstFilled(list);
-    let end = start;
-    while (end < list.length && !blank(list[end]) && !list[end].fenced) end += 1;
-    const text = list.slice(start, end).map((line) => line.text).join('\n');
-    if (text === TICKET || text.startsWith(`${TICKET} `) || text.startsWith(`${TICKET}\n`)) return;
-    // Each link outside code becomes a mark of its place, without its text, so that the first
-    // sentence shows which links it has, and a full stop in the text of a link, as in "v. 2",
-    // ends no sentence.
-    const found = [];
-    const mark = (addr) => {
-      found.push(addr);
-      return `\u0000${found.length - 1}\u0000`;
-    };
-    const marked = withoutCode(text)
-      .replace(INLINE, (all, bang, label, space, addr) => (bang ? all : mark(addr)))
-      .replace(REFERENCE, (all, label, ref, alone) => {
-        const key = labelOf(alone || ref || label);
-        return defined.has(key) ? mark(defined.get(key)) : all;
-      })
-      .replace(ADDRESS, (addr) => mark(addr));
-    const first = sentenceParts(marked)[0] || '';
-    const linked = [...first.matchAll(/\u0000(\d+)\u0000/g)]
-      .map((place) => found[Number(place[1])]);
-    if (!linked.some((addr) => alike(addr, url))) {
-      run.find('Add the link to the work item to the first sentence of ## Background of spec.md.' +
-        `\nThe work item is ${quote(url)}, and the sentence ` +
-        `${linked.length ? `links to ${quote(linked[0])}` : 'has no link'}. With no proposal, ` +
-        `the sentence is ${quote(TICKET)}`);
-    }
   }
 
   // A point "Mockup screen: <screen id>", as pack-mockups.cjs of designing-mockups reads it
@@ -186,52 +127,6 @@ module.exports = (lib) => {
     }
   }
 
-  // filePath returns the first word of text that is the path of a file, or null: a word with a
-  // / whose last part is a name with a letter, then an extension, a . and a run of letters and
-  // digits with a letter, as src/cart.ts or example-org/web: src/cart.ts has. A word runs up
-  // to a space, a quote or a bracket, without a backtick around it, a mark that ends a
-  // sentence after it, or a line or a range of lines at its end, as src/cart.ts:12 or
-  // src/cart.ts:12-14 has.
-  // These are no such path: a route, which starts with /; an address, also one with no scheme
-  // whose first part is a host such as docs.example.com; a version such as 4.x, as RANGE reads
-  // it, or 2.0x; and short forms of single letters, such as a.m./p.m. or U.S./U.K. A file name
-  // with no / passes: it cannot be told from a name such as Node.js without a list of
-  // extensions, so it stays with the reviewer. So do a path with no extension, such as
-  // src/Makefile, and a folder, such as src/replies/.
-  function filePath(text) {
-    const shown = plain(text).replace(/\b(?:https?|ftp|file):\/\/\S*/gi, ' ');
-    for (const match of shown.matchAll(/[^\s"'\u201c\u201d()[\]<>]+/g)) {
-      const word = match[0].replace(/^`+/, '').replace(/[`.,;:!?]+$/, '')
-        .replace(/:\d+(?:-\d+)?$/, '');
-      if (!word.includes('/') || word.startsWith('/')) continue;
-      if (/^[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+\//u.test(word)) continue;
-      const name = word.slice(word.lastIndexOf('/') + 1);
-      if (/^(?:\p{L}\.)+\p{L}$/u.test(name) || /\.[xX]$/.test(name)) continue;
-      const dot = name.lastIndexOf('.');
-      const stem = name.slice(0, Math.max(dot, 0));
-      if ((dot === 0 || /\p{L}/u.test(stem)) &&
-        /^\.[\p{L}\p{N}]*\p{L}[\p{L}\p{N}]*$/u.test(name.slice(dot))) return word;
-    }
-    return null;
-  }
-
-  // checking-specs (SKILL.md:48: "a file name"): no path of a file, as filePath reads it,
-  // in a cell of a rule. The rules of ### Versions are packages, whose names may have a /.
-  // A file name with no folder stays with the reviewer.
-  function ruleFiles(run, unit, found) {
-    if (!found || unit.title === 'Versions') return;
-    run.did('files in rules');
-    for (const row of found.rows) {
-      const named = row.map(filePath).find(Boolean);
-      if (!named) continue;
-      const rule = row[0] || '';
-      const shown = brief(rule, 20);
-      run.find(`Remove the path ${quote(brief(named, 32))} from the rule ${quote(shown)} of ` +
-        'spec.md.\nA member reads the rule: write in words what the file holds or does.' +
-        (shown === rule ? '' : `\nThe whole rule is ${quote(rule)}.`));
-    }
-  }
-
   // checking-specs (SKILL.md:41: "no link to `work_item.url` or `ticket.url`"): ## Sources
   // links neither the work item nor the ticket. Whether a source fits is the reviewer's.
   function sources(run, list, urls) {
@@ -261,8 +156,6 @@ module.exports = (lib) => {
         `${headings(titles)}.`);
     }
     const urls = inputUrls(run.context);
-    const told = parts.find((one) => one.title === 'Background');
-    if (told) background(run, told.lines, urls.workItem, definitions(list));
     const changes = parts.find((one) => one.title === 'Changes');
     if (changes) {
       const units = sections(changes.lines, 3);
@@ -281,7 +174,6 @@ module.exports = (lib) => {
         const ruled = found && same(found.header, RULE_COLUMNS) ? found : null;
         changePart(run, unit, ruled);
         waits(run, unit, ruled);
-        ruleFiles(run, unit, ruled);
       }
     }
     const listed = parts.find((one) => one.title === 'Sources');

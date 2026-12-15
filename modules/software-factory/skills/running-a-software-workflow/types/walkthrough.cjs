@@ -10,9 +10,6 @@ const path = require('node:path');
 const mermaid = require('../lib/mermaid.cjs');
 
 // The limits of the layout, in one place.
-const MAX_GROUPS = 7;
-const MAX_PURPOSE_SENTENCES = 2;
-const MAX_DIAGRAMS = 2;
 // A change under this many changed lines (added plus deleted) has one group.
 const SHORT_CHANGE = 30;
 
@@ -22,7 +19,7 @@ const CHANGED = path.join('.reports', 'changed-files.json');
 module.exports = (lib) => {
   const {
     COMMIT, blank, brief, criteriaVersion, criterionList, isObject, isRow, lines,
-    markdownText, quote, readFile, sectionTable, sections, sentences, short,
+    markdownText, quote, readFile, sectionTable, sections, short,
     verifiedCommit, wrongWords,
   } = lib;
 
@@ -40,11 +37,6 @@ module.exports = (lib) => {
   const PATH_LINE = /^\(?`?[^\s`]+:[1-9][0-9]*(?:-[1-9][0-9]*)?`?\)?\.?$/;
   const MATRIX_ROW = /(?:^|\s)\(?matrix row ac-[1-9][0-9]*\)?\.?$/i;
   const sourced = (claim) => PATH_LINE.test(claim.split(/\s/).pop()) || MATRIX_ROW.test(claim);
-  // The bullets of ## What and why, one of each. The claims of Problem, Approach and Shortcoming
-  // need a source. "Not chosen" has none: no line of code shows a way that was not taken.
-  const BULLET = /^- (Problem|Approach|Not chosen|Shortcoming): \S/;
-  const LABELS = ['Problem', 'Approach', 'Not chosen', 'Shortcoming'];
-  const CLAIM = /^- (Problem|Approach|Shortcoming): /;
   // The text in parentheses after the path of a file line and its spaces, such as "(new)", and
   // the words that each status of the record allows, the first one in a finding. A rename with
   // a change is moved and changed.
@@ -112,43 +104,6 @@ module.exports = (lib) => {
     return null;
   }
 
-  // why checks ## What and why: its bullets, and the source of each claim that needs one.
-  function why(run, part) {
-    run.did('what and why');
-    const given = text(part.lines);
-    if (!given.length) {
-      run.find(`Write ## What and why of ${FILE}: problem, approach, what was not chosen, ` +
-        'shortcomings.');
-    }
-    run.did('bullets');
-    const seen = new Map();
-    for (const line of given) {
-      const match = BULLET.exec(line);
-      if (match) {
-        seen.set(match[1], (seen.get(match[1]) || 0) + 1);
-      } else {
-        run.find(`Write each line of ## What and why of ${FILE} as a labelled bullet.\nThe ` +
-          `labels are ${LABELS.join(', ')}. The line is ${short(line, 60)}.`);
-      }
-    }
-    if (given.length) {
-      for (const label of LABELS) {
-        if (!seen.has(label)) {
-          run.find(`Add the bullet "- ${label}:" to ## What and why of ${FILE}.\nThe section ` +
-            'has no such bullet.');
-        } else if (seen.get(label) > 1) {
-          run.find(`Give ## What and why of ${FILE} one "- ${label}:" bullet.\nThe section has ` +
-            `${seen.get(label)}.`);
-        }
-      }
-    }
-    run.did('sources');
-    for (const claim of given.filter((line) => CLAIM.test(line) && !sourced(line))) {
-      run.find(`End the ${CLAIM.exec(claim)[1]} claim of ## What and why of ${FILE} with its ` +
-        `source.\nThe source is a path:line or a matrix row. The claim is ${short(claim, 80)}.`);
-    }
-  }
-
   // blocks returns the fenced blocks of list, each { info, text, closed }.
   function blocks(list) {
     const out = [];
@@ -179,7 +134,6 @@ module.exports = (lib) => {
   // parentheses in lower case, or null when the line has none.
   function group(run, part, name) {
     const files = [];
-    const prose = [];
     let open = false;
     for (const line of part.lines) {
       if (line.fenced) continue;
@@ -209,49 +163,34 @@ module.exports = (lib) => {
       } else if (/^[-*+]\s/.test(trimmed)) {
         run.find(`Start each file line of ${name} with its path in ` +
           `backticks.\nThe line is ${short(trimmed, 60)}.`);
-      } else {
-        prose.push(trimmed);
       }
-    }
-    const count = sentences(prose.join(' '));
-    if (prose.length && count > MAX_PURPOSE_SENTENCES) {
-      run.find(`Cut the purpose of ${name} to ${MAX_PURPOSE_SENTENCES} sentences: ` +
-        `it has ${count}.`);
     }
     return files;
   }
 
-  // changes checks ## Changes, and returns { groups, listed, words, diagrams }: the number of
-  // numbered groups, for each path the titles of the groups that list it and the word of its
-  // line, and the number of blocks.
+  // changes checks ## Changes, and returns { groups, listed, words }: the number of numbered
+  // groups, and for each path the titles of the groups that list it and the word of its line.
   function changes(run, part) {
     run.did('groups');
     const found = sections(part.lines, 3);
     const listed = new Map();
     const marks = new Map();
     let numbered = 0;
-    let diagrams = 0;
     if (found[0].lines.some((line) => !blank(line))) {
       run.find(`Put each file of ## Changes of ${FILE} under a ### group heading.\nThe text ` +
         `before the first group is ${short(text(found[0].lines)[0] || '', 60)}.`);
     }
     const parts = found.slice(1);
-    parts.forEach((one, place) => {
+    parts.forEach((one) => {
       const match = GROUP.exec(one.title);
       const other = one.title === OTHER;
       const name = `### ${brief(one.title, 30)}`;
-      if (other ? place !== parts.length - 1 : !match || Number(match[1]) !== numbered + 1) {
-        run.find(`Write the groups of ## Changes of ${FILE} as "### <N>. <name>", then ` +
-          `"### ${OTHER}".\nThe heading is ${short(one.title, 60)}.`);
-      }
       if (match) numbered += 1;
       for (const file of group(run, one, name)) {
         listed.set(file.path, [...(listed.get(file.path) || []), one.title]);
         marks.set(file.path, file.word);
       }
       for (const block of blocks(one.lines)) {
-        // A block that is no Mermaid diagram is a finding of diagram(), and no diagram.
-        if (block.info === 'mermaid') diagrams += 1;
         if (other) {
           run.find(`Put the Mermaid diagram in a numbered group of ${FILE}.\nA diagram shows ` +
             'the call flow or state that a group changes, and ### Other changes has no group.');
@@ -259,30 +198,22 @@ module.exports = (lib) => {
         diagram(run, name, block);
       }
     });
-    if (numbered > MAX_GROUPS) {
-      run.find(`Cut ## Changes of ${FILE} to ${MAX_GROUPS} groups: it has ${numbered}.`);
-    }
-    return { groups: numbered, listed, words: marks, diagrams };
+    return { groups: numbered, listed, words: marks };
   }
 
-  // strays finds a block outside ## Changes, and the diagrams of the file over the limit.
-  function strays(run, top, inChanges) {
+  // strays finds a block outside ## Changes.
+  function strays(run, top) {
     run.did('diagrams');
-    let total = inChanges;
     for (const one of top.filter((part) => !/^Changes\b/.test(part.title))) {
       for (const block of blocks(one.lines)) {
         const where = `## ${brief(one.title, 40)} of ${FILE}`;
         if (block.info === 'mermaid') {
-          total += 1;
           run.find(`Put the Mermaid diagram in a group of ## Changes.\nIt is in ${where}.`);
         } else {
           run.find(`Remove the code block from ${where}.\nThe only block that a walkthrough ` +
             'has is a Mermaid diagram.');
         }
       }
-    }
-    if (total > MAX_DIAGRAMS) {
-      run.find(`Cut ${FILE} to ${MAX_DIAGRAMS} Mermaid diagrams: it has ${total}.`);
     }
   }
 
@@ -334,16 +265,6 @@ module.exports = (lib) => {
     for (const criterion of live.filter((one) => !seen.has(one.id))) {
       run.find(`Add the row ${brief(criterion.id.toUpperCase(), 24)} to ## Criteria of ${FILE}.` +
         `\nNo row has ${criterion.id.toUpperCase()}.`);
-    }
-  }
-
-  // risk checks the two bullets of ## Risk on merge.
-  function risk(run, part) {
-    run.did('risk');
-    const given = text(part.lines);
-    if (given.length !== 2 || !/^- Undo: \S/.test(given[0]) || !/^- Affects: \S/.test(given[1])) {
-      run.find(`Write ## Risk on merge of ${FILE} as "- Undo: <text>" and "- Affects: <text>".` +
-        `\nThe section has ${short(given.join(' | ') || 'no text', 80)}.`);
     }
   }
 
@@ -464,11 +385,9 @@ module.exports = (lib) => {
     const commit = preamble(run, parts[0]);
     const verified = commit === null ? null : commitOf(run, commit);
     const at = (title) => top[titles.indexOf(title)];
-    if (at('What and why')) why(run, at('What and why'));
     const found = at('Changes') ? changes(run, at('Changes')) : null;
-    strays(run, top, found ? found.diagrams : 0);
+    strays(run, top);
     if (at('Criteria') && rows) criteria(run, at('Criteria'), live, found ? found.groups : 0);
-    if (at('Risk on merge')) risk(run, at('Risk on merge'));
     const record = found && verified ? listOf(run, verified) : null;
     if (record) fileList(run, record, found);
     markdownText(run, FILE, md);
@@ -484,6 +403,4 @@ module.exports = (lib) => {
 };
 
 module.exports.CHANGED = CHANGED;
-module.exports.LIMITS = {
-  MAX_GROUPS, MAX_PURPOSE_SENTENCES, MAX_DIAGRAMS, SHORT_CHANGE,
-};
+module.exports.LIMITS = { SHORT_CHANGE };

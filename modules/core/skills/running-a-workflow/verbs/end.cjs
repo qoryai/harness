@@ -69,9 +69,9 @@ function endReports(root, plugin, review) {
     }
   }
   return [...started].sort().filter((agent) => !reported.has(agent)).map((agent) => ({
-    line: `Start ${short(agent)} again to write its report, and run checks.cjs report on it.` +
-      `\nstarts.json counts a start of ${agent}, and the agent wrote no report. Its report ` +
-      `goes to .reports/${agent}-<n>.md.`,
+    line: `Write the report that ${short(agent)} returned to .reports/${short(agent)}-<n>.md, ` +
+      `and run checks.cjs report on it.\nstarts.json counts a start of ${agent}, and the agent ` +
+      'wrote no report.',
     point: REPORT_NONE,
     item: agent,
   }));

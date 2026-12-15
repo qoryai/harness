@@ -1,17 +1,14 @@
-// The record of the starts that got role notes, .reports/note-starts.json. verbs/notes.cjs
-// writes the starts; verbs/report.cjs writes the marks of the reports, which no check reads.
+// The record of the starts that got role notes, .reports/note-starts.json, which
+// verbs/notes.cjs writes.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  CONTROL_ALL, LOCAL, Missing, REFUSED, RUN, isObject, parseJson, short, withLock, writeJson,
+  CONTROL_ALL, LOCAL, Missing, REFUSED, RUN, isObject, parseJson, short,
 } = require('./base.cjs');
 const { runId } = require('./run-id.cjs');
-
-// The heading of the list in which a report lists the role notes that its agent read.
-const READ_HEADING = 'Role notes read:';
 
 // The folder of the artifact folder that has the notes files, outside .reports.
 const NOTES_FOLDER = '.notes';
@@ -55,8 +52,9 @@ const unreadable = (file) => new Missing('Make .reports/note-starts.json readabl
 // object that maps an agent to its list, oldest first. An entry of a list is a start,
 // { notes, left_out, file, sha256 }: the names of the role notes that the start got and the
 // names that matched and did not fit, and, for a start with a role note, the path of its
-// notes file from root and the SHA-256 of that file; both are null otherwise. Or it is a mark
-// of a report that report took, { passed, sha256 }: the file name of the report and its SHA-256.
+// notes file from root and the SHA-256 of that file; both are null otherwise. A record of an
+// earlier harness may also have the mark of a report, { passed, sha256 }, which counts as no
+// start.
 // With no record, runs is empty. A record that cannot be read is a Missing.
 function readRecord(root) {
   const file = recordPath(root);
@@ -99,24 +97,6 @@ function readRecord(root) {
   return { runs };
 }
 
-// markPassed adds the mark of the report file, a report of agent with SHA-256 sum that report
-// took, to the list of agent in run. It adds nothing when the record has no list of agent in
-// run, or the list already ends with that mark. It reads and writes the record under its lock.
-function markPassed(io, root, run, agent, file, sum) {
-  const store = recordPath(root);
-  if (!fs.existsSync(store)) return;
-  withLock(io, store, 'report', () => {
-    const record = readRecord(root);
-    const agents = Object.hasOwn(record.runs, run) ? record.runs[run] : null;
-    if (!agents || !Object.hasOwn(agents, agent)) return;
-    const list = agents[agent];
-    const last = list[list.length - 1];
-    if (last && last.passed === file && last.sha256 === sum) return;
-    list.push({ passed: file, sha256: sum });
-    writeJson(store, record);
-  });
-}
-
 module.exports = {
-  READ_HEADING, NOTES_FOLDER, markPassed, readRecord, recordPath, runKey, safeName,
+  NOTES_FOLDER, readRecord, recordPath, runKey, safeName,
 };

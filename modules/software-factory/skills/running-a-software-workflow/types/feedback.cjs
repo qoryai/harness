@@ -12,7 +12,7 @@ const { sizeLimit } = require('../lib/template.cjs');
 
 module.exports = (lib) => {
   const { commentKey, criterionItems, jsonFile, kindOf, lists, pairingOrder, pointQuestion,
-    questionsOf, readableFeedback, sentences, short, sourcesOf, storedFeedback,
+    questionsOf, readableFeedback, short, sourcesOf, storedFeedback,
     workItemNotes } = lib;
 
   const starts = require('../lib/start.cjs')(lib);
@@ -24,7 +24,6 @@ module.exports = (lib) => {
   // changes the words of one criterion, as wordsFix checks.
   const MEMBERS = { fix: ['output', 'item', 'criterion'], [lib.OUTSIDE_SORT]: [],
     'criterion-change': ['output', 'item'], question: ['output', 'item', 'question'] };
-  const MAX_SENTENCES = 3;
   // The options of the questions of Build, by their titles, and the sort of the point that a
   // pick of each needs. The question about a criterion that Build cannot meet as approved,
   // which lib/ac-question.cjs checks, has an item: a change or a withdrawal of that criterion,
@@ -319,10 +318,6 @@ module.exports = (lib) => {
         if (asked.has(point.question)) run.find(`Give ${which} a question of no other point.`);
         asked.add(point.question);
       }
-      if (point.reply !== undefined && sentences(point.reply) > MAX_SENTENCES) {
-        run.find(`Cut the reply of ${which} to ${MAX_SENTENCES} sentences.\nIt has ` +
-          `${sentences(point.reply)}.`);
-      }
       if (place < before.points.length) return;
       if (point.question !== undefined && old.has(point.question)) {
         run.find(`Set the question of ${which} to an id that no question has.\n` +
@@ -341,9 +336,6 @@ module.exports = (lib) => {
         !items.has(point.item) && !(point.sort === 'fix' && point.criterion === 'add')) {
         run.find(`Set the item of ${which} to a criterion that the criteria have.\nThey have ` +
           `no ${point.item}.`);
-      }
-      if (run.context.mode === 'push' && point.reply === undefined) {
-        run.find(`Add the reply of ${which}: what the run does with it, in 1 to 3 sentences.`);
       }
     });
     picks(run, data, before, asks);

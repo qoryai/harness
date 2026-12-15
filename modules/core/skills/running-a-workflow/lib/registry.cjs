@@ -306,7 +306,7 @@ function part(file) {
 // finding_kinds of the files.
 function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
-    types: [], verbs: {}, ids: [], items: [],
+    types: [], verbs: {}, items: [],
     questionRules: [], changeKinds: [], points: [], ledger: null, suite: null, trees: [],
     end: null, inputs: null, finding_kinds: null, ends_without_verdict: [],
     unfinished: {}, loop_ends_with: {},
@@ -332,8 +332,6 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
   for (const file of files) {
     const added = part(file);
     registry.types.push(...(added.types || []));
-    // Only a list adds prefixes: the string 'ac' would add a and c.
-    if (Array.isArray(added.ids)) registry.ids.push(...added.ids);
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
     if (Array.isArray(added.changeKinds)) {

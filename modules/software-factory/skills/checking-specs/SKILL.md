@@ -35,20 +35,19 @@ spec", then the check list.
 
 ## Check list
 
-A break that the checks script checks is no finding: the form of both drafts, the start of
-the background, a part that has `Mockup screen: <screen id>` as its first point, with
-exactly one screen id, no range as a version in a `### Versions`
-part, "Waits for the answer on <the point>.", no link to `work_item.url` or `ticket.url`,
-each path of the machine the run is on, and no `![`, `<img` or `<svg`. Judge the rest:
+A break that the checks script checks is no finding: the form of both drafts, a part that
+has `Mockup screen: <screen id>` as its first point, with exactly one screen id, no range
+as a version in a `### Versions` part, "Waits for the answer on <the point>.", no link to
+`work_item.url` or `ticket.url`, each path of the machine the run is on, and no `![`,
+`<img` or `<svg`. Judge the rest:
 
 - The background names the proposal version in its first sentence, or "This spec follows
   the ticket.", and adds only facts that the run found.
 - A part that changes a screen has `Mockup screen: <screen id>` as its first point, and no
   part has a wireframe drawn in text.
-- No rule has an id of an item, such as `ac-3`, a file name with no folder or one that
-  starts with `/`, a path with no extension, such as `src/Makefile`, a folder, such as
-  `src/replies/`, a field name, a technology or a plan, except a package, its version and a
-  setting that a move to newer versions changes.
+- No rule has an id of an item, such as `ac-3`, a file name, a path, a folder, a field name,
+  a technology or a plan, except a package, its version and a setting that a move to newer
+  versions changes.
 - A part that follows the recommended option of an open question has one point on what
   changes with another answer.
 - Each exclusion that a person recorded is a `Stays:` point that no rule contradicts.

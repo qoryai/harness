@@ -462,17 +462,15 @@ test('the agents and skills of the walkthrough cover every folder of the run', (
   }
 });
 
-test('the skills of the walkthrough state the layout and cite the limits of the check', () => {
+test('the skills of the walkthrough state the layout, and the check has no group limit', () => {
   const writing = read('skills', 'writing-walkthroughs', 'SKILL.md');
   const checking = read('skills', 'checking-walkthroughs', 'SKILL.md');
   const { LIMITS } = require(path.join(FACTORY,
     'skills/running-a-software-workflow/types/walkthrough.cjs'));
-  assert.equal(LIMITS.MAX_GROUPS, 7);
-  assert.equal(LIMITS.MAX_DIAGRAMS, 2);
   assert.equal(LIMITS.SHORT_CHANGE, 30);
   for (const heading of ['What and why', 'Changes, in <order rule>', 'Criteria',
     'Risk on merge', 'Not checked']) assert.ok(writing.includes(`## ${heading}`), heading);
-  assert.ok(writing.includes('at most 7 groups') && checking.includes('at most 7 '), 'limits');
+  assert.ok(!checking.includes('at most 7 '), 'limits');
   assert.ok(writing.includes('shortcut: after more than one Build run'));
   assert.ok(writing.includes('shortcut: the push check reads'));
   assert.ok(writing.includes('Nothing.'));

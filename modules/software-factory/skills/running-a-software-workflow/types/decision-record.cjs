@@ -174,22 +174,6 @@ module.exports = (lib) => {
     if (decision.off && fix !== fenceFix(id)) run.find(fenceFix(id) + whole(decision.id));
   }
 
-  // A sentence of a criterion that "Rests on:" may not contain: one of at least this many words.
-  // A shorter one may stand in a line by chance; a paraphrase stays with the reviewer.
-  const COPY_WORDS = 4;
-
-  // flat returns text in lower case, with each run of white space as one space.
-  const flat = (text) => text.toLowerCase().replace(/\s+/g, ' ').trim();
-
-  // copied returns the first sentence of text, the text of a criterion, that line contains, as
-  // flat compares them, or null. A sentence ends at ".", "!" or "?" before white space, and
-  // the mark is left out.
-  function copied(line, text) {
-    const sentences = flat(text).split(/(?<=[.!?]) /).map((one) => one.replace(/[.!?]+$/, ''));
-    return sentences.find((one) => one.split(' ').length >= COPY_WORDS &&
-      flat(line).includes(one)) || null;
-  }
-
   // recommends reports whether an option of question has recommended: true.
   const recommends = (question) => Array.isArray(question.options) &&
     question.options.some((option) => isObject(option) && option.recommended === true);
@@ -297,20 +281,13 @@ module.exports = (lib) => {
       if (cited.length && !byId) {
         byId = criterionMap(run);
       }
-      const copies = [];
       for (const id of cited) {
         const criterion = byId.get(id);
         if (!criterion || criterion.removed) {
           run.find(`Cite on "Rests on:" of ${idOf(decision.id)} only criteria that exist and are ` +
             `not removed.\n${id} is ${criterion ? 'removed' : 'not in the newest criteria'}.` +
             whole(decision.id));
-        } else if (!copies.includes(id) && copied(field.value, criterion.text)) copies.push(id);
-      }
-      // checking-decisions (SKILL.md:46: "copies no sentence of a criterion it cites"): "Rests
-      // on:" copies no sentence of a criterion that it cites.
-      if (copies.length) {
-        run.find(`Cut the criterion text from "Rests on:" of ${idOf(decision.id)}: list only ` +
-          `the ac-N.\nThe line copies the text of ${copies.join(', ')}.${whole(decision.id)}`);
+        }
       }
     }
     // writing-decisions (SKILL.md:37: "- Question: `q6`."): "Question:" cites a question

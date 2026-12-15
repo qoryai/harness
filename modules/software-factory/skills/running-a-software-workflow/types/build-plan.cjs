@@ -21,11 +21,11 @@ const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
 module.exports = (lib) => {
   const {
-    Missing, appAddress, brief, checkCell, checkoutFiles, commandsTable, counted, criteriaTarget,
-    criterionList, filesCell, folderWords, full, headingLevel, inOrder, isObject, isPath,
-    lastingFolders, lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit,
-    oneFolder, parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections,
-    sentences, short, shown, wrongWords,
+    Missing, appAddress, brief, checkCell, checkoutFiles, commandsTable, criteriaTarget,
+    criterionList, filesCell, folderWords, full, inOrder, isObject, isPath, lastingFolders,
+    lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, oneFolder,
+    parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections, short,
+    shown, wrongWords,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -398,61 +398,6 @@ module.exports = (lib) => {
     });
   }
 
-  // pathWord returns word with no backtick, quote or bracket around it, no mark that ends a
-  // sentence after it, no 's after it and no line number, such as :4 or :4-9, after it.
-  function pathWord(word) {
-    let out = word.replace(/^[`"'([\u201c\u2018]+/, '');
-    for (let before = ''; before !== out;) {
-      before = out;
-      out = out.replace(/[`"')\].,;:!?\u201d\u2019]+$/, '').replace(/['\u2019]s$/, '')
-        .replace(/(?::[0-9]+(?:-[0-9]+)?)+$/, '');
-    }
-    return out;
-  }
-
-  // changeCells finds a Change of a row of own, the rows that written returns, that has an id
-  // of the plan or a path: a member reads it. A path counts as one word, as pathWord reads it.
-  // A word is a path when a Files cell has it with a / or a ., when it is the name of a file of
-  // a Files cell and has a ., and when it has a / and its last part has an extension, a . with
-  // a letter after it. Whether the Change is in plain words stays with the reviewer.
-  function changeCells(run, rows, own) {
-    const paths = new Set(rows.flatMap((row) => filesCell(row.files).paths)
-      .flatMap((one) => [one, ...(one.endsWith('/') ? [] : [path.posix.basename(one)])])
-      .filter((one) => /[./]/.test(one)));
-    const isPathWord = (word) => paths.has(word) ||
-      (word.includes('/') && /^[^/]*\.[\p{L}\p{N}]*\p{L}[\p{L}\p{N}]*$/u.test(
-        word.slice(word.lastIndexOf('/') + 1)));
-    rows.forEach((row, place) => {
-      if (!own.has(row)) return;
-      const { name, more } = nameOf(row.id, place);
-      const id = /\b(?:d|ac|scenario)-[0-9]+\b/i.exec(row.change);
-      const named = row.change.split(/\s+/).map(pathWord).find(isPathWord);
-      if (id || named) {
-        // The first line has at most 100 characters with a value of 28 and a name of 16.
-        const value = id ? id[0] : named;
-        run.find(`Remove ${id ? `the id ${brief(value, 28)}` : `the path ${shown(value, 28)}`} ` +
-          `from the Change of ${name} in ${FILE}.\nA member reads the Change: say in words what ` +
-          `changes, and write "new file" for a file that the change creates.${full(value, 28)}` +
-          more);
-      }
-    });
-  }
-
-  // summaryCount checks one to three sentences in part, ## Summary, as summary of core counts
-  // them, with no line App address: that line is the address of the app, which the preflight
-  // reads. It counts as a check of the sections, so that the line of what the check read
-  // stays within 200 characters.
-  function summaryCount(run, part) {
-    const end = part.lines.findIndex((line) => !line.fenced && headingLevel(line.text) > 0);
-    const kept = (end < 0 ? part.lines : part.lines.slice(0, end))
-      .filter((line) => line.fenced || !/^App address:/.test(line.text.trim()));
-    const count = sentences(counted(kept.map((line) => line.text).join('\n'), false));
-    if (count < 1 || count > 3) {
-      run.find(`Write ## Summary of ${FILE} in 1 to 3 sentences: it has ${count}.\nThe line ` +
-        'App address does not count.');
-    }
-  }
-
   // commands checks ## Commands as commandsTable of lib/build.cjs does, and adds the serve
   // kind for a criterion planned as Demo. It returns the kinds whose Command is not none.
   // A section ## Commands in <name> has the rows of ## Commands for the checkout of folder,
@@ -670,14 +615,12 @@ module.exports = (lib) => {
     const named = [...new Set(parts.map((part) => part.title)
       .filter((title) => FOLDER_TITLE.test(title)))];
     if (inOrder(run, FILE, parts, [...SECTIONS, ...named])) {
-      summaryCount(run, parts[0]);
       const { folders, names: inFolders } = runFolders(run);
       const rows = deliverables(run, parts[1], folders, inFolders);
       if (rows) {
         criteria(run, rows, live);
         const before = earlier(run, mode);
         const own = written(rows, before, mode);
-        changeCells(run, rows, own);
         newFiles(run, rows, own);
         shownBy(run, rows, own, live);
         if (mode !== 'keep') keptIds(run, rows, before, changedRows(run, rows));

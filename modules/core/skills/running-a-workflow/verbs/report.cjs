@@ -6,9 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  Missing, STARTED, folderOf, given, inside, readFile, sha256,
+  Missing, STARTED, folderOf, given, inside, readFile,
 } = require('../lib/base.cjs');
-const { markPassed, runKey } = require('../lib/notes.cjs');
 const { record } = require('../lib/reports.cjs');
 
 // absent throws Missing for file, which does not exist, unless it is a report file in .reports
@@ -36,11 +35,6 @@ function absent(io, file) {
   }
 }
 
-// The values of --returned: a last word, as the agent files list them, or none, and a count.
-// The skills pass them; report reads neither.
-const RETURNED_WORD = /^[a-z][a-z-]{0,39}$/;
-const RETURNED_COUNT = /^(?:0|[1-9][0-9]{0,3})$/;
-
 // unwritten prints, for file, a report file of agent that does not exist, that the session
 // writes the report that the agent returned to it and runs report again. It records nothing.
 // The last line has no path, so that no cut removes its end.
@@ -51,8 +45,7 @@ function unwritten(io, agent, file) {
   return 1;
 }
 
-// report records the report file of agent, by the agent or the session, in results.json, and
-// adds the mark of the report to the role notes of agent (lib/notes.cjs, markPassed).
+// report records the report file of agent, by the agent or the session, in results.json.
 function report(io, agent, file) {
   let real;
   try {
@@ -66,10 +59,7 @@ function report(io, agent, file) {
     throw new Missing('Write the report under .reports of the artifact folder.\n' +
       `${file} is not under ${path.join(root, '.reports')}.`);
   }
-  const text = readFile(real, file);
-  const run = runKey(io, root, 'report');
-  record(io, root, agent, real, text);
-  markPassed(io, root, run, agent, path.basename(real), sha256(text));
+  record(io, root, agent, real, readFile(real, file));
   io.print([], `Recorded the report of ${agent}.`);
   return 0;
 }
@@ -83,15 +73,9 @@ module.exports = {
           return 'Give an agent as <agent> or <prefix>:<agent>.\nThe argument is ' +
             `${given(what)}.`;
         }
-        if (rest.length === 1) return null;
-        if (rest.length !== 4 || rest[1] !== '--returned') {
-          return 'Give report one agent, one file and, after --returned, a last word and a count.';
-        }
-        if (!RETURNED_WORD.test(rest[2]) || !RETURNED_COUNT.test(rest[3])) {
-          return 'Give --returned the last word of the returned report, or none, and its count ' +
-            `of findings.\nThe values are ${given(rest[2])} and ${given(rest[3])}.`;
-        }
-        return null;
+        // The skills may pass --returned with two values: report ignores them.
+        if (rest.length === 1 || (rest.length === 4 && rest[1] === '--returned')) return null;
+        return 'Give report one agent, one file and, after --returned, a last word and a count.';
       },
       // The record uses the agent without the prefix of the runtime.
       run: (io, what, rest) => report(io, STARTED.exec(what)[1], rest[0]),

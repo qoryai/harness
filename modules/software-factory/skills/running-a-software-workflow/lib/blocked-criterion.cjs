@@ -4,11 +4,8 @@
 // answers that lib/ac-question.cjs checks, and an `answer` point on it. A member's answer that
 // such an agent cannot follow, nor meet another way: the line "Blocked: needs a change to the
 // answer of <question id>: <what blocks it>". The run asks one new question whose follows
-// lists that question, and it needs an `answer` point on it. The rule of points.json checks
-// each point, and the check at the end finds a session that ends with such a line and no
-// points.json. When the push of the questions failed, a `run_again` point takes the place of
-// the answer point: the writer's newest report lists the question, and a fresh pull of the
-// questions shows that Qory Apiary does not have it. The check at the end finds each check of
+// lists that question, and it needs an `answer` point on it. The check at the end finds a
+// session that ends with such a line and no points.json. It finds each check of
 // an unchanged criterion that the newest lock of a run changed since the newest lock that has
 // an approval, which it reads from the lock versions of the artifact folder (relocked), and
 // each criterion whose check passed on the start commit, which the done row checks of the
@@ -19,14 +16,13 @@
 // Where a later run of the plan can make the change, the run asks no member: the stage goes
 // back to its first workflow (running-a-software-workflow, "Back to the plan"). GO_BACK lists
 // the workflows and their roles. A session of write-acceptance-checks records the go_back
-// point of its check writer, so the rule of points.json and the check at the end ask for that
-// point in place of the answer point. A session of implement-plan records no verdict, and
+// point of its check writer, so the check at the end asks for that point in place of the
+// answer point. A session of implement-plan records no verdict, and
 // the next session, of review-implementation, records the point with the verb go-back, so neither
 // check asks for a point for a line of a developer or the debugger there. In a session of any
 // other workflow, or of one that the checks cannot read, each line keeps its question.
 'use strict';
 
-const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -46,27 +42,14 @@ const GO_BACK = {
 // The list of screens of a review session, and the points of go-back (verbs/built.cjs).
 const SCREEN_LIST = path.join('.notes', 'screen-files.txt');
 const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
+// The workflow of the fast track.
+const FAST_TRACK = 'implement-fast-track';
 const REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?(?![\w`-])/m;
 // The line of an answer, with the question id of the points of core (types/points.cjs).
 const ANSWER = /^Blocked: needs a change to the answer of `?([a-z0-9-]{1,32})`?: \S/m;
-// The report of the questions writer, and the items of its list "Added:"
-// (agents/questions-writer.md of core, "Expected output"), with the ids of follows at the end.
-const WRITER = /^questions-writer-([0-9]{1,9})\.md$/;
-const ITEM = /^- `?([a-z0-9-]{1,32})`?: (.*)$/;
-const FOLLOWS = /; follows: ([a-z0-9, -]+)$/;
 // The kinds of a record of a change of this module, for an end check with no registry.
 const OWN_KINDS = require('../change-kinds.json');
-// The text of the run_again point of a failed push: the text of its answer point, as
-// "Points" of running-a-workflow lists, for a blocked criterion ("A blocked criterion" step
-// 3), which quotes the criterion beside its id, and for a blocked answer ("A blocked answer"
-// step 4).
-const askAbout = (item) => (text) => text.startsWith(`${item.toUpperCase()}, "`) &&
-  text.includes('", cannot be met as approved: ');
-const BLOCKED_ANSWER = (text) => text.startsWith('The build cannot follow the answer "');
-// The most milliseconds of the pull of the questions: the end hook counts it in its time
-// (verbs/end.cjs of core).
-const PULL_MS = 5000;
 // The most milliseconds of all pulls of the stored locks, the verification and the build
 // ledger in one end check: the end hook counts them in its time too. A pull with no time
 // left is a line of the end check, as any version that cannot be read.
@@ -97,10 +80,14 @@ module.exports = (lib) => {
     }
   }
 
-  // asking returns the roles of ROLES whose line ends the run with a question in the session
-  // of home: each role that does not go back.
-  const asking = (home) => ROLES.map(([role]) => role)
-    .filter((role) => !goBack(home).roles.includes(role));
+  // asking returns the roles of ROLES whose line of form ends the run with a question in the
+  // session of home: each role that does not go back. The fast track has no criteria to
+  // change, so there the developer's line on a criterion ends the run as "Failures" lists.
+  const asking = (home, form) => {
+    const back = goBack(home);
+    return ROLES.map(([role]) => role).filter((role) => !back.roles.includes(role) &&
+      !(form === LINE && back.name === FAST_TRACK && role === 'developer'));
+  };
 
   // blocked returns each criterion of a Blocked: line in the newest report of the agent of
   // each role of roles, as newestReports reads them, with the name of that report: a later
@@ -262,157 +249,6 @@ module.exports = (lib) => {
     return Number.isFinite(answeredAt) && change.at <= answeredAt;
   };
 
-  // answered reports whether question has a member's answer that a new question can follow:
-  // it is answered, or an earlier reopen moved its answer to history.
-  const answered = (question) => isObject(question) && (question.state === 'answered' ||
-    (question.state === 'open' && Array.isArray(question.history) &&
-      question.history.length > 0));
-
-  // follows reports whether question is open and lists id in its follows.
-  const follows = (question, id) => isObject(question) && question.state === 'open' &&
-    Array.isArray(question.follows) && question.follows.includes(id);
-
-  // followed returns the ids of follows at the end of rest, an item of the list "Added:".
-  const followed = (rest) => {
-    const found = FOLLOWS.exec(rest);
-    return found ? found[1].split(/,\s*/).map((one) => one.trim()) : [];
-  };
-
-  // asks reports whether question asks about item with the three answers: rule, the rule of
-  // lib/ac-question.cjs, finds nothing in it.
-  const asks = (question, item, rule, context) => isObject(question) &&
-    question.state === 'open' && isObject(question.about) &&
-    question.about.type === 'acceptance-criteria' && question.about.item === item &&
-    rule.check(question, question.id, { context }).length === 0;
-
-  // writerLists returns the items of list, such as "Added:", in the newest report of the
-  // questions writer in root: a Map of question id to the rest of its line.
-  function writerLists(root, list) {
-    const out = new Map();
-    let newest = null;
-    try {
-      for (const name of fs.readdirSync(path.join(root, '.reports'))) {
-        const found = WRITER.exec(name);
-        if (found && (!newest || newest.number < Number(found[1]))) {
-          newest = { name, number: Number(found[1]) };
-        }
-      }
-      if (!newest) return out;
-      const lines = fs.readFileSync(path.join(root, '.reports', newest.name), 'utf8')
-        .replace(/\r\n?/g, '\n').split('\n');
-      let at = lines.indexOf(list);
-      while (at >= 0 && ++at < lines.length && lines[at].trim()) {
-        const item = ITEM.exec(lines[at].trim());
-        if (item) out.set(item[1], item[2].trim());
-      }
-    } catch {
-      return out;
-    }
-    return out;
-  }
-
-  // stored returns the questions that Qory Apiary has, by a fresh `qory artifact pull
-  // questions`, never by a cache that a process of an agent can write; [] when it has none.
-  // It returns null outside the wall of a run, where no Qory Apiary answers, and when the pull
-  // fails, takes more than PULL_MS, or its folder cannot be read.
-  function stored(context) {
-    if (context.offline || !(context.walled || lib.walled)()) return null;
-    const ran = (context.spawn || childProcess.spawnSync)(lib.qoryPath(),
-      ['artifact', 'pull', 'questions'], { env: context.env || process.env, encoding: 'utf8',
-        timeout: PULL_MS });
-    if (!ran || ran.error || ran.status !== 0) return null;
-    const dir = (ran.stdout || '').trim().split('\n').at(-1).trim();
-    if (!path.isAbsolute(dir)) return null;
-    try {
-      const newest = new lib.Context(dir, 'check', null).newest('questions', 'questions.json');
-      if (!newest) return [];
-      const data = JSON.parse(newest.text);
-      return isObject(data) && Array.isArray(data.questions) ? data.questions.filter(isObject)
-        : null;
-    } catch {
-      return null;
-    }
-  }
-
-  // points checks list, the points of points.json in a check of context: each blocked criterion
-  // needs an answer point on an open question that asks about it, and each blocked answer an
-  // answer point on an open question that follows its question, when that question is
-  // answered, or open with an answer in its history. A line on any other id needs none: the
-  // run ends it as a failure. A run_again point of a failed push takes the place of the answer
-  // point only when the writer's newest report lists the question under "Added:", and Qory
-  // Apiary does not have it: for a criterion, no open question that asks about it; for an
-  // answer, no question with the id of one that the writer added and that follows it.
-  // Otherwise the session skipped the question, or Qory Apiary has it, and the answer point is
-  // still needed.
-  function points(run, list, context, rule) {
-    const home = homeOf(context.plugin);
-    const back = goBack(home);
-    if (back.records) {
-      // The session records the go_back point of each line of a role that goes back.
-      const went = (test) => list.some((point) => isObject(point) &&
-        point.action === 'go_back' && typeof point.text === 'string' && test(point.text));
-      const lines = [...blocked(context.root, home, LINE, back.roles)]
-        .filter(([item]) => !went(askAbout(item)));
-      const replies = blocked(context.root, home, ANSWER, back.roles);
-      if (replies.size && !went(BLOCKED_ANSWER)) lines.push(...replies);
-      if (lines.length || replies.size) run.did('lines that go back to the plan');
-      for (const [id, name] of lines) {
-        run.find(`Add a go_back point for ${id}.\n${name} has a Blocked: line for it.`);
-      }
-    }
-    // A go_back point sends the stage back to its plan, so it needs a cause: in a session
-    // that records it, a Blocked: line on a criterion or an answer of a role that goes back,
-    // which its text names. Every other go_back point of a known workflow is refused.
-    if (back.name !== null) {
-      const causes = back.records ? [
-        ...[...blocked(context.root, home, LINE, back.roles).keys()].map(askAbout),
-        ...(blocked(context.root, home, ANSWER, back.roles).size ? [BLOCKED_ANSWER] : [])] : [];
-      list.forEach((point, at) => {
-        if (!isObject(point) || point.action !== 'go_back' ||
-          (typeof point.text === 'string' && causes.some((test) => test(point.text)))) return;
-        run.did('go_back points with no cause');
-        run.find(`Write point ${at + 1} as run_again.\nNo Blocked: line of this session on a ` +
-          'criterion or an answer backs its go_back.');
-      });
-    }
-    const found = blocked(context.root, home, LINE, asking(home));
-    const answers = blocked(context.root, home, ANSWER, asking(home));
-    if (!found.size && !answers.size) return;
-    const questions = new Map(context.questions().filter(isObject)
-      .map((question) => [question.id, question]));
-    const pointed = (test) => list.some((point) => isObject(point) && point.action === 'answer' &&
-      test(point.question));
-    const again = (test) => list.some((point) => isObject(point) &&
-      point.action === 'run_again' && typeof point.text === 'string' && test(point.text));
-    let fresh;
-    const apiary = () => (fresh === undefined ? (fresh = stored(context)) : fresh);
-    const missing = (id, name) => `Add an answer point for ${id}.\n${name} has a Blocked: ` +
-      'line for it.';
-    if (found.size) run.did('blocked criteria');
-    const added = found.size ? writerLists(context.root, 'Added:') : new Map();
-    for (const [item, name] of found) {
-      if (pointed((id) => asks(questions.get(id), item, rule, context))) continue;
-      const failed = again(askAbout(item)) &&
-        [...added.keys()].some((id) => asks(questions.get(id), item, rule, context)) &&
-        apiary() !== null && !apiary().some((question) => asks(question, item, rule, context));
-      if (!failed) run.find(missing(item, name));
-    }
-    if (answers.size) run.did('blocked answers');
-    const listed = answers.size && !added.size ? writerLists(context.root, 'Added:') : added;
-    for (const [id, name] of answers) {
-      if (!answered(questions.get(id)) ||
-        pointed((question) => follows(questions.get(question), id))) continue;
-      const asked = [...listed].filter(([, rest]) => followed(rest).includes(id))
-        .map(([added]) => added);
-      const failed = again(BLOCKED_ANSWER) && asked.length > 0 && apiary() !== null &&
-        !apiary().some((question) => asked.includes(question.id));
-      if (!failed) {
-        run.find(`Add an answer point for a new question that follows ${id}.\n${name} has ` +
-          'a Blocked: line for it.');
-      }
-    }
-  }
-
   // missing returns the line of the end check for change, a change that no record covers: the
   // fix, and the cause, with the kind that the record needs.
   function missing({ id, kind }) {
@@ -516,10 +352,10 @@ module.exports = (lib) => {
     });
     return [
       ...missed,
-      ...[...blocked(io.root, home, LINE, asking(home))].map(result('The run stopped on a ' +
+      ...[...blocked(io.root, home, LINE, asking(home, LINE))].map(result('The run stopped on a ' +
         'criterion that cannot be met as approved and asked no question about it.')),
-      ...[...blocked(io.root, home, ANSWER, asking(home))].map(result('The run stopped on an ' +
-        'answer the build can\'t follow and didn\'t ask what to do.')),
+      ...[...blocked(io.root, home, ANSWER, asking(home, ANSWER))].map(result('The run stopped ' +
+        'on an answer the build can\'t follow and didn\'t ask what to do.')),
       ...(back.records ? [
         ...[...blocked(io.root, home, LINE, back.roles)].map(went('The run stopped on a ' +
           'criterion that cannot be met as approved and asked for no change to the plan.')),
@@ -529,7 +365,7 @@ module.exports = (lib) => {
     ];
   }
 
-  return { blocked, points, end, writerLists, stored };
+  return { blocked, end };
 };
 
 // The roles, for the test that lib/roles.cjs checks the name of each of their agents.

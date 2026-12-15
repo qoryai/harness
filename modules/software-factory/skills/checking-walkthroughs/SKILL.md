@@ -13,7 +13,6 @@ of a walkthrough", then the check list. The layout is in ${qory:skills/writing-w
 `checks.cjs check walkthrough` and the push check enforce the layout, so a break of it is no
 finding of a review, as `reviewing-drafts` lists. They also check:
 
-- `## Changes` has at most 7 numbered groups, then `### Other changes`.
 - Each changed file of `.reports/changed-files.json` is in exactly one group, each moved or
   generated file is under `### Other changes`, and the word in parentheses fits the file's
   status.

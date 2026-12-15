@@ -98,29 +98,22 @@ module.exports = (lib) => {
   const REPLY = /^(?:\*\*)?Reply:(?:\*\*)?[ \t]+(fixed|disputed):[ \t]*(.*)$/;
   const REASON = 2000;
 
-  // reply returns the reply of the report of the step id, { kind, reason }, or the finding of a
-  // report that has no line Reply: with a reason, or more than one. A point of feedback is what
-  // a person asked for, so the reply of its step is fixed, never disputed.
+  // reply returns the reply of the report of the step id, { kind, reason }, from its first
+  // line Reply: with a reason, or {} when it has none: the step then has no reply.
   // A report of null is a call with no --report, or, when reported, a report that is too long
   // for the ledger, as the other finding of the call shows: the limit is 8,192 bytes, REPORT_BYTES
   // of the ledger verb of running-a-workflow.
   function reply(id, report, reported) {
-    const found = (report || '').replace(/\r\n?/g, '\n').split('\n')
-      .map((line) => REPLY.exec(line.trimEnd())).filter(Boolean);
-    const reason = found.length === 1 ? lib.cut(lib.plainText(found[0][2]), REASON) : '';
-    const point = POINT_STEP.test(id);
-    if (reason && point && found[0][1] === 'disputed') {
-      return { finding: `Write Reply: fixed: <reason> in the report of ${id}.\nA person's point ` +
-        'has no dispute.' };
+    if (report === null) {
+      const none = reported ? 'Shorten the report to at most 8 KB: it is too long for the ' +
+        'ledger, so its line Reply: is not read.' : 'Give the call --report.';
+      return { finding: `Add one line Reply: fixed: <what changed> ${POINT_STEP.test(id) ? ''
+        : 'or Reply: disputed: <why> '}to the report of ${id}.\n${none}` };
     }
-    if (reason) return { reply: { kind: found[0][1], reason } };
-    const none = reported ? 'Shorten the report to at most 8 KB: it is too long for the ledger, ' +
-      'so its line Reply: is not read.' : 'Give the call --report.';
-    const cause = report === null ? none : (found.length > 1
-      ? `The report has ${found.length} lines Reply:.`
-      : (found.length ? 'The line Reply: has no reason.' : 'The report has no line Reply:.'));
-    return { finding: `Add one line Reply: fixed: <what changed> ${point ? ''
-      : 'or Reply: disputed: <why> '}to the report of ${id}.\n${cause}` };
+    const found = report.replace(/\r\n?/g, '\n').split('\n')
+      .map((line) => REPLY.exec(line.trimEnd())).find((one) => one && one[2].trim());
+    const reason = found ? lib.cut(lib.plainText(found[2]), REASON) : '';
+    return reason ? { reply: { kind: found[1], reason } } : {};
   }
   const starts = require('./start.cjs')(lib);
   const { stepFiles } = require('./step-files.cjs')(lib);
@@ -655,12 +648,10 @@ module.exports = (lib) => {
   }
 
   // finish returns the commit and the reply of a done row, or the findings of edits outside the
-  // step, of a list `Left out:` that leftOut cannot read, of a file its reviewer did not pass, of
-  // a missing flag, of a fix of a finding or of a point with no reply, of a fix of a point
-  // with the reply disputed, and in the checks step of a change that no report of the writer
-  // lists (unlisted). A failed row gets none of them, and a call of the checks step with
-  // no --report no finding of an edit. answer is true when the findings are only those of a
-  // missing flag and of the review to run or to fix. A done or failed row keeps folder_bases
+  // step, of a file its reviewer did not pass, of a missing flag, and in the checks step of a
+  // change that no report of the writer lists (unlisted). A failed row gets none of them, and
+  // a call of the checks step with no --report no finding of an edit. answer is true when the
+  // findings are only those of a missing flag and of the review to run or to fix. A done or failed row keeps folder_bases
   // only of the folders where it committed (movedBases).
   //
   // folder is the name of --folder, or undefined for the working folder: it must be the folder
@@ -700,15 +691,13 @@ module.exports = (lib) => {
     const at = placeOf(io, began, 'step end').io;
     const top = head(at);
     const findings = [];
-    const { problems } = typeof report === 'string' ? lib.leftOut(report) : { problems: [] };
-    if (problems.length) findings.push(['Fix the list Left out: of your report.', ...problems]
-      .join('\n'));
     const answer = FINDING_STEP.test(row.id) || POINT_STEP.test(row.id)
       ? reply(row.id, report ?? null, reported) : {};
     if (answer.finding) findings.push(answer.finding);
     // A call of the checks step with no --report records nothing, and the checks are frozen
-    // after their review (workflow-write-acceptance-checks, SKILL.md:99-102), so an edit
-    // that no step committed is no finding of it: the call with --report checks the edits.
+    // after their review, as
+    // workflow-write-acceptance-checks (SKILL.md:100-107: "After each review") lists, so an
+    // edit that no step committed is no finding of it: the call with --report checks the edits.
     const files = row.kind === 'checks' && !reported ? [] : changed(at);
     if (files.length) {
       const differ = files.length === 1 ? 'file of the checkout differs'
