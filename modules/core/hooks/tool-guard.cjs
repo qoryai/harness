@@ -1901,6 +1901,13 @@ function segmentWrites(segment) {
   return redirectTargets(segment).length > 0;
 }
 
+// pulls reports whether segment is `qory artifact pull` with no redirect.
+function pulls(segment) {
+  const [first, second, third] = plainWords(segment.words);
+  return path.basename(first) === 'qory' && second === 'artifact' && third === 'pull' &&
+    !segmentWrites(segment);
+}
+
 // redirectTargets returns the files that the redirects of a simple command write, and the
 // files that a prefix of it writes, as in `time -o <file>`.
 function redirectTargets(segment) {
@@ -2760,7 +2767,11 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // more than one link, which can be a hard link to a locked file, as sameFile finds it.
   if (paths.some((full) => inside(full, root) || linkedFile(full))) {
     const { files = [], what, problem, type, retry, fix } = lockOf();
-    if (problem) return unread({ type, problem, fix });
+    // A write in the artifact folder, such as points.json, passes a lock that cannot be read, so
+    // that the session can still end with its points.
+    if (problem && !(artifacts && paths.every((full) => inside(full, artifacts)))) {
+      return unread({ type, problem, fix });
+    }
     const file = paths.find((full) => files.some((one) => fold(one) === fold(full) ||
       sameFile(full, one)));
     if (file) return lockedReason(file, root, what, retry);
@@ -3050,7 +3061,8 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, kept = [],
     if (target) return `${one.head}The command writes ${one.folder ? 'in ' : ''}${target}.`;
   }
   const { files = [], what, problem, type, retry, fix } = lockOf();
-  if (problem) return unread({ type, problem, fix });
+  // `qory artifact pull` alone runs when the lock cannot be read, as the deny of unread says.
+  if (problem && !all.every(pulls)) return unread({ type, problem, fix });
   const file = files.find((full) => hit(full, false));
   if (file) return lockedReason(file, root, what, retry);
   // A command whose writes the guard does not read: a locked file or .qory/build/ in the text

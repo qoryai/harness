@@ -766,6 +766,13 @@ test('the guard reads no file of a pulled version that index.json does not list 
       'could not read the lock.');
     assert.match(reason, /\nPull acceptance-lock version 2 again: index\.json has no SHA-256 of its acceptance-lock\.json\./);
   }
+  // The pull that the deny names runs, and the session can still write points.json.
+  for (const command of ['qory artifact pull acceptance-lock', '/qory/qory artifact pull']) {
+    assert.equal(unlocked.call(claude('Bash', { command })), null);
+  }
+  firstLine(unlocked.call(claude('Bash', { command: 'qory artifact pull > x.json' })),
+    'Run `qory artifact pull acceptance-lock`');
+  assert.equal(unlocked.call(writeOf(path.join(unlocked.store, 'points.json'), null)), null);
 });
 
 test('the guard reads no file that a pull did not return, beside the files that it did', () => {

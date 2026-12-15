@@ -22,7 +22,7 @@ After a lost session, load the first three again, and each small workflow's skil
 lists it. When one cannot be loaded, push nothing more, and end the run with the line "The
 run could not load the rules it needs." When `running-a-workflow` is loaded, end as its
 section "Points" lists. Otherwise, write this text to `points.json` in `/tmp/qory-artifacts`
-in a run, and in `.qory/artifacts` outside one, run
+in a run where that folder exists, else in `.qory/artifacts`, run
 `<qory> run verdict escalate --points <that folder>/points.json`, and end with that line:
 
 ```json
