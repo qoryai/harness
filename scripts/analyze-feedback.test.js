@@ -2672,7 +2672,8 @@ test('the skill writes each group as one linked version that feedback amended an
     'and each Screen that the draft changed, also in another scenario.'));
   // The wording of a Change pick: the triager sorts it, the writer writes it, the reviewer
   // compares it, and the group of an answer changes only its question's criterion.
-  assert.ok(flat(WORKFLOW).includes('- `wording`: only for a group of the acceptance criteria'));
+  assert.ok(flat(read('software-factory/skills/writing-specs/SKILL.md')).includes(
+    '- When the group has `wording`, it is the wording of the point\'s criterion'));
   for (const line of ['## A pick on a criterion that Build cannot meet',
     '- "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria`',
     '- "Make it met another way": a `fix`.', 'Ask no question for it.',
