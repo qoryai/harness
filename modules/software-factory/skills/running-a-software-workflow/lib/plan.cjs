@@ -195,8 +195,9 @@ module.exports = (lib) => {
   // pulled returns { number, text } of the version of build-plan that newest_version of the
   // pulled index.json of root lists: of the name main, or of the one name that index.json
   // lists for build-plan. A withdrawn name is no name here, as Context.withdrawn finds it.
-  // Context has checked that newest_version is the largest number listed. With none set, it
-  // returns null when index.json lists no version of build-plan, or only withdrawn names.
+  // Context has checked that newest_version is the largest number that no cancelled run
+  // wrote, as Qory Apiary sets it. With none set, it returns null when index.json lists no
+  // version of build-plan, or only withdrawn names.
   function pulled(root, io, none) {
     const context = new Context(root, 'check', io.home);
     const { index } = context;

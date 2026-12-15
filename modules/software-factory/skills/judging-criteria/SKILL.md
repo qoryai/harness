@@ -13,14 +13,14 @@ Load `reviewing-changes` first and `judging-findings` next.
   newest verification of the stage, which `matrix` wrote. Read no `verification` from
   `qory.start_artifacts` and none at the top of the artifact folder.
 - The `acceptance-criteria` of the version that the verification checked and the newest
-  `acceptance-lock`, from `<start>`, the folder in `qory.start_artifacts`, or
-  `/tmp/qory-artifacts` when it is `""`. For each type, read `<start>/index.json`, leave
-  out each entry whose newest version that is not `cancelled` is `withdrawn`, and take the
-  entry left whose `name` is `main`, missing or empty, else the one entry left. `<N>` is
-  `criteria_version` of the verification for the criteria and `newest_version` of the entry
-  for the lock; `<name>` is the entry's `name`, or `main`. Read
-  `<start>/<type>/<name>/v<N>/<file>`, where `<file>` is `acceptance-criteria.json` or
-  `acceptance-lock.json`.
+  `acceptance-lock`, from `<start>`, the folder in `qory.start_artifacts`, or when it is
+  `""`, `/tmp/qory-artifacts` where that folder exists, else `.qory/artifacts`. For each
+  type, read `<start>/index.json`, leave out each entry whose newest version that is not
+  `cancelled` is `withdrawn`, and take the entry left whose `name` is `main`, missing or
+  empty, else the one entry left. `<N>` is `criteria_version` of the verification for the
+  criteria and `newest_version` of the entry for the lock; `<name>` is the entry's `name`,
+  or `main`. Read `<start>/<type>/<name>/v<N>/<file>`, where `<file>` is
+  `acceptance-criteria.json` or `acceptance-lock.json`.
 - For each row whose `evidence` starts with `Demo video: ` or `Pictures: `, the newest
   `demo-evidence` of the scenario that it names, such as `scenario 2`, found as above with
   `<name>` `scenario-2`, at `<start>/demo-evidence/<name>/v<N>/<name>.json`.

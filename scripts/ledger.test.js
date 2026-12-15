@@ -2507,7 +2507,8 @@ test('ledger: step begin with an inputs.json without a start member exits 3', ()
 function ledgerIndex(w, versions) {
   fs.writeFileSync(path.join(w.store, 'index.json'), JSON.stringify({ version: 1, artifacts: [{
     type: 'build-ledger', name: 'main', approved_version: null,
-    newest_version: Math.max(...versions.map((one) => one.number)),
+    newest_version: Math.max(...versions.filter((one) => one.cancelled !== true)
+      .map((one) => one.number)),
     versions: versions.map((one) => ({ id: `av_bl${one.number}`, writer: { kind: 'run',
       run_id: `run-${one.number}` }, ...one })),
   }] }));

@@ -44,12 +44,12 @@ folder and the top folder, and the top folder.
   input file.
 
 Read the acceptance lock from `<start>`, the folder in `qory.start_artifacts` of the input
-file, or `/tmp/qory-artifacts` when that member is `""`. Of the entries of `artifacts` in
-`<start>/index.json` with the `type` `acceptance-lock`, leave out each one whose newest
-version that is not `cancelled` is `withdrawn`. Take the entry left whose `name` is `main`,
-missing or empty, else the one entry left. `<N>` is the `version` of
-`<step_results>/source.json`; `<name>` is the entry's `name`, or `main`. Read
-`<start>/acceptance-lock/<name>/v<N>/acceptance-lock.json`.
+file, or when that member is `""`, `/tmp/qory-artifacts` where that folder exists, else
+`.qory/artifacts`. Of the entries of `artifacts` in `<start>/index.json` with the `type`
+`acceptance-lock`, leave out each one whose newest version that is not `cancelled` is
+`withdrawn`. Take the entry left whose `name` is `main`, missing or empty, else the one
+entry left. `<N>` is the `version` of `<step_results>/source.json`; `<name>` is the entry's
+`name`, or `main`. Read `<start>/acceptance-lock/<name>/v<N>/acceptance-lock.json`.
 
 The lock cannot be read when one of those files cannot be read, when no single entry is
 left, when the `version` of `source.json` is no whole number from 1, or when `<name>` is

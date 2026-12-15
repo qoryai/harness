@@ -416,7 +416,8 @@ test('preflight: the setups that type a variable count once, with their scenario
 // entry returns the entry of index.json for name of demo-script, with a version of each
 // number of numbers, each [number, fields].
 const entry = (name, numbers) => ({ type: 'demo-script', name, approved_version: null,
-  newest_version: numbers.length ? Math.max(...numbers.map(([number]) => number)) : null,
+  newest_version: Math.max(0, ...numbers.filter(([, fields = {}]) => fields.cancelled !== true)
+    .map(([number]) => number)) || null,
   versions: numbers.map(([number, fields = {}]) => ({ id: `av_${name}_${number}`, number,
     ...fields })) });
 
@@ -785,7 +786,7 @@ function runner(spec, { ms, env = {} } = {}) {
     child.stderr.on('data', () => {});
     child.stdin.end(JSON.stringify(spec));
     if (ms) setTimeout(() => child.kill('SIGTERM'), ms);
-    child.on('exit', (status, signal) => resolve({ status, signal, out }));
+    child.on('close', (status, signal) => resolve({ status, signal, out }));
   });
 }
 

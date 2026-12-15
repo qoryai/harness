@@ -495,7 +495,8 @@ function verify(w, at, { criteria = 1, number = 1, more = {} } = {}) {
   entry.versions.push({ id: `av_verification${number}`, number,
     writer: { kind: 'run', run_id: 'run-v' }, at, approvals: [],
     files: [{ filename: 'verification.json', sha256: sha(text) }], ...more });
-  entry.newest_version = number;
+  const live = entry.versions.filter((one) => one.cancelled !== true);
+  entry.newest_version = live.length ? Math.max(...live.map((one) => one.number)) : null;
   fs.writeFileSync(file, JSON.stringify(index));
 }
 

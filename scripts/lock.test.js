@@ -160,7 +160,8 @@ function listed(root, type, number, fields = {}) {
     artifact.versions.unshift({ id: `av_${type}${number}`, number,
       writer: { kind: 'run', run_id: 'run_7c3k1' }, cancelled: false, stage_id: artifact.stage_id,
       note: null, at: LOCKED, files: [], approvals: [], ...fields });
-    artifact.newest_version = number;
+    const live = artifact.versions.filter((one) => one.cancelled !== true);
+    artifact.newest_version = live.length ? Math.max(...live.map((one) => one.number)) : null;
     // Each lock that a person or a run stores is approved, unless a cancelled run wrote it.
     if (type === 'acceptance-lock' && fields.cancelled !== true) {
       artifact.approved_version = `av_${type}${number}`;
@@ -629,16 +630,16 @@ test('lock cuts the line of a further repository with no single start commit to 
 
 test('lock stops when the pulled artifacts lack the build plan that it records', () => {
   // Catches: a lock that writes a step manifest with no build plan to read it from. The
-  // newest version of the plan, of a cancelled run, is the one that the lock records, and the
-  // plan reader reads no version of a cancelled run.
+  // newest version of the plan is the one that the lock records, and the pull left no folder
+  // of it.
   const root = artifacts();
-  listed(root, 'build-plan', 2, { cancelled: true, files: [{ filename: 'build-plan.md',
+  listed(root, 'build-plan', 2, { files: [{ filename: 'build-plan.md',
     sha256: sha(planText(2)) }] });
-  writeJson(path.join(root, 'build-plan', 'main', 'v2', 'build-plan.md'), planText(2));
   const result = lock(root, working(), DRAFT);
   exitsWith(result, 3);
-  assert.deepEqual(result.lines.slice(0, 2), ['Pull build-plan version 2, then lock again.',
-    '  The lock records build-plan version 2, and the pulled artifacts lack it.']);
+  assert.deepEqual(result.lines.slice(0, 2), ['Run `qory artifact pull build-plan --version 2`, ' +
+    'then check again.',
+    '  The store lacks build-plan version 2, the newest version that counts.']);
 });
 
 test('the folder of a check keeps its Files cells, and a file at the top folder keeps all', () => {
@@ -2630,7 +2631,9 @@ test('run locked and lock --verify in Verify stop on a version that qory ran and
     call({ cwd: work, artifacts: [root], env: qory.env }, ['run', 'locked'])];
   for (const got of both()) exitsWith(got, 0);
   const cancel = (value) => indexed(root, (index) => {
-    index.artifacts.find((one) => one.type === 'acceptance-lock').versions[0].cancelled = value;
+    const entry = index.artifacts.find((one) => one.type === 'acceptance-lock');
+    entry.versions[0].cancelled = value;
+    entry.newest_version = value ? null : 1;
   });
   cancel(true);
   for (const got of both()) {
@@ -3492,7 +3495,7 @@ test('a version of a named type that a cancelled run wrote is no newest version'
   }
   indexed(root, (index) => {
     index.artifacts.push({ type: 'demo-script', name: 'scenario-1', stage_id: 'st_6ns22c4pav',
-      approved_version: null, newest_version: 2, changed_after_approval: false,
+      approved_version: null, newest_version: 1, changed_after_approval: false,
       versions: [2, 1].map((number) => ({ id: `av_ds${number}`, number,
         writer: { kind: 'run', run_id: 'run_7c3k1' }, cancelled: number === 2,
         stage_id: 'st_6ns22c4pav', note: null, at: LOCKED, files: [], approvals: [] })) });
@@ -3645,7 +3648,10 @@ test('lock --verify in a run exits 3 when the version changes during the second 
   const changed = 'Verify the lock again: acceptance-lock version 1 changed in index.json during ' +
     'the pull.';
   const cases = {
-    cancelled: (index, lock) => { lock.versions[0].cancelled = true; },
+    cancelled: (index, lock) => {
+      lock.versions[0].cancelled = true;
+      lock.newest_version = null;
+    },
     'another id': (index, lock) => {
       lock.versions[0].id = 'av_other';
       lock.approved_version = 'av_other';
@@ -3727,7 +3733,7 @@ function staleStore(type, name, file, text) {
   indexed(root, (index) => {
     index.artifacts = index.artifacts.filter((one) => one.type !== type);
     index.artifacts.push({ type, name, stage_id: 'st_6ns22c4pav', approved_version: null,
-      newest_version: 2, changed_after_approval: false,
+      newest_version: 1, changed_after_approval: false,
       versions: [2, 1].map((number) => ({ id: `av_${type}${number}`, number,
         writer: { kind: 'run', run_id: 'run_7c3k1' }, cancelled: number === 2,
         stage_id: 'st_6ns22c4pav', note: null, at: LOCKED, files: [], approvals: [] })) });

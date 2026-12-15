@@ -6,7 +6,8 @@
 // harness.extensions.software-factory.check_commands of its qory.yaml. The kind targeted takes
 // a row of each module, one per test tool, while no tracked file matches the tests of two. A
 // row of the kind install is no check: installOf picks it for the step manifest of the
-// acceptance lock, and the setting install_command counts in its place.
+// acceptance lock and for the start of the full row, and the setting install_command counts in
+// its place.
 'use strict';
 
 const fs = require('node:fs');
@@ -361,13 +362,46 @@ module.exports = (lib) => {
     row.result ? row.result.file : 'none', row.result ? row.result.format : 'none',
     `module: ${module}`].join(' | ') + (row.address ? `\nApp address: ${row.address}` : '');
 
+  // withInstall returns command, the full row of a module, as `<install> && <command>`, so that
+  // the full suite installs what it needs first, as qory runs it in a fresh copy with sh -c.
+  // With install null, the checkout has no install command, and it returns command.
+  const withInstall = (command, install) => (install === null ? command
+    : `${install} && ${command}`);
+
+  // installsOf returns each install command that may come before the full row of a checkout
+  // whose tracked files are files, with settings, the object software-factory: the one of
+  // installOf. With files null, as in a push check, any install row may apply, so it returns
+  // null, for none, and the setting or each install command that a module offers.
+  function installsOf(modules, files, settings) {
+    const setting = settings === undefined ? undefined : installSetting(settings);
+    if (files !== null) return [installOf({ modules, files, setting })];
+    const rows = modules.flatMap(({ rows: all }) => all.filter((row) => row.kind === INSTALL)
+      .map((row) => row.command));
+    return [null, ...new Set(setting === undefined ? rows : [setting])];
+  }
+
   // offeredCommands returns { lines, findings } of the modules of plugin for the checkout whose
-  // top folder is top, with the picks of settings, the object software-factory. A failed
-  // git ls-files exits 3.
+  // top folder is top, with the picks of settings, the object software-factory. The full row
+  // has the install command of the checkout before it (withInstall). Two modules that offer an
+  // install command, with no setting, leave the full row out with the finding of installOf. A
+  // failed git ls-files exits 3.
   function offeredCommands({ plugin, env, top, settings, folder = '.' }) {
     const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
       'Run commands in the checkout of the work', { env, raw: true }));
-    const got = choose(offers(moduleRows(plugin), files), picks(settings, folder), files);
+    const modules = moduleRows(plugin);
+    const got = choose(offers(modules, files), picks(settings, folder), files);
+    const full = got.lines.find((one) => one.kind === 'full');
+    if (full) {
+      const setting = settings === undefined ? undefined : installSetting(settings);
+      try {
+        const install = installOf({ modules, files, setting });
+        full.row = { ...full.row, command: withInstall(full.row.command, install) };
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+        got.lines.splice(got.lines.indexOf(full), 1);
+        got.findings.push([error.message, ...error.more].join('\n'));
+      }
+    }
     return { lines: got.lines, findings: got.findings.map((one) => fileOf(one, folder)) };
   }
 
@@ -411,8 +445,9 @@ module.exports = (lib) => {
   // kind counts: the module of a pick is the one that offers kind. The picks are those of the
   // qory.yaml of folder: of the run's repository for '.', else of its entry in
   // qory.change_requests (folderSettings), and none for a folder that the run lacks. A push
-  // check, and a check in a folder that is in no checkout, take a row of any when. end
-  // --offline checks nothing here.
+  // check, and a check in a folder that is in no checkout, take a row of any when. The command
+  // of full has the install command of the checkout before it, as offeredCommands prints it.
+  // end --offline checks nothing here.
   // shortcut: a push check has no checkout, so a row of any when counts there; replace it when
   // qory gives the push check the list of files.
   function moduleSource(context, kind, module, command, folder = '.') {
@@ -424,13 +459,19 @@ module.exports = (lib) => {
       const files = checkoutFiles(context, folder);
       const settings = folder === '.' ? context.extensions()['software-factory']
         : folderSettings(context, folder);
-      context.moduleOffers.set(folder, { byKind: offers(moduleRows(context.plugin), files),
-        chosen: picks(settings === undefined ? {} : settings, folder) });
+      const modules = moduleRows(context.plugin);
+      context.moduleOffers.set(folder, { byKind: offers(modules, files),
+        chosen: picks(settings === undefined ? {} : settings, folder), modules, files, settings });
     }
-    const { byKind, chosen } = context.moduleOffers.get(folder);
+    const offered = context.moduleOffers.get(folder);
+    if (kind === 'full' && !offered.installs) {
+      offered.installs = installsOf(offered.modules, offered.files, offered.settings);
+    }
+    const { byKind, chosen, installs } = offered;
     const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
     const rows = (byKind.get(kind) || []).filter((one) => one.module === module &&
-      (pick === undefined || pick === module)).map((one) => one.row.command);
+      (pick === undefined || pick === module)).flatMap((one) => (kind === 'full'
+      ? installs.map((install) => withInstall(one.row.command, install)) : [one.row.command]));
     if (rows.includes(command)) return null;
     if (pick !== undefined && pick !== module) {
       return `${setting(kind, folder)} picks ${cut(pick, 40)}`;

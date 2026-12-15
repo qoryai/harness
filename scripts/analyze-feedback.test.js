@@ -63,7 +63,9 @@ function store(types = {}) {
   const root = fresh('run');
   const all = { 'acceptance-criteria': [{ data: CRITERIA }], ...types };
   const artifacts = Object.entries(all).map(([type, versions]) => ({
-    type, name: 'main', approved_version: null, newest_version: versions.length || null,
+    type, name: 'main', approved_version: null,
+    newest_version: Math.max(0, ...versions.flatMap((one, place) =>
+      (one.cancelled === true ? [] : [place + 1]))) || null,
     versions: versions.map(({ data, ...members }, place) => {
       if (data !== undefined) {
         write(path.join(root, type, 'main', `v${place + 1}`, `${type}.json`), data);
@@ -2592,7 +2594,7 @@ function pushed(root, text, more = {}) {
   const number = entry.versions.length + 1;
   entry.versions.push({ id: `av_ac_${number}`, number, at: '2026-11-25T10:00:00Z',
     writer: { kind: 'run', run_id: 'run_2' }, ...more });
-  entry.newest_version = number;
+  if (more.cancelled !== true) entry.newest_version = number;
   write(path.join(root, 'index.json'), index);
   write(path.join(root, 'acceptance-criteria', 'main', `v${number}`, 'acceptance-criteria.json'),
     text);

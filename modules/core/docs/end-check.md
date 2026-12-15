@@ -20,7 +20,9 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   or a signal ends it, the session ends with no verdict and no `fault.json` too.
 - At its third failed check, the end check writes no `points.json` and sends no `escalate`
   when no finding has a point, such as a change that no question records: those findings are
-  work of the session alone, and the end check sends no verdict
+  work of the session alone. When the session recorded no verdict, its workflow judges, and
+  `qory.outbox` gives an outbox folder, the end check writes `fault.json` there with the
+  first finding, so the run stops as a harness fault; otherwise it sends no verdict
   (`skills/running-a-workflow/verbs/end.cjs`, `end`). `end --offline` writes no
   `points.json` there either, and exits 0 (`skills/running-a-workflow/lib/offline.cjs`,
   `offline`).
@@ -35,7 +37,7 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
     folder lists a version of it (`loopEnded`), since the platform then leaves the loop.
 
   A module writes one line per workflow, for the member who reads it. With no line for the
-  workflow, or a stage with no round, the end check sends no verdict.
+  workflow, or a stage with no round, the end check ends as the case above lists.
 - A session of a workflow that the registry lists under `ends_without_verdict` ends with no
   verdict at the third failed check, when it recorded no verdict, has no `points.json` of its
   own, `work-item show` gives a round of the stage below its `rounds`, and the loop has not

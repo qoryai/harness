@@ -2,12 +2,14 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
 const { main } = require(path.join(__dirname, '../modules/core/skills/running-a-workflow/versions.cjs'));
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'versions-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -143,6 +145,25 @@ test('a file whose name starts with two dots is inside the folder', () => {
 test('a missing artifact folder exits 1 with no stack trace', () => {
   const result = run(path.join(tmp, 'no-folder'), 'copy', 'proposal', '2');
   assert.equal(result.status, 1);
-  assert.match(result.err, /Run the script only in a run/);
+  assert.match(result.err, /^Pull the work item's artifacts first\.\n {2}The artifact folder /);
   assert.doesNotMatch(result.err, /at /);
+});
+
+// Started from a harness home, as a session starts it, the script takes the artifact folder
+// that the tool guard allows: outside a run, .qory/artifacts of the checkout, also from a
+// folder below it.
+test('copy takes the artifact folder of the tool guard', () => {
+  const home = path.join(tmp, 'home');
+  const plugin = composed.runHome(home);
+  const checkout = path.join(tmp, 'checkout');
+  fs.mkdirSync(path.join(checkout, '.qory'), { recursive: true });
+  fs.mkdirSync(path.join(checkout, 'src'));
+  fs.renameSync(setup('guarded'), path.join(checkout, '.qory', 'artifacts'));
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: checkout };
+  delete env.QORY_RUN_ID;
+  const result = spawnSync(process.execPath, [path.join(plugin, 'skills', 'running-a-workflow',
+    'versions.cjs'), 'copy', 'proposal', '2'],
+    { cwd: path.join(checkout, 'src'), env, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(fs.existsSync(path.join(checkout, '.qory', 'artifacts', 'proposal.md')));
 });

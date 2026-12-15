@@ -305,8 +305,7 @@ When `<qory> work-item show` gives the run no number:
 this skill. Run `versions.cjs` as "The versions script" of `running-a-workflow` lists, with
 `proposal` as `<type>` and the `newest_version` of `proposal` in `index.json` as `<N>`. When
 a proposal version exists, run `copy` once, before the proposal writer's first start. When
-it fails, or the artifact folder is not `/tmp/qory-artifacts`, tell the proposal writer at
-each start that the copy failed.
+it fails, tell the proposal writer at each start that the copy failed.
 
 Before you push the proposal, run `compare` with each file that the push would send. Push
 the proposal unless it printed the one line "Same as proposal version <N>.". After that
