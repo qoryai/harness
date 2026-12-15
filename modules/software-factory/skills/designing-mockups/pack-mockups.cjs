@@ -49,12 +49,12 @@ const USAGE = 'Usage: pack-mockups.cjs --pages=<dir>/mockup-pages --out=<dir>/mo
 
 // The limits of contract.md, which Qory Apiary checks too.
 const MAX_SCREENS = 9;
-// The one bound of the read of a version folder: readVersion reads no folder with more files.
+// At most 10 files, the type's limit in Qory Apiary; readVersion reads no folder with more.
 const MAX_FILES = 10;
 const MAX_VERSION_BYTES = 10 * 1024 * 1024;
 const MAX_PAGE_BYTES = 1024 * 1024;
 const MAX_SCREENS_BYTES = 64 * 1024;
-// limitText writes a limit as SKILL.md does, such as 1 MiB (1,048,576 bytes).
+// limitText writes a limit, such as 1 MiB (1,048,576 bytes).
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const limitText = (bytes) => {
   const [unit, size] = bytes % (1024 * 1024) === 0 ? ['MiB', 1024 * 1024] : ['KiB', 1024];
