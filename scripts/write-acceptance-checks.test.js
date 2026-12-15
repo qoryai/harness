@@ -105,12 +105,9 @@ test('the texts say where the end check reads a changed check and a criterion al
       'with the finding quoted, and tell it to change nothing but its list "Changed:": the ' +
       'record takes its words from that item.');
     const start = section(WORKFLOW, 'The run on the start commit');
-    says(start, 'The lock has it with `"already_met": true`, and the check reviewer judged ' +
-      'its claim before the lock.');
-    says(start, 'criterion whose checks all passed to its row of the build ledger as already ' +
-      'met.');
-    says(start, 'For a check locked as already met whose last result is not a pass, it ' +
-      'prints "Write the check of <criterion> again, then end the step again."');
+    says(start, 'unless the lock has it with `"already_met": true`: that check must pass there.');
+    says(start, 'When `step end checks done` prints "Write the check of <criterion> again, then ' +
+      'end the step again.", do "A locked check that does not fail" for that check.');
     const writer = agent('acceptance-check-writer');
     says(writer, 'write its entry with `"already_met": true` in place of `failed_with`, and ' +
       'list it as `- <ac-N>: kept: the start commit already meets <ac-N>: <what you checked ' +
@@ -140,66 +137,43 @@ test('the skill starts the writer, then the reviewer', () => {
   // The agents start only when the build plan has a path of a check, a criterion planned as
   // Tests: else the run starts no agent and ends passed.
   const none = section(WORKFLOW, 'No check to write');
-  says(none, 'When the newest acceptance criteria have no live criterion whose `check` is ' +
-    '`Tests`, run no `step begin`, start no agent, and push nothing');
+  says(none, 'Run no `step begin`, start no agent, and push nothing.');
   says(none, 'When the run is alone, run `<qory> run verdict passed`, and end with "No ' +
     'criterion is planned as Tests, so the run wrote no acceptance checks."');
   assert.match(oneLine(section(WORKFLOW, 'The order of the run')),
-    /When the JSON has no live Tests criterion, do "No check to write", whatever the build plan/);
+    /With no live Tests criterion, do "No check to write"\./);
   // The check reviewer's starts count by the pass of the step, so the next round, which runs a
   // step that did not end done as a new pass, has 3 starts again.
-  says(section(WORKFLOW, 'The order of the run'), 'Before each start of the check reviewer, ' +
-    'run `<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 3`, ' +
-    'as "Count the starts" of `running-a-workflow` lists. `<n>` is the pass that `step begin` ' +
-    'printed in step 3, such as 2 for "Run checks as pass 2", so each pass of the step has 3 ' +
-    'starts: the next round runs a step that did not end done as a new pass.');
-  // The run goes round when the starts of an agent ran out, at the ends that the skill names.
-  says(section(WORKFLOW, 'Failures'), 'The run goes round, as "Points" of `running-a-workflow` ' +
-    'lists. Besides the ends that it names there, these are ends where the starts of an agent ' +
-    'ran out: step 5 when `scope` still exits with 1 after the writer\'s two starts, step 8 ' +
-    'when `lock` exits with 1 and no start of the reviewer is left, the end of "The build ' +
-    'ledger" of `running-a-software-workflow` when no start of the check reviewer is left, ' +
-    'and the ends of "A locked check that does not fail" when a check is still wrong after ' +
-    'the writer\'s second start, or when no start of the writer or the reviewer is left.');
+  says(section(WORKFLOW, 'The order of the run'), 'Before each start, run ' +
+    '`<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 3`, ' +
+    'where `<n>` is the pass that `step begin` printed in step 3.');
+  // The run goes round when the starts of an agent ran out.
   // The checkout keeps no file of the failed step, which qory would commit after the session.
-  says(section(WORKFLOW, 'Failures'), 'Before such an end, after `step end checks failed`, run ' +
-    '`git stash push --include-untracked -- \':/\' \':!/.qory\'`, as `step begin` prints it ' +
-    'after a failed step, so that the checkout keeps no file of the failed step: qory would ' +
-    'commit such a file after the session.');
-  // The two verdict commands, each in the literal form that qory allows this session.
-  says(section(WORKFLOW, 'Failures'), 'Such an end records its verdict with `<qory> run ' +
-    'verdict changes-requested --points <folder>/points.json`, as an end as "Back to the ' +
-    'plan" does, and any other end through "Points" with `<qory> run verdict escalate ' +
-    '--points <folder>/points.json`.');
-  // After the lock, findings left are work of the agents: the run locks again by itself in
-  // the next round. A finding for a person still escalates.
-  says(section(WORKFLOW, 'Failures'), 'The end "The run pushed acceptance lock with review ' +
-    'findings left." of "Findings" of `running-a-workflow` goes round too, when no finding ' +
-    'left is marked `person`. Step 10 then records `checks` as failed, so the next round runs ' +
-    'it as a new pass.');
-  says(section(WORKFLOW, 'Failures'), '`changes` of the next round prints no "No criterion ' +
-    'changed": it lists each criterion whose check the stored lock changed under "Causes of ' +
-    'the run:", with each point of the last round as a line "Fix first:".');
-  says(section(WORKFLOW, 'Failures'), 'When a member accepted the escalation of that step, ' +
-    '`changes` lists none of them: the member took the checks as they are, and only a step ' +
-    'that fails after the accept is a cause again.');
+  // The two verdict commands, each in the literal form that qory allows this session. After
+  // the lock, findings left are work of the agents; a finding for a person still escalates.
+  says(section(WORKFLOW, 'Failures'), 'When the starts of an agent ran out, or at the end ' +
+    '"The run pushed acceptance lock with review findings left." with no finding marked ' +
+    '`person`, run `git stash push --include-untracked -- \':/\' \':!/.qory\'` after `step end ' +
+    'checks failed`, and record the verdict with `<qory> run verdict changes-requested ' +
+    '--points <folder>/points.json`, as an end as "Back to the plan" does. Any other end ' +
+    'through "Points" records it with `<qory> run verdict escalate --points ' +
+    '<folder>/points.json`.');
   says(section(WORKFLOW, 'The order of the run'), 'With a review finding left that gets a ' +
-    'point, as "Findings" of `running-a-workflow` lists, run `step end checks failed` with ' +
-    'the writer\'s last report in its place, as "Failures" lists.');
+    'point, run `step end checks failed` instead, as "Failures" lists.');
   assert.ok(!WORKFLOW.includes('only a member opens'));
   assert.ok(!read(SOFTWARE, 'docs', 'process.md').includes('only a member opens a new lock'));
 });
 
 test('the skill reads the criteria, and ends with run_again for a Tests criterion, no path', () => {
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
-  says(order, 'The criteria: take `<M>`, the `newest_version` of `acceptance-criteria` in ' +
-    '`index.json`, and read `<folder>/acceptance-criteria/main/v<M>/acceptance-criteria.json`');
-  says(order, 'each entry of `criteria` in the JSON whose `check` is `Tests` and that has no ' +
-    '`removed` member (an object `{reason}`)');
+  says(order, '`<folder>/acceptance-criteria/main/v<M>/acceptance-criteria.json`, where `<N>` ' +
+    'and `<M>` are the `newest_version` of each in `index.json`.');
+  says(order, 'each entry of `criteria` whose `check` is `Tests` and that has no `removed` ' +
+    'member');
   // A live Tests criterion that no row with a check path lists: no agent, no push, no passed.
   says(order, 'When a live Tests criterion is in the Criteria cell of no row with a check ' +
-    'path, start no agent, push nothing, and do not end the run as `passed`. End as "Points" ' +
-    'lists, with one `run_again` point for each such criterion.');
+    'path, start no agent, push nothing, and end as "Points" lists, with one `run_again` ' +
+    'point for each.');
   says(order, '"The build plan has no check path for <criterion>, a criterion planned as ' +
     'Tests, so the run wrote no acceptance checks."');
   says(order, '"Run Plan implementation again, with a check path for <criterion>."');
@@ -231,8 +205,8 @@ test('the skill reads the criteria, and ends with run_again for a Tests criterio
   }
   // A sentence of 450 characters makes the text and the fix more than 500 characters, which
   // the check refuses. The cut of the skill, the first 8 words and "...", brings both under.
-  says(order, 'While the text or the `fix` has more than 500 characters, cut the quote of the ' +
-    'criterion in both to its first 8 words and "...".');
+  says(order, 'While the text or the `fix` has more than 500 characters, cut the quote to its ' +
+    'first 8 words and "...".');
   const sentence = Array.from({ length: 75 }, (_, at) => `word${at}`).join(' ').slice(0, 450);
   assert.equal(sentence.length, 450);
   const whole = `AC-3, "${sentence}"`;
@@ -942,10 +916,7 @@ test('lock writes the command of the plan after the review, and the review still
 test('a changed criterion keeps its locked check while the check still tests its new words', () => {
   // The writer keeps the check and says so, the reviewer judges it against the new words, and
   // only words that no check can test end in a question.
-  for (const [text, line] of [[WORKFLOW, 'A changed criterion whose locked check still tests ' +
-    'its new words keeps that check, and the check reviewer judges it against them: when it ' +
-    'does not, the writer writes a new check.'],
-  [skill('writing-acceptance-checks'), 'for a changed criterion: `- <id>: <path>; kept from ' +
+  for (const [text, line] of [[skill('writing-acceptance-checks'), 'for a changed criterion: `- <id>: <path>; kept from ' +
     'acceptance-lock version <N>`'],
   [skill('checking-acceptance-checks'), 'Judge it against the criterion\'s new words: when it ' +
     'does not test them as they stand, that is a finding marked `writer`, `no direction` and ' +
@@ -1063,8 +1034,8 @@ test('a check path of no targeted row is a lock finding with exit 1, and the wri
 
 test('a session on a test work item stores the checks and acceptance-lock and ends passed', () => {
   // A later session whose `step begin` replays the step writes and locks nothing.
-  says(section(WORKFLOW, 'The order of the run'), 'With "Replay checks", start no agent and ' +
-    'push nothing: the checks are locked, so go to "The end".');
+  says(section(WORKFLOW, 'The order of the run'), 'With "Replay checks", start no agent, push ' +
+    'nothing, and go to "The end".');
   const w = work();
   const call = session(w);
   begin(w, call);
@@ -1170,8 +1141,6 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
   // Catches: a check that runs code of Build's commits before the lock exists, and a lock or a
   // push check that takes only failed_with.
   const step = oneLine(WORKFLOW);
-  says(step, 'the writer writes the checks and drafts each new one with `"not_run": ' +
-    '"branch-commits"`, with no run');
   says(oneLine(section(WORKFLOW, 'The run on the start commit')), 'When it exits with 3 and ' +
     'its first line is "Run no check on this checkout: Verify runs the locked checks first.", ' +
     'go to step 10');
@@ -1181,8 +1150,8 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
   says(oneLine(agent('acceptance-check-writer')), '- <ac-N>: <path>; command: <command>; not ' +
     'run: Build\'s commits possible');
   // A later start of the writer is told to run none, once a report shows the stop.
-  says(step, 'give each later start of the writer in this run the line "Run no check: the ' +
-    'checkout can have Build\'s commits."');
+  says(step, 'give each later start of the writer the line "Run no check: the checkout can ' +
+    'have Build\'s commits."');
   says(oneLine(agent('acceptance-check-writer')), 'or your start has the line "Run no check: ' +
     'the checkout can have Build\'s commits.", you run no check');
   says(oneLine(CHECKING), 'A missing record and no failure on the start commit are no finding ' +
@@ -1243,23 +1212,19 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
   const first = order.slice(0, order.indexOf(' 2. Read'));
   says(first, '`<skill folder>/checks.cjs changes` once');
-  says(first, 'With the line "No criterion changed since", do "No criterion changed" and go ' +
-    'no further in this list: read no build plan and run no later step.');
+  says(first, 'With the line "No criterion changed since", do "No criterion changed", or with ' +
+    'a line "Commands to lock again:" too, "Commands to lock again", and run no later step.');
   const none = oneLine(section(WORKFLOW, 'No criterion changed'));
-  says(none, 'read no build plan, run no `step begin`, start no agent, and push nothing');
-  says(none, 'also when the build plan is newer than the lock');
+  says(none, 'Read no build plan, run no `step begin`, start no agent, and push nothing.');
   says(none, 'When the run is alone, run `<qory> run verdict passed`, and end with "No ' +
     'criterion changed since acceptance-lock version <N>, so the run changed no plan and ' +
     'wrote no checks."');
   // A lock whose commands the build plan no longer builds is locked again, with no agent.
-  says(first, 'With a line "Commands to lock again:" too, do "Commands to lock again" in its ' +
-    'place.');
-  says(none, 'and no line "Commands to lock again:", read no build plan');
   const again = oneLine(section(WORKFLOW, 'Commands to lock again'));
-  says(again, 'Start no agent, write no check and run no `step begin`.');
-  says(again, 'as a copy of `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`');
-  says(again, 'Run `lock` as step 8 lists. It writes the command of each check from the build ' +
-    'plan');
+  says(again, 'Start no agent and run no `step begin`.');
+  says(again, 'Copy `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json` to ' +
+    '`<folder>/acceptance-lock.json`');
+  says(again, 'Run `lock` as step 8 lists.');
   says(again, 'When the run is alone, run `<qory> run verdict passed`, and end with "No ' +
     'criterion changed. The plan\'s test command changed, so the run locked the checks again ' +
     'with it."');
@@ -1333,16 +1298,13 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   for (const [text, line] of [[skill('writing-acceptance-checks'), 'Either way the finding or ' +
     'the point stays open: Build\'s developer fixes the code for it, and a kept check closes ' +
     'none.'],
-  [WORKFLOW, 'A cause makes the check a candidate: the writer may keep it, listed as `- <id>: ' +
-    'kept: <why>`, and the check reviewer judges the why. The finding or the point stays open ' +
-    'either way: Build\'s developer gets it as a fix, and a kept check closes none.'],
   [skill('checking-acceptance-checks'), 'The why holds when the check tests what the ' +
     'criterion asks, and the finding or point is about the code, not about the check.'],
   [agent('acceptance-check-writer'), 'A kept check closes no finding and answers no point.']]) {
     says(oneLine(text), line);
   }
   // Build's developer gets each open finding as a fix step, those of Verify included.
-  says(oneLine(skill('workflow-implement-plan')), 'then each finding as the step ' +
+  says(oneLine(skill('workflow-implement-plan')), 'each in the order printed, as the step ' +
     '`fix:<id>`');
 });
 
@@ -1447,9 +1409,8 @@ test('a pick of the second option of a record of a check is a cause until its fi
     assert.deepEqual(failed.input, ['ac-2']);
     says(oneLine(skill('sorting-feedback')), 'For a change of the kind `already_met`, the ' +
       'point builds what the note says is missing from the criterion');
-    says(oneLine(section(WORKFLOW, 'A locked check that does not fail')), 'A member who reads ' +
-      'the record can answer "It isn\'t met yet"; the next round then gets the criterion as a ' +
-      'cause of the run.');
+    says(oneLine(section(WORKFLOW, 'A locked check that does not fail')), 'Once the review is ' +
+      'clean, keep the check, ask no one, and record it');
   });
 
 test('the round after a step checks that failed with its lock stored does the checks again',
@@ -1763,11 +1724,6 @@ test('a kept check of a cause needs a review of the session, and its finding sta
   for (const [text, said] of [[skill('writing-acceptance-checks'), 'Either way the finding or ' +
     'the point stays open: Build\'s developer fixes the code for it, and a kept check closes ' +
     'none.'],
-  [WORKFLOW, 'A cause makes the check a candidate: the writer may keep it, listed as `- <id>: ' +
-    'kept: <why>`, and the check reviewer judges the why. The finding or the point stays open ' +
-    'either way: Build\'s developer gets it as a fix, and a kept check closes none.'],
-  [WORKFLOW, 'A lock that changes a check, or that keeps the check of a cause of the run, ' +
-    'needs the check review of the draft first'],
   [skill('checking-acceptance-checks'), 'The why holds when the check tests what the ' +
     'criterion asks, and the finding or point is about the code, not about the check.'],
   [skill('checking-acceptance-checks'), 'A why that does not hold is a finding marked ' +
@@ -1776,7 +1732,7 @@ test('a kept check of a cause needs a review of the session, and its finding sta
     says(oneLine(text), said);
   }
   // Build's developer gets each open finding as a fix step, those of Verify included.
-  says(oneLine(skill('workflow-implement-plan')), 'then each finding as the step ' +
+  says(oneLine(skill('workflow-implement-plan')), 'each in the order printed, as the step ' +
     '`fix:<id>`');
 });
 
@@ -1831,13 +1787,8 @@ test('a claim that the start commit meets a criterion needs a review before the 
   const ended = end();
   assert.equal(ended.status, 0, ended.out);
   assert.ok(!fs.existsSync(path.join(w.artifacts, '.reports', 'questions')));
-  says(oneLine(QUESTION), '`step end checks done` prints a new path of the report after each ' +
-    '`run locked` in which the check did not fail, and does not end the step before that ' +
-    'review is clean.');
-  says(oneLine(section(WORKFLOW, 'The order of the run')), 'It also covers the session, each ' +
-    'cause of the run that names a criterion of the draft, and each `run locked` in which ' +
-    'the check of such a criterion did not fail, so a kept check of a cause needs a review ' +
-    'of this session, and a new one after each such `run locked`.');
+  says(oneLine(QUESTION), 'For a check that the writer\'s report lists as `- <id>: kept: the ' +
+    'start commit already meets <id>: <what it checked>`, do step 6 of "The order of the run".');
   // The writer may keep such a check where the line asks to write it again.
   says(oneLine(skill('writing-acceptance-checks')), 'When the line says that the check did ' +
     'not fail on the start commit, and the code of the start commit already does what the ' +
@@ -2476,11 +2427,11 @@ test('changes ranks and limits the lines of the open findings, and stops on a re
 
 test('a check with two results on the start commit goes to the reviewer with both runs', () => {
   const run = oneLine(section(WORKFLOW, 'The run on the start commit'));
-  says(run, 'Do step 6 for it, and give the reviewer also, for each such check, the lines ' +
-    'that both runs printed for it, quoted, and the line "The check of <id> gave two results ' +
-    'on the start commit."');
+  says(run, 'do step 6 for it, and give the reviewer, for each such check, the lines that ' +
+    'both runs printed for it, quoted, and the line "The check of <id> gave two results on ' +
+    'the start commit."');
   says(oneLine(section(WORKFLOW, 'The order of the run')), 'and the lines that step 2 of "The ' +
-    'run on the start commit" lists for a check with two results, with no other change');
+    'run on the start commit" lists.');
   says(oneLine(skill('checking-acceptance-checks')), 'With the line "The check of <id> gave ' +
     'two results on the start commit.", you get the lines that both runs printed for that ' +
     'check. A check must give one result for one commit.');
@@ -3061,8 +3012,7 @@ test('lock refuses a lock with no check of a criterion planned as Tests, and nam
   const same = call('freeze', 'checks', '--inputs', w.inputs);
   assert.equal(same.status, 0, same.out);
   assert.match(same.lines.at(-1), /^Froze no new commit for checks: no change; /);
-  says(WORKFLOW, 'When `freeze` prints a line that starts with "Froze no new commit for ' +
-    'checks", keep `commit` as it is');
+  says(WORKFLOW, 'After "Froze no new commit for checks", keep `commit` as it is.');
   // The writer adds the check of ac-2, and steps 5 to 8 run again: the new freeze commits it
   // on the first commit of the checks, and the lock passes with the new commit.
   writeChecks(w, call);
@@ -3071,8 +3021,6 @@ test('lock refuses a lock with no check of a criterion planned as Tests, and nam
   assert.equal(git(w.repo, w.env, 'rev-parse', `${retried.commit}^`), first);
   assert.equal(newest(w, 'acceptance-lock', 'acceptance-lock.json').commit, retried.commit);
   // The skill gives the line to the writer, and the writer's skill sends it the criterion.
-  says(WORKFLOW, '"Add a check of ac-3 to acceptance-lock.json, then lock again." is about a ' +
-    'criterion planned as `Tests`');
   // A criterion that is not planned as Tests needs no check: with ac-2 a demo, the lock passes.
   const demo = work({ criteria: criteriaJson([CRITERIA[0],
     ['ac-2', CRITERIA[1][1], 'Demo: The header']]) });
@@ -3149,13 +3097,8 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
   // When the writer finds that the check tests ac-2 and that the start commit already meets
   // it, the writer keeps the check and claims so, check-reviewer judges the claim, and the run
   // goes on with no question once the review is clean.
-  says(oneLine(QUESTION), 'Before the run goes on, do step 6 of "The order of the run" for ' +
-    'the writer\'s report: the check reviewer judges each such claim.');
-  says(oneLine(QUESTION), 'A finding on a claim ' +
-    'sends the check back to the writer, as step 1 lists, within its two starts; with no ' +
-    'start of the writer or the reviewer left, end as "Failures" lists. Once the review is ' +
-    'clean, the criterion is already met. The fact is the result of `run locked`, which ' +
-    '`step end checks done` writes to the build ledger');
+  says(oneLine(QUESTION), 'do step 6 of "The order of the run". A finding sends the check ' +
+    'back to the writer, as step 1 lists; with no start left, end as "Failures" lists.');
   says(oneLine(agent('acceptance-check-writer')), 'list it as `- <ac-N>: kept: the start ' +
     'commit already meets <ac-N>: <what you checked in its code>`');
   says(oneLine(skill('checking-acceptance-checks')), 'The claim holds when the check tests ' +
@@ -3248,7 +3191,7 @@ test('a helper is no locked file: lock --verify and run locked pass a changed on
   assert.equal(none.status, 1, none.out);
   assert.match(none.lines.at(-1), /^Ran no locked check on [0-9a-f]+/);
   assert.match(oneLine(section(WORKFLOW, 'The run on the start commit')),
-    /When the last line starts with "Ran no locked check", no check ran/);
+    /or a last line that starts with "Ran no locked check", end as "Failures" lists\./);
 });
 
 test('the writer gives each check a path that matches the Test files of a targeted row', () => {
@@ -3589,7 +3532,7 @@ test('scope checks takes a helper folder below the first folder of the Check pat
     'folder adds none. A code folder that contains its check, such as `src/export/` for ' +
     '`src/export/export.test.ts`, is in scope, and `check-reviewer` reports a write there to ' +
     'code under test';
-  for (const text of [WORKFLOW, skill('writing-acceptance-checks'),
+  for (const text of [skill('writing-acceptance-checks'),
     skill('checking-acceptance-checks'), agent('acceptance-check-writer')]) says(text, rule);
   // Check tests/lines.check.cjs, Files src/orders.cjs, tests/helpers/ and the Check path.
   const plan = PLAN.replace('`src/orders.cjs`, `tests/fixtures/`,',
@@ -3734,24 +3677,24 @@ test('a Check cell of none, N/A, - or TBD is no check path, and its Files stay o
   const phrase = 'A check path is a relative path with no space and no `.` or `..` part, ' +
     'whose file name has an extension, such as `tests/export.test.ts`; `n/a`, `none`, `-`, ' +
     '`TBD` and a scenario id are none.';
-  for (const text of [WORKFLOW, skill('writing-acceptance-checks'),
+  for (const text of [skill('writing-acceptance-checks'),
     skill('checking-acceptance-checks')]) says(text, phrase);
+  says(WORKFLOW, 'A check path is a relative path with no space and no `.` or `..` part, ' +
+    'whose file name has an extension.');
 });
 
 test('check-reviewer gets the changed paths, writes one file and marks each missing path', () => {
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
-  says(order, 'Run these two commands in the working folder, each in a separate Bash call: ' +
-    '`git status --porcelain --untracked-files=all`, and `git diff --name-only --no-renames ' +
-    '<start commit>`.');
-  says(order, 'Run them again before each later review.');
+  says(order, 'Before each review, run in the working folder, each in a separate Bash call, ' +
+    '`git status --porcelain --untracked-files=all`, `git diff --name-only --no-renames <start ' +
+    'commit>` and `<skill folder>/checks.cjs diff --from <start commit> --uncommitted`.');
   // The step limit writes its counts under .qory/, which the writer never changes.
-  says(order, 'Leave out of both outputs each line of a path under `.qory/`: the harness ' +
-    'writes there.');
+  says(order, 'Leave out of both git outputs each path under `.qory/`.');
   // step end checks the "Files:" of the writer's reports, so the reviewer gets none but the
   // newest report.
-  says(order, 'the writer\'s newest report, unchanged, the two outputs under "Changed ' +
-    'paths:", the path that `diff` printed under "Diff:", in change mode the line "Causes of the run:" and the "Fix first:" lines of ' +
-    '`changes` under it, quoted, and the lines');
+  says(order, 'the writer\'s newest report, unchanged, the two git outputs under "Changed ' +
+    'paths:", the path that `diff` printed under "Diff:", in change mode the line "Causes of ' +
+    'the run:" and the "Fix first:" lines under it, quoted, and the lines');
   assert.ok(!WORKFLOW.includes('Writer reports:'));
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
     'review, with no line of a path under `.qory/`.');
@@ -3767,17 +3710,14 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   says(reviewer, 'You write one file: the report file, at the path that the run gives you');
   says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
   says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');
-  says(order, 'lists, also when no file changed. The SHA-256 in the path covers the draft, but ' +
-    'for `commit`, each `sha256`, each `command` and each `format`, which `lock` writes, and ' +
-    'the files that it lists, so any other edit of them needs a new review.');
+  says(order, 'also when no file changed.');
   says(order, 'a line on the draft or on a listed file, such as "Write acceptance-lock.json as ' +
-    'valid JSON." or `Write "tests/orders.check.cjs", then end the step again.`, or the line ' +
-    '"Undo each change that no report of the writer lists under "Files:", or list it there.", ' +
-    'do with it as step 8 lists for a line of `lock`.');
-  says(order, 'After each review, run the same call again for the report that the reviewer ' +
-    'wrote, as "The build ledger" lists, and do no step 7 or 8 while it prints a line that ' +
-    'starts with "Start check-reviewer" or "Fix the blocking findings".');
-  says(order, 'With no start of the reviewer left, start no writer');
+    'valid JSON.", or the line "Undo each change that no report of the writer lists under ' +
+    '"Files:", or list it there.", do with it as step 8 lists for a line of `lock`.');
+  says(order, 'After each review, run the same `step end` for the report that the reviewer ' +
+    'wrote, and do no step 7 or 8 while it prints a line that starts with "Start ' +
+    'check-reviewer" or "Fix the blocking findings".');
+  says(order, 'and starts no writer.');
   const checking = oneLine(skill('checking-acceptance-checks'));
   // The comparison of the changes with the "Files:" of the writer's reports is step end's.
   says(checking, 'Each other path of "Changed paths:", but a Result file of a row of ' +
@@ -3851,14 +3791,11 @@ test('the writer and the reviewer get the role notes of the check paths first', 
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
   says(order, 'Write the check paths of step 2, then its other Files, to ' +
     '`<folder>/.notes/acceptance-check-writer-files.txt`');
-  says(order, 'run `notes` for the writer with `--files` and `--ranked`, as "Notes in a ' +
-    'start" of `running-a-workflow` lists: the role notes of the checks come first.');
+  says(order, 'run `notes` for the writer with `--files <that file> --ranked`.');
   says(order, 'Write to `acceptance-check-writer-files.txt` only the check paths, then the ' +
     'Files, of the rows that list a criterion of "Checks to write:".');
   // The reviewer fills a role that the role notes of the checks list, and gets them.
-  says(order, 'Run `notes` for the reviewer with `--files ' +
-    '<folder>/.notes/acceptance-check-writer-files.txt --ranked`, as "Notes in a start" of ' +
-    '`running-a-workflow` lists, so that it gets the role notes of the checks first.');
+  says(order, 'Run `notes` for the reviewer as for the writer.');
   assert.match(read(SOFTWARE, 'qory-module.yaml'), /\n {4}check-review: check-reviewer\n/);
 });
 
@@ -3961,8 +3898,7 @@ test('blocked-criterion: a Blocked: line of acceptance-check-writer on a criteri
   const failures = section(WORKFLOW, 'Failures').replace(/\s+/g, ' ');
   assert.ok(failures.includes('a "Blocked:" line of the writer that starts with `needs a ' +
     'change to criterion` or with `needs a change to the answer of` ends the run as "Back to ' +
-    'the plan" of `running-a-software-workflow` lists: the plan must change, so the run asks ' +
-    'no member and Build starts again at its plan.'), failures);
+    'the plan" of `running-a-software-workflow` lists.'), failures);
   const [id, sentence] = CRITERIA[1];
   const name = id.toUpperCase();
   const quoted = `${name}, "${sentence.replace(/\.$/, '')}"`;
@@ -4149,23 +4085,17 @@ test('the writer and the skill write a check of another folder in that folder', 
     'path of that folder when `<path>` is a check path');
   says(folders, 'Give the writer and the check reviewer, at each start, the line `Folders: ' +
     '<name> at <folder>; <name> at <folder>`');
-  says(folders, 'For each folder that a Check path names as `<name>: <path>`, run the calls of ' +
-    'steps 5 to 7 of "The order of the run" in that folder too, in these forms.');
-  for (const form of [
-    '`<skill folder>/checks.cjs scope checks --inputs <inputs> --folder <name>`',
-    '`git -C .qory/change-requests/<name> status --porcelain --untracked-files=all`',
-    '`git -C .qory/change-requests/<name> diff --name-only --no-renames <start commit>`',
-    '`<skill folder>/checks.cjs freeze checks --inputs <inputs> --folder <name>`']) {
-    says(folders, form);
-  }
-  says(folders, 'leave `commit` as it is after that `freeze`: `lock` records the head of that ' +
-    'folder.');
+  says(folders, 'For each folder that a Check path names, run the calls of steps 5 to 7 of ' +
+    '"The order of the run" in that folder too: `scope` and `freeze` with `--folder <name>`, ' +
+    'after which `commit` stays as it is, and the git calls with ' +
+    '`-C .qory/change-requests/<name>`, that folder\'s start commit, and `<name>: ` before ' +
+    'each path.');
   says(agent('acceptance-check-writer'), 'and a file of a folder of your line "Folders:" by its ' +
     'path `<folder>/<path>`');
-  says(folders, 'is the file `<folder>/<path>`: the writer lists it under "Files:" by that ' +
-    'path, and you undo it in that folder.');
-  for (const form of ['`step end checks done --folder <name>`',
-    '`step end checks failed --folder <name>`',
+  says(folders, 'is the file `<folder>/<path>`.');
+  for (const form of ['give `step begin` and each `step end checks` `--folder <name>`',
     '`git -C .qory/change-requests/<name> stash push --include-untracked -- \':/\' \':!/.qory\'`',
-    '`git -C .qory/change-requests/<name> reset --keep <commit>`']) says(folders, form);
+    'When `step begin` prints "Run the git command below", run the line under it.']) {
+    says(folders, form);
+  }
 });

@@ -126,7 +126,7 @@ reviewer and the questions writer.
 10. Run `step end checks done` with the writer's last report, one `--attempt
    <agent>,check-writer,thinking` for each of the last 3 starts of the writer, where
    `<agent>` is the name of ${qory:agents/check-writer} without the prefix of the runtime,
-   such as `acceptance-check-writer`, and `--pushed acceptance-lock/main/<N>`, with the
+   and `--pushed acceptance-lock/main/<N>`, with the
    version `<N>` that the last `lock` stored. With a review finding left that gets a point,
    run `step end checks failed` instead, as "Failures" lists. Then do "The end".
 
@@ -209,11 +209,10 @@ in the working folder, and nothing else changed. Run `lock` as step 8 lists. Whe
 with 1, push nothing more. A line that starts with "Write the check of <criterion> again"
 sends the run to step 2 of "The order of the run": do steps 2 to 10 in change mode, with
 those criteria as the criteria of "Checks to write:".
-Otherwise start no writer: a line that starts with "Ask a member" ends the run as "Locked
-files" of `running-a-workflow` lists, a line that starts with "Report to a member", "Fix the
-setup" or "Push again" as step 8 lists for it, a line that starts with "Keep
-acceptance-lock version" as "No criterion changed" lists, and any other line as "Failures"
-lists. When the run is alone, run `<qory> run verdict passed`, and end with "No criterion
+Otherwise start no writer, and end: for "Ask a member", as "Locked files" of
+`running-a-workflow` lists; for "Report to a member", "Fix the setup" or "Push again", as
+step 8 lists; for "Keep acceptance-lock version", as "No criterion changed" lists; for any
+other line, as "Failures" lists. When the run is alone, run `<qory> run verdict passed`, and end with "No criterion
 changed. The plan's test command changed, so the run locked the checks again with it."
 Under a higher workflow, return that line as the report.
 
@@ -237,7 +236,8 @@ lists a change under "Changed:", do "A change an agent made" of
 `running-a-software-workflow` before `step end checks done`, and after a stored lock also
 before `step end checks failed`.
 
-When the starts of an agent ran out, run `git stash push
+When the starts of an agent ran out, or at the end "The run pushed acceptance lock with
+review findings left." with no finding marked `person`, run `git stash push
 --include-untracked -- ':/' ':!/.qory'` after `step end checks failed`, and record the
 verdict with `<qory> run verdict changes-requested --points <folder>/points.json`, as an end
 as "Back to the plan" does. Any other end through "Points" records it with
