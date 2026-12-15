@@ -11157,7 +11157,8 @@ function store(root, type, number, data, entry = {}) {
     writer: { kind: 'run', run_id: 'run-0' }, at: '2026-11-18T10:00:00Z', approvals: [],
     files: [{ filename: `${type}.json`, sha256: require('node:crypto').createHash('sha256')
       .update(fs.readFileSync(path.join(root, file))).digest('hex') }], ...entry });
-  artifact.newest_version = number;
+  const live = artifact.versions.filter((one) => one.cancelled !== true);
+  artifact.newest_version = live.length ? Math.max(...live.map((one) => one.number)) : null;
   write(root, 'index.json', index);
 }
 // NO_FINDING is the last line of an end check with nothing to fix.
@@ -17797,6 +17798,7 @@ test('end --offline: a version of a cancelled run is no base version', () => {
   const index = JSON.parse(fs.readFileSync(file, 'utf8'));
   const spec = index.artifacts.find((one) => one.type === 'spec');
   spec.versions.find((one) => one.number === 2).cancelled = true;
+  spec.newest_version = 1;
   fs.writeFileSync(file, JSON.stringify(index, null, 2));
   fs.rmSync(path.join(run.store, 'spec', 'main', 'v1'), { recursive: true, force: true });
   const result = offline(run);
@@ -19029,7 +19031,8 @@ const build = require(path.join(MODULES,
 // fields], newest first, written by run_7c3k1 unless fields has another writer.
 function entry(type, name, versions) {
   return { type, name, stage_id: 'st_6ns22c4pav', approved_version: null,
-    newest_version: Math.max(...versions.map(([number]) => number)),
+    newest_version: Math.max(...versions.filter(([, fields = {}]) => fields.cancelled !== true)
+      .map(([number]) => number)),
     changed_after_approval: false, versions: versions.map(([number, fields = {}]) => ({
       id: `av_${type}_${name}_${number}`, number, writer: { kind: 'run', run_id: 'run_7c3k1' },
       cancelled: false, stage_id: 'st_6ns22c4pav', note: null, at: '2026-11-15T09:00:00Z',
