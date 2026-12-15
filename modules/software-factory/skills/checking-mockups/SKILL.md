@@ -18,7 +18,8 @@ A designer works through the check list before it reports. A reviewer does the s
 2. Read each picture in `mockup-render/` as an image, each page in `mockup-pages/`, and
    `mockup-draft/screens.json`. In a packed page, read only the lines that a search finds.
 3. Work through the check list. A draft that follows a person's word against a criterion
-   is a finding: that word needs `Blocked: needs a change to criterion <ac-N>: <the change>`.
+   is a finding: that word needs
+   `Blocked: needs a change to criterion <ac-N>: <the change>`.
 4. When you get the path of `declines.md`, check each fact against its source. A false fact,
    or one you could not check, is a finding marked `writer` and `break`. With no path, leave
    any such file unread.

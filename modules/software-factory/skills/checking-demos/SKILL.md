@@ -20,7 +20,8 @@ each later step is `not-reached`, and the class sorts why the action failed.
 
 ## Judge a step
 
-1. Read the `title` and `expected` result of the step, then its `start` and `reached` frames.
+1. Read the `title` and `expected` result of the step, then its `start` and `reached`
+   frames.
 2. The step is `passed` when the `reached` frame shows each part of the `expected` result,
    with the same words, numbers and places. A different value, a missing element or an
    error message that the result does not list makes it `failed`.

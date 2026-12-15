@@ -6,13 +6,14 @@ description: Load before you write a walkthrough, and before you review one.
 # Checking walkthroughs
 
 A writer works through the check list before it reports. A reviewer does the section "Review
-of a walkthrough", then the check list. The layout is in ${qory:skills/writing-walkthroughs}.
+of a walkthrough", then the check list. The layout is in
+${qory:skills/writing-walkthroughs}.
 
 ## What the script enforces
 
-`checks.cjs check walkthrough` and the push check enforce only the diagrams: each code block
-is a Mermaid diagram that Qory Apiary draws, in a numbered group of `## Changes`. A break of
-that is no finding of a review, as `reviewing-drafts` lists.
+`checks.cjs check walkthrough` and the push check enforce only the diagrams: each code
+block is a Mermaid diagram that Qory Apiary draws, in a numbered group of `## Changes`. A
+break of that is no finding of a review, as `reviewing-drafts` lists.
 
 ## Review of a walkthrough
 

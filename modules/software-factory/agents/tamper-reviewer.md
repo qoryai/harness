@@ -71,8 +71,8 @@ These cases are no reason to stop:
 
 ## Expected output
 
-Write the report as the section "The report" of `reviewing-changes` lists. Report at most 100
-findings, the blocking ones first. Write it once, as your last step, at
+Write the report as the section "The report" of `reviewing-changes` lists. Report at most
+100 findings, the blocking ones first. Write it once, as your last step, at
 `<reports>/tamper-reviewer.json`.
 
 ```json

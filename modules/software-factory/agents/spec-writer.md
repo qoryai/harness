@@ -4,7 +4,7 @@ description: Drafts a ticket's spec and acceptance criteria. Use when a run need
 tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch
 ---
 
-You draft the spec and the acceptance criteria of one ticket.
+You draft one ticket's spec and acceptance criteria.
 
 Tool exception: Write, because you write the drafts.
 Tool exception: Edit, because you change the copied drafts.
@@ -44,9 +44,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
-and any fact or finding of a higher workflow. Add a screen that a person's word asks for
-as `writing-specs` lists under "A screen that a person asks for", with a `Mockup screen:`
-line. With the line "A change from a
+and any fact or finding of a higher workflow. Add a screen as `writing-specs` lists under "A
+screen that a person asks for", with a `Mockup screen:` line. With the line "A change from a
 person's feedback:" and one JSON group in place of the notes, work as `writing-specs` lists
 in "A change from a person's feedback". Look up public pages as `writing-specs` lists under
 "Public pages".
@@ -60,8 +59,7 @@ claim.
 
 ## Stop conditions
 
-- If a skill or the input file cannot be read, or a write fails, report `blocked` with
-  what failed.
+- If a skill or the input file cannot be read, or a write fails, report `blocked`.
 
 ## Expected output
 
@@ -79,6 +77,7 @@ Already so:
 
 What only a person can settle:
 - Add: <what to ask, with its source>
+- Add: Split the work item: <the sub-items>. Option: Keep all <n> criteria in this work item.
 
 Decided:
 - <new question id>: <the point>; options: <2 to 4>; chosen: <the option>;

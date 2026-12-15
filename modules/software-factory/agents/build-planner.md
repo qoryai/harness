@@ -48,8 +48,8 @@ plan: change only the deliverables that list one of those criteria.
 
 With a line "Feedback changes:", each "Fix first: p<N>: <change>" line under it is a point
 of `feedback.json`. For each criterion on the line whose check is
-`Tests`, change its `text` in `acceptance-criteria.json` at the top of the artifact folder to
-say what the person asks, as "Stop conditions" lists. "Fix first: p<N>: Add <ac-N>:
+`Tests`, change its `text` in `acceptance-criteria.json` at the top of the artifact folder
+to say what the person asks, as "Stop conditions" lists. "Fix first: p<N>: Add <ac-N>:
 <change>" adds that criterion, with the `check` `Tests`; "Fix first: p<N>: Remove <ac-N>:
 <change>" marks it removed. Plan against the result, and list each change under "Changed:".
 No other "Fix first:" line changes a criterion, whatever it names. When the build cannot
@@ -67,10 +67,10 @@ When you start again, fix the findings, and repeat your newest list, changed.
   no way does what its words ask, change its words in `acceptance-criteria.json` at the top
   of the artifact folder to words that the build can meet and that keep what the member
   asked for. Change the `text` of that criterion only: no check, no id, no other criterion,
-  and no other byte. List each change under "Changed:". Only when no such words exist, report
-  `Blocked: needs a change to criterion <ac-N>: <the change>`, with the wording that the
-  build can meet as `<the change>`; when no wording and no other way meets it at all, write
-  `none: <what blocks it>` as `<the change>`. When the newest `questions.json`
+  and no other byte. List each change under "Changed:". Only when no such words exist,
+  report `Blocked: needs a change to criterion <ac-N>: <the change>`, with the wording that
+  the build can meet as `<the change>`; when no wording and no other way meets it at all,
+  write `none: <what blocks it>` as `<the change>`. When the newest `questions.json`
   answers "What changed for <AC-N>, ...?" with "Undo this change", change none of its words,
   and report that line. If the plan needs a new
   criterion or a change to the spec, report its "Blocked:" line.

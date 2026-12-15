@@ -5,8 +5,8 @@ description: Load before you write a decision record.
 
 # Writing decisions
 
-Load ${qory:skills/artifact-text} and ${qory:skills/checking-decisions}, which states what the
-record must meet, before you write.
+Load ${qory:skills/artifact-text} and ${qory:skills/checking-decisions}, which states what
+the record must meet, before you write.
 
 ## Where a record starts
 
@@ -107,7 +107,7 @@ act on. Name a criterion by its text in quotes, never by its id alone.
 ## Review comments and notes
 
 Decide on each open review comment by ${qory:skills/replying-to-comments}, and apply it as
-step 5 of `checking-decisions` lists. A `note` is a person's word on the work, with no reply;
-the latest word wins. Write each comment that you decline to `declines.md` at the top of the
-artifact folder: its id, the fact that rules it out, and a source file that the reviewer can
-read.
+step 5 of `checking-decisions` lists. A `note` is a person's word on the work, with no
+reply; the latest word wins. Write each comment that you decline to `declines.md` at the top
+of the artifact folder: its id, the fact that rules it out, and a source file that the
+reviewer can read.

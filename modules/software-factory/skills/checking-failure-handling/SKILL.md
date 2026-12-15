@@ -16,8 +16,8 @@ Load `reviewing-changes` first and `judging-findings` next.
 ## The area
 
 The whole change, for a failure that it drops, repeats or leaves half done: an error, a
-timeout, a message that is lost or delivered twice, and a worker that stops. Write no finding
-about code that the change does not touch and does not newly call.
+timeout, a message that is lost or delivered twice, and a worker that stops. Write no
+finding about code that the change does not touch and does not newly call.
 
 ## Review of failure handling
 
@@ -30,8 +30,8 @@ about code that the change does not touch and does not newly call.
    replaced by a new one that loses the cause; and a state that is `done` before the work
    finished.
 3. Timeouts: for each call out of step 1, find its timeout. Look for a call with none, where
-   the default waits for ever; a timeout longer than the timeout of the caller; and a lock or
-   a wait with no limit.
+   the default waits for ever; a timeout longer than the timeout of the caller; and a lock
+   or a wait with no limit.
 4. Retries: look for a retry of an action that does harm twice, such as a payment, with no
    key that makes the second try a no-op; a retry with no limit or with no wait between
    tries; a retry of an error that cannot change, such as a rejected input; and a retry

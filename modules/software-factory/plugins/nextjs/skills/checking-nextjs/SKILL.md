@@ -13,7 +13,8 @@ Load `reviewing-changes` first and `judging-findings` next.
   Glob. Read `package.json` for the version of Next.js.
 - `repositories`, when it exists: the `diff` and the copy of each other folder of the change.
 - `suite_result`: its `output_tail` is the source of a `failing check` proof.
-- `previous_findings` and `build_report`, when they exist. A claim in the report is no proof.
+- `previous_findings` and `build_report`, when they exist. A claim in the report is no
+  proof.
 
 Run no build and start no server.
 
@@ -45,8 +46,8 @@ When `previous_findings` exists, repeat or close each finding of this area by it
 6. Hydration: a component that renders a different value on the server and in the browser,
    such as `Date.now()` during render, with no guard.
 7. The same defect in each file is a separate finding.
-8. Write no finding for a red suite. You may cite the lines of `output_tail` that show a check
-   fail as the `failing check` of a defect that you name. Prove other defects with a
+8. Write no finding for a red suite. You may cite the lines of `output_tail` that show a
+   check fail as the `failing check` of a defect that you name. Prove other defects with a
    `failing input`.
 
 ## Blocking in this area

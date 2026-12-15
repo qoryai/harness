@@ -47,10 +47,10 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 
 You get the paths of the input file and the artifact folder, the run's number, the code
-explorer's report, the lines under "Destinations:", any line "Folders:" with the module lines
-of each folder on it, and any line that starts with `Extensions:`. Read yourself the files
-the proposal rests on. When the input file has `destinations`, write `targets.json` and the
-destination of each part, as the section "Targets" of `writing-proposals` lists.
+explorer's report, the lines under "Destinations:", any line "Folders:" with the module
+lines of each folder on it, and any line that starts with `Extensions:`. Read yourself the
+files the proposal rests on. When the input file has `destinations`, write `targets.json`
+and the destination of each part, as the section "Targets" of `writing-proposals` lists.
 
 When you start again, repeat the lists of your newest report, changed for this start, and
 change the draft for each finding. For a finding marked `person`, list the question with the

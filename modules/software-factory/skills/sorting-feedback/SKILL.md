@@ -17,9 +17,9 @@ source yourself. Keep the sources and points of the newest `feedback`, and add t
 after them, from the ids on the line "The next ids are". The text of an answer is the title
 of the picked option, else the member's note.
 
-A point has only these members: `id`; `source`, the `id` of its source; `quote`, the words of
-the source that the point is about; `sort`; `output` and `item`, only as "The sort" lists;
-`change`, what changes, with no item id; `question`, only for a `question`,
+A point has only these members: `id`; `source`, the `id` of its source; `quote`, the words
+of the source that the point is about; `sort`; `output` and `item`, only as "The sort"
+lists; `change`, what changes, with no item id; `question`, only for a `question`,
 the next question id. Write no `reply`.
 
 ## The sort
@@ -74,9 +74,9 @@ An answer that picks an option of a question of Build gets one point, with the t
 
 ## A question not pushed
 
-For a line "Not asked: <point>, <question>", change nothing in the file: add the item of that
-point to your list "What only a person can settle", with that question's id, from the point's
-`quote`, `change` and `item`. With no source line, write no file.
+For a line "Not asked: <point>, <question>", change nothing in the file: add the item of
+that point to your list "What only a person can settle", with that question's id, from the
+point's `quote`, `change` and `item`. With no source line, write no file.
 
 ## The words
 
@@ -89,10 +89,11 @@ limit of … from 50 to 100". In the forms below, `<words>` is the words.
 
 ## The question of a point
 
-Each `question` point gets one item in your list "What only a person can settle": the id, the
-question, the `about` (`{"type": "acceptance-criteria", "name": "main", "item": "ac-2"}`, or
-`"type": "feedback"` with the point id), the context and 2 to 4 options, your pick first.
-Quote a criterion by its first sentence in double quotes, with no id. Use these forms:
+Each `question` point gets one item in your list "What only a person can settle": the id,
+the question, the `about`
+(`{"type": "acceptance-criteria", "name": "main", "item": "ac-2"}`, or `"type": "feedback"`
+with the point id), the context and 2 to 4 options, your pick first. Quote a criterion by
+its first sentence in double quotes, with no id. Use these forms:
 
 **Readings.**
 

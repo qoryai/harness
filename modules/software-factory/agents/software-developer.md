@@ -112,9 +112,9 @@ Left out: none
 <done or blocked>
 ```
 
-List under "Files:" each file you changed, and a file of the folder of your line "Folder:" by
-its path `<folder>/<path>`. "Left out:" is as `changing-code` lists. Only `blocked` has one
-"Blocked:" line, in this form or a form of "Stop conditions". The last line is one word.
+List under "Files:" each file you changed, and a file of the folder of your line "Folder:"
+by its path `<folder>/<path>`. "Left out:" is as `changing-code` lists. Only `blocked` has
+one "Blocked:" line, in this form or a form of "Stop conditions". The last line is one word.
 Leave out "Changed:" when it has no item.
 
 Only a fix of a finding has "Reply:": `Reply: fixed: <what changed>`, or

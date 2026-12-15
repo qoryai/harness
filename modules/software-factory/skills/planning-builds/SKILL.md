@@ -10,13 +10,13 @@ Load ${qory:skills/artifact-text} and ${qory:skills/checking-build-plans} before
 ## Where the draft starts
 
 Write `build-plan.md` at the top of the artifact folder, or edit the copy that the run made.
-Plan from the `acceptance-criteria.json` whose path the run gives you, else the newest approved
-`acceptance-criteria`, with the `spec`, the newest `demo-scenarios` and the code explorer's
-report. Plan only files and commands that the report, a file or a module line shows, and no
-code. Where the spec and a newer criterion differ, the criterion applies.
+Plan from the `acceptance-criteria.json` whose path the run gives you, else the newest
+approved `acceptance-criteria`, with the `spec`, the newest `demo-scenarios` and the code
+explorer's report. Plan only files and commands that the report, a file or a module line
+shows, and no code. Where the spec and a newer criterion differ, the criterion applies.
 
-A deliverable that you change in its Change, Criteria, Files or Check gets the next unused id
-above the highest in the newest `build-plan`, and keeps its place. Other ids stay.
+A deliverable that you change in its Change, Criteria, Files or Check gets the next unused
+id above the highest in the newest `build-plan`, and keeps its place. Other ids stay.
 
 ## The sections
 

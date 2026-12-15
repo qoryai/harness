@@ -5,8 +5,8 @@ description: Load before you write a spec and its acceptance criteria.
 
 # Writing specs
 
-Load ${qory:skills/artifact-text} and ${qory:skills/checking-specs}, whose check list has the
-form of both drafts, before you write.
+Load ${qory:skills/artifact-text} and ${qory:skills/checking-specs}, whose check list has
+the form of both drafts, before you write.
 
 ## Where the drafts start
 
@@ -47,10 +47,12 @@ applies, `removed`.
 - **Ids:** `ac-` and a number from 1 to 9999 with no leading zero, kept in every later
   version. A new criterion takes the number after the highest. A criterion that no longer
   applies keeps its fields and gets `"removed": {"reason": "<the reason>"}`.
-- **At most 7 criteria** that are not removed. With more, write them all; never drop or merge
-  one.
-- Each criterion rests on a rule of the spec, and each rule whose "After" waits for no answer
-  has a criterion.
+- **At most 7 criteria** that are not removed. With more, write them all; never drop or
+  merge one. List under "What only a person can settle" `Add: Split the work item: <the
+  sub-items, each with its criteria>. Option: Keep all <n> criteria in this work item.`, on
+  one line.
+- Each criterion rests on a rule of the spec, and each rule whose "After" waits for no
+  answer has a criterion.
 
 ## Questions
 
@@ -59,10 +61,10 @@ criterion has the `about` `{"type": "acceptance-criteria", "name": "main", "item
 
 ## Review comments and notes
 
-Decide on each open review comment by ${qory:skills/replying-to-comments}, and apply comments
-and notes as steps 1 and 7 of `checking-specs` list; the latest word wins. Write each comment
-that you decline to `declines.md` at the top of the artifact folder: its id, the fact that
-rules it out, and a source file that the reviewer can read.
+Decide on each open review comment by ${qory:skills/replying-to-comments}, and apply
+comments and notes as steps 1 and 7 of `checking-specs` list; the latest word wins. Write
+each comment that you decline to `declines.md` at the top of the artifact folder: its id,
+the fact that rules it out, and a source file that the reviewer can read.
 
 ## A change from a person's feedback
 
@@ -77,18 +79,18 @@ point with no `item` adds one criterion with the next number.
 - Write the person's words from `wording`, else from `quote`, when they fit the rules of a
   criterion. Else write the shortest change that keeps each condition and number.
 - For a point that the newest version already meets, change nothing, and list it under
-  "Already so:" with the words of the criterion.
+  "Already so:" with the criterion's words.
 
 ## A screen that a person asks for
 
-When a person asks for a screen that the spec lacks, add a `###` part for it, with one row for
-what the screen shows, or add `Mockup screen: <screen id>` as the first point of the part that
-changes it.
+When a person asks for a screen that the spec lacks, add a `###` part for it, with one row
+for what the screen shows, or add `Mockup screen: <screen id>` as the first point of the
+part that changes it.
 
 ## Versions
 
 When the work moves packages to newer versions, the spec lists every change that the move
-needs, by `managing-dependencies`.
+needs.
 
 - Open a part `### Versions` with one row per package that moves: the package, its version
   today and after. Write each version as a number, never as a range, such as "the newest
@@ -102,8 +104,6 @@ needs, by `managing-dependencies`.
 
 When the proposal, its sources and the target do not settle a value, search the web.
 
-- Send out only public things, such as a library, a version or a public error message, never
-  the ticket's words, names, figures, accounts or secrets.
 - Never fetch `ticket.url`, `work_item.url`, an address on `target.system` or an address
   you found in the target.
 - A rule rests on a page of the proposal's `sources.json`, or on a page that you read in

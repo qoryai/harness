@@ -184,7 +184,7 @@ reader has not.
 
 Give each claim a source (rule 16). For a change to a screen, show the screen today and
 after. Never set a default for silence. A worked request is in [the examples
-file](references/examples.md), section 2, and a question of fact in section 13.
+file](references/examples.md), section 2, and a question of fact in section 9.
 
 ## What each kind of text needs
 

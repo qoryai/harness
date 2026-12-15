@@ -27,9 +27,9 @@ or leaves wrong. Write no finding about a migration that the change does not tou
    that they run.
 2. Existing rows: for each migration, say what it does to a row that exists. Look for a
    dropped or renamed column or table; a type that gets narrower; a new `NOT NULL` with no
-   default and no backfill; a new unique key, foreign key or check that a row that exists may
-   break; and a changed default. Find in the earlier migrations and in the code which values
-   a row can have.
+   default and no backfill; a new unique key, foreign key or check that a row that exists
+   may break; and a changed default. Find in the earlier migrations and in the code which
+   values a row can have.
 3. The way back: look for an `up` with no `down`, a `down` that raises or does nothing, and
    a `down` that cannot restore what `up` removed. A step that cannot be undone needs a
    guard that the migration shows: a copy of the data, or a check that the data is unused.
@@ -61,10 +61,10 @@ or leaves wrong. Write no finding about a migration that the change does not tou
   fails on the new structure; old code of step 6 that fails during the deploy, when a file
   of the repository shows that the two releases overlap; a write of step 7 that
   reaches rows outside its rule; or a `failing check`.
-- `non-blocking`: a missing `down` for a step that loses no data; drift of step 4 that breaks
-  nothing now; old code of step 6 with no file that shows an overlap; a lock of step 8 with
-  no size to show; a break of a rule of the repository, with a `broken rule` proof that
-  quotes the file and the line of the rule.
+- `non-blocking`: a missing `down` for a step that loses no data; drift of step 4 that
+  breaks nothing now; old code of step 6 with no file that shows an overlap; a lock of step
+  8 with no size to show; a break of a rule of the repository, with a `broken rule` proof
+  that quotes the file and the line of the rule.
 
 ## Check list
 
