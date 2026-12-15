@@ -6,7 +6,8 @@ description: Load before you write a walkthrough, and before you review one.
 # Checking walkthroughs
 
 A writer works through the check list before it reports. A reviewer does the section "Review
-of a walkthrough", then the check list. The layout is in ${qory:skills/writing-walkthroughs}.
+of a walkthrough", then the check list. The layout is in
+${qory:skills/writing-walkthroughs}.
 
 ## What the script enforces
 
@@ -19,8 +20,8 @@ finding of a review, as `reviewing-drafts` lists. They also check:
   status.
 - The list is of the verified commit.
 - A file of a folder of `folders` other than the working folder is `<name>: <path>`, in the
-  list and in its file line. A source `` `<name>: <path>:<line>` `` at the end of a file line
-  has the form of a `path:line`.
+  list and in its file line. A source `` `<name>: <path>:<line>` `` at the end of a file
+  line has the form of a `path:line`.
 
 ## Review of a walkthrough
 

@@ -23,5 +23,5 @@ Change a test only when it is wrong, and state why in `Cause:`. Never change a l
 ## Fix the cause
 
 Fix the cause once, in the code that every caller shares. Run the red checks until they are
-green, then lint, types and build as `changing-code` lists. When you find no cause, change no
-more files, and report the last line of each red check after `Cause:` as "not found:".
+green, then lint, types and build as `changing-code` lists. When you find no cause, change
+no more files, and report the last line of each red check after `Cause:` as "not found:".

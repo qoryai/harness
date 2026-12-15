@@ -13,11 +13,11 @@ fails on the start commit and passes once the code meets its criteria.
 ## Where each check goes
 
 Read the newest build plan, `build-plan/main/v<N>/build-plan.md` with the largest `<N>`, and
-the newest approved acceptance criteria. A check path is a relative path with no space and no
-`.` or `..` part, whose file name has an extension, such as `tests/export.test.ts`; `n/a`,
-`none`, `-`, `TBD` and a scenario id are none. Each row of `## Deliverables` whose Check is a
-check path has one check at that path, for the criteria of its Criteria cell. Where the spec
-and a newer criterion differ, the criterion applies.
+the newest approved acceptance criteria. A check path is a relative path with no space and
+no `.` or `..` part, whose file name has an extension, such as `tests/export.test.ts`;
+`n/a`, `none`, `-`, `TBD` and a scenario id are none. Each row of `## Deliverables` whose
+Check is a check path has one check at that path, for the criteria of its Criteria cell.
+Where the spec and a newer criterion differ, the criterion applies.
 
 The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 
@@ -42,10 +42,10 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 The command of a check is the command of the targeted row whose Test files match the Check
 path, filled with the path as `running-checks` lists.
 Give each check a path that matches the Test files of exactly one targeted row of the build
-plan, of letters, digits and `. _ / @ + -`: `run targeted`, `probe` and `lock` stop on another
-path. Add no flag, no variable and no other path. A row with two criteria has two entries
-under `checks`, each with the same path and command. Put checks of two criteria that share a
-folder under a `{folder}` row in one test file, or in separate folders.
+plan, of letters, digits and `. _ / @ + -`: `run targeted`, `probe` and `lock` stop on
+another path. Add no flag, no variable and no other path. A row with two criteria has two
+entries under `checks`, each with the same path and command. Put checks of two criteria that
+share a folder under a `{folder}` row in one test file, or in separate folders.
 
 ## The time of a check
 
@@ -80,8 +80,8 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in the
 - One green run is right when the code of the start commit already does what the criterion
   asks: keep the check with `"already_met": true` in place of `failed_with`, and list the
   claim. A kept locked check stays as it is, unless your input has the line "Write the check
-  of <ac-N> again: its locked check passed with the build plan's new command.": then it takes
-  `"already_met": true` too.
+  of <ac-N> again: its locked check passed with the build plan's new command.": then it
+  takes `"already_met": true` too.
 
 `.reports/runs/` has only the records of the runs in this session. A run of an earlier
 session has no record there, and its report, such as one in the build ledger, is no evidence

@@ -42,11 +42,11 @@ record", then the check list. Load ${qory:skills/visuals} when the record has a 
 ## Check list
 
 A break that the checks script checks is no finding, as `reviewing-drafts` lists. It checks
-the form of the record, of each decision and of the line "The spec leaves no technical choice
-open.", that "Rests on:" lists live criteria and copies no sentence of a criterion it cites,
-that "Question:" lists a question in the state that the decision needs, and, for an open
-decision, one with no recommended option that is open or that this run asked, the ids, the
-links, each path of the machine the run is on, and each `![` and `<img`. Judge the rest:
+the form of the record, of each decision and of the line "The spec leaves no technical
+choice open.", that "Rests on:" lists live criteria and copies no sentence of a criterion it
+cites, that "Question:" lists a question in the state that the decision needs, and, for an
+open decision, one with no recommended option that is open or that this run asked, the ids,
+the links, each path of the machine the run is on, and each `![` and `<img`. Judge the rest:
 
 - The text "The spec leaves no technical choice open." stands only when the spec's
   `## Changes` parts leave no technical choice open, no further choice exists, and no

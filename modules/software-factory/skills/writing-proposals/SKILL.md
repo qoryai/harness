@@ -7,15 +7,15 @@ description: Load before you write a proposal, and before you review a proposal 
 
 Load ${qory:skills/artifact-text} and ${qory:skills/checking-proposals} before you write.
 
-The proposal is Markdown that members read. It contains no assumption: settle each unknown by
-reading, decide it, or list a question in your report with the option you recommend, by the
-rule "Decide or ask". Describe the work in the words of its kind of work.
+The proposal is Markdown that members read. It contains no assumption: settle each unknown
+by reading, decide it, or list a question in your report with the option you recommend, by
+the rule "Decide or ask". Describe the work in the words of its kind of work.
 
 ## Write the proposal
 
 Write the proposal in `proposal.md` at the top of the artifact folder, its sources in
-`sources.json` next to it, and, when the input file has `destinations`, `targets.json`, as the
-section "Targets" lists.
+`sources.json` next to it, and, when the input file has `destinations`, `targets.json`, as
+the section "Targets" lists.
 
 When a newest proposal exists, the run copies its files to the top of the artifact folder
 before your first start. Edit them in place, as `reading-the-work` lists:
@@ -32,14 +32,14 @@ before your first start. Edit them in place, as `reading-the-work` lists:
 ## The sections
 
 The proposal has five sections, in this order: `## Summary`, `## Background`,
-`## Proposed solution`, `## Track` and `## Sources`. On the fast track, `## Commands` follows
-`## Track`, and "Another folder" adds `## Commands in <name>` after it.
+`## Proposed solution`, `## Track` and `## Sources`. On the fast track, `## Commands`
+follows `## Track`, and "Another folder" adds `## Commands in <name>` after it.
 
 It follows the section "Markdown documents" of `artifact-text`, with its parts under
 `## Proposed solution`, except: the section "Limits" replaces its rules on the summary, the
 first paragraph of the background, a part's picture and points, and the word limit; the
-section "Write the proposal" replaces its rule that every other line stays byte for byte; and
-a part opens with its destination line, as the section "Targets" lists.
+section "Write the proposal" replaces its rule that every other line stays byte for byte;
+and a part opens with its destination line, as the section "Targets" lists.
 
 Write for a person who reads no code and opens no file: describe what people see and the
 outcome of the change.
@@ -50,8 +50,8 @@ outcome of the change.
   last sentence names each such part, such as "The start date waits for an answer."
 - The background starts with one paragraph on why the work exists.
 - The proposed solution opens with the recommendation in one sentence, then a table
-  "Alternative" | "Why not" for the alternatives you weighed. Each "Why not" states a cost or
-  a fact.
+  "Alternative" | "Why not" for the alternatives you weighed. Each "Why not" states a cost
+  or a fact.
 - Each part has its picture, then points, one outcome per point. A single change is one
   sentence, the part's first point, with no picture and no reason for having none.
 - Each row of a Today/After table changes something.
@@ -59,8 +59,8 @@ outcome of the change.
 ## Leave out
 
 Leave out process, replies to comments, what stays as it is today, the answers themselves
-(state the outcome they settle), and who asked. For replies to the reviewer, follow rule 21 of
-${qory:skills/simple-communication}.
+(state the outcome they settle), and who asked. For replies to the reviewer, follow rule 21
+of ${qory:skills/simple-communication}.
 
 ## Every section
 
@@ -84,13 +84,13 @@ number or code in it, except in the sentence that states where a secret is.
 - Write a part that an open question covers in the direction of its recommended option, with
   one point on what changes with another answer, such as "If the answer is to show both
   dates, the email shows one date for each parcel."
-- In a later round, as `reading-the-work` defines it, decide a gap that no answer and no open
-  review comment raises, unless the rule "Decide or ask" says to ask.
+- In a later round, as `reading-the-work` defines it, decide a gap that no answer and no
+  open review comment raises, unless the rule "Decide or ask" says to ask.
 - When an answer states limits and gives the choice back, choose inside them, with no point
   on another answer, and list the choice under "Decided" with the answered question.
 - Leave a part without a solution only when its open question has no recommended option:
-  write one point that the part waits for that answer. In your report, mark only such an item
-  as deciding the direction.
+  write one point that the part waits for that answer. In your report, mark only such an
+  item as deciding the direction.
 
 ## The track
 
@@ -120,9 +120,9 @@ The section "The track" of `checking-proposals` lists what each kind covers, and
 `Extensions:` changes the lists.
 
 The checks script refuses the fast track with a changed file that no line under "Facts:" of
-the code explorer's report names, and with one in a sensitive area. Propose the standard track
-when the work fits no kind or more than one, touches a sensitive area, or leaves you unsure,
-and for a change of one line of code other than a comment.
+the code explorer's report names, and with one in a sensitive area. Propose the standard
+track when the work fits no kind or more than one, touches a sensitive area, or leaves you
+unsure, and for a change of one line of code other than a comment.
 
 Write `## Track` in one of two forms:
 
@@ -132,8 +132,8 @@ Write `## Track` in one of two forms:
   and the exact change: which text, from what to what, and in which places.
   Write each changed file in a code span, as `## Sources` lists it, and nothing else: each
   changed text or value goes in double quotes, such as "#2563eb" becomes "#1d4ed8". Then
-  "Reason: " and why the change keeps what the product does, judged against each changed file,
-  in at most 300 characters after "Reason: ". For example:
+  "Reason: " and why the change keeps what the product does, judged against each changed
+  file, in at most 300 characters after "Reason: ". For example:
 
   ```text
   Fast track: a text that the product shows. The label "Go" becomes "OK" in `i18n/en.json`.
@@ -142,43 +142,45 @@ Write `## Track` in one of two forms:
 
 List each changed file as a `file` entry of `sources.json` and under `## Sources`, by its
 exact path, never a folder or a pattern. A change to a file with no extension takes the
-standard track. Write nothing else under `## Track`, and judge the track again in each round.
-When a finding on the track stays open, or `check proposal` refuses the fast track, write
-"Standard track.", with no `## Commands`.
+standard track. Write nothing else under `## Track`, and judge the track again in each
+round. When a finding on the track stays open, or `check proposal` refuses the fast track,
+write "Standard track.", with no `## Commands`.
 
 ## The commands
 
 On the fast track, write `## Commands` after `## Track`: one table with the columns `Kind`,
-`Command`, `Test files`, `Result file`, `Result format` and `Source`, with one row for each of
-the kinds `lint`, `build` and `full`, and a row `serve` when a report, a file or a module line
-shows the command that starts the app.
+`Command`, `Test files`, `Result file`, `Result format` and `Source`, with one row for each
+of the kinds `lint`, `build` and `full`, and a row `serve` when a report, a file or a module
+line shows the command that starts the app.
 
 - **Test files:** for `full`, the globs of its module line, each in backticks, or `none`.
   Else `none`.
 - **Result file:** for `full`, the JUnit XML file that it writes, or `none`. Else `none`.
 - **Result format:** `junit` with a Result file, else `none`.
-- **Command:** one that the code explorer's report, a file or a module line shows. For `lint`
-  and `build` with none, write `none` in Command and the three cells after it, and the reason
-  in Source, such as "The repository has no linter." Never write `none` in `full`.
-- **Source:** `repository: <file>`, `module: <name>` or `found: <file>:<line>`: the file that
-  declares the command, the module line that offers it, or the file and line that state it.
+- **Command:** one that the code explorer's report, a file or a module line shows. For
+  `lint` and `build` with none, write `none` in Command and the three cells after it, and
+  the reason in Source, such as "The repository has no linter." Never write `none` in
+  `full`.
+- **Source:** `repository: <file>`, `module: <name>` or `found: <file>:<line>`: the file
+  that declares the command, the module line that offers it, or the file and line that state
+  it.
 
 The session may give you module lines, of the form
-`<kind> | <command> | <test files> | <result file> | <format> | module: <name>`. A command of
-the repository wins for its kind when it meets the rules above. Else copy the module line of
-`lint`, `build`, `full` or `serve` into the row.
+`<kind> | <command> | <test files> | <result file> | <format> | module: <name>`. A command
+of the repository wins for its kind when it meets the rules above. Else copy the module line
+of `lint`, `build`, `full` or `serve` into the row.
 
 The session may also give you module points: the module pick for a kind of check in
-`qory.yaml` is missing or wrong, with its fix first. Only a person can settle a module point.
-List each under "What only a person can settle" as an `Add:` item: ask the person to make the
-change that its fix states, with the fix quoted as its source. It has no recommended option.
-For that kind, the rules above apply as with no module line.
+`qory.yaml` is missing or wrong, with its fix first. Only a person can settle a module
+point. List each under "What only a person can settle" as an `Add:` item: ask the person to
+make the change that its fix states, with the fix quoted as its source. It has no
+recommended option. For that kind, the rules above apply as with no module line.
 
 With no full test suite, write the track Standard.
 
 When the `serve` row has a command, write one line under the table: `App address: ` and the
-app's `http` or `https` address in backticks, from the code explorer's report, a file, or the
-line `App address: <url>` after the `serve` module line.
+app's `http` or `https` address in backticks, from the code explorer's report, a file, or
+the line `App address: <url>` after the `serve` module line.
 
 ## The sources
 
@@ -250,9 +252,9 @@ in one sentence of the background, such as "The file `config/app.yaml` contains 
 key." With no files of the target to read, write no file name of the target and no command.
 
 A proposal is no spec: details such as each screen state, field or edge case belong in the
-spec of the Shape stage. An edge case or a field that the ticket or an answer settles, or that
-a decision rests on, stays in the proposal, except in a move to newer versions, as the section
-"A move to newer versions" lists. The proposal has no plan, acceptance criteria,
+spec of the Shape stage. An edge case or a field that the ticket or an answer settles, or
+that a decision rests on, stays in the proposal, except in a move to newer versions, as the
+section "A move to newer versions" lists. The proposal has no plan, acceptance criteria,
 deliverables, proposed label or stage, or questions.
 
 ## A move to newer versions

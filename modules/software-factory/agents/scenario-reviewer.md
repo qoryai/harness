@@ -42,9 +42,9 @@ The draft is `demo-scenarios.md` at the top of the artifact folder. Read the new
 
 ## Stop conditions
 
-- If a skill, the input file, the artifact folder, the newest acceptance criteria, the newest
-  spec, the draft, or a file of answers, an earlier version or review comments cannot be
-  read, report `blocked` with its name or path. Go on when a version has no folder.
+- If a skill, the input file, the artifact folder, the newest acceptance criteria, the
+  newest spec, the draft, or a file of answers, an earlier version or review comments cannot
+  be read, report `blocked` with its name or path. Go on when a version has no folder.
 - List a mockup file that cannot be read under "Could not read", and a step that rests only
   on it under "Unverified:".
 

@@ -6,14 +6,14 @@ description: Load before you write a proposal, and before you review one. Contai
 # Checking proposals
 
 A writer works through the check list before it reports. A reviewer does "Review of a
-proposal", then the check list. Load ${qory:skills/visuals} for a diagram or a wireframe, and
-a reviewer loads ${qory:skills/writing-proposals} for a wireframe.
+proposal", then the check list. Load ${qory:skills/visuals} for a diagram or a wireframe,
+and a reviewer loads ${qory:skills/writing-proposals} for a wireframe.
 
 ## Limits
 
 A proposal version has at most 10 files and 5 MiB in total: `proposal.md`, at most one
-`sources.json` of at most 1 MiB, at most one `targets.json`, and wireframes ending in `.svg`.
-A `why` or `ref` of `sources.json` may contain a file name.
+`sources.json` of at most 1 MiB, at most one `targets.json`, and wireframes ending in
+`.svg`. A `why` or `ref` of `sources.json` may contain a file name.
 
 ## sources.json
 
@@ -32,7 +32,8 @@ It lists every source used, except a file whose path has a refused character:
     `.qory/repositories`; for a `file` of a destination, its id; else none. One line of 1 to
     200 characters. A `container` that starts with `tg_` is an id of `destinations` in the
     input file.
-  - `locator`: the part used, such as `lines 40-48`, one line of 1 to 500 characters, or none.
+  - `locator`: the part used, such as `lines 40-48`, one line of 1 to 500 characters, or
+    none.
   - `why`: why the source matters, one line of 1 to 500 characters.
 - A `file` ref never contains `.qory/repositories`, `/tmp/qory-destinations`, a `..` part or
   a path of the machine the run is on.
@@ -75,8 +76,8 @@ Then check the track.
 
 When you are told where `declines.md` is, check the fact of each review comment it lists
 against its source; else leave it unread. A fact that holds makes the refusal `no break`. A
-false fact, or one you could not check, is a finding marked `writer` and `break`, with nothing
-under "Unverified:".
+false fact, or one you could not check, is a finding marked `writer` and `break`, with
+nothing under "Unverified:".
 
 ## The track
 
@@ -90,9 +91,9 @@ The kinds:
 
 A look-only change changes only colour, typography, spacing, borders, corner radius and
 shadows, never layout (`display`, `position`, `grid`, `flex`, width and height), a font file
-or `@font-face`. A text value counts only where the code shows it, such as JSX text, an `alt`
-attribute or the message of an error call, and never in a constant, an object or a message
-that code compares or parses. The code around it stays the same.
+or `@font-face`. A text value counts only where the code shows it, such as JSX text, an
+`alt` attribute or the message of an error call, and never in a constant, an object or a
+message that code compares or parses. The code around it stays the same.
 
 The sensitive areas:
 
@@ -122,13 +123,13 @@ marked `writer`, `direction` and `no break`, with the fix "Standard track.":
   reads.
 
 On the fast track, each command of `## Commands` and the line `App address:` come from the
-code explorer's report, a file or a module line: read each `found:` Source. A command that its
-source does not state is a finding.
+code explorer's report, a file or a module line: read each `found:` Source. A command that
+its source does not state is a finding.
 
 A reviewer ends each report that is not `blocked` with the record of the track, right before
-the last word: "Track read:", a code block with the lines of `## Track` as the draft has them,
-then "Track review: changes-needed" with a finding on the track, else "Track review: clean",
-each line and fence at the start of its line:
+the last word: "Track read:", a code block with the lines of `## Track` as the draft has
+them, then "Track review: changes-needed" with a finding on the track, else "Track review:
+clean", each line and fence at the start of its line:
 
 ```text
 Track read:
@@ -141,8 +142,8 @@ Track review: clean
 clean
 ```
 
-`check proposal` refuses the fast track unless the newest report of the proposal reviewer has
-this record of `## Track` as the draft has it now, with "Track review: clean". Then the
+`check proposal` refuses the fast track unless the newest report of the proposal reviewer
+has this record of `## Track` as the draft has it now, with "Track review: clean". Then the
 writer writes "Standard track.".
 
 ## Check list
@@ -199,8 +200,8 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
   ${qory:skills/visuals}, and each wireframe "Wireframes" of `writing-proposals`.
 - A code block comes after the picture of its part, only when a person needs it to
   understand the change.
-- A wireframe of the newest proposal that still applies is at the top of the artifact folder,
-  unchanged unless a word or a finding concerns it.
+- A wireframe of the newest proposal that still applies is at the top of the artifact
+  folder, unchanged unless a word or a finding concerns it.
 - Each open question that a part rests on exists, except in a run with no number, with the
   recommended option that the part follows: for a writer, in its report; for a reviewer, in
   this run's `questions.json`, else in the newest questions.

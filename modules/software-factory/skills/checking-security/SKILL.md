@@ -59,8 +59,8 @@ and does not newly call.
   check`.
 - `non-blocking`: a dependency or workflow setting of steps 6 to 8 that widens risk and that
   you cannot trace to a person who gains access, such as an unpinned version; a weak
-  algorithm used for a value that grants no access; a break of a rule of the repository, with
-  a `broken rule` proof that quotes the file and the line of the rule.
+  algorithm used for a value that grants no access; a break of a rule of the repository,
+  with a `broken rule` proof that quotes the file and the line of the rule.
 
 ## Check list
 

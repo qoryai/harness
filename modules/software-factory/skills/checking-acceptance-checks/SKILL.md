@@ -71,15 +71,15 @@ that an earlier run left is such a finding.
    record and no failure on the start commit are no finding for an entry with
    `"not_run": "branch-commits"`, nor for a kept check. Judge an entry with
    `"already_met": true` as above.
-5. A check whose command or files change the setup of the tests, such as a flag or a variable
-   in the command that the targeted row lacks, is such a finding.
+5. A check whose command or files change the setup of the tests, such as a flag or a
+   variable in the command that the targeted row lacks, is such a finding.
 6. A test of a check with a skip, xfail or only mark, such as `test.skip`, `it.only`, `xit`,
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is such a finding.
-7. A note or a "Fix first:" line that concerns the checks is applied, except for a kept check
-   whose why holds. A change that nobody asked for is a finding.
+7. A note or a "Fix first:" line that concerns the checks is applied, except for a kept
+   check whose why holds. A change that nobody asked for is a finding.
 8. A call to a service on an outside host that a check does not stub is a finding, marked
    `break` when the files of the check can stub it, else `no break`.
 9. No check and no report contains a secret.
 
-`lock` checks the path, the command and the criteria of each entry, and no finding rests on a
-put-back of Verify's second run.
+`lock` checks the path, the command and the criteria of each entry, and no finding rests on
+a put-back of Verify's second run.

@@ -4385,8 +4385,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Guards and limits that no run needed: the tool guard's rules for reviewers and review
   sessions, `verification.json`, `.reports/matrix-record.json`, `.step-reports/` and other
-  agents' reports; the glob, brace, `~` and link reading of the guard of `.reports/`; and the
-  ledger's caps on escalations, replays, `--attempt` and `--pushed`.
+  agents' reports; the glob, brace, `~` and link reading of the guard of `.reports/`; and
+  the ledger's caps on escalations, replays, `--attempt` and `--pushed`.
 
 ### Fixed
 

@@ -42,21 +42,22 @@ In a run, the prompt contains the path of the run's inputs, a file that ends in
 `/in/inputs.json`. Pass that path as `--inputs <path>` to each call of `run`, `scope`,
 `freeze`, `probe`, `preflight`, `film`, `demo run` and `command`. In a run, give no
 `--artifacts` and no `--base`: the inputs hold the build plans and the start commit.
-`run locked` reads only `$QORY_HARNESS_HOME/inputs.json`: give it no `--inputs`, or that file.
-`--plan` checks against the Files of every deliverable.
+`run locked` reads only `$QORY_HARNESS_HOME/inputs.json`: give it no `--inputs`, or that
+file. `--plan` checks against the Files of every deliverable.
 
 `<step>` is the id of a step of the build ledger that changes files: `deliverable:d-<N>`,
 `fix:f<N>`, `fix:p<N>`, `checks`, or `small-change` on the fast track. `<commit>` is a full
 commit id. Run each verb as the user that owns the checkout, and as the only command of its
 Bash call. Each verb prints each finding as a line with its fix, then one line that states
-what it did. It exits with 0 when the check passed, with 1 when it is red or found something,
-with 2 for wrong arguments, and with 3 when an input is missing. While the step `checks` of
-the build ledger runs, a `run targeted` of one path on the start commit exits with 0 when its
-check failed a test, with no skipped test, time-out or other fault, and no failed test in
-another file that the result file names. A failed test whose file the result file does not
-name counts only when a word of the command is the path of the check. A failed test in
-another file, or a green run, exits with 1: a new check must fail before the build. With 0,
-the last line ends with "The check failed a test, as a new check must before the build."
+what it did. It exits with 0 when the check passed, with 1 when it is red or found
+something, with 2 for wrong arguments, and with 3 when an input is missing. While the step
+`checks` of the build ledger runs, a `run targeted` of one path on the start commit exits
+with 0 when its check failed a test, with no skipped test, time-out or other fault, and no
+failed test in another file that the result file names. A failed test whose file the result
+file does not name counts only when a word of the command is the path of the check. A failed
+test in another file, or a green run, exits with 1: a new check must fail before the build.
+With 0, the last line ends with "The check failed a test, as a new check must before the
+build."
 
 ## When each check runs
 
@@ -99,8 +100,8 @@ You cannot change a locked check or its command: fix the code, or report to a me
 the line starts with "Report to a member". In Verify, qory runs the locked checks in step
 containers before the session, and `run locked` judges their results in
 `qory.step_results`. When an install fails, the line starts with "Read the install log of
-ac-1": read that log in `.reports/runs/` for why. For "Make the code that the locked check of
-ac-1 runs faster, or report to a member.", do that. For `Remove "out/junit.xml" from the
+ac-1": read that log in `.reports/runs/` for why. For "Make the code that the locked check
+of ac-1 runs faster, or report to a member.", do that. For `Remove "out/junit.xml" from the
 commit: the locked checks write it.`, do that.
 
 In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
@@ -151,8 +152,8 @@ that starts with `Cause:` contains the cause, in the words of the line that ends
 `<folder>/.film/<id>/`: `<id>.mp4` and `<id>.vtt` for a film, or `<id>-step-<N>.png` for
 pictures. On exit 4, the film is over the limit: run `film recode <id>`. On exit 5, a step
 failed: push no file of it. A finding that ends with "Kind: outside" has a cause that no
-change to the repository repairs, and "Kind: setup" one that a change repairs. Push the files
-of the scenario once, with the type that fits its evidence:
+change to the repository repairs, and "Kind: setup" one that a change repairs. Push the
+files of the scenario once, with the type that fits its evidence:
 
 ```
 <qory> artifact push demo-video --name <id> \
@@ -186,8 +187,8 @@ paths in place of `{path}`, their folders in place of `{folder}`, or else at the
 command.
 
 Run one `run targeted` at a time in a checkout. Each run writes its record and the output of
-its command to `.reports/runs/` of the artifact folder. Read the output there when a check is
-red.
+its command to `.reports/runs/` of the artifact folder. Read the output there when a check
+is red.
 
 ## Time limits
 
@@ -215,14 +216,15 @@ debugger run it, and they add a package or generate a file only with this verb.
 
 1. Give the name, such as `add`. An unknown name exits 3 and lists the names.
 2. Give each argument as a separate word, with no leading `-`.
-3. The command runs in the top folder of the checkout, or of the folder of `--folder <name>`.
+3. The command runs in the top folder of the checkout, or of the folder of
+   `--folder <name>`.
 
 The call is red when the command exits other than 0, makes a commit, or changes a path that
 the module does not list for it. Undo the change to the path in the first line, or end the
 step as failed. When the second line says that the folder of that path may hold only
 downloaded files, and it does, report to a member that git should ignore that folder, with
-its name; change no ignore rule of the project yourself. The Files of the step list the paths
-that the command changes.
+its name; change no ignore rule of the project yourself. The Files of the step list the
+paths that the command changes.
 
 ## Scope
 
@@ -237,8 +239,8 @@ before you change files".
 
 A committed path outside gets the line "Take "<path>" out of the commits since the base".
 Run `git reset --soft <c>`, where `<c>` is the last commit before the path came in, then
-`git restore -s <c> -SW -- <path>`, then commit. If the path is in a frozen or pushed commit,
-report to a member. An uncommitted one gets "Undo the change to "<path>"".
+`git restore -s <c> -SW -- <path>`, then commit. If the path is in a frozen or pushed
+commit, report to a member. An uncommitted one gets "Undo the change to "<path>"".
 
 ## Freeze
 
@@ -256,10 +258,10 @@ the deliverable, or report that the build plan needs a change.
 
 `probe` runs the targeted check on a copy of the frozen commit, then with the patch. Plant
 the fault in the code, never in the check. It exits with 0 when the check turns red with the
-patch, so the tests catch the fault, with 1 when the check stays green, which is the proof of
-a finding, and with 4 when the probe proves nothing: the check is red without the patch, the
-run with the patch ran past the limit, or the checkout changed during the runs. A link in
-the copy that leads into the checkout or to no file stops the probe: make it relative, or
+patch, so the tests catch the fault, with 1 when the check stays green, which is the proof
+of a finding, and with 4 when the probe proves nothing: the check is red without the patch,
+the run with the patch ran past the limit, or the checkout changed during the runs. A link
+in the copy that leads into the checkout or to no file stops the probe: make it relative, or
 remove it.
 
 ## The proof of the fast track
@@ -285,8 +287,8 @@ change that only adds or removes white space fails.
   spacing, border, corner radius and shadow is masked. Layout never counts.
 
 A file that no parser reads has the finding "Propose the standard track". Each finding
-starts with the fix, such as "Take "<path>" out of the commits since the base": take the path
-out as "Scope" lists, then run `prove` again.
+starts with the fix, such as "Take "<path>" out of the commits since the base": take the
+path out as "Scope" lists, then run `prove` again.
 
 ## The revert of an attempt
 
