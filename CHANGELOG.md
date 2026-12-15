@@ -1459,11 +1459,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   every change. Each writes one report, `<reports>/<agent>.json`, where `<reports>` is
   `qory.review_session.reports` of `inputs.json`. qory runs the full suite on the pushed
   commit after the session before it, and passes in `qory.review_session.suite_result` the
-  absolute path of a file with its result, `{tests, failed, skipped, output_tail}`; qory
-  writes the finding of a locked check that fails. The new verb `checks.cjs findings round
-  <reports> --reviewers <names> --suite <file>` reads each report and the suite result once;
-  a reviewer with no valid report and a suite with a failed test, with every test skipped or
-  with no result are one blocking finding each. While a finding is blocking, it exits 1. The
+  absolute path of a file with its result, `{exit, output_tail}`; qory writes the finding
+  of a locked check that fails. The new verb `checks.cjs findings round <reports>
+  --reviewers <names> --suite <file>` reads each report and the suite result once; a
+  reviewer with no valid report and a suite with an exit other than 0 or with no result are
+  one blocking finding each. While a finding is blocking, it exits 1. The
   session records no verdict after the round: qory posts the reports to the findings of the
   work item and sends `changes-requested` while a blocking finding of the stage is open,
   else `passed`. The session writes no build report and no submission text. Build is a
