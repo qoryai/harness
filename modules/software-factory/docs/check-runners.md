@@ -85,7 +85,7 @@ back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader o
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:141-195`,
-`skills/running-a-software-workflow/verbs/feedback.cjs:159`,
+`skills/running-a-software-workflow/verbs/feedback.cjs:179`,
 `skills/running-a-software-workflow/lib/start.cjs:539-557`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing

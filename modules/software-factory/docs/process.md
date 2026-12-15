@@ -151,8 +151,10 @@ start. A run that stopped, escalated or gave no verdict handles nothing. In a st
 
 `analyze-feedback` records `changes-requested` when `checks.cjs feedback build` prints
 "Build: needed", and `passed` otherwise (`skills/workflow-analyze-feedback/SKILL.md:35-38`,
-`:76-79`). Build has work when a fix has no done row in the build ledger, or a criterion
-change has no version (`skills/running-a-software-workflow/verbs/feedback.cjs`, `build`).
+`:76-79`). Build has work when a fix has no done row in the build ledger, a criterion change
+has no version, or a version that a criterion change made has no `passed` of
+`review-implementation` after it (`skills/running-a-software-workflow/verbs/feedback.cjs`,
+`build`).
 `then` moves Deliver back to Build on `changes-requested`. The stage has no loop, so a run
 with no verdict escalates. Feedback that only a member can clear up, and a draft of the run
 that still fails its check, end with `escalate` and points for a member

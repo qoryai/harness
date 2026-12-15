@@ -20,7 +20,9 @@
 //
 // feedback build: prints "Build: needed" when Build has work to do, else "Build: not needed",
 // for the verdict of analyze-feedback, which sends the work item back to Build with
-// changes-requested. Build has work when feedback points would print a fix or a group.
+// changes-requested. Build has work when feedback points would print a fix or a group, or when
+// a version that a criterion change made has no passed verdict of review-implementation after
+// it (unbuilt). It may pull versions of verdict.
 //
 // feedback amended <output> --decision <id> [--same <point>]...: checks the draft of output at
 // the top of the artifact folder, acceptance-criteria.json or demo-scenarios.md, against the
@@ -39,8 +41,9 @@
 
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
+  const { docOf } = require('../lib/stored-locks.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, aboutPoint, amended,
-    artifactFolder, criterionGroups, isObject, Missing, lists,
+    artifactFolder, criterionGroups, isObject, Missing, lists, madeVersions,
     openFixes, pairingOrder, parseJson, plainLine, plural, questionsOf, restoreOf, sourcesOf,
     storedFeedback, wordsOf, workItemNotes } = lib;
 
@@ -154,10 +157,28 @@ module.exports = (lib) => {
       'changes.');
   }
 
+  // REVIEW is the workflow whose verdict passed ends Build on the standard track, after the
+  // change is built (process.yaml, Build). The fast track makes no criterion change.
+  const REVIEW = 'review-implementation';
+
+  // unbuilt returns the versions that a criterion change of data made, or none when Build has
+  // built them: a verdict passed of REVIEW is newer than each of them.
+  function unbuilt(io, context, data) {
+    const made = madeVersions(context, data);
+    if (!made.length) return [];
+    const built = context.counts('verdict').filter((version) =>
+      isObject(version.writer) && version.writer.workflow === REVIEW &&
+      made.every(({ at }) => Date.parse(version.at) > Date.parse(at)))
+      .sort((a, b) => b.number - a.number).some(({ number }) =>
+        docOf(io, 'verdict', 'verdict.json', number, 'feedback build').data.verdict === 'passed');
+    return built ? [] : made;
+  }
+
   function build(io, context, rest, fast) {
     const data = storedFeedback(context);
     const needed = openFixes(context, data, starts.headsOf(io, 'feedback build')).length > 0 ||
-      criterionGroups(context, data, fast).length > 0;
+      criterionGroups(context, data, fast).length > 0 ||
+      (!fast && unbuilt(io, context, data).length > 0);
     return print(io, [], `Build: ${needed ? 'needed' : 'not needed'}`);
   }
 

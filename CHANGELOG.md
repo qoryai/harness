@@ -43,7 +43,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     call, so the fast track of Deliver runs as before.
 - `checks.cjs feedback build` prints "Build: needed" when Build has work to do after
   `analyze-feedback`, else "Build: not needed". Build has work for a fix with no done row in
-  the build ledger, and a criterion change with no version.
+  the build ledger, a criterion change with no version, and a version that a criterion
+  change made with no `passed` of `review-implementation` after it.
 - `implement-plan` builds each step in its folder of the run: a deliverable in the folder of
   its Files cell, a fix in the folder of its finding's file, else in the working folder.
   `step begin`, `step end`, `scope`, `freeze`, `run lint`, `run types`, `run build` and `run

@@ -28,7 +28,7 @@ runtime.
 progress when `git -C <checkout> rev-parse -q --verify MERGE_HEAD` prints a commit.
 
 Commit nothing, and run `git reset`, `git stash` or `git merge` only to take a merge back:
-qory commits and pushes each merge as it is.
+qory commits each merge.
 
 ## The order of the run
 
@@ -88,7 +88,7 @@ qory commits and pushes each merge as it is.
    ```
 
 5. With no red line, the merge is resolved in another checkout than `.`. In `.`, run these
-   calls of `checks.cjs`, each in a Bash call:
+   calls of `checks.cjs`:
    - `run build --inputs <inputs>`
    - `run targeted --inputs <inputs>`, with no path, when `## Commands` has a command of the
      kind `targeted`, or on the Fast track of the kind `full`
@@ -99,7 +99,8 @@ qory commits and pushes each merge as it is.
 
 ## A merge taken back
 
-Run these two commands, each in a Bash call:
+Run these two commands, each in a Bash call, so that qory pushes nothing more of the
+merge:
 
 ```
 git -C <checkout> reset -q
