@@ -58,7 +58,7 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
      report file, and count the start: for the first review of `script:<id>`,
      `starts <run> implement-plan-check-reviewer-<id> 1`, then, with 0,
      `starts <run> implement-plan-first-scripts 12`; else
-     `starts <run> implement-plan-<n>-check-reviewer 3`. When a `starts` but the first
+     `starts <run> implement-plan-<n>-check-reviewer 2`. When a `starts` but the first
      exits with 1, run `step end <step> failed`, and end as "Failures" lists. Start
      ${qory:agents/check-reviewer} with the input file's path, `<folder>`, the run's number,
      the notes, the path of `<scenarios>`, `<folder>/.demo/<id>.json`, and the path of the
@@ -68,7 +68,7 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
      and end as "Failures" lists. Run the same `step end` again for the report file, and do
      no step 6 to 9 while it prints a line that starts with "Start check-reviewer" or "Fix
      the blocking findings". With `changes-needed` and only non-blocking findings, after a
-     `starts` of `implement-plan-<n>-check-reviewer 3` in this follow printed "This is the
+     `starts` of `implement-plan-<n>-check-reviewer 2` in this follow printed "This is the
      last start.", go on to step 6 with the script as reviewed. With any other
      `changes-needed`, do "Start the author again", with each finding quoted. Review a
      script that changes after its review again.

@@ -1104,7 +1104,7 @@
      "escalations": [
       {
        "workflow": "implement-plan",
-       "reason": "ledger-full",
+       "reason": "other",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
       }

@@ -1540,7 +1540,7 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
     '5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> ' +
       '<folder>/build-plan.md`.',
     'run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`',
-    '`<skill folder>/checks.cjs starts <run> implement-plan-<n>-plan-reviewer 3`',
+    '`<skill folder>/checks.cjs starts <run> implement-plan-<n>-plan-reviewer 2`',
     '<qory> artifact push build-plan <folder>/build-plan.md',
     '8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".',
     'After the push of step 7, end with "The run added to the build plan what <the step> ' +
@@ -1727,9 +1727,9 @@ test('a plan change that adds a screen file with no live Demo: ends with the scr
   assert.equal(fs.existsSync(path.join(w.store, 'build-plan/main/v2')), false);
 });
 
-test('each change to the build plan has 3 starts of the plan reviewer, named by its pass', () => {
+test('each change to the build plan has 2 starts of the plan reviewer, named by its pass', () => {
   const command = commandOf('A change to the build plan',
-    /`<skill folder>\/checks\.cjs (starts <run> \S+ 3)`/);
+    /`<skill folder>\/checks\.cjs (starts <run> \S+ 2)`/);
   const w = work();
   const begin = (call, blocked) => {
     const begun = call('step', 'begin', 'plan', 'implement-plan', '--inputs', w.inputs,
@@ -1745,11 +1745,11 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
   const pass = begin(first, report(w, 'software-developer', 'Blocked: needs a change to the ' +
     'build plan: the header needs `src/csv.cjs`.\nblocked\n'));
   assert.equal(pass, '1');
-  for (let at = 0; at < 3; at += 1) assert.equal(starts(first, pass).status, 0);
+  for (let at = 0; at < 2; at += 1) assert.equal(starts(first, pass).status, 0);
   assert.equal(starts(first, pass).status, 1);
   const failed = report(w, 'build-planner', 'blocked\n');
   assert.equal(first('step', 'end', 'plan', 'failed', '--report', failed).status, 0);
-  // The next session of the run changes the plan again, with 3 new starts of the reviewer.
+  // The next session of the run changes the plan again, with 2 new starts of the reviewer.
   const second = session(w, first, '2');
   assert.equal(second('resume').status, 0);
   const next = begin(second, report(w, 'software-developer', 'Blocked: needs a change to the ' +
@@ -1757,7 +1757,7 @@ test('each change to the build plan has 3 starts of the plan reviewer, named by 
   assert.equal(next, '2');
   const started = starts(second, next);
   assert.equal(started.status, 0, started.out);
-  assert.deepEqual(started.lines, ['implement-plan-2-plan-reviewer: start 1 of 3.']);
+  assert.deepEqual(started.lines, ['implement-plan-2-plan-reviewer: start 1 of 2.']);
 });
 
 test('step begin refuses the fourth change to the build plan of one run', () => {

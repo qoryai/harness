@@ -11266,13 +11266,11 @@ test('report: the agent writes its report file, or the session copies the report
       'software-factory/skills/workflow-analyze-request/SKILL.md']) {
       const skill = text(file);
       assert.ok(skill.includes(line), file);
-      // The session runs report first, and writes the report only on report's word. It
-      // passes no --returned, which report ignores.
+      // The session runs report first, and writes the report only on report's word.
       if (file.startsWith('core/')) {
         assert.ok(skill.includes('run `checks.cjs report <agent> <that file>`. When its last ' +
           'line ends with "then run report again.", write the report that the agent returned ' +
           'to that file, whole and unchanged, and run `report` again.'), file);
-        assert.ok(!skill.includes('--returned'), file);
       }
       assert.doesNotMatch(skill, /the file is not that report|Your report file differs/, file);
       assert.doesNotMatch(skill, /missing or at fault|when that file does not exist/i, file);

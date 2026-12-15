@@ -260,5 +260,4 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
 "Failures" of `running-a-workflow` lists, with "The change" as the work, and "the build
 report" as the step of `report-build`. After `step begin`
-and before `step end`, run `step end <step> failed` first. When `step begin` prints "Start
-no new step", end as "The build ledger" lists.
+and before `step end`, run `step end <step> failed` first.

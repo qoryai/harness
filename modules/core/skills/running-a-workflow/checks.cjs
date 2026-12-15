@@ -6,8 +6,7 @@
 //                                                         before each push
 //   checks.cjs push <type> [--inputs <file>] [--clone <folder>] <file>...
 //                                         the form that `qory artifact push` runs
-//   checks.cjs report <agent> <file> [--returned <last word> <count>]
-//                                        after an agent returns, to record its report
+//   checks.cjs report <agent> <file>         after an agent returns, to record its report
 //   checks.cjs starts <run> <name> <limit>   before an agent starts
 //   checks.cjs begin                         once, when a session has no run id
 //   checks.cjs keep-points <name> [--back]   after a session under a higher workflow kept
@@ -55,9 +54,9 @@
 // that is a link, or a draft file above 256 KB or above the limit that its type sets, is
 // refused. The check reads no byte of a file that its type marks binary, such as a film.
 // report takes a file in `<artifact folder>/.reports/`, by the agent or the session, and checks
-// none of its text. It takes --returned with two values, and ignores them. starts keeps its
-// count per run in `<artifact folder>/.reports/starts.json`: <run> is the run id, and `local`
-// when the session has none, outside a run or in a run whose `qory work-item show` failed.
+// none of its text. starts keeps its count per run in `<artifact folder>/.reports/starts.json`:
+// <run> is the run id, and `local` when the session has none, outside a run or in a run whose
+// `qory work-item show` failed.
 // begin makes a new key for `local` and writes it to `<artifact folder>/.reports/local.json`;
 // starts local counts under that key.
 // report and starts take <agent> with the prefix of the runtime, as <prefix>:<agent>, and starts

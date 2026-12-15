@@ -1237,12 +1237,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of a demo script compares `--script-sha256` with the reviewed file. `check-reviewer`
   starts once for the first review of the first script of each demo scenario, and at most 12
   times for those reviews in a run together; each later review of that script, as after a
-  finding or after a lost session, and each correction share 3 starts in each follow of
+  finding or after a lost session, and each correction share 2 starts in each follow of
   `implement-plan`, for all scenarios together, and a start that writes only the report
   of an unchanged file counts toward no limit. The reviewed content changed when the path in
   the line "The report of this file is <path>." differs from the path that the call before
   the start printed. For `checks`, the reviewed content also includes the files that the
-  lock lists. After the last of the 3 starts, which only the `starts` of those 3 shows, a
+  lock lists. After the last of the 2 starts, which only the `starts` of those 2 shows, a
   review with only non-blocking findings ends the step `done` on the script as it was
   reviewed, with no fix, unless the session started again after a lost session. The tool
   guard lets each of the two agents write only its report, and denies `.step-reports` to
@@ -2967,9 +2967,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   write for the step limit, so it gives an agent no new steps, and it passes the limit.
 - `checks.cjs report` on a report file in `.reports` that does not exist tells the session
   to write the report that the agent returned to the file and to run `report` again, and
-  records no check, in place of exit 3, which ended the run. With `--returned <last word>
-  <count>`, the values of the report that the agent returned, a file that differs in either
-  fails the check and counts with its fixes.
+  records no check, in place of exit 3, which ended the run.
 - "Failures" of the workflow skills and `writing-skills` no longer end a run on a missing
   report: only a report that still fails its check after two fixes ends it.
 - `writing-specs` states the step limit as 12 steps plus, until the first write, one for
@@ -3062,7 +3060,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   not built, unless qory did not push the commit of that revert. The point is open again,
   the step runs again with the same inputs as a new pass (the replay hook of the ledger gets
   the rows), and step 5 of `implement-fast-track`, the files of the submission,
-  `## Left out`, the replies to findings and the point of the full ledger read only the rows
+  `## Left out` and the replies to findings read only the rows
   after the revert. The row `revert` records `last_point`, the highest id of a point of the
   newest feedback when it began (in the schema of `build-ledger` in `process.yaml` too).
   Back on the fast track, `## Left out` lists only the `outside` points with a higher id,

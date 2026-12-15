@@ -129,7 +129,7 @@ test('the skill starts the writer, then the reviewer', () => {
   // The check reviewer's starts count by the pass of the step, so the next round, which runs a
   // step that did not end done as a new pass, has 3 starts again.
   says(section(WORKFLOW, 'The order of the run'), 'Before each start, run ' +
-    '`<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 3`, ' +
+    '`<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 2`, ' +
     'where `<n>` is the pass that `step begin` printed in step 3.');
   // The run goes round when the starts of an agent ran out.
   // The checkout keeps no file of the failed step, which qory would commit after the session.

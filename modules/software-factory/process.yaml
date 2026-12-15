@@ -403,7 +403,6 @@ artifact_types:
         "properties": {
           "steps": {
             "type": "array",
-            "maxItems": 100,
             "items": {
               "$ref": "#/$defs/step"
             }
@@ -678,7 +677,6 @@ artifact_types:
                 "enum": [
                   "short-path",
                   "plan-limit",
-                  "ledger-full",
                   "check-judged-wrong",
                   "findings-open",
                   "preflight",

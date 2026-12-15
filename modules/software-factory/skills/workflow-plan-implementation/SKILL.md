@@ -211,7 +211,7 @@ failed` and end as "Failures" lists.
 
    Then pull.
 
-When a finding stays after the third start of the reviewer, `starts` exits with 1, or the
+When a finding stays after the second start of the reviewer, `starts` exits with 1, or the
 push fails, run `step end plan failed` and end as "Failures" lists.
 
 When the check at the end of the session prints "Write scenario-N again from its criteria,
@@ -248,8 +248,7 @@ Before the first push, a planner's "Blocked:" line ends the run as a section of
 other `needs` as "Stops on the spec". After `step begin`, run `step end plan failed` before
 you end the run on a failure. When the planner's newest report lists a change under
 "Changed:" that "A criterion that the planner rewords" did not record, do "A change an agent
-made" of `running-a-software-workflow` before `step end plan done`. When `step begin` prints
-"Start no new step", end as "The build ledger" lists.
+made" of `running-a-software-workflow` before `step end plan done`.
 
 The run goes round, as "Points" of `running-a-workflow` lists. The end of "The build ledger"
 when no start of the plan reviewer is left is an end where the starts of an agent ran out,

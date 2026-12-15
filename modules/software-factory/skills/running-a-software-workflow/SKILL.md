@@ -191,7 +191,6 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
    files, and `--folder <name>` for another folder, also on its `step end`.
    - "Replay <id>": push nothing, read the report above, and go on.
    - "Run <id> as pass <N>": start the step's agent.
-   - "Start no new step": check `points.json` with `check points`, and end with `escalate`.
    - Exit 1 with a git command, or "Run the git command below" over a `git -C` line: run
      it, then `step begin` again. Any other exit 1: end as "Failures" lists.
 3. `plan`, `checks` and each demo-script step end `done` only with a valid report of their

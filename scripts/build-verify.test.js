@@ -3590,16 +3590,6 @@ test('build-ledger: one line of compact JSON, as JSON.stringify writes it', () =
   }
 });
 
-test('build-ledger: at most 100 rows', () => {
-  const rows = (count) => ({ steps: Array.from({ length: count }, (_, place) =>
-    ledgerRow(`fix:f${place + 1}`, 1)), escalations: [] });
-  passes(push(fixture(), 'build-ledger', ledgerFile(rows(100))), 'build-ledger');
-  for (const mode of [push, check]) {
-    exactly(mode(fixture(), 'build-ledger', ledgerFile(rows(101))),
-      'Cut /steps of build-ledger.json to at most 100 entries.\nIt has 101.');
-  }
-});
-
 test('build-ledger: up to 1 MiB, not the 256 KB of a draft', () => {
   const big = { steps: Array.from({ length: 100 }, (_, place) =>
     ledgerRow(`deliverable:d-${place + 1}`, 1, { report: 'x'.repeat(3000) })), escalations: [] };

@@ -38,7 +38,7 @@ the scenario writer, the questions writer and the reply writer.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the run's number, each line that step 2 printed, unchanged, and any finding to fix.
    Before each start, run
-   `<skill folder>/checks.cjs starts <run> analyze-feedback-1-feedback-triager 3`.
+   `<skill folder>/checks.cjs starts <run> analyze-feedback-1-feedback-triager 2`.
 4. With sources, run `<skill folder>/checks.cjs check feedback <folder>/feedback.json`. With
    1, start the triager again with every line quoted, then check again. Before a start for
    a finding "Add the source <id> to feedback.json.", run `<qory> artifact pull questions`
@@ -107,7 +107,7 @@ is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
    file's path, the artifact folder, the run's number, the line "A change from a person's
    feedback:" and the group's JSON line after it, and the writer's list "Already so:". With
    a finding, start the writer with each finding quoted, then do step 4 and this step again.
-   When `starts` exits with 1, or a finding stays after the third start, do "A change that
+   When `starts` exits with 1, or a finding stays after the second start, do "A change that
    the run could not write".
 6. Push once with the link, also when nothing changed:
    `<qory> artifact push <output> <folder>/<file> --decision <decision>`. Then take the next

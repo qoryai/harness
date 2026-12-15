@@ -1366,14 +1366,14 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
   inText(SCRIPTING, '5. Run `<skill folder>/checks.cjs demo check <id>',
     'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
       '1`, then, with 0, `starts <run> implement-plan-first-scripts 12`; else `starts <run> ' +
-      'implement-plan-<n>-check-reviewer 3`. When a `starts` but the first exits with 1, run ' +
+      'implement-plan-<n>-check-reviewer 2`. When a `starts` but the first exits with 1, run ' +
       '`step end <step> failed`',
     'For `script:<id>`, add the line "Review the first demo script" and `<id>`; for a ' +
       'correction, the line "Review the change to a demo script" and the path of the script ' +
       'that passed.',
     // A review with only non-blocking findings after the last of the 3 starts gets no fix.
     'With `changes-needed` and only non-blocking findings, after a `starts` of ' +
-      '`implement-plan-<n>-check-reviewer 3` in this follow printed "This is the last start.", ' +
+      '`implement-plan-<n>-check-reviewer 2` in this follow printed "This is the last start.", ' +
       'go on to step 6 with the script as reviewed.',
     'With any other `changes-needed`, do "Start the author again", with each finding quoted.',
     'Review a script that changes after its review again.');

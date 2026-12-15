@@ -65,7 +65,7 @@ Give the line "Working folder: read" at each start of the planner and the questi
 ## Limits
 
 Follow `write-requirements` at most three times and each other workflow twice, and start
-`shape-reviewer` at most three times. Before each, run
+`shape-reviewer` at most twice. Before each, run
 `<skill folder>/checks.cjs starts <run> <name> <limit>`. When it exits with 1, a finding
 that needs that start ends the run as a finding left.
 A planner's fact that names the points of a stop ends it as a "Stop:" line does in step 3.

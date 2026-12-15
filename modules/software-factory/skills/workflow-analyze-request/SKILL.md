@@ -195,7 +195,7 @@ Start a reviewer again only after a finding marked `person`, `break` or `directi
 that changed the direction, added a question or changed a recommended option, a kept option
 that a questions finding disputes, or changed `declined` lines in the writer's report.
 Repeat this section after each review. Start a
-reviewer at most three times per artifact in one run. After the start that `starts` printed
+reviewer at most twice per artifact in one run. After the start that `starts` printed
 as the last, start no writer of that artifact on a finding or a claim, except as the case
 `sentence` below lists. Then take each finding left by the first case that applies:
 
@@ -318,7 +318,7 @@ Run `checks.cjs` in the forms that "Checks" of `running-a-workflow` lists, and
 `<script folder>/checks.cjs notes <agent> --tree --inputs <input file>`.
 
 - Before each start of a reviewer, run `starts` with `<run>`, the reviewer's name and the
-  limit 3, such as `<script folder>/checks.cjs starts <run> proposal-reviewer 3`. `<run>`
+  limit 2, such as `<script folder>/checks.cjs starts <run> proposal-reviewer 2`. `<run>`
   is `run.id`. With no `run.id`, run `<script folder>/checks.cjs begin` once, before the
   first `starts`, and pass `local` as `<run>`. With 0, start the reviewer. With 1, start no
   reviewer, and keep each finding as the section "Findings" lists for the last start.

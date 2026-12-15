@@ -67,15 +67,14 @@ function report(io, agent, file) {
 module.exports = {
   verbs: {
     report: {
-      usage: ['report <agent> <file> [--returned <last word> <count>]'],
+      usage: ['report <agent> <file>'],
       args(io, what, rest) {
         if (!STARTED.test(what || '')) {
           return 'Give an agent as <agent> or <prefix>:<agent>.\nThe argument is ' +
             `${given(what)}.`;
         }
-        // The skills may pass --returned with two values: report ignores them.
-        if (rest.length === 1 || (rest.length === 4 && rest[1] === '--returned')) return null;
-        return 'Give report one agent, one file and, after --returned, a last word and a count.';
+        if (rest.length === 1) return null;
+        return 'Give report one agent and one file.';
       },
       // The record uses the agent without the prefix of the runtime.
       run: (io, what, rest) => report(io, STARTED.exec(what)[1], rest[0]),

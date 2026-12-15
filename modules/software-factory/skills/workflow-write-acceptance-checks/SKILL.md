@@ -90,7 +90,7 @@ reviewer and the questions writer.
    no report of the writer lists under "Files:", or list it there.", do with it as step 8
    lists for a line of `lock`.
    Run `notes` for the reviewer as for the writer. Before each start, run
-   `<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 3`,
+   `<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 2`,
    where `<n>` is the pass that `step begin` printed in step 3.
    Start ${qory:agents/check-reviewer} with the same first four, the path of the report
    file, the writer's newest report, unchanged, the two git outputs under "Changed paths:",
@@ -231,9 +231,8 @@ writer that starts with `needs a change to criterion` or with `needs a change to
 of` ends the run as "Back to the plan" of `running-a-software-workflow` lists. Another one
 that starts with `needs` ends it as "Stops on the spec" lists there, and any other
 "Blocked:" line as "Failures" lists. After `step begin` and before `step end checks done`,
-run `step end checks failed` before you end the run on a failure or a finding. When `step
-begin` prints "Start no new step", end as "The build ledger" lists. When a writer's report
-lists a change under "Changed:", do "A change an agent made" of
+run `step end checks failed` before you end the run on a failure or a finding. When a
+writer's report lists a change under "Changed:", do "A change an agent made" of
 `running-a-software-workflow` before `step end checks done`, and after a stored lock also
 before `step end checks failed`.
 
