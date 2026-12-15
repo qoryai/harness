@@ -136,12 +136,10 @@ check of the proposal before its review". The cause is one of these:
 
 When `qory.outbox` of the input file is an absolute path, write that line to
 `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file there, and run
-`<skill folder>/checks.cjs end <folder> --inputs <input file>`. When it exits with 0, its
-last line contains "so the run stops", "so it has ended" or "the session ends with no
-verdict", and a line with "cannot take the file" also contains "run verdict escalate exited
-with 0", write no `points.json`, run no verdict command, and end the session with the line
-of the stop, also under a higher workflow. Otherwise, end as "Points" lists, with the line
-of the stop and no more calls.
+`<skill folder>/checks.cjs end <folder> --inputs <input file>`. Then, also when `end` is
+refused or fails, write no `points.json`, run no verdict command, and end the session with
+the line of the stop, also under a higher workflow. When `qory.outbox` is no absolute path,
+end as "Points" lists, with the line of the stop and no more calls.
 
 Before the first push, push nothing and use one of these lines:
 

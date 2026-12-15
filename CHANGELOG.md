@@ -8,6 +8,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `.github/workflows/check.yml` runs the check writer tests of qory's main against the
+  pull request, so a skill that types a checks script command that qory's rules deny
+  fails the check before it merges.
 - `implement-plan` builds each step in its folder of the run: a deliverable in the folder of
   its Files cell, a fix in the folder of its finding's file, else in the working folder.
   `step begin`, `step end`, `scope`, `freeze`, `run lint`, `run types`, `run build` and `run
@@ -3086,10 +3089,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   in place of an `escalate` verdict, and qory ends the run as a fault of the harness. The end
   gate writes it too when the end check itself crashes or exits 2 or 3. After writing
   `fault.json`, the session runs `checks.cjs end` itself, so the stop reaches qory on a runtime
-  with no end hook; it counts the stop as done only when end's last line says "so the run
-  stops", "so it has ended" or "the session ends with no verdict", and not when end's own
-  escalate failed. While `fault.json` breaks its form, the session writes it again and runs end
-  again, until end's third check writes a fixed reason. A run ends with a fault or a verdict,
+  with no end hook while that call is allowed. Then it ends with no `points.json` and no
+  verdict, whatever end printed. A run ends with a fault or a verdict,
   never both: end writes no `fault.json` beside `points.json` and a stored verdict of the
   session. Neither does the end gate when `.reports/end.json` records a verdict of the session,
   or when the artifact folder has a `points.json` of the session: one that `.reports/end.json`
@@ -4383,6 +4384,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A session that wrote `fault.json` ends with no `points.json` and no verdict, also when its
+  `checks.cjs end` call is refused or fails. On a runtime with an end hook, the end check at
+  the session's end then takes the fault to the outbox, and the run stops as a fault instead
+  of escalating to a member.
 - The spec writer writes acceptance criteria only on what the product does for its users; a criterion on internal work, such as lint, tests or CI, is dropped with no finding.
 - A call of `checks.cjs run` counts as progress for the step limit, as a write does.
 - A read-only call reads a | or a line break inside single quotes as text, as in `grep 'a\|b'` of a file under `.reports/`.
