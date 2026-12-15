@@ -12713,10 +12713,12 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   assert.ok(text.includes('When `qory.outbox` of the input file is an absolute path, write ' +
     'that line to `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file ' +
     'there, and run `<skill folder>/checks.cjs end <folder> --inputs <input file>`.'));
-  assert.ok(text.includes('write no `points.json`, run no verdict command, and end the ' +
-    'session with the line of the stop'));
-  assert.ok(text.includes('Otherwise, end as "Points" lists, with the line of the stop and no ' +
-    'more calls.'));
+  // A refused end leaves fault.json in the artifact folder, and the end hook's end call takes
+  // it to the outbox, as stopsOnFault shows: points.json and an escalate would stop that.
+  assert.ok(text.includes('Then, also when `end` is refused or fails, write no `points.json`, ' +
+    'run no verdict command, and end the session with the line of the stop'));
+  assert.ok(text.includes('When `qory.outbox` is no absolute path, end as "Points" lists, with ' +
+    'the line of the stop and no more calls.'));
 });
 
 test('The end: the result on the Run page claims only what the records show', () => {
@@ -12762,60 +12764,36 @@ test('The end: the result on the Run page claims only what the records show', ()
   assert.ok(!locked.includes('Call a version of the lock "the lock"'));
 });
 
-// failuresRule returns how a session that follows "Failures" of running-a-workflow reads the
-// exit status and the last line of its own end call: 'done', 'again' to write fault.json
-// again and run the call again, or 'points' to end as "Points" lists. It reads the phrases from
-// the skill, so the tests below check that the lines of end match them.
-function failuresRule() {
-  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
-    'utf8').replace(/\s+/g, ' ');
-  const [, ...phrases] = new RegExp('When it exits with 0, its last line contains "([^"]+)", ' +
-    '"([^"]+)" or "([^"]+)", and a line with "([^"]+)" also contains "([^"]+)"').exec(text);
-  const cannot = phrases[3];
-  const escalated = phrases[4];
-  const done = phrases.slice(0, 3);
-  return (result) => {
-    const last = result.lines.at(-1) || '';
-    if (result.status === 0 && done.some((phrase) => last.includes(phrase)) &&
-      (!last.includes(cannot) || last.includes(escalated))) return 'done';
-    return 'points';
-  };
-}
-
-// The session reads only the exit status and the last line of its own end call, so the lines
-// that "Failures" quotes must be the lines that end prints: a stop that end wrote to the
-// outbox, a stop that end recorded as escalate because the outbox takes no file, a rerun after
-// that escalate, and a fault.json with no reason.
-test('Failures: the session counts a stop only on the lines of end that stop the run', () => {
-  const rule = failuresRule();
+// Each stop ends with one fault or one escalate: a stop that end wrote to the outbox, a stop
+// that end recorded as escalate because the outbox takes no file, a rerun after that escalate,
+// and a fault.json with no reason.
+test('end: a stop ends with one fault or one escalate, also when end runs again', () => {
   const reason = 'The run stopped at the push, because its format checks could not start.';
   const done = faultRun(reason, { clean: true }).run();
   assert.ok(done.lines.at(-1).includes('wrote it to the outbox'), done.lines.at(-1));
-  assert.equal(rule(done), 'done', done.lines.at(-1));
-  // A link in place of the outbox folder takes no fault.json: end stores one escalate, and
-  // counts as done, so the session records no second verdict. Its rerun stores none either.
+  // A link in place of the outbox folder takes no fault.json: end stores one escalate. Its
+  // rerun stores none.
   const linked = faultRun(reason, { clean: true, qory: escalated() });
   fs.renameSync(linked.outbox, `${linked.outbox}-real`);
   fs.symlinkSync(`${linked.outbox}-real`, linked.outbox);
   const stored = linked.run();
   assert.ok(stored.lines.at(-1).includes('cannot take the file'), stored.lines.at(-1));
-  assert.equal(rule(stored), 'done', stored.lines.at(-1));
   assert.equal(verdicts(linked.args).length, 1);
-  const rerun = linked.run();
-  assert.equal(rule(rerun), 'done', rerun.lines.at(-1));
+  passes(linked.run());
   assert.equal(verdicts(linked.args).length, 1);
-  const bad = faultRun('', { clean: true }).run();
-  assert.equal(rule(bad), 'done', bad.lines.at(-1));
-  // A fault.json that end wrote to the outbox earlier, for the setup of the run, is a stop.
+  const bad = faultRun('', { clean: true });
+  passes(bad.run());
+  assert.equal(fs.existsSync(path.join(bad.outbox, 'fault.json')), true);
+  // A fault.json that end wrote to the outbox earlier, for the setup of the run, stays.
   const setup = faultRun(undefined, { clean: true });
   fs.writeFileSync(path.join(setup.outbox, 'fault.json'), JSON.stringify({ reason }));
   const written = setup.run();
   assert.match(written.lines.at(-1), /^Checked fault\.json in the outbox: /);
-  assert.equal(rule(written), 'done', written.lines.at(-1));
 });
 
-test('Failures: a stop whose escalate fails is no stop, so the session ends as Points', () => {
-  const rule = failuresRule();
+// The session ends with no points.json also when the escalate of end failed: the end hook's
+// end call sends it again.
+test('end: a stop whose escalate fails sends it again at the next end call', () => {
   const reason = 'The run stopped at the push, because its format checks could not start.';
   const failing = faultRun(reason, { clean: true, qory: stub(1) });
   fs.renameSync(failing.outbox, `${failing.outbox}-real`);
@@ -12824,24 +12802,20 @@ test('Failures: a stop whose escalate fails is no stop, so the session ends as P
   assert.equal(result.status, 0);
   assert.match(result.lines.at(-1), /so the run stops, but the outbox folder cannot take the /);
   assert.match(result.lines.at(-1), / run verdict escalate exited with 1: /);
-  assert.equal(rule(result), 'points', result.lines.at(-1));
-  // A line with an escalate that could not run is no stop either.
-  assert.equal(rule({ status: 0, lines: ['Checked fault.json, so the run stops, but the outbox ' +
-    'folder cannot take the file: wrote 1 point to points.json, and qory run verdict escalate ' +
-    'could not run: spawnSync qory ENOENT.'] }), 'points');
+  assert.equal(verdicts(failing.args).length, 1);
+  passes(failing.run());
+  assert.equal(verdicts(failing.args).length, 2);
 });
 
 // With a qory.outbox that is not an absolute path, end has no outbox folder: the session ends
 // as "Points" with its one escalate and calls no end, and the end hook records no second one.
 test('Failures: a relative qory.outbox is no outbox, so the run gets one escalate', () => {
-  const rule = failuresRule();
   const reason = 'The run stopped at the push, because its format checks could not start.';
   const relative = faultRun(reason, { clean: true, qory: escalated() });
   composed.writeInputs(relative.inputs, { qory: { run_id: 'run-1', harness_extensions: {},
     outbox: 'outbox' } });
-  // Had the session run end, its line would be no stop.
-  const none = relative.run();
-  assert.equal(rule(none), 'points', none.lines.at(-1));
+  // An end call writes no fault.json.
+  relative.run();
   assert.equal(fs.existsSync(path.join(relative.outbox, 'fault.json')), false);
   assert.equal(fs.existsSync(path.join(tmp, 'outbox', 'fault.json')), false);
   // The session ends as "Points": points.json and its escalate. The end hook stores no more.
@@ -12865,7 +12839,7 @@ test('end: a fault.json with a line break ends with exactly one of a fault or an
   // changes nothing.
   const follows = faultRun(undefined, { qory: escalated() });
   fs.writeFileSync(path.join(follows.root, 'fault.json'), broken);
-  assert.equal(failuresRule()(follows.run()), 'done');
+  passes(follows.run());
   passes(follows.run());
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(follows.outbox, 'fault.json'), 'utf8')),
     { reason: fixed });
@@ -13318,16 +13292,16 @@ test('end-gate writes no fault.json when end.json records a verdict of the sessi
 });
 
 // With a checks script that cannot load, or one that exits 3 at every call, the session follows
-// "Failures": it writes fault.json, its end call is no stop, so it ends through "Points" and runs
-// escalate itself. No end call stores end.json, so only points.json shows that end.
-test('end-gate writes no fault.json after the session ended through Points itself', (t) => {
+// "Failures": it writes fault.json, its end call fails, and it ends with no points.json and no
+// verdict, so the gate writes fault.json to the outbox. After a session that ended through
+// "Points" itself, the gate writes none.
+test('end-gate writes fault.json after a failed end call, and none after Points', (t) => {
   if (fs.existsSync('/tmp/qory-artifacts')) {
     t.skip('/tmp/qory-artifacts exists, so a run checks that folder');
     return;
   }
   const { spawnSync } = require('node:child_process');
   const { check } = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
-  const rule = failuresRule();
   const reason = 'The run stopped at the push, because its format checks could not start: ' +
     'a file of the script is missing.';
   const point = [{ text: reason, action: 'run_again' }];
@@ -13373,13 +13347,10 @@ test('end-gate writes no fault.json after the session ended through Points itsel
     write(run.root, 'fault.json', { reason });
     const own = spawnSync(process.execPath, [run.checks, 'end', run.root, '--inputs', run.inputs],
       { cwd: run.work, env: run.env, encoding: 'utf8' });
-    const lines = `${own.stdout}${own.stderr}`.split('\n').filter(Boolean);
-    assert.equal(rule({ status: own.status, lines }), 'points', `${own.status} ${lines.at(-1)}`);
-    run.points();
-    assert.doesNotMatch(run.gate().text, /Wrote fault\.json/);
-    assert.equal(run.fault(), false);
-    assert.equal(verdicts(run.args).length, 1);
-    assert.equal(fs.existsSync(path.join(run.root, '.reports', 'end.json')), false);
+    assert.notEqual(own.status, 0, own.stdout + own.stderr);
+    assert.match(run.gate().text, /Wrote fault\.json/);
+    assert.equal(run.fault(), true);
+    assert.equal(verdicts(run.args).length, 0);
   }
   // A points.json that end marks as left from an earlier session is no end of this session: the
   // gate writes fault.json. The same bytes written again by this session are its points.json.

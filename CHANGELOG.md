@@ -4383,6 +4383,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A session that wrote `fault.json` ends with no `points.json` and no verdict, also when its
+  `checks.cjs end` call is refused or fails, so the end check at the session's end takes the
+  fault to the outbox and the run stops as a fault instead of escalating to a member.
 - The spec writer writes acceptance criteria only on what the product does for its users; a criterion on internal work, such as lint, tests or CI, is dropped with no finding.
 - A call of `checks.cjs run` counts as progress for the step limit, as a write does.
 - A read-only call reads a | or a line break inside single quotes as text, as in `grep 'a\|b'` of a file under `.reports/`.
