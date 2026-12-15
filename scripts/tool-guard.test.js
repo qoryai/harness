@@ -5412,7 +5412,7 @@ waiting('a guard hook in a run stops reading its input at 16 MiB and at the time
     child.stdout.on('data', (data) => { out += data; });
     child.stdin.on('error', () => {});
     const killer = setTimeout(() => child.kill('SIGKILL'), 10000);
-    child.on('exit', (code, signal) => {
+    child.on('close', (code, signal) => {
       ended = true;
       clearTimeout(killer);
       child.stdin.destroy();

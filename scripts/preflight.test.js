@@ -786,7 +786,7 @@ function runner(spec, { ms, env = {} } = {}) {
     child.stderr.on('data', () => {});
     child.stdin.end(JSON.stringify(spec));
     if (ms) setTimeout(() => child.kill('SIGTERM'), ms);
-    child.on('exit', (status, signal) => resolve({ status, signal, out }));
+    child.on('close', (status, signal) => resolve({ status, signal, out }));
   });
 }
 
