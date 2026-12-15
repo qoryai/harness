@@ -5,8 +5,8 @@ description: Film each approved demo scenario that has no demo evidence for the 
 
 # Record demos
 
-This workflow requires subagents. Start no agent but `demo-reviewer`, and write nothing in
-the checkout.
+This workflow requires subagents. Start no agent but `demo-reviewer`, write nothing in the
+checkout, and push and withdraw only `demo-video`, `screenshot` and `demo-evidence`.
 
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `record-demos`, and in

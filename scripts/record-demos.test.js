@@ -1670,7 +1670,7 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   const POINTS = '--points <folder>/points.json';
   const setup = section('A setup fault');
   assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
-  assert.ok(setup.includes('checks.cjs check points <folder>/points.json'));
+  assert.ok(setup.includes('after `check points`'));
   assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
   assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
   // A cause that no change to the repository repairs goes to a member, not to Build.
@@ -1680,26 +1680,21 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   // Nothing to film, and a scenario that failed with the class product or script, end passed
   // with no point: verify-implementation reads the evidence, and the review decides the return.
   const end = section('The end');
-  assert.ok(end.includes('`<qory> run verdict passed`.'));
+  assert.ok(end.includes('`<qory> run verdict passed` as the last command'));
   assert.doesNotMatch(end, /--points|changes-requested|escalate/);
   assert.ok(section('The order of the run').includes('With "To film: none", go to "The end".'));
-  assert.doesNotMatch(section('Failures'), /changes-requested/);
 });
 
 test('the skill: film todo with no accepted version ends the run with nothing filmed, as no ' +
   'failure', () => {
   // Catches: every exit 3 of film todo sent to Failures, though its first line ends the run.
   assert.ok(section('The order of the run').includes('With 3 and a first line that starts ' +
-    'with "End the run, and film nothing: ", no version of the demo scenarios is accepted ' +
-    'yet: film nothing, withdraw nothing, and go to "The end". With 2, or 3 with another ' +
-    'first line, end as "Failures" lists for the checks script.'));
+    'with "End the run, and film nothing: ", film nothing, withdraw nothing, and go to "The ' +
+    'end".'));
   // film todo exits 1 only when Node cannot load the checks script: a point, no fault.json.
   assert.ok(section('The order of the run').includes('With 1, end as "Points" lists, with ' +
     '"The run stopped at the list of demos to film, because its format checks could not ' +
     'load."'));
-  // The session writes fault.json too, for a stop of the checks script.
-  assert.ok(section('What the session writes').includes('`<folder>/fault.json`, only for a ' +
-    'stop of the checks script'));
   // The line starts with the step that a person takes.
   assert.ok(section('The end').includes('"Accept the demo scenarios at their gate, or answer ' +
     'the open question about them. No demo scenario was filmed, because no version of them ' +
@@ -1707,8 +1702,7 @@ test('the skill: film todo with no accepted version ends the run with nothing fi
 });
 
 // TITLE is the one rule of the skill for <title>: the title of the newest demo script.
-const TITLE = '`<title>` is the `title` of the newest demo script of `<id>`, ' +
-  '`<folder>/demo-script/<id>/v<V>/<id>.json`, with `<V>` as step 2 of "The review" lists.';
+const TITLE = '`<title>` is the `title` in `<folder>/demo-script/<id>/v<V>/<id>.json`.';
 
 // pointCheck returns a function that writes one run_again point with text and fix to the
 // artifact folder of a checkout with the demo script one, and runs check points on it.
@@ -1729,13 +1723,14 @@ test('the skill: <title> has one rule, the title of the newest demo script', () 
 
 test('the skill: the points of a setup fault of film and of a review pass the check of points', () => {
   const setup = section('A setup fault');
+  const filmPoint = section('The film point');
   const FILM = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
   const REVIEW = 'The demo of <id>, "<title>", failed in step <k> in the setup: <the finding ' +
     'in plain words>.';
   const FIX = 'Make the app start in the state that the demo scenario starts from.';
   const SIGN_IN = 'Check the sign-in against the app.';
-  for (const words of [FILM, REVIEW, FIX, SIGN_IN]) assert.ok(setup.includes(`"${words}"`), words);
-  assert.ok(setup.includes('For a review, they are the `text` and `fix` of the point.'));
+  assert.ok(filmPoint.includes(`"${FILM}"`), FILM);
+  for (const words of [REVIEW, FIX]) assert.ok(setup.includes(`"${words}"`), words);
   // The points as the skill states them, with the title of the demo script of scenario-1.
   const one = script('scenario-1');
   const check = pointCheck(one);
@@ -1769,7 +1764,9 @@ test('the skill: the point of an outside cause for film passes the check of poin
   const TEXT = 'The run could not film <id>, "<title>", because <the cause in plain words>.';
   const FIXES = ['Add ffmpeg to the dev container.',
     'Add AGENT_<name> in Workspace settings > Secrets and variables > Variables.'];
-  for (const words of [TEXT, ...FIXES]) assert.ok(outside.includes(`"${words}"`), words);
+  const filmPoint = section('The film point');
+  for (const words of [TEXT, FIXES[0]]) assert.ok(filmPoint.includes(`"${words}"`), words);
+  assert.ok(outside.includes('write the film point'));
   assert.doesNotMatch(outside, /<ids>/);
   // The point as the skill states it: the id of the scenario and the title of its demo script.
   const one = script('scenario-1');

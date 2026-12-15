@@ -54,11 +54,11 @@ Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lo
 3. A deliverable `d-<N>` is built when its row in `steps` with the `id` `deliverable:d-<N>`
    and the highest `pass` has the `state` `done`.
 4. The open step: of the rows in `steps` whose `workflow` is `implement-plan`, take the
-   one with the latest `started_at`, and of two, the later in `steps`. Leave out each
-   `failed` row `fix:f<N>` whose `severity` is `non-blocking` and whose `report` has a line
-   that starts with `Blocked: needs a change to the build plan:`. When that row has the id
-   `plan`, take the row before it. The open step is the `id` of that row when its `state`
-   is `failed`.
+   one with the latest `started_at`, and of two with the same `started_at`, the later in
+   `steps`. Leave out each `failed` row `fix:f<N>` whose `severity` is `non-blocking` and
+   whose `report` has a line that starts with `Blocked: needs a change to the build plan:`.
+   When that row's id is plan, take the row before it. The open step is the `id` of that
+   row when its `state` is `failed`.
 5. The points of feedback: run `<skill folder>/checks.cjs feedback points` once, from the
    working folder. Each line `Fix first: p<N>: <change>` is a point not built, and the line
    `Words of p<N>: <words>` after it has its words. With 2 or 3, end as "Failures" lists
