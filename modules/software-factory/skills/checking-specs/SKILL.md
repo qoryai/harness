@@ -29,16 +29,15 @@ spec", then the check list.
    proposal's `sources.json` under "Unverified:".
 7. An open review comment on the drafts is applied, asked by this run's questions or listed
    in `declines.md`, and one closed with the reply `changed` stays applied.
-8. Check each fact of `declines.md`, when you get its path, against its source. A false fact,
-   or one you could not check, is a finding marked `writer` and `break`.
-9. A contradiction inside or between the drafts, or with this run's questions
-   (`questions.json`, else the newest `questions/main/`), is a finding.
+8. Check each fact of `declines.md` against its source. A false fact, or one you could not
+   check, is a finding marked `writer` and `break`.
+9. A contradiction inside or between the drafts, or with this run's questions, is a finding.
 
 ## Check list
 
-A break that the checks script checks is no finding, as `reviewing-drafts` lists: the form
-of both drafts, the start of the background, a part that has `Mockup screen: <screen id>`
-as its first point, with exactly one screen id, no range as a version in a `### Versions`
+A break that the checks script checks is no finding: the form of both drafts, the start of
+the background, a part that has `Mockup screen: <screen id>` as its first point, with
+exactly one screen id, no range as a version in a `### Versions`
 part, "Waits for the answer on <the point>.", no link to `work_item.url` or `ticket.url`,
 each path of the machine the run is on, and no `![`, `<img` or `<svg`. Judge the rest:
 

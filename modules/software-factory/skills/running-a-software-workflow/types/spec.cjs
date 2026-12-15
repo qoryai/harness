@@ -71,7 +71,7 @@ module.exports = (lib) => {
     return { workItem: url('work_item'), ticket: url('ticket') };
   }
 
-  // checking-specs (SKILL.md:45-46: "This spec follows the ticket."): the first sentence of the
+  // checking-specs (SKILL.md:44-45: "This spec follows the ticket."): the first sentence of the
   // background is TICKET or links to the work item: by an inline link, an autolink, a bare
   // address, or a reference link whose label defined has, the map that definitions returns.
   // With no work_item.url in the inputs it checks nothing: whether the sentence names the right
@@ -116,7 +116,7 @@ module.exports = (lib) => {
   const SCREEN_POINT = /^Mockup screen:[ \t]*(`?)[a-z0-9][a-z0-9-]{0,31}\1\.?$/;
 
   // screenPoints finds each point "Mockup screen:" of list, the lines of spec.md, that is not
-  // SCREEN_POINT, as checking-specs (SKILL.md:41: "with exactly one screen id") lists. It
+  // SCREEN_POINT, as checking-specs (SKILL.md:39-40: "with exactly one screen id") lists. It
   // reads each point outside a code block, in any section, as the pack reads them, and names
   // the ### part of ## Changes that has the point, or spec.md for a point in no part.
   function screenPoints(run, list) {
@@ -139,7 +139,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:41: "as its first point"): no Mermaid block in a part,
+  // checking-specs (SKILL.md:39: "as its first point"): no Mermaid block in a part,
   // a point "Mockup screen:" first when the part has one, and in a
   // part ### Versions no range as a version today or after. Whether a part changes a screen,
   // and which packages move, are the reviewer's.
@@ -171,7 +171,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:42: "Waits for the answer on <the point>."): an After that
+  // checking-specs (SKILL.md:41: "Waits for the answer on <the point>."): an After that
   // starts with WAITS, in any part. Whether a rule waits is the reviewer's.
   function waits(run, unit, found) {
     if (!found) return;
@@ -215,7 +215,7 @@ module.exports = (lib) => {
     return null;
   }
 
-  // checking-specs (SKILL.md:49: "a file name"): no path of a file, as filePath reads it,
+  // checking-specs (SKILL.md:48: "a file name"): no path of a file, as filePath reads it,
   // in a cell of a rule. The rules of ### Versions are packages, whose names may have a /.
   // A file name with no folder stays with the reviewer.
   function ruleFiles(run, unit, found) {
@@ -232,7 +232,7 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:42: "no link to `work_item.url` or `ticket.url`"): ## Sources
+  // checking-specs (SKILL.md:41: "no link to `work_item.url` or `ticket.url`"): ## Sources
   // links neither the work item nor the ticket. Whether a source fits is the reviewer's.
   function sources(run, list, urls) {
     const given = [['the work item', urls.workItem], ['the ticket', urls.ticket]]
@@ -287,7 +287,7 @@ module.exports = (lib) => {
     const listed = parts.find((one) => one.title === 'Sources');
     if (listed) sources(run, listed.lines, urls);
     screenPoints(run, list);
-    // checking-specs (SKILL.md:43: "no `![`, `<img` or `<svg`"): no image, as the decision
+    // checking-specs (SKILL.md:42: "no `![`, `<img` or `<svg`"): no image, as the decision
     // record refuses it, also in code, and no inline SVG, also in an SVG code block. A
     // wireframe drawn in text stays with the reviewer.
     markdownText(run, 'spec.md', md, { everyImage: true });
