@@ -3228,8 +3228,7 @@ function ownReport({ call, input, env, runtime, cwd, artifacts, fold }) {
   return !stat || (stat.isFile() && stat.nlink === 1);
 }
 
-// The name of a step report, the SHA-256 of what the reviewer reviewed, as the ledger of
-// running-a-software-workflow names it.
+// The name of a step report: the SHA-256 of what the reviewer reviewed.
 const STEP_REPORT = /^[0-9a-f]{64}\.json$/;
 
 // reviewerReport reports whether call, of the reviewer name, writes its step report,
