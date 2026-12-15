@@ -1,5 +1,5 @@
 // Tests of the workflow resolve-conflicts: what its skill makes the session do, the texts of
-// its points, the lines that it gives the developer, its git commands on a merge with
+// its points, the line that the developer reports, its git commands on a merge with
 // conflicts as qory leaves it, and the end check of its sessions and those of
 // fix-failed-checks, which looks for changes in no commit at every stage.
 'use strict';
@@ -151,30 +151,24 @@ test('the rules name no forge, vendor, language or tool that runs checks', () =>
 });
 
 test('the session resolves where the merge is, and leaves it for qory to commit', () => {
-  inOrder(section('The merge'), '`.` when `qory` of the input file has `merge_start`, and the ' +
+  inOrder(section('The merge'), '`.` when `qory` of `<inputs>` has `merge_start`, and the ' +
     '`folder` of each entry of `qory.change_requests` that has `merge_start`', 'Commit nothing, ' +
-    'and rebase nothing.', 'except as "A merge taken back" lists', 'So take back ' +
-    'each merge that is not resolved.');
-  inOrder(section('A merge'), 'Do at most 2 attempts.', 'Start the developer',
-    'qory commits the merge: run no git command that stages, ends the merge or moves HEAD.',
-    'With `blocked`, do "A merge taken back".', 'With no red line, the merge is resolved in ' +
-    'another checkout than `.`.', '`run build --inputs <inputs>`', '`run targeted --inputs ' +
-    '<inputs>`, with no path', '`scope --plan --inputs <inputs>`, then `lock --verify`',
-    'After the second attempt with a red line, do "A merge taken back".');
+    'and run `git reset`, `git stash` or `git merge` only to take a merge back');
+  // One attempt: the developer starts once, and a red line takes the merge back.
+  inOrder(section('A merge'), 'Start the developer once', 'Run no git command that stages, ' +
+    'ends the merge or moves HEAD.', 'With `blocked`, take the merge back.', 'With no red line, ' +
+    'the merge is resolved in another checkout than `.`.', '`run build --inputs <inputs>`',
+  '`run targeted --inputs <inputs>`, with no path', '`scope --plan --inputs <inputs>`, then ' +
+    '`lock --verify`', 'With a red line, take the merge back.');
+  assert.doesNotMatch(FLAT, /attempts?\b|Keep: |<resolved>/);
   assert.doesNotMatch(FLAT, /git (?:commit|rebase|merge --)|step begin|checks\.cjs freeze/);
 });
 
-test('a choice goes to a member, and the criteria and the locked checks stay', () => {
-  inOrder(section('What stays as it is'), 'Where only one can stay and the choice changes what ' +
-    'the product does, a member decides, never the run.', 'The acceptance criteria and the ' +
-    'locked checks stay as they are.');
-  inOrder(section('A merge taken back'), '`Blocked: a choice for a member: <path>: <question>`',
-    'as an `answer` point', 'In any other case: "The conflicts could not be resolved.", as a ' +
-    '`run_again` point with no `fix`.');
-  // The point adds the question mark, so the question has none of its own.
-  assert.ok(section('A merge taken back').includes('Write `<question>` in plain words, with no ' +
-    'question mark.'));
-  assert.doesNotMatch(FLAT, /with one question mark/);
+test('a choice goes to a member as an answer point', () => {
+  inOrder(section('A merge taken back'), 'For `Blocked: a choice for a member: <path>: ' +
+    '<question>`, the `answer` point "<File> conflicts with <base>: <question>?"',
+  '`<question>` with no question mark', 'Else, once, the `run_again` point "The conflicts ' +
+    'could not be resolved." with no `fix`.');
 });
 
 test('the session may push the questions of a choice, which no output of its stage lists', () => {
@@ -194,14 +188,14 @@ test('the session may push the questions of a choice, which no output of its sta
 
 test('the session passes only with every merge resolved', () => {
   inOrder(section('The end'), 'When every merge is resolved, run `<qory> run verdict passed` as ' +
-    'the last command, and end with "The run resolved the conflict."', 'Otherwise never record ' +
-    '`passed`', 'with `escalate`', 'after the two commands of "A merge taken back" in each ' +
-    'checkout whose merge is in progress');
+    'the last command, and end with "The run resolved the conflict."', 'Otherwise end as ' +
+    '"Points" lists, with the points that you kept, never with `passed`.', 'A failure takes ' +
+    'back each merge in progress');
   assert.equal(FLAT.match(/run verdict passed/g).length, 2);
   // The stage has no loop: changes-requested would pass it with the conflict left.
-  assert.ok(FLAT.includes('The stage of Resolve conflicts has this one workflow and no loop, ' +
-    'so an end through "Points" records `escalate`.'));
-  assert.doesNotMatch(FLAT, /changes-requested|does not go round/);
+  assert.ok(FLAT.includes('The stage has this one workflow and no loop, so an end through ' +
+    '"Points" records `escalate`.'));
+  assert.doesNotMatch(FLAT, /changes-requested/);
 });
 
 test('the developer may change the files of a merge in the folder of a change request', () => {
@@ -213,8 +207,8 @@ test('the developer may change the files of a merge in the folder of a change re
   inOrder(agent, 'as `changing-code` lists.', '`run targeted <path>...`, with no path only ' +
     'when the session gives it');
   inOrder(file('skills/changing-code/SKILL.md'), 'nothing under `.qory/`',
-    'In resolve-conflicts, change only the files of the prompt\'s line "Change only these ' +
-    'files.", also under `.qory/`.');
+    'In resolve-conflicts, change only the files of the line "Change only these files.", ' +
+    'also in `.qory/change-requests/<name>`.');
 });
 
 // ---- The texts and the lines ------------------------------------------------------------------
@@ -223,12 +217,11 @@ test('the developer may change the files of a merge in the folder of a change re
 // merged with no conflict: the run passes. A merge_start whose merge is no longer in progress
 // is a merge that the run cannot finish, and escalates.
 test('with no merge_start and no merge in progress, the run passes with no agent', () => {
-  inOrder(section('The order of the run'), 'When `qory` of the input file and its ' +
-    '`change_requests` have no `merge_start`, and `git rev-parse -q --verify MERGE_HEAD` prints ' +
-    'nothing in `.`, qory merged the base with no conflict: start no agent, run `<qory> run ' +
-    'verdict passed` as the last command, and end with "The base merged with no conflict."',
-  'With no merge in progress in any other case, start no agent, keep the point "The ' +
-    'conflicts could not be resolved.", and go to step 5.', '3. When `.` is one of them');
+  inOrder(section('The order of the run'), 'With no `merge_start` in `qory` of `<inputs>` or ' +
+    'its `change_requests`, and no merge in progress in `.`, run `<qory> run verdict passed` ' +
+    'as the last command, and end with "The base merged with no conflict."', 'With no merge ' +
+    'in progress otherwise, keep the point "The conflicts could not be resolved.", and go to ' +
+    'step 5.', '3. When `.` has a merge in progress');
 });
 
 test('each text that a person reads is in the skill, and each point passes its check', () => {
@@ -248,24 +241,16 @@ test('each text that a person reads is in the skill, and each point passes its c
     []);
 });
 
-test('the lines of the developer pass the report check and need no other question', () => {
-  for (const lines of [['Keep: old.txt: the base', 'done'],
-    ['Blocked: a choice for a member: src/list.txt: Does the list show 10 or 20 orders?',
-      'blocked']]) {
-    const word = lines.at(-1);
-    assert.ok(FLAT.includes(lines[0].split(': ').slice(0, -2).join(': ')), lines[0]);
-    const root = fresh('run');
-    write(root, 'index.json', { artifacts: [] });
-    write(root, '.reports/software-developer-1.md', `What you read:\n- none\n\nFiles:\n- none\n\n` +
-      `Checks:\n- none\n\nChange: none\n${lines[0]}\nLeft out: none\n${word}\n`);
-    const got = call(tmp, root, 'report', 'software-developer',
-      path.join(root, '.reports/software-developer-1.md'));
-    assert.equal(got.status, 0, got.out);
-    write(root, 'points.json', [{ text: 'The conflicts could not be resolved.',
-      action: 'run_again' }]);
-    const checked = call(tmp, root, 'check', 'points', path.join(root, 'points.json'));
-    assert.equal(checked.status, 0, checked.out);
-  }
+test('the Blocked: line of the developer passes the report check', () => {
+  const line = 'Blocked: a choice for a member: src/list.txt: Does the list show 10 or 20 orders?';
+  assert.ok(FLAT.includes('Blocked: a choice for a member: <path>: '));
+  const root = fresh('run');
+  write(root, 'index.json', { artifacts: [] });
+  write(root, '.reports/software-developer-1.md', 'What you read:\n- none\n\nFiles:\n- none\n\n' +
+    `Checks:\n- none\n\nChange: none\n${line}\nLeft out: none\nblocked\n`);
+  const got = call(tmp, root, 'report', 'software-developer',
+    path.join(root, '.reports/software-developer-1.md'));
+  assert.equal(got.status, 0, got.out);
 });
 
 // ---- The commands on a merge ------------------------------------------------------------------
@@ -277,8 +262,6 @@ const of = (pattern) => {
   return found[1];
 };
 const FILES = of(/(git -C <checkout> [^\n]+ merge-tree [^\n]+)\n/);
-const RESOLVED = of(/(git -C <checkout> [^\n]+ diff [^\n]+ <merge start> -- <files>)\n/);
-const KEEP = of(/(git -C <checkout> --literal-pathspecs add [^\n]+\n *git -C <checkout> --literal-pathspecs restore [^\n]+)\n/);
 const CHANGED = of(/(git -C <checkout> \S+ \S+ diff --name-only --no-renames <merge start> -- ':[^\n]+\n *git -C <checkout> \S+ \S+ ls-files [^\n]+)\n/);
 const LEFT = of(/(git -C <checkout> --literal-pathspecs grep [^\n]+)\n/);
 const BASE = of(/`(git -C <checkout> show [^`]+)`/);
@@ -286,7 +269,7 @@ const BACK = of(/(git -C <checkout> reset -q\ngit -C <checkout> stash push [^\n]
 const at = (command, checkout, more = {}) => Object.entries({ '<checkout>': checkout, ...more })
   .reduce((text, [name, value]) => text.replaceAll(name, value), command);
 
-test('the commands find the conflicts, take a side, find each marker, and take the merge back', () => {
+test('the commands find the conflicts, find each marker, and take the merge back', () => {
   for (const checkout of ['.', '.qory/change-requests/shop-1']) {
     const top = fresh('work');
     const m = conflicted(path.join(top, checkout) === top ? top
@@ -295,21 +278,12 @@ test('the commands find the conflicts, take a side, find each marker, and take t
     const run = (command, more) => shell(top, at(command, checkout, more));
     const listed = run(FILES, { '<merge start>': m.start });
     assert.deepEqual([listed.status, listed.out.split('\n').slice(1)], [1, CONFLICTS]);
-    assert.equal(run(RESOLVED, { '<merge start>': m.start, '<files>': CONFLICTS.join(' ') }).out, '');
     assert.equal(run(BASE, { '<merge start>': m.start }).out,
       'Merge branch main, with conflict markers');
 
     write(m.dir, TEXTS[1], 'both\n');
     const files = { '<files>': CONFLICTS.join(' ') };
     assert.match(run(LEFT, files).out, /src\/list\.txt:1:<<<<<<< /);
-    for (const [side, file] of [[`${m.start}^2`, 'old.txt'], [`${m.start}^1`, 'gone.txt']]) {
-      for (const command of KEEP.split('\n')) {
-        const ran = run(command, { '<side>': side, '<path>': file });
-        assert.equal(ran.status, 0, ran.err);
-      }
-    }
-    assert.deepEqual(['old.txt', 'gone.txt'].filter((file) =>
-      fs.existsSync(path.join(m.dir, file))), []);
     // One marker of a half-resolved conflict is red too.
     write(m.dir, 'src/list.txt', 'both\n>>>>>>> main\n');
     assert.match(run(LEFT, files).out, /^src\/list\.txt:2:>>>>>>> main$/);
@@ -331,40 +305,21 @@ test('the commands find the conflicts, take a side, find each marker, and take t
   }
 });
 
-test('a later session of a merge finds every conflict, and what the earlier session resolved', () => {
-  inOrder(section('A merge'), 'The first exits with 1, and `<files>` are the paths that it ' +
-    'prints after its first line. `<resolved>` are the paths that the second prints: an earlier ' +
-    'session changed them.', 'the one with `<resolved>` only when that has a path',
-  'One of <resolved> with no marker is resolved already: report no side for it.',
-  'with `<merge start>^1` as `<side>` for "this change" and `<merge start>^2` for "the base"',
-  'A file of `<files>` that is not one of `<resolved>`, and that no report of the attempts names');
+// A later session of a merge, after one that left a marker and qory's commit of it, finds
+// every conflict of the merge again.
+test('a later session of a merge finds every conflict', () => {
   for (const ignore of ['/.qory/\n', '']) {
     const m = conflicted(fresh('work'), 'one', ignore);
-    const run = (command, more) => shell(m.dir, at(command, '.', { '<merge start>': m.start, ...more }));
-    // The session before kept the deletion of the base, resolved one text, and left the marker
-    // of the other and the file that the change removed.
     write(m.dir, TEXTS[1], 'both\n');
-    for (const command of KEEP.split('\n')) {
-      run(command, { '<side>': `${m.start}^2`, '<path>': 'old.txt' });
-    }
-    const kept = unfinished(m);
+    fs.rmSync(path.join(m.dir, 'old.txt'));
+    unfinished(m);
     assert.equal(sh(m.dir, 'git ls-files -u'), '');
-    assert.deepEqual(run(FILES).out.split('\n').slice(1), CONFLICTS);
-    assert.deepEqual(run(RESOLVED, { '<files>': CONFLICTS.join(' ') }).out.split('\n'),
-      ['old.txt', TEXTS[1]]);
-    // HEAD has the files of the base too, so this change is not HEAD.
-    assert.equal(sh(m.dir, 'git show HEAD:gone.txt'), 'base');
-    for (const command of KEEP.split('\n')) {
-      const ran = run(command, { '<side>': `${m.start}^1`, '<path>': 'gone.txt' });
-      assert.equal(ran.status, 0, ran.err);
-    }
-    assert.equal(fs.existsSync(path.join(m.dir, 'gone.txt')), false);
-    assert.deepEqual([read(m.dir, TEXTS[1]), sh(m.dir, 'git rev-parse HEAD')], ['both\n', kept]);
+    const listed = shell(m.dir, at(FILES, '.', { '<merge start>': m.start }));
+    assert.deepEqual(listed.out.split('\n').slice(1), CONFLICTS);
   }
 });
 
 test('a merge taken back leaves the files of HEAD and the counts of the step limits', () => {
-  assert.ok(section('A merge taken back').includes('so that qory pushes nothing more of the merge.'));
   for (const exclude of ['/.qory/outbox/', '/.qory']) {
     for (const later of [false, true]) {
       const m = conflicted(fresh('work'), 'one', '');
@@ -391,11 +346,10 @@ test('a merge taken back leaves the files of HEAD and the counts of the step lim
 });
 
 test('the commands find each path that only the session changed, with no conflict in it', () => {
-  inOrder(section('A merge'), 'In another checkout than `.`, and on the Fast track, run these ' +
-    'two commands too', '`<before>` are the paths that they print', 'Do at most 2 attempts.',
-  'In another checkout than `.`, and on the Fast track, run the two commands of `<before>` ' +
-    'again. Each path that they print, and that neither `<files>` nor `<before>` has, is red ' +
-    'too, as the line "Undo the change to <path>."', 'With no red line, the merge is resolved');
+  inOrder(section('A merge'), 'In another checkout than `.`, and on the Fast track, ' +
+    '`<before>` are the paths that these two commands print', 'Start the developer once',
+  'with `<before>`, each path that its two commands now print that neither `<files>` nor ' +
+    '`<before>` has', 'With no red line, the merge is resolved');
   for (const checkout of ['.', '.qory/change-requests/shop-1']) {
     const top = fresh('work');
     const dir = path.join(top, checkout);

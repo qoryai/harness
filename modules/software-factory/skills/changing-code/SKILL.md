@@ -25,8 +25,8 @@ of any deliverable. A path that ends with `/` is a folder.
 - When the change needs any other path, change no file, and report the change that the
   build plan needs.
 - Change no locked file, nothing under `.qory/`, and add no `.gitignore` file.
-- In resolve-conflicts, change only the files of the prompt's line "Change only these
-  files.", also under `.qory/`.
+- In resolve-conflicts, change only the files of the line "Change only these files.",
+  also in `.qory/change-requests/<name>`.
 - In implement-fast-track, a file `<name>: <path>` of `## Track` is `<path>` in
   `.qory/change-requests/<name>`.
 - With the line "Folder: <name> at <folder>", the step is in that folder: a path

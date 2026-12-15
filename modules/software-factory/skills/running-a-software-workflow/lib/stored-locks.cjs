@@ -188,5 +188,5 @@ module.exports = (lib) => {
     return newest ? docOf(io, type, file, newest.number, verb).data : null;
   }
 
-  return { counted, docOf, older, baseline, newestDoc, fits };
+  return { counted, older, baseline, newestDoc, fits };
 };

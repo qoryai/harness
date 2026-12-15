@@ -1677,7 +1677,7 @@ test('Resolve conflicts and Fix failed checks on a qory stub: one run of their w
 
 // Build runs no analyze-feedback: new feedback starts the process Analyze feedback, whose one
 // stage runs it once, with no loop. Its then moves Deliver back to Build on changes-requested,
-// which scripts/process-file.test.js checks; this stub does not run then.
+// which this stub does not run.
 test('Analyze feedback on a qory stub: its stage runs analyze-feedback, and Build runs it no more', () => {
   const build = stageOf('Build');
   const triage = stageOf('Analyze feedback');

@@ -51,25 +51,6 @@ module.exports = (lib) => {
   const changeEnded = (context, point) => context.counts(point.output).some((version) =>
     version.decision === point.source && byRun(version));
 
-  // madeVersions returns the versions that the criterion changes of data, a feedback, made, as
-  // index.json lists them: each version of an output that counts, which a run wrote, with the
-  // id of the source of one as decision. In place of a version with the bytes of the version
-  // before it, as a push that only links the source stores, it has the first version of that
-  // row with those bytes, such as one that a person wrote: Build may not have built it.
-  function madeVersions(context, data) {
-    const sources = new Set(data.points.filter((point) => point.sort === 'criterion-change')
-      .map((point) => point.source));
-    return ORDER.flatMap((type) => {
-      const hash = (version) => ((version && version.files) || []).filter((file) =>
-        file.filename === FILES[type]).map((file) => file.sha256)[0];
-      const versions = context.counts(type).sort((a, b) => a.number - b.number);
-      const first = (place) => (hash(versions[place]) &&
-        hash(versions[place]) === hash(versions[place - 1]) ? first(place - 1) : versions[place]);
-      return versions.flatMap((version, place) => (byRun(version) &&
-        sources.has(version.decision) ? [first(place)] : []));
-    });
-  }
-
   // rawVersion returns the text of the file of type in version number as stored, with its
   // line endings.
   function rawVersion(context, type, number) {
@@ -637,6 +618,6 @@ module.exports = (lib) => {
       draft.gaps.every((gap, place) => gapOk(gap, place));
   }
 
-  return { aboutPoint, changeEnded, madeVersions, waitingOn, criterionGroups, amended, restoreOf,
+  return { aboutPoint, changeEnded, waitingOn, criterionGroups, amended, restoreOf,
     FEEDBACK_OUTPUTS: ORDER };
 };

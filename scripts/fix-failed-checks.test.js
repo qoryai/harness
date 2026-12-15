@@ -1,6 +1,5 @@
 // Tests of the workflow fix-failed-checks: what its skill makes the session do, the texts of its
-// points, the "Blocked:" lines that it gives the developer and the debugger, and its git
-// commands around the verb scope on a checkout.
+// points, and its git commands around the verb scope on a checkout.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -73,29 +72,22 @@ function call(cwd, root, ...argv) {
 
 // ---- What the session does --------------------------------------------------------------------
 
-test('the skill loads the shared skills and starts the explorer, the developer and the debugger', () => {
+test('the skill loads the shared skills and starts the explorer and the developer', () => {
   assert.match(WORKFLOW, /\nname: workflow-fix-failed-checks\ndescription: "/);
   assert.match(WORKFLOW, /\nThis workflow requires subagents\.\n/);
   assert.deepEqual([...new Set(WORKFLOW.match(/\$\{qory:[^}]+\}/g))].sort(), [
-    '${qory:agents/debugger}', '${qory:agents/developer}', '${qory:agents/explorer}',
+    '${qory:agents/developer}', '${qory:agents/explorer}',
     '${qory:skills/run-artifacts}', '${qory:skills/running-a-software-workflow}',
     '${qory:skills/running-a-workflow}']);
 });
 
 test('the failed checks come from the event notes, and their commands from the repository', () => {
-  const order = section('The order of the run');
-  inOrder(order, 'Take the open note, as "The open note" lists.',
-    'With none, start no agent', 'start the explorer', 'the line of the open note, quoted',
-  'which command of the repository runs it?', 'For each check that the line of the open note ' +
-    'names, find the row of `## Commands`', 'A check with no call, or that the report does not ' +
-    'have, cannot run here: leave it failing.', 'Type no command of the report.',
-  'Run each call once', 'before any fix. With 0, the check passes here, so nothing here shows ' +
-    'its cause: leave it failing.', 'A check whose call stopped at its time limit cannot run here: leave it ' +
-    'failing too.', 'Do "A check" for each other check whose call exits with 1',
-  'Do "A check that stays failing" for each check that these steps leave failing, then do ' +
-    '"The end".');
-  assert.ok(section('What stays as it is').includes('The run knows a failed check only from ' +
-    'its event note and the repository: read it nowhere else.'));
+  inOrder(section('The order of the run'), 'with no open note', 'With none, go to step 6.',
+    'start the explorer', 'the line of the open note, quoted', 'Which command of the ' +
+    'repository runs each failed check of these lines', 'For each check of the note, take the ' +
+    'row of `## Commands`', 'Type no command of the report.', 'Run each call once',
+  'Do "A check" for each check whose call exits with 1', 'Do "A check that stays failing" for ' +
+    'each other check, then do "The end".');
 });
 
 test('the rules name no forge, vendor, language or tool that runs checks', () => {
@@ -104,8 +96,6 @@ test('the rules name no forge, vendor, language or tool that runs checks', () =>
 
 // No note names its change request yet, so the open note is of the working folder.
 test('the open note is of the working folder', () => {
-  assert.ok(section('The folder of the change').includes('No note names its change request ' +
-    'yet, so each failed check is of `.`, the working folder'));
   assert.doesNotMatch(FLAT, /change_ref|change_requests|another folder/);
 });
 
@@ -117,17 +107,15 @@ test('the open note is of the working folder', () => {
 // Apiary keeps a note that arrives during a session open for the next one.
 test('the newest checks_failed note is open only while its key is the head of the change', () => {
   const open = section('The open note');
-  inOrder(open, 'The run takes one note of `work-item show`: the newest whose `kind` is ' +
-    '`event` and whose `event.kind` is `change.checks_failed`: an older note is of checks that ' +
-    'ran before it.', 'Its `event.key` is the version of the change that the checks failed on: ' +
-    'the head commit of the change.', 'The note is open when its `event.key` is the commit ' +
-    'that `git rev-parse HEAD` prints in `.` in step 1, before any agent starts',
-  'With another key, or none, the change has moved on since, and a new head gets its own ' +
-    'checks, so the note is not open.');
+  inOrder(open, 'The run takes the newest note of `work-item show` whose `kind` is `event` and ' +
+    'whose `event.kind` is `change.checks_failed`.', 'Its `event.key` is the head commit that ' +
+    'the checks failed on.', 'The note is open when its `event.key` is the commit that ' +
+    '`git rev-parse HEAD` prints in `.` in step 1: with another key, the change has moved on, ' +
+    'and the new head gets its own checks.');
   assert.doesNotMatch(open, /`at`|last `passed`|artifact pull verdict/);
   const order = section('The order of the run');
   assert.doesNotMatch(order, /every open note|each open note|oldest first|open notes/);
-  inOrder(order, 'Take the open note', 'and the line of the open note, quoted');
+  inOrder(order, 'with no open note', 'the line of the open note, quoted');
 
   // openNote follows the section: the newest checks_failed note of notes, oldest first as
   // work-item show prints them, when its event.key is the head that the command prints in dir.
@@ -142,7 +130,7 @@ test('the newest checks_failed note is open only while its key is the head of th
     return newest && newest.event.key === sh(command) ? newest : null;
   };
   const note = (key, text, at) => ({ id: null, kind: 'event', note: text, at,
-    event: { kind: 'change.checks_failed', ...(key ? { key } : {}) } });
+    event: { kind: 'change.checks_failed', key } });
   write(dir, 'a.txt', 'start\n');
   sh('git init -q -b main && git add -A && git commit -qm start');
   const first = sh('git rev-parse HEAD');
@@ -154,7 +142,6 @@ test('the newest checks_failed note is open only while its key is the head of th
   write(dir, 'a.txt', 'fixed\n');
   sh('git commit -qam fix');
   assert.equal(openNote([older, live]), null);
-  assert.equal(openNote([note(undefined, 'Checks failed: lint.', live.at)]), null);
   // A note that arrives during a session on the same head stays open for the next session, as
   // Qory Apiary keeps it, whatever its time: the next session takes it.
   const later = note(sh('git rev-parse HEAD'), 'Checks failed: build.', '2026-11-25T11:00:00Z');
@@ -164,12 +151,10 @@ test('the newest checks_failed note is open only while its key is the head of th
 
 // A merge of the base in progress is no failed check to fix: it ends at once with a point.
 // With no open note, nothing failed, and the run ends with a point too, never with passed.
-test('a merge in progress and a run with no open note start no agent and end with a point', () => {
+test('a merge in progress and a run with no open note end with a point', () => {
   inOrder(section('The order of the run'), 'When `git rev-parse -q --verify MERGE_HEAD` prints ' +
-    'a commit, a merge of the base is in progress: start no agent, and end as "Points" of ' +
-    '`running-a-workflow` lists, with the one point "The change has a conflict with its base."',
-  'Take the open note', 'With none, start no agent, and end as "Points" lists, with the one ' +
-    'point "No check failed on the change."', 'start the explorer');
+    'a commit, end as "Points" lists with the one point "The change has a conflict with its ' +
+    'base.", and with no open note with "No check failed on the change."', 'start the explorer');
   // The command prints a commit only while a merge is in progress.
   const command = /`(git rev-parse -q --verify MERGE_HEAD)`/.exec(WORKFLOW)[1];
   const dir = fresh('merge');
@@ -191,116 +176,68 @@ test('a merge in progress and a run with no open note start no agent and end wit
   assert.equal(merging.stdout.trim(), sh('git rev-parse base').stdout.trim());
 });
 
-test('the Fast track runs its full suite, and a check with no plan cannot run', () => {
-  const order = section('The order of the run');
-  assert.ok(order.includes('`run targeted --inputs <inputs>`, with no path, for a `targeted` ' +
-    'row or the row `full`.'));
-  assert.doesNotMatch(order, /The Fast track has only/);
-  assert.ok(order.includes('no check can run here: start no agent, leave each check failing'));
+test('the Fast track runs its full suite', () => {
+  assert.ok(section('The order of the run').includes('`run targeted` with no path for a ' +
+    '`targeted` row or the row `full`.'));
 });
 
-test('the fix stays inside the plan, and the criteria and the locked checks stay', () => {
-  const stays = section('What stays as it is');
-  assert.ok(stays.includes('The fix stays inside the approved plan: the Files cells of the ' +
-    'build plan, or on the Fast track the kind of the proposal. `scope --plan` checks it.'));
-  assert.ok(stays.includes('The acceptance criteria and the locked checks stay as they are. No ' +
-    'fix removes, skips or weakens a check.'));
-  const check = section('A check');
-  assert.ok(check.includes('The acceptance criteria and the locked checks stay as they are.'));
-  // The fast track proves commits alone, so the commit comes before scope on both tracks.
-  inOrder(check, 'Keep `<head>`', 'Do at most 3 attempts. The first and the second start the ' +
-    'developer, and the third starts the debugger. On the Fast track, do only the first two.',
-  'Check its report', 'Run the call of the check, of each check that passed in step 5 of "The ' +
-    'order of the run", and of each check that a commit of this session fixed, each call once. ' +
-    'When one exits with 1, the attempt is red.',
-  'commit with the two commands of "The end"', 'With no change to commit, the attempt is red.',
-  'scope --plan --inputs <inputs>', 'off the Fast track, `<skill folder>/checks.cjs lock ' +
-    '--verify`', '`git reset -q <head>`, never with `--hard`');
+// One attempt: the developer starts once, and a red check after it asks a member.
+test('the developer starts once, and the fix stays inside the plan', () => {
+  inOrder(section('A check'), 'Keep `<head>`', 'Start the developer once', 'Check its report',
+    'Run the call of the check, of each check that passed in step 5 of "The order of the run", ' +
+    'and of each that a commit of this session fixed, each once.',
+  'commit with the two commands of "The end"', 'scope --plan --inputs <inputs>',
+  'off the Fast track, `checks.cjs lock --verify`', '`git reset -q <head>`, never with `--hard`',
+  'With `blocked`, 1 from a call, or no change to commit, do "A check that stays failing".');
+  assert.doesNotMatch(FLAT, /debugger|attempts?\b|second start/);
   // scope takes the id of no step here, and no build ledger is written.
   assert.doesNotMatch(FLAT, /scope (?:fix|deliverable):|step begin|checks\.cjs freeze/);
-  assert.ok(FLAT.includes('This workflow runs no step of "The build ledger".'));
 });
 
 test('the session passes only with a fix and no check left failing', () => {
-  const end = section('The end');
-  inOrder(end, 'When this session made a commit and left no check failing, run `<qory> run ' +
-    'verdict passed` as the last command', 'Otherwise never record `passed`', 'with ' +
-    '`escalate` and the points of the checks left failing, each as `run_again` with no `fix`.',
-  'With no point, write "The failed checks could not be fixed."');
+  inOrder(section('The end'), 'When this session made a commit and left no check failing, run ' +
+    '`<qory> run verdict passed` as the last command', 'Otherwise end as "Points" lists, with ' +
+    'the points that you kept, each `run_again` with no `fix`, never with `passed`.');
   assert.equal(FLAT.match(/run verdict passed/g).length, 1);
   // The stage has no loop: changes-requested would pass it with the checks still failing.
-  assert.ok(FLAT.includes('The stage of Fix failed checks has this one workflow and no loop, ' +
-    'so an end through "Points" records `escalate`.'));
-  assert.doesNotMatch(FLAT, /does not go round/);
+  assert.ok(FLAT.includes('The stage has this one workflow and no loop, so an end through ' +
+    '"Points" records `escalate`.'));
   assert.doesNotMatch(FLAT, /changes-requested/);
 });
 
-test('the developer and the debugger know the workflow and its call with no path', () => {
-  for (const name of ['software-developer', 'software-debugger']) {
-    const agent = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
-      `${name}.md`), 'utf8'));
-    assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
-    assert.ok(agent.includes('`run targeted <path>...`, with no path only when the session ' +
-      'gives it'), name);
-    assert.doesNotMatch(agent, /with no path, on the fast track/, name);
-  }
+test('the developer knows the workflow and its call with no path', () => {
+  const agent = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
+    'software-developer.md'), 'utf8'));
+  assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
+  assert.ok(agent.includes('`run targeted <path>...`, with no path only when the session ' +
+    'gives it'));
 });
 
 // ---- The texts and the lines ------------------------------------------------------------------
 
 test('each text that a person reads is in the skill, and each point passes its check', () => {
   assert.ok(FLAT.includes('"The run fixed <check>."'));
-  for (const text of ['<Check> fails, and the fix changes what users see: <what>.',
-    '<Check> fails for a cause outside this change: <cause>.',
-    '<Check> fails, and the fix is outside the plan: <cause>.',
-    '<Check> fails, but the run could not run it.',
+  for (const text of ['<Check> fails, but the run could not run it.',
     '<Check> fails, but passed when the run ran it.', '<Check> could not be fixed.',
     'The failed checks could not be fixed.', 'The change has a conflict with its base.',
     'No check failed on the change.']) {
     assert.ok(FLAT.includes(`"${text}"`), text);
     const found = [];
     pointCheck({ did() {}, find: (line) => found.push(line) }, { text: text
-      .replace('<Check>', 'Unit tests').replace('<what>', 'the list shows 20 orders, not 10')
-      .replace('<cause>', 'the package server does not respond'), action: 'run_again' }, 1,
-    new Set());
+      .replace('<Check>', 'Unit tests'), action: 'run_again' }, 1, new Set());
     assert.deepEqual(found, [], text);
   }
-});
-
-test('the Blocked: lines of the skill pass the report check and need no question', () => {
-  const lines = FLAT.match(/"Blocked: [^"]+: <(?:what|cause)>"/g).map((one) => one.slice(1, -1));
-  assert.equal(lines.length, 2);
-  for (const agent of ['software-developer', 'software-debugger']) {
-    for (const line of lines) {
-      const root = fresh('run');
-      write(root, 'index.json', { artifacts: [] });
-      write(root, `.reports/${agent}-1.md`, `${line.replace(/<\w+>/, 'the list is shorter')}\n` +
-        'blocked\n');
-      const report = path.join(root, `.reports/${agent}-1.md`);
-      const reported = call(tmp, root, 'report', agent, report);
-      assert.equal(reported.status, 0, reported.out);
-      write(root, 'points.json', [{ text: 'The failed checks could not be fixed.',
-        action: 'run_again' }]);
-      const points = path.join(root, 'points.json');
-      const checked = call(tmp, root, 'check', 'points', points);
-      assert.equal(checked.status, 0, checked.out);
-    }
-  }
-  assert.ok(section('A check that stays failing').includes('end as "A blocked criterion" or ' +
-    '"A blocked answer" of `running-a-software-workflow` lists'));
+  assert.doesNotMatch(FLAT, /Blocked: the|changes what users see|outside this change/);
 });
 
 test('a check that stays failing gets the point of its case', () => {
   inOrder(section('A check that stays failing'),
-    'It could not run here: "<Check> fails, but the run could not run it."',
-    'The check passed in step 5 of "The order of the run": "<Check> fails, but passed when ' +
-      'the run ran it."',
-    '`Blocked: the cause is outside the change: <cause>`: "<Check> fails for a cause outside ' +
-      'this change: <cause>."',
-    '`Blocked: needs a change to the build plan: <cause>`: "<Check> fails, and the fix is ' +
-      'outside the plan: <cause>."',
-    'The last attempt was red, or a `lock --verify` was: "<Check> could not be fixed."',
-    'In any other case: "The failed checks could not be fixed." Write this point once.');
+    'With no call, not in the report, at its time limit, or with no plan: "<Check> fails, but ' +
+      'the run could not run it."',
+    'With 0 in step 5 of "The order of the run": "<Check> fails, but passed when the run ran ' +
+      'it."',
+    'After the developer: "<Check> could not be fixed."',
+    'In any other case, once: "The failed checks could not be fixed."');
 });
 
 // ---- The commands on a checkout ---------------------------------------------------------------
@@ -408,7 +345,7 @@ test('the stack declares fix-failed-checks, and the settings allow its skill and
   const settings = JSON.parse(fs.readFileSync(path.join(MODULES,
     'software-factory/settings/claude/settings.json'), 'utf8'));
   for (const rule of ['Skill(harness:workflow-fix-failed-checks)', 'Agent(harness:code-explorer)',
-    'Agent(harness:software-developer)', 'Agent(harness:software-debugger)']) {
+    'Agent(harness:software-developer)']) {
     assert.ok(settings.permissions.allow.includes(rule), rule);
   }
 });

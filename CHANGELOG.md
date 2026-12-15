@@ -8,11 +8,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The verbs that read the start of the run from `--inputs`, such as `run`, `scope`, `prove`
-  and `probe`, take `qory.process`, `qory.trigger` and `qory.started_by` of `inputs.json`,
-  what started the session, in the shapes of the run documents. A member with another shape
-  exits 3 with its fix; an absent member is no fault, and a trigger that
-  the contract does not list counts. No workflow reads them yet.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of
   their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks
   and Update from base. Each has one stage with one workflow, no loop, the gate `none` and
@@ -28,13 +23,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   commit of the change, as checks of the working folder: no note names its change request
   yet. A note of an older head is no work: the new head gets its own checks. It finds the
   command of each in the repository, and runs it with the checks script. The developer
-  changes the code at most twice and the debugger once, inside what the approved plan
-  allows. A check that it cannot fix or run ends with a point for a member, with its name,
-  never with `passed`. A merge of the base in progress, and a run with no open note, start
-  no agent and end with a point.
+  makes one fix of each, inside what the approved plan allows. A check that it cannot fix or
+  run ends with a point for a member, with its name, never with `passed`. A merge of the
+  base in progress, and a run with no open note, start no agent and end with a point.
 - The workflow `resolve-conflicts`, in the skill `workflow-resolve-conflicts`: when qory's
-  merge of the base has conflicts, the developer resolves them in at most 2 attempts, and
-  the session runs the build and the tests of the plan. qory commits the merge. A conflict
+  merge of the base has conflicts, the developer resolves them once, and the session runs
+  the build and the tests of the plan. qory commits the merge. A conflict
   that hides a choice about the product ends with a question to a member, and a merge that
   the run cannot resolve is taken back, so qory pushes nothing more of it. In the folder of
   another change request, the developer may change the files that conflict, and no check
@@ -45,12 +39,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     `qory.unfinished_merge_commits`, and take only the resolution as the change while that
     merge is in progress.
   - `run targeted` with no path runs the row `full` on the fast track, and its findings name
-    `full` and the proposal. The developer and the debugger run it only when the session
-    gives them that call, so the fast track of Deliver runs as before.
+    `full` and the proposal. The developer runs it only when the session gives it that
+    call, so the fast track of Deliver runs as before.
 - `checks.cjs feedback build` prints "Build: needed" when Build has work to do after
   `analyze-feedback`, else "Build: not needed". Build has work for a fix with no done row in
-  the build ledger, a criterion change with no version, and a version that a criterion
-  change made with no `passed` of `review-implementation` after it.
+  the build ledger, and a criterion change with no version.
 - `implement-plan` builds each step in its folder of the run: a deliverable in the folder of
   its Files cell, a fix in the folder of its finding's file, else in the working folder.
   `step begin`, `step end`, `scope`, `freeze`, `run lint`, `run types`, `run build` and `run

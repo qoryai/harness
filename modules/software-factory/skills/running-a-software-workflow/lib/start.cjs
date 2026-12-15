@@ -38,8 +38,6 @@
 // commit count from (baseMerge and countsFrom of lib/git.cjs). qory leaves them out before
 // such a merge. branch_base, merge_start and unfinished_merge_commits are those of the working
 // folder of the run; the entry of qory.change_requests with another folder has that folder's.
-// The members process, trigger and started_by say what started the session; readStart takes
-// each when it is absent or has its shape (lib/started.cjs).
 'use strict';
 
 const fs = require('node:fs');
@@ -49,7 +47,6 @@ const git = require('./git.cjs');
 const extensions = require('./repository-settings.cjs');
 const runLists = require('./run-lists.cjs');
 const secrets = require('./secrets.cjs');
-const { startProblem } = require('./started.cjs');
 
 // A full commit id: 40 lower-case hexadecimal digits for SHA-1, 64 for SHA-256.
 const FULL = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -134,8 +131,6 @@ module.exports = (lib) => {
     if (got.qory === undefined) {
       throw fail('inputs.json has no member qory, which qory writes');
     }
-    const started = startProblem(qory);
-    if (started) throw fail(started);
     for (const name of ['start_commits', 'start_artifacts']) {
       if (qory[name] === undefined) {
         throw fail(`inputs.json has no member qory.${name}, which qory writes`);

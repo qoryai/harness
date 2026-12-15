@@ -85,8 +85,8 @@ back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader o
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:141-195`,
-`skills/running-a-software-workflow/verbs/feedback.cjs:180`,
-`skills/running-a-software-workflow/lib/start.cjs:544-562`). A row with no `folder` is of
+`skills/running-a-software-workflow/verbs/feedback.cjs:159`,
+`skills/running-a-software-workflow/lib/start.cjs:539-557`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
 (`skills/running-a-software-workflow/lib/ledger.cjs:664-670`). After a failed step in
@@ -142,13 +142,13 @@ has no fix.
 In a run, the build plan comes from `qory.start_artifacts`, so most verbs that read it call
 `startOnly` and exit 3 without `--inputs`, such as `run targeted`, `scope` without
 `--plan`, `freeze` and `prove`
-(`skills/running-a-software-workflow/lib/start.cjs:203-225`). `probe` does not call
+(`skills/running-a-software-workflow/lib/start.cjs:198-220`). `probe` does not call
 `startOnly`: without `--inputs`, it reads the build plan from `--artifacts` or from the
 artifact folder of the session
 (`skills/running-a-software-workflow/verbs/probe.cjs:205-220`). The session that writes a
 build plan probes it before qory pulls it. With `--inputs`, `probe` reads the folder of
 `qory.start_artifacts`, and an `--artifacts` with another real path exits 3
-(`skills/running-a-software-workflow/lib/start.cjs:228-240`).
+(`skills/running-a-software-workflow/lib/start.cjs:223-235`).
 
 ## Git and the user of the checkout
 
@@ -277,7 +277,7 @@ The finding and the point:
 
 With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 when it has
 no full commit id and tree id, also with `--due`
-(`skills/running-a-software-workflow/lib/start.cjs:165-171`). Off the fast track, it exits
+(`skills/running-a-software-workflow/lib/start.cjs:160-166`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
 (`skills/running-a-software-workflow/lib/report-build.cjs:75-85`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
@@ -407,13 +407,13 @@ folder of the type is a link. A link above those three folders is followed
 
 `files` lists the change of the working folder, then the change of each other folder of
 `qory.change_requests`, `.qory/change-requests/<name>`, once per folder
-(`skills/running-a-software-workflow/lib/start.cjs:480-503`). Such a folder's change runs
+(`skills/running-a-software-workflow/lib/start.cjs:475-498`). Such a folder's change runs
 from the `branch_base` of its entry to its HEAD, and each of its paths is `<name>: <path>`;
 the record then has `folders`, one `{ name, folder, base, head }` each
 (`skills/running-a-software-workflow/verbs/files.cjs:46-63`, `:169-193`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
-(`skills/running-a-software-workflow/lib/start.cjs:568-577`). `scope`, `freeze`,
+(`skills/running-a-software-workflow/lib/start.cjs:563-572`). `scope`, `freeze`,
 `revert-attempt` and `probe` take `--folder <name>` with `--inputs`, and read
 `qory.branch_base` of that folder's entry
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
@@ -426,7 +426,7 @@ commit passes while another folder that `## Track` names has one
 (`skills/running-a-software-workflow/verbs/scope.cjs:390-398`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
-folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:505-526`).
+folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:500-521`).
 qory's scope check of a folder other than `.` gives the verb `--folder <name>` (qory
 `docs/run.md:4001-4003` at `a3104571`). `probe --folder` takes the targeted row of
 `## Commands in <name>` of the build plan, and the time limit of the
