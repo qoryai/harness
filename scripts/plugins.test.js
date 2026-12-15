@@ -395,14 +395,16 @@ const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRI
 
 // expectedLines returns the lines of the verb for the package manager whose commands start
 // with run, with a lint line when lint is true. The targeted lines come in the order of the
-// modules in qory.yaml: playwright, then vitest.
+// modules in qory.yaml: playwright, then vitest. The full line of pnpm installs first, with the
+// install row of the pnpm module.
 const expectedLines = (run, lint = true) => [
   `targeted | ${playwrightLine(run)} | ${SPECS} | module: playwright`,
   `targeted | ${vitestLine(run)} | ${TESTS} | ${JUNIT} | module: vitest`,
   ...(lint ? [`lint | ${run} eslint . | none | none | none | module: typescript`] : []),
   `types | ${run} tsc --noEmit | none | none | none | module: typescript`,
   `build | ${run} next build | none | none | none | module: nextjs`,
-  `full | ${vitestLine(run)} | none | ${JUNIT} | module: vitest`,
+  `full | ${run === PNPM ? 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store && ' : ''}` +
+    `${vitestLine(run)} | none | ${JUNIT} | module: vitest`,
   `serve | ${run} next dev | none | none | none | module: nextjs`,
   'App address: http://localhost:3000',
 ];
