@@ -3011,8 +3011,7 @@ test('the skill runs each step in the folder of its row or of its finding\'s fil
   contains(folder, 'give the planner the line `Folders: <name> at <folder>; <name> at ' +
     '<folder>`, one item per folder');
   contains(skill('changing-code'), 'With the line "Folder: <name> at <folder>", the step is in ' +
-    'that folder: a path `<name>: <path>` of a Files cell is `<path>` in `<folder>`, so change ' +
-    'it there.');
+    'that folder: a path `<name>: <path>` of a Files cell is `<path>` in `<folder>`.');
   contains(skill('changing-code'), 'With the line "Folder: <name> at <folder>", add `--folder ' +
     '<name>` after it to each `run` but `run locked`, which runs each locked check in its own ' +
     'folder, and to `command`.');

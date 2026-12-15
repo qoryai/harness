@@ -267,10 +267,10 @@ test('a change that shows on a screen never stops the run, and the session takes
 
 test('the developer takes ## Track with the points of feedback as the approved plan, and ends with Left out:', () => {
   const text = agent('software-developer');
-  assert.match(text, /\ndescription: [^\n]*Use in implement-plan, for the first and the second change of a step, and in implement-fast-track, /);
-  // The approved plan is ## Track together with the points of feedback.
+  assert.match(text, /\ndescription: [^\n]*Use in implement-plan, for the first two changes of a step, and in implement-fast-track, /);
+  // The approved plan is ## Track with the points of feedback.
   contains(section(text, 'Guardrails'), 'On the fast track, which has no build plan, the ' +
-    'approved plan is `## Track` of the approved proposal together with the points of ' +
+    'approved plan is `## Track` of the approved proposal with the points of ' +
     'feedback that you get: change only the files that the first line of `## Track` lists in ' +
     'code spans, and the files of the same kind that a point needs.');
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +
