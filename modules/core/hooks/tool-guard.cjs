@@ -2770,9 +2770,9 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   if (paths.some((full) => inside(full, root) || linkedFile(full))) {
     const { files = [], what, problem, type, retry, fix } = lockOf();
     // A write of points.json at the top of the artifact folder passes a lock that cannot be
-    // read, so that the session can still end with its points.
+    // read, so that the session can still end with its points, unless it is a hard link.
     if (problem && !(artifacts && paths.every((full) =>
-      fold(full) === fold(path.join(artifacts, 'points.json'))))) {
+      fold(full) === fold(path.join(artifacts, 'points.json')) && !linkedFile(full)))) {
       return unread({ type, problem, fix });
     }
     const file = paths.find((full) => files.some((one) => fold(one) === fold(full) ||

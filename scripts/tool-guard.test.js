@@ -787,6 +787,10 @@ test('the guard reads no file of a pulled version that index.json does not list 
     firstLine(unlocked.call(claude('Bash', { command })), 'Run `qory artifact pull acceptance-lock`');
   }
   assert.equal(unlocked.call(writeOf(path.join(unlocked.store, 'points.json'), null)), null);
+  // A points.json that is a hard link, such as to a check, is denied.
+  fs.linkSync(unlocked.a, path.join(unlocked.store, 'points.json'));
+  firstLine(unlocked.call(writeOf(path.join(unlocked.store, 'points.json'), null)),
+    'Run `qory artifact pull acceptance-lock`');
   firstLine(unlocked.call(writeOf(path.join(unlocked.store, 'spec.md'), null)),
     'Run `qory artifact pull acceptance-lock`');
 });
