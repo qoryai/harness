@@ -1531,44 +1531,6 @@ test('proposal: targets.json refuses an unlisted id, 21 targets, a repeat and a 
     inputs));
 });
 
-test('proposal: a part whose destination targets.json does not list, or that has none', () => {
-  const inputs = destinationsInputs(2);
-  exactly(checkTargets(targeted([TWO_TARGETS[0]]), inputs), [PARTS[2], PARTS[3]].map((part) =>
-    `Add "${destinationId(1)}" to targets.json, or change the destination of its part.\n` +
-    `  The part "${part}" has that id, and targets.json does not.`).join('\n'));
-  const root = targeted();
-  const text = fs.readFileSync(path.join(root, 'proposal.md'), 'utf8');
-  const opened = `### ${PARTS[2]}\n\nDestination: \`${destinationId(1)}\`\n\n`;
-  assert.ok(text.includes(opened));
-  write(root, 'proposal.md', text.replace(opened, `### ${PARTS[2]}\n\n`));
-  exactly(checkTargets(root, inputs), 'Open the part "Customers who got the old hours" of ' +
-    'proposal.md with the line of its destination.\n  Write "Destination: `<id>`" right under ' +
-    'its heading, with an id of targets.json.');
-});
-
-test('proposal: one destination line per part, and a solution with no part opens with one', () => {
-  const inputs = destinationsInputs(2);
-  const root = targeted();
-  const text = fs.readFileSync(path.join(root, 'proposal.md'), 'utf8');
-  const opened = `### ${PARTS[2]}\n\nDestination: \`${destinationId(1)}\`\n\n`;
-  write(root, 'proposal.md', text.replace(opened,
-    `${opened}Destination: \`${destinationId(0)}\`\n\n`));
-  exactly(checkTargets(root, inputs), `Keep one destination line in the part "${PARTS[2]}" of ` +
-    'proposal.md: it has 2.\n  Write a change that goes to two destinations as two parts.');
-  // With no ### part, the solution is one part: it opens with its destination line.
-  const whole = fixture();
-  const solution = /## Proposed solution\n\n[\s\S]*?(?=\n## )/;
-  const plain = fs.readFileSync(path.join(whole, 'proposal.md'), 'utf8')
-    .replace(solution, '## Proposed solution\n\nKeep the support hours on 09:00 to 17:00.\n');
-  write(whole, 'proposal.md', plain);
-  write(whole, 'targets.json', { targets: [TWO_TARGETS[0]] });
-  fails(checkTargets(whole, inputs),
-    /^Open ## Proposed solution of proposal\.md with the line of its destination\./);
-  write(whole, 'proposal.md', plain.replace('## Proposed solution\n\n',
-    `## Proposed solution\n\nDestination: \`${destinationId(0)}\`\n\n`));
-  assert.ok(!checkTargets(whole, inputs).out.includes('Destination'), 'a destination finding');
-});
-
 test('proposal: an empty destinations list is none, and a tg_ container must be listed', () => {
   const none = inputsFile(JSON.stringify({ destinations: [], qory: { harness_extensions: {} } }));
   passes(checkTargets(fixture(), none, FILES.proposal));
@@ -1643,19 +1605,6 @@ test('spec: each part opens with a Rule, Today, After table', () => {
   fails(push(root, 'spec'), /^Open the part ".*" of spec\.md with a Rule, Today, After table\.$/);
 });
 
-test('spec: no Mermaid block in a part, and "Mockup screen:" as its first point', () => {
-  const mermaid = fixture(['spec.md', '- Stays: the rest',
-    '```mermaid\nflowchart LR\n  A --> B\n```\n\n- Stays: the rest']);
-  fails(push(mermaid, 'spec'), /^Remove the Mermaid block from the part "Saved reply for delayed orders" of spec\.md\. /);
-  passes(push(fixture(['spec.md', '- Stays: the rest', '```text\nA --> B\n```\n\n- Stays: the rest']), 'spec'));
-  const moved = fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.\n- Stays: the rest',
-    '- Stays: the rest']);
-  const later = fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.\n- Stays: the rest',
-    '- Stays: the rest\n- Mockup screen: `delayed-order-reply`.']);
-  fails(push(later, 'spec'), /^Put the point "Mockup screen:" first in the part "Saved reply for delayed orders" of spec\.md\. /);
-  passes(push(moved, 'spec'));
-});
-
 test('spec: a point "Mockup screen:" has exactly one screen id and no other word', () => {
   const point = (text) => fixture(['spec.md', '- Mockup screen: `delayed-order-reply`.', text]);
   // The id may have backticks and a full stop after it, as the pack script reads it.
@@ -1695,7 +1644,7 @@ test('spec: a point "Mockup screen:" has exactly one screen id and no other word
     '```\n- Mockup screen: none yet\n```\n\n## Changes\n']), 'spec'));
 });
 
-test('spec: no image and no SVG, also inside code; a wireframe drawn in text stays with the reviewer', () => {
+test('spec: no image, also inside code; a wireframe drawn in text stays with the reviewer', () => {
   const part = (text) => fixture(['spec.md', '- Stays: the rest', `${text}\n\n- Stays: the rest`]);
   // one asserts the finding as the only one.
   const one = (result, pattern) => {
@@ -1705,47 +1654,7 @@ test('spec: no image and no SVG, also inside code; a wireframe drawn in text sta
   one(push(part('<img src="https://docs.example.com/reply.png">'), 'spec'),
     /^Remove `!\[` and `<img` from spec\.md, also inside code\. Line \d+ is "<img src=/);
   one(push(part('`![Reply](reply.png)`'), 'spec'), /^Remove `!\[` and `<img` from spec\.md, also inside code\. /);
-  for (const svg of ['<svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg>',
-    '```svg\n<SVG viewBox="0 0 10 10">\n</SVG>\n```', '```html\n<svg></svg>\n```']) {
-    one(push(part(svg), 'spec'), /^Remove `<svg` from spec\.md, also inside code\. Line \d+ is "<svg.*"\. The table is the picture of a part in a spec\.$/i);
-  }
   passes(push(part('```text\n+--------+\n| Hours  |\n+--------+\n```'), 'spec'));
-});
-
-test('spec: each version in ### Versions is one number, and a waiting After passes', () => {
-  const versions = (today, after) => fixture(['spec.md', '\n## Sources',
-    `\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n| Framework | ${today} | ${after} |\n` +
-    '\n## Sources']);
-  passes(push(versions('4.1.3', '4.2.0'), 'spec'));
-  passes(push(versions('v1.0rc1', '`1.0.0-rc.2`'), 'spec'));
-  passes(push(versions('4.1.3', 'Waits for the answer on the framework version.'), 'spec'));
-  // A package that the move adds or removes has no version on one side.
-  passes(push(versions('', '1.4.0'), 'spec'));
-  passes(push(versions('None', '1.4.0'), 'spec'));
-  passes(push(versions('2.0.1', '-'), 'spec'));
-  passes(push(versions('n/a', '1.0~rc1'), 'spec'));
-  // A part ### Versions of another shape, such as one on a product's own versions, gets the
-  // finding of its table only, and none on its versions.
-  const other = push(fixture(['spec.md', '\n## Sources', '\n### Versions\n\n| Release | Notes |\n' +
-    '|---|---|\n| ^4.2 | The newest release |\n\n## Sources']), 'spec');
-  exactly(other, 'Open the part "Versions" of spec.md with a Rule, Today, After table.');
-  fails(push(versions('4.1.3', '^4.2'), 'spec'),
-    /^Write the version after of "Framework" in spec\.md as one number, such as 4\.2\.0\. /);
-  fails(push(versions('4.x', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
-  fails(push(versions('>=4.1', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
-  fails(push(versions('~4.1.3', '4.2.0'), 'spec'), /^Write the version today of "Framework"/);
-  fails(push(versions('4.1.3', '4.2 \\|\\| 5.0'), 'spec'), /^Write the version after of "Framework"/);
-  fails(push(versions('4.1.3', '4.2.0 - 4.4.0'), 'spec'), /^Write the version after of "Framework"/);
-  fails(push(versions('4.1.3', 'the newest release inside its range'), 'spec'),
-    /^Write the version after of "Framework"/);
-  for (const range of ['4.2+', '4.2.0 or later', 'at least 4.2', 'the next major', '4.2 and up']) {
-    fails(push(versions('4.1.3', range), 'spec'), /^Write the version after of "Framework"/);
-  }
-  // The build mark of a version is no range.
-  passes(push(versions('1.0.0+build.4', '1.0.0+build.5'), 'spec'));
-  // The words of a rule that waits are the reviewer's.
-  passes(push(fixture(['spec.md', 'Waits for the answer on the start date.',
-    'Waits for the answer to q3']), 'spec'));
 });
 
 test('criteria: only the members summary and criteria, as the schema has them', () => {
@@ -2139,15 +2048,8 @@ const decision = (number, withDiagram) => `\n\n### \`decision-${number}\`: where
 const withDecisions = (...flags) => ['decision-record.md', COST,
   (item) => item + flags.map((flag, at) => decision(at + 2, flag)).join('')];
 const FENCE = /^Write the fence of the Mermaid block of decision-1 as ```mermaid at the line start\.$/;
-const FIX = /^Cut decision-record.md to 2 Mermaid diagrams: it has 3\. Keep the diagrams of the decisions that change how two parts call each other or a state flow\.$/;
 
-test('decision record: 1 or 2 Mermaid diagrams in the record pass, 3 fail', () => {
-  passes(push(fixture(diagram(1)), 'decision-record'));
-  passes(push(fixture(withDecisions(true), diagram(1)), 'decision-record'));
-  fails(push(fixture(withDecisions(true, true), diagram(1)), 'decision-record'), FIX);
-});
-
-test('decision record: every Mermaid block that Qory Apiary draws counts toward the 2, and starts its line', () => {
+test('decision record: every Mermaid block that Qory Apiary draws starts its line', () => {
   const body = 'flowchart LR\n  A --> B';
   const quoted = (mark, info = 'mermaid') => `> ${mark}${info}\n> ${body.replace('\n', '\n> ')}\n> ${mark}`;
   const listed = (indent, mark = '```') => `${indent}${mark}mermaid\n${indent}${body.replace('\n',
@@ -2178,12 +2080,9 @@ test('decision record: every Mermaid block that Qory Apiary draws counts toward 
     forms[`in a quote with ${info}`] = `> \`\`\`${info}\n> flowchart LR\n> \`\`\``;
   }
   passes(push(fixture(withDecisions(true, false), diagram(1)), 'decision-record'));
-  for (const block of Object.values(forms)) {
-    fails(push(record(block), 'decision-record'), FIX);
-  }
-  // A fence with another first word is no Mermaid block, and 2 blocks in all are still 2. The text
-  // after the item list is a finding of its own, so only the findings about a block are tested.
-  const about = /^(Cut decision-record\.md to 2 Mermaid diagrams|Write the fence of the Mermaid)/;
+  // A fence with another first word is no Mermaid block. The text after the item list is a
+  // finding of its own, so only the findings about a block are tested.
+  const about = /^Write the fence of the Mermaid/;
   const found = (result) => result.findings.some((line) => about.test(line));
   // The info string of a backtick fence has no backtick: such a line is no fence.
   for (const block of ['```text\nflowchart LR\n```', '```mermaidx\nflowchart LR\n```',
@@ -2199,13 +2098,7 @@ test('decision record: every Mermaid block that Qory Apiary draws counts toward 
     const above = ['decision-record.md', '## Decisions\n', `## Decisions\n\n${block}\n`];
     fails(push(fixture(above), 'decision-record'), RECORD_FENCE);
   }
-  // A third block right after a Cost line, one in a quote under a list item and one at the line
-  // start with a %%{ line and url( are refused, whatever the entity in the info string.
-  const entity = '```mermaid&#32;x\nflowchart LR\n  A --> B\n```';
-  fails(push(fixture(withDecisions(true, false), diagram(1),
-    ['decision-record.md', /\n*$/, `\n${entity}\n`]), 'decision-record'), FIX);
-  fails(push(fixture(withDecisions(true, false), diagram(1),
-    third(`- item\n  > ${entity.replace(/\n/g, '\n  > ')}`)), 'decision-record'), FIX);
+  // A block at the line start with url( is refused, whatever the entity in the info string.
   fails(push(fixture(third('```&#109;ermaid\nflowchart LR\n  A --> url(x)\n%%{init: {}}%%\n```')),
     'decision-record'), FENCE);
   // A refused form that Qory Apiary shows as text is not hidden in a quote: the fix comes first.
@@ -2225,62 +2118,12 @@ test('decision record: an image is refused', () => {
 test('decision record: a ~~~ fence is a Mermaid block, and an info string after mermaid is not', () => {
   passes(push(fixture(diagram(1, '~~~')), 'decision-record'));
   fails(push(fixture(diagram(1, '```', 'mermaid title')), 'decision-record'), FENCE);
-  fails(push(fixture(withDecisions(true, true), diagram(1, '~~~')), 'decision-record'), FIX);
-  fails(push(fixture(diagram(2, '~~~')), 'decision-record'),
-    /^Cut decision-1 to one Mermaid diagram: it has 2\.$/);
 });
 
 test('decision record: a code block that is no Mermaid block is still refused', () => {
   const code = ['decision-record.md', COST, (item) => `${item}\n\n\`\`\`text\nA --> B\n\`\`\``];
   fails(push(fixture(code), 'decision-record'),
     /^Give decision-1 its 6 items in their order, or only "- Removed, because <the reason>\."/);
-});
-
-test('decision record: at most one diagram in a decision', () => {
-  fails(push(fixture(diagram(2)), 'decision-record'),
-    /^Cut decision-1 to one Mermaid diagram: it has 2\.$/);
-});
-
-test('decision record: the diagram is the last text of its decision, after a blank line', () => {
-  const moved = /^Put the Mermaid diagram of decision-1 after its last item, with a blank line before it\.$/;
-  const lastItem = '- Cost: The next change of hours edits this reply again, and support pays that cost.';
-  const after = /^Put the text after the Mermaid diagram of decision-1 above it, or delete it\.$/;
-  // Between items: with no blank line before the diagram, and with one but an item after it.
-  fails(push(fixture(['decision-record.md', '- Rests on:', `${BLOCK()}\n- Rests on:`]), 'decision-record'),
-    moved);
-  fails(push(fixture(['decision-record.md', '- Rests on:', `\n${BLOCK()}\n\n- Rests on:`]), 'decision-record'),
-    after);
-  // Before the first item.
-  fails(push(fixture(['decision-record.md', '- Decision:', `${BLOCK()}\n\n- Decision:`]), 'decision-record'),
-    moved);
-  // Right after the last item, with no blank line.
-  fails(push(fixture(['decision-record.md', lastItem, `${lastItem}\n${BLOCK()}`]), 'decision-record'),
-    moved);
-  // Text after the diagram: the blank line before it is right, so the fix is another.
-  fails(push(fixture(diagram(1), ['decision-record.md', '```\n', '```\n\nMore text.\n']), 'decision-record'),
-    after);
-  fails(push(fixture(diagram(1), ['decision-record.md', '```\n', '```\nMore text.\n']), 'decision-record'),
-    after);
-  // Blank lines after it are no text.
-  passes(push(fixture(diagram(1), ['decision-record.md', /\n*$/, '\n\n\n']), 'decision-record'));
-});
-
-test('decision record: a removed decision has no diagram, and it counts for no limit', () => {
-  const removedAt = (number) =>
-    `\n\n### \`decision-${number}\`: the old way\n\n- Removed, because the rule changed.`;
-  const removed = removedAt(2);
-  const plain = ['decision-record.md', COST, (item) => item + removed];
-  passes(push(fixture(plain), 'decision-record'));
-  const drawn = ['decision-record.md', COST, (item) => `${item}${removed}\n\n${BLOCK()}`];
-  fails(push(fixture(drawn), 'decision-record'),
-    /^Remove the Mermaid diagram of decision-2: the decision is removed\.$/);
-  // Two diagrams and a removed one: the removed diagram is not the third.
-  const two = fixture(withDecisions(true), diagram(1), ['decision-record.md', /\n*$/,
-    `${removedAt(3)}\n\n${BLOCK()}\n`]);
-  const result = push(two, 'decision-record');
-  fails(result, /^Remove the Mermaid diagram of decision-3: the decision is removed\.$/);
-  assert.ok(!result.findings.some((line) => /^Cut decision-record.md to 2 Mermaid/.test(line)),
-    result.out);
 });
 
 test('decision record: an unclosed Mermaid block is refused, and leaves nothing unchecked', () => {
@@ -2910,16 +2753,13 @@ test('the check of how Qory Apiary shows a text takes linear time', () => {
 
 const MERMAID = path.join(MODULES, 'software-factory/skills/running-a-software-workflow/lib/mermaid.cjs');
 
-test('decision record: a Mermaid block with a %%{ line is refused', () => {
-  const directive = /^Remove the %%\{ line from the Mermaid block of decision-1\. Qory Apiary strips it before it draws, and a record needs none\.$/;
-  fails(push(fixture(drawn('flowchart LR\n  A --> B\n%%{init: {"theme": "dark"}}%%')), 'decision-record'),
-    directive);
-  fails(push(fixture(drawn('%%{init: {}}%%\nflowchart LR\n  A --> B')), 'decision-record'), directive);
+test('decision record: a Mermaid block with a %%{ line passes, as Qory Apiary strips it', () => {
+  passes(push(fixture(drawn('flowchart LR\n  A --> B\n%%{init: {"theme": "dark"}}%%')),
+    'decision-record'));
   const mermaid = require(MERMAID);
   // The size leaves out a %% comment line, and a directive line is dropped before.
   assert.equal(mermaid.size(mermaid.source('flowchart LR\n%%{ init }%%\n  A')),
     'flowchart LR\n  A\n'.length);
-  assert.equal(mermaid.directive('flowchart LR\n%\u200b%{ init }%%'), true);
 });
 
 test('decision record: a time limit for text that made a pattern slow', () => {
@@ -3763,7 +3603,6 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
       'The table of a `### Versions` part is one rule, with one criterion.',
-      'no range as a version in a `### Versions` part',
     ],
     'agents/spec-writer.md': [
       'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
@@ -4033,86 +3872,11 @@ test('proposal: sources.json and each wireframe are at the top of the artifact f
   assert.ok(!/Add sources\.json/.test(ended.out + ended.err), ended.out);
 });
 
-test('proposal: ## Sources and sources.json list the same pages and files', () => {
-  const root = fixture(['proposal.md', 'No public page and no file.', '- [Support hours](https://help.example.com/hours)\n- web: src/reply.ts']);
-  const result = push(root, 'proposal');
-  fails(result, /^Add ".*" to sources.json, or remove it from ## Sources of proposal\.md\. The item is "https:\/\/help.example.com\/hours"\.$/);
-  fails(result, /^Add "web: src\/reply.ts" to sources.json/);
-  write(root, 'sources.json', {
-    sources: [
-      { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' },
-      { kind: 'file', ref: 'src/reply.ts', container: 'web', why: 'Has the reply.' },
-    ],
-  });
-  passes(push(root, 'proposal'));
-  write(root, 'sources.json', { sources: [{ kind: 'file', ref: 'src/other.ts', why: 'Other.' }] });
-  fails(push(root, 'proposal'), /^List "src\/other.ts" under ## Sources of proposal.md/);
-});
-
-// sourced returns a proposal fixture whose ## Sources has text in place of its one line, with
-// sources.json listing the page and the file that the items of text list.
-function sourced(text) {
-  const root = fixture(['proposal.md', 'No public page and no file.', text]);
-  write(root, 'sources.json', {
-    sources: [
-      { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' },
-      { kind: 'file', ref: 'src/reply.ts', container: 'web', why: 'Has the reply.' },
-    ],
-  });
-  return root;
-}
-
-const PAGE = '- [Support hours](https://help.example.com/hours)';
-const FILE = '- web: src/reply.ts';
-
-test('proposal: ## Sources reads its items in each list form', () => {
-  passes(push(sourced(`${PAGE}\n  The page lists the hours of each day.\n\n\n${FILE}\n\tand its tests.`), 'proposal'));
-  passes(push(sourced(`${PAGE}\n\n  The page lists the hours of each day.\n${FILE}\n`), 'proposal'));
-  passes(push(sourced('* [Support hours](https://help.example.com/hours)\n+ web: src/reply.ts'), 'proposal'));
-  passes(push(fixture(['proposal.md', 'No public page and no file.', '\nNo public page and no file.\n\n']), 'proposal'));
-  const nested = sourced(`${PAGE}\n  - web: src/reply.ts\n\n    The file has the reply.\n${FILE}`);
-  passes(push(nested, 'proposal'));
-  passes(push(sourced(`${PAGE}\n-\n  The page lists the hours.\n${FILE}`), 'proposal'));
-});
-
-test('proposal: ## Sources with CRLF line endings', () => {
-  const crlf = (root) => {
-    const file = path.join(root, 'proposal.md');
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\r?\n/g, '\r\n'));
-    return root;
-  };
-  passes(push(crlf(fixture()), 'proposal'));
-  passes(push(crlf(sourced(`${PAGE}\n  The page lists the hours.\n\n${FILE}`)), 'proposal'));
-});
-
-test('proposal: a heading or item in a code block under ## Sources lists no source', () => {
-  for (const line of ['# web: src/other.ts', '## Notes', '- web: src/other.ts']) {
-    passes(push(sourced(`${PAGE}\n\n\`\`\`text\n${line}\n\`\`\`\n\n${FILE}`), 'proposal'));
-  }
-});
-
-test('proposal: a ## Sources heading in a code block before ## Sources lists no source', () => {
-  const block = '```md\n## Sources\n\n- web: src/other.ts\n```\n\n## Track';
-  const root = fixture(['proposal.md', '## Track', block],
-    ['proposal.md', 'No public page and no file.', `${PAGE}\n${FILE}`]);
-  write(root, 'sources.json', {
-    sources: [
-      { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' },
-      { kind: 'file', ref: 'src/reply.ts', container: 'web', why: 'Has the reply.' },
-    ],
-  });
-  passes(push(root, 'proposal'));
-});
-
-test('proposal: a nested item under ## Sources lists no source', () => {
-  passes(push(sourced(`${PAGE}\n  - The page lists the hours.\n${FILE}`), 'proposal'));
-  passes(push(sourced(`${PAGE}\n\n    - web: src/other.ts\n${FILE}`), 'proposal'));
-});
-
 test('proposal: each entry of sources.json has kind, ref and why, and no other member', () => {
   const page = { kind: 'page', ref: 'https://help.example.com/hours', why: 'Lists the hours.' };
   const listed = (entry) => {
-    const root = fixture(['proposal.md', 'No public page and no file.', PAGE]);
+    const root = fixture(['proposal.md', 'No public page and no file.',
+      '- [Support hours](https://help.example.com/hours)']);
     write(root, 'sources.json', { sources: [entry] });
     return root;
   };
@@ -4148,10 +3912,6 @@ test('proposal: each entry of sources.json has kind, ref and why, and no other m
   finds({ kind: 'Record' }, 'Write the kind of source 1 in sources.json as a lower-case word, ' +
     'such as file.\n  A kind starts with a letter, then letters, digits and hyphens. It is ' +
     '"Record".');
-});
-
-test('proposal: a break such as * * * under ## Sources lists no source', () => {
-  passes(push(sourced(`${PAGE}\n\n* * *\n\n${FILE}`), 'proposal'));
 });
 
 test('proposal: a file ref has no .qory/repositories, .. part or machine path', () => {

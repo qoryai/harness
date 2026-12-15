@@ -59,7 +59,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `<name>: <path>`, one folder per deliverable, and the plan has a section `## Commands in
   <name>` with the table of `## Commands` for that folder, `full` included. `check
   build-plan` reports a name that is no such folder, a deliverable in two folders, a folder
-  with no such section and a section of no folder, and looks a new file up in its folder. A
+  with no such section and a section of no folder. A
   built row of a folder that the run lacks stays as it is. In a run with one folder, a name
   before a path breaks the form of a Files or Check cell of a row that is not built, and a
   changed file of the fast track with a name is no folder of the run. Without `--folder`,
@@ -1569,8 +1569,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `verification.json` and `.reports/matrix-record.json` from the records of `run locked`,
   the demo evidence and Build's ledger, so no agent types a state, with the line of model
   families, such as `claude` and `deepseek`, or `unknown`. In a check, `verification`
-  refuses a state above that record, a missing record, and a met demo criterion whose
-  evidence is not `Demo video: scenario-N` or `Pictures: scenario-N`. A test shows that a
+  refuses a state above that record and a missing record. A test shows that a
   forged local lock passes Build's early check and fails Verify's `lock --verify --version`.
   The registry of the checks gains `questionRules`, rules for the questions about an output
   of a type; `software-factory` registers one for `acceptance-criteria` that refuses a
@@ -1620,10 +1619,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and `proposal-writer` write it, and `check` and `push` of the type `proposal` with
   `--inputs` require it when the inputs list `destinations`. They refuse an unlisted or
   repeated id, more than 20 targets, a `why` that is empty or longer than 500 characters,
-  a part with no destination line, with two, or with an id that `targets.json` does not
-  list, and a `sources.json` container that starts with `tg_` and is no listed id. A
-  solution with no `###` part opens with one destination line. An empty `destinations` list
-  is no list.
+  and a `sources.json` container that starts with `tg_` and is no listed id. An empty
+  `destinations` list is no list.
 
 - A tier for each workflow of the `software` stack, and a plan for each write workflow. Each
   entry of `workflows` in `stacks/software/qory-stack.yaml` sets `tier`, the tier whose
@@ -1691,15 +1688,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `visuals`. The check of the type `decision-record` refuses, each with a fix line that
   starts with the fix: a Mermaid block with no closing fence ("Close the Mermaid block of
   decision-1 with a line of 3 backticks.", with the length and the mark of the opening
-  fence), a second diagram in a decision, a diagram that is not the last text of its
-  decision after a blank line, a diagram in a removed decision, and a third diagram in the
-  record ("Cut decision-record.md to 2 Mermaid diagrams: it has 3."), which counts each
-  block that Qory Apiary draws, also one in a quote or a list item, and refuses a block
-  whose fence is not at the start of the line. It also refuses a
+  fence), and a block that Qory Apiary draws, also one in a quote or a list item, whose
+  fence is not at the start of the line. It also refuses a
   block that Qory Apiary does not draw as a diagram: a fence that is not lower case
   `mermaid` at the start of its line with no other word, a first word that is not a type
   that Qory Apiary draws, a syntax that loads an address, more than 20,000 characters as
-  Qory Apiary measures them, a flowchart with more than 200 edges, and a `%%{` line.
+  Qory Apiary measures them, and a flowchart with more than 200 edges.
   `lib/mermaid.cjs` reads the text as Qory Apiary draws it, without the characters that Qory
   Apiary strips, and counts every link of a flowchart, because Qory Apiary sets the limit
   but has no edge count. The 450 words of a record leave out its diagrams. Qory Apiary

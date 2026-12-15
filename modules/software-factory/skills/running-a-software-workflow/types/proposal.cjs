@@ -13,7 +13,7 @@ module.exports = (lib) => {
     DESTINATION_ID,
     factoryExtensions, filesCell, folderLines, lastingFolders, oneFolder, trackFiles,
     trackFolders,
-    folderRef, headingLevel, INLINE, isObject, jsonKind,
+    folderRef, isObject, jsonKind,
     lexists, lines, markdownText, parseJson, paths, personRun, plainRef,
     quote, readFile,
     REPORT_FILE, same, sections, short,
@@ -59,8 +59,6 @@ module.exports = (lib) => {
   // (qory 19e738e7, cmd/artifact.go:982 and :996-1004, verdictformat.MaxReason).
   const TRACK_REASON = 300;
 
-  // The line that opens each part of ## Proposed solution when the proposal has targets.json.
-  const DESTINATION_LINE = /^Destination: `([^`]*)`$/;
 
   // serveAddress finds, in ## Commands with a serve command, no line "App address: <url>",
   // one whose value is no http or https URL, or one whose host breaks the host rule of
@@ -307,96 +305,6 @@ module.exports = (lib) => {
     return (repository) => names.has(repository);
   }
 
-  // sourceItems returns the pages and files under the first ## Sources heading of a proposal:
-  // the text of each line that sourceLines reads as the first line of a top item, mapped to
-  // whether the item is a Markdown link, whose address is the text. A later line of an item, a
-  // nested item included, a line in a code block and a break such as * * * list no source.
-  function sourceItems(text) {
-    const [part = []] = sourceLines(lines(text));
-    const out = new Map();
-    for (const line of part) {
-      if (line.kind !== 'item') continue;
-      const item = untab(line.text).replace(/^ *[-*+]/, '').trim();
-      if (!item) continue;
-      INLINE.lastIndex = 0;
-      const link = INLINE.exec(item);
-      const linked = Boolean(link && !link[1]);
-      const key = linked ? link[4] : item.replace(/`/g, '').trim();
-      out.set(key, out.get(key) || linked);
-    }
-    return out;
-  }
-
-  const NO_SOURCE = 'No public page and no file.';
-
-  const BREAK = /^ {0,3}([-*_])( *\1){2,} *$/;
-
-  // untab replaces each tab with the spaces up to the next column that is a multiple of 4.
-  function untab(text) {
-    let out = '';
-    for (const char of text) out += char === '\t' ? ' '.repeat(4 - (out.length % 4)) : char;
-    return out;
-  }
-
-  // sourceLines returns each ## Sources section of list, the lines of lines(), as its lines, each
-  // with its line number and its kind: `none` for the line NO_SOURCE alone in its section, `item`
-  // for the first line of a list item that starts with -, * or +, which sourceItems reads, `more`
-  // for a later line of an item, `blank`, or `wrong`. A line after an item is part of the item
-  // when it is indented to the item's text, as CommonMark reads a list item, a nested item
-  // included. An unindented line is not, though CommonMark reads a paragraph line after an item
-  // as part of it. A code block is no list item. The section ends at the next heading of any
-  // level.
-  function sourceLines(list) {
-    const parts = [];
-    list.forEach((line, index) => {
-      const level = line.fenced ? 0 : headingLevel(line.text);
-      const title = line.text.replace(/^ {0,3}#{2}\s*/, '').trim().toLowerCase();
-      if (level === 2 && title === 'sources') {
-        parts.push([]);
-      } else if (level > 0) {
-        parts.push(null);
-      } else if (parts.length && parts[parts.length - 1]) {
-        parts[parts.length - 1].push({ ...line, number: index + 1 });
-      }
-    });
-    const out = parts.filter(Boolean);
-    for (const part of out) {
-      const filled = part.filter((line) => !blank(line));
-      if (filled.length === 1 && !filled[0].fenced && filled[0].text.trim() === NO_SOURCE) {
-        for (const line of part) line.kind = blank(line) ? 'blank' : 'none';
-        continue;
-      }
-      // column is the column of the text of the open top item, or -1 when no item is open. empty
-      // is true while that item has no text: a blank line then ends it, as CommonMark reads an
-      // item that starts with a blank line (spec example 280).
-      let column = -1;
-      let empty = false;
-      for (const line of part) {
-        const text = untab(line.text);
-        const indent = text.length - text.trimStart().length;
-        const item = /^( {0,3})[-*+](?:( +)\S|\s*$)/.exec(text);
-        if (blank(line)) {
-          line.kind = 'blank';
-          if (empty) column = -1;
-          empty = false;
-        } else if (line.fenced || BREAK.test(text)) {
-          line.kind = 'wrong';
-        } else if (column >= 0 && indent >= column) {
-          line.kind = 'more';
-          empty = false;
-        } else if (item) {
-          line.kind = 'item';
-          const gap = item[2] ? item[2].length : 1;
-          column = indent + 1 + (gap > 4 ? 1 : gap);
-          empty = !item[2];
-        } else {
-          line.kind = 'wrong';
-        }
-      }
-    }
-    return out;
-  }
-
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
   // writing-proposals (SKILL.md:241-242: "in the artifact folder, next to `proposal.md`")
@@ -467,10 +375,8 @@ module.exports = (lib) => {
     for (const [name, text] of files) {
       if (name.endsWith('.svg')) characters(run, name, null, text);
     }
-    // writing-proposals (SKILL.md:185-192: "List every public page and every file"):
-    // sources.json and ## Sources list each page and file. That both list the same, and that no
-    // file ref has .qory/repositories, a .. part or a machine path, only
-    // checking-proposals (SKILL.md:38: "never contains `.qory/repositories`") states.
+    // That no file ref of sources.json has .qory/repositories, a .. part or a machine path,
+    // only checking-proposals (SKILL.md:38: "never contains `.qory/repositories`") states.
     run.did('sources');
     const json = files.get('sources.json');
     // writing-proposals (SKILL.md:16-18: "`sources.json` next to it"): the draft of a session
@@ -480,7 +386,6 @@ module.exports = (lib) => {
         'it too, as {"sources": []}.');
     }
     const data = json === undefined ? { sources: [] } : parseJson(json, 'sources.json', 'sources');
-    const entries = new Set();
     const fileEntries = new Map();
     data.sources.forEach((entry, place) => {
       const where = `source ${place + 1}`;
@@ -500,7 +405,6 @@ module.exports = (lib) => {
         if (why) {
           run.find(`Fix the ref of ${where} in sources.json: ${why}.\nThe ref is ${quote(ref)}.`);
         }
-        entries.add(ref);
       } else if (entry.kind === 'file') {
         paths(run, 'sources.json', `ref of ${where}`, ref);
         if (ref.replace(/\\/g, '/').split('/').includes('..')) {
@@ -509,32 +413,18 @@ module.exports = (lib) => {
         }
         const item = typeof entry.container === 'string' ? `${entry.container}: ${ref}` : ref;
         unlistedContainer(run, where, entry.container);
-        entries.add(item);
         fileEntries.set(item, { ref, container: typeof entry.container === 'string' ?
           entry.container : null });
       }
     });
-    const listed = sourceItems(md);
-    for (const item of listed.keys()) {
-      if (!entries.has(item)) {
-        run.find(`Add ${quote(brief(item, 28))} to sources.json, or remove it from ## Sources ` +
-          `of proposal.md.\nThe item is ${quote(item)}.`);
-      }
-    }
-    for (const item of entries) {
-      if (!listed.has(item)) {
-        run.find(`List ${quote(brief(item, 28))} under ## Sources of proposal.md, or remove it ` +
-          `from sources.json.\nThe item is ${quote(item)}.`);
-      }
-    }
     if (fast) fastTrack(run, fast, fileEntries);
-    targetsCheck(run, files, list);
+    targetsCheck(run, files);
   }
 
-  // targetsCheck checks targets.json and the destination line of each part, as
-  // checking-proposals (SKILL.md:45: "A proposal of a run whose input file has") lists:
+  // targetsCheck checks targets.json, as
+  // checking-proposals (SKILL.md:43: "A proposal of a run whose input file has") lists:
   // required with destinations in the inputs, and their ids only.
-  function targetsCheck(run, files, list) {
+  function targetsCheck(run, files) {
     const listed = run.context.destinations();
     const json = files.get('targets.json');
     if (json === undefined && !listed?.length) return;
@@ -585,32 +475,6 @@ module.exports = (lib) => {
       }
       characters(run, 'targets.json', `why of ${where}`, why, { oneLine: true });
     });
-    const solution = sections(list, 2).slice(1).find((one) => one.title === 'Proposed solution');
-    if (!solution) return;
-    // A solution with no ### part is one part: it opens with one destination line too.
-    const parts = sections(solution.lines, 3);
-    const units = parts.length > 1 ? parts.slice(1) : parts;
-    for (const unit of units) {
-      const name = unit.title === null ? '## Proposed solution'
-        : `the part ${quote(brief(unit.title))}`;
-      const first = unit.lines.find((line) => !blank(line));
-      const found = first && !first.fenced && DESTINATION_LINE.exec(first.text.trim());
-      const lines = unit.lines
-        .filter((line) => !line.fenced && DESTINATION_LINE.test(line.text.trim()));
-      if (!found) {
-        run.find(`Open ${name} of proposal.md with the line of its destination.\nWrite ` +
-          '"Destination: `<id>`" right under its heading, with an id of targets.json.');
-      } else if (!ids.has(found[1])) {
-        const whole = unit.title === null;
-        run.find(`Add ${quote(brief(found[1], 24))} to targets.json, or change the destination ` +
-          `of ${whole ? name : 'its part'}.\n${whole ? name : `The part ${quote(unit.title)}`} ` +
-          'has that id, and targets.json does not.');
-      }
-      if (lines.length > 1) {
-        run.find(`Keep one destination line in ${name} of proposal.md: it has ${lines.length}.` +
-          '\nWrite a change that goes to two destinations as two parts.');
-      }
-    }
   }
 
   // sourceMembers checks the members of entry, the source where of sources.json, against

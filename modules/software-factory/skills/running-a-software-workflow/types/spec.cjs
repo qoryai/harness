@@ -12,7 +12,7 @@ const REVIEWER = 'spec-reviewer';
 module.exports = (lib) => {
   const {
     Missing, blank, characters, firstFilled, headings, idHistory, isObject, isPoint,
-    lineList, lines, markdownText, paths, plural, quote, readFile, same, sections,
+    lines, markdownText, paths, plural, quote, readFile, same, sections,
     short: brief, table, topSections,
   } = lib;
   const { agentOf } = require('../lib/roles.cjs')(lib);
@@ -21,24 +21,13 @@ module.exports = (lib) => {
 
   const RULE_COLUMNS = ['Rule', 'Today', 'After'];
 
-  // A range in place of a version: ^4.2, ~4.2, >=4.2, <5, 4.*, 4.x, 4.2 \|\| 5.0 (a table cell
-  // escapes each |), 4.2 - 4.4, 4.2+ (not the build mark of 1.0.0+build.5), or words such as
-  // "the newest release", "4.2 or later", "at least 4.2" or "the next major". Any other text
-  // passes, also an empty cell, "none" or "-" of a package that the move adds or removes:
-  // whether it is a number is the reviewer's.
-  const RANGE = new RegExp('(^|\\s)[\\^~]|[<>*]|\\\\?\\|\\\\?\\||(^|\\.)[xX](\\.|$)|' +
-    '\\d\\s+-\\s+\\d|\\d\\+(?![\\w.-])|\\b(newest|latest|at (least|most)|' +
-    '(or|and) (later|newer|higher|above|up)|next (major|minor|patch|release|version))\\b', 'i');
-  const WAITS = 'Waits for the answer';
-  // A fence line that opens a Mermaid block, also after quote and list marks.
-  const MERMAID = /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]+)*(?:`{3,}|~{3,})[ \t]*mermaid(?=\s|$)/i;
   // A point "Mockup screen: <screen id>", as pack-mockups.cjs of designing-mockups reads it
   // (SPEC_SCREEN and SCREEN_ID): one screen id, which may have backticks and a full stop after
   // it, and no other word.
   const SCREEN_POINT = /^Mockup screen:[ \t]*(`?)[a-z0-9][a-z0-9-]{0,31}\1\.?$/;
 
   // screenPoints finds each point "Mockup screen:" of list, the lines of spec.md, that is not
-  // SCREEN_POINT, as checking-specs (SKILL.md:39-40: "with exactly one screen id") lists. It
+  // SCREEN_POINT, as checking-specs (SKILL.md:39: "with exactly one screen id") lists. It
   // reads each point outside a code block, in any section, as the pack reads them, and names
   // the ### part of ## Changes that has the point, or spec.md for a point in no part.
   function screenPoints(run, list) {
@@ -56,38 +45,6 @@ module.exports = (lib) => {
             'screen: `<screen id>`.", with an id of at most 32 lower-case letters, digits ' +
             'and hyphens, and no other word.' + (shown === null || shown === unit.title ? ''
             : `\nThe whole title is ${quote(unit.title)}.`));
-        }
-      }
-    }
-  }
-
-  // checking-specs (SKILL.md:39: "as its first point"): no Mermaid block in a part,
-  // a point "Mockup screen:" first when the part has one, and in a
-  // part ### Versions no range as a version today or after. Whether a part changes a screen,
-  // and which packages move, are the reviewer's.
-  function changePart(run, unit, found) {
-    const shown = brief(unit.title, 32);
-    const whole = shown === unit.title ? '' : `\nThe whole title is ${quote(unit.title)}.`;
-    if (unit.lines.some((line) => (!line.fenced || line.edge === 'open') &&
-      MERMAID.test(line.text))) {
-      run.find(`Remove the Mermaid block from the part ${quote(shown)} of spec.md.\nThe ` +
-        `table is the picture of a part in a spec.${whole}`);
-    }
-    const said = unit.lines.filter(isPoint)
-      .map((line) => line.text.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, ''));
-    if (said.some((point) => point.startsWith('Mockup screen:')) &&
-      !said[0].startsWith('Mockup screen:')) {
-      run.find(`Put the point "Mockup screen:" first in the part ${quote(shown)} of spec.md.` +
-        `\nIts first point is ${quote(brief(said[0], 40))}.${whole}`);
-    }
-    if (unit.title !== 'Versions' || !found) return;
-    for (const row of found.rows) {
-      const [name = '', today = '', after = ''] = row;
-      for (const [when, value] of [['today', today], ['after', after]]) {
-        if (when === 'after' && value.startsWith(WAITS)) continue;
-        if (RANGE.test(value.replace(/^`([^`]*)`$/, '$1'))) {
-          run.find(`Write the version ${when} of ${quote(brief(name, 28))} in spec.md as one ` +
-            `number, such as 4.2.0.\nIn ### Versions, it is ${quote(brief(value, 40))}, a range.`);
         }
       }
     }
@@ -120,21 +77,12 @@ module.exports = (lib) => {
           run.find(`Open the part ${quote(shown)} of spec.md with a Rule, Today, After table.` +
             (shown === unit.title ? '' : `\nThe whole title is ${quote(unit.title)}.`));
         }
-        const ruled = found && same(found.header, RULE_COLUMNS) ? found : null;
-        changePart(run, unit, ruled);
       }
     }
     screenPoints(run, list);
-    // checking-specs (SKILL.md:42: "no `![`, `<img` or `<svg`"): no image, as the decision
-    // record refuses it, also in code, and no inline SVG, also in an SVG code block. A
-    // wireframe drawn in text stays with the reviewer.
+    // checking-specs (SKILL.md:40: "no `![` or `<img`"): no image, as the decision record
+    // refuses it, also in code.
     markdownText(run, 'spec.md', md, { everyImage: true });
-    lineList(md).forEach((line, index) => {
-      if (!/<svg/i.test(line)) return;
-      const shown = [...line.slice(0, 160)].slice(0, 40).join('');
-      run.find(`Remove \`<svg\` from spec.md, also inside code.\nLine ${index + 1} is ` +
-        `${quote(shown)}.\nThe table is the picture of a part in a spec.`);
-    });
   }
 
   const FILE = 'acceptance-criteria.json';

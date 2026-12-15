@@ -11,9 +11,9 @@ ${qory:skills/writing-walkthroughs}.
 
 ## What the script enforces
 
-`checks.cjs check walkthrough` and the push check enforce only the diagrams: each code
-block is a Mermaid diagram that Qory Apiary draws, in a numbered group of `## Changes`. A
-break of that is no finding of a review, as `reviewing-drafts` lists.
+`checks.cjs check walkthrough` and the push check enforce only the diagrams: each Mermaid
+diagram is closed and is one that Qory Apiary draws. A break of that is no finding of a
+review, as `reviewing-drafts` lists.
 
 ## Review of a walkthrough
 

@@ -4,9 +4,6 @@
 // implement-plan keeps the version before it, and may only add to it (keptPlan).
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
-
 const changeRecord = require('../lib/change-record.cjs');
 const { readQory, isMap, kindOf } = require('../lib/repository-settings.cjs');
 
@@ -21,7 +18,7 @@ const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
 module.exports = (lib) => {
   const {
-    Missing, appAddress, brief, checkCell, checkoutFiles, commandsTable, criteriaTarget,
+    Missing, appAddress, brief, checkCell, commandsTable, criteriaTarget,
     criterionList, filesCell, folderWords, full, inOrder, isObject, isPath, lastingFolders,
     lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, oneFolder,
     parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections, short,
@@ -348,56 +345,6 @@ module.exports = (lib) => {
     });
   }
 
-  // FURTHER is the folder of the working folder where qory run fetches each further
-  // repository of a run, at the repository's path (running-a-software-workflow, "Further
-  // repositories").
-  const FURTHER = '.qory/repositories';
-
-  // newFiles finds the files of the Files cells of the rows of own, the rows that written
-  // returns, that do not exist and that the Change of their row does not create, as
-  // planning-builds asks for a file that the change creates. A folder may be new, such as the
-  // folder of the new helpers of a check, and the Check path of a row is the file that the check
-  // writer creates. A file exists in the working folder, or in a further repository of
-  // QORY_RUN_REPOSITORIES under FURTHER, with the path relative to that repository. Each file
-  // that does not exist belongs to the first row that lists it: a later row that lists it needs
-  // no words for it. A Change creates one file for each time it has the words "new file", and
-  // any number with "new files", as the Change names no path. Only a check of a session in a
-  // checkout has a working folder to read; with further repositories and no list of them, the
-  // check finds nothing. A file of a row of another folder of the run exists in the place of
-  // that row, and a row whose folder the run lacks gets no finding.
-  function newFiles(run, rows, own) {
-    const { context } = run;
-    if (context.mode !== 'check' || context.offline || !context.workingFolder ||
-      !checkoutFiles(context)) return;
-    const top = context.workingFolder;
-    const listed = String((context.env || {}).QORY_RUN_REPOSITORIES || '').split(',')
-      .map((one) => one.trim()).filter(Boolean).slice(1);
-    if (!listed.length && fs.existsSync(path.join(top, FURTHER))) return;
-    const working = [top, ...listed.map((one) => path.join(top, FURTHER, one))];
-    run.did('new files');
-    const seen = new Set();
-    rows.forEach((row, place) => {
-      if (!row.place) return;
-      const folders = row.place === '.' ? working : [path.join(top, row.place)];
-      // key keeps a path of one folder apart from the same path of another.
-      const key = (one) => `${row.folder}\0${one}`;
-      const missing = [...new Set(filesCell(row.files).paths)].filter((one) =>
-        !one.endsWith('/') && one !== row.check && !seen.has(key(one)) &&
-        !folders.some((folder) => fs.existsSync(path.join(folder, one))));
-      for (const one of filesCell(row.files).paths) seen.add(key(one));
-      if (!own.has(row) || /\bnew files\b/i.test(row.change)) return;
-      const created = (row.change.match(/\bnew file\b/gi) || []).length;
-      if (missing.length <= created) return;
-      const { name, more } = nameOf(row.id, place);
-      const others = missing.length > 1 ? ` and ${plural(missing.length - 1, 'other file')}` : '';
-      const words = created ? `has the words "new file" ${created === 1 ? 'once'
-        : `${created} times`}` : 'has no words "new file"';
-      run.find(`Write "${created ? 'new files' : 'new file'}" in the Change of ${name} of ` +
-        `${FILE}, or fix its Files.\n${short(missing[0], 80)}${others} of its Files ` +
-        `${others ? 'do' : 'does'} not exist in the checkout, and the Change ${words}.` + more);
-    });
-  }
-
   // commands checks ## Commands as commandsTable of lib/build.cjs does, and adds the serve
   // kind for a criterion planned as Demo. It returns the kinds whose Command is not none.
   // A section ## Commands in <name> has the rows of ## Commands for the checkout of folder,
@@ -621,7 +568,6 @@ module.exports = (lib) => {
         criteria(run, rows, live);
         const before = earlier(run, mode);
         const own = written(rows, before, mode);
-        newFiles(run, rows, own);
         shownBy(run, rows, own, live);
         if (mode !== 'keep') keptIds(run, rows, before, changedRows(run, rows));
       }

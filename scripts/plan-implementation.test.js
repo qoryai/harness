@@ -2891,15 +2891,11 @@ function folderWork() {
 const findingOf = (result, start) => result.out.split('\n')
   .findIndex((line) => line.startsWith(start));
 
-test('build-plan: a row in another folder of the run passes, with its new files looked up there', () => {
+test('build-plan: a row in another folder of the run passes', () => {
   const { check } = folderWork();
   const passed = check(folderPlan());
   assert.equal(passed.status, 0, passed.out);
   assert.match(passed.err, /; 2 deliverables; 0 findings\.\n$/);
-  // src/part-2.ts is a file of the working folder, not of WEB: a new file there.
-  const moved = check(folderPlan().replace(`\`${WEB}: app/page.ts\``, `\`${WEB}: src/part-2.ts\``));
-  assert.equal(moved.status, 1, moved.out);
-  assert.match(moved.out, /Write "new file" in the Change of d-2 of build-plan\.md, or fix its Files\.\n\s*"src\/part-2\.ts" of its Files does not exist in the checkout/);
 });
 
 test('build-plan: a name that is no lasting folder of the run is a finding with its fix', () => {

@@ -35,8 +35,7 @@ The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`, at most 7 deliv
   with `; ` between two criteria, and never write an id alone, such as `AC-1` or `ac-1`.
   Each criterion that is not removed is in a row.
 - **Files:** the paths that the change may write, joined by commas, in one folder of the
-  run; a folder ends in `/`. For a path that is new, the Change says "new file" or "new
-  files", with no path.
+  run; a folder ends in `/`.
 - **Check:** one value, so a row has criteria of one check: for `Tests` criteria, their test
   file; for `Demo: <title>` criteria, the id of the scenario with that title in the newest
   `demo-scenarios`; else `n/a`.

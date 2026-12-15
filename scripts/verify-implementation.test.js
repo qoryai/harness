@@ -2231,7 +2231,7 @@ Nothing.
 
 // The same file with a code block in its group that is no Mermaid diagram.
 const RED_WALKTHROUGH = (head) => GOOD_WALKTHROUGH(head).replace('### 1. The file\n',
-  '### 1. The file\n\n```js\nx();\n```\n\n');
+  '### 1. The file\n\n```mermaid\nsankey-beta\n```\n\n');
 
 // walking returns a session with a pull request, the draft verification at the head of the pull
 // request, one live criterion, also in the launch snapshot, and a fake qory that logs each push
@@ -2316,7 +2316,8 @@ test('a walkthrough session: a check that stays red through the removal pushes n
     write(wk.file, RED_WALKTHROUGH(wk.head));
     const got = walkCheck(wk);
     assert.equal(got.status, 1);
-    assert.match(got.out, /^Remove the code block from ### 1\. The file of walkthrough\.md\./);
+    assert.match(got.out,
+      /^Make the Mermaid diagram of ### 1\. The file one that Qory Apiary draws\./);
   }
   assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
   assert.deepEqual(logged(wk), ['run verdict passed']);

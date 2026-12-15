@@ -14,10 +14,6 @@ module.exports = (lib) => {
 
   const NO_CHOICE = 'The spec leaves no technical choice open.';
 
-  // writing-decisions (SKILL.md:81: "the record at most 2"): at most 2
-  // Mermaid diagrams in decisions that are not removed.
-  const MAX_DIAGRAMS = 2;
-
   // A fence line, after spaces, ">" marks and list marks, with mermaid as the first word of its
   // info string, in any case, or with an "&" in it: a parser decodes an entity there. The info
   // string of a backtick fence has no backtick. Each run of marks is atomic, by a lookahead and
@@ -35,8 +31,8 @@ module.exports = (lib) => {
 
   // decisions reads decision-record.md: one entry per ### heading, with its items and its
   // Mermaid blocks, which end the item before them. diagrams counts the blocks, drawn the
-  // MERMAID_LINE lines, off those that no block starts at, unclosed is the block with no closing
-  // fence, placed and last say where the blocks stand in the decision.
+  // MERMAID_LINE lines, off those that no block starts at, and unclosed is the block with no
+  // closing fence.
   function decisions(text) {
     return sections(lines(text), 3)
       .slice(1)
@@ -54,8 +50,7 @@ module.exports = (lib) => {
             const run = /(`{3,}|~{3,})/.exec(line.text);
             if (!block && run) {
               block = {
-                char: run[1][0], size: run[1].length, start: index, end: null,
-                items: items.length, open: line.text,
+                char: run[1][0], size: run[1].length, start: index, end: null, open: line.text,
               };
               blocks.push(block);
             } else if (block && mark && mark[1][0] === block.char && mark[1].length >= block.size &&
@@ -81,10 +76,6 @@ module.exports = (lib) => {
         });
         const drawn = part.lines.flatMap((line, index) => (
           MERMAID_LINE.test(line.text) ? [index] : []));
-        const placed = blocks.every((one) => one.end !== null && one.items > 0 &&
-          one.start > 0 && blank(part.lines[one.start - 1]));
-        const last = blocks.every((one) => one.end === null || part.lines.slice(one.end + 1)
-          .every(blank));
         const fields = items.map((item) => {
           const match = item === null ? null : /^([^:]+): (.*)$/.exec(item);
           return match ? { name: match[1], value: match[2] } : { name: null, value: item };
@@ -100,8 +91,6 @@ module.exports = (lib) => {
           blocks,
           open: Boolean(decision && decision.value === OPEN_DECISION),
           unclosed: blocks.find((one) => one.end === null) || null,
-          placed,
-          last,
           removed: items.length === 1 && items[0] !== null && REMOVED.test(items[0]),
         };
       });
@@ -121,11 +110,7 @@ module.exports = (lib) => {
     const open = /^( *)(`{3,}|~{3,})(.*)$/.exec(block.open);
     if (!open || open[1] !== '' || !/^[ \t]*mermaid[ \t]*$/.test(open[3])) return fenceFix(id);
     const refused = mermaid.refusal(block.text);
-    if (!refused) {
-      if (!mermaid.directive(block.text)) return null;
-      return `Remove the %%{ line from the Mermaid block of ${id}.\nQory Apiary strips it ` +
-        'before it draws, and a record needs none.';
-    }
+    if (!refused) return null;
     if (refused.reason === 'type') {
       return `Start the Mermaid block of ${id} with a type that Qory Apiary draws.\n` +
         `The types are ${mermaid.TYPES.join(', ')}. ` +
@@ -152,17 +137,11 @@ module.exports = (lib) => {
       return `Close the Mermaid block of ${id} with a line of ${size} ` +
         `${char === '~' ? 'tildes' : 'backticks'}.`;
     }
-    if (decision.removed) return `Remove the Mermaid diagram of ${id}: the decision is removed.`;
-    if (decision.diagrams > 1) {
-      return `Cut ${id} to one Mermaid diagram: it has ${decision.diagrams}.`;
+    for (const block of decision.blocks) {
+      const fix = blockFinding(id, block);
+      if (fix) return fix;
     }
-    if (!decision.placed) {
-      return `Put the Mermaid diagram of ${id} after its last item, with a blank line before it.`;
-    }
-    if (!decision.last) {
-      return `Put the text after the Mermaid diagram of ${id} above it, or delete it.`;
-    }
-    return blockFinding(id, decision.blocks[0]);
+    return null;
   }
 
   // diagramFinding reports the rule that the Mermaid blocks of a decision break, and the fix for
@@ -246,15 +225,6 @@ module.exports = (lib) => {
           `"- Removed, because <the reason>."\nThe items are ` +
           `${expected.map((name) => `"${name}:"`).join(', ')}.${whole(decision.id)}`);
       }
-    }
-    // writing-decisions (SKILL.md:81: "the record at most 2"): the Mermaid
-    // blocks of decisions that are not removed, wherever they stand.
-    const diagrams = all.reduce((sum, decision) => sum + (decision.removed ? 0 : decision.drawn),
-      0);
-    if (diagrams > MAX_DIAGRAMS) {
-      run.find(`Cut decision-record.md to ${MAX_DIAGRAMS} Mermaid diagrams: it has ${diagrams}.\n` +
-        'Keep the diagrams of the decisions that change how two parts call each other or a ' +
-        'state flow.');
     }
     // writing-decisions (SKILL.md:71: "an open decision with `- Rests on: no criterion yet.`"):
     // "Rests on:" lists ac-N of the newest criteria that are not removed; an open decision may have

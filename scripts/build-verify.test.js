@@ -2622,23 +2622,25 @@ test('build-plan: the text in quotes is the first sentence of the criterion', ()
     'AC-1 in the criteria.');
 });
 
-test('build-plan and verification: a quote inside the words stays in them', () => {
+// withAc2 returns a fixture whose approved criteria give ac-2 the one sentence sentence.
+function withAc2(sentence) {
+  const folder = fixture();
+  recriteria(folder, 1, (list) => { criterionOf(list, 'ac-2').text = `${sentence}.`; });
+  return folder;
+}
+
+test('build-plan: a quote inside the words stays in them', () => {
   for (const sentence of ['"Export" saves a CSV file', 'The "Export" button saves a CSV file',
     'The reply says "Open every day"']) {
     for (const end of ['', '.']) {
       const quoted = `AC-2, "${sentence}${end}"`;
       passes(push(withAc2(sentence), 'build-plan', planFile(PLAN.replace(CR2, quoted))),
         'build-plan');
-      passes(push(withAc2(sentence), 'verification', verificationFile(evidence(`${quoted}: met.`))),
-        'verification');
     }
     // Text after the closing quote of a cell or a heading is a difference.
     const extra = `AC-2, "${sentence}" and more"`;
     exactly(push(withAc2(sentence), 'build-plan', planFile(PLAN.replace(CR2, extra))),
       quoteLine('AC-2', 'd-1 of build-plan.md', sentence));
-    // In an evidence, a quote ends after the words: words that go on are a difference.
-    exactly(push(withAc2(sentence), 'verification', verificationFile(evidence(`AC-2, ` +
-      `"${sentence} and more": met.`))), quoteLine('AC-2', EVIDENCE, sentence));
   }
 });
 
@@ -2890,58 +2892,6 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve |',
     '| types | none | none | none | none | No types. |\n| serve |'))),
   /^Give the kind types one row in ## Commands of build-plan.md\.$/);
-});
-
-test('build-plan: a file of Files that does not exist needs "new file" in its Change', () => {
-  // In the session's checkout, a file that is not there and a Change with no "new file" is a
-  // finding; the words in the Change, a new folder and the Check path are none.
-  const missing = checkIn(checkoutOf(['replies/delayed-order.md'], true), PLAN);
-  exactly(missing, 'Write "new file" in the Change of d-2 of build-plan.md, or fix its Files.\n' +
-    '"jobs/corrected-reply.ts" of its Files does not exist in the checkout, and the Change has ' +
-    'no words "new file".');
-  passes(checkIn(checkoutOf(['replies/delayed-order.md'], true), PLAN.replace(
-    'to each customer.', 'to each customer, in a new file.')), 'build-plan');
-  const wider = PLAN.replace('`jobs/corrected-reply.ts` |',
-    '`jobs/corrected-reply.ts`, `tests/support/`, `tests/corrected-reply.test.ts` |');
-  passes(checkIn(checkoutOf([]), wider), 'build-plan');
-  // Two missing files of one row give one finding.
-  fails(checkIn(checkoutOf([], true), PLAN.replace('`replies/delayed-order.md` |',
-    '`replies/delayed-order.md`, `replies/labels.md` |')),
-  /^ {2}"replies\/delayed-order\.md" and 1 other file of its Files do not exist in the checkout/);
-  // A file that an earlier row creates needs no words in a later row. Each "new file" creates
-  // one file of its row, so a second missing file, such as a typo, is a finding; "new files"
-  // creates any number.
-  const plain = checkoutOf(['replies/delayed-order.md'], true);
-  const earlier = PLAN.replace(`Change the hours in the saved reply. | ${CR1}; ${CR2} | ` +
-    '`replies/delayed-order.md` |', 'Change the hours in the saved reply, and add a new file. | ' +
-    `${CR1}; ${CR2} | \`replies/delayed-order.md\`, \`jobs/corrected-reply.ts\` |`);
-  assert.notEqual(earlier, PLAN);
-  passes(checkIn(plain, earlier), 'build-plan');
-  const typo = PLAN.replace('to each customer.', 'to each customer, in a new file.')
-    .replace('`jobs/corrected-reply.ts` |', '`jobs/corrected-reply.ts`, `replies/delayed-ordr.md` |');
-  exactly(checkIn(plain, typo), 'Write "new files" in the Change of d-2 of build-plan.md, or fix ' +
-    'its Files.\n"jobs/corrected-reply.ts" and 1 other file of its Files do not exist in the ' +
-    'checkout, and the Change has the words "new file" once.');
-  passes(checkIn(plain, typo.replace('in a new file.', 'in new files.')), 'build-plan');
-  // A file of a further repository counts by its path in that repository, and with further
-  // repositories but no list of them, nothing is checked.
-  const further = checkoutOf(['replies/delayed-order.md'], true);
-  fs.mkdirSync(path.join(further, '.qory/repositories/acme/jobs/jobs'), { recursive: true });
-  fs.writeFileSync(path.join(further, '.qory/repositories/acme/jobs/jobs/corrected-reply.ts'),
-    '');
-  const listed = (env) => {
-    const root = fixture();
-    write(root, 'build-plan.md', PLAN);
-    return call({ cwd: further, artifacts: [root], env }, ['check', 'build-plan',
-      path.join(root, 'build-plan.md')]);
-  };
-  passes(listed({ ...process.env, QORY_RUN_REPOSITORIES: 'acme/shop,acme/jobs' }), 'build-plan');
-  passes(listed({ ...process.env, QORY_RUN_REPOSITORIES: '' }), 'build-plan');
-  fails(listed({ ...process.env, QORY_RUN_REPOSITORIES: 'acme/shop,acme/other' }),
-    /^Write "new file" in the Change of d-2 of build-plan\.md/);
-  // A push check, and a check outside a checkout, read no working folder.
-  passes(push(fixture(), 'build-plan', planFile(PLAN)), 'build-plan');
-  passes(check(fixture(), 'build-plan', planFile(PLAN)), 'build-plan');
 });
 
 // The commands verb prints a targeted line for each module whose test files a checkout has
@@ -5014,100 +4964,6 @@ test('verification: criteria_version is the version of the criteria that the run
   passes(push(withoutAc3(), 'verification', verificationFile(older)), 'verification');
 });
 
-// evidence returns VERIFICATION with text after the demo form as the evidence of ac-2, whose
-// check is a demo, and reason with text as the reason of ac-3; EVIDENCE and REASON are their
-// places in the findings.
-const evidence = (text) => verified((doc) => {
-  doc.matrix[1].evidence = `Demo video: scenario-1. ${text}`;
-});
-const reason = (text) => verified((doc) => { doc.not_verified[0].reason = text; });
-const EVIDENCE = '/matrix/1/evidence of verification.json';
-const REASON = '/not_verified/0/reason of verification.json';
-
-test('verification: a criterion quoted in an evidence or a reason', () => {
-  for (const mode of [push, check]) {
-    exactly(mode(fixture(), 'verification', verificationFile(evidence('AC-2, "The hours" is ' +
-      'not met: the film shows weekdays only.'))), quoteLine('AC-2', EVIDENCE, AC2));
-    exactly(mode(fixture(), 'verification', verificationFile(reason('AC-3, "The closed day" ' +
-      'has no film: the setup failed.'))), quoteLine('AC-3', REASON, AC3));
-  }
-  // A quote as the criteria have it passes in any line, also wrapped, with a full stop at the
-  // end, or in prose; the check reads no other part of the text.
-  for (const doc of [
-    evidence(`${CR2}: the film shows it.`),
-    evidence(`The film shows the hours, so ac-2, "${AC2}." is met.`),
-    evidence('AC-2 is met.'),
-    reason(`AC-3, "${AC3.replace(' is closed', '\n  is closed')}" has no film.`),
-    reason(`AC-3, "${AC3}." has no film.`),
-    // Markdown around the id and its quote, a link, and 's after the quote.
-    evidence(`**${CR2}**: met, see "the film".`),
-    evidence(`[${CR2}](https://example.com/film)'s state is met.`),
-    evidence(`_${CR2}_: met.`),
-    // An id that the criteria do not have, and an id inside a longer word.
-    evidence('AC-9, "A criterion that the criteria do not have": met.'),
-    evidence('xac-2, "The hours" and foo-AC-2, "The hours" are no ids.'),
-  ]) {
-    passes(push(fixture(), 'verification', verificationFile(doc)), 'verification');
-  }
-  const wrong = (doc, line) => exactly(push(fixture(), 'verification', verificationFile(doc)),
-    line);
-  const hours = quoteLine('AC-2', EVIDENCE, AC2);
-  // Markdown around a wrong quote, in bold or italics, does not hide it.
-  wrong(evidence('**AC-2, "The hours"**: met.'), hours);
-  wrong(evidence('_AC-2, "The hours"_: met.'), hours);
-  // A wrapped wrong quote, and one line for two wrong quotes of one criterion.
-  wrong(reason('AC-3, "The closed\n  day" has no film.'), quoteLine('AC-3', REASON, AC3));
-  wrong(evidence('AC-2, "The hours": met, as AC-2, "The hours" was.'), hours);
-  // A quote that starts with the words and goes on is wrong.
-  wrong(evidence(`AC-2, "${AC2} and more": met.`), hours);
-  // A quote inside the first sentence stays in the words, at its start, in its middle and at
-  // its end, also with a full stop after it.
-  for (const sentence of ['"Export" saves a CSV file', 'The "Export" button saves a CSV file',
-    'The reply says "Open every day"']) {
-    const folder = withAc2(sentence);
-    for (const end of ['', '.']) {
-      passes(push(folder, 'verification', verificationFile(evidence(`AC-2, "${sentence}${end}": ` +
-        'met.'))), 'verification');
-    }
-    exactly(push(folder, 'verification', verificationFile(evidence('AC-2, "The "Export": met.'))),
-      quoteLine('AC-2', EVIDENCE, sentence));
-  }
-});
-
-// withAc2 returns a fixture whose approved criteria give ac-2 the one sentence sentence.
-function withAc2(sentence) {
-  const folder = fixture();
-  recriteria(folder, 1, (list) => { criterionOf(list, 'ac-2').text = `${sentence}.`; });
-  return folder;
-}
-
-test('verification: the evidence of a met demo criterion names its scenario', () => {
-  const demo = (text, state = 'met') => verified((doc) => {
-    Object.assign(doc.matrix[1], { state, evidence: text });
-  });
-  for (const mode of [push, check]) {
-    for (const ok of ['Pictures: scenario-2', 'Demo video: scenario-12', 'Pictures: scenario-2.',
-      'Demo video: scenario-1, step 2 passed.']) {
-      passes(mode(fixture(), 'verification', verificationFile(demo(ok))), 'verification');
-    }
-    // A form that Qory Apiary does not link: other words, no id, a scenario number past 99, and
-    // an id that goes on.
-    for (const bad of ['Pictures of scenario 2', 'Demo: scenario-2', 'Film: demo-video scenario-2',
-      'Pictures: scenario 2', 'Pictures: scenario-100', 'Demo video: scenario-2x',
-      'The film shows it.']) {
-      exactly(mode(fixture(), 'verification', verificationFile(demo(bad))),
-        'Write the evidence of ac-2 as "Demo video: scenario-N" or "Pictures: scenario-N".\n' +
-        `${EVIDENCE} is "${bad}".`);
-    }
-    // A criterion that a demo failed to prove has plain evidence, and a Tests criterion any.
-    passes(mode(fixture(), 'verification', verificationFile(demo('The film shows weekdays only.',
-      'not_met'))), 'verification');
-    passes(mode(fixture(), 'verification', verificationFile(verified((doc) => {
-      doc.matrix[2].evidence = 'Pictures of scenario 2';
-    }))), 'verification');
-  }
-});
-
 // recorded writes the record of matrix at the place that check verification reads, for the
 // criteria of VERIFICATION: ac-1, ac-2 and ac-4 as in record, ac-3 not verified.
 function recorded(folder, change = () => {}) {
@@ -5369,34 +5225,19 @@ test('walkthrough: the sections are found by their titles, in any order', () => 
 
 const DIAGRAM = '```mermaid\nsequenceDiagram\n  Job->>Reply: send\n```\n';
 
-test('walkthrough: each Mermaid diagram is in a numbered group, drawn by Qory Apiary', () => {
+test('walkthrough: each Mermaid diagram is one that Qory Apiary draws, in any section', () => {
   const into = (count, where = '### 1. Saved reply\n') => doneWith((md) => md.replace(where,
     `${where}\n${DIAGRAM.repeat(count)}\n`));
   passes(check(withList(), 'walkthrough', into(1)), 'walkthrough');
   passes(check(withList(), 'walkthrough', into(3)), 'walkthrough');
-  fails(check(withList(), 'walkthrough', into(1, '### Other changes\n')),
-    /^Put the Mermaid diagram in a numbered group of walkthrough\.md\./);
-  fails(check(withList(), 'walkthrough', into(1, '## Not checked\n')),
-    /^Put the Mermaid diagram in a group of ## Changes\. It is in ## Not checked of walkthrough\.md\.$/);
+  passes(check(withList(), 'walkthrough', into(1, '### Other changes\n')), 'walkthrough');
+  passes(check(withList(), 'walkthrough', into(1, '## Not checked\n')), 'walkthrough');
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('### 1. Saved reply\n',
     '### 1. Saved reply\n\n```mermaid\nsankey-beta\n```\n\n'))),
   /^Make the Mermaid diagram of ### 1\. Saved reply one that Qory Apiary draws\./);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('### 1. Saved reply\n',
-    '### 1. Saved reply\n\n```js\nx();\n```\n\n'))),
-  /^Remove the code block from ### 1\. Saved reply of walkthrough\.md\./);
-});
-
-test('walkthrough: a code block that is no diagram is removed, beside diagrams too', () => {
-  const block = '```js\nx();\n```\n';
-  const only = (md, where) => md.replace(where, `${where}\n${DIAGRAM.repeat(2)}\n${block}\n`);
-  for (const where of ['### 1. Saved reply\n', '### 2. Corrected reply job\n']) {
-    fails(check(withList(), 'walkthrough', doneWith((md) => only(md, where))),
-      /^Remove the code block from ### [12]\. /);
-  }
-  // Outside ## Changes the block is removed too.
-  fails(check(withList(), 'walkthrough', doneWith((md) => only(md, '### 1. Saved reply\n')
-    .replace('## Risk on merge\n', `## Risk on merge\n\n${block}\n`))),
-  /^Remove the code block from ## Risk on merge of walkthrough\.md\./);
+  // A code block that is no diagram passes.
+  passes(check(withList(), 'walkthrough', doneWith((md) => md.replace('### 1. Saved reply\n',
+    '### 1. Saved reply\n\n```js\nx();\n```\n\n'))), 'walkthrough');
 });
 
 test('walkthrough: ## Risk on merge and ## Not checked have any text', () => {

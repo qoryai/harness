@@ -37,8 +37,6 @@ It lists every source used, except a file whose path has a refused character:
   - `why`: why the source matters, one line of 1 to 500 characters.
 - A `file` ref never contains `.qory/repositories`, `/tmp/qory-destinations`, a `..` part or
   a path of the machine the run is on.
-- `## Sources` and `sources.json` list the same pages and files. Indent any further line of
-  an item of `## Sources` to the item's text.
 
 ## targets.json
 
