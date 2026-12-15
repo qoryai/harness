@@ -191,16 +191,16 @@ script.
 2. Before each step, run `checks.cjs step begin <id> <workflow> --inputs <path> <file>...`
    with the step id, the run's `in/inputs.json`, the step's data
    files, and `--folder <name>` for another folder, also on its `step end`.
-   - "Replay <id>": start no agent, push nothing, read the report above, and go on.
+   - "Replay <id>": push nothing, read the report above, and go on.
    - "Run <id> as pass <N>": start the step's agent.
    - "Start no new step": check `points.json` with `check points`, and end with `escalate`.
    - Exit 1 with a git command, or "Run the git command below" over a `git -C` line: run
      it, then `step begin` again. Any other exit 1: end as "Failures" lists.
-3. `plan`, `checks` and each demo-script step, such as `script:scenario-1#2`, end `done`
-   only with a valid report of their reviewer on the file as it is, with no blocking
-   finding. Before each start of that reviewer, and after each review before you push, lock
-   or run the file, run `checks.cjs step end <id> done` with no flag. It records nothing.
-   Act on these lines, with exit 0 or 1:
+3. `plan`, `checks` and each demo-script step end `done` only with a valid report of their
+   reviewer on the file as it is, with no blocking finding. Before each start of that
+   reviewer, and after each review before you push, lock or run the file, run
+   `checks.cjs step end <id> done` with no flag. It records nothing. Act on these lines, with
+   exit 0 or 1:
    - "The report of this file is <path>.": give the reviewer `<folder>/<path>` as its report
      file. With no such line before a start, end as "Failures" lists.
    - A line that starts with "Start" and the reviewer's name: when the reviewed content did
@@ -210,9 +210,9 @@ script.
    - A line that starts with "Fix the blocking findings": push, lock and run nothing until
      the writer fixed the file and it was reviewed again.
 4. After the step, run `checks.cjs step end <id> done`, or `failed`, with `--report <file>`,
-   the agent's last report under `.reports`; one `--attempt <agent>,<role>,<tier>` per start
-   of the step's writer, at most the last 3, with `<agent>` such as `software-developer`;
-   one `--pushed <type>/<name>/<version>` per stored version; and, for a `script:` step,
+   the agent's last report; one `--attempt <agent>,<role>,<tier>` per start of the step's
+   writer, at most the last 3, with `<agent>` without the prefix of the runtime; one
+   `--pushed <type>/<name>/<version>` per stored version; and, for a `script:` step,
    `--script-sha256 <sha256>`. When it exits 1:
    - With a line on `Left out:` or `Reply:`, have the writer fix the report and run it
      again once; on exit 1 again, run `step end <id> failed --report <file>`.
@@ -290,7 +290,8 @@ sentence without its full stop, or the answer. The kinds:
   first 20 words and "...".
 
 Push the questions, then run `step end`. With a finding of `check questions` on a record,
-start the agent again with the finding quoted, to change nothing but its list "Changed:".
+start the agent, or the check writer for a changed check that no report lists, again with
+the finding quoted, to change nothing but its list "Changed:".
 Record a changed check or a criterion already met that the end check finds, and run `end`
 again; after a line "Run `qory artifact pull", run that command, then `end` again.
 
@@ -384,8 +385,7 @@ In `plan-implementation` and `write-acceptance-checks`, right after `checks.cjs 
 - "No criterion changed since acceptance-lock version <N>.": run no `step begin`, start no
   agent, push nothing, and end as the workflow's section "No criterion changed" lists.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed.": the lines
-  before it list the ids by kind, such as "Changed: ac-2, ac-4.". Quote them to agents as
-  your workflow lists.
+  before it list the ids by kind, such as "Changed: ac-2, ac-4.".
 
 When `changes` exits with 2 or 3, end as "Failures" lists for the checks script. With 1,
 end as "Points" lists, with "The run stopped at the comparison of the criteria with the

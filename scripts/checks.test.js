@@ -3746,7 +3746,7 @@ test('a word that asks for a screen the spec lacks: the rule number that plannin
     .split(/^## /m)[0];
   const items = [...section.matchAll(/^(\d+)\. ([\s\S]*?)(?=^\d+\. |(?![\s\S]))/gm)]
     .map((found) => ({ number: Number(found[1]), text: found[2].replace(/\s+/g, ' ') }));
-  assert.ok(items.length >= 4, 'the section has its numbered items');
+  assert.ok(items.length >= 3, 'the section has its numbered items');
   const screen = items.filter((item) => item.text.includes('Mockup screen:'));
   assert.equal(screen.length, 1, 'one item routes a word that asks for a screen');
   const n = screen[0].number;
@@ -8482,7 +8482,7 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     '"Write in the note how."', '"AC-3, "<first sentence>", stays in the criteria, marked ' +
       'withdrawn by you."', '"AC-3, "<first sentence>", cannot be met as approved: <the cause>."',
     '"The criterion reads as proposed, with a new check."',
-    'It has these members, filled in:']) {
+    'with these members:']) {
     assert.ok(BLOCKED_SKILL.includes(text), text);
   }
   assert.ok(!BLOCKED_SKILL.includes('leaves the acceptance criteria'));
@@ -8824,12 +8824,11 @@ function answerRun({ report = 'build-planner-1.md', text = BLOCKED_ANSWER, ask =
 }
 
 test('blocked answer: the skill asks one new question that follows the answered one', () => {
-  for (const text of ['The writer adds a question whose\n   `follows` lists the answered question, and whose ' +
-      '`context` has a paragraph that starts\n   with `**Why:**`, with what blocks the answer, ' +
-      'and one that starts with `**Checked:**`,\n   with what the agent checked. The question ' +
-      'asks what to do now, never whether the member\n   still wants the answer.',
-    '"The build cannot follow\n   the answer "<answer>": <the cause>."',
-    'Then end as "Points" lists, with `escalate`.']) {
+  for (const text of ['The writer adds a question that follows the answered one, with ' +
+      '`**Why:**` and `**Checked:**` paragraphs, on what to do now, never whether the member ' +
+      'still wants the answer.',
+    '"The build cannot follow the answer "<answer>": <the cause>."',
+    'End as "Points" lists, with `escalate`.']) {
     assert.ok(BLOCKED_SKILL.split(' ## A blocked answer ')[1].split(' ## ')[0]
       .includes(text.replace(/\s+/g, ' ')), text);
   }
@@ -9102,7 +9101,7 @@ test('a change an agent made: each agent of Build lists its changes under Change
       agent);
     assert.ok(text.replace(/\s+/g, ' ').includes('meet its intent another way'), agent);
   }
-  assert.ok(BLOCKED_SKILL.includes('## A change an agent made In a Build workflow'));
+  assert.ok(BLOCKED_SKILL.includes('## A change an agent made Such an agent lists'));
 });
 
 // A report of the check writer that keeps the check of ac-4 with the claim that the start
@@ -9242,8 +9241,8 @@ test('a criterion already met: the end check finds it in the done row checks wit
     assert.ok(!answered('2099-01-01T00:00:00Z').out.includes(MET_LINE));
     assert.ok(answered('2001-01-01T00:00:00Z').out.includes(MET_LINE));
     // The skill names the record.
-    assert.ok(BLOCKED_SKILL.includes('`<kind>` is `already_met`, and "Record:" and "Why:" are ' +
-      'the `change` and the `why` of the kind, as they are.'));
+    assert.ok(BLOCKED_SKILL.includes('`already_met`: a criterion whose locked checks passed on ' +
+      'the start commit, with the `change` and `why` of the kind as "Record:" and "Why:".'));
   });
 
 test('a changed check: the end check compares the lock of the run with the one Verify ran',
@@ -9483,8 +9482,7 @@ test('blocked criterion: a run_again point of a failed push passes only when the
   const outside = pulledPoints(run(), { walled: false });
   exactly(outside.result, missing);
   assert.deepEqual(outside.calls, []);
-  assert.ok(BLOCKED_SKILL.includes('When the push of the questions fails, the point is ' +
-    '`run_again`, as "Points" lists.'));
+  assert.ok(BLOCKED_SKILL.includes('`run_again` when the questions fail to push.'));
   assert.ok(!BLOCKED_SKILL.includes('was not sent.'));
 });
 

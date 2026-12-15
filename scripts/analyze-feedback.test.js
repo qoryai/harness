@@ -1904,7 +1904,7 @@ test('the question about a screen change cuts <paths> after 3, and <N> counts a 
   // <paths>, as the skill states it: each once, and past the cap, the first paths and the
   // count of the rest.
   const cap = new RegExp('each once, joined by ", ": with more than (\\d+), the first ' +
-    '(\\d+) and ", and <m> more", where `<m>` counts the rest\\.').exec(offer);
+    '(\\d+) and ", and <m> more"\\.').exec(offer);
   assert.ok(cap && cap[1] === cap[2], offer);
   const most = Number(cap[1]);
   const pathsOf = (list) => {
@@ -1918,8 +1918,8 @@ test('the question about a screen change cuts <paths> after 3, and <N> counts a 
   assert.equal(pathsOf(pages.slice(0, 3)), 'app/a/page.tsx, app/b/page.tsx, app/c/page.tsx');
   // <N>, as the skill states it, beside the newest criteria, whose ac-4 is removed: the id
   // that the answer adds must be free there, or feedback amended ends the group.
-  const removedCounts = offer.includes('`<N>` is one more than the largest number of an id in ' +
-    'the newest acceptance criteria, a removed criterion included.');
+  const removedCounts = offer.includes('`<N>` is one more than the largest id number in the ' +
+    'newest criteria, removed ones included.');
   const removed = CRITERIA.replace(/("id": "ac-4"[^\n]*"check": "Tests")\}/,
     '$1, "removed": {"reason": "The member asked for it."}}');
   assert.notEqual(removed, CRITERIA);

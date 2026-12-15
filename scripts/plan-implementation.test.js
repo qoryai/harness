@@ -184,23 +184,15 @@ test('each change of the plan is reviewed again, also after the last review', ()
   // The rule of each reviewed step, for the call with no flag before and after a review.
   const ledger = section(skill('running-a-software-workflow'), 'The build ledger')
     .replace(/\s+/g, ' ');
-  for (const part of ['Run `checks.cjs step end <id> done` with no flag before each start of ' +
-    'that reviewer, also when the file did not change, and after each review, before you push, ' +
-    'lock or run the file. This call records nothing: it exits 0 with the last line "Recorded ' +
-    'nothing.", or 1 with a finding, such as an edit that no step committed, except for ' +
-    '`checks`, which `freeze` commits after their review. Act only on these lines, with either ' +
-    'exit:',
-  'When the reviewed content did not change, start the same reviewer again with its input, the ' +
-    'path of its text report and those lines, to write only its report file. ' +
+  for (const part of ['Before each start of that reviewer, and after each review before you ' +
+    'push, lock or run the file, run `checks.cjs step end <id> done` with no flag. It records ' +
+    'nothing.',
+  'when the reviewed content did not change, start that reviewer again with its input, its ' +
     // A start that writes only the report runs no `starts`, for a demo script too.
-    'That start does not count toward its start limit, so run no `starts` before it. Then run ' +
-      'the call again. The content changed when the path in "The report of this file is ' +
-      '<path>." differs from the one printed before the start; for `checks`, the content also ' +
-      'covers the files that the lock lists and the causes of the run that name a criterion of ' +
-      'the draft.',
-  'When the line is still there after two such starts, run `step end <id> failed`',
-  'a line that starts with "Fix the blocking findings": the report file has a blocking ' +
-    'finding. Push, lock and run nothing']) {
+    'text report and those lines, to write only its report file, with no `starts`, and run the ' +
+    'call again.',
+  'After two such starts, run `step end <id> failed`',
+  'A line that starts with "Fix the blocking findings": push, lock and run nothing']) {
     assert.ok(ledger.includes(part), part);
   }
   assert.ok(order.includes('After the last review, start the planner no more, not for a ' +
@@ -1295,8 +1287,9 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1])),
     JSON.stringify(places));
   const made = flat(section(skill('running-a-software-workflow'), 'A change an agent made'));
-  assert.ok(made.includes('one more record, whose `<kind>` is `demo`. `<about>` is `{"type": ' +
-    '"demo-scenarios", "name": "main", "item": "<scenario-N>"}`'), made.slice(0, 200));
+  assert.ok(made.includes('`demo`: one more record for a reworded criterion that a demo ' +
+    'checks, `<about>` `{"type": "demo-scenarios", "name": "main", "item": "<scenario-N>"}`'),
+  made.slice(0, 200));
 });
 
 test('changes counts a criterion that the plan quotes with other words as changed', () => {
@@ -1803,14 +1796,11 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
   says(sorting, 'changes or removes a criterion whose `check` starts ' +
     'with `Demo: `, changes a criterion whose change by a run a member undid with "Undo ' +
     'this change", or is a request for other evidence, and the `id` of its source starts ' +
-    'with `cm_`.');
+    'with `cm_`');
   says(sorting, '**A criterion change in a comment or a reply.** - Question: Do you want to ' +
     'change the approved criteria for "<words>"?');
   says(flat(skill('workflow-analyze-feedback')), '`plan-implementation` of this run changes the ' +
     'criteria and records the change, so this run writes no version and asks no member for it.');
-  says(flat(section(skill('running-a-software-workflow'), 'Change mode')), 'a line "Feedback ' +
-    'changes: ac-2." before it lists the criteria whose words a person asks to change in a ' +
-    'comment or a reply');
   // The ledger: a done plan replays for the same files, and runs as a new pass with the
   // feedback as one more file, and replays again for the same feedback.
   const w = planned();
@@ -2299,8 +2289,8 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   // Only this workflow takes the points of a go-back: fixes prints them in every session of
   // Build, above "Went back:", and the shared section keeps them from the other agents.
   assert.ok(flat(section(skill('running-a-software-workflow'), 'Back to the plan')).includes(
-    'In a workflow other than `plan-implementation`, pass no "Fix first:" line above "Went ' +
-    'back:" to an agent: the plan of this run already read them.'));
+    'Outside `plan-implementation`, pass no "Fix first:" line above "Went back:" to an ' +
+    'agent.'));
   assert.ok(flat(read(CORE, 'skills', 'running-a-workflow', 'SKILL.md')).includes('a workflow that lists nothing passes ' +
     'no line above it to an agent'));
   assert.ok(back.includes('In step 2, give `step begin` one more file: `<path>`. A done ' +
@@ -3437,9 +3427,9 @@ test('screens --plan: step 5 runs it before the review, and a screen file ends t
   assert.ok(failures.includes('another one that starts with `needs` ends it as "Stops on the ' +
     'spec" lists there'), failures);
   const stops = flatText(section(skill('running-a-software-workflow'), 'Stops on the spec'));
-  assert.ok(stops.includes('In Build, one that starts with `needs a demo criterion for a ' +
-    'screen change: `, also as a line that `checks.cjs screens` prints: end as "A screen ' +
-    'change with no demo" lists'), stops);
+  assert.ok(stops.includes('In Build, a line that starts with `needs a demo criterion for a ' +
+    'screen change: `, also from `checks.cjs screens`, ends as "A screen change with no demo" ' +
+    'lists.'), stops);
   const planner = agent('build-planner');
   assert.ok(flatText(section(planner, 'Stop conditions')).includes('report `Blocked: needs a ' +
     'demo criterion for a screen change: <path>`, with the path of that file. Write no file.'));

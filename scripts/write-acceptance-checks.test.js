@@ -83,14 +83,12 @@ test('the texts say where the end check reads a changed check and a criterion al
     // Catches: a text that still has the end check read the writer's words or a note for
     // these two records, so that the session waits for a list "Changed:" that never comes.
     const change = section(skill('running-a-software-workflow'), 'A change an agent made');
-    says(change, 'A criterion whose locked checks passed in `run locked` on the start commit: ' +
-      '`<kind>` is `already_met`');
-    says(change, 'The end check also finds a changed check and a criterion already met from ' +
-      'what the tools stored.');
-    says(change, 'When it prints a line that starts with "Run `qory artifact pull", run that ' +
-      'command, then `end` again.');
-    says(change, 'For a changed check that no report lists, start the check writer again ' +
-      'with the finding quoted, and tell it to change nothing but its list "Changed:".');
+    says(change, '`already_met`: a criterion whose locked checks passed on the start commit');
+    says(change, 'Record a changed check or a criterion already met that the end check finds, ' +
+      'and run `end` again; after a line "Run `qory artifact pull", run that command, then ' +
+      '`end` again.');
+    says(change, 'start the agent, or the check writer for a changed check that no report ' +
+      'lists, again with the finding quoted, to change nothing but its list "Changed:".');
     const start = section(WORKFLOW, 'The run on the start commit');
     says(start, 'The lock has it with `"already_met": true`, and the check reviewer judged ' +
       'its claim before the lock.');
@@ -4094,7 +4092,7 @@ test('running-a-software-workflow has the rules of the folders of a run', () => 
   for (const rule of ['When every `folder` is `.`, skip this section.', 'Plan a row of the ' +
     'build plan, a locked check or a change of the Fast track only in the folder of an entry ' +
     'with `why` `source`.', 'Write a file of a folder other than `.` as `<name>: ' +
-    '<path>`, with the path from the top of that folder.', 'A deliverable has the files of ' +
+    '<path>`.', 'A deliverable has the files of ' +
     'one folder.', 'a section `## Commands in <name>` after `## Commands`', 'run git there ' +
     'as `git -C .qory/change-requests/<name>`. `run locked` takes no `--folder`']) {
     says(folders, rule);

@@ -2649,8 +2649,8 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
     assert.match(section(text, 'Expected output'),
       /\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n/);
   }
-  contains(section(skill('running-a-software-workflow'), 'A blocked answer'), 'a "Blocked:" ' +
-    'line of the agent of `planner`, `check-writer`, `developer` or `debugger`');
+  contains(section(skill('running-a-software-workflow'), 'A blocked answer'), 'such an ' +
+    'agent\'s "Blocked:" line');
   contains(section(skill('running-a-software-workflow'), 'A blocked criterion'), 'a "Blocked:" ' +
     'line of the agent of `planner`, `check-writer`, `developer` or `debugger`');
   const w = work();
