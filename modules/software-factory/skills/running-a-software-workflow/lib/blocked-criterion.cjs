@@ -45,7 +45,9 @@ const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
 // The workflow of the fast track.
 const FAST_TRACK = 'implement-fast-track';
 const REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
-const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?(?![\w`-])/m;
+// The line on a criterion, in its shape: a line in any other shape is read as it stands, and
+// asks for no point.
+const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?: \S/m;
 // The line of an answer, with the question id of the points of core (types/points.cjs).
 const ANSWER = /^Blocked: needs a change to the answer of `?([a-z0-9-]{1,32})`?: \S/m;
 // The kinds of a record of a change of this module, for an end check with no registry.

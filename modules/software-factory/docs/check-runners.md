@@ -83,7 +83,7 @@ Each folder has a chain of its own: a row starts on the commit of the session's 
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
 back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
-points`, `changes`, the build report, the rewrites of a lock and the point of the 101st row
+points`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:141-195`,
 `skills/running-a-software-workflow/lib/start.cjs:520-538`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
@@ -389,11 +389,7 @@ runs the row of `## Commands in <name>` in the folder's checkout, with the
 (`skills/running-a-software-workflow/verbs/run.cjs:153-159`, `:181-184`, `:199`, `:990-999`,
 `skills/running-a-software-workflow/lib/repository-settings.cjs:344`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
-(`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). `check walkthrough` matches
-each file by its whole path, and reads a source `` `<name>: <path>:<line>` `` as a
-`path:line` at the end of a file line
-(`skills/running-a-software-workflow/types/walkthrough.cjs:57-58`, `:154-155`). A run with
-one folder has no member `folders`.
+(`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no member `folders`.
 
 ## The verb matrix
 
@@ -415,10 +411,7 @@ It also finds a missing `criteria_version`, which qory's schema leaves optional 
 item with no acceptance criteria, and one other than that version, which qory refuses. A
 push and `end --offline` compare none, as their containers have no launch snapshot, and
 check the criteria of the rows only when `criteria_version` is the version that their store
-has (`skills/running-a-software-workflow/types/verification.cjs:145-176`). `check
-walkthrough` checks `## Criteria` against the same version; a push and `end --offline` check
-it only when the newest verification of their store has the version that their store has
-(`skills/running-a-software-workflow/types/walkthrough.cjs:367-390`).
+has (`skills/running-a-software-workflow/types/verification.cjs:145-176`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
 (`skills/running-a-software-workflow/verbs/matrix.cjs:120-133`, `:199-200`).

@@ -39,7 +39,7 @@
 // demo script and the pictures of pages, the verb changes, which lists the criteria that
 // changed since the newest acceptance lock and writes .qory/build/changes.json, the verb files,
 // which writes .reports/changed-files.json, the list of the changed files of the pull request
-// that the check of the walkthrough reads, the verb feedback, which prints the notes that no
+// that the walkthrough writer reads, the verb feedback, which prints the notes that no
 // run sorted and the points that have not ended, and checks a draft that changes the criteria or
 // the scenarios for the points of one source, and the verb screens, which lists the screen files
 // of a change or of a draft build plan that no demo criterion covers. It adds the lister tree,

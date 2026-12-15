@@ -225,7 +225,7 @@ wrote no acceptance checks." Under a higher workflow, return that line as the re
 
 ## Failures
 
-A failure of an agent and a finding with a missing or unknown mark end the run as
+A failure of an agent ends the run as
 "Failures" of `running-a-workflow` lists. Before the first push, a "Blocked:" line of the
 writer that starts with `needs a change to criterion` or with `needs a change to the answer
 of` ends the run as "Back to the plan" of `running-a-software-workflow` lists. Another one

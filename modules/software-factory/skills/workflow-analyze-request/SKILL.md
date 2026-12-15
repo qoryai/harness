@@ -219,8 +219,8 @@ on with step 7: the run ends with the open questions, and with `passed`.
 
 ## Failures
 
-A start that fails, a report with `blocked`, and a finding with a missing or unknown mark,
-as "Failures" of `running-a-workflow` defines them, end the run.
+A start that fails and a report with `blocked`, as "Failures" of `running-a-workflow`
+defines them, end the run.
 
 Before the first push, push nothing and end with one of these lines:
 
@@ -247,8 +247,8 @@ Before the first push, push nothing and end with one of these lines:
 - The checks script exits with 2 or 3, cannot run or is refused: the line that "Failures" of
   `running-a-workflow` lists for it, also after the first push, and its end.
 - Any other case: "<The work> did not finish, because <the cause>, so the run pushed no
-  proposal." The cause is the failure in one clause: it returned no report, a finding has
-  a missing or unknown mark, or it stopped with "<its Blocked: line, in plain words>".
+  proposal." The cause is the failure in one clause: it returned no report, or it stopped
+  with "<its Blocked: line, in plain words>".
 
 When the push of the proposal is still refused after the third attempt, push nothing more
 and end with "The run could not push its proposal."
@@ -262,8 +262,8 @@ each indented line that continues it joined by one space, such as "The proposal 
 state which customers see the new price."
 
 An end goes round, and records `changes-requested`, only when it is the end of the checks
-of the proposal or the questions, of "Findings", or "Any other case" for no report or a
-missing or unknown mark, and all of these hold: every point
+of the proposal or the questions, of "Findings", or "Any other case" for no report, and
+all of these hold: every point
 is `run_again`; no finding left is marked `person`; `index.json` had no `newest_version` of
 `proposal` after the pull of step 1; and `stage.round` and `stage.rounds` are whole numbers,
 with `stage.round` below `stage.rounds`. Every other end of this section records

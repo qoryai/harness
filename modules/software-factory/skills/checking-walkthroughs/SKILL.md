@@ -10,16 +10,9 @@ of a walkthrough", then the check list. The layout is in ${qory:skills/writing-w
 
 ## What the script enforces
 
-`checks.cjs check walkthrough` and the push check enforce the layout, so a break of it is no
-finding of a review, as `reviewing-drafts` lists. They also check:
-
-- Each changed file of `.reports/changed-files.json` is in exactly one group, each moved or
-  generated file is under `### Other changes`, and the word in parentheses fits the file's
-  status.
-- The list is of the verified commit.
-- A file of a folder of `folders` other than the working folder is `<name>: <path>`, in the
-  list and in its file line. A source `` `<name>: <path>:<line>` `` at the end of a file line
-  has the form of a `path:line`.
+`checks.cjs check walkthrough` and the push check enforce only the diagrams: each code block
+is a Mermaid diagram that Qory Apiary draws, in a numbered group of `## Changes`. A break of
+that is no finding of a review, as `reviewing-drafts` lists.
 
 ## Review of a walkthrough
 

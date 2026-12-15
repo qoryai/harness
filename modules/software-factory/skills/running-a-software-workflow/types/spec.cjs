@@ -4,7 +4,6 @@
 
 const path = require('node:path');
 const { CRITERION_ID } = require('../lib/criterion.cjs');
-const { readInputs } = require('../lib/repository-settings.cjs');
 
 // The role of the reviewer of both types, and the agent of software-factory that fills it.
 const REVIEW_ROLE = 'spec-review';
@@ -31,26 +30,8 @@ module.exports = (lib) => {
     '\\d\\s+-\\s+\\d|\\d\\+(?![\\w.-])|\\b(newest|latest|at (least|most)|' +
     '(or|and) (later|newer|higher|above|up)|next (major|minor|patch|release|version))\\b', 'i');
   const WAITS = 'Waits for the answer';
-  // An address in Markdown text: of a link, an autolink or a bare address, as links() of
-  // lib/markdown.cjs reads them, without a full stop or comma that ends a sentence after it.
-  const ADDRESS = /\bhttps?:\/\/[^\s<>()\]]*[^\s<>()\].,;:!?]/gi;
   // A fence line that opens a Mermaid block, also after quote and list marks.
   const MERMAID = /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]+)*(?:`{3,}|~{3,})[ \t]*mermaid(?=\s|$)/i;
-  // alike reports whether two addresses are the same, also when one ends with a slash.
-  const alike = (a, b) => a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
-  // inputUrls returns the addresses of the work item and of the ticket in the inputs of the
-  // run, work_item.url and ticket.url, each a text or undefined. With no inputs, or inputs that
-  // cannot be read, it returns none: the checks that read them skip.
-  function inputUrls(context) {
-    if (!context.inputs) return {};
-    const got = readInputs(context.workingFolder || process.cwd(), context.inputs, context.env);
-    const url = (member) => {
-      const value = isObject(got.data) && isObject(got.data[member]) && got.data[member].url;
-      return typeof value === 'string' && value ? value : undefined;
-    };
-    return { workItem: url('work_item'), ticket: url('ticket') };
-  }
-
   // A point "Mockup screen: <screen id>", as pack-mockups.cjs of designing-mockups reads it
   // (SPEC_SCREEN and SCREEN_ID): one screen id, which may have backticks and a full stop after
   // it, and no other word.
@@ -112,37 +93,6 @@ module.exports = (lib) => {
     }
   }
 
-  // checking-specs (SKILL.md:41: "Waits for the answer on <the point>."): an After that
-  // starts with WAITS, in any part. Whether a rule waits is the reviewer's.
-  function waits(run, unit, found) {
-    if (!found) return;
-    for (const row of found.rows) {
-      const after = row[2] || '';
-      if (after.startsWith(WAITS) && !/^Waits for the answer on \S.*\.$/.test(after)) {
-        const rule = row[0] || '';
-        run.find(`Write the After of ${quote(brief(rule, 20))} in spec.md as "Waits ` +
-          `for the answer on <the point>."\nIt is ${quote(brief(after, 60))}.` +
-          (brief(rule, 20) === rule ? '' : `\nThe whole rule is ${quote(rule)}.`));
-      }
-    }
-  }
-
-  // checking-specs (SKILL.md:41: "no link to `work_item.url` or `ticket.url`"): ## Sources
-  // links neither the work item nor the ticket. Whether a source fits is the reviewer's.
-  function sources(run, list, urls) {
-    const given = [['the work item', urls.workItem], ['the ticket', urls.ticket]]
-      .filter(([, url]) => url);
-    if (!given.length) return;
-    run.did('sources');
-    const listed = list.map((line) => line.text).join('\n').match(ADDRESS) || [];
-    for (const [what, url] of given) {
-      if (listed.some((addr) => alike(addr, url))) {
-        run.find(`Remove the link to ${what} from ## Sources of spec.md: Sources lists no ticket.` +
-          `\n${quote(url)} is the address of ${what} in the inputs.`);
-      }
-    }
-  }
-
   function spec(run, files) {
     const md = files.get('spec.md');
     const list = lines(md);
@@ -155,7 +105,6 @@ module.exports = (lib) => {
       run.find(`Give spec.md the sections ${headings(SPEC_SECTIONS)}, in this order.\nIt has ` +
         `${headings(titles)}.`);
     }
-    const urls = inputUrls(run.context);
     const changes = parts.find((one) => one.title === 'Changes');
     if (changes) {
       const units = sections(changes.lines, 3);
@@ -173,11 +122,8 @@ module.exports = (lib) => {
         }
         const ruled = found && same(found.header, RULE_COLUMNS) ? found : null;
         changePart(run, unit, ruled);
-        waits(run, unit, ruled);
       }
     }
-    const listed = parts.find((one) => one.title === 'Sources');
-    if (listed) sources(run, listed.lines, urls);
     screenPoints(run, list);
     // checking-specs (SKILL.md:42: "no `![`, `<img` or `<svg`"): no image, as the decision
     // record refuses it, also in code, and no inline SVG, also in an SVG code block. A

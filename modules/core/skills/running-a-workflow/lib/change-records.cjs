@@ -7,9 +7,8 @@
 // the kind of an answer, and a module adds the kinds of its outputs through the registry
 // (changeKinds). decision.changed names the
 // kind; a kind of an answer has follows, and any other kind is about an item of its type. A
-// kind may have its own second option, and fixed words, `change` and `why`, with <ID> the item
-// in upper case and <words> its words: the record states `why` as it is, and the check leaves
-// the words of the change to the run.
+// kind may have its own second option, and a fixed reason `why`: the record states `why` as it
+// is, and the check leaves the question and the words of the change to the run.
 'use strict';
 
 const path = require('node:path');
@@ -34,15 +33,6 @@ function isRecord(question, kinds = []) {
   const titles = new Set([DATA.undo.title, ...kinds.map((kind) => secondOf(kind).title)]);
   return Array.isArray(question.options) &&
     question.options.some((option) => isObject(option) && titles.has(option.title));
-}
-
-// formOf returns the regular expression of text, a form of a kind: <ID> is the item in upper
-// case, and <words> are one or more characters, double quotes included, since the form is
-// whole.
-function formOf(text, item) {
-  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`^${escaped.replace('<ID>', String(item).toUpperCase())
-    .replace('<words>', '.+')}$`);
 }
 
 // kindOf returns the kind of record that its decision.changed names, from kinds, or null.
@@ -111,13 +101,6 @@ function check(run, which, record, list, added = []) {
   } else if (!isObject(record.about) || record.about.type !== kind.type || !item) {
     run.find(`Set about of the record ${who} to an item of ${kind.type}.\nA change of the ` +
       `kind ${kind.kind} is about the item that changed.`);
-    return;
-  }
-  const form = formOf(kind.question, item || '');
-  if (typeof record.question !== 'string' || !form.test(record.question)) {
-    const example = kind.question.replace('<ID>', String(item || 'the item').toUpperCase());
-    run.find(`Write the question of the record ${who} as ${short(example, 60)}\nIt is ` +
-      `${short(String(record.question), 60)}.`);
   }
 }
 

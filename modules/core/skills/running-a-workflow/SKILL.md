@@ -90,7 +90,7 @@ Decide from the marks, and read no draft:
 
 A claim under "Unverified:" starts no writer: keep it.
 
-Start a reviewer at most three times per draft, as "Count the starts" lists. A `clean`
+Start a reviewer at most twice per draft, as "Count the starts" lists. A `clean`
 report ends this section for that draft. After a reviewer's last start, start no writer on
 its findings, except for "Check before each push".
 
@@ -336,7 +336,7 @@ schema marks `x-qory-fill`. For a finding, write the output file again, then end
 
 ## Count the starts
 
-Before each start of a reviewer, run `checks.cjs starts <run> <name> 3`:
+Before each start of a reviewer, run `checks.cjs starts <run> <name> 2`:
 
 - `<run>` is `run.id`. With no `run.id`, run `checks.cjs begin` once, before the first
   `starts`, and pass `local` as `<run>` to every `starts` of the session.

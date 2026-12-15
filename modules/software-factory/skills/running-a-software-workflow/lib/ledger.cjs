@@ -1,8 +1,8 @@
 // The rules of the build ledger, which workflow-checks.cjs adds to the registry as ledger: the
 // frame of the verbs step and resume is in verbs/ledger.cjs of running-a-workflow, and this file
 // adds the type build-ledger, its ids, the members base, commit, script_sha256 and severity,
-// the checks of edits made outside a step, the check that a step's reviewer passed its file,
-// and the point of the full ledger.
+// the checks of edits made outside a step, and the check that a step's reviewer passed its
+// file.
 //
 // base, the commit a step started on, holds within one session only, because commits outside
 // a step happen between sessions, and a cancelled run can leave its commits on no branch. A
@@ -42,16 +42,6 @@ module.exports = (lib) => {
   const ID = new RegExp(DEFS.step.properties.id.pattern);
   const SHA256 = new RegExp(DEFS.sha256.pattern);
   const COMMIT = new RegExp(DEFS.commit.pattern);
-
-  // The point of the 101st row: its text names the criteria that are not built. It has no fix:
-  // the buttons of the escalation are the steps for the person.
-  const LIMIT = 'The build is at its limit of 100 steps, and';
-  // The longest text of a point, as
-  // running-a-workflow (SKILL.md:189: "one line of 1 to 500 characters") lists.
-  const POINT_TEXT = 500;
-  const MORE = (m) => `and ${m} more, listed in the acceptance criteria of this work item.`;
-  // A file name, which the check of a point refuses in its text: FILE_NAME of types/points.cjs.
-  const FILE_NAME = /(?:^|[^\w.-])[a-z0-9][a-z0-9_-]*\.(?:md|json|js|cjs|svg)(?![\w-])/;
 
   // The most changes to the build plan in implement-plan for one run, which start counts.
   const PLAN_CHANGES = 3;
@@ -823,125 +813,6 @@ module.exports = (lib) => {
       already_met: [...states].filter(([, one]) => one).map(([id]) => id).sort() } };
   }
 
-  // firstSentence returns the first sentence of a criterion, with no full stop at its end, no
-  // code mark, and ' for each ", so that its quotes in the point stay whole, or null when the
-  // check of a point would refuse it in a text.
-  function firstSentence(text) {
-    const plain = text.replace(/`/g, '').replace(/"/g, "'").replace(/\s+/g, ' ').trim();
-    const count = lib.sentences(plain);
-    let first = plain;
-    if (count > 1) {
-      const ends = /[.!?]+["')\]]*\s/g;
-      for (let match = ends.exec(plain); match; match = ends.exec(plain)) {
-        const end = match.index + match[0].length;
-        if (lib.sentences(plain.slice(end)) === count - 1) {
-          first = plain.slice(0, end).trim();
-          break;
-        }
-      }
-    }
-    first = first.replace(/\.$/, '');
-    if (!first || lib.MARKDOWN.test(first) || FILE_NAME.test(first) ||
-      lib.sentences(`${first}.`) !== 1) return null;
-    return first;
-  }
-
-  // planned returns the deliverables of the build plan that readPlan of lib/plan.cjs reads with
-  // io, each { id, criteria }, where criteria has the ids of the Criteria cell, or null when
-  // there is none. io is what pin returns: with --inputs or --artifacts, the plan is the one
-  // that qory pulled at the start of the run, else the newest pulled version in the artifact
-  // folder of the session, never a draft.
-  function planned(io) {
-    const plan = lib.readPlan(io, { none: true });
-    return plan.none ? null
-      : plan.deliverables.map((one) => ({ id: one.id, criteria: one.criteria }));
-  }
-
-  // targetCriteria returns the live criteria of the version that criteriaTarget returns, or
-  // null when there is none or its file cannot be read.
-  function targetCriteria(context) {
-    const target = lib.criteriaTarget(context, 'the build plan');
-    if (target === null) return null;
-    const file = lib.criteriaFile(context, target);
-    if (file === null) return null;
-    try {
-      return lib.liveIn(fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n'));
-    } catch {
-      return null;
-    }
-  }
-
-  // listText returns the text of k of n criteria that are not built, with the first sentence
-  // of each in quotes, cut with "and <m> more" to at most 500 characters.
-  function listText(open, n) {
-    const k = open.length;
-    const head = `${LIMIT} ${k} of ${n} criteria ${k === 1 ? 'is' : 'are'} not built`;
-    const texts = open.map((one) => firstSentence(one.text)).filter(Boolean);
-    if (!texts.length) return `${head}, listed in the acceptance criteria of this work item.`;
-    const quoted = texts.map((one) => `"${one}"`);
-    const all = `${head}: ${quoted.join(', ')}.`;
-    if (texts.length === k && [...all].length <= POINT_TEXT) return all;
-    for (let shown = Math.min(texts.length, k - 1); shown >= 1; shown -= 1) {
-      const text = `${head}: ${quoted.slice(0, shown).join(', ')}, ${MORE(k - shown)}`;
-      if ([...text].length <= POINT_TEXT) return text;
-    }
-    // Not even one text fits whole: the first is cut.
-    const tail = k > 1 ? `, ${MORE(k - 1)}` : '.';
-    const room = POINT_TEXT - [...head].length - [...tail].length - 4;
-    return `${head}: "${lib.cut(texts[0], room)}"${tail}`;
-  }
-
-  // point returns the point of the 101st row. A criterion is not built when a deliverable of
-  // the build plan that lists it has no done row at its highest pass, or when none lists it.
-  // With no build plan or no criteria, the text counts the deliverables of the ledger, the
-  // planned changes, instead, since no criterion was read. Only the rows after the newest
-  // revert of their folder that counts, as standing of lib/feedback.cjs reads them with the
-  // head of each folder, count: the revert took back the change of each row of its folder
-  // before it. io is what pin returns, and planned reads the build plan with it.
-  function point(io, { ledger, root }) {
-    const rows = lib.standing(ledger.steps, starts.headsOf(io, 'step begin'));
-    const top = (id) => rows.filter((row) => row.id === id)
-      .reduce((best, row) => (!best || row.pass > best.pass ? row : best), null);
-    const built = (id) => {
-      const row = top(`deliverable:${id}`);
-      return Boolean(row) && row.state === 'done';
-    };
-    let live = null;
-    let plan = null;
-    let context = null;
-    try {
-      context = new lib.Context(root, 'check', io.env && io.env.HOME);
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
-    if (context) live = targetCriteria(context);
-    try {
-      plan = planned(io);
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
-    if (live && live.length && plan) {
-      const open = live.filter((criterion) => {
-        const rows = plan.filter((row) => row.criteria.includes(criterion.id));
-        return !rows.length || rows.some((row) => !built(row.id));
-      });
-      return open.length
-        ? { text: listText(open, live.length), action: 'run_again' }
-        : { text: `${LIMIT} every criterion is built.`, action: 'run_again' };
-    }
-    const ids = [...new Set(rows.filter((row) => row.kind === 'deliverable')
-      .map((row) => row.id))];
-    const open = ids.filter((id) => top(id).state !== 'done').length;
-    if (!ids.length) {
-      return { text: `${LIMIT} no planned change is built.`, action: 'run_again' };
-    }
-    if (!open) {
-      return { text: `${LIMIT} every planned change is built.`, action: 'run_again' };
-    }
-    return { text: `${LIMIT} ${open} of ${ids.length} planned changes ` +
-      `${open === 1 ? 'is' : 'are'} not built.`, action: 'run_again' };
-  }
-
   return {
     type: TYPE,
     file: `${TYPE}.json`,
@@ -973,14 +844,11 @@ module.exports = (lib) => {
     // The model of an agent start, as lib/models.cjs reads it from the plugin folder.
     model: (io, agent) => lib.agentModel(io.plugin, agent, io.env),
     finish,
-    point,
     // The review of a file of a step, which lock of types/acceptance-lock.cjs reads too.
     unpassed,
-    // The build plan of the point: from the folder of --artifacts, or of qory.start_artifacts
-    // in the inputs.json of --inputs, as lib/start.cjs reads it.
-    pin: (io, { inputs, artifacts }) => {
+    // The check of --inputs at step begin, as lib/start.cjs reads it.
+    pin: (io, { inputs }) => {
       starts.startOnly(io, inputs, 'step begin');
-      return starts.planIo(io, artifacts, starts.readStart(io.cwd, inputs, io.env));
     },
   };
 };

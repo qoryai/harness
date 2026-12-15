@@ -38,8 +38,8 @@ spec", then the check list.
 A break that the checks script checks is no finding: the form of both drafts, a part that
 has `Mockup screen: <screen id>` as its first point, with
 exactly one screen id, no range as a version in a `### Versions`
-part, "Waits for the answer on <the point>.", no link to `work_item.url` or `ticket.url`,
-each path of the machine the run is on, and no `![`, `<img` or `<svg`. Judge the rest:
+part, each path of the machine the run is on,
+and no `![`, `<img` or `<svg`. Judge the rest:
 
 - The background names the proposal version in its first sentence, or "This spec follows
   the ticket.", and adds only facts that the run found.

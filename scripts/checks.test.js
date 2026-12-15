@@ -8316,6 +8316,18 @@ test('blocked-criterion: the end check stops a session with the line and no poin
     'in no harness home.');
 });
 
+test('blocked-criterion: a Blocked: line in another shape asks for no point at the end', () => {
+  // Catches: an end check that reads a line of the wrong shape as a blocked criterion, so the
+  // session cannot end and is told to fix the agent's words.
+  const root = blockedRun({ report: null, points: null });
+  started(root, {});
+  passes(reportIn(root, 'build-planner', 'build-planner-1.md', 'Blocked: needs a change to ' +
+    'criterion ac-3 because the code has no such state.\nBlocked: the tests cannot run.\n' +
+    'blocked\n'));
+  const result = endFrom(root, harnessHome());
+  assert.ok(!result.out.includes('Blocked: line for it'), result.out);
+});
+
 // "Back to the plan" of running-a-software-workflow: the line of a check writer in
 // write-acceptance-checks, and of a developer or the debugger in implement-plan, sends the
 // stage back to its plan. Only the session of write-acceptance-checks records that point.
