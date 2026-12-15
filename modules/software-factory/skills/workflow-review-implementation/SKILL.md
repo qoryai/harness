@@ -15,9 +15,10 @@ and `<output>` stands for "review of the change". Without one, start nothing and
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
-`<folder>` when that is `""`. `<reports>` is `qory.review_session.reports`, and `<suite>` is
-`qory.review_session.suite_result`. `<previous>` is `--previous
-<qory.review_session.previous_findings>` when the input file has that member, else nothing.
+`<folder>` when that is `""`. `<reports>` is `qory.review_session.reports`. `<suite>` is
+`--suite <qory.review_session.suite_result>`, and `<previous>` is `--previous
+<qory.review_session.previous_findings>`, each when the input file has that member, else
+nothing.
 
 Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lock
 --verify`, no `step begin` and no `step end`.
@@ -25,7 +26,7 @@ Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lo
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`, then `<skill folder>/checks.cjs resume` once.
-2. When the input file has no `qory.review_session`, or `<reports>`, `<suite>`,
+2. When the input file has no `qory.review_session`, or `<reports>`,
    `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and end
    as "Failures" lists, with "The review of the change did not start, because the input
    file has no review session."
@@ -159,10 +160,9 @@ fix no report.
 
 ## The round
 
-Run `<skill folder>/checks.cjs findings round <reports> --reviewers <names> --suite <suite>`
-once, with `<previous>` at the end. `<names>` is the agent name of each member of a `Start:`
-line, also one whose start `starts` refused, joined by commas, in the order of the `Start:`
-lines.
+Run `<skill folder>/checks.cjs findings round <reports> --reviewers <names> <suite>
+<previous>` once. `<names>` is the agent name of each member of a `Start:` line, also one
+whose start `starts` refused, joined by commas, in the order of the `Start:` lines.
 
 - With 0 or 1, run no verdict, and end with the last line of `findings round`.
 - With 2 or 3, end as "Failures" lists for the checks script.

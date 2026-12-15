@@ -11,9 +11,8 @@ start at the repository root. `qory <path>` is a file of qory at commit `b49421d
 The rows that run a tool with pnpm start with
 `pnpm --config.verify-deps-before-run=false exec <tool>`:
 
-- `modules/software-factory/plugins/typescript/check-commands.json:2`, `:5` and `:6`
-- `modules/software-factory/plugins/nextjs/check-commands.json:2` and `:5`
-- `modules/software-factory/plugins/vitest/check-commands.json:2` and `:5`
+- `modules/software-factory/plugins/nextjs/check-commands.json:2`
+- `modules/software-factory/plugins/vitest/check-commands.json:2`
 - `modules/software-factory/plugins/playwright/check-commands.json:2`
 - `modules/software-factory/plugins/drizzle/change-commands.json:2`
 
@@ -41,8 +40,8 @@ the set-up and the session run in separate containers, each with a separate
 second download through the proxy that `skills/pnpm-packages/SKILL.md:13` describes.
 
 A step container gets no variable of a module. The step shell sets only `HOME`, to
-`/home/qory-step` (`qory cmd/steprun.go:394-399` and `:425-431`). So the `install` row has
-the store folder in its command (`check-commands.json:2`):
+`/home/qory-step` (`qory cmd/steprun.go:394-399` and `:425-431`). So give the store folder in
+the install command of `commands.install` in `qory.yaml`:
 `pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store`.
 The step runs in a separate container, so its store is apart from the store of the session.
 The store is outside the clone of the step, which qory removes after the step

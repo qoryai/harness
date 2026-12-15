@@ -40,7 +40,7 @@ qory commits each merge.
    conflicts could not be resolved.", and go to step 5.
 3. When `.` has a merge in progress, read with `run-artifacts` the `## Commands` of the
    newest build plan in `<start>`, or on the Fast track the first two lines of `## Track`
-   and `## Commands` of the approved proposal. With none, take the merge of `.` back.
+   of the approved proposal. With none, take the merge of `.` back.
 4. Do "A merge" for each checkout with a merge in progress.
 5. Do "The end".
 
@@ -89,7 +89,7 @@ qory commits each merge.
    calls of `checks.cjs`:
    - `run build --inputs <inputs>`
    - `run targeted --inputs <inputs>`, with no path, when `## Commands` has a `targeted`
-     command, or on the Fast track a `full` one
+     command, or on the Fast track
    - off the Fast track, `scope --plan --inputs <inputs>`, then `lock --verify`
 
    With 0 from each, the merge is resolved. With 2 or 3, end as "Failures" lists.

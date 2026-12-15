@@ -265,9 +265,6 @@ const FAST_TRACK = { id: 'fast-track', reason: FAST_REASON.slice('Reason: '.leng
 const COMMANDS = [
   '| Kind  | Command         | Test files | Result file | Result format | Source           |',
   '|-------|-----------------|------------|-------------|---------------|------------------|',
-  '| lint  | `npm run lint`  | none       | none        | none          | repository: package.json:12 |',
-  '| build | `npm run build` | none       | none        | none          | repository: package.json:13 |',
-  '| full  | `npm test`      | none       | none        | none          | repository: package.json:14 |',
 ].join('\n');
 const trackLines = (...lines) => ['proposal.md', '## Track\n\nStandard track.\n',
   `## Track\n\n${lines.join('\n')}\n${/^\s*fast track/i.test(lines[0] || '')
@@ -329,94 +326,77 @@ const LINT = '| lint | `npm run lint` | none | none | none | repository: package
 const BUILD = '| build | `npm run build` | none | none | none | found: `package.json:13` |';
 const FULL = '| full | `npm test` | none | none | none | found: `package.json:14` |';
 
-test('proposal: ## Commands has a row for lint, build and full, each with a Source', () => {
-  passes(push(withCommands(LINT, BUILD, FULL), 'proposal'));
+test('proposal: ## Commands has at most a serve row, each with a Source', () => {
+  const SERVE = '| serve | `npm run dev` | none | none | none | found: `package.json:6` |';
+  const address = ['', 'App address: `http://localhost:3000/`'];
+  passes(push(withCommands(), 'proposal'));
+  passes(push(withCommands(SERVE, ...address), 'proposal'));
   // A command of none has its reason in Source.
-  passes(push(withCommands(LINT, '| build | none | none | none | none | The repository has no build. |', FULL), 'proposal'));
-  fails(push(withCommands(LINT, BUILD), 'proposal'),
-    /^Add the kind full to ## Commands of proposal\.md\.$/);
-  fails(push(withCommands(LINT, BUILD), 'proposal'), /^Add the kind full /);
-  fails(push(withCommands(LINT, BUILD, FULL, LINT), 'proposal'),
-    /^Give the kind lint one row in ## Commands of proposal\.md\.$/);
-  // The kinds of a build plan beyond these three and serve are no kinds of a proposal.
-  fails(push(withCommands(LINT, BUILD, FULL, '| targeted | `npm test` | `**` | none | none | repository: x |'), 'proposal'),
-    /^Set the kind "targeted" in ## Commands of proposal\.md to one of the 4 kinds\. The kinds are lint, build, full, serve\.$/);
-  fails(push(withCommands(LINT, BUILD, '| full | `npm test` | none | none | none | the manual |'), 'proposal'),
-    /^Write the Source of full in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "the manual"\.$/);
-  fails(push(withCommands(LINT, '| build | none | none | none | none | |', FULL), 'proposal'),
-    /^Write in Source why build has no command in proposal\.md\.$/);
+  passes(push(withCommands('| serve | none | none | none | none | The repository has no app. |'),
+    'proposal'));
+  fails(push(withCommands('| serve | none | none | none | none | |'), 'proposal'),
+    /^Write in Source why serve has no command in proposal\.md\.$/);
+  // The kinds of a build plan beyond serve are no kinds of a proposal.
+  fails(push(withCommands('| targeted | `npm test` | `**` | none | none | repository: x |'), 'proposal'),
+    /^Set the kind "targeted" in ## Commands of proposal\.md to serve\. The table has no other kind\.$/);
+  fails(push(withCommands('| serve | `npm run dev` | none | none | none | the manual |', ...address), 'proposal'),
+    /^Write the Source of serve in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "the manual"\.$/);
   const noTable = fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n\n## Commands\n\nNone.\n`], FAST_SOURCE));
   fails(push(noTable, 'proposal'),
     /^Put a table with these 6 columns in ## Commands of proposal\.md\. The columns are Kind, Command, Test files, Result file, Result format, Source\.$/);
 });
 
+test('proposal: the lint, build and full rows of an older proposal count for nothing', () => {
+  // The repository's qory.yaml sets these commands, so a stored proposal with them passes,
+  // whatever their cells, and a second row of one is no finding.
+  passes(push(withCommands(LINT, BUILD, FULL, LINT), 'proposal'));
+  passes(push(withCommands(LINT, BUILD, '| full | none | none | none | none | |',
+    '| types | `tsc {path}` | `**` | `x.xml` | tap | the manual |'), 'proposal'));
+});
+
 test('proposal: a serve row is optional, and its command needs the App address under the table', () => {
   const SERVE = '| serve | `npm run dev` | none | none | none | found: `package.json:6` |';
   const at = (value) => ['', `App address: ${value}`];
   // With no serve row, or with serve none, the proposal needs no App address.
-  passes(push(withCommands(LINT, BUILD, FULL), 'proposal'));
-  passes(push(withCommands(LINT, BUILD, FULL, '| serve | none | none | none | none | The ' +
-    'repository has no app. |'), 'proposal'));
-  passes(push(withCommands(LINT, BUILD, FULL, SERVE, ...at('`http://localhost:3000/`')),
-    'proposal'));
-  fails(push(withCommands(LINT, BUILD, FULL, SERVE), 'proposal'),
+  passes(push(withCommands(), 'proposal'));
+  passes(push(withCommands('| serve | none | none | none | none | The repository has no ' +
+    'app. |'), 'proposal'));
+  passes(push(withCommands(SERVE, ...at('`http://localhost:3000/`')), 'proposal'));
+  fails(push(withCommands(SERVE), 'proposal'),
     /^Add the line "App address: <url>" under the table of ## Commands of proposal\.md\. The pictures of the changed pages open the app there\./);
-  fails(push(withCommands(LINT, BUILD, FULL, SERVE, ...at('`ftp://localhost/`')), 'proposal'),
+  fails(push(withCommands(SERVE, ...at('`ftp://localhost/`')), 'proposal'),
     /^Set the App address in ## Commands of proposal\.md to an http or https URL\. The value is "`ftp:\/\/localhost\/`"\.$/);
-  fails(push(withCommands(LINT, BUILD, FULL, SERVE, ...at('`http://*.example.com/`')),
-    'proposal'), /^Set the App address host in ## Commands of proposal\.md to letters, digits, \. and -\./);
-  fails(push(withCommands(LINT, BUILD, FULL, SERVE, SERVE, ...at('`http://localhost:3000/`')),
-    'proposal'), /^Give the kind serve one row in ## Commands of proposal\.md\.$/);
+  fails(push(withCommands(SERVE, ...at('`http://*.example.com/`')), 'proposal'),
+    /^Set the App address host in ## Commands of proposal\.md to letters, digits, \. and -\./);
+  fails(push(withCommands(SERVE, SERVE, ...at('`http://localhost:3000/`')), 'proposal'),
+    /^Give the kind serve one row in ## Commands of proposal\.md\.$/);
 });
 
 test('proposal: the cells of a row of ## Commands follow the rules of a build plan', () => {
-  const full = (cells) => `| full | \`npm test\` | ${cells} | found: \`package.json:14\` |`;
+  const serve = (cells) => `| serve | \`npm run dev\` | ${cells} | found: \`package.json:6\` |`;
+  const address = ['', 'App address: `http://localhost:3000/`'];
   // finds reports that the push of a proposal with rows has the finding text, as one line.
-  const finds = (rows, text) => fails(push(withCommands(...rows), 'proposal'),
+  const finds = (rows, text) => fails(push(withCommands(...rows, ...address), 'proposal'),
     new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
-  passes(push(withCommands(LINT, BUILD, full('`**/*.test.ts` | `junit.xml` | junit')),
-    'proposal'));
-  finds([LINT, BUILD, full('none | `junit.xml` | tap')], 'Set the Result format of full in ' +
+  finds([serve('none | `out.xml` | tap')], 'Set the Result format of serve in ' +
     'proposal.md to a format that the harness reads. The formats are junit. The harness ' +
     'has no reader for tap.');
-  finds([LINT, BUILD, full('none | none | ')], 'Write none in the Result format of full in ' +
-    'proposal.md: the row has no Result file.');
-  finds([LINT, BUILD, full('all | none | none')], 'Write the Test files of full in ' +
-    'proposal.md as globs in backticks, or as none. An example of a glob is ' +
-    '`**/*.test.ts`. The cell is all.');
-  finds([LINT.replace('| none |', '| `src/**` |'), BUILD, FULL], 'Write none in the Test ' +
-    'files of lint in proposal.md: only targeted and full have test files.');
-  finds([LINT.replace('lint`', 'lint {path}`'), BUILD, FULL], 'Remove {path} and {folder} ' +
-    'from the lint command of proposal.md: only targeted takes paths.');
-  finds([LINT, BUILD, FULL, '| locked | `npm test -- acceptance` | none | none | none | ' +
-    'repository: x |'], 'Remove the locked row from ## Commands of proposal.md: the table ' +
-    'has no kind locked. The command of a locked check comes from a targeted row of the ' +
-    'build plan.');
+  finds([serve('`src/**` | none | none')], 'Write none in the Test files of serve in ' +
+    'proposal.md: only targeted has test files.');
+  finds(['| serve | `npm run dev {path}` | none | none | none | found: `package.json:6` |'],
+    'Remove {path} and {folder} from the serve command of proposal.md: only targeted takes ' +
+    'paths.');
+  finds(['| locked | `npm test -- acceptance` | none | none | none | repository: x |'],
+    'Remove the locked row from ## Commands of proposal.md: the table has no kind locked. ' +
+    'The command of a locked check comes from a targeted row of the build plan.');
 });
 
 test('proposal: a Source of the form plan: d-<N> is no form of a proposal', () => {
   // A proposal has no steps to cite.
-  fails(push(withCommands(LINT, BUILD, '| full | `npm test` | none | none | none | plan: d-1 |'), 'proposal'),
-    /^Write the Source of full in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "plan: d-1"\.$/);
-});
-
-test('proposal: a full row with no command returns the finding to choose the Standard track', () => {
-  const standard = /^Choose the Standard track: the repository has no full test suite, and its build plan adds one\.$/;
-  fails(push(withCommands(LINT, BUILD, '| full | none | none | none | none | The repository has no tests. |'),
-    'proposal'), standard);
-  fails(push(withCommands(LINT, BUILD, '| full | `none` | none | none | none | The repository has no tests. |'),
-    'proposal'), standard);
-  // An empty Command cell is no command either, also with a Source of a valid form.
-  fails(push(withCommands(LINT, BUILD, '| full |  | none | none | none | repository: package.json:14 |'),
-    'proposal'), standard);
-  // The finding is the only one for the row, and lint and build keep none with a reason.
-  const got = push(withCommands(LINT, '| build | none | none | none | none | The repository has no build. |',
-    '| full | none | none | none | none | The repository has no tests. |'), 'proposal');
-  assert.equal(got.findings.length, 2, got.out);
-  // A full row with a command, and a Result file, passes.
-  passes(push(withCommands(LINT, BUILD,
-    '| full | `npm test` | none | `reports/junit.xml` | junit | found: `package.json:14` |'), 'proposal'));
+  fails(push(withCommands('| serve | `npm run dev` | none | none | none | plan: d-1 |', '',
+    'App address: `http://localhost:3000/`'), 'proposal'),
+  /^Write the Source of serve in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "plan: d-1"\.$/);
 });
 
 test('proposal: a fenced line is no line of ## Track, as for the sections', () => {
@@ -605,11 +585,11 @@ test('proposal: a fast-track file of another folder names a folder of the run', 
   fails(checked(run, plain), new RegExp(`^Add ## Commands in ${name} to proposal\\.md\\. ` +
     '## Track changes files in that folder, and the run checks each folder with the commands ' +
     'of its section\\.$'));
-  const noLint = checked(run, section(COMMANDS.split('\n').filter((line) =>
-    !line.startsWith('| lint')).join('\n')));
-  assert.equal(noLint.status, 1, noLint.out);
-  assert.ok(noLint.findings.some((line) => line.includes('lint') &&
-    line.includes(`## Commands in ${name} of proposal.md`)), noLint.out);
+  const targeted = checked(run, section(`${COMMANDS}\n| targeted | \`npm test\` | \`**\` | ` +
+    'none | none | repository: x |'));
+  assert.equal(targeted.status, 1, targeted.out);
+  assert.ok(targeted.findings.some((line) => line.includes('targeted') &&
+    line.includes(`## Commands in ${name} of proposal.md`)), targeted.out);
   // The path of a further repository, where qory clones it under .qory/repositories, is no
   // folder of the run, and passes; a name that is only part of such a path is no repository.
   const further = (clone) => {
@@ -993,7 +973,7 @@ test('proposal: a harness report with changes in another form is refused', () =>
   for (const [changes, pattern] of [
     // The shape of each key is the check of lib/repository-settings.cjs, with its texts.
     ['a list', /^Write harness\.extensions\.software-factory in qory\.yaml as a map\. It is text\.$/],
-    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, install_command, change_commands, command_limits_minutes\.$/],
+    [{ add_kinds: ['a picture'] }, /^Remove the key "add_kinds" from harness\.extensions\.software-factory in qory\.yaml\. The schema has no such key\. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, change_commands, command_limits_minutes\.$/],
     [{ remove_kinds: 'a comment' }, /^Write remove_kinds in qory\.yaml as a list\. It is text\.$/],
     [{ remove_kinds: null }, /^Write remove_kinds in qory\.yaml as a list\. It is null\.$/],
     [{ remove_sensitive_areas: null }, /^Write remove_sensitive_areas in qory\.yaml as a list\. It is null\.$/],
@@ -5662,12 +5642,8 @@ const COMMAND_ROWS = {
       result: RESULT },
     { kind: 'targeted', when: ['package-lock.json'], command: VITEST_NPM, tests: UNIT_TESTS,
       result: RESULT },
-    { kind: 'full', when: ['pnpm-lock.yaml'], command: VITEST_PNPM, result: RESULT },
-    { kind: 'full', when: ['package-lock.json'], command: VITEST_NPM, result: RESULT },
   ],
   nextjs: [
-    { kind: 'build', when: ['pnpm-lock.yaml'], command: 'pnpm run build' },
-    { kind: 'build', when: ['package-lock.json'], command: 'npm run build' },
     { kind: 'serve', when: ['pnpm-lock.yaml', '**/next.config.*'], command: 'pnpm run dev',
       address: 'http://localhost:3000/' },
     { kind: 'serve', when: ['package-lock.json', '**/next.config.*'], command: 'npm run dev',
@@ -5676,7 +5652,6 @@ const COMMAND_ROWS = {
   jest: [
     { kind: 'targeted', when: ['package.json'], command: 'npx jest --ci', tests: UNIT_TESTS,
       result: { file: 'reports/junit.xml', format: 'junit' } },
-    { kind: 'full', when: ['package.json'], command: 'npx jest --ci', result: { file: 'reports/junit.xml', format: 'junit' } },
   ],
 };
 
@@ -5713,21 +5688,26 @@ function commandCheckout(names, folder = path.join(tmp, `command-checkout-${++fo
 
 const commands = (plugin, cwd, ...args) => call({ cwd, plugin, env: {} }, ['commands', ...args]);
 
-test('commands: a pnpm checkout gets the pnpm row of each kind, and serve only with its config', () => {
+// commandLib returns the library of lib/check-commands.cjs.
+const commandLib = () => {
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  return require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+};
+
+test('commands: a pnpm checkout gets the pnpm targeted row, and serve only with its config', () => {
   const plugin = commandModules({ vitest: COMMAND_ROWS.vitest, nextjs: COMMAND_ROWS.nextjs });
   const got = commands(plugin, commandCheckout(['pnpm-lock.yaml', 'package.json',
     'apps/web/next.config.ts']));
   assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [
     `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
-    'build | pnpm run build | none | none | none | module: nextjs',
-    `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`,
     'serve | pnpm run dev | none | none | none | module: nextjs',
     'App address: http://localhost:3000/',
   ]);
   // Each glob of when matches a file: with no Next.js config, no serve line.
   const bare = commands(plugin, commandCheckout(['pnpm-lock.yaml']));
-  assert.deepEqual(bare.lines.map((line) => line.split(' | ')[0]), ['targeted', 'build', 'full']);
+  assert.deepEqual(bare.lines.map((line) => line.split(' | ')[0]), ['targeted']);
 });
 
 test('commands: an npm checkout gets the npm rows; of two rows that apply, the first counts', () => {
@@ -5736,8 +5716,6 @@ test('commands: an npm checkout gets the npm rows; of two rows that apply, the f
   assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [
     `targeted | ${VITEST_NPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
-    'build | npm run build | none | none | none | module: nextjs',
-    `full | ${VITEST_NPM} | none | ${JUNIT} | junit | module: vitest`,
     'serve | npm run dev | none | none | none | module: nextjs',
     'App address: http://localhost:3000/',
   ]);
@@ -5765,8 +5743,7 @@ test('commands: with no check-commands.json, no module offers a command', () => 
   const fromHome = call({ cwd: commandCheckout(['pnpm-lock.yaml']), plugin: runtime(home),
     env: { QORY_HARNESS_HOME: decoy } }, ['commands']);
   assert.deepEqual(fromHome.lines, [
-    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
-    `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`]);
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`]);
   // A runtime in no home reads no module, also with QORY_HARNESS_HOME set to a home.
   const homeless = call({ cwd: commandCheckout(['pnpm-lock.yaml']),
     plugin: runtime(path.join(tmp, `no-home-${++folders}`)), env: { QORY_HARNESS_HOME: home } },
@@ -5794,6 +5771,10 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     [{ kind: 'targeted' }, starts('Write FILE as a list.')],
     [[{ kind: 'unit', when: ['x'], command: 'x' }],
       starts('Set /0/kind of FILE to a value that the schema lists.')],
+    // A row is of a kind of a plan only.
+    ...['full', 'test', 'lint', 'types', 'build', 'install'].map((kind) => [[{ kind,
+      when: ['x'], command: 'x' }], starts('Set /0/kind of FILE to a value that the schema ' +
+      'lists.')]),
     [[{ kind: 'targeted', when: ['x'], command: 'x', result: RESULT }],
       starts('Add the member tests to /0 of FILE.')],
     [[{ kind: 'targeted', when: ['x'], command: 'x', tests: ['x'] }],
@@ -5806,23 +5787,22 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
       starts('Write /0/tests/0 of FILE so that it matches its pattern. One glob of at most ' +
         '200 characters, with no |, no backtick and no space at its start or end.')]),
     [targeted(['a'.repeat(201)]), starts('Cut /0/tests/0 of FILE to at most 200 characters.')],
-    // Only targeted and full have tests.
-    ...['lint', 'types', 'build'].map((kind) => [[{ kind, when: ['x'], command: 'x',
-      tests: ['x'] }], starts('Write /0/tests of FILE in another form.')]),
+    // Only targeted has tests.
     [[{ kind: 'serve', when: ['x'], command: 'x', tests: ['x'],
       address: 'http://localhost:3000/' }], starts('Write /0/tests of FILE in another form.')],
     [[{ kind: 'serve', when: ['x'], command: 'x' }], /^Add the member address to \/0 of /],
-    [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }],
-      starts('Write /0/result of FILE in another form.')],
-    [[{ kind: 'lint', when: [], command: 'x' }], starts('Give /0/when of FILE at least 1 entry.')],
-    [[{ kind: 'lint', when: ['x'], command: 'a | b' }],
+    [[{ kind: 'serve', when: ['x'], command: 'x', address: 'http://localhost:3000/',
+      result: RESULT }], starts('Write /0/result of FILE in another form.')],
+    [[{ kind: 'serve', when: [], command: 'x', address: 'http://localhost:3000/' }],
+      starts('Give /0/when of FILE at least 1 entry.')],
+    [[{ kind: 'serve', when: ['x'], command: 'a | b', address: 'http://localhost:3000/' }],
       starts('Remove U+007C from /0/command of FILE. One line with no | and no backtick')],
-    [[{ kind: 'full', when: ['x'], command: 'x',
-      result: { file: 'reports/../junit.xml', format: 'junit' } }],
-      starts('Write /0/result/file of FILE so that it matches its pattern.')],
-    [[{ kind: 'full', when: ['x'], command: 'x', result: { file: 'a.xml', format: 'tap' } }],
+    [targeted(['x']).map((row) => ({ ...row,
+      result: { file: 'reports/../junit.xml', format: 'junit' } })),
+    starts('Write /0/result/file of FILE so that it matches its pattern.')],
+    [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml', format: 'tap' } })),
       starts('Set /0/result/format of FILE to a value that the schema lists.')],
-    [[{ kind: 'full', when: ['x'], command: 'x', result: { file: 'a.xml' } }],
+    [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml' } })),
       /^Add the member format to \/0\/result of check-commands\.json of the module vitest\.$/],
   ];
   for (const [rows, pattern] of cases) {
@@ -5842,16 +5822,27 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     /^Cut check-commands\.json of the module vitest to at most 256 KB\. It has 262146 bytes\.$/);
 });
 
+// serveRow returns a fast-track proposal fixture whose ## Commands has a serve row with command
+// and source, and the App address under the table.
+const serveRow = (command, source) => withCommands(
+  `| serve | \`${command}\` | none | none | none | ${source} |`, '',
+  'App address: `http://localhost:3000/`');
+
+// serveRows returns the serve row of a module whose command is command.
+const serveRows = (command, when = ['package.json']) => [{ kind: 'serve', when, command,
+  address: 'http://localhost:3000/' }];
+
 test('commands: two modules for one kind need a pick in qory.yaml, and the pick wins', () => {
-  const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
+  const plugin = commandModules({ jest: COMMAND_ROWS.jest, vite: serveRows('npx vite'),
+    vitest: COMMAND_ROWS.vitest, webpack: serveRows('npx webpack serve') });
   const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.test.ts']);
   const got = commands(plugin, checkout);
   assert.equal(got.status, 1, got.out);
   assert.deepEqual(got.lines, [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
     '  jest and vitest offer targeted commands for the same files, such as src/a.test.ts.',
-    'Set harness.extensions.software-factory.check_commands.full in qory.yaml to jest or vitest.',
-    '  jest and vitest offer full check commands.',
+    'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to vite or webpack.',
+    '  vite and webpack offer serve check commands.',
   ]);
   // Three modules: the line after the fix names each, with no count.
   const three = commandModules({ ava: [{ kind: 'targeted', when: ['package.json'],
@@ -5861,31 +5852,27 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to one module.',
     '  ava, jest, and vitest offer targeted commands for the same files, such as src/a.test.ts.',
   ]);
-  const lint = [{ kind: 'lint', when: ['package.json'], command: 'npx lint' }];
-  assert.deepEqual(commands(commandModules({ ava: lint, jest: lint, vitest: lint }), checkout)
-    .lines, [
-    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to ava, jest, or vitest.',
-    '  ava, jest, and vitest offer lint check commands.',
-  ]);
   // The pick of the harness report outside a run.
   const report = (value) => {
     fs.mkdirSync(path.join(checkout, '.qory'), { recursive: true });
     fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'),
       JSON.stringify({ extensions: { 'software-factory': { check_commands: value } } }));
   };
-  report({ targeted: 'jest', full: 'vitest' });
+  report({ targeted: 'jest', serve: 'webpack' });
   const picked = commands(plugin, checkout);
   assert.equal(picked.status, 0, picked.out);
   assert.deepEqual(picked.lines, [
     `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
-    `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`]);
+    'serve | npx webpack serve | none | none | none | module: webpack',
+    'App address: http://localhost:3000/']);
   // The pick of the inputs of a run, which wins over the report.
   const inputs = path.join(checkout, 'inputs.json');
   const run = { qory: { harness_extensions: { 'software-factory': {
-    check_commands: { targeted: 'vitest', full: 'jest' } } } } };
+    check_commands: { targeted: 'vitest', serve: 'vite' } } } } };
   fs.writeFileSync(inputs, JSON.stringify({ ...run, target: { kind: 'repository' } }));
-  assert.deepEqual(commands(plugin, checkout, '--inputs', inputs).lines.map((line) =>
-    line.split(' | ').at(-1)), ['module: vitest', 'module: jest']);
+  assert.deepEqual(commands(plugin, checkout, '--inputs', inputs).lines.filter((line) =>
+    line.includes(' | ')).map((line) => line.split(' | ').at(-1)),
+  ['module: vitest', 'module: vite']);
   // With --only-with-target, a run with no target reads no checkout, also from a folder that
   // is in none.
   fs.writeFileSync(inputs, JSON.stringify(run));
@@ -5896,39 +5883,45 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   assert.deepEqual(none.lines, ['No module offers check commands: the run has no target.']);
   // A pick of a module that offers no command for its kind, and a pick for a kind that no
   // module offers.
-  report({ targeted: 'nextjs', full: 'vitest', lint: 'eslint' });
+  report({ targeted: 'vite', serve: 'webpack' });
   const wrong = commands(plugin, checkout);
   assert.equal(wrong.status, 1, wrong.out);
   assert.deepEqual(wrong.findings, [
-    `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`,
-    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. nextjs offers no targeted check command for this checkout.',
-    'Remove harness.extensions.software-factory.check_commands.lint from qory.yaml. No module offers lint check commands for this checkout.',
+    'serve | npx webpack serve | none | none | none | module: webpack',
+    'App address: http://localhost:3000/',
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. vite offers no targeted check command for this checkout.',
   ]);
-  // A pick in another form exits 3.
+  const bare = commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.test.ts']);
+  fs.mkdirSync(path.join(bare, '.qory'));
+  fs.writeFileSync(path.join(bare, '.qory/harness-report.json'), JSON.stringify({
+    extensions: { 'software-factory': { check_commands: { targeted: 'jest', serve: 'vite' } } } }));
+  assert.deepEqual(commands(commandModules({ jest: COMMAND_ROWS.jest }), bare).findings.slice(-1),
+    ['Remove harness.extensions.software-factory.check_commands.serve from qory.yaml. No module offers serve check commands for this checkout.']);
+  // A pick in another form, and of another kind, exits 3.
   report({ targeted: 3 });
   assert.equal(commands(plugin, checkout).status, 3);
+  report({ lint: 'eslint' });
+  assert.equal(commands(plugin, checkout).status, 3);
   // Long names keep the first line within 100 characters, and the next line has them whole.
-  const long = commandModules({ 'typescript-checks': [{ kind: 'lint', when: ['package.json'],
-    command: 'npx tsc' }], 'eslint-checks-strict': [{ kind: 'lint', when: ['package.json'],
-    command: 'npx eslint .' }] });
+  const long = commandModules({ 'vite-dev-server': serveRows('npx vite'),
+    'webpack-dev-server-strict': serveRows('npx webpack serve') });
   const longCheckout = commandCheckout(['package.json']);
   assert.deepEqual(commands(long, longCheckout).lines, [
-    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
-    '  eslint-checks-strict and typescript-checks offer lint check commands.',
+    'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to one module.',
+    '  vite-dev-server and webpack-dev-server-strict offer serve check commands.',
   ]);
   fs.mkdirSync(path.join(longCheckout, '.qory'));
   fs.writeFileSync(path.join(longCheckout, '.qory/harness-report.json'), JSON.stringify({
-    extensions: { 'software-factory': { check_commands: { lint: 'eslint' } } } }));
+    extensions: { 'software-factory': { check_commands: { serve: 'vite' } } } }));
   assert.deepEqual(commands(long, longCheckout).lines, [
-    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
-    '  eslint offers no lint check command for this checkout. eslint-checks-strict and typescript-checks offer one.',
+    'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to one module.',
+    '  vite offers no serve check command for this checkout. vite-dev-server and webpack-dev-server-strict offer one.',
   ]);
   // One module with a long name: the line after the fix names it.
-  const one = commandModules({ 'typescript-checks-for-monorepos': [{ kind: 'lint',
-    when: ['package.json'], command: 'npx tsc' }] });
+  const one = commandModules({ 'webpack-dev-server-for-monorepos': serveRows('npx webpack serve') });
   assert.deepEqual(commands(one, longCheckout).lines, [
-    'Set harness.extensions.software-factory.check_commands.lint in qory.yaml to one module.',
-    '  eslint offers no lint check command for this checkout. typescript-checks-for-monorepos offers one.',
+    'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to one module.',
+    '  vite offers no serve check command for this checkout. webpack-dev-server-for-monorepos offers one.',
   ]);
 });
 
@@ -5964,18 +5957,21 @@ test('commands: each first line that names a module file keeps at most 100 chara
     fs.chmodSync(module, 0o755);
   }
   // Each kind of finding of the schema.
-  const full = (fields) => [{ kind: 'full', when: ['x'], command: 'x', ...fields }];
+  const targeted = (fields) => [{ kind: 'targeted', when: ['x'], command: 'x', tests: ['x'],
+    ...fields }];
+  const serve = (fields) => [{ kind: 'serve', when: ['x'], command: 'x',
+    address: 'http://localhost:3000/', ...fields }];
   for (const [rows, pattern] of [
     [{}, /^Write check-commands\.json of the module m+\.\.\. as a list\.$/],
     [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of .* to a value that the schema lists\.$/],
-    [full({}), /^Add the member result to \/0 of /],
-    [full({ result: { file: 'a.xml' } }), /^Add the member format to \/0\/result of /],
-    [full({ result: { file: 'a.xml', format: 'tap' } }), /^Set \/0\/result\/format of /],
-    [full({ result: { file: '../a.xml', format: 'junit' } }), /^Write \/0\/result\/file of .* so that it matches its pattern\.$/],
-    [[{ kind: 'lint', when: [], command: 'x' }], /^Give \/0\/when of .* at least 1 entry\.$/],
-    [[{ kind: 'lint', when: ['x'], command: 'a | b' }], /^Remove U\+007C from \/0\/command of /],
-    [[{ kind: 'lint', when: ['x'], command: 'x', zz: 1 }], /^Remove the member "zz" from \/0 of /],
-    [[{ kind: 'lint', when: ['x'], command: 'x', result: RESULT }], /^Write \/0\/result of .* in another form\.$/],
+    [targeted({}), /^Add the member result to \/0 of /],
+    [targeted({ result: { file: 'a.xml' } }), /^Add the member format to \/0\/result of /],
+    [targeted({ result: { file: 'a.xml', format: 'tap' } }), /^Set \/0\/result\/format of /],
+    [targeted({ result: { file: '../a.xml', format: 'junit' } }), /^Write \/0\/result\/file of .* so that it matches its pattern\.$/],
+    [serve({ when: [] }), /^Give \/0\/when of .* at least 1 entry\.$/],
+    [serve({ command: 'a | b' }), /^Remove U\+007C from \/0\/command of /],
+    [serve({ zz: 1 }), /^Remove the member "zz" from \/0 of /],
+    [serve({ result: RESULT }), /^Write \/0\/result of .* in another form\.$/],
   ]) {
     const plugin = commandModules({ [name]: rows });
     assert.match(firstLine(plugin), pattern);
@@ -5984,7 +5980,7 @@ test('commands: each first line that names a module file keeps at most 100 chara
       `  The file is check-commands.json of the module ${name}.`);
   }
   // A short name stays whole, with no such line.
-  const whole = commands(commandModules({ vitest: full({}) }), checkout);
+  const whole = commands(commandModules({ vitest: targeted({}) }), checkout);
   assert.deepEqual(whole.lines.slice(0, 1),
     ['Add the member result to /0 of check-commands.json of the module vitest.']);
   assert.ok(!whole.out.includes('The file is'), whole.out);
@@ -5999,18 +5995,19 @@ test('commands: the check before a push reads the picks of the run with --inputs
     'Before each push, check as "Check before each push" of `running-a-workflow` lists'));
   // The pick of the run makes a Source of the other module false; without --inputs the
   // checkout has no harness report, so no pick counts.
-  const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
-  const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
-  const root = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | none | none | module: jest |');
+  const plugin = commandModules({ vite: serveRows('npx vite'),
+    webpack: serveRows('npx webpack serve') });
+  const checkout = commandCheckout(['package.json']);
+  const root = serveRow('npx vite', 'module: vite');
   const inputs = path.join(tmp, `push-inputs-${++folders}.json`);
   fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: { 'software-factory': {
-    check_commands: { full: 'vitest' } } } }, target: { kind: 'repository' } }));
+    check_commands: { serve: 'webpack' } } } }, target: { kind: 'repository' } }));
   const files = FILES.proposal.map((file) => path.join(root, file));
   const checked = (...args) => call({ cwd: checkout, artifacts: [root], plugin },
     ['check', 'proposal', ...args, ...files]);
   passes(checked());
   fails(checked('--inputs', inputs),
-    /^Set the Source of full in proposal\.md .*\.check_commands\.full in qory\.yaml picks vitest\./);
+    /^Set the Source of serve in proposal\.md .*\.check_commands\.serve in qory\.yaml picks webpack\./);
 });
 
 test('the check before a push runs as core writes it, --inputs right after the type', () => {
@@ -6065,10 +6062,44 @@ test('commands: the kinds of a row are the keys of check_commands in qory.yaml',
   const read = (file) => JSON.parse(fs.readFileSync(path.join(skill, file), 'utf8'));
   const kinds = read('schemas/check-commands.schema.json').items.properties.kind.enum;
   const settings = read('extensions.schema.json').properties;
-  const keys = Object.keys(settings.check_commands.properties);
-  // install is no check: its setting is install_command, a command and no module name.
-  assert.deepEqual([...keys, 'install'].sort(), [...kinds].sort());
-  assert.equal(settings.install_command.maxLength, 1000);
+  assert.deepEqual(kinds, ['targeted', 'serve']);
+  assert.deepEqual(Object.keys(settings.check_commands.properties), kinds);
+  for (const key of ['commands', 'install_command']) assert.ok(!Object.hasOwn(settings, key), key);
+});
+
+test('commands: the commands of a folder are qory.commands, or those of its entry', () => {
+  const settings = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/repository-settings.cjs'));
+  const folder = '.qory/change-requests/example-web-1a2b3c4d';
+  const inputs = (qory) => {
+    const file = path.join(tmp, `commands-inputs-${++folders}.json`);
+    fs.writeFileSync(file, JSON.stringify({ qory }));
+    return file;
+  };
+  const lists = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/run-lists.cjs'));
+  const env = {};
+  lists.bindHome(env, null);
+  const read = (qory, where) => settings.commands({ inputs: inputs(qory), top: tmp, env,
+    folder: where });
+  // No inputs, and inputs with no commands, set no kind.
+  assert.deepEqual(settings.commands({ top: tmp, env }).commands, {});
+  assert.deepEqual(read({}).commands, {});
+  assert.deepEqual(read({ commands: { test: 'npm test', install: 'npm ci' } }).commands,
+    { test: 'npm test', install: 'npm ci' });
+  // A folder of a change request takes the commands of its entry, not those of the run.
+  const both = { commands: { test: 'npm test' }, change_requests: [
+    { name: 'example-web-1a2b3c4d', folder, commands: { lint: 'pnpm lint' } }] };
+  assert.deepEqual(read(both, folder).commands, { lint: 'pnpm lint' });
+  assert.deepEqual(read({ ...both, change_requests: [{ ...both.change_requests[0],
+    commands: undefined }] }, folder).commands, {});
+  // commands that is no map, and a folder with no entry, are a fault of the inputs.
+  const bad = read({ commands: ['npm test'] });
+  assert.equal(bad.problem, 'Give --inputs the inputs.json that qory wrote for the run.');
+  assert.deepEqual(bad.more, ['commands in inputs.json is a list, not a map, so the commands ' +
+    'of the repository are unknown.']);
+  assert.match(read({ change_requests: [] }, folder).more[0],
+    /^qory\.change_requests in inputs\.json has no entry of \.qory\/change-requests\//);
 });
 
 test('cut keeps a combining mark with its character', () => {
@@ -6081,8 +6112,8 @@ test('cut keeps a combining mark with its character', () => {
 
 test('commands: the verb and the check leave out a tracked path that is no UTF-8 text', () => {
   const { execFileSync, spawnSync } = require('node:child_process');
-  const plugin = commandModules({ nextjs: [{ kind: 'build', when: ['*.lock'],
-    command: 'npm run build' }] });
+  const plugin = commandModules({ nextjs: [{ kind: 'serve', when: ['*.lock'],
+    command: 'npm run dev', address: 'http://localhost:3000/' }] });
   const checkout = commandCheckout([]);
   const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: checkout,
     input: '{}\n' }).toString().trim();
@@ -6094,10 +6125,10 @@ test('commands: the verb and the check leave out a tracked path that is no UTF-8
   const verb = commands(plugin, checkout);
   assert.equal(verb.status, 0, verb.out);
   assert.deepEqual(verb.lines, ['No module offers check commands.']);
-  const root = buildRow('npm run build', 'module: nextjs');
+  const root = serveRow('npm run dev', 'module: nextjs');
   const checked = call({ cwd: checkout, artifacts: [root], plugin },
     ['check', 'proposal', ...FILES.proposal.map((file) => path.join(root, file))]);
-  fails(checked, /and module nextjs offers no build command for this checkout\./);
+  fails(checked, /and module nextjs offers no serve command for this checkout\./);
 });
 
 test('commands: plan-implementation reads the checkout with no target, and Explore does not',
@@ -6110,31 +6141,20 @@ test('commands: plan-implementation reads the checkout with no target, and Explo
   assert.doesNotMatch(plan, /--only-with-target/);
   assert.ok(read('workflow-analyze-request').includes(
     '<script folder>/checks.cjs commands --inputs <input file> --only-with-target'));
-  // The same run with no target, and a pick in its inputs: plan-implementation's call reads the
-  // checkout and the pick, Explore's reads no checkout.
+  // The same run with no target: plan-implementation's call reads the checkout, Explore's
+  // reads no checkout.
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
   const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
   const inputs = path.join(tmp, `no-target-inputs-${++folders}.json`);
-  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: { 'software-factory': {
-    check_commands: { targeted: 'vitest', full: 'jest' } } } } }));
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} } }));
   const planned = commands(plugin, checkout, '--inputs', inputs);
   assert.equal(planned.status, 0, planned.out);
   assert.deepEqual(planned.lines, [
-    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
-    'full | npx jest --ci | none | reports/junit.xml | junit | module: jest']);
+    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`]);
   const explore = commands(plugin, checkout, '--inputs', inputs, '--only-with-target');
   assert.equal(explore.status, 0, explore.out);
   assert.deepEqual(explore.lines, ['No module offers check commands: the run has no target.']);
-  // check build-plan --inputs reads the same pick: a Source of the other module is false.
-  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
-  const { moduleSource } = require(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
-  const { Context } = require('../modules/core/skills/running-a-workflow/lib/context.cjs');
-  const context = new Context(tmp, 'check', tmp, tmp, null);
-  Object.assign(context, { plugin, workingFolder: checkout, inputs });
-  assert.equal(moduleSource(context, 'full', 'jest', 'npx jest --ci'), null);
-  assert.match(moduleSource(context, 'targeted', 'jest', 'npx jest --ci'),
-    /check_commands\.targeted in qory\.yaml picks vitest$/);
   // The flag needs --inputs, and comes once.
   assert.equal(commands(plugin, checkout, '--only-with-target').status, 2);
   assert.equal(commands(plugin, checkout, '--inputs', inputs, '--only-with-target',
@@ -6143,18 +6163,19 @@ test('commands: plan-implementation reads the checkout with no target, and Explo
 
 test('commands --folder prints the lines of a folder, with the picks of its qory.yaml', () => {
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest });
-  // The working folder has an npm lock and picks jest. In the folder web, jest and vitest both
-  // offer a full command, and its qory.yaml picks vitest.
+  // The working folder has no pnpm lock and picks jest. The folder web has one, so jest and
+  // vitest both offer a targeted command for its test file, and its qory.yaml picks vitest.
   const checkout = commandCheckout(['package.json']);
   const name = 'example-web-1a2b3c4d';
   const folder = `.qory/change-requests/${name}`;
-  commandCheckout(['pnpm-lock.yaml', 'package.json'], path.join(checkout, folder));
+  commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.test.ts'],
+    path.join(checkout, folder));
   fs.mkdirSync(path.join(checkout, '.qory/change-requests/example-docs-2b3c4d5e'));
   // inputsWith writes inputs.json whose entry of web has harness_extensions web, or none for
   // undefined, and returns its path.
   const inputsWith = (web) => {
     const file = path.join(tmp, `folder-inputs-${++folders}.json`);
-    const jest = { 'software-factory': { check_commands: { targeted: 'jest', full: 'jest' } } };
+    const jest = { 'software-factory': { check_commands: { targeted: 'jest' } } };
     fs.writeFileSync(file, JSON.stringify({ qory: { harness_extensions: jest, change_requests: [
       { name: 'example-shop-0a1b2c3d', folder: '.', why: 'source', harness_extensions: jest },
       { name, folder, why: 'source', ...(web === undefined ? {} : { harness_extensions: web }) },
@@ -6162,23 +6183,20 @@ test('commands --folder prints the lines of a folder, with the picks of its qory
         why: 'named', harness_extensions: {} }] } }));
     return file;
   };
-  const inputs = inputsWith({ 'software-factory': { check_commands: { full: 'vitest' } } });
+  const inputs = inputsWith({ 'software-factory': { check_commands: { targeted: 'vitest' } } });
   const working = commands(plugin, checkout, '--inputs', inputs);
   assert.equal(working.status, 0, working.out);
-  assert.deepEqual(working.lines.map((line) => line.split(' | ').at(-1)),
-    ['module: jest', 'module: jest']);
+  assert.deepEqual(working.lines.map((line) => line.split(' | ').at(-1)), ['module: jest']);
   const web = commands(plugin, checkout, '--inputs', inputs, '--folder', name);
   assert.equal(web.status, 0, web.out);
-  assert.deepEqual(web.lines, [
-    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
-    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
-    `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`]);
+  assert.deepEqual(web.lines,
+    [`targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`]);
   // With no pick in the folder's qory.yaml, the finding names that file.
   const open = commands(plugin, checkout, '--inputs', inputsWith({}), '--folder', name);
   assert.equal(open.status, 1, open.out);
-  assert.deepEqual(open.findings.slice(-1), ['Set harness.extensions.software-factory.' +
-    'check_commands.full in qory.yaml to jest or vitest. jest and vitest offer full check ' +
-    `commands. The file is ${folder}/qory.yaml.`]);
+  assert.deepEqual(open.findings, ['Set harness.extensions.software-factory.check_commands.' +
+    'targeted in qory.yaml to jest or vitest. jest and vitest offer targeted commands for the ' +
+    `same files, such as src/a.test.ts. The file is ${folder}/qory.yaml.`]);
   // An entry with no harness_extensions is a fault of the inputs.
   const fault = commands(plugin, checkout, '--inputs', inputsWith(undefined), '--folder', name);
   assert.equal(fault.status, 3, fault.out);
@@ -6186,9 +6204,7 @@ test('commands --folder prints the lines of a folder, with the picks of its qory
     `run\\.\\n {2}The entry ${name} of qory\\.change_requests in inputs\\.json has no member ` +
     'harness_extensions, which qory writes, so the settings of the folder are unknown\\.'));
   // check build-plan reads the files and the picks of the folder of a section.
-  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
-  const { moduleSource } = require(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const { moduleSource } = commandLib();
   const { Context } = require('../modules/core/skills/running-a-workflow/lib/context.cjs');
   const { bindHome } = require(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/lib/run-lists.cjs'));
@@ -6200,11 +6216,14 @@ test('commands --folder prints the lines of a folder, with the picks of its qory
       { plugin, workingFolder: checkout, inputs: file, env });
   };
   const context = contextOf(inputs);
-  assert.equal(moduleSource(context, 'full', 'jest', 'npx jest --ci'), null);
-  assert.equal(moduleSource(context, 'full', 'vitest', VITEST_PNPM, folder), null);
-  assert.equal(moduleSource(context, 'full', 'jest', 'npx jest --ci', folder),
-    `harness.extensions.software-factory.check_commands.full in ${folder}/qory.yaml picks vitest`);
-  assert.throws(() => moduleSource(contextOf(inputsWith(undefined)), 'full', 'vitest',
+  assert.equal(moduleSource(context, 'targeted', 'vitest', VITEST_PNPM, folder), null);
+  assert.equal(moduleSource(context, 'targeted', 'jest', 'npx jest --ci'), null);
+  assert.equal(moduleSource(context, 'targeted', 'vitest', VITEST_PNPM),
+    'harness.extensions.software-factory.check_commands.targeted in qory.yaml picks jest');
+  assert.equal(moduleSource(context, 'targeted', 'jest', 'npx jest --ci', folder),
+    'harness.extensions.software-factory.check_commands.targeted in ' +
+    `${folder}/qory.yaml picks vitest`);
+  assert.throws(() => moduleSource(contextOf(inputsWith(undefined)), 'targeted', 'vitest',
     VITEST_PNPM, folder), (error) => /has no member harness_extensions, which qory writes/
     .test(error.more.join('\n')));
   // A named folder, the working folder's name and an unknown name are no folder of the run.
@@ -6231,15 +6250,14 @@ test('commands --folder prints the lines of a folder, with the picks of its qory
 test('commands: with a kind to settle, the verb still prints the lines of the other kinds', () => {
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, nextjs: COMMAND_ROWS.nextjs,
     vitest: COMMAND_ROWS.vitest });
-  const got = commands(plugin, commandCheckout(['pnpm-lock.yaml', 'package.json', 'a.test.tsx']));
+  const got = commands(plugin, commandCheckout(['pnpm-lock.yaml', 'package.json',
+    'next.config.js', 'a.test.tsx']));
   assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines, [
-    'build | pnpm run build | none | none | none | module: nextjs',
+  assert.deepEqual(got.lines.slice(-2), [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
     '  jest and vitest offer targeted commands for the same files, such as a.test.tsx.',
-    'Set harness.extensions.software-factory.check_commands.full in qory.yaml to jest or vitest.',
-    '  jest and vitest offer full check commands.',
   ]);
+  assert.match(got.lines[0], /^serve \| .* \| module: nextjs$/);
 });
 
 test('commands: Explore goes on with a pick to settle, and ends on a broken module file', () => {
@@ -6251,7 +6269,6 @@ test('commands: Explore goes on with a pick to settle, and ends on a broken modu
     'Each finding is a module point, which only a person can settle.',
     'With 2 or 3, end the run as the section "Failures" lists for the checks script.',
     'the module lines, any module points, the lines');
-  assert.doesNotMatch(explore, /With any other exit, the module lines/);
   has(explore, 'It prints the module lines of the other kinds first, or none, then the findings');
   has(read('writing-proposals'), 'Only a person can settle a module point. List each under ' +
     '"What only a person can settle" as an `Add:` item');
@@ -6267,10 +6284,9 @@ test('commands: Explore goes on with a pick to settle, and ends on a broken modu
   const open = commands(commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest }),
     checkout, '--inputs', inputs, '--only-with-target');
   assert.equal(open.status, 1, open.out);
-  assert.equal(open.lines[0],
-    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.');
-  assert.equal(open.lines[1],
-    '  jest and vitest offer targeted commands for the same files, such as src/a.test.ts.');
+  assert.deepEqual(open.lines, [
+    'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
+    '  jest and vitest offer targeted commands for the same files, such as src/a.test.ts.']);
   const broken = commands(commandModules({ jest: '[' }), checkout, '--inputs', inputs,
     '--only-with-target');
   assert.equal(broken.status, 3, broken.out);
@@ -6280,6 +6296,7 @@ test('commands: Explore goes on with a pick to settle, and ends on a broken modu
 const E2E_COMMAND = 'PLAYWRIGHT_JUNIT_OUTPUT_FILE=reports/e2e.xml pnpm exec playwright test {path}';
 const E2E_ROWS = [{ kind: 'targeted', when: ['pnpm-lock.yaml'], command: E2E_COMMAND,
   tests: ['e2e/**'], result: { file: 'reports/e2e.xml', format: 'junit' } }];
+
 const TARGETED_PICK =
   'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to';
 
@@ -6292,12 +6309,9 @@ test('commands: targeted gets a line per module while no tracked file is of two'
   assert.deepEqual(got.lines, [
     `targeted | ${E2E_COMMAND} | \`e2e/**\` | reports/e2e.xml | junit | module: playwright`,
     `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
-    `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`,
   ]);
   // A Source of each module holds for its command, and for no command of the other module.
-  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
-  const { moduleSource } = require(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const { moduleSource } = commandLib();
   const context = { plugin, mode: 'check', workingFolder: checkout, extensions: () => ({}),
     env: process.env };
   assert.equal(moduleSource(context, 'targeted', 'vitest', VITEST_PNPM), null);
@@ -6319,7 +6333,6 @@ test('commands: targeted gets a line per module while no tracked file is of two'
   const none = commands(plugin, checkout);
   assert.equal(none.status, 1, none.out);
   assert.deepEqual(none.lines, [
-    `full | ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`,
     'Remove harness.extensions.software-factory.check_commands.targeted from qory.yaml.',
     '  jest offers no targeted check command for this checkout.',
   ]);
@@ -6376,7 +6389,7 @@ test('commands: a targeted command takes {path} or {folder} once, and ${path} is
   const row = (kind, command) => [{ kind, when: ['package.json'], command,
     ...(kind === 'targeted' ? { tests: ['e2e/**'] } : {}),
     ...(kind === 'serve' ? { address: 'http://localhost:3000/' } : {}),
-    ...(['targeted', 'full'].includes(kind) ? { result: RESULT } : {}) }];
+    ...(kind === 'targeted' ? { result: RESULT } : {}) }];
   const status = (kind, command) => commands(commandModules({ tool: row(kind, command) }),
     checkout);
   for (const command of ['tool {path}', 'go test ./{folder}/...', 'tool',
@@ -6393,8 +6406,8 @@ test('commands: a targeted command takes {path} or {folder} once, and ${path} is
       'that it matches its pattern. A command has {path} or {folder} at most once. ' +
       `It is "${command}".`);
   }
-  // Another kind takes neither, and a full row may have tests.
-  for (const kind of ['lint', 'types', 'build', 'full', 'serve']) {
+  // Another kind takes neither.
+  for (const kind of ['serve']) {
     assert.equal(status(kind, 'tool ${path}').status, 0);
     for (const command of ['tool {path}', 'tool {folder}']) {
       const got = status(kind, command);
@@ -6404,10 +6417,6 @@ test('commands: a targeted command takes {path} or {folder} once, and ${path} is
         `It is "${command}".`);
     }
   }
-  const full = commands(commandModules({ tool: [{ ...row('full', 'tool')[0],
-    tests: ['**/*.test.ts'] }] }), checkout);
-  assert.deepEqual(full.lines, ['full | tool | `**/*.test.ts` | ' +
-    `${JUNIT} | junit | module: tool`]);
 });
 
 test('commands: a kind that the schema gains takes no placeholder and no tests', () => {
@@ -6427,171 +6436,51 @@ test('commands: a kind that the schema gains takes no placeholder and no tests',
   assert.deepEqual(more, []);
 });
 
-// INSTALL_ROWS are the install rows of two package managers, with the pnpm row of the pnpm
-// module first.
-const INSTALL_ROWS = {
-  pnpm: [{ kind: 'install', when: ['pnpm-lock.yaml'],
-    command: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store' }],
-  bun: [{ kind: 'install', when: ['bun.lock'], command: 'bun install --frozen-lockfile' },
-    { kind: 'install', when: ['package.json'], command: 'bun install' }],
-};
-
-// installLib returns the library of lib/check-commands.cjs.
-const installLib = () => {
-  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
-  return require(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
-};
-
-test('commands: an install row has no result, address, tests or placeholder', () => {
-  // Catches: an install kind that takes the members of a check, which no step reads.
-  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
-  const loaded = LIBRARY.schema.load(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/schemas'), 'check-commands');
-  const errors = (fields) => LIBRARY.schema.errors(loaded, [{ ...INSTALL_ROWS.pnpm[0],
-    ...fields }], 'the file');
-  assert.deepEqual(errors({}), []);
-  for (const fields of [{ result: { file: 'out.xml', format: 'junit' } },
-    { address: 'http://localhost:3000' }, { tests: ['**/*.test.ts'] },
-    { command: 'pnpm install {path}' }]) {
-    assert.equal(errors(fields).length, 1, JSON.stringify(fields));
-  }
-});
-
-test('commands: the setting install_command wins over an install row, and two rows stop', () => {
-  const lib = installLib();
-  const modules = [{ name: 'bun', rows: INSTALL_ROWS.bun }, { name: 'pnpm',
-    rows: INSTALL_ROWS.pnpm }, { name: 'vitest', rows: COMMAND_ROWS.vitest }];
-  const pnpm = INSTALL_ROWS.pnpm[0].command;
-  // One module whose row applies; the first row of a module that applies counts.
-  assert.equal(lib.installOf({ modules, files: ['pnpm-lock.yaml'] }), pnpm);
-  assert.equal(lib.installOf({ modules, files: ['bun.lock', 'package.json'] }),
-    'bun install --frozen-lockfile');
-  // No row that applies: no command.
-  assert.equal(lib.installOf({ modules, files: ['yarn.lock'] }), null);
-  // The setting wins over a row, and counts alone too.
-  assert.equal(lib.installOf({ modules, files: ['pnpm-lock.yaml'], setting: 'npm ci' }),
-    'npm ci');
-  assert.equal(lib.installOf({ modules: [], files: [], setting: 'npm ci' }), 'npm ci');
-  // Two modules with a row that applies: the setting joins them, in the run's repository.
-  const both = ['pnpm-lock.yaml', 'package.json'];
-  assert.equal(lib.installOf({ modules, files: both, setting: 'pnpm install && bun install' }),
-    'pnpm install && bun install');
-  const stop = (repository) => {
-    try {
-      lib.installOf({ modules, files: both, repository });
-    } catch (error) {
-      return [error.message, ...error.more];
-    }
-    return null;
-  };
-  assert.deepEqual(stop(), ['Set harness.extensions.software-factory.install_command in ' +
-    'qory.yaml to the install command.', 'Two modules offer install commands: bun and pnpm.']);
-  assert.ok(stop()[0].length <= 100);
-  // A further repository takes no setting, so only a member can change its modules.
-  assert.deepEqual(stop('example/shared-ui'), ['Report to a member: two modules offer install ' +
-    'commands for example/shared-ui.', 'bun and pnpm offer one each, and the setting in ' +
-    'qory.yaml applies to the run\'s repository only.']);
-  assert.ok(stop('example/'.repeat(30))[0].length <= 100);
-});
-
-test('commands: install_command is one line of 1 to 1000 characters, and no pick of a check',
-  () => {
-    const lib = installLib();
-    assert.equal(lib.installSetting({ install_command: 'npm ci' }), 'npm ci');
-    assert.equal(lib.installSetting({}), undefined);
-    const findings = (value) => {
-      try {
-        lib.installSetting({ install_command: value });
-      } catch (error) {
-        return [error.message, ...error.more];
-      }
-      return [];
-    };
-    assert.deepEqual(findings('npm ci\nrm -rf /'), ['Write install_command in qory.yaml on ' +
-      'one line.\nIt has a line break, tab, control or invisible character: ' +
-      '"npm ci\\nrm -rf /".']);
-    assert.deepEqual(findings('x'.repeat(1001)), ['Write install_command in qory.yaml as text ' +
-      'of at most 1000 characters.\nIt has 1001 characters.']);
-    assert.deepEqual(findings('x'.repeat(1000)), []);
-    assert.deepEqual(findings(''), ['Write install_command in qory.yaml as text of at least 1 ' +
-      'character.\nIt has 0 characters.']);
-    // The verb commands prints no install line, and the setting is no pick of a check. Two
-    // modules that offer an install command leave the full row to the setting.
-    const plugin = commandModules({ pnpm: INSTALL_ROWS.pnpm, bun: INSTALL_ROWS.bun,
-      vitest: COMMAND_ROWS.vitest });
-    const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
-    const before = commands(plugin, checkout);
-    assert.equal(before.status, 1, before.out);
-    assert.deepEqual(before.lines, [`targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | ` +
-      'junit | module: vitest', 'Set harness.extensions.software-factory.install_command in ' +
-      'qory.yaml to the install command.', '  Two modules offer install commands: bun and pnpm.']);
-    fs.mkdirSync(path.join(checkout, '.qory'));
-    fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
-      extensions: { 'software-factory': { install_command: 'pnpm install' } } }));
-    const after = commands(plugin, checkout);
-    assert.equal(after.status, 0, after.out);
-    assert.deepEqual(after.lines.map((line) => line.split(' | ').slice(0, 2)), [
-      ['targeted', VITEST_PNPM], ['full', `pnpm install && ${VITEST_PNPM}`]]);
-  });
-
-// buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows
-// of LINT and FULL, and a build row with command and source.
-const buildRow = (command, source) => withCommands(LINT,
-  `| build | \`${command}\` | none | none | none | ${source} |`, FULL);
 
 test('commands: a Source "module: <name>" holds only when that module offers the command', () => {
   const plugin = commandModules({ jest: COMMAND_ROWS.jest, nextjs: COMMAND_ROWS.nextjs,
     vitest: COMMAND_ROWS.vitest });
   const deps = { plugin };
   // The folder of a push check is in no checkout: a row of any when counts.
-  passes(push(buildRow('npm run build', 'module: nextjs'), 'proposal', undefined, deps));
-  passes(push(buildRow('pnpm run build', 'module: `nextjs`'), 'proposal', undefined, deps));
-  const falseSource = /^Set the Source of build in proposal\.md to a module that offers its command\. /;
-  fails(push(buildRow('pnpm build', 'module: nextjs'), 'proposal', undefined, deps),
-    /^Set the Source of build in proposal\.md to a module that offers its command\. The Source is "module: nextjs", and module nextjs offers another build command\./);
-  fails(push(buildRow('npm run build', 'module: vitest'), 'proposal', undefined, deps),
-    /and module vitest offers no build command for this checkout\./);
-  fails(push(buildRow('npm run build', 'module: remix'), 'proposal', undefined, deps), falseSource);
+  passes(push(serveRow('npm run dev', 'module: nextjs'), 'proposal', undefined, deps));
+  passes(push(serveRow('pnpm run dev', 'module: `nextjs`'), 'proposal', undefined, deps));
+  const falseSource = /^Set the Source of serve in proposal\.md to a module that offers its command\. /;
+  fails(push(serveRow('pnpm dev', 'module: nextjs'), 'proposal', undefined, deps),
+    /^Set the Source of serve in proposal\.md to a module that offers its command\. The Source is "module: nextjs", and module nextjs offers another serve command\./);
+  fails(push(serveRow('npm run dev', 'module: vitest'), 'proposal', undefined, deps),
+    /and module vitest offers no serve command for this checkout\./);
+  fails(push(serveRow('npm run dev', 'module: remix'), 'proposal', undefined, deps), falseSource);
   // With no module file, every Source of that form is false.
-  fails(push(buildRow('npm run build', 'module: nextjs'), 'proposal', undefined,
+  fails(push(serveRow('npm run dev', 'module: nextjs'), 'proposal', undefined,
     { plugin: commandModules({ nextjs: null }) }), falseSource);
   // A push check takes a row of any when, also in a folder that is in a checkout.
-  const root = buildRow('npm run build', 'module: nextjs');
+  const root = serveRow('npm run dev', 'module: nextjs');
   commandCheckout(['pnpm-lock.yaml'], root);
   passes(push(root, 'proposal', undefined, deps));
-  // A pick of another module for the kind makes the Source false.
-  const picked = withCommands(LINT, BUILD, '| full | `npx jest --ci` | none | none | none | module: jest |');
-  passes(push(picked, 'proposal', undefined, deps));
+  // An old row of a fixed kind with a Source of a module counts for nothing.
+  passes(push(withCommands('| full | `npx jest --ci` | none | none | none | module: remix |'),
+    'proposal', undefined, deps));  // A pick of another module for the kind makes the Source false.
+  const two = { plugin: commandModules({ vite: serveRows('npx vite'),
+    webpack: serveRows('npx webpack serve') }) };
+  const picked = serveRow('npx vite', 'module: vite');
+  passes(push(picked, 'proposal', undefined, two));
   fs.mkdirSync(path.join(picked, '.qory'));
   fs.writeFileSync(path.join(picked, '.qory/harness-report.json'), JSON.stringify({
-    extensions: { 'software-factory': { check_commands: { full: 'vitest' } } } }));
-  fails(push(picked, 'proposal', undefined, deps),
-    /^Set the Source of full in proposal\.md .* and harness\.extensions\.software-factory\.check_commands\.full in qory\.yaml picks vitest\./);
-});
-
-test('commands: a serve row of a proposal copies the serve module line as its Source', () => {
-  // writing-proposals lets the writer copy the module line of serve, as of lint, build and full.
-  const deps = { plugin: commandModules({ nextjs: COMMAND_ROWS.nextjs }) };
-  const serve = (command) => withCommands(LINT, BUILD, FULL,
-    `| serve | \`${command}\` | none | none | none | module: nextjs |`, '',
-    'App address: `http://localhost:3000/`');
-  passes(push(serve('npm run dev'), 'proposal', undefined, deps));
-  fails(push(serve('npm start'), 'proposal', undefined, deps), new RegExp('^Set the Source of ' +
-    'serve in proposal\\.md to a module that offers its command\\. The Source is "module: ' +
-    'nextjs", and module nextjs offers another serve command\\.'));
+    extensions: { 'software-factory': { check_commands: { serve: 'webpack' } } } }));
+  fails(push(picked, 'proposal', undefined, two),
+    /^Set the Source of serve in proposal\.md .* and harness\.extensions\.software-factory\.check_commands\.serve in qory\.yaml picks webpack\./);
 });
 
 test('commands: the check of a session reads the rows whose when applies to its checkout', () => {
   const plugin = commandModules({ nextjs: COMMAND_ROWS.nextjs });
-  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const checkout = commandCheckout(['pnpm-lock.yaml', 'next.config.js']);
   const checked = (root, deps = { plugin }) => call({ cwd: checkout, artifacts: [root], ...deps },
     ['check', 'proposal', ...FILES.proposal.map((file) => path.join(root, file))]);
-  passes(checked(buildRow('pnpm run build', 'module: nextjs')));
+  passes(checked(serveRow('pnpm run dev', 'module: nextjs')));
   // The npm row applies to no file of this checkout: the push check takes it, the check not.
-  const npm = buildRow('npm run build', 'module: nextjs');
+  const npm = serveRow('npm run dev', 'module: nextjs');
   passes(push(npm, 'proposal', undefined, { plugin }));
-  fails(checked(npm), /^Set the Source of build in proposal\.md to a module that offers its command\. The Source is "module: nextjs", and module nextjs offers another build command\./);
+  fails(checked(npm), /^Set the Source of serve in proposal\.md to a module that offers its command\. The Source is "module: nextjs", and module nextjs offers another serve command\./);
   // A module file that breaks its schema exits 3 in the check too.
   const broken = checked(npm, { plugin: commandModules({ nextjs: '{"kind": ' }) });
   assert.equal(broken.status, 3, broken.out);
@@ -6600,55 +6489,26 @@ test('commands: the check of a session reads the rows whose when applies to its 
 });
 
 test('commands: a check in a checkout takes the rows whose when applies, end --offline none', () => {
-  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
-  const { moduleSource } = require(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const { moduleSource } = commandLib();
   const plugin = commandModules({ nextjs: COMMAND_ROWS.nextjs });
   const context = (fields) => ({ plugin, extensions: () => ({}), env: process.env, ...fields });
-  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const checkout = commandCheckout(['pnpm-lock.yaml', 'next.config.js']);
   const inCheckout = context({ mode: 'check', workingFolder: checkout });
-  assert.equal(moduleSource(inCheckout, 'build', 'nextjs', 'pnpm run build'), null);
-  assert.equal(moduleSource(inCheckout, 'build', 'nextjs', 'npm run build'),
-    'module nextjs offers another build command');
+  assert.equal(moduleSource(inCheckout, 'serve', 'nextjs', 'pnpm run dev'), null);
+  assert.equal(moduleSource(inCheckout, 'serve', 'nextjs', 'npm run dev'),
+    'module nextjs offers another serve command');
   // git runs with the env of the check, not with process.env: with a git on its PATH that
   // fails, the check lists no file of the checkout, so a row of any when counts.
   const bin = path.join(tmp, `failing-git-${++folders}`);
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'git'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   assert.equal(moduleSource(context({ mode: 'check', workingFolder: checkout,
-    env: { PATH: bin } }), 'build', 'nextjs', 'npm run build'), null);
+    env: { PATH: bin } }), 'serve', 'nextjs', 'npm run dev'), null);
   // A push check takes every row; end --offline reads no checkout and checks no Source.
-  assert.equal(moduleSource(context({ mode: 'push', workingFolder: checkout }), 'build',
-    'nextjs', 'npm run build'), null);
+  assert.equal(moduleSource(context({ mode: 'push', workingFolder: checkout }), 'serve',
+    'nextjs', 'npm run dev'), null);
   assert.equal(moduleSource(context({ mode: 'check', offline: true, workingFolder: checkout }),
-    'build', 'remix', 'npm run build'), null);
-});
-
-// The full suite runs in a fresh copy, so its row installs first, with the install command of
-// the checkout before it.
-test('commands: the full row has the install command of the checkout before it', () => {
-  const plugin = commandModules({ pnpm: INSTALL_ROWS.pnpm, vitest: COMMAND_ROWS.vitest });
-  const pnpm = INSTALL_ROWS.pnpm[0].command;
-  const fullOf = (got) => got.lines.find((line) => line.startsWith('full | '));
-  assert.equal(fullOf(commands(plugin, commandCheckout(['pnpm-lock.yaml']))),
-    `full | ${pnpm} && ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`);
-  // With no install command, the row stays as the module has it.
-  assert.equal(fullOf(commands(plugin, commandCheckout(['package-lock.json']))),
-    `full | ${VITEST_NPM} | none | ${JUNIT} | junit | module: vitest`);
-  // The check of a Source "module: <name>" takes the same row.
-  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
-  const { moduleSource } = require(path.join(MODULES,
-    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
-  const context = (mode) => ({ plugin, extensions: () => ({}), env: process.env, mode,
-    workingFolder: commandCheckout(['pnpm-lock.yaml']) });
-  assert.equal(moduleSource(context('check'), 'full', 'vitest', `${pnpm} && ${VITEST_PNPM}`),
-    null);
-  assert.equal(moduleSource(context('check'), 'full', 'vitest', VITEST_PNPM),
-    'module vitest offers another full command');
-  // A push check has no checkout, so the row counts with and without the install command.
-  for (const command of [VITEST_PNPM, `${pnpm} && ${VITEST_PNPM}`]) {
-    assert.equal(moduleSource(context('push'), 'full', 'vitest', command), null);
-  }
+    'serve', 'remix', 'npm run dev'), null);
 });
 
 test('commands: no module offers a kind that has no row, and the home is the plugin\'s', () => {
@@ -12728,10 +12588,12 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   assert.ok(text.includes('When `qory.outbox` of the input file is an absolute path, write ' +
     'that line to `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file ' +
     'there, and run `<skill folder>/checks.cjs end <folder> --inputs <input file>`.'));
-  assert.ok(text.includes('write no `points.json`, run no verdict command, and end the ' +
-    'session with the line of the stop'));
-  assert.ok(text.includes('Otherwise, end as "Points" lists, with the line of the stop and no ' +
-    'more calls.'));
+  // A refused end leaves fault.json in the artifact folder, and the end hook's end call takes
+  // it to the outbox, as stopsOnFault shows: points.json and an escalate would stop that.
+  assert.ok(text.includes('Then, also when `end` is refused or fails, write no `points.json`, ' +
+    'run no verdict command, and end the session with the line of the stop'));
+  assert.ok(text.includes('When `qory.outbox` is no absolute path, end as "Points" lists, with ' +
+    'the line of the stop and no more calls.'));
 });
 
 test('The end: the result on the Run page claims only what the records show', () => {
@@ -12777,60 +12639,36 @@ test('The end: the result on the Run page claims only what the records show', ()
   assert.ok(!locked.includes('Call a version of the lock "the lock"'));
 });
 
-// failuresRule returns how a session that follows "Failures" of running-a-workflow reads the
-// exit status and the last line of its own end call: 'done', 'again' to write fault.json
-// again and run the call again, or 'points' to end as "Points" lists. It reads the phrases from
-// the skill, so the tests below check that the lines of end match them.
-function failuresRule() {
-  const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
-    'utf8').replace(/\s+/g, ' ');
-  const [, ...phrases] = new RegExp('When it exits with 0, its last line contains "([^"]+)", ' +
-    '"([^"]+)" or "([^"]+)", and a line with "([^"]+)" also contains "([^"]+)"').exec(text);
-  const cannot = phrases[3];
-  const escalated = phrases[4];
-  const done = phrases.slice(0, 3);
-  return (result) => {
-    const last = result.lines.at(-1) || '';
-    if (result.status === 0 && done.some((phrase) => last.includes(phrase)) &&
-      (!last.includes(cannot) || last.includes(escalated))) return 'done';
-    return 'points';
-  };
-}
-
-// The session reads only the exit status and the last line of its own end call, so the lines
-// that "Failures" quotes must be the lines that end prints: a stop that end wrote to the
-// outbox, a stop that end recorded as escalate because the outbox takes no file, a rerun after
-// that escalate, and a fault.json with no reason.
-test('Failures: the session counts a stop only on the lines of end that stop the run', () => {
-  const rule = failuresRule();
+// Each stop ends with one fault or one escalate: a stop that end wrote to the outbox, a stop
+// that end recorded as escalate because the outbox takes no file, a rerun after that escalate,
+// and a fault.json with no reason.
+test('end: a stop ends with one fault or one escalate, also when end runs again', () => {
   const reason = 'The run stopped at the push, because its format checks could not start.';
   const done = faultRun(reason, { clean: true }).run();
   assert.ok(done.lines.at(-1).includes('wrote it to the outbox'), done.lines.at(-1));
-  assert.equal(rule(done), 'done', done.lines.at(-1));
-  // A link in place of the outbox folder takes no fault.json: end stores one escalate, and
-  // counts as done, so the session records no second verdict. Its rerun stores none either.
+  // A link in place of the outbox folder takes no fault.json: end stores one escalate. Its
+  // rerun stores none.
   const linked = faultRun(reason, { clean: true, qory: escalated() });
   fs.renameSync(linked.outbox, `${linked.outbox}-real`);
   fs.symlinkSync(`${linked.outbox}-real`, linked.outbox);
   const stored = linked.run();
   assert.ok(stored.lines.at(-1).includes('cannot take the file'), stored.lines.at(-1));
-  assert.equal(rule(stored), 'done', stored.lines.at(-1));
   assert.equal(verdicts(linked.args).length, 1);
-  const rerun = linked.run();
-  assert.equal(rule(rerun), 'done', rerun.lines.at(-1));
+  passes(linked.run());
   assert.equal(verdicts(linked.args).length, 1);
-  const bad = faultRun('', { clean: true }).run();
-  assert.equal(rule(bad), 'done', bad.lines.at(-1));
-  // A fault.json that end wrote to the outbox earlier, for the setup of the run, is a stop.
+  const bad = faultRun('', { clean: true });
+  passes(bad.run());
+  assert.equal(fs.existsSync(path.join(bad.outbox, 'fault.json')), true);
+  // A fault.json that end wrote to the outbox earlier, for the setup of the run, stays.
   const setup = faultRun(undefined, { clean: true });
   fs.writeFileSync(path.join(setup.outbox, 'fault.json'), JSON.stringify({ reason }));
   const written = setup.run();
   assert.match(written.lines.at(-1), /^Checked fault\.json in the outbox: /);
-  assert.equal(rule(written), 'done', written.lines.at(-1));
 });
 
-test('Failures: a stop whose escalate fails is no stop, so the session ends as Points', () => {
-  const rule = failuresRule();
+// The session ends with no points.json also when the escalate of end failed: the end hook's
+// end call sends it again.
+test('end: a stop whose escalate fails sends it again at the next end call', () => {
   const reason = 'The run stopped at the push, because its format checks could not start.';
   const failing = faultRun(reason, { clean: true, qory: stub(1) });
   fs.renameSync(failing.outbox, `${failing.outbox}-real`);
@@ -12839,24 +12677,20 @@ test('Failures: a stop whose escalate fails is no stop, so the session ends as P
   assert.equal(result.status, 0);
   assert.match(result.lines.at(-1), /so the run stops, but the outbox folder cannot take the /);
   assert.match(result.lines.at(-1), / run verdict escalate exited with 1: /);
-  assert.equal(rule(result), 'points', result.lines.at(-1));
-  // A line with an escalate that could not run is no stop either.
-  assert.equal(rule({ status: 0, lines: ['Checked fault.json, so the run stops, but the outbox ' +
-    'folder cannot take the file: wrote 1 point to points.json, and qory run verdict escalate ' +
-    'could not run: spawnSync qory ENOENT.'] }), 'points');
+  assert.equal(verdicts(failing.args).length, 1);
+  passes(failing.run());
+  assert.equal(verdicts(failing.args).length, 2);
 });
 
 // With a qory.outbox that is not an absolute path, end has no outbox folder: the session ends
 // as "Points" with its one escalate and calls no end, and the end hook records no second one.
 test('Failures: a relative qory.outbox is no outbox, so the run gets one escalate', () => {
-  const rule = failuresRule();
   const reason = 'The run stopped at the push, because its format checks could not start.';
   const relative = faultRun(reason, { clean: true, qory: escalated() });
   composed.writeInputs(relative.inputs, { qory: { run_id: 'run-1', harness_extensions: {},
     outbox: 'outbox' } });
-  // Had the session run end, its line would be no stop.
-  const none = relative.run();
-  assert.equal(rule(none), 'points', none.lines.at(-1));
+  // An end call writes no fault.json.
+  relative.run();
   assert.equal(fs.existsSync(path.join(relative.outbox, 'fault.json')), false);
   assert.equal(fs.existsSync(path.join(tmp, 'outbox', 'fault.json')), false);
   // The session ends as "Points": points.json and its escalate. The end hook stores no more.
@@ -12880,7 +12714,7 @@ test('end: a fault.json with a line break ends with exactly one of a fault or an
   // changes nothing.
   const follows = faultRun(undefined, { qory: escalated() });
   fs.writeFileSync(path.join(follows.root, 'fault.json'), broken);
-  assert.equal(failuresRule()(follows.run()), 'done');
+  passes(follows.run());
   passes(follows.run());
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(follows.outbox, 'fault.json'), 'utf8')),
     { reason: fixed });
@@ -13333,16 +13167,16 @@ test('end-gate writes no fault.json when end.json records a verdict of the sessi
 });
 
 // With a checks script that cannot load, or one that exits 3 at every call, the session follows
-// "Failures": it writes fault.json, its end call is no stop, so it ends through "Points" and runs
-// escalate itself. No end call stores end.json, so only points.json shows that end.
-test('end-gate writes no fault.json after the session ended through Points itself', (t) => {
+// "Failures": it writes fault.json, its end call fails, and it ends with no points.json and no
+// verdict, so the gate writes fault.json to the outbox. After a session that ended through
+// "Points" itself, the gate writes none.
+test('end-gate writes fault.json after a failed end call, and none after Points', (t) => {
   if (fs.existsSync('/tmp/qory-artifacts')) {
     t.skip('/tmp/qory-artifacts exists, so a run checks that folder');
     return;
   }
   const { spawnSync } = require('node:child_process');
   const { check } = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
-  const rule = failuresRule();
   const reason = 'The run stopped at the push, because its format checks could not start: ' +
     'a file of the script is missing.';
   const point = [{ text: reason, action: 'run_again' }];
@@ -13388,13 +13222,10 @@ test('end-gate writes no fault.json after the session ended through Points itsel
     write(run.root, 'fault.json', { reason });
     const own = spawnSync(process.execPath, [run.checks, 'end', run.root, '--inputs', run.inputs],
       { cwd: run.work, env: run.env, encoding: 'utf8' });
-    const lines = `${own.stdout}${own.stderr}`.split('\n').filter(Boolean);
-    assert.equal(rule({ status: own.status, lines }), 'points', `${own.status} ${lines.at(-1)}`);
-    run.points();
-    assert.doesNotMatch(run.gate().text, /Wrote fault\.json/);
-    assert.equal(run.fault(), false);
-    assert.equal(verdicts(run.args).length, 1);
-    assert.equal(fs.existsSync(path.join(run.root, '.reports', 'end.json')), false);
+    assert.notEqual(own.status, 0, own.stdout + own.stderr);
+    assert.match(run.gate().text, /Wrote fault\.json/);
+    assert.equal(run.fault(), true);
+    assert.equal(verdicts(run.args).length, 0);
   }
   // A points.json that end marks as left from an earlier session is no end of this session: the
   // gate writes fault.json. The same bytes written again by this session are its points.json.
@@ -15249,7 +15080,7 @@ test('check and end: every finding of the extensions is reported, each with its 
     'Write name of area 1 of add_sensitive_areas in qory.yaml as text of at least 1 character.',
     '  It has 0 characters.',
     'Remove the key "other" from harness.extensions.software-factory in qory.yaml.',
-    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, install_command, change_commands, command_limits_minutes.']);
+    '  The schema has no such key. Its keys are remove_kinds, remove_sensitive_areas, add_sensitive_areas, check_commands, change_commands, command_limits_minutes.']);
   // The end check counts each of them as a finding of the proposal draft.
   const root = fastWith('docs/opening-hours.md');
   started(root, {});

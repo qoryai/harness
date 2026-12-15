@@ -38,13 +38,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `scope`, `freeze`, `prove` and the scan for keys read `qory.merge_start` and
     `qory.unfinished_merge_commits`, and take only the resolution as the change while that
     merge is in progress.
-  - `run targeted` with no path runs the row `full` on the fast track, and its findings name
-    `full` and the proposal. The developer runs it only when the session gives it that
-    call, so the fast track of Deliver runs as before.
+  - `run targeted` with no path runs the `test` command of `qory.yaml` on the fast track,
+    with the limit `full_suite`, and its exit status is the result. The developer runs it
+    only when the session gives it that call, so the fast track of Deliver runs as before.
 - `checks.cjs feedback build` prints "Build: needed" when Build has work to do after
   `analyze-feedback`, else "Build: not needed". Build has work for a fix with no done row in
   the build ledger, a criterion change with no version, and a version that a criterion
   change made with no `passed` of `review-implementation` after it.
+- `.github/workflows/check.yml` runs the check writer tests of qory's main against the
+  pull request, so a skill that types a checks script command that qory's rules deny
+  fails the check before it merges.
 - `implement-plan` builds each step in its folder of the run: a deliverable in the folder of
   its Files cell, a fix in the folder of its finding's file, else in the working folder.
   `step begin`, `step end`, `scope`, `freeze`, `run lint`, `run types`, `run build` and `run
@@ -1493,11 +1496,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   every change. Each writes one report, `<reports>/<agent>.json`, where `<reports>` is
   `qory.review_session.reports` of `inputs.json`. qory runs the full suite on the pushed
   commit after the session before it, and passes in `qory.review_session.suite_result` the
-  absolute path of a file with its result, `{tests, failed, skipped, output_tail}`; qory
-  writes the finding of a locked check that fails. The new verb `checks.cjs findings round
-  <reports> --reviewers <names> --suite <file>` reads each report and the suite result once;
-  a reviewer with no valid report and a suite with a failed test, with every test skipped or
-  with no result are one blocking finding each. While a finding is blocking, it exits 1. The
+  absolute path of a file with its result, `{exit, output_tail}`; qory writes the finding
+  of a locked check that fails. The new verb `checks.cjs findings round <reports>
+  --reviewers <names> --suite <file>` reads each report and the suite result once; a
+  reviewer with no valid report and a suite with an exit other than 0 or with no result are
+  one blocking finding each. While a finding is blocking, it exits 1. The
   session records no verdict after the round: qory posts the reports to the findings of the
   work item and sends `changes-requested` while a blocking finding of the stage is open,
   else `passed`. The session writes no build report and no submission text. Build is a
@@ -2725,6 +2728,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `.github/workflows/check.yml` builds qory, and reads its contracts, at `f714a91c`, in
     place of `8f103a38`: a qory that reads a `qory.process/v2` file. The copy of
     `process.schema.json` is qory's at that commit.
+- A build plan and a fast-track proposal have no `lint`, `types`, `build` or `full` row,
+  and a stored plan with those rows still passes its check, which ignores them. `run lint`,
+  `run types` and `run build` run the command that `commands` of the repository's
+  `qory.yaml` sets, which qory passes as `qory.commands` in `inputs.json`, or the
+  `commands` of a change request's entry; a kind that is not set runs nothing. The
+  acceptance lock takes the install command from `commands.install` the same way. The tamper
+  review reads a change to `commands` in `qory.yaml`, and to a file that such a command runs,
+  such as a script of `package.json`. When the repository has no test suite, the plan's
+  first deliverable sets `commands.test` in `qory.yaml`. The suite result that `findings
+  round --suite` reads is `{exit, output_tail}`: exit 0 passed, any other exit failed
+  (1247 (a)).
+
 - Prose checks never refuse a draft or a report, and never start an agent again (1243 (a)).
   A script fixes what it can, such as the line of a point or the reason of `fault.json`,
   and the rest stays as written.
@@ -3154,10 +3169,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   in place of an `escalate` verdict, and qory ends the run as a fault of the harness. The end
   gate writes it too when the end check itself crashes or exits 2 or 3. After writing
   `fault.json`, the session runs `checks.cjs end` itself, so the stop reaches qory on a runtime
-  with no end hook; it counts the stop as done only when end's last line says "so the run
-  stops", "so it has ended" or "the session ends with no verdict", and not when end's own
-  escalate failed. While `fault.json` breaks its form, the session writes it again and runs end
-  again, until end's third check writes a fixed reason. A run ends with a fault or a verdict,
+  with no end hook while that call is allowed. Then it ends with no `points.json` and no
+  verdict, whatever end printed. A run ends with a fault or a verdict,
   never both: end writes no `fault.json` beside `points.json` and a stored verdict of the
   session. Neither does the end gate when `.reports/end.json` records a verdict of the session,
   or when the artifact folder has a `points.json` of the session: one that `.reports/end.json`
@@ -4436,6 +4449,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- The setting `install_command` of `harness.extensions.software-factory`: `commands.install`
+  of `qory.yaml` takes its place. The module rows of the kinds `lint`, `types`, `build`,
+  `full` and `install`: the `pnpm` and `typescript` modules have no `check-commands.json`,
+  `nextjs` offers only `serve`, and `vitest` only `targeted`. `check_commands` keeps only
+  `targeted` and `serve`, and `checks.cjs commands` prints only their lines (1247 (a)).
+
 - Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
   sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the
   glob, brace, `~` and link reading of the guard of `.reports/`; and the ledger's caps on
@@ -4451,6 +4470,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A session that wrote `fault.json` ends with no `points.json` and no verdict, also when its
+  `checks.cjs end` call is refused or fails. On a runtime with an end hook, the end check at
+  the session's end then takes the fault to the outbox, and the run stops as a fault instead
+  of escalating to a member.
 - The spec writer writes acceptance criteria only on what the product does for its users; a criterion on internal work, such as lint, tests or CI, is dropped with no finding.
 - A call of `checks.cjs run` counts as progress for the step limit, as a write does.
 - A read-only call reads a | or a line break inside single quotes as text, as in `grep 'a\|b'` of a file under `.reports/`.

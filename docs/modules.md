@@ -119,10 +119,16 @@ of `running-a-workflow`.
 
 A plugin of the software factory lists generic rows, such as the add of its package
 manager. The module of a repository adds rows, or replaces a row, such as with an add with
-the filter option of a folder of a monorepo. When two modules offer a command for one kind
-or one name, the repository picks the module under `harness.extensions.software-factory` of
-its `qory.yaml`: `check_commands` for a kind of check, `change_commands` for a change
-command.
+the filter option of a folder of a monorepo.
+
+When two modules offer a command for one kind or one name, the repository picks the module
+under `harness.extensions.software-factory` of its `qory.yaml`: `check_commands` for a kind
+of check, `targeted` or `serve`, `change_commands` for a change command.
+
+No module offers the commands of `install`, `lint`, `types`, `build` and `test`. They are
+those that `commands` of the repository's `qory.yaml` sets, such as `test: npm test`, which
+qory passes to the harness as `qory.commands` in `inputs.json`. A kind that is not set runs
+nothing.
 
 ## Agents
 

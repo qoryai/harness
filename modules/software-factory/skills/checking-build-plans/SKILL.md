@@ -45,7 +45,7 @@ A writer works through the check list before it reports. A reviewer does the sec
 A break of a rule of the checks script is no finding. Among others, it checks a new id for
 a row that differs from the row of its id in the newest version in its Change, Criteria,
 Files or Check; the kinds and sources of each table of commands, with the reason in Source
-for a kind with `none`, a command for `full`; and the line `App address:` with a `serve`
+for a kind with `none`; and the line `App address:` with a `serve`
 command, and only with one. Judge the rest:
 
 - The Summary says what changes and agrees with the deliverables.

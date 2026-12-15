@@ -44,7 +44,7 @@ plan reviewer, the scenario writer and the questions writer.
    "Further repositories" line, the module lines, the lines of "Folders of the run", and
    what to settle: for each criterion of the `acceptance-criteria.json` of step 2, whose
    path you give it, the files that its change touches, the tests of that area, and the
-   commands that run the tests, the linter, the type check, the build and the app. In change
+   commands that run one test file and the app. In change
    mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, for those criteria
    only.
 4. Run `notes` for the planner with `--files` and the paths under the explorer's "Facts:".

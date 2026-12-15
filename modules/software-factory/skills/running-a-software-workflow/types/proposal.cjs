@@ -20,13 +20,12 @@ module.exports = (lib) => {
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
   } = lib;
 
-  // The kinds of ## Commands: each of REQUIRED_KINDS has a row, and serve, the command that
-  // starts the app for the pictures of the changed pages, may have one.
-  const REQUIRED_KINDS = ['lint', 'build', 'full'];
+  // The kind of ## Commands: serve, the command that starts the app for the pictures of the
+  // changed pages, may have a row.
   // The title of the commands of a folder of the run other than the working folder, after
   // ## Commands, as a build plan has it: the form of a name of lib/plan.cjs (filesCell).
   const FOLDER_TITLE = /^Commands in ([a-z0-9]+(?:-[a-z0-9]+)*)$/;
-  const COMMAND_KINDS = [...REQUIRED_KINDS, 'serve'];
+  const COMMAND_KINDS = ['serve'];
 
   const WIREFRAME = /^[a-z0-9-]+\.svg$/;
 
@@ -89,8 +88,7 @@ module.exports = (lib) => {
   // of the checkout whose files count, as commandsTable takes it.
   function commandsPart(run, part, folder = '.') {
     const found = commandsTable(run, part, { file: 'proposal.md', kinds: COMMAND_KINDS,
-      required: REQUIRED_KINDS, folder, noSuite: 'Choose the Standard track: the repository ' +
-        'has no full test suite, and its build plan adds one.' });
+      required: [], folder });
     if (found && found.given.has('serve')) serveAddress(run, part);
   }
 
@@ -307,7 +305,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:241-242: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:236-237: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -365,7 +363,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:243-244: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:238-239: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.

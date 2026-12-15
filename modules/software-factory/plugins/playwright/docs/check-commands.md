@@ -22,7 +22,7 @@ The `targeted` rows run `playwright test` with the paths of the test files in pl
 `modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:382-383`.
 
 A build plan has a `targeted` row per test tool. So a repository with both modules gets both
-rows, and `qory.yaml` needs no pick. Code, lines 5-7 and 32-34:
+rows, and `qory.yaml` needs no pick. Code, lines 7-8 and 32-34:
 `modules/software-factory/skills/running-a-software-workflow/lib/check-commands.cjs`.
 
 The command sets the reporters and the result file, so the project needs no change to
@@ -43,10 +43,6 @@ The command sets the reporters and the result file, so the project needs no chan
 
 ## Limits
 
-- Playwright has no `full` row, so `full` runs Vitest only. The kind `full` takes the row of
-  one module, and a second module with a `full` row would need a pick in `qory.yaml` in each
-  repository with both. Code, lines 5-6 and 32-34:
-  `modules/software-factory/skills/running-a-software-workflow/lib/check-commands.cjs`.
 - A repository whose Vitest tests are named `*.spec.ts` gets them run by the `playwright`
   row. One whose Playwright tests are named `*.test.ts` gets them run by the `vitest` row.
   Rename such files to fit the `tests` of their tool.
@@ -64,4 +60,4 @@ The command sets the reporters and the result file, so the project needs no chan
   `targeted` run does not run once more alone, as `run targeted` does for a tool that writes
   the attribute. Code:
   `modules/software-factory/skills/running-a-software-workflow/lib/junit.cjs:158` and
-  `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs:343-346`.
+  `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs:340-343`.

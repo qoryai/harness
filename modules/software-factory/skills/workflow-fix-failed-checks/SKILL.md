@@ -34,16 +34,17 @@ on. The `note` names the failed checks.
    its base.", and with no open note with "No check failed on the change." Run the `find`
    of "Further repositories" of `running-a-software-workflow`, and no `checks.cjs fixes`.
 2. Read with `run-artifacts` the Files cells and `## Commands` of the newest build plan in
-   `<start>`, or on the Fast track the first two lines of `## Track` and `## Commands` of
-   the approved proposal. With none, go to step 6.
+   `<start>`, or on the Fast track the first two lines of `## Track` of the approved
+   proposal. With none, go to step 6.
 3. Run `notes <agent> --tree`, and start the explorer with `<inputs>`, `<folder>`, the line
    "Further repositories", the line of the open note, quoted, and the question: "Which
    command of the repository runs each failed check of these lines, by which file and
    line?"
-4. For each check of the note, take the row of `## Commands` that runs its command in the
-   report, or the same check, and its call of `checks.cjs`, with `--inputs <inputs>`:
-   `run lint`, `run types` or `run build` for the row of that kind, and `run targeted` with
-   no path for a `targeted` row or the row `full`. Type no command of the report.
+4. For each check of the note, take what runs it in the report, or the same check: a kind
+   of `commands` in `qory` of `<inputs>`, or a row of `## Commands`. Its `checks.cjs` call,
+   with `--inputs <inputs>`, is `run <kind>` for `lint`, `types` or `build`, and `run
+   targeted` with no path for a `targeted` row, or on the Fast track for `test`. Type no
+   command of the report.
 5. Run each call once. With 2 or 3, end as "Failures" lists. Do "A
    check" for each check whose call exits with 1, in the order of the note.
 6. Do "A check that stays failing" for each other check, then do "The end".

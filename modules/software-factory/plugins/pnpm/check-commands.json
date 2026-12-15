@@ -1,3 +1,0 @@
-[
-  {"kind": "install", "when": ["pnpm-lock.yaml"], "command": "pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store"}
-]

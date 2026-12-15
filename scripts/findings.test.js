@@ -709,11 +709,10 @@ const REVIEWED = {
 const LATER = { ...REVIEWED, severity: 'non-blocking', proof: 'broken rule: the name is unclear.',
   point: 'The name of the helper is unclear.' };
 
-// The suite results of qory's form {tests, failed, skipped, output_tail}, by how the suite ended.
+// The suite results of qory's form {exit, output_tail}, by how the suite ended.
 const SUITES = {
-  passed: { tests: 12, failed: 0, skipped: 1, output_tail: 'ok 12 tests' },
-  failed: { tests: 12, failed: 2, skipped: 0, output_tail: 'not ok 4 export keeps the limit' },
-  notRun: { tests: 3, failed: 0, skipped: 3, output_tail: '' },
+  passed: { exit: 0, output_tail: 'ok 12 tests' },
+  failed: { exit: 1, output_tail: 'not ok 4 export keeps the limit' },
 };
 
 // sessionFolder returns a new report folder with a report for each name of reports, and the
@@ -805,15 +804,14 @@ test('findings round: a missing or invalid report is one blocking finding', () =
     'Reviewer code-reviewer wrote no valid report: the report file is a link.');
 });
 
-test('findings round: a suite that failed, did not run or has no result is blocking', () => {
+test('findings round: a suite that failed or has no result is blocking', () => {
   const none = 'The full suite has no result for the reviewed change.';
   for (const [given, point] of [[SUITES.failed, 'The full suite failed.'],
-    [SUITES.notRun, 'The full suite did not run.'],
-    [{ ...SUITES.passed, tests: 0, skipped: 0 }, 'The full suite did not run.'],
-    [null, none], [{ state: 'passed' }, none], [{ ...SUITES.passed, failed: -1 }, none],
-    [{ ...SUITES.passed, tests: 1.5 }, none], [{ ...SUITES.passed, failed: '0' }, none],
-    [{ ...SUITES.passed, skipped: 13 }, none], [{ ...SUITES.passed, output_tail: null }, none],
-    [[], none]]) {
+    [{ ...SUITES.passed, exit: 2 }, 'The full suite failed.'],
+    [{ ...SUITES.passed, exit: -1 }, 'The full suite failed.'],
+    [null, none], [{ state: 'passed' }, none], [{ output_tail: 'ok' }, none],
+    [{ ...SUITES.passed, exit: 1.5 }, none], [{ ...SUITES.passed, exit: '0' }, none],
+    [{ tests: 12, failed: 0, skipped: 0, output_tail: 'ok' }, none], [[], none]]) {
     const { dir, suite } = sessionFolder({
       'code-reviewer': { reviewer: 'code-reviewer', findings: [] } }, given);
     const got = round(dir, suite, ['code-reviewer']);

@@ -2,7 +2,7 @@
 
 The `typescript` module helps the agents of a software-factory workspace work on TypeScript
 code. It adds a role note: a skill that an agent gets at its start when a file of its work
-matches the paths of the note. It also offers the commands that check types and lint.
+matches the paths of the note.
 
 ## When to use it
 
@@ -15,12 +15,9 @@ factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 | Part | Kind | What it is for |
 |---|---|---|
 | [`typescript-code`][] | role note | No `any`, `tsconfig.json` aliases, the types check. |
-| [`check-commands.json`][] | checks | `types`: `tsc --noEmit`; `lint`: `eslint .` |
 
 The role note is for the developer, the debugger, the acceptance check writer and the
-reviewers, on `.ts` and `.tsx` files and `tsconfig*.json`. Each command has a row for pnpm,
-npm and yarn, by the lockfile that your checkout tracks. `lint` applies only when the
-checkout also has an ESLint configuration file.
+reviewers, on `.ts` and `.tsx` files and `tsconfig*.json`. The commands that check types and
+lint are those that `commands.types` and `commands.lint` of your `qory.yaml` set.
 
 [`typescript-code`]: skills/typescript-code/SKILL.md
-[`check-commands.json`]: check-commands.json

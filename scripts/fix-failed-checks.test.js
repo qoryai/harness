@@ -84,8 +84,9 @@ test('the skill loads the shared skills and starts the explorer and the develope
 test('the failed checks come from the event notes, and their commands from the repository', () => {
   inOrder(section('The order of the run'), 'with no open note', 'With none, go to step 6.',
     'start the explorer', 'the line of the open note, quoted', 'Which command of the ' +
-    'repository runs each failed check of these lines', 'For each check of the note, take the ' +
-    'row of `## Commands`', 'Type no command of the report.', 'Run each call once',
+    'repository runs each failed check of these lines', 'For each check of the note, take what ' +
+    'runs it in the report', 'a kind of `commands` in `qory` of `<inputs>`, or a row of ' +
+    '`## Commands`', 'Type no command of the report.', 'Run each call once',
   'Do "A check" for each check whose call exits with 1', 'Do "A check that stays failing" for ' +
     'each other check, then do "The end".');
 });
@@ -177,7 +178,7 @@ test('a merge in progress and a run with no open note end with a point', () => {
 
 test('the Fast track runs its full suite', () => {
   assert.ok(section('The order of the run').includes('`run targeted` with no path for a ' +
-    '`targeted` row or the row `full`.'));
+    '`targeted` row, or on the Fast track for `test`.'));
 });
 
 // One attempt: the developer starts once, and a red check after it asks a member.

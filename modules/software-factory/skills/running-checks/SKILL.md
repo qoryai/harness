@@ -73,13 +73,14 @@ build."
    artifact folder. A review session runs no `probe` and no `run` but `run locked`.
 6. In Build, the session runs `run locked`, as an early warning.
 
-The commands come from the newest version of `build-plan` that qory pulled at the start of
-the run. With `--folder <name>`, `run`, `scope`, `freeze`, `probe` and `diff` work in
-`.qory/change-requests/<name>`, with the rows of `## Commands in <name>` and the Files that
-start with `<name>: `. Run them from the working folder. On the fast track, `run lint` and
-`run build` read their commands from `## Commands` of the approved proposal. There `run
-targeted` with no path runs the row `full` once, with no rerun; its exit status is the
-result when the row has no Result file. `run targeted` with a path and `run types` exit 3.
+The targeted commands come from the newest version of `build-plan` that qory pulled at the
+start of the run. `run lint`, `run types` and `run build` run the command that `commands` of
+the repository's `qory.yaml` sets for the kind, which qory passes in `inputs.json`. With
+`--folder <name>`, `run`, `scope`, `freeze`, `probe` and `diff` work in
+`.qory/change-requests/<name>`, with the rows of `## Commands in <name>`, the commands of that
+folder and the Files that start with `<name>: `. Run them from the working folder. On the
+fast track, `run targeted` with no path runs the `test` command once, with no rerun: its
+exit status is the result. With a path, it exits 3.
 
 ## The locked checks
 
@@ -178,8 +179,8 @@ A check is green only when its result shows it. These are red:
   the finding shows.
 
 A failed test runs once more alone before it counts as failed. When it passes alone, the run
-is green, and a line shows the file to fix. A kind whose command is `none` in the plan runs
-nothing and exits 0.
+is green, and a line shows the file to fix. `run lint`, `run types` or `run build` of a kind
+that `qory.yaml` does not set runs nothing and exits 0.
 
 `run targeted` runs each path with the `targeted` row of the plan whose Test files match
 it. With no path, each `targeted` row runs once with no path. A path that no row matches, or

@@ -429,8 +429,8 @@ holds them.
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
-  (`skills/running-a-software-workflow/types/build-plan.cjs:386-414`,
-  `skills/running-a-software-workflow/types/proposal.cjs:119-141`).
+  (`skills/running-a-software-workflow/types/build-plan.cjs:383-411`,
+  `skills/running-a-software-workflow/types/proposal.cjs:117-139`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
   `step begin`, `step end`, `command`, `checks.cjs commands`, `diff --from` and, on the fast
@@ -485,10 +485,10 @@ holds them.
   members (qory `docs/run.md:4001-4003`).
 - The clone of qory's push check of a lock has the folder of each change request other than
   `.` at its head, under `.qory/change-requests/<name>` (qory `docs/run.md:8926-8933`).
-- qory also runs the full suite of each folder whose `## Commands in <name>` the plan has,
-  after that of the working folder. The review reads it as that of the working folder, from
-  the `suite_result` of the folder's entry in `qory.review_session.repositories` (qory
-  `docs/run.md:5872-5883`, `:8213-8219`).
+- qory also runs the full suite of each folder of the run that sets `commands.test` in its
+  `qory.yaml`, after that of the working folder (qory `docs/run.md:5872-5883`). The review
+  reads only `qory.review_session.suite_result`, of the working folder
+  (`skills/judging-findings/SKILL.md:41-43`).
 
 ### Limits that stay
 

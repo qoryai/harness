@@ -92,9 +92,9 @@ Read the newest approved acceptance criteria. For each criterion, in each folder
   folder where code of its kind lives, with one file there.
 - The tests of that area: their folder, file naming, one test file, their helpers and
   fixtures, and the command that runs one test file.
-- The commands of the checks: the linter, the type check, the build, the full suite and,
-  for a demo, the command that starts the app and its address. For each command that runs
-  tests, the path of the JUnit XML result file it writes, or none.
+- The commands of the checks: the command that runs one test file and, for a demo, the
+  command that starts the app and its address. For each command that runs tests, the path of
+  the JUnit XML result file it writes, or none.
 
 A command that no file states goes under "What the files cannot show". Give no opinion on
 which change to make.
