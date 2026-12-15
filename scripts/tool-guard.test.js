@@ -5136,8 +5136,8 @@ test('an extraction into the artifact folder or above it passes', () => {
 
 test('a review session keeps the lock, .qory/build/ and the guard of .reports/', () => {
   const { reports, call } = sessionSetup();
-  firstLine(call(writeAs(LOCKED, 'implementer')), 'Leave the locked file as it is');
-  firstLine(call(writeAs(path.join(WORK, '.qory', 'build', 'x.json'), 'implementer')),
+  firstLine(call(writeAs(LOCKED, REVIEWER)), 'Leave the locked file as it is');
+  firstLine(call(writeAs(path.join(WORK, '.qory', 'build', 'x.json'), REVIEWER)),
     'Leave .qory/build/ as it is');
   const dotted = path.join(reports, '.reports');
   fs.mkdirSync(dotted);
@@ -5171,23 +5171,21 @@ test('a hook process denies a call that takes its text past 8 MiB, whatever the 
   const left = () => childProcess.spawnSync('ps', ['-axo', 'pid,command'], { encoding: 'utf8' })
     .stdout.split('\n').filter((one) => one.includes(home) && one.includes('max-old-space-size'));
   // Both edges, in copies of the hooks that the check patches with a small limit. The size of a
-  // call is its strings, the keys of its objects plus 16 for each entry, 8 for each item of an
-  // array, and its cwd; Copilot CLI calls the guard for each field with { command: <text> }, which
-  // is 7 + 16 characters of key and entry, and the cwd, again for each call.
-  const cwdLength = normal.length;
+  // call is its strings, the keys of its objects plus 16 for each entry and 8 for each item of an
+  // array; Copilot CLI calls the guard for each field with { command: <text> }, which is 7 + 16
+  // characters of key and entry.
   const limited = (extra) => patchedHome('const HOOK_CHARS = 8 * 1024 * 1024;',
-    `const HOOK_CHARS = ${extra + cwdLength};`);
+    `const HOOK_CHARS = ${extra};`);
   const one1000 = limited(1000);
   assert.equal(copilot(one1000, { a: 'x'.repeat(977) }).reason, '');
   assert.match(copilot(one1000, { a: 'x'.repeat(978) }).reason, line);
-  const two1000 = limited(1000 + cwdLength);
-  assert.equal(copilot(two1000, { a: 'x'.repeat(377), b: 'y'.repeat(577) }).reason, '');
-  assert.match(copilot(two1000, { a: 'x'.repeat(377), b: 'y'.repeat(578) }).reason, line);
+  assert.equal(copilot(one1000, { a: 'x'.repeat(377), b: 'y'.repeat(577) }).reason, '');
+  assert.match(copilot(one1000, { a: 'x'.repeat(377), b: 'y'.repeat(578) }).reason, line);
   // The size of an argument of a write tool, in a separate process: a value that is no string
   // costs nothing in an object but its key and the entry, an item of an array costs 8 whatever it is.
   const sized = (home1, args) => childProcess.spawnSync(process.execPath, ['-e',
     `const g = require(${JSON.stringify(path.join(home1, 'hooks', 'reports-guard.cjs'))});
-     process.stdout.write(String(g.safeDecide({ kind: 'write', args: ${JSON.stringify(args)}, cwd: ${JSON.stringify(normal)} })));`],
+     process.stdout.write(String(g.safeDecide({ kind: 'write', args: ${JSON.stringify(args)} })));`],
   { encoding: 'utf8', env: { ...process.env, QORY_RUN_ID: 'run-1' } }).stdout;
   const nested = (strings) => ({ a: 7, b: true, c: null, d: ['q'.repeat(500)], e: { f: 'q'.repeat(strings) } });
   // 3 keys of 1 and 16 each (51), d: 17 + 8 + 500, e: 17 + the entry f: 17 + its string.
@@ -5207,11 +5205,11 @@ test('a hook process denies a call that takes its text past 8 MiB, whatever the 
   const throwing = childProcess.spawnSync(process.execPath, ['-e',
     `const g = require(${JSON.stringify(path.join(one1000, 'hooks', 'reports-guard.cjs'))});
      const args = {}; Object.defineProperty(args, 'x', { enumerable: true, get() { throw new Error('boom'); } });
-     process.stdout.write(String(g.safeDecide({ kind: 'write', args, cwd: ${JSON.stringify(normal)} })));`],
+     process.stdout.write(String(g.safeDecide({ kind: 'write', args })));`],
   { encoding: 'utf8', env: { ...process.env, QORY_RUN_ID: 'run-1' } });
   assert.equal(throwing.status, 0);
   assert.match(throwing.stdout, /^Send a smaller call: the guard failed on this call and blocks it\./);
-  // The other runtimes: one call. The command is 'ls ' and 974 characters, with { command } 23 and the cwd.
+  // The other runtimes: one call. The command is 'ls ' and 974 characters, with { command } 23.
   const call = limited(1000);
   for (const runtime of ['gemini', 'cursor', 'copilot']) {
     assert.equal(adapter(call, runtime, 'shell', 'ls '.concat('a'.repeat(974)), normal).denied,
