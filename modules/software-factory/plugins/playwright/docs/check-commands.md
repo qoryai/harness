@@ -22,7 +22,7 @@ The `targeted` rows run `playwright test` with the paths of the test files in pl
 `modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:382-383`.
 
 A build plan has a `targeted` row per test tool. So a repository with both modules gets both
-rows, and `qory.yaml` needs no pick. Code, lines 5-7 and 32-34:
+rows, and `qory.yaml` needs no pick. Code, lines 5-6 and 28-30:
 `modules/software-factory/skills/running-a-software-workflow/lib/check-commands.cjs`.
 
 The command sets the reporters and the result file, so the project needs no change to
@@ -60,4 +60,4 @@ The command sets the reporters and the result file, so the project needs no chan
   `targeted` run does not run once more alone, as `run targeted` does for a tool that writes
   the attribute. Code:
   `modules/software-factory/skills/running-a-software-workflow/lib/junit.cjs:158` and
-  `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs:339-342`.
+  `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs:340-343`.

@@ -74,7 +74,7 @@ stops it.
 
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
-folders (`skills/running-a-software-workflow/types/build-plan.cjs:56-66`,
+folders (`skills/running-a-software-workflow/types/build-plan.cjs:55-65`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:476`, `:635-639`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
@@ -386,8 +386,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:156-166`, `:182-184`, `:198`,
-`:996-1005`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`, `:459-476`).
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:156-167`, `:183-185`, `:199`,
+`:997-1006`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`, `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
 member `folders`.
@@ -402,7 +402,7 @@ That version must be the approved version of the snapshot, whose file it reads, 
 `criteria_version` is its number: the version that qory compares. A run with no launch
 snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:280-282`, `:341`,
-`skills/running-a-software-workflow/lib/build.cjs:1102-1193`, `:1195-1219`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1099-1190`, `:1192-1216`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
 (`skills/running-a-software-workflow/verbs/matrix.cjs:344-347`). `check verification`

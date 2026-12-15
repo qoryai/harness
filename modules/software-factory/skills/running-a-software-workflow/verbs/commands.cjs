@@ -15,8 +15,8 @@
 //       source, below the working folder. A name that inputs.json does not list so, and a
 //       folder that is no checkout, exit 3.
 //
-// It writes nothing. Exit 3 means that the checkout, a check-commands.json or inputs.json
-// cannot be read.
+// It writes nothing. Exit 3 means that the checkout or a check-commands.json cannot be read,
+// or, with --folder or --only-with-target, inputs.json.
 'use strict';
 
 const path = require('node:path');
