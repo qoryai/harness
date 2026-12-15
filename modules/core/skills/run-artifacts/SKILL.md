@@ -74,7 +74,8 @@ in `/`.
 
 In the artifact folder, each version of an artifact is a folder `<type>/main/v<N>/`, where
 `<N>` is the version's number, and `index.json` lists every version. The newest version of
-a type is its `newest_version` in `index.json`: a version of a cancelled run is never the newest.
+a type is the folder with the largest `<N>`, and a version of a cancelled run is never the
+newest.
 
 A type with no folder has no version yet: start it from nothing. Outside a run, the pull
 fetches nothing and prints one line that starts with "Nothing pulled" and ends with a
