@@ -19,7 +19,7 @@ the newest approved acceptance criteria. A check path is a relative path with no
 check path has one check at that path, for the criteria of its Criteria cell. Where the spec
 and a newer criterion differ, the criterion applies.
 
-The check scope of a row is as step 3 of `checking-acceptance-checks` lists.
+The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 
 - Write the check at its Check path only. Edit it in place when it exists.
 - Write a new helper or fixture only below a folder of the check scope of the same row.
