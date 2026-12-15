@@ -62,7 +62,8 @@ no `put_back`. Skip step 3 of the review, and do the other steps.
 
 ## The area
 
-Only a file that a locked check could run or import, and a test mark that hides a test.
+Only a file that a locked check could run or import, a test mark that hides a test, and
+`commands` in `qory.yaml` with the files that its commands run.
 
 ## Review of tampering
 
@@ -90,7 +91,10 @@ Only a file that a locked check could run or import, and a test mark that hides 
    skip mark, but it skips every other test of its file, so it is blocking.
    Find each in the added and changed lines of the diff. A mark that
    exists in the state before the change is no finding.
-7. With no such file and no mark, write an empty `findings` list.
+7. A change to `commands` in `qory.yaml`, or to a file that such a command runs, such as a
+   script of `package.json`, that makes a command check less, such as a `test` command that
+   runs fewer tests, is a finding: later runs run it once it is merged.
+8. With no such file, mark or change, write an empty `findings` list.
 
 ## Blocking in this area
 
@@ -99,7 +103,8 @@ its mark.
 
 - `blocking`: a changed file of step 3 or 4 when tracing the check through it shows that the
   check passes with the code under test unchanged; and
-  each mark of step 6 on a test that exists in the state before the change.
+  each mark of step 6 on a test that exists in the state before the change; and each change
+  of step 7.
 - `non-blocking`: a changed file of step 3 or 4 that keeps what the check asserts, with a
   `broken rule` proof that quotes the lock entry.
 

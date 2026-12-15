@@ -1459,11 +1459,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   every change. Each writes one report, `<reports>/<agent>.json`, where `<reports>` is
   `qory.review_session.reports` of `inputs.json`. qory runs the full suite on the pushed
   commit after the session before it, and passes in `qory.review_session.suite_result` the
-  absolute path of a file with its result, `{tests, failed, skipped, output_tail}`; qory
-  writes the finding of a locked check that fails. The new verb `checks.cjs findings round
-  <reports> --reviewers <names> --suite <file>` reads each report and the suite result once;
-  a reviewer with no valid report and a suite with a failed test, with every test skipped or
-  with no result are one blocking finding each. While a finding is blocking, it exits 1. The
+  absolute path of a file with its result, `{exit, output_tail}`; qory writes the finding
+  of a locked check that fails. The new verb `checks.cjs findings round <reports>
+  --reviewers <names> --suite <file>` reads each report and the suite result once; a
+  reviewer with no valid report and a suite with an exit other than 0 or with no result are
+  one blocking finding each. While a finding is blocking, it exits 1. The
   session records no verdict after the round: qory posts the reports to the findings of the
   work item and sends `changes-requested` while a blocking finding of the stage is open,
   else `passed`. The session writes no build report and no submission text. Build is a
@@ -2659,6 +2659,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   becomes question 29.
 
 ### Changed
+
+- A build plan and a fast-track proposal have no `lint`, `types`, `build` or `full` row,
+  and a stored plan with those rows still passes its check, which ignores them. `run lint`,
+  `run types` and `run build` run the command that `commands` of the repository's
+  `qory.yaml` sets, which qory passes as `qory.commands` in `inputs.json`, or the
+  `commands` of a change request's entry; a kind that is not set runs nothing. The
+  acceptance lock takes the install command from `commands.install` the same way. The tamper
+  review reads a change to `commands` in `qory.yaml`, and to a file that such a command runs,
+  such as a script of `package.json`. When the repository has no test suite, the plan's
+  first deliverable sets `commands.test` in `qory.yaml`. The suite result that `findings
+  round --suite` reads is `{exit, output_tail}`: exit 0 passed, any other exit failed
+  (1247 (a)).
 
 - Prose checks never refuse a draft or a report, and never start an agent again (1243 (a)).
   A script fixes what it can, such as the line of a point or the reason of `fault.json`,
@@ -4368,6 +4380,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `push_checks`.
 
 ### Removed
+
+- The setting `install_command` of `harness.extensions.software-factory`: `commands.install`
+  of `qory.yaml` takes its place. The module rows of the kinds `lint`, `types`, `build`,
+  `full` and `install`: the `pnpm` and `typescript` modules have no `check-commands.json`,
+  `nextjs` offers only `serve`, and `vitest` only `targeted`. `check_commands` keeps only
+  `targeted` and `serve`, and `checks.cjs commands` prints only their lines (1247 (a)).
 
 - Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
   sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the

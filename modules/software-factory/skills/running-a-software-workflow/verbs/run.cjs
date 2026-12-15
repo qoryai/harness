@@ -1,6 +1,7 @@
-// run: the targeted checks and the fast checks, lint, types and build, with the command that
-// the newest pulled build plan lists for the kind, and the locked checks, with the commands of
-// the acceptance lock that counts. The build plan is the one of the folder of --artifacts, or
+// run: the targeted checks, with the commands that the newest pulled build plan lists, the
+// fast checks, lint, types and build, with the command that the repository's qory.yaml sets
+// (commands of lib/repository-settings.cjs), and the locked checks, with the commands of the
+// acceptance lock that counts. The build plan is the one of the folder of --artifacts, or
 // of qory.start_artifacts in inputs.json, else of the artifact folder of the session
 // (lib/start.cjs). In a run, whose inputs.json in the harness home has qory.run_id, every kind
 // but locked reads only qory.start_artifacts: with no --inputs, run exits 3 (startOnly), and an
@@ -10,8 +11,9 @@
 // each kind.
 // With --folder <name>, which needs --inputs, run targeted, lint, types and build run in the
 // checkout of the folder of that name in qory.change_requests of inputs.json (namedFolder of
-// lib/start.cjs), with the rows of ## Commands in <name> of the build plan and the limits of
-// the folder's entry, and the record has the name as folder. run locked takes no --folder.
+// lib/start.cjs), with the rows of ## Commands in <name> of the build plan, or the commands of
+// the folder's entry, and its limits, and the record has the name as folder. run locked takes
+// no --folder.
 //
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. In Verify, qory runs each locked check in
@@ -34,6 +36,7 @@ const path = require('node:path');
 const git = require('../lib/git.cjs');
 
 const { limits, takeInputs, takeValue } = require('../lib/limits.cjs');
+const repositorySettings = require('../lib/repository-settings.cjs');
 const secrets = require('../lib/secrets.cjs');
 const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
 
@@ -151,18 +154,20 @@ module.exports = (lib) => {
       return runLocked(io, pinned, paths, inputs, again && start, home && home.steps.folder);
     }
     // With --folder, the kind runs in the checkout of that folder, with the rows of
-    // ## Commands in <name>, its limits and its start commit.
+    // ## Commands in <name> or the commands of its entry, its limits and its start commit.
     const place = starts.namedFolder(io, given, folder, `run ${kind}`);
     const section = `## ${lib.commandsTitle(place.name)}`;
     // fit returns a finding whose first line names section, cut as folderLines cuts it.
     const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
     const plan = lib.readPlan(pinned, { folder: place.name });
-    // run targeted takes each targeted row of its paths, and a fast kind its one row.
+    const work = git.checkout(Missing, { ...io, cwd: place.cwd });
+    // run targeted takes each targeted row of its paths, and a fast kind the command of
+    // qory.yaml.
     const rows = kind === 'targeted' ? plan.commands.targeted || [] : null;
-    const row = rows ? rows[0] : lib.oneRow(plan.commands, kind);
+    const row = rows ? rows[0] : repositoryRow(io, kind, inputs, work.top, place.folder);
     if (!row && plan.fast) {
       throw new Missing(`Run lint or build: the fast track has no ${kind} command.`,
-        [`${section} of the approved proposal lists only lint, build and full.`]);
+        [`${section} of the approved proposal has no ${kind} row.`]);
     }
     if (!row) {
       throw new Missing(fit(`Add the kind ${kind} to ${section} of the build plan, then push ` +
@@ -178,7 +183,6 @@ module.exports = (lib) => {
       : live.map((one) => ({ row: one, values: lib.valuesOf(one.command, []) })))
       .map((one) => ({ ...one, command: one.row.command && lib.fill(one.row.command,
         one.values) }));
-    const work = git.checkout(Missing, { ...io, cwd: place.cwd });
     // A bad file of --inputs exits 3; a bad harness report is a red check, below.
     const limit = limits({ inputs: inputs && path.resolve(io.cwd, inputs), top: work.top,
       env: io.env, folder: place.folder });
@@ -222,8 +226,7 @@ module.exports = (lib) => {
       `Ran no targeted command ${where}.`);
     }
     if (kind !== 'targeted' && !row.command) {
-      return done('none', [], `Ran no ${kind} command ${where}: ` +
-        `${plan.fast ? 'the approved proposal' : 'the build plan'} has none.`);
+      return done('none', [], `Ran no ${kind} command ${where}: qory.yaml sets none.`);
     }
     if (limit.problem) {
       return done('red', limitFindings(limit), `Ran no ${kind} command ` +
@@ -298,6 +301,17 @@ module.exports = (lib) => {
       reruns: result.reruns,
       logs: result.logs.map((log) => log.split('/').pop()),
     }, designed ? 0 : mustFail ? 1 : undefined);
+  }
+
+  // repositoryRow returns { command } of kind, a fast kind, as the qory.yaml of the checkout whose
+  // top folder is top sets it, from inputs, or from the entry of folder, a folder of the run
+  // below the working folder (commands of lib/repository-settings.cjs). command is null for
+  // none. Inputs that cannot be read exit 3.
+  function repositoryRow(io, kind, inputs, top, folder) {
+    const got = repositorySettings.commands({ inputs: inputs && path.resolve(io.cwd, inputs),
+      top, env: io.env, folder });
+    if (got.problem) throw new Missing(got.problem, got.more);
+    return { command: got.commands[kind] || null };
   }
 
   // checksRunning reports whether the build ledger of the session of io has a running row of

@@ -75,16 +75,16 @@ with its Criteria cell.
 
 ## The commands
 
-One row for each of `lint`, `types`, `build` and `full`, one `targeted` row per test tool,
-and a `serve` row when a criterion is planned as `Demo`, in the columns of the example.
+One `targeted` row per test tool, and a `serve` row when a criterion is planned as `Demo`, in
+the columns of the example. Lint, types, build and the full suite run the commands of the
+repository's `qory.yaml`, so write no row for them.
 
 - **targeted:** one row per test tool. Write `{path}` where the paths of the test files go,
   or `{folder}` where their folder goes. Test files are globs in backticks; no file matches
   the globs of two targeted rows. Result format `junit` is JUnit XML. No `#`, `;` or `&&`.
-- **full:** runs every test. Never write `none` in Command: see "No full test suite".
-- **lint, types, build, serve:** `none` in Test files, Result file and Result format.
-- **none:** For a kind other than `full` with no such command, write `none` in Command and
-  in the three cells after it, and the reason in Source.
+- **serve:** `none` in Test files, Result file and Result format.
+- **none:** For a kind with no such command, write `none` in Command and in the three cells
+  after it, and the reason in Source.
 - **Source:** in one of four forms: `repository: <file>`, `module: <name>`,
   `found: <file>:<line>`, or `plan: d-<N>` when `d-<N>` creates the command.
 
@@ -99,9 +99,11 @@ line into a separate row, with its `{path}` or `{folder}` unchanged. A line
 
 ## No full test suite
 
-When the repository has no full test suite, make the first deliverable, `d-1`, create it.
-Write the `full` and `targeted` rows with its commands, and `plan: d-1` as their Source.
-Never write `none` in `full`, and never ask a person for the command.
+When the repository has no full test suite, make the first deliverable, `d-1`, create it and
+set `commands.test` in the repository's `qory.yaml` to the command that runs every test, and
+`commands.install` when the tests need an install, so that later runs run it. Write the
+`targeted` rows with its commands, and `plan: d-1` as their Source. The plan sets the
+command, so never ask a person for it.
 
 ## The app address
 
@@ -130,10 +132,6 @@ App address: `http://localhost:3000/`
 | Kind | Command | Test files | Result file | Result format | Source |
 |---|---|---|---|---|---|
 | targeted | `npm test --` | `tests/**` | `reports/junit.xml` | `junit` | found: `package.json:7` |
-| lint | none | none | none | none | The repository has no linter. |
-| types | `npx tsc --noEmit` | none | none | none | found: `package.json:12` |
-| build | none | none | none | none | `package.json` has no build script. |
-| full | `npm test` | none | `reports/junit.xml` | `junit` | found: `package.json:7` |
 | serve | `npm run dev` | none | none | none | found: `package.json:6` |
 ```
 

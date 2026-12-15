@@ -2,23 +2,22 @@
 
 The `pnpm` module helps the agents of a software-factory workspace work with the packages
 of a pnpm checkout. It adds a role note: a skill that an agent gets at its start when a
-file of its work matches the paths of the note. It also offers the commands that install,
-add and update packages.
+file of its work matches the paths of the note. It also offers the commands that add and
+update packages.
 
 ## When to use it
 
 Use it when your checkout tracks `pnpm-lock.yaml`. No stack has this module: list it under
 `harness.modules` in your `qory.yaml`, as [Use a plugin of the software
 factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
-The modules `typescript`, `nextjs`, `vitest` and `playwright` offer the check commands that
-run with pnpm.
+The modules `nextjs`, `vitest` and `playwright` offer the check commands that run with pnpm.
+The install command is the one that `commands.install` of your `qory.yaml` sets.
 
 ## Parts
 
 | Part | Kind | What it is for |
 |---|---|---|
 | [`pnpm-packages`][] | role note | Dependencies, the lockfile, filters, versions to read. |
-| [`check-commands.json`][] | checks | `install` runs before checks and the full suite. |
 | [`change-commands.json`][] | changes | `add` and `update` change the packages. |
 
 The role note is for the developer, the debugger, the planner, the reviewers, the proposal
@@ -30,5 +29,4 @@ For the store folder, the option before `exec` and the arguments of `add` and `u
 read [pnpm commands](docs/commands.md).
 
 [`pnpm-packages`]: skills/pnpm-packages/SKILL.md
-[`check-commands.json`]: check-commands.json
 [`change-commands.json`]: change-commands.json

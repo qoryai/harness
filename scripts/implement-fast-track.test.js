@@ -138,7 +138,7 @@ test('the session reads the approved proposal, starts the developer once and com
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {
     if (call !== '`prove`') assert.match(call, /--inputs <inputs>/, call);
   }
-  // The fast track has no command for these two, which exit 3 there.
+  // The workflow runs lint and build only: it calls no run types, run targeted or run locked.
   assert.doesNotMatch(WORKFLOW, /run types|run targeted|run locked/);
   // One start of the developer, and no debugger.
   assert.doesNotMatch(WORKFLOW, /debugger/);
@@ -320,9 +320,8 @@ const TEXT_KIND = 'a text that the product shows';
 const CODE_KIND = 'a text value in a code file';
 
 // proposal returns an approved proposal on the fast track for the kind and the exact change,
-// with the commands that the run reads: a build command only with build set, and with serve, a
-// serve row and the App address, which film pages reads.
-const proposal = (kind, change, build, serve) => `# Change the label of the button
+// with serve a serve row and the App address, which film pages reads.
+const proposal = (kind, change, serve) => `# Change the label of the button
 
 ## Summary
 
@@ -338,10 +337,6 @@ Reason: only the words that a person reads change.
 
 | Kind | Command | Test files | Result file | Result format | Source |
 |---|---|---|---|---|---|
-| lint | \`node tool/lint.cjs\` | none | none | none | repository: \`package.json:12\` |
-| build | ${build ? '\`node tool/build.cjs\` | none | none | none | repository: \`package.json:13\`'
-    : 'none | none | none | none | The repository has no build.'} |
-| full | \`node tool/runner.cjs\` | none | \`out/junit.xml\` | junit | repository: \`package.json:14\` |
 ${serve ? `| serve | \`node app.cjs\` | none | none | none | repository: \`package.json:15\` |
 
 App address: \`${serve}\`
@@ -406,8 +401,7 @@ function work({ kind = TEXT_KIND, change = 'The label "Go" becomes "OK" in ' +
   for (const root of [w.artifacts, w.store, w.start]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     fs.mkdirSync(path.join(root, 'proposal/main/v1'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), proposal(kind, change, build,
-      serve));
+    fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), proposal(kind, change, serve));
   }
   w.proposal = path.join(w.start, 'proposal/main/v1/proposal.md');
   w.log = path.join(w.bin, 'log');
@@ -479,7 +473,10 @@ exit 9
   w.startCommit = git(w.repo, w.env, 'rev-parse', 'HEAD');
   w.in = fresh('in');
   w.inputs = path.join(w.in, 'inputs.json');
-  const qory = { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.startCommit }],
+  // qory.yaml sets the lint command, and the build command with build.
+  const commands = { lint: 'node tool/lint.cjs', ...(build ? { build: 'node tool/build.cjs' } : {}) };
+  const qory = { harness_extensions: {}, commands,
+    start_commits: [{ path: w.repo, commit: w.startCommit }],
     start_artifacts: w.start, workflow: { name: 'implement-fast-track', judges: false } };
   homes.writeInputs(w.inputs, { ...(track ? { track } : {}), qory });
   return w;
@@ -735,7 +732,7 @@ function passes(w, kind, files, message) {
   assert.equal(ran[0][1].lines.at(-1), `Passed: ${files.length} changed ` +
     `path${files.length === 1 ? '' : 's'} prove "${kind}".`);
   assert.match(ran[1][1].lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);
-  assert.match(ran[2][1].lines.at(-1), /^Ran no build command on [0-9a-f]{12}: the approved proposal has none\.$/);
+  assert.match(ran[2][1].lines.at(-1), /^Ran no build command on [0-9a-f]{12}: qory\.yaml sets none\.$/);
   // freeze makes no commit on the fast track.
   assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), commit);
   const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
@@ -781,8 +778,9 @@ test('a change to a translation file passes with the short report and the text o
 
 // inFolder adds to w the folder of a change request with name, a checkout below its working
 // folder with the translation file of w and a lint tool of its own, as qory makes it, and lists
-// it in the inputs of w as a folder that every run of the work item has. The proposal gets
-// ## Commands in <name>, with that lint tool and no build. It returns the path of the folder.
+// it in the inputs of w as a folder that every run of the work item has, whose qory.yaml sets
+// that lint tool and no build. The proposal gets ## Commands in <name>. It returns the path of
+// the folder.
 function inFolder(w, name) {
   const folder = path.join(w.repo, '.qory/change-requests', name);
   fs.mkdirSync(path.join(folder, 'locales'), { recursive: true });
@@ -791,11 +789,7 @@ function inFolder(w, name) {
   fs.writeFileSync(path.join(folder, 'tool/lint.cjs'), LINT.replace("['src', 'locales']",
     "['locales']"));
   const table = ['| Kind | Command | Test files | Result file | Result format | Source |',
-    '|---|---|---|---|---|---|',
-    '| lint | `node tool/lint.cjs` | none | none | none | repository: `package.json:12` |',
-    '| build | none | none | none | none | The repository has no build. |',
-    '| full | `node tool/runner.cjs` | none | `out/junit.xml` | junit | repository: ' +
-      '`package.json:14` |'].join('\n');
+    '|---|---|---|---|---|---|'].join('\n');
   for (const root of [w.artifacts, w.store, w.start]) {
     const file = path.join(root, 'proposal/main/v1/proposal.md');
     fs.writeFileSync(file, `${read(file)}\n## Commands in ${name}\n\n${table}\n`);
@@ -809,7 +803,7 @@ function inFolder(w, name) {
       { path: folder, commit: git(folder, w.env, 'rev-parse', 'HEAD') }],
     change_requests: [{ name: 'shop-3-0a0b0c0d', folder: '.', why: 'source' },
       { name, folder: `.qory/change-requests/${name}`, why: 'source',
-        harness_extensions: {} }] } });
+        harness_extensions: {}, commands: { lint: 'node tool/lint.cjs' } }] } });
   return folder;
 }
 
@@ -2432,7 +2426,12 @@ test('the review skill needs no build plan, no lock and no ledger, and sends no 
   assert.doesNotMatch(oneLine(REVIEW), /no build ledger/);
   const round = section(REVIEW, 'The round');
   contains(round, 'Run `<skill folder>/checks.cjs findings round <reports> --reviewers ' +
-    'code-reviewer --suite <suite>` once, with `<previous>` at the end.');
+    'code-reviewer <suite> <previous>` once.');
+  // With no commands.test in qory.yaml, qory writes no suite_result: the round has no --suite.
+  contains(REVIEW, '`<suite>` is `--suite <qory.review_session.suite_result>`, and ' +
+    '`<previous>` is `--previous <qory.review_session.previous_findings>`, each when the ' +
+    'input file has that member, else nothing.');
+  assert.doesNotMatch(oneLine(section(REVIEW, 'The order of the run')), /`<suite>`/);
   contains(round, 'With 0 or 1, run no verdict, and end with the last line of `findings round`.');
   contains(round, 'qory then sends the verdict: `changes-requested` while a blocking finding ' +
     'of the stage is open, else `passed`.');
@@ -2501,8 +2500,7 @@ function reviewWork(options) {
   w.diff = path.join(fresh('diff'), 'change.diff');
   fs.writeFileSync(w.diff, `${git(w.repo, w.env, 'diff', `${w.startCommit}..HEAD`)}\n`);
   w.suite = path.join(fresh('suite'), 'suite-result.json');
-  fs.writeFileSync(w.suite, JSON.stringify({ tests: 8, failed: 0, skipped: 0,
-    output_tail: '# pass 8' }));
+  fs.writeFileSync(w.suite, JSON.stringify({ exit: 0, output_tail: '# pass 8' }));
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
     workflow: { name: 'review-fast-track', judges: true },

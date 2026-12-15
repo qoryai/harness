@@ -14,7 +14,6 @@ const { isDeepStrictEqual } = require('node:util');
 const git = require('../lib/git.cjs');
 const { DEFAULTS, KEY: LIMITS, MOST, limits } = require('../lib/limits.cjs');
 const repositorySettings = require('../lib/repository-settings.cjs');
-const secrets = require('../lib/secrets.cjs');
 const { FULL, FOLDERS, FOLDER_NAME } = require('../lib/start.cjs');
 
 // The role whose agent writes the checks of a lock in change mode, and the agent of
@@ -46,7 +45,6 @@ module.exports = (lib) => {
   const runner = require('../lib/runner.cjs')(lib);
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
-  const checkCommands = require('../lib/check-commands.cjs')(lib);
 
   // The line for a lock in the store that index.json does not list, or a lock in index.json
   // that the store does not have: the time of that lock, or the criteria version that it
@@ -487,14 +485,12 @@ module.exports = (lib) => {
   // --verify holds to their rules, as verifyManifest reads them. With no manifest in data and
   // none in doc, the newest lock, it is true; with one of them only, a check with no row or
   // whose row has no Result file, or a manifest without a step, it is false. install is the
-  // one of installsOf, with the modules of the plugin of context, the settings of context and
-  // their full-suite limit (relockSettings), and those of the entry of each folder of a change
-  // request in the inputs of context (folderSettings); for an install that installsOf cannot
-  // compute, such as one of files that git cannot list, two modules whose rows apply or an
-  // install_command of another form, it returns that Missing, whose fix the check gives. A
-  // push check and end --offline list no files of a commit, so there install is the one of
-  // data when acceptedInstall accepts it. env is the environment of the call, and top the
-  // working folder.
+  // one of installsOf, with the install command of the inputs of context (installOf) and the
+  // full-suite limit of its settings (relockSettings), and those of the entry of each folder of
+  // a change request in the inputs of context (folderSettings); for inputs or settings that
+  // cannot be read it returns that Missing, whose fix the check gives. In a push check and end
+  // --offline, install is the one of data when acceptedInstall accepts it. env is the
+  // environment of the call, and top the working folder.
   function sameManifest(data, doc, plan, context) {
     const { env } = context;
     const top = context.workingFolder || process.cwd();
@@ -527,10 +523,10 @@ module.exports = (lib) => {
       return isDeepStrictEqual(has, wanted);
     }
     try {
-      const { settings, minutes } = relockSettings(context);
+      const { minutes } = relockSettings(context);
       const real = fs.realpathSync(top);
-      const install = installsOf(wanted.put_back.base, { plugin: context.plugin,
-        top: real, homes, minutes, settings, env,
+      const install = installsOf(wanted.put_back.base, { homes, minutes,
+        install: installOf(context.inputs, real, env),
         folders: folderSettings(context.inputs, real, env) });
       if (install.length) wanted.install = install;
     } catch (error) {
@@ -540,40 +536,34 @@ module.exports = (lib) => {
     return isDeepStrictEqual(has, wanted);
   }
 
-  // relockSettings returns { settings, minutes }: the object software-factory of the
-  // extensions of context, {} for none, and the full-suite limit of those settings, the
-  // minutes of each install. Limits of another form exit 3 with the fix.
+  // relockSettings returns { minutes }: the full-suite limit of the object software-factory of
+  // the extensions of context, the minutes of each install. Limits of another form exit 3 with
+  // the fix.
   function relockSettings(context) {
     const got = context.extensions()['software-factory'];
     const settings = got === undefined ? {} : got;
     const findings = repositorySettings.check(settings, [LIMITS]);
     if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
-    return { settings, minutes: { ...DEFAULTS,
+    return { minutes: { ...DEFAULTS,
       ...(isObject(settings[LIMITS]) ? settings[LIMITS] : {}) }.full_suite };
   }
 
   // acceptedInstall reports whether install, the member install of the step manifest of a
-  // relock, holds only commands that the composed harness gives without the files of a
-  // commit: at most one entry for each repository of base, each with the command of an
-  // install row of a module of the plugin of context, or, for the run's repository, the
-  // setting install_command, and minutes from 1 to the full-suite limit of the settings of
-  // context. A repository whose folder in homes is that of a change request takes the
-  // install_command and the full-suite limit of its entry instead (folderSettings), as
-  // installsOf does. No install is accepted only when kept, the install of the newest lock, is
-  // none too. Settings or rows that cannot be read return their Missing, whose fix the check
-  // gives.
+  // relock, holds only the commands that the inputs of context give: at most one entry for
+  // each repository of base, for the run's repository with its install command (installOf),
+  // and minutes from 1 to the full-suite limit of the settings of context. A repository whose
+  // folder in homes is that of a change request takes the install command and the full-suite
+  // limit of its entry instead (folderSettings), as installsOf does. No install is accepted
+  // only when kept, the install of the newest lock, is none too. Inputs or settings that
+  // cannot be read return their Missing, whose fix the check gives.
   function acceptedInstall(install, base, context, kept, homes) {
     if (install === undefined) return kept === undefined;
     if (!Array.isArray(install)) return false;
     let setting;
-    let rows;
     let most;
     try {
-      const { settings, minutes } = relockSettings(context);
-      setting = checkCommands.installSetting(settings);
-      most = minutes;
-      rows = new Set(checkCommands.moduleRows(context.plugin).flatMap((one) => one.rows
-        .filter((row) => row.kind === checkCommands.INSTALL).map((row) => row.command)));
+      most = relockSettings(context).minutes;
+      setting = installOf(context.inputs, context.workingFolder || process.cwd(), context.env);
     } catch (error) {
       if (error instanceof Missing) return error;
       throw error;
@@ -592,9 +582,8 @@ module.exports = (lib) => {
         const folder = repository === undefined ? undefined : homes.get(repository);
         const own = typeof folder === 'string' && folder.startsWith(`${FOLDERS}/`)
           ? folders(folder) : null;
-        const allowed = own ? checkCommands.installSetting(own.settings)
-          : repository === undefined ? setting : undefined;
-        return typeof command === 'string' && (rows.has(command) || command === allowed) &&
+        const allowed = own ? own.install : repository === undefined ? setting : undefined;
+        return typeof command === 'string' && command === allowed &&
           Number.isInteger(minutes) && minutes >= 1 && minutes <= (own ? own.minutes : most);
       });
     } catch (error) {
@@ -1507,68 +1496,22 @@ module.exports = (lib) => {
     return { steps, put_back: { base, folders, keep, steps: steps.map((step) => step.id) } };
   }
 
-  // filesAt returns the paths of the files of one, an entry of put_back.base, at its commit in
-  // its repository, whose top folder is folder, as git ls-tree --full-tree lists them and
-  // listed of lib/check-commands.cjs reads them. A commit that git cannot list exits 3 with
-  // the line for a member and git's first line, or the cause when the commit is no full
-  // commit or folder is missing, and the error has unread set to one.
-  function filesAt(folder, one, env) {
-    const { commit } = one;
-    const full = typeof commit === 'string' && git.COMMIT.test(commit);
-    const there = Boolean(folder) && fs.existsSync(folder);
-    const ran = full && there ? git.git(folder, ['ls-tree', '-r', '-z', '--name-only',
-      '--full-tree', commit], { env, raw: true }) : null;
-    if (ran && !ran.error && ran.status === 0) return checkCommands.listed(ran.stdout);
-    const name = one.repository === undefined ? 'the run\'s repository'
-      : short(one.repository, 40);
-    let why;
-    if (!full) why = `${lib.schema.shown(commit ?? null)} is no full commit.`;
-    else if (!there) why = 'The working folder has no folder of the repository.';
-    else if (ran.error) why = ran.error.message;
-    else {
-      why = String(ran.stderr || '').split('\n').map((line) => line.trim()).find(Boolean) ||
-        `git ls-tree exited with ${ran.status}.`;
-    }
-    if (secrets.scanLine(why, secrets.secretValues(env))) {
-      why = 'Its error line has a key, so the line is left out.';
-    }
-    const error = new Missing(`Report to a member: git ls-tree of ${name} at ` +
-      `${String(commit).slice(0, 12)} failed.`, [why.slice(0, 100)]);
-    error.unread = one;
-    throw error;
-  }
-
   // installsOf returns the member install of a step manifest whose put_back.base is base: one
-  // entry { repository?, command, minutes } for each repository of base that has an install
+  // entry { repository?, command, minutes } for each repository of base with an install
   // command, in the order of base, with minutes the full-suite limit. The run's repository
-  // takes install_command of settings, the object software-factory, and the folder of a change
-  // request that of its settings, which folders returns for its folder below top as
-  // { settings, minutes }, with its full-suite limit; else, as a further repository does, it
-  // takes the install row of a module of plugin that applies to its files at its commit of base
-  // (installOf of lib/check-commands.cjs). top is the working folder, and homes the folder of
-  // each other repository below it, by its name. With no install row in any module, it lists
-  // no files. A list of files that git cannot read, and two modules whose rows apply, exit 3
-  // with their fix (filesAt, installOf).
-  function installsOf(base, { plugin, top, homes, minutes, settings, env, folders }) {
-    const setting = checkCommands.installSetting(settings);
-    let modules = null;
+  // takes install, the command that its qory.yaml sets, and the folder of a change request the
+  // one of its entry, which folders returns for its folder below the working folder as
+  // { install, minutes }, with its full-suite limit. homes is the folder of each other
+  // repository below the working folder, by its name. A further repository takes none.
+  function installsOf(base, { homes, minutes, install, folders }) {
     const out = [];
     for (const one of base) {
       const further = one.repository !== undefined;
       const folder = further ? homes.get(one.repository) : '';
       const own = further && folder !== undefined && folder.startsWith(`${FOLDERS}/`)
         ? folders(folder) : null;
-      let command = !further ? setting
-        : own ? checkCommands.installSetting(own.settings) : undefined;
-      if (command === undefined) {
-        modules = modules || checkCommands.moduleRows(plugin);
-        if (!modules.some((module) => module.rows.some((row) =>
-          row.kind === checkCommands.INSTALL))) continue;
-        const files = filesAt(folder === undefined ? null : path.join(top, folder), one, env);
-        command = checkCommands.installOf({ modules, files,
-          repository: own ? undefined : one.repository });
-      }
-      if (command !== null) {
+      const command = !further ? install : own ? own.install : undefined;
+      if (command !== undefined) {
         out.push({ ...(further ? { repository: one.repository } : {}), command,
           minutes: own ? own.minutes : minutes });
       }
@@ -1576,18 +1519,27 @@ module.exports = (lib) => {
     return out;
   }
 
+  // installOf returns the install command that the qory.yaml of the run's repository sets, as
+  // inputs, the path of the run's inputs.json, gives it (commands of
+  // lib/repository-settings.cjs), or undefined. Inputs that cannot be read exit 3 with the fix.
+  function installOf(inputs, top, env) {
+    const got = repositorySettings.commands({ inputs, top, env });
+    if (got.problem) throw new Missing(got.problem, got.more);
+    return got.commands.install;
+  }
+
   // folderSettings returns a function of the folder of a change request below top that returns
-  // { settings, minutes, targeted } of that folder: the object software-factory of its entry in
-  // inputs, the path of the run's inputs.json, and its full-suite and targeted-check limits, as
-  // run targeted --folder reads them (read of lib/repository-settings.cjs and limits of
-  // lib/limits.cjs, with folder). Settings that cannot be read exit 3 with the fix.
+  // { install, minutes, targeted } of that folder: the install command of its entry in inputs,
+  // the path of the run's inputs.json, and its full-suite and targeted-check limits, as run
+  // targeted --folder reads them (commands of lib/repository-settings.cjs and limits of
+  // lib/limits.cjs, with folder). Inputs that cannot be read exit 3 with the fix.
   function folderSettings(inputs, top, env) {
     return (folder) => {
       const limit = limits({ inputs, top, env, folder });
       if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
-      const got = repositorySettings.read({ inputs, top, env, folder });
+      const got = repositorySettings.commands({ inputs, top, env, folder });
       if (got.problem) throw new Missing(got.problem, got.more);
-      return { settings: got.settings, minutes: limit.minutes.full_suite,
+      return { install: got.commands.install, minutes: limit.minutes.full_suite,
         targeted: limit.minutes.targeted_checks };
     };
   }
@@ -1830,7 +1782,7 @@ module.exports = (lib) => {
   // start.commits, and the base of the folder of a change request its head: the writer committed
   // the check there in this session, after the start. Each step has the targeted-check limit of
   // its check's folder. install is the one of installsOf, with the full-suite limit and the
-  // settings of inputs, and those of the entry of each folder of a change request. A plan
+  // install command of inputs, and those of the entry of each folder of a change request. A plan
   // whose bytes have another SHA-256, and a manifest with a fault, exit 3 with its fix.
   function writeManifest(data, io, store, number, sha256, start, inputs) {
     const top = fs.realpathSync(io.cwd);
@@ -1845,7 +1797,6 @@ module.exports = (lib) => {
     const { results, cells } = planInputs(plan, number, data, top, homes, names);
     const limit = limits({ inputs, top, env: io.env });
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
-    const { settings } = repositorySettings.read({ inputs, top, env: io.env });
     const folders = folderSettings(inputs, top, io.env);
     // Each check runs with the targeted-check limit of its folder, as run targeted --folder.
     const minutes = data.checks.map((check) => {
@@ -1881,8 +1832,8 @@ module.exports = (lib) => {
       bases.set(repository, commits[0]);
     }
     const manifest = manifestOf(data, { results, cells, homes, bases, names, minutes });
-    const install = installsOf(manifest.put_back.base, { plugin: io.plugin, top, homes,
-      minutes: limit.minutes.full_suite, settings, env: io.env, folders });
+    const install = installsOf(manifest.put_back.base, { homes,
+      minutes: limit.minutes.full_suite, install: installOf(inputs, top, io.env), folders });
     if (install.length) manifest.install = install;
     const problem = manifestProblem(manifest, top, homes);
     if (problem) throw new Missing(problem[0], problem.slice(1));
@@ -1974,10 +1925,11 @@ module.exports = (lib) => {
   // Result file lies in its repository and outside the locked files (manifestProblem), each
   // step's command is its check's command, and each kept file lies in a folder of
   // put_back.folders and is no locked file. qory runs the lock that source.json of the step
-  // results names. install is the one of installsOf, with the settings of the inputs.json of
-  // the run, or of the harness report outside one, and their full-suite limit as its minutes
-  // (settingsOf). A further base whose files git cannot list gets the finding on the history
-  // of its repository, ahead of any finding on install.
+  // results names. install is the one of installsOf, with commands.install of qory.commands
+  // in the inputs.json of the run, or of the entry of a folder, and none outside a run, and the
+  // full-suite limit as its minutes (settingsOf). Inputs that cannot be read give their
+  // finding ahead of those on put_back.keep, on a manifest that differs from the lock, and on
+  // the history of a repository.
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
@@ -2035,14 +1987,13 @@ module.exports = (lib) => {
       return findings;
     };
     try {
-      const { settings, minutes: full, inputs } = settingsOf(io, top);
-      const install = installsOf(wanted.put_back.base, { plugin: io.plugin, top, homes,
-        minutes: full, settings, env: io.env, folders: folderSettings(inputs, top, io.env) });
+      const { minutes: full, inputs } = settingsOf(io, top);
+      const install = installsOf(wanted.put_back.base, { homes, minutes: full,
+        install: installOf(inputs, top, io.env), folders: folderSettings(inputs, top, io.env) });
       if (install.length) wanted.install = install;
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
-      const history = error.unread && error.unread.repository !== undefined ? descends() : [];
-      return history.length ? history : [[error.message, ...error.more]];
+      return [[error.message, ...error.more]];
     }
     if (!plan) {
       const lockedKeys = new Set(wanted.steps[0].read_only.map(placeKey));
@@ -2093,20 +2044,16 @@ module.exports = (lib) => {
     return [];
   }
 
-  // settingsOf returns { settings, minutes, inputs } of the install that lock --verify
-  // computes: settings, the object software-factory of the inputs.json of the run (homeStart
-  // of lib/start.cjs), or of the harness report of top outside a run, minutes, the full-suite
-  // limit of those settings, as lock writes them, and inputs, the path of that inputs.json, or
-  // undefined outside a run. Settings that cannot be read, or limits of
-  // another form, exit 3 with the fix.
+  // settingsOf returns { minutes, inputs } of the install that lock --verify computes: the
+  // full-suite limit of the settings of the inputs.json of the run (homeStart of lib/start.cjs),
+  // or of the harness report of top outside a run, as lock writes them, and inputs, the path of
+  // that inputs.json, or undefined outside a run. Limits of another form exit 3 with the fix.
   function settingsOf(io, top) {
     const inputs = starts.runId(io, 'lock --verify')
       ? starts.homeStart(io, undefined, undefined, 'lock --verify').inputs : undefined;
     const limit = limits({ inputs, top, env: io.env });
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
-    const got = repositorySettings.read({ inputs, top, env: io.env });
-    if (got.problem) throw new Missing(got.problem, got.more);
-    return { settings: got.settings, minutes: limit.minutes.full_suite, inputs };
+    return { minutes: limit.minutes.full_suite, inputs };
   }
 
   // verifyPlan returns the findings of lock --verify on build_plan and step_manifest of data,

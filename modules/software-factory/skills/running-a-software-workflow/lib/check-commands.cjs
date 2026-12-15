@@ -2,12 +2,10 @@
 // top of each module, in the form of schemas/check-commands.schema.json, read from the folders
 // that moduleFolders of core returns. The verb commands prints them for the build planner, and
 // the check of ## Commands of a build plan and a proposal reads them for a Source of the form
-// "module: <name>". A repository picks one module for a kind under
-// harness.extensions.software-factory.check_commands of its qory.yaml. The kind targeted takes
-// a row of each module, one per test tool, while no tracked file matches the tests of two. A
-// row of the kind install is no check: installOf picks it for the step manifest of the
-// acceptance lock and for the start of the full row, and the setting install_command counts in
-// its place.
+// "module: <name>". The kinds are those of a plan, targeted and serve. A repository picks one
+// module for a kind under harness.extensions.software-factory.check_commands of its qory.yaml.
+// The kind targeted takes a row of each module, one per test tool, while no tracked file
+// matches the tests of two.
 'use strict';
 
 const fs = require('node:fs');
@@ -27,10 +25,6 @@ const CHANGE_FILE = 'change-commands.json';
 // repository keeps it and in the harness home, where qory composes it at modules/<name>/.
 const fileLabel = (name, base = FILE) => `${base} of the module ${name}`;
 const KEY = 'check_commands';
-// The kind of the rows that install what the checks need, and the setting of the run's
-// repository that counts in their place: a command, not a module name.
-const INSTALL = 'install';
-const INSTALL_KEY = 'install_command';
 // The most bytes of one check-commands.json: a module has a few rows.
 const MAX_BYTES = 256 * 1024;
 // The most characters of the first line of a finding: the fix.
@@ -38,8 +32,6 @@ const LINE = 100;
 // The kinds that take the row of each module, each for the files of its tests. Another kind
 // takes the row of one module.
 const BY_TESTS = new Set(['targeted']);
-// The kinds whose row may have tests that nothing but the verb reads.
-const MAY_TEST = new Set(['full']);
 // A placeholder of a command: {path} or {folder} with no $ directly before it. The schema of
 // check-commands.json has the same pattern, and the code that fills a command reads it here.
 const PLACEHOLDER = /(?<!\$)\{(?:path|folder)\}/g;
@@ -57,10 +49,8 @@ module.exports = (lib) => {
     if (!loaded.has(base)) loaded.set(base, schema.load(SCHEMAS, base.replace(/\.json$/, '')));
     return loaded.get(base);
   };
-  // kinds returns the kinds of a row, in the order of the schema, which the verb prints, with
-  // no install: no build plan has that kind.
-  const kinds = () => rowSchema().schema.items.properties.kind.enum
-    .filter((kind) => kind !== INSTALL);
+  // kinds returns the kinds of a row, which are those of a plan, in the order of the schema.
+  const kinds = () => rowSchema().schema.items.properties.kind.enum;
 
   // fitted returns make(label), where label is the fileLabel of the file base of the module
   // name, with name cut so that the first line of the text keeps at most LINE characters. A
@@ -187,9 +177,8 @@ module.exports = (lib) => {
   // placeholders returns each placeholder of command, in order, such as ['{path}'].
   const placeholders = (command) => command.match(PLACEHOLDER) || [];
 
-  // testsRule returns what the Test files of a row of kind are: 'needed', 'optional' or 'none'.
-  const testsRule = (kind) => (BY_TESTS.has(kind) ? 'needed' : MAY_TEST.has(kind) ? 'optional'
-    : 'none');
+  // testsRule returns what the Test files of a row of kind are: 'needed' or 'none'.
+  const testsRule = (kind) => (BY_TESTS.has(kind) ? 'needed' : 'none');
 
   // testFiles returns the globs of cell, the Test files cell of a table of commands, as
   // lineText writes them: each in backticks, with commas or spaces between them. It returns
@@ -209,7 +198,7 @@ module.exports = (lib) => {
   }
 
   // kindWords returns the kinds of list in words, with the verb for their number, such as
-  // "targeted and full have" from have, or "targeted takes" from take.
+  // "targeted and serve have" from have, or "targeted takes" from take.
   const kindWords = (list, verb) => `${names(list, 'and')} ` +
     (list.length > 1 ? verb : { have: 'has' }[verb] || `${verb}s`);
 
@@ -247,39 +236,6 @@ module.exports = (lib) => {
       : repositorySettings.entryExtensions(got.qory, folder);
     if (found.problem) throw new Missing(found.problem, found.more);
     return found.settings;
-  }
-
-  // installSetting returns install_command of settings, the object software-factory, or
-  // undefined. A value in another form exits 3 with the findings of the schema, as picks does.
-  function installSetting(settings) {
-    const findings = repositorySettings.check(settings, [INSTALL_KEY]);
-    if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
-    return settings ? settings[INSTALL_KEY] : undefined;
-  }
-
-  // installOf returns the install command of a repository whose tracked files are files: the
-  // setting, when given, else the first install row that applies of the one module of modules
-  // that has such a row, else null. repository is the name of a further repository, undefined
-  // for the run's repository, which alone takes the setting. Two modules or more with a row
-  // that applies exit 3: the setting joins their commands in the run's repository, and only a
-  // member can change the modules of a further one.
-  function installOf({ modules, files, setting, repository }) {
-    if (setting !== undefined) return setting;
-    const offered = modules.flatMap(({ name, rows }) => {
-      const row = rows.find((one) => one.kind === INSTALL && applies(one, files));
-      return row ? [{ module: name, command: row.command }] : [];
-    });
-    if (offered.length < 2) return offered.length ? offered[0].command : null;
-    const list = offered.map((one) => one.module);
-    const count = (word) => (list.length === 2 ? word : String(list.length));
-    if (repository === undefined) {
-      throw new Missing(`Set harness.extensions.software-factory.${INSTALL_KEY} in qory.yaml to ` +
-        'the install command.', [`${count('Two')} modules offer install commands: ` +
-        `${names(list, 'and')}.`]);
-    }
-    throw new Missing(`Report to a member: ${count('two')} modules offer install commands for ` +
-      `${cut(repository, 40)}.`, [`${names(list, 'and')} offer one each, and the setting in ` +
-      'qory.yaml applies to the run\'s repository only.']);
   }
 
   // names returns the names of list, one module each, joined with word, such as "jest or
@@ -362,46 +318,13 @@ module.exports = (lib) => {
     row.result ? row.result.file : 'none', row.result ? row.result.format : 'none',
     `module: ${module}`].join(' | ') + (row.address ? `\nApp address: ${row.address}` : '');
 
-  // withInstall returns command, the full row of a module, as `<install> && <command>`, so that
-  // the full suite installs what it needs first, as qory runs it in a fresh copy with sh -c.
-  // With install null, the checkout has no install command, and it returns command.
-  const withInstall = (command, install) => (install === null ? command
-    : `${install} && ${command}`);
-
-  // installsOf returns each install command that may come before the full row of a checkout
-  // whose tracked files are files, with settings, the object software-factory: the one of
-  // installOf. With files null, as in a push check, any install row may apply, so it returns
-  // null, for none, and the setting or each install command that a module offers.
-  function installsOf(modules, files, settings) {
-    const setting = settings === undefined ? undefined : installSetting(settings);
-    if (files !== null) return [installOf({ modules, files, setting })];
-    const rows = modules.flatMap(({ rows: all }) => all.filter((row) => row.kind === INSTALL)
-      .map((row) => row.command));
-    return [null, ...new Set(setting === undefined ? rows : [setting])];
-  }
-
   // offeredCommands returns { lines, findings } of the modules of plugin for the checkout whose
-  // top folder is top, with the picks of settings, the object software-factory. The full row
-  // has the install command of the checkout before it (withInstall). Two modules that offer an
-  // install command, with no setting, leave the full row out with the finding of installOf. A
-  // failed git ls-files exits 3.
+  // top folder is top, with the picks of settings, the object software-factory. A failed git
+  // ls-files exits 3.
   function offeredCommands({ plugin, env, top, settings, folder = '.' }) {
     const files = listed(git.ok(Missing, top, ['ls-files', '-z'],
       'Run commands in the checkout of the work', { env, raw: true }));
-    const modules = moduleRows(plugin);
-    const got = choose(offers(modules, files), picks(settings, folder), files);
-    const full = got.lines.find((one) => one.kind === 'full');
-    if (full) {
-      const setting = settings === undefined ? undefined : installSetting(settings);
-      try {
-        const install = installOf({ modules, files, setting });
-        full.row = { ...full.row, command: withInstall(full.row.command, install) };
-      } catch (error) {
-        if (!(error instanceof Missing)) throw error;
-        got.lines.splice(got.lines.indexOf(full), 1);
-        got.findings.push([error.message, ...error.more].join('\n'));
-      }
-    }
+    const got = choose(offers(moduleRows(plugin), files), picks(settings, folder), files);
     return { lines: got.lines, findings: got.findings.map((one) => fileOf(one, folder)) };
   }
 
@@ -445,9 +368,8 @@ module.exports = (lib) => {
   // kind counts: the module of a pick is the one that offers kind. The picks are those of the
   // qory.yaml of folder: of the run's repository for '.', else of its entry in
   // qory.change_requests (folderSettings), and none for a folder that the run lacks. A push
-  // check, and a check in a folder that is in no checkout, take a row of any when. The command
-  // of full has the install command of the checkout before it, as offeredCommands prints it.
-  // end --offline checks nothing here.
+  // check, and a check in a folder that is in no checkout, take a row of any when. end
+  // --offline checks nothing here.
   // shortcut: a push check has no checkout, so a row of any when counts there; replace it when
   // qory gives the push check the list of files.
   function moduleSource(context, kind, module, command, folder = '.') {
@@ -459,19 +381,13 @@ module.exports = (lib) => {
       const files = checkoutFiles(context, folder);
       const settings = folder === '.' ? context.extensions()['software-factory']
         : folderSettings(context, folder);
-      const modules = moduleRows(context.plugin);
-      context.moduleOffers.set(folder, { byKind: offers(modules, files),
-        chosen: picks(settings === undefined ? {} : settings, folder), modules, files, settings });
+      context.moduleOffers.set(folder, { byKind: offers(moduleRows(context.plugin), files),
+        chosen: picks(settings === undefined ? {} : settings, folder) });
     }
-    const offered = context.moduleOffers.get(folder);
-    if (kind === 'full' && !offered.installs) {
-      offered.installs = installsOf(offered.modules, offered.files, offered.settings);
-    }
-    const { byKind, chosen, installs } = offered;
+    const { byKind, chosen } = context.moduleOffers.get(folder);
     const pick = Object.hasOwn(chosen, kind) ? chosen[kind] : undefined;
     const rows = (byKind.get(kind) || []).filter((one) => one.module === module &&
-      (pick === undefined || pick === module)).flatMap((one) => (kind === 'full'
-      ? installs.map((install) => withInstall(one.row.command, install)) : [one.row.command]));
+      (pick === undefined || pick === module)).map((one) => one.row.command);
     if (rows.includes(command)) return null;
     if (pick !== undefined && pick !== module) {
       return `${setting(kind, folder)} picks ${cut(pick, 40)}`;
@@ -486,10 +402,10 @@ module.exports = (lib) => {
     offeredCommands, lineText, moduleSource, checkoutFiles, isTop, sharedFile, placeholders,
     testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
-    CHANGE_FILE, fileLabel, INSTALL, installSetting, installOf,
-    // The kinds whose row may have Test files, and the kinds whose command may have a
-    // placeholder, each in words with a verb, as kindWords returns them.
-    testKinds: (verb) => kindWords([...BY_TESTS, ...MAY_TEST], verb),
+    CHANGE_FILE, fileLabel,
+    // The kinds whose row has Test files and whose command may have a placeholder, in words
+    // with a verb, as kindWords returns them.
+    testKinds: (verb) => kindWords([...BY_TESTS], verb),
     pathKinds: (verb) => kindWords([...BY_TESTS], verb),
     // rowNumbers returns list, the numbers of rows, in words: "1 and 2", or "1, 2, and 3".
     rowNumbers: (list) => names(list.map(String), 'and'),

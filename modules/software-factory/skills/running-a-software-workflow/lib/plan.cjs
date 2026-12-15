@@ -354,7 +354,7 @@ module.exports = (lib) => {
   }
 
   // oneRow returns the row of kind in commands, as commandsOf returns them, that a caller of
-  // a kind with one row, such as lint or serve, takes: the first row with a command, else the
+  // a kind with one row, such as serve, takes: the first row with a command, else the
   // first row, or undefined. A targeted row is picked by path, with rowsFor or checkRow.
   function oneRow(commands, kind) {
     const rows = commands[kind] || [];

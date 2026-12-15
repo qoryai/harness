@@ -16,10 +16,10 @@ run could not load the rules it needs, so the review of the change did not start
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the path of the input file. `<folder>` is the artifact folder.
-`<reports>` is `qory.review_session.reports`, and `<suite>` is
-`qory.review_session.suite_result`. `<previous>` is
-`--previous <qory.review_session.previous_findings>` when the input file has that member,
-else nothing.
+`<reports>` is `qory.review_session.reports`. `<suite>` is
+`--suite <qory.review_session.suite_result>`, and `<previous>` is `--previous
+<qory.review_session.previous_findings>`, each when the input file has that member, else
+nothing.
 
 Write `points.json` only for an end through "Points" of `running-a-workflow`, and no other
 file.
@@ -31,7 +31,7 @@ file.
    and read `<folder>/feedback/main/v<F>/feedback.json`. Each entry of its `points` whose
    `sort` is `fix` is a point of feedback. Do not take them from `feedback points`: it lists
    only a point that no step has built yet.
-2. When the input file has no `qory.review_session`, or `<reports>`, `<suite>`,
+2. When the input file has no `qory.review_session`, or `<reports>`,
    `qory.review_session.diff` or `qory.start_artifacts` is missing, start nothing and end
    as "Failures" lists, with "The review of the change did not start, because the input
    file has no review session."
@@ -50,13 +50,13 @@ Start it in the foreground. Pass it the path of the input file, `<inputs>`, and 
 `<folder>/feedback/main/v<F>/feedback.json` of step 1 of "The order of the run" when it has
 a point of feedback. Pass nothing else. The reviewer checks that the change meets each
 point. It reads the commit, the diff, the other folders of the change in `repositories`,
-the earlier findings, `<reports>` and `<suite>` from `qory.review_session`. Read no report,
+the earlier findings, and `reports` and `suite_result` of `qory.review_session`. Read no report,
 start it once, and fix no report.
 
 ## The round
 
-Run `<skill folder>/checks.cjs findings round <reports> --reviewers code-reviewer --suite
-<suite>` once, with `<previous>` at the end.
+Run `<skill folder>/checks.cjs findings round <reports> --reviewers code-reviewer <suite>
+<previous>` once.
 
 - With 0 or 1, run no verdict, and end with the last line of `findings round`. qory then
   sends the verdict: `changes-requested` while a blocking finding of the stage is open, else

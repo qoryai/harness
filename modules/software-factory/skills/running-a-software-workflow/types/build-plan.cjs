@@ -32,10 +32,9 @@ module.exports = (lib) => {
   // the sections of SECTIONS, with the name of the folder: one per folder that a row has.
   const FOLDER_TITLE = /^Commands in ([a-z0-9]+(?:-[a-z0-9]+)*)$/;
   const DELIVERABLE_COLUMNS = ['Id', 'Change', 'Criteria', 'Files', 'Check'];
-  const KINDS = ['targeted', 'lint', 'types', 'build', 'full', 'serve'];
-  // The kinds that each plan has: the session runs them after each agent. serve is needed
-  // only for a criterion planned as Demo.
-  const REQUIRED = KINDS.filter((kind) => kind !== 'serve');
+  const KINDS = ['targeted', 'serve'];
+  // The kinds that each plan has. serve is needed only for a criterion planned as Demo.
+  const REQUIRED = ['targeted'];
 
   const plainCell = (cell) => cell.replace(/`/g, '').trim();
 
@@ -356,9 +355,7 @@ module.exports = (lib) => {
     // writes the suite in a file that Files can name.
     const steps = new Set((rows || []).map((row) => row.id));
     const found = commandsTable(run, part, { file: FILE, kinds: KINDS, required: REQUIRED, steps,
-      folder, noSuite: `Write a command for full in ## ${part.title} of ${FILE}.\nIf the ` +
-        'repository has no full test suite, add a step that creates one, and write its command ' +
-        'in the row.' });
+      folder });
     if (!found || part.title !== 'Commands') return found && found.given;
     if (live.some((criterion) => criterion.check.startsWith('Demo: ')) &&
       !found.seen.has('serve')) {

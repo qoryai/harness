@@ -149,26 +149,21 @@ write "Standard track.", with no `## Commands`.
 ## The commands
 
 On the fast track, write `## Commands` after `## Track`: one table with the columns `Kind`,
-`Command`, `Test files`, `Result file`, `Result format` and `Source`, with one row for each
-of the kinds `lint`, `build` and `full`, and a row `serve` when a report, a file or a module
-line shows the command that starts the app.
+`Command`, `Test files`, `Result file`, `Result format` and `Source`, with a row `serve` when
+a report, a file or a module line shows the command that starts the app, else no row. Lint,
+build and the full suite run the commands of the repository's `qory.yaml`, so write no row
+for them.
 
-- **Test files:** for `full`, the globs of its module line, each in backticks, or `none`.
-  Else `none`.
-- **Result file:** for `full`, the JUnit XML file that it writes, or `none`. Else `none`.
-- **Result format:** `junit` with a Result file, else `none`.
-- **Command:** one that the code explorer's report, a file or a module line shows. For
-  `lint` and `build` with none, write `none` in Command and the three cells after it, and
-  the reason in Source, such as "The repository has no linter." Never write `none` in
-  `full`.
+- **Test files, Result file, Result format:** `none`.
+- **Command:** one that the code explorer's report, a file or a module line shows.
 - **Source:** `repository: <file>`, `module: <name>` or `found: <file>:<line>`: the file
   that declares the command, the module line that offers it, or the file and line that state
   it.
 
 The session may give you module lines, of the form
 `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`. A command
-of the repository wins for its kind when it meets the rules above. Else copy the module line
-of `lint`, `build`, `full` or `serve` into the row.
+of the repository wins when it meets the rules above. Else copy the `serve` module line into
+the row.
 
 The session may also give you module points: the module pick for a kind of check in
 `qory.yaml` is missing or wrong, with its fix first. Only a person can settle a module

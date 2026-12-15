@@ -165,12 +165,15 @@ App address: \`http://localhost:3000/\`
 | Kind | Command | Test files | Result file | Result format | Source |
 |---|---|---|---|---|---|
 | targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`qory.yaml\` |
-| full | \`npm test\` | none | \`reports/junit.xml\` | junit | found: \`package.json:12\` |
-| lint | none | none | none | none | The storefront has no linter. |
-| types | \`npx tsc --noEmit\` | none | none | none | found: \`package.json:9\` |
-| build | none | none | none | none | \`package.json\` has no build script. |
 | serve | \`npm run dev\` | none | none | none | found: \`package.json:6\` |
 `;
+
+// OLD_ROWS are the rows of the kinds that a build plan had before the repository's qory.yaml
+// set lint, types, build and the full suite.
+const OLD_ROWS = ['| full | `npm test` | none | `reports/junit.xml` | junit | found: `package.json:12` |',
+  '| lint | none | none | none | none | The storefront has no linter. |',
+  '| types | `npx tsc --noEmit` | none | none | none | found: `package.json:9` |',
+  '| build | none | none | none | none | `package.json` has no build script. |'];
 
 const section = (title) => `## ${title}\n\nNone.\n`;
 const REPORT_FULL = ['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks', 'Counts',
@@ -2386,7 +2389,7 @@ const KEEP_ROW = 'Keep the Id, Change, Criteria and Check of d-2, and each path 
 const KEEP_COMMANDS = /^Keep the section Commands of build-plan\.md as version 1 has it\.$/;
 const WIDER = PLAN.replace(D2, D2.replace('`jobs/corrected-reply.ts`',
   '`jobs/corrected-reply.ts`, `jobs/labels.ts`')).replace(D3, `${D3}\n${D4}`);
-const COMMANDS = PLAN.replace('| full | `npm test` |', '| full | `npm run test` |');
+const COMMANDS = PLAN.replace('| serve | `npm run dev` |', '| serve | `npm run start` |');
 
 test('build-plan: a plan of implement-plan may add paths and rows, and keeps the rest',
   () => {
@@ -2438,8 +2441,8 @@ test('build-plan: a plan of implement-plan keeps each section of a folder and ea
   listed(root, 'build-plan', 1, 'av_bp1');
   passes(planPush(root, foldered, inRun), 'build-plan');
   // The section of a folder stays as version 1 has it.
-  fails(planPush(root, foldered.replace(inWeb, inWeb.replace('| `npm test` |',
-    '| `npm run test` |')), inRun),
+  fails(planPush(root, foldered.replace(inWeb, inWeb.replace('| `npm run dev` |',
+    '| `npm run start` |')), inRun),
     new RegExp(`^Keep the section Commands in ${web} of build-plan\\.md as version 1 has it\\.$`));
   // A row keeps the folder of its Files.
   fails(planPush(root, foldered.replace(`\`${web}: jobs/corrected-reply.ts\``,
@@ -2713,18 +2716,17 @@ test('build-plan: in the session, the scenario of a row shows each of its criter
 });
 
 test('build-plan: each kind of command once, its source, and serve for a Demo criterion', () => {
-  fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| lint |', '| style |'))),
-    /^Set the kind "style" in ## Commands of build-plan.md to one of the 6 kinds\. The kinds are targeted, lint, types, build, full, serve\.$/);
-  fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| lint |', '| full |'))),
-    /^Give the kind full one row in ## Commands of build-plan.md\.$/);
+  fails(push(fixture(), 'build-plan', planFile(`${PLAN}| style | none | none | none | none | No style. |\n`)),
+    /^Set the kind "style" in ## Commands of build-plan.md to one of the 2 kinds\. The kinds are targeted, serve\.$/);
   fails(push(fixture(), 'build-plan', planFile(`${PLAN}| serve | \`npm start\` | none | none | none | found: \`package.json:7\` |\n`)),
     /^Give the kind serve one row in ## Commands of build-plan.md\.$/);
-  fails(push(fixture(), 'build-plan', planFile(PLAN.replace('found: `package.json:12`', 'package.json'))),
-    /^Write the Source of full in build-plan.md in one of its four forms\. The forms are "repository: <file>", "module: <name>", "found: <file>:<line>" and "plan: d-<N>"\. The Source is "package.json"\.$/);
+  fails(push(fixture(), 'build-plan', planFile(PLAN.replace('found: `package.json:6`', 'package.json'))),
+    /^Write the Source of serve in build-plan.md in one of its four forms\. The forms are "repository: <file>", "module: <name>", "found: <file>:<line>" and "plan: d-<N>"\. The Source is "package.json"\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace(/\| serve .*\n/, ''))),
     /^Add the kind serve to ## Commands of build-plan.md\. A criterion is planned as Demo\.$/);
-  fails(push(fixture(), 'build-plan', planFile(PLAN.replace('The storefront has no linter.', ''))),
-    /^Write in Source why lint has no command in build-plan.md\.$/);
+  fails(push(fixture(), 'build-plan', planFile(PLAN.replace(/\| serve .*\n/,
+    '| serve | none | none | none | none |  |\n'))),
+  /^Write in Source why serve has no command in build-plan.md\.$/);
 });
 
 test('build-plan: a deliverable lists criteria of one kind of check', () => {
@@ -2790,25 +2792,21 @@ test('build-plan: a targeted command has no #, ; or &&', () => {
       `command has ${has}.`);
   }
   // Another kind gets no paths.
-  passes(push(fixture(), 'build-plan', planFile(PLAN.replace('| full | `npm test` |',
-    '| full | `npm ci && npm test` |'))), 'build-plan');
+  passes(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve | `npm run dev` |',
+    '| serve | `npm ci && npm run dev` |'))), 'build-plan');
 });
 
-test('build-plan: a row for each of targeted, lint, types, build and full', () => {
-  for (const kind of ['targeted', 'lint', 'types', 'build', 'full']) {
-    const md = PLAN.replace(new RegExp(`\\| ${kind} \\|.*\\n`), '');
-    // A full row has no line on none: it gets a command, never a none.
-    const none = kind === 'full' ? '' : ' With no command, write none in Command and the ' +
-      'reason in Source.';
-    const result = push(fixture(), 'build-plan', planFile(md));
-    fails(result,
-      new RegExp(`^Add the kind ${kind} to ## Commands of build-plan\\.md\\.${none.replace(/\./g, '\\.')}$`));
-    // fails reads each line apart, so check that no line of the finding for full says none.
-    if (kind === 'full') {
-      assert.ok(![...result.lines, ...result.findings].some((line) => /write none/.test(line)),
-        result.out);
-    }
-  }
+test('build-plan: a targeted row, and the rows of an older plan count for nothing', () => {
+  exactly(push(fixture(), 'build-plan', planFile(PLAN.replace(/\| targeted \|.*\n/, ''))),
+    'Add the kind targeted to ## Commands of build-plan.md.\nWith no command, write none in ' +
+    'Command and the reason in Source.');
+  // A plan of the time when it had a row of each of lint, types, build and full, also one
+  // with none, passes the check and the push check.
+  const older = PLAN.replace('| serve |', `${OLD_ROWS.join('\n')}\n| serve |`)
+    .replace('| full | `npm test` |', '| full | none |');
+  assert.notEqual(older, PLAN);
+  passes(push(fixture(), 'build-plan', planFile(older)), 'build-plan');
+  passes(check(fixture(), 'build-plan', planFile(older)), 'build-plan');
 });
 
 // ---- The cells of ## Commands ---------------------------------------------------------------
@@ -2890,8 +2888,8 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
   passes(push(fixture(), 'build-plan', planFile(two)), 'build-plan');
   // Another kind keeps one row.
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve |',
-    '| types | none | none | none | none | No types. |\n| serve |'))),
-  /^Give the kind types one row in ## Commands of build-plan.md\.$/);
+    '| serve | none | none | none | none | No app. |\n| serve |'))),
+  /^Give the kind serve one row in ## Commands of build-plan.md\.$/);
 });
 
 // The commands verb prints a targeted line for each module whose test files a checkout has
@@ -2953,23 +2951,15 @@ test('build-plan: the Test files of a row are globs in backticks, or none', () =
   for (const cell of ['`**/*.test.ts`', '`a/**`, `b/**`', '`a/**` `b/**`']) {
     passes(push(fixture(), 'build-plan', planFile(targetedRows(unit(cell)))), 'build-plan');
   }
-  // full may have Test files, and has none in PLAN.
-  const full = (cell) => PLAN.replace('| full | `npm test` | none |', `| full | \`npm test\` | ${cell} |`);
-  assert.notEqual(full('x'), PLAN);
-  passes(push(fixture(), 'build-plan', planFile(full('`**/*.test.ts`'))), 'build-plan');
-  exactly(push(fixture(), 'build-plan', planFile(full('all of them'))),
-    'Write the Test files of full in build-plan.md as globs in backticks, or as none.\n' +
-    'An example of a glob is `**/*.test.ts`. The cell is all of them.');
   // Another kind has none, as the word, the word in backticks or an empty cell.
+  const serve = (cell) => PLAN.replace('| serve | `npm run dev` | none |',
+    `| serve | \`npm run dev\` | ${cell} |`);
+  assert.notEqual(serve('x'), PLAN);
   for (const cell of ['', '`none`']) {
-    passes(push(fixture(), 'build-plan', planFile(PLAN.replace(
-      '| types | `npx tsc --noEmit` | none |', `| types | \`npx tsc --noEmit\` | ${cell} |`))),
-    'build-plan');
+    passes(push(fixture(), 'build-plan', planFile(serve(cell))), 'build-plan');
   }
-  exactly(push(fixture(), 'build-plan', planFile(PLAN.replace(
-    '| types | `npx tsc --noEmit` | none |', '| types | `npx tsc --noEmit` | `src/**` |'))),
-  'Write none in the Test files of types in build-plan.md: only targeted and full have ' +
-    'test files.');
+  exactly(push(fixture(), 'build-plan', planFile(serve('`src/**`'))),
+    'Write none in the Test files of serve in build-plan.md: only targeted has test files.');
   // A row with no command has none in each cell.
   const off = (cells) => targetedRows(`| targeted | none | ${cells} | The repository has ` +
     'no runner. |');
@@ -2994,20 +2984,20 @@ test('build-plan: the Result format of a row with a Result file has a reader', (
       'Set the Result format of targeted in build-plan.md to a format that the harness ' +
       `reads.\nThe formats are junit. The harness has no reader for ${named}.`);
   }
-  // types has the cells of a row with no Result file.
+  // serve has the cells of a row with no Result file.
   const cells = (result, value) => PLAN.replace(
-    '| types | `npx tsc --noEmit` | none | none | none |',
-    `| types | \`npx tsc --noEmit\` | none | ${result} | ${value} |`);
+    '| serve | `npm run dev` | none | none | none |',
+    `| serve | \`npm run dev\` | none | ${result} | ${value} |`);
   assert.notEqual(cells('x', 'y'), PLAN);
   // A row with the Result file none has the Result format none, and no empty cell.
   for (const value of ['junit', '']) {
     exactly(push(fixture(), 'build-plan', planFile(cells('none', value))),
-      'Write none in the Result format of types in build-plan.md: the row has no Result file.');
+      'Write none in the Result format of serve in build-plan.md: the row has no Result file.');
   }
   // An empty Result file is neither a path nor none, beside none and beside an empty cell.
   for (const value of ['none', '', 'junit']) {
     exactly(push(fixture(), 'build-plan', planFile(cells('', value))),
-      'Write a path or none in the Result file of types in build-plan.md: the cell is empty.');
+      'Write a path or none in the Result file of serve in build-plan.md: the cell is empty.');
   }
 });
 
@@ -3027,8 +3017,7 @@ test('build-plan: a targeted command has one placeholder at most, another kind n
     assert.deepEqual(result.lines.slice(0, 2), ['Write {path} or {folder} at most once in the ' +
       'targeted command of build-plan.md.', `  The command has ${count} of them.`], result.out);
   }
-  for (const [kind, row] of [['types', '| types | `npx tsc --noEmit` |'],
-    ['full', '| full | `npm test` |'], ['serve', '| serve | `npm run dev` |']]) {
+  for (const [kind, row] of [['serve', '| serve | `npm run dev` |']]) {
     const md = PLAN.replace(row, row.replace('` |', ' {path}` |'));
     assert.notEqual(md, PLAN);
     exactly(push(fixture(), 'build-plan', planFile(md)), `Remove {path} and {folder} from the ` +
@@ -3065,9 +3054,9 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
     [2, 'npm run e2e {path}', ['e2e/**'], 'reports/e2e.xml', 'junit'],
     [3, 'go test ./{folder}/...', ['**/*_test.go'], 'reports/go.xml', 'junit'],
   ]);
-  assert.deepEqual(commands.full, [{ row: 4, command: 'npm test', tests: null,
-    resultFile: 'reports/junit.xml', format: 'junit', source: 'found: `package.json:12`' }]);
-  assert.equal(lib.oneRow(commands, 'types').command, 'npx tsc --noEmit');
+  assert.deepEqual(commands.serve, [{ row: 4, command: 'npm run dev', tests: null,
+    resultFile: null, format: null, source: 'found: `package.json:6`' }]);
+  assert.equal(lib.oneRow(commands, 'serve').command, 'npm run dev');
   assert.equal(lib.oneRow(commands, 'locked'), undefined);
   // Catches: the stop of one targeted row, which no caller needs: oneRow returns the
   // first row with a command, also of two targeted rows or of a row with a placeholder.
@@ -3152,49 +3141,30 @@ test('the schema of check-commands.json and the table read one placeholder rule'
   const bars = schema.items.allOf.find((one) => one.then.properties &&
     one.then.properties.tests);
   assert.deepEqual(kinds.filter((kind) => lib.testsRule(kind) !== 'none'),
-    bars.if.properties.kind.not.enum);
+    [bars.if.properties.kind.not.const]);
 });
 
 test('build-plan: a Source of the form plan: d-<N> cites a step of the plan', () => {
-  const rows = ['| full | `npm test` | none | `reports/junit.xml` | junit | found: `package.json:12` |',
+  const rows = ['| serve | `npm run dev` | none | none | none | found: `package.json:6` |',
     '| targeted | `npm test --` | `**` | `reports/junit.xml` | junit | repository: `qory.yaml` |'];
   const cite = (id, to = rows) => to.reduce((plan, row) => plan.replace(row,
     row.replace(/\| [^|]* \|$/, `| plan: ${id} |`)), PLAN);
+  assert.notEqual(cite('d-1'), PLAN);
   // The plan has the steps d-1 to d-3.
   for (const id of ['d-1', 'd-2', 'd-3']) {
     passes(push(fixture(), 'build-plan', planFile(cite(id))), 'build-plan');
   }
   passes(push(fixture(), 'build-plan', planFile(PLAN.replace(rows[0],
-    rows[0].replace('found: `package.json:12`', 'plan: `d-1`')))), 'build-plan');
+    rows[0].replace('found: `package.json:6`', 'plan: `d-1`')))), 'build-plan');
   fails(push(fixture(), 'build-plan', planFile(cite('d-4'))),
-    /^Write a step d-4 in the plan, or cite another source for full\.$/);
+    /^Write a step d-4 in the plan, or cite another source for serve\.$/);
   fails(push(fixture(), 'build-plan', planFile(cite('d-4'))),
     /^Write a step d-4 in the plan, or cite another source for targeted\.$/);
   // The form has a number of one or more digits, with no 0 first.
   for (const id of ['d-0', 'd-01', 'step 1']) {
     fails(push(fixture(), 'build-plan', planFile(cite(id, [rows[0]]))),
-      /^Write the Source of full in build-plan\.md in one of its four forms\./);
+      /^Write the Source of serve in build-plan\.md in one of its four forms\./);
   }
-});
-
-test('build-plan: a full row with no command returns the finding to add a step', () => {
-  const finding = /^Write a command for full in ## Commands of build-plan\.md\. If the repository has no full test suite, add a step that creates one, and write its command in the row\.$/;
-  const row = '| full | `npm test` | none | `reports/junit.xml` | junit | found: `package.json:12` |';
-  assert.ok(PLAN.includes(row));
-  for (const cell of ['none', '`none`', '']) {
-    fails(push(fixture(), 'build-plan', planFile(PLAN.replace(row,
-      `| full | ${cell} | none | none | none | The repository has no tests. |`))), finding);
-  }
-  // A full row with no Command and no Source gets the one finding, and no second one on its Source.
-  const bare = push(fixture(), 'build-plan', planFile(PLAN.replace(row, '| full |  | none | none | none |  |')));
-  fails(bare, finding);
-  assert.equal(bare.findings.slice(0, -1).filter((line) => /full/.test(line)).length, 1,
-    bare.out);
-  // An empty Command cell fails also with a Source of a valid form.
-  fails(push(fixture(), 'build-plan', planFile(PLAN.replace(row,
-    '| full |  | none | `reports/junit.xml` | junit | found: `package.json:12` |'))), finding);
-  // A plan with a command passes; lint and build keep none with a reason.
-  passes(push(fixture(), 'build-plan', planFile(PLAN)), 'build-plan');
 });
 
 test('build-plan: the columns of both tables', () => {

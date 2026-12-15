@@ -224,14 +224,8 @@ every key of `software-factory` and its shape:
   (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C).
 - `check_commands`: for a kind of check that two modules offer commands for, such as a
   plugin of the software factory and the module of your repository, the module whose
-  command counts, with the optional keys `targeted`, `lint`, `types`, `build`, `full` and
-  `serve`, each the name of a module, and no other key.
-- `install_command`: the command that installs what the checks need in the repository of
-  the file, such as `npm ci`, one line of 1 to 1000 characters. It counts in place of the
-  install row of a module. The acceptance lock writes it into the step manifest, and the
-  full row of `checks.cjs commands` runs it first, as `<install> && <full>`. The
-  file of a change request's folder sets it for the checks in that folder, and so do its
-  `command_limits_minutes`.
+  command counts, with the optional keys `targeted` and `serve`, each the name of a module,
+  and no other key.
 - `command_limits_minutes`: time limits for the checks' commands, in whole minutes, with
   the optional keys `full_suite`, `fast_checks` and `targeted_checks`, each a whole number
   from 1 to 60, and no other key.

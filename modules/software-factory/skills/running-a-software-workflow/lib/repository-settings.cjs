@@ -450,7 +450,32 @@ function ofModule(extensions, source) {
   return { settings, source, problem: null, more: [] };
 }
 
+// commands returns { commands, problem, more } of folder: the commands of install, lint,
+// types, build and test that the qory.yaml of the repository sets, as qory passes them in the
+// file inputs, the path that --inputs takes: qory.commands for the working folder, '.', and the
+// member commands of the entry of folder in qory.change_requests for another folder of the
+// run. commands has the kinds that are set, {} for none and without inputs. A file that cannot
+// be read, or a commands that is no map, gives the problem and more, as read does.
+function commands({ inputs, top, env, folder = '.' }) {
+  if (inputs === undefined || inputs === null) return { commands: {}, problem: null, more: [] };
+  const fault = (why) => ({ commands: null, problem: 'Give --inputs the inputs.json that ' +
+    'qory wrote for the run.', more: [`${why}, so the commands of the repository are unknown.`] });
+  const got = readQory(top, inputs, env);
+  if (got.problem) return fault(got.problem);
+  const qory = got.qory || {};
+  let value = qory.commands;
+  if (folder !== '.') {
+    const entries = Array.isArray(qory.change_requests) ? qory.change_requests : [];
+    const entry = entries.find((one) => isMap(one) && one.folder === folder);
+    if (!entry) return fault(`qory.change_requests in ${INPUTS} has no entry of ${folder}`);
+    value = entry.commands;
+  }
+  if (value === undefined) return { commands: {}, problem: null, more: [] };
+  if (!isMap(value)) return fault(`commands in ${INPUTS} is ${kindOf(value)}, not a map`);
+  return { commands: value, problem: null, more: [] };
+}
+
 module.exports = {
   INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, paths, read, readInputs, readQory,
-  parseQory, setting, kindOf, isMap, entryExtensions,
+  parseQory, setting, kindOf, isMap, entryExtensions, commands,
 };
