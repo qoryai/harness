@@ -721,8 +721,8 @@ test('matrix: a green locked check is met, and a demo with film or pictures name
   // The criteria version is the approved one of the launch snapshot.
   assert.equal(doc.criteria_version, 1);
   assert.deepEqual(rows(doc), [
-    ['ac-1', 'met', 'Demo video: scenario-1'], ['ac-2', 'met', 'Demo video: scenario-1'],
-    ['ac-3', 'met', 'Pictures: scenario-2'],
+    ['ac-1', 'met', 'Demo video: scenario 1'], ['ac-2', 'met', 'Demo video: scenario 1'],
+    ['ac-3', 'met', 'Pictures: scenario 2'],
     ['ac-4', 'met', 'Locked check `tests/ac-4.test.js` passed: exit 0, 2 tests.']]);
   assert.deepEqual(doc.not_verified, []);
   // No scenario failed: the list is there and empty, as the format of qory requires.
@@ -2112,7 +2112,7 @@ const reviewed = (wk, name, findings) => fs.writeFileSync(path.join(wk.reports, 
 
 const ROUND = ['findings', 'round'];
 const BOTH = 'tamper-reviewer,verification-reviewer';
-const LOWERED = { severity: 'blocking', quote: 'Demo video: scenario-1',
+const LOWERED = { severity: 'blocking', quote: 'Demo video: scenario 1',
   problem: 'AC-1, "The saved reply for delayed orders lists the support hours as 8:00 to 20:00" ' +
     'is met on the evidence of a film that shows other hours.',
   fix: 'Lower the state of AC-1 and return the work item to Build.',

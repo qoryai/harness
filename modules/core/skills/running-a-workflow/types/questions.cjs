@@ -321,9 +321,9 @@ function keptOrder(run, all, stored, number) {
 // optionsCheck checks the options of question:
 // writing-questions (SKILL.md:142: "Offer at most 4 options"): at most 4,
 // as a decided question has its own finding in questionsCheck; and
-// writing-questions (SKILL.md:139-140: "Mark one option only, list it first"): of options that are
-// new or changed from earlier, the same question in the newest questions, at most one has
-// recommended: true, and that one is first. Whether one should be recommended is the reviewer's.
+// writing-questions (SKILL.md:139-140: "Mark one option only"): of options that are new or changed
+// from earlier, the same question in the newest questions, at most one has recommended: true.
+// Whether one should be recommended is the reviewer's.
 function optionsCheck(run, which, question, earlier) {
   if (!Array.isArray(question.options) || question.state === 'decided') return;
   run.did('options');
@@ -337,9 +337,6 @@ function optionsCheck(run, which, question, earlier) {
   if (marked.length > 1) {
     run.find(`Keep recommended on one option of ${short(which)} at most.\nOptions ` +
       `${marked.join(', ')} of ${which} are marked.`);
-  } else if (marked.length === 1 && marked[0] !== 1) {
-    run.find(`List the recommended option of ${short(which)} first.\nOption ${marked[0]} of ` +
-      `${which} is the recommended one.`);
   }
 }
 

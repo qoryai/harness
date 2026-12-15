@@ -22,8 +22,8 @@ Load `reviewing-changes` first and `judging-findings` next.
   `<start>/<type>/<name>/v<N>/<file>`, where `<file>` is `acceptance-criteria.json` or
   `acceptance-lock.json`.
 - For each row whose `evidence` starts with `Demo video: ` or `Pictures: `, the newest
-  `demo-evidence` of the scenario that it names, `<name>`, found as above, at
-  `<start>/demo-evidence/<name>/v<N>/<name>.json`.
+  `demo-evidence` of the scenario that it names, such as `scenario 2`, found as above with
+  `<name>` `scenario-2`, at `<start>/demo-evidence/<name>/v<N>/<name>.json`.
 - The file at `qory.review_session.diff`, and the read-only folder at
   `qory.review_session.commit_folder`, as the working folder is empty. When
   `qory.review_session.repositories` exists, also the `diff` and the `commit_folder` of each

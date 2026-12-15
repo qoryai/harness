@@ -1365,9 +1365,8 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     'do step 1, and go on from step 5 on that copy, as a correction.');
   inText(SCRIPTING, '5. Run `<skill folder>/checks.cjs demo check <id>',
     'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
-      '1`, then, with 0, `starts <run> implement-plan-first-scripts 12`; else `starts <run> ' +
-      'implement-plan-<n>-check-reviewer 2`. When a `starts` but the first exits with 1, run ' +
-      '`step end <step> failed`',
+      '1`; with 1, and for any other review, `starts <run> implement-plan-<n>-check-reviewer ' +
+      '2`. When a `starts` but the first exits with 1, run `step end <step> failed`',
     'For `script:<id>`, add the line "Review the first demo script" and `<id>`; for a ' +
       'correction, the line "Review the change to a demo script" and the path of the script ' +
       'that passed.',

@@ -56,10 +56,9 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
      with those lines.
    - With 0, run `<skill folder>/checks.cjs step end <step> done` for the path of the
      report file, and count the start: for the first review of `script:<id>`,
-     `starts <run> implement-plan-check-reviewer-<id> 1`, then, with 0,
-     `starts <run> implement-plan-first-scripts 12`; else
-     `starts <run> implement-plan-<n>-check-reviewer 2`. When a `starts` but the first
-     exits with 1, run `step end <step> failed`, and end as "Failures" lists. Start
+     `starts <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other
+     review, `starts <run> implement-plan-<n>-check-reviewer 2`. When a `starts` but the
+     first exits with 1, run `step end <step> failed`, and end as "Failures" lists. Start
      ${qory:agents/check-reviewer} with the input file's path, `<folder>`, the run's number,
      the notes, the path of `<scenarios>`, `<folder>/.demo/<id>.json`, and the path of the
      report file. For `script:<id>`, add the line "Review the first demo

@@ -42,7 +42,6 @@ Evidence: pictures
 - **Shows:** each `ac-N` that a step shows.
 - **Evidence:** the last line, after a blank line: `Evidence: pictures` when each step
   shows a state that stays on the screen, or `Evidence: film` for a change over time.
-- At most 12 scenarios that are not removed.
 
 ## Ids and titles
 

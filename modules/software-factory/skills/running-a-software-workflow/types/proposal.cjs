@@ -590,8 +590,8 @@ module.exports = (lib) => {
       }
       const entry = fileEntries.get(file);
       if (!entry) {
-        run.find('List each changed file in sources.json and ## Sources, or remove it from ' +
-          `## Track.\n${quote(file)} is no file of sources.json.`);
+        run.find('List each changed file in sources.json, or remove it from ## Track.\n' +
+          `${quote(file)} is no file of sources.json.`);
       } else if (explored && !explored.has(placeKey(entry.container, entry.ref))) {
         run.find('Write "Standard track." in proposal.md: a changed file is in no fact of the ' +
           `code explorer.\n${quote(file)} is in no line under "Facts:" of a report of the code ` +

@@ -162,7 +162,7 @@ module.exports = (lib) => {
   function demoScenarios(run, files) {
     const md = files.get('demo-scenarios.md');
     const previous = run.context.history('demo-scenarios', 'demo-scenarios.md');
-    // writing-demo-scenarios (SKILL.md:72-73: "no summary, no heading and no blank line"): a
+    // writing-demo-scenarios (SKILL.md:71-72: "no summary, no heading and no blank line"): a
     // version with no scenario is a file of 0 bytes, with the reasons in the version's note.
     // It replaces a newest version that has scenarios. A criterion planned as a demo still
     // needs its scenario.
@@ -190,13 +190,12 @@ module.exports = (lib) => {
     }
     // What a program reads of each scenario: its heading, its step table of at most 8 rows
     // (the steps of its demo script), its Shows: line and its Evidence line, or only its
-    // reason when removed; and at most 12 scenarios.
+    // reason when removed.
     const all = scenarios(md);
     run.did('scenarios');
     run.did('ids in steps');
     const mockup = mockupScreens(run.context);
     if (mockup) run.did('mockup screens');
-    let shown = 0;
     for (const scenario of all) {
       const name = scenario.id && idOf(scenario.id);
       const full = scenario.id ? whole(scenario.id) : '';
@@ -210,7 +209,6 @@ module.exports = (lib) => {
         run.find(`Give the removed ${name} only the line "Removed, because <the reason>."${full}`);
         continue;
       }
-      shown += 1;
       const start = firstFilled(scenario.lines);
       const found = table(scenario.lines, firstFilled(scenario.lines, start + 1));
       if (!found || !same(found.header, STEP_COLUMNS)) {
@@ -230,17 +228,13 @@ module.exports = (lib) => {
         run.find(`Cut ${name} to 8 steps: it has ${found.rows.length}.${full}`);
       }
     }
-    // The limit of starts implement-plan-first-scripts 12 in scripting-demos reviews the first
-    // script of 12 scenarios at most.
-    if (shown > 12) run.find(`Cut demo-scenarios.md to 12 scenarios that are not removed: it has ` +
-      `${shown}.`);
     if (all.length && all.every((scenario) => scenario.id && scenario.removed) && !planned(run)) {
       run.find(previous && previous.text === '' ? EMPTY_AGAIN(previous.number)
         : 'Write demo-scenarios.md with 0 bytes and report a version note: every scenario in it ' +
           'is removed.');
     }
     plannedDemos(run, all.filter((scenario) => scenario.id && !scenario.removed));
-    // writing-demo-scenarios (SKILL.md:53-54: "for each id that its note lists"): an empty
+    // writing-demo-scenarios (SKILL.md:52-53: "for each id that its note lists"): an empty
     // newest version has its ids in its note, each removed.
     let history = previous && { number: previous.number, items: scenarios(previous.text) };
     if (previous && previous.text === '') history = emptyHistory(run, previous);

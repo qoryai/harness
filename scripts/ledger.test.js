@@ -1822,9 +1822,8 @@ test('ledger: a first script with a finding ends done after a review of the fixe
   const id = 'script:scenario-1';
   const count = (name, limit) => call('starts', call.run, name, String(limit));
   assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
-  // The first review: the 1 start of the scenario and 1 of the 12 of the run.
+  // The first review: the 1 start of the scenario.
   assert.equal(count('implement-plan-check-reviewer-scenario-1', 1).status, 0);
-  assert.equal(count('implement-plan-first-scripts', 12).status, 0);
   const first = '{"steps":1}\n';
   reviewedFile(call, id, { text: first,
     findings: [finding('blocking', 'failing input: "Export each order."')] });
@@ -1855,7 +1854,6 @@ test('ledger: a third later review with only non-blocking findings ends the step
   const count = (name, limit) => call('starts', call.run, name, String(limit));
   assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
   assert.equal(count('implement-plan-check-reviewer-scenario-1', 1).status, 0);
-  assert.equal(count('implement-plan-first-scripts', 12).status, 0);
   const lines = [];
   for (let at = 1; at <= 3; at += 1) {
     const started = count('implement-plan-1-check-reviewer', 3);
@@ -1878,21 +1876,6 @@ test('ledger: a third later review with only non-blocking findings ends the step
   assert.deepEqual([row.id, row.state, row.script_sha256], [id, 'done', sha(text)]);
   assert.deepEqual(JSON.parse(fs.readFileSync(reported, 'utf8')).findings, [low]);
   assert.equal(count('implement-plan-1-check-reviewer', 3).status, 1);
-});
-
-test('ledger: the first scripts of a run have 12 starts of check-reviewer together', () => {
-  const call = resumed(work());
-  for (let at = 1; at <= 12; at += 1) {
-    assert.equal(call('starts', call.run, `implement-plan-check-reviewer-scenario-${at}`, '1')
-      .status, 0);
-    assert.equal(call('starts', call.run, 'implement-plan-first-scripts', '12').status, 0);
-  }
-  assert.equal(call('starts', call.run, 'implement-plan-check-reviewer-scenario-13', '1')
-    .status, 0);
-  const capped = call('starts', call.run, 'implement-plan-first-scripts', '12');
-  assert.equal(capped.status, 1, capped.out);
-  assert.equal(capped.lines[0], 'Start no more implement-plan-first-scripts: it has had 12 ' +
-    'starts, and the limit is 12.');
 });
 
 test('ledger: a failed step and a step of another kind end with no review', () => {

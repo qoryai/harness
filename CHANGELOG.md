@@ -1235,10 +1235,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   no flag records nothing and prints the path of the report,
   so the session runs it before each start of the reviewer and after each review. `step end`
   of a demo script compares `--script-sha256` with the reviewed file. `check-reviewer`
-  starts once for the first review of the first script of each demo scenario, and at most 12
-  times for those reviews in a run together; each later review of that script, as after a
-  finding or after a lost session, and each correction share 2 starts in each follow of
-  `implement-plan`, for all scenarios together, and a start that writes only the report
+  starts once for the first review of the first script of each demo scenario; each later
+  review of that script, as after a finding or after a lost session, and each correction
+  share 2 starts in each follow of `implement-plan`, for all scenarios together, and a start
+  that writes only the report
   of an unchanged file counts toward no limit. The reviewed content changed when the path in
   the line "The report of this file is <path>." differs from the path that the call before
   the start printed. For `checks`, the reviewed content also includes the files that the
@@ -4246,7 +4246,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one picture per step: a starting state, a table of steps, a `Shows:` line with the `ac-N`
   ids it shows, and the line `Evidence: film` or `Evidence: pictures`. The push check of
   `demo-scenarios` fails on a scenario that is not removed and has no Evidence line or
-  another value. Scenarios cover only the criteria planned as a demo, at most 12, and their
+  another value. Scenarios cover only the criteria planned as a demo, and their
   titles match the planned checks both ways. The Given/When/Then form is gone.
   `scenario-reviewer` checks that a step shows each `ac-N` on a `Shows:` line. When a rework
   leaves no scenario, the writer empties `demo-scenarios.md` to 0 bytes, and the run pushes

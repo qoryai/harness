@@ -186,8 +186,8 @@ const VERIFICATION = {
   target_version: C2,
   criteria_version: 1,
   matrix: [
-    { criterion: 'ac-1', state: 'met', evidence: 'Demo video: scenario-1' },
-    { criterion: 'ac-2', state: 'met', evidence: 'Demo video: scenario-1' },
+    { criterion: 'ac-1', state: 'met', evidence: 'Demo video: scenario 1' },
+    { criterion: 'ac-2', state: 'met', evidence: 'Demo video: scenario 1' },
     { criterion: 'ac-4', state: 'met',
       evidence: 'Locked check `tests/corrected-reply.test.ts` passed: exit 0, 4 tests.' },
   ],
@@ -5080,7 +5080,7 @@ function exampleFolder() {
   });
   version(folder, 'verification', 'main', 1, 'verification.json', verified((doc) => {
     doc.target_version = EXAMPLE_COMMIT;
-    doc.matrix = [{ criterion: 'ac-1', state: 'met', evidence: 'Demo video: scenario-1' }];
+    doc.matrix = [{ criterion: 'ac-1', state: 'met', evidence: 'Demo video: scenario 1' }];
     doc.not_verified = [];
   }));
   fs.mkdirSync(path.join(folder, '.reports'), { recursive: true });

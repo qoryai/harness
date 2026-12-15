@@ -494,13 +494,13 @@ test('proposal: the fast track states one kind, the exact change and the reason'
 test('proposal: a fast track names each changed file in a code span, as sources.json lists it', () => {
   passes(push(fast(...fastLines(FAST_CHANGE)), 'proposal'));
   fails(push(fixture(trackLines(...fastLines(FAST_CHANGE))), 'proposal'),
-    /^List each changed file in sources\.json and ## Sources, or remove it from ## Track\. "replies\/delayed-order\.md" is no file of sources\.json\.$/);
+    /^List each changed file in sources\.json, or remove it from ## Track\. "replies\/delayed-order\.md" is no file of sources\.json\.$/);
   const bare = FAST_CHANGE.replace(`\`${FAST_FILE}\``, FAST_FILE);
   fails(push(fast(...fastLines(bare)), 'proposal'),
     /^Write each changed file in a code span in the change under ## Track of proposal\.md\.$/);
   const two = FAST_CHANGE.replace('`.', '` and `replies/other.md`.');
   fails(push(fast(...fastLines(two)), 'proposal'),
-    /^List each changed file in sources\.json .* "replies\/other\.md" is no file of sources\.json\.$/);
+    /^List each changed file in sources\.json, .* "replies\/other\.md" is no file of sources\.json\.$/);
 });
 
 // explorerReport returns a report of the code explorer with each fact under "Facts:", or with
@@ -2829,16 +2829,11 @@ test('criteria: more than 7 is no finding, and the last line states the count', 
   assert.match(result.lines.at(-1), /; 8 criteria that are not removed; 0 findings\.$/);
 });
 
-test('scenarios: at most 8 steps each, and at most 12 not removed', () => {
+test('scenarios: at most 8 steps each', () => {
   const step = '| 2 | Read the sentence after the hours.';
   const steps = Array.from({ length: 8 }, (_, i) => `| ${i + 3} | Read. | The hours. | \`delayed-order-reply\` |`).join('\n');
   fails(push(fixture(['demo-scenarios.md', step, `${steps}\n${step}`]), 'demo-scenarios'),
     /^Cut scenario-1 to 8 steps: it has 10/);
-  const root = fixture();
-  for (let n = 3; n <= 13; n++) {
-    fs.appendFileSync(path.join(root, 'demo-scenarios.md'), `\n### scenario-${n}: Read the new hours\n\nStarting state: the reply is open.\n\n| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n| 1 | Read the reply. | The hours. | \`delayed-order-reply\` |\n\nShows: ac-1\n\nEvidence: pictures\n`);
-  }
-  fails(push(root, 'demo-scenarios'), /^Cut demo-scenarios.md to 12 scenarios that are not removed: it has 13/);
 });
 
 test('questions: a long context and a long explanation stay as written', () => {
@@ -9659,21 +9654,15 @@ test('questions: no answer is added or changed, and a reopen is refused', () => 
   exactly(reopen((q1) => { delete q1.history; }), refused);
 });
 
-test('questions: one recommended option at most, listed first, in new or changed options', () => {
+test('questions: one recommended option at most, in new or changed options', () => {
   const marked = (first, second) => q7({ options: [
     { title: 'The reply', explanation: 'Only the reply lists them.', ...first },
     { title: 'The help page', explanation: 'The reply links to it.', ...second }] });
   const add = (question) => questionsAfter((byId, data) => { data.questions.push(question); });
   exactly(add(marked({ recommended: true }, { recommended: true })),
     'Keep recommended on one option of q7 at most.\n  Options 1, 2 of q7 are marked.');
-  exactly(add(marked({}, { recommended: true })),
-    'List the recommended option of q7 first.\n  Option 2 of q7 is the recommended one.');
   passes(add(marked({ recommended: true }, {})));
   passes(add(marked({}, {})));
-  // q4 has its recommended option first; moved second, it is a finding, unless stored so.
-  const second = (byId) => { byId('q4').options.reverse(); };
-  fails(questionsAfter(second), /^List the recommended option of q4 first\./);
-  passes(questionsAfter(() => {}, second));
 });
 
 // checkQuestions runs the check of data as questions.json at the top of root, as a session
