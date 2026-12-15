@@ -11,7 +11,7 @@ of a run whose input file has no `target`.
 
 ## Further repositories
 
-Before the first agent starts, run once per run:
+Before the first agent starts, run:
 
 ```
 find . -maxdepth 2 -path ./.qory/repositories -type d
@@ -172,7 +172,7 @@ checks, nor does the draft of an acceptance lock before its review.
 
 ## Types in plain words
 
-Name each type in a point and in the last line of "The end" as:
+Name each type in points and the last line of "The end" as:
 "spec" for `spec`, "acceptance criteria" for `acceptance-criteria`, "technical decision
 record" for `decision-record`, "mockups" for `mockup`, "demo scenarios" for
 `demo-scenarios`, "build plan" for `build-plan`, and "acceptance lock" for
@@ -180,14 +180,12 @@ record" for `decision-record`, "mockups" for `mockup`, "demo scenarios" for
 
 ## The build ledger
 
-In a Build session, run each command with `<skill folder>/checks.cjs`. `<skill folder>` is
-the folder of the skill `running-a-workflow`, not the folder of this skill, beside it. On
-exit 3 with "Run <verb> again after the other call finishes", run it again
-once after that call. On any other exit 2, 3 or 4, end as "Failures" lists for the checks
-script.
+In a Build session, run each command with `<skill folder>/checks.cjs`. `<skill folder>` is the
+folder of the skill `running-a-workflow`, not the folder of this skill, beside it. On exit 3
+with "Run <verb> again after the other call finishes", run it again once. On any other exit 2,
+3 or 4, end as "Failures" lists for the checks script.
 
-1. After the artifact pull, run `checks.cjs resume` once. "Run <id> again" names a step that
-   runs again.
+1. After the artifact pull, run `checks.cjs resume` once.
 2. Before each step, run `checks.cjs step begin <id> <workflow> --inputs <path> <file>...`
    with the step id, the run's `in/inputs.json`, the step's data
    files, and `--folder <name>` for another folder, also on its `step end`.
@@ -204,9 +202,11 @@ script.
    - "The report of this file is <path>.": give the reviewer `<folder>/<path>` as its report
      file. With no such line before a start, end as "Failures" lists.
    - A line that starts with "Start" and the reviewer's name: when the reviewed content did
-     not change, start that reviewer again with its input, its text report and those lines,
-     to write only its report file, with no `starts`, and run the call again. After two
-     such starts, run `step end <id> failed`, and end as "Failures" lists.
+     not change, start that reviewer again with its input, its text report and those lines, to
+     write only its report file, with no `starts`, and run the call again. After two such
+     starts, run `step end <id> failed`, and end as "Failures" lists. The content changed with
+     another report path than the call before that start printed, or, for `checks`, a changed
+     file that the lock lists.
    - A line that starts with "Fix the blocking findings": push, lock and run nothing until
      the writer fixed the file and it was reviewed again.
 4. After the step, run `checks.cjs step end <id> done`, or `failed`, with `--report <file>`,
@@ -222,7 +222,7 @@ script.
      lists.
    - Else end as "Failures" lists.
 
-   `step end failed` exits 0: go on to the next step.
+   After `step end failed`, go on to the next step.
 
 ## A blocked criterion
 
@@ -328,13 +328,16 @@ causes:
 - In `review-implementation`: a line `needs a demo criterion for a screen change: <path>`
   that `checks.cjs screens` prints.
 
+Before the verdict, record each change under "Changed:" and commit each change of a done step:
+qory pushes only committed work.
+
 For the causes of `implement-plan` and its own, `checks.cjs go-back` of
-`review-implementation` writes the points and the verdict. `write-acceptance-checks` records
-each change under "Changed:", runs `step end checks failed` and the `git stash` of its
-"Failures", writes one point per criterion, "AC-3, "<first sentence>", cannot be met as
-approved: <the cause>.", and per answer, "The build cannot follow the answer "<answer>":
-<the cause>.", to `<folder>/points.json`, checks it, and runs `<qory> run verdict
-changes-requested --points <folder>/points.json` last.
+`review-implementation` writes the points and the verdict. `write-acceptance-checks` runs
+`step end checks failed` and the `git stash` of its "Failures", writes one point per
+criterion, "AC-3, "<first sentence>", cannot be met as approved: <the cause>.", and per
+answer, "The build cannot follow the answer "<answer>": <the cause>.", to
+`<folder>/points.json`, checks it, and runs `<qory> run verdict changes-requested --points
+<folder>/points.json` last.
 
 ## A screen change with no demo
 
@@ -373,8 +376,8 @@ your workflow lists, then:
 
 ## The criteria version that counts
 
-Each check reads the approved criteria version, not a newer one. A check's line that starts
-with "Report to a member" about the criteria ends the run as "Failures" lists.
+A check's line that starts with "Report to a member" about the criteria ends the run as
+"Failures" lists.
 
 ## Change mode
 
@@ -387,6 +390,5 @@ In `plan-implementation` and `write-acceptance-checks`, right after `checks.cjs 
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed.": the lines
   before it list the ids by kind, such as "Changed: ac-2, ac-4.".
 
-When `changes` exits with 2 or 3, end as "Failures" lists for the checks script. With 1,
-end as "Points" lists, with "The run stopped at the comparison of the criteria with the
-acceptance lock, because its format checks could not load."
+When `changes` exits with 1, end as "Points" lists, with "The run stopped at the comparison of
+the criteria with the acceptance lock, because its format checks could not load."

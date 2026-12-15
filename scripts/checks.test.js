@@ -13767,8 +13767,8 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
   const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   for (const [name, text] of [
-    ['running-a-software-workflow', 'When `changes` exits with 2 or 3, end as "Failures" lists ' +
-      'for the checks script. With 1, end as "Points" lists, with "The run stopped at the ' +
+    ['running-a-software-workflow', 'When `changes` exits with 1, end as "Points" lists, with ' +
+      '"The run stopped at the ' +
       'comparison of the criteria with the acceptance lock, because its format checks could ' +
       'not load."'],
     ['workflow-review-implementation', 'With 1, start no member, and end as "Points" lists, with ' +
