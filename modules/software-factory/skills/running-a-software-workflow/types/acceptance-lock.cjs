@@ -1834,11 +1834,8 @@ module.exports = (lib) => {
   // whose bytes have another SHA-256, and a manifest with a fault, exit 3 with its fix.
   function writeManifest(data, io, store, number, sha256, start, inputs) {
     const top = fs.realpathSync(io.cwd);
+    // recordPlan took number from newestPulled, which read this version's file in store.
     const plan = lib.planAt(store, io, number);
-    if (!plan) {
-      throw new Missing(`Pull build-plan version ${num(number)}, then lock again.`,
-        [`The lock records build-plan version ${num(number)}, and the pulled artifacts lack it.`]);
-    }
     if (plan.sha256 !== sha256) {
       throw new Missing(`Report to a member: the bytes of build-plan version ${num(number)} ` +
         'differ from index.json.', [`Its build-plan.md has the SHA-256 ` +
