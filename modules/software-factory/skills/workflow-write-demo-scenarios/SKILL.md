@@ -1,6 +1,6 @@
 ---
 name: workflow-write-demo-scenarios
-description: Orchestrate the demo scenarios of one ticket, the scripts of its demo films and pictures. Start the agents, decide on each finding, and push the results. Use in a headless run of the workflow write-demo-scenarios, or when a higher workflow's skill lists this one.
+description: Orchestrate the demo scenarios of one ticket. Start the agents, decide on each finding, and push the results. Use in a headless run of the workflow write-demo-scenarios, or when a higher workflow's skill lists this one.
 ---
 
 # Write demo scenarios
@@ -38,7 +38,7 @@ the target also of a run whose input file has no `target`.
    each start. When a higher workflow gives the points of a stop, quote them to the
    questions writer and the questions reviewer at each start in this step. If
    `questions.json` is at the top of the artifact folder, start the two also when the lists
-   did not change, the writer first. Any other fact or finding keeps the rule of that item.
+   did not change, the writer first.
 4. Start ${qory:agents/scenario-reviewer} with the same paths, the run's number, the notes,
    any such fact or finding, the writer's newest lists "What only a person can settle",
    "Review comments" and, when the report has it, "Version note:", and, when the writer's
@@ -52,8 +52,7 @@ the target also of a run whose input file has no `target`.
    ```
 
    When the writer's newest report has the list "Version note:", and the last line of
-   `check` before the push lists `empty file`, push the file with the note, which a member
-   reads beside the empty version. When only one of the two holds, start the writer again
+   `check` before the push lists `empty file`, push the file with the note. When only one of the two holds, start the writer again
    with that fact, as "Check before each push" lists.
 
    ```

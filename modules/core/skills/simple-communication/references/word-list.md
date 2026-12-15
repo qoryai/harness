@@ -1,7 +1,7 @@
 # Word list
 
-Open this file when you check the words in a draft (self-check questions 13, 14 and 17
-to 20 in [the skill](../SKILL.md)). Each table has the word to avoid on the left and the
+Open this file when you check the words in a draft (sentence rules 10 to 20 in [the
+skill](../SKILL.md)). Each table has the word to avoid on the left and the
 replacement on the right. A project's word list comes before this file.
 
 ## Delete

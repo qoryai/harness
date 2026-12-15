@@ -111,7 +111,7 @@ nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
 `analyze-feedback` records `passed` and the sequence goes on
-(`skills/workflow-analyze-feedback/SKILL.md:64`, `:119`), or it ends with `escalate` and its
+(`skills/workflow-analyze-feedback/SKILL.md:50`, `:94`), or it ends with `escalate` and its
 points for a member, as "Failures" of `running-a-workflow` lists
 (`skills/workflow-analyze-feedback/SKILL.md:12`).
 The session records no `changes-requested`, also when the starts of an agent run out: that

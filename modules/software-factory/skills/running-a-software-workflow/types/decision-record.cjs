@@ -389,7 +389,7 @@ module.exports = (lib) => {
       all,
       previous && { number: previous.number, items: decisions(previous.text) },
     );
-    // artifact-text (SKILL.md:14-15: "Use no image in Markdown"): no image, and writing-decisions
+    // artifact-text (SKILL.md:13-14: "Use no image in Markdown"): no image, and writing-decisions
     // allows none.
     markdownText(run, 'decision-record.md', md, { everyImage: true });
   }

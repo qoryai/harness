@@ -507,7 +507,7 @@ module.exports = (lib) => {
     const written = run.context.mode === 'check';
     // writing-proposals (SKILL.md:478-480: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
-    // artifact-text (SKILL.md:36-37: "The one exception is a file of the same artifact version")
+    // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.
     const images = (addr) => WIREFRAME.test(addr) && files.has(addr);
     atTop(run, files);

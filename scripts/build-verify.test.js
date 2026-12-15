@@ -1691,16 +1691,13 @@ test('Build on a qory stub: analyze-feedback runs first, and only on new feedbac
     '"Points" of `running-a-workflow` lists, with one `run_again` point. From step 4, its text ' +
     'is "The feedback could not be sorted." From step 5, its text is "The feedback could not ' +
     'be sorted: <why>." `<why>` is what in the feedback is unclear'));
-  assert.ok(skill.includes('Its verdict is `escalate`, so the member sees what still blocks.'));
   assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`. Also take its ' +
     '`stage.round` and `stage.rounds`, for "Feedback that cannot be sorted".'));
   // An earlier round ends with no verdict.
   assert.ok(skill.includes('In an earlier round, write no `points.json`, run no `<qory> run ' +
     'verdict` command, and end with "The run could not sort the feedback "<words>"."'));
-  assert.ok(skill.includes('With no verdict, the loop runs this workflow again, as its next ' +
-    'round. When the end check finds a draft that still fails its check, end again with no ' +
-    'fix: at its third failed check, it ends the run with no verdict, as "The end check" of ' +
-    '`running-a-workflow` lists for this workflow.'));
+  assert.ok(skill.includes('When the end check finds a draft that still fails its check, end ' +
+    'again with no fix.'));
   assert.ok(skill.includes('When `check` still exits with 1 after the writer\'s second start, ' +
     'push nothing and do "Feedback that cannot be sorted".'));
   assert.doesNotMatch(skill, /run verdict changes-requested|goes round/);

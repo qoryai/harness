@@ -290,7 +290,7 @@ module.exports = (lib) => {
     let history = previous && { number: previous.number, items: scenarios(previous.text) };
     if (previous && previous.text === '') history = emptyHistory(run, previous);
     idHistory(run, 'demo-scenarios.md', 'scenario', all, history);
-    // artifact-text (SKILL.md:14-15: "Use no image in Markdown"): no image, and
+    // artifact-text (SKILL.md:13-14: "Use no image in Markdown"): no image, and
     // writing-demo-scenarios allows none. Only
     // checking-demo-scenarios (SKILL.md:65: "the file has no image and no link") lists links: no
     // link.

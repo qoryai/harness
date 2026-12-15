@@ -493,7 +493,7 @@ function indentOf(text) {
 }
 
 // counted returns the text whose words count, as
-// artifact-text (SKILL.md:58-60: "A picture is a Mermaid diagram") counts a text: no Mermaid
+// artifact-text (SKILL.md:43-44: "A picture is a Mermaid diagram") counts a text: no Mermaid
 // block, image or line that starts with `|`. Other code blocks count.
 function counted(text) {
   const kept = [];
@@ -521,14 +521,14 @@ function characters(run, file, where, text, { oneLine = false } = {}) {
   // The place on the first line, and the whole place on the next when short() cuts it.
   const brief = short(at, 56);
   const whole = brief === at ? '' : `\nThe character is in ${at}.`;
-  // artifact-text (SKILL.md:16-20: "Tab and line feed are the only control characters"): tab and
+  // artifact-text (SKILL.md:15-17: "Tab and line feed are the only control characters"): tab and
   // line feed are the only control characters, and a member that its skill lists as having no tab
   // or line feed contains neither.
   const control = CONTROL.exec(text) || (oneLine && /[\t\n]/.exec(text));
   if (control) {
     run.find(`Remove the control character ${hex(control[0])} from ${brief}.${whole}`);
   }
-  // artifact-text (SKILL.md:21-30: "No text contains one of these characters"): the refused
+  // artifact-text (SKILL.md:18-24: "No text contains one of these characters"): the refused
   // characters.
   const refused = REFUSED.exec(text);
   if (refused) run.find(`Remove the refused character ${hex(refused[0])} from ${brief}.${whole}`);
@@ -614,7 +614,7 @@ function bareId(text, { prefixes = [], questions = true, except } = {}) {
 }
 
 // address returns what breaks the link rule of
-// artifact-text (SKILL.md:31-37: "The address of each link in a text"), or null.
+// artifact-text (SKILL.md:25-29: "The address of each link in a text"), or null.
 function address(addr) {
   if (/^http:\/\//i.test(addr)) return 'write it as https://, never http://';
   if (!/^https:\/\//.test(addr)) return 'write an absolute https:// address';
@@ -753,7 +753,7 @@ function links(
     }
     for (const link of found) {
       if (link.image) {
-        // artifact-text (SKILL.md:14-15: "Use no image in Markdown"): no image, unless the skill of
+        // artifact-text (SKILL.md:13-14: "Use no image in Markdown"): no image, unless the skill of
         // the artifact allows it.
         if (!images(link.addr)) {
           run.find(`Remove the image ${quote(short(link.addr, 32))} from ${short(at)}.\nThe ` +

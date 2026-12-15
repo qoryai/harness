@@ -43,7 +43,7 @@ your next tool call.
 
 This run drafts every output that the work needs, in the recommended direction. By the rule
 "Decide or ask", which each writer loads, decide every point that the rule allows, and ask
-only what a person must answer by it, such as a change of scope or a split of the work item.
+only what a person must answer by it.
 
 Give the line "Working folder: read" at each start of the planner and the questions writer,
 whatever its reason: the checkout is the target also of a run whose input file has no
@@ -57,8 +57,7 @@ whatever its reason: the checkout is the target also of a run whose input file h
    the log. Run the command again only when you lost them. After "Nothing pulled", follow
    only `write-requirements`, as a session alone, and end as its skill lists.
    Also take each entry of `inputs` whose `type` is `build-report` and whose `from` is
-   `move`: the report of a build that a member moved the work item out of, such as a Fast
-   track attempt after Switch to Standard. With one, `<N>` is its `version.number`, the
+   `move`: the report of a build that a member moved the work item out of. With one, `<N>` is its `version.number`, the
    largest with several: run `<qory> artifact pull build-report --version <N>`, and give
    the line "Moved build report: <folder>/build-report/main/v<N>/build-report.md" at each
    start of the planner and, with the notes, to `write-requirements`, which gives it to the
@@ -69,8 +68,7 @@ whatever its reason: the checkout is the target also of a run whose input file h
    verdict, the notes, and the log: each small workflow you followed, with its report, and
    each start of `shape-reviewer`. When you lose the log, start it again with the entry
    `lost`, and add each later entry after it. Then, when `points.json` is at the top of the
-   artifact folder, the log never kept that stop, and its small workflow and line are lost
-   with the log: pass its points on as on a "Stop:" line in step 3, with no `--back`, and
+   artifact folder, pass its points on as on a "Stop:" line in step 3, with no `--back`, and
    end with the text of its first point. Do this step whenever you lose the list. For
    each version under "Pull:", run
    `<qory> artifact pull <type> --version <N>`, then start the planner again.
@@ -97,9 +95,7 @@ whatever its reason: the checkout is the target also of a run whose input file h
      still listed or has a pending item, do step 2. Other pending items stay pending.
 4. Pull, then run `check` of `running-a-workflow`'s section "Checks" on the newest version
    of `decision-record` and of `demo-scenarios`, each that has one: the type, then the file
-   `<folder>/<type>/main/v<N>/<type>.md` with the largest `<N>`. These checks read the
-   newest acceptance criteria and questions, so they find what an older version no longer
-   matches. Each line that a `check` printed is a pending item of the workflow that writes
+   `<folder>/<type>/main/v<N>/<type>.md` with the largest `<N>`. Each line that a `check` printed is a pending item of the workflow that writes
    its type: `record-technical-decisions` for `decision-record`, and `write-demo-scenarios`
    for `demo-scenarios`. With such an item, start no `shape-reviewer`: do step 3 for only
    the workflows with a pending item, then this step again. When no `check` printed a line,
@@ -117,9 +113,7 @@ whatever its reason: the checkout is the target also of a run whose input file h
 ## Points to fix first
 
 The lines that start with "Fix first:", as "Points to fix first" of `running-a-workflow`
-lists, go where the notes go. The planner maps each line by its words, as it maps a note,
-each small workflow gives the lines to its writer and reviewer as that section lists, and
-`shape-reviewer` checks that each point about the pushed outputs is fixed.
+lists, go where the notes go.
 
 ## Limits
 
@@ -130,8 +124,7 @@ of `running-a-workflow`'s section "Checks" with `<run>`, the workflow's name or
 `<skill folder>/checks.cjs starts <run> write-requirements 3`. Run no `starts` before a
 start that fixes only a report, as "Check each report" of `running-a-workflow` lists. That
 start does not count toward the agent's start limit. `<run>` is `run.id`, or `local` with no
-`run.id`, as "Count the starts" of `running-a-workflow` lists. In a run, the script keeps
-the counts in the artifact folder, so a lost session loses no start. The number that it
+`run.id`, as "Count the starts" of `running-a-workflow` lists. The number that it
 prints is the follow's number `<n>` in the names of that workflow's reviewers, such as
 `write-requirements-2-spec-reviewer`. When `starts` exits with 1, each finding that needs
 that start ends the run as "Points" lists, as a finding left, with its `Point:` line as the

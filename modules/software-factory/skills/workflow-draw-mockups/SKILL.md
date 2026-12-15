@@ -38,7 +38,7 @@ checkout is the target also of a run whose input file has no `target`.
    each start. When a higher workflow gives the points of a stop, quote them to the
    questions writer and the questions reviewer at each start in this step. If
    `questions.json` is at the top of the artifact folder, start the two also when the lists
-   did not change, the writer first. Any other fact or finding keeps the rule of that item.
+   did not change, the writer first.
 5. Start ${qory:agents/mockup-reviewer} with those paths, the run's number, the notes, any
    such fact or finding, the designer's lists "What only a person can settle",
    "Style sources" and "Review comments" and, when listed, the path of `declines.md`. Decide

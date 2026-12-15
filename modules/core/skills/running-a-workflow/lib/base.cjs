@@ -60,7 +60,7 @@ class Missing extends Error {
 }
 
 // The refused characters, as listed in
-// artifact-text (SKILL.md:21-30: "No text contains one of these characters"): the bidirectional
+// artifact-text (SKILL.md:18-24: "No text contains one of these characters"): the bidirectional
 // marks and controls, the invisible characters, and the line and paragraph separators.
 const REFUSED_SET =
   '\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069' +
@@ -71,7 +71,7 @@ const REFUSED = new RegExp(`[${REFUSED_SET}]`, 'u');
 
 const REFUSED_ALL = new RegExp(`[${REFUSED_SET}]`, 'gu');
 
-// artifact-text (SKILL.md:16-20: "Tab and line feed are the only control characters").
+// artifact-text (SKILL.md:15-17: "Tab and line feed are the only control characters").
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/u;
 
 const CONTROL_ALL = /[\u0000-\u001F\u007F-\u009F]/gu;

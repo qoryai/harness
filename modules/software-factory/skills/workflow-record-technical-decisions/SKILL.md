@@ -39,7 +39,7 @@ no `target`.
    each start. When a higher workflow gives the points of a stop, quote them to the
    questions writer and the questions reviewer at each start in this step. If
    `questions.json` is at the top of the artifact folder, start the two also when the lists
-   did not change, the writer first. Any other fact or finding keeps the rule of that item.
+   did not change, the writer first.
 5. Start ${qory:agents/decision-reviewer} with the input file's path, the artifact folder,
    the line "Working folder: read", the run's number, the notes, any such fact or finding,
    the writer's newest lists "What only a person can settle" and "Review comments" and, when
@@ -59,15 +59,13 @@ no `target`.
 
 A "Blocked:" line that starts with `no way left` ends the run as "Points" lists, with an
 `answer` point: "No way to build meets the spec after the answer "<the answer>" to "<the
-question>", so the run pushed no technical decision record." The answer is the option or
-the words of the answer that kept the spec, and the question is the question that asked
-whether the spec changes, both as the newest questions have them: read that question with a
-read form of `run-artifacts`.
+question>", so the run pushed no technical decision record." The answer and the question
+are those of the question whether the spec changes, as the newest questions have them: read
+it with a read form of `run-artifacts`.
 
 The "Add:" item for this point asks the question "Do you want to change the spec, or go on
-with no technical decision record?". Its context starts with the fact that the choice
-depends on: each way to build that the run found, and the rule or exclusion of the spec
-that it breaks, quoted. Its options are:
+with no technical decision record?". Its context starts with each way to build that the run
+found, and the rule or exclusion of the spec that it breaks, quoted. Its options are:
 
 - "Change the spec: <the rule or exclusion that the change removes>", with the explanation
   "The run then writes the technical decision record on the changed spec."

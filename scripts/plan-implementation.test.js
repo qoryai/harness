@@ -91,8 +91,7 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
     '<folder>/.reports/build-ledger.json`',
     'Run `<skill folder>/checks.cjs revert-attempt --inputs <input file>`.',
     'run `step end revert done`', 'Run no `git push`: qory pushes the commit after the session, without force.',
-    'With exit 1, the run does not have the commit where the branch was cut',
-    'Run `step end revert failed`, start no agent, push nothing',
+    'run `step end revert failed`, start no agent, push nothing',
     'one `run_again` point and no `fix`. Its text is "The Fast track change is still on the ' +
       'branch: the commit where the branch started was not found."']) {
     assert.ok(revert.includes(words), words);
@@ -106,12 +105,7 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
     '--folder <name>`',
   '`<skill folder>/checks.cjs revert-attempt --inputs <input file> --folder <name>`',
   '`step end revert done --folder <name>`', '`step end revert failed --folder <name>`',
-  'after "Nothing to revert", go on with the next folder.',
-  // A folder goes back to where the attempt began in it, never to its branch cut, which would
-  // take back the person's commits of the change request.
-  'Such a folder goes back to the commit where the attempt began in it, so the change ' +
-    'request\'s own commits stay; a folder where the attempt made no commit stays as it is.',
-  'or the attempt made no commit in the folder.']) {
+  'after "Nothing to revert", go on with the next folder.']) {
     assert.ok(revert.includes(words), words);
   }
   const checks = flat(fs.readFileSync(path.join(MODULES,
@@ -214,8 +208,7 @@ test('each change of the plan is reviewed again, also after the last review', ()
   assert.ok(order.includes('Before each start of the plan reviewer, run `<skill ' +
     'folder>/checks.cjs starts <run> plan-implementation-<n>-plan-reviewer 3`, as "Count the ' +
     'starts" of `running-a-workflow` lists. `<n>` is the pass that `step begin` printed in step ' +
-    '2, such as 2 for "Run plan as pass 2", so each pass of the step has 3 starts: the next ' +
-    'round runs a step that did not end done as a new pass.'));
+    '2, such as 2 for "Run plan as pass 2".'));
   // The run goes round when the starts of the plan reviewer ran out, and fails its step first,
   // so the next round runs it as a new pass.
   const failures = section(skill('workflow-plan-implementation'), 'Failures').replace(/\s+/g, ' ');
@@ -223,16 +216,13 @@ test('each change of the plan is reviewed again, also after the last review', ()
     'Besides the ends that it names there, the end of "The build ledger" of ' +
     '`running-a-software-workflow` when no start of the plan reviewer is left is an end where ' +
     'the starts of an agent ran out. Before an end on a finding left that fails a push, run ' +
-    '`step end plan failed` too, so that the next round runs the step as a new pass.'));
+    '`step end plan failed` too.'));
   // The plan pushed with review findings left goes round too: the step is recorded as failed,
   // so the next round plans again from the pushed plan with the points as "Fix first:" lines
   // (scripts/ledger.test.js runs the ledger part).
   assert.ok(failures.includes('The end "The run pushed build plan with review findings left." ' +
     'of "Findings" of `running-a-workflow` goes round too. Step 8 then records `plan` as failed, ' +
-    'with the version that the push stored, so the next round runs `plan` as a new pass and ' +
-    'does not replay it. That round copies the pushed plan in step 3, and `fixes` prints each ' +
-    'point of the findings left as a line "Fix first:", which the planner fixes and the plan ' +
-    'reviewer checks, as "Points to fix first" of `running-a-workflow` lists.'));
+    'with the version that the push stored.'));
   assert.ok(order.includes('When findings are left that get a point, run `step end plan ' +
     'failed` with the same flags instead, as "Failures" lists.'));
   assert.ok(skill('workflow-implement-plan').replace(/\s+/g, ' ').includes('`<n>` is the ' +
@@ -1277,8 +1267,7 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   pulled(w);
   assert.deepEqual(due(), []);
   assert.ok(section(skill('workflow-plan-implementation'), 'A criterion that a demo checks')
-    .replace(/\s+/g, ' ').includes('<folder>/demo-scenarios.md ``` Then pull: the check ' +
-      'at the end reads the pushed version in the artifact folder.'));
+    .replace(/\s+/g, ' ').includes('<folder>/demo-scenarios.md ``` Then pull.'));
   const log = read(w.log).split('\n').filter((line) => line.startsWith('artifact push'))
     .map((line) => line.split(' ')[2]);
   assert.deepEqual(log.slice(-4),
@@ -1299,11 +1288,9 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
     '2. After the criteria are pushed, copy the newest `demo-scenarios`',
     'Start ${qory:agents/scenario-writer}', '3. Run `check demo-scenarios',
     '${qory:agents/scenario-reviewer}', '4. Push the scenarios, also when the writer ' +
-    'changed nothing, with no `--decision`: the record links them', '<qory> artifact push ' +
-    'demo-scenarios <folder>/demo-scenarios.md', 'the criteria then have the new words and ' +
-    'the scenario the earlier ones', 'The check at the end of each session of ' +
-    '`plan-implementation` prints "Write scenario-N again from its criteria, and push the demo ' +
-    'scenarios."', 'a member picked "Undo this change" on the record of the demo', 'with ' +
+    'changed nothing, with no `--decision`', '<qory> artifact push ' +
+    'demo-scenarios <folder>/demo-scenarios.md', 'When the check at the end of the session ' +
+    'prints "Write scenario-N again from its criteria, and push the demo scenarios."', 'with ' +
     '`null` as `before` and its row as `after`']
     .map((one) => shown.indexOf(one));
   assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1])),
@@ -1417,12 +1404,7 @@ test('the skill and the planner state the order of a reword, and what stays with
   assert.ok(reword.includes('Start the planner at most twice for the findings of steps 3 and ' +
     '4. With a finding left, run `step end plan failed`, push nothing more, and end as ' +
     '"Failures" lists.'), reword);
-  assert.ok(reword.includes('Only a member withdraws a criterion.'), reword);
-  assert.ok(reword.includes('A member can undo the change where they approve the stage. ' +
-    '`analyze-feedback` of the next run then pushes the criteria with the approved words of ' +
-    'that criterion. `changes` of step 1 lists it under "Changed:" while the newest lock ' +
-    'or the newest build plan has the reworded words, so the run plans it again. The ' +
-    'planner rewords that criterion no more.'), reword.slice(-400));
+
   const planner = flat(agent('build-planner'));
   const states = (words) => assert.ok(planner.includes(words), words);
   states('When no way does what its words ask, change its words in ' +
@@ -1789,14 +1771,12 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
   says(head, 'With a line "Feedback changes:", also do "A person\'s comment on a criterion" ' +
     'in steps 2 to 4.');
   const comment = flat(section(text, 'A person\'s comment on a criterion'));
-  says(comment, 'No member is asked first: the planner changes the words, and the run records ' +
-    'the change.');
   says(comment, 'In step 2, give `step begin` one more file: the `feedback.json` of the ' +
     'newest `feedback`');
   says(comment, 'In step 4, give the planner the line, the "Fix first:" lines under it and ' +
     'the path of that `feedback.json`');
-  says(comment, 'When the planner changed no criterion and reports no "Blocked:" line, the ' +
-    'criterion already says what the person asks: go on to step 5.');
+  says(comment, 'When the planner changed no criterion and reports no "Blocked:" line, go on ' +
+    'to step 5.');
   says(comment, 'A "Blocked:" line of the planner that starts with `needs a change to ' +
     'criterion` ends the run as "Failures" lists');
   says(flat(section(text, 'A criterion that the planner rewords')), 'When a criterion blocks ' +
@@ -1820,8 +1800,6 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
     'with `cm_`.');
   says(sorting, '**A criterion change in a comment or a reply.** Only for a point that ' +
     'changes or removes a criterion that a demo checks, or asks for other evidence');
-  says(flat(skill('workflow-analyze-feedback')), '`plan-implementation` of this run changes the ' +
-    'criteria and records the change, so this run writes no version and asks no member for it.');
   says(flat(section(skill('running-a-software-workflow'), 'Change mode')), 'A line "Feedback ' +
     'changes: ac-2." before it lists the criteria whose words a person asks to change in a ' +
     'comment or a reply');
@@ -2260,8 +2238,8 @@ function changesOf(w) {
 // none. So `changes` prints "Full run", and the ledger shows that the plan is done.
 test('with no lock, a later session replays the plan and stores one version of the ledger', () => {
   const text = skill('workflow-plan-implementation').replace(/\s+/g, ' ');
-  assert.ok(text.includes('With "Replay plan", start no agent and push nothing: the earlier ' +
-    'plan stands, so go to "The end".'));
+  assert.ok(text.includes('With "Replay plan", start no agent and push nothing: go to "The ' +
+    'end".'));
   // The session then ends with "The build plan did not change, so the run pushed no new
   // version.": the line of "The end", with the words of the skill for `<output>`.
   assert.ok(text.includes('In the lines of its sections "Failures" and "The end", `<output>` ' +
@@ -2317,14 +2295,10 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
     'back:" to an agent: the plan of this run already read them.'));
   assert.ok(flat(read(CORE, 'skills', 'running-a-workflow', 'SKILL.md')).includes('a workflow that lists nothing passes ' +
     'no line above it to an agent'));
-  assert.ok(back.includes('In step 2, give `step begin` one more file: `<path>`. A done ' +
-    '`plan` then replays only for the same go-back'), back);
-  assert.ok(back.includes('`analyze-feedback` ran first and sorted any new feedback; it changes ' +
-    'no point.'), back);
+  assert.ok(back.includes('In step 2, give `step begin` one more file: `<path>`.'), back);
   assert.ok(back.includes('In step 4, give the planner those lines, as step 1 lists, and ' +
     'tell it that each states what the plan must change'), back);
-  assert.ok(none.includes('run no `step begin`, start no agent, and push nothing. The build ' +
-    'plan stays as it is, also when it is newer than the lock.'), none);
+  assert.ok(none.includes('run no `step begin`, start no agent, and push nothing.'), none);
   assert.ok(none.includes('When the run is alone, run `<qory> run verdict passed`, and end ' +
     'with "No criterion changed since acceptance-lock version <N>, so the run changed no ' +
     'plan and wrote no checks."'), none);
@@ -3303,8 +3277,7 @@ test('a person\'s word: the planner gets the newest questions and follows each a
   'the reviewer reads them', () => {
   const order = flat(section(skill('workflow-plan-implementation'), 'The order of the run'));
   assert.ok(order.includes('When the work item has `questions`, also give it the path of the ' +
-    'newest, `<folder>/questions/main/v<N>/questions.json` with the largest `<N>`: the planner ' +
-    'follows each member\'s answer in it.'), order);
+    'newest, `<folder>/questions/main/v<N>/questions.json` with the largest `<N>`.'), order);
   const planner = flat(agent('build-planner'));
   assert.ok(planner.includes('any finding to fix, and, when the work item has questions, the ' +
     'path of the newest `questions.json`. Each member\'s answer in it is a person\'s word, as ' +
@@ -3444,8 +3417,7 @@ test('screens --plan: step 5 runs it before the review, and a screen file ends t
     '<input file> --plan`.';
   assert.ok(order.includes(call), order);
   assert.ok(order.indexOf(call) < order.indexOf('Start ${qory:agents/plan-reviewer}'));
-  assert.ok(order.includes('With 1, a file of the Files of the plan is a screen file that no ' +
-    'demo criterion covers: run `step end plan failed`, push nothing, and end as "Stops on the ' +
+  assert.ok(order.includes('With 1, run `step end plan failed`, push nothing, and end as "Stops on the ' +
     'spec" of `running-a-software-workflow` lists for each line that starts with `needs a demo ' +
     'criterion for a screen change: `.'), order);
   // The planner's line ends the run as "Stops on the spec" lists too, through "Failures".

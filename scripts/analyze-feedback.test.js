@@ -985,9 +985,7 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     '"Criterion changes"', 'for a change of another kind or of what the product does, do ' +
     'steps 4 to 8 of "The order of the run": check and push the feedback, and the questions ' +
     'when step 5 wrote them.', 'Then run no step 9 or 10, and end as "Points" of ' +
-    '`running-a-workflow` lists with one `run_again` point.', 'and a point with the sort ' +
-    '`outside` for the change outside the fast track. No step builds an `outside` point: the ' +
-    'build report of the fast track lists it as not built.', 'For each new point with the ' +
+    '`running-a-workflow` lists with one `run_again` point.', 'For each new point with the ' +
     'sort `outside`, also give it the line "<id>: the Fast track does not build this ' +
     'request." It adds the `reply` of each new point.']) {
     assert.ok(flat(WORKFLOW).includes(phrase), phrase);

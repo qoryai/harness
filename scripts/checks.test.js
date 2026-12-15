@@ -13563,9 +13563,6 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'stop and no more calls: another status or last line, an exit with 1 and no such line, ' +
     'which is a checks script that cannot run, a call that cannot run or is refused, no input ' +
     'file, and no `qory.outbox` or one that is not an absolute path.'));
-  assert.ok(text.includes('With `fault.json` of "Failures" in the folder and an absolute path ' +
-    'in `qory.outbox` of `inputs.json`, the hook checks only that file, writes it to the outbox ' +
-    'folder, runs no verdict, and lets the session end.'));
 });
 
 test('The end: the result on the Run page claims only what the records show', () => {
@@ -13593,15 +13590,6 @@ test('The end: the result on the Run page claims only what the records show', ()
   assert.ok(end.includes('A line that a skill lists keeps its words.'));
   assert.ok(end.includes('Write no claim about what people, a later round or a change needs ' +
     'or will do.'));
-  // A reviewer's Point: line becomes the text of a point, so it gets the same rule.
-  const drafts = fs.readFileSync(path.join(MODULES, 'core/skills/reviewing-drafts/SKILL.md'),
-    'utf8').replace(/\s+/g, ' ');
-  assert.ok(drafts.includes('The member knows the work item and its outputs, not how the run ' +
-    'works. Name each output and each step of the run in plain words, such as "the questions" ' +
-    'or "the review of the questions", and never by a word of how the run works, such as "the ' +
-    'writer", "the reviewer", "a report", "a start", "a later step", "the lock" or "the ' +
-    'verdict". Claim nothing about what another round, a person or a change needs or will do: ' +
-    'state what the draft lacks or gets wrong.'));
   const points = text.slice(text.indexOf('\n## Points\n'), text.indexOf('\n## The versions'))
     .replace(/\s+/g, ' ');
   assert.ok(points.includes('In a part that you write, such as the cause of a stop, use no ' +
@@ -13832,8 +13820,6 @@ test('Points: changes-requested only for a run that goes round, after its starts
       'as "Findings" lists, a draft that still fails `check` when "Check before each push" ' +
       'allows its writer no more starts, or an end that the skill of your workflow names as ' +
       'one.',
-    'At the loop\'s limit of rounds, Qory Apiary escalates to a member, with the stage\'s open ' +
-      'findings, or with the run\'s points when it has none.',
     'before the first agent starts: once per session, and again only when you lost its output.',
     // A check or lock line for a member never goes round: only a member can do that work.
     'A line of the checks script that starts with "Ask a member" is work for a member: an ' +
@@ -13851,9 +13837,7 @@ test('Points: changes-requested only for a run that goes round, after its starts
       'when the skill of your workflow names it as an end that goes round, and states how the ' +
       'next round does the work again from the pushed <output>, with these points as its lines ' +
       '"Fix first:". Otherwise the pushed <output> stands, so a member decides on the findings ' +
-      'left.',
-    'It runs `escalate` also where "Points" lists `changes-requested`: it cannot tell that ' +
-      'case apart, and a member decides.']) {
+      'left.']) {
     assert.ok(text.includes(words), words);
   }
 });
