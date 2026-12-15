@@ -265,12 +265,10 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   assert.doesNotMatch(writer, /the commands you may run/);
   // exploring-code, which the writer loads, keeps the shell forms for an agent without them.
   const explore = read(SOFTWARE, 'skills/exploring-code/SKILL.md');
-  says(explore, 'When your guardrails list the only shell forms that you run to list and ' +
-    'search files, use those forms in place of each shell form of both skills.');
+  says(explore, 'When your guardrails list the shell forms you may run, use them in place of ' +
+    'each shell form of both skills.');
   says(explore, 'An agent with Glob lists with Glob, also when it has a shell, and runs no ' +
-    '`ls` but the one of step 1 of "List a folder"; with a shell it runs `find` only to list ' +
-    'the links, as above. An agent with no shell, or whose guardrails leave out these `find` ' +
-    'forms, lists no links.');
+    '`ls` but the one of step 1 of "List a folder".');
   // The links are listed by every agent with a shell whose guardrails allow the find, so that
   // it never reads through one. The writer's guardrails name the only command it runs.
   says(explore, 'With a shell, list the links before you read, also when you have Glob, ' +

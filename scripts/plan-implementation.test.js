@@ -453,25 +453,22 @@ test('exploring-code lists one source folder at a time, never with a bare patter
   assert.doesNotMatch(text, /pattern `\*\*\/</);
   assert.doesNotMatch(text, /ls -A \.`/);
   const list = flat(section(text, 'List a folder'));
-  for (const rule of ['See the names at the top of the folder, and only that level: with a ' +
-    'shell, run `ls -A <folder>`; with a tool that lists one folder, give it the folder. Then ' +
-    'read with Read the files there that show its layout: the ignore files, such as ' +
-    '`.gitignore`, and the build file, which states the build tool,',
-  'When you can list no folder, read each such file by name:',
-  'When no file names a source folder, take as source folders the folders at the top that ' +
-    'step 1 showed, apart from `.git`, `.qory`, each folder that an ignore file lists, and ' +
-    'each folder of dependencies or build output, also when no ignore file lists it.',
-  'List and search nothing in a folder that an ignore file lists:',
-  '`node_modules/`, `vendor/` or `.venv/`, and build output in `target/`, `build/` or `dist/`.',
+  for (const rule of ['List the top of the folder only: with a shell, `ls -A <folder>`; else ' +
+    'give the folder to a tool that lists one folder. Read the ignore files, such as ' +
+    '`.gitignore`, and the build file,',
+  'when you can list no folder, read each by name if it exists.',
+  'When no file names one, the source folders are the folders at the top, apart from `.git`, ' +
+    '`.qory` and those that step 1 leaves out.',
+  'List and search nothing in a folder that an ignore file lists, nor dependencies or build ' +
+    'output, such as `node_modules/` or `dist/`.',
   'List one source folder at a time:',
   'With Glob, give `path: "<folder>"`, or a pattern that starts with the folder, such as ' +
     '`src/**/*.py`.',
-  'Give Glob no bare pattern, such as `*` or `**/*.ts`, on the whole working folder,'])
+  'Give Glob no bare pattern, such as `*` or `**/*.ts`, on a whole target\'s folder.'])
     assert.ok(list.includes(rule), rule);
   const leave = flat(section(text, 'What to leave out'));
-  assert.ok(leave.includes('Once it knows the source folders, it searches one at a time, with ' +
-    '`path: "<folder>"`, and the files at the top by name, so that no search reaches a folder ' +
-    'that an ignore file lists.'));
+  assert.ok(leave.includes('It searches each source folder with `path: "<folder>"`, and the ' +
+    'files at the top by name'));
   assert.ok(leave.includes('never with a bare `**/<pattern>`'));
 });
 
@@ -1803,12 +1800,12 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
     '`check` is `Tests`, when the `id` of its source starts with `cm_`. `output` is ' +
     '`acceptance-criteria`, and `item` is the id of that criterion, such as `ac-2`. Ask no ' +
     'question for it');
-  says(sorting, 'It changes or removes a criterion whose `check` starts ' +
+  says(sorting, 'changes or removes a criterion whose `check` starts ' +
     'with `Demo: `, changes a criterion whose change by a run a member undid with "Undo ' +
     'this change", or is a request for other evidence, and the `id` of its source starts ' +
     'with `cm_`.');
-  says(sorting, '**A criterion change in a comment or a reply.** Only for a point that ' +
-    'changes or removes a criterion that a demo checks, or asks for other evidence');
+  says(sorting, '**A criterion change in a comment or a reply.** - Question: Do you want to ' +
+    'change the approved criteria for "<words>"?');
   says(flat(skill('workflow-analyze-feedback')), '`plan-implementation` of this run changes the ' +
     'criteria and records the change, so this run writes no version and asks no member for it.');
   says(flat(section(skill('running-a-software-workflow'), 'Change mode')), 'a line "Feedback ' +

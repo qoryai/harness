@@ -386,7 +386,7 @@ folder works as if this section did not exist. This section cites qory at commit
 ### Lasting and named folders, files and commands
 
 The rules that the main session follows are in "Folders of a run" of
-`running-a-software-workflow` (`skills/running-a-software-workflow/SKILL.md:28-43`): a
+`running-a-software-workflow` (`skills/running-a-software-workflow/SKILL.md:25-39`): a
 lasting folder of `why` `source`, a file of another folder as `<name>: <path>`, one folder
 per deliverable, a section `## Commands in <name>` for each other folder that a plan
 changes, and `--folder <name>`. This section lists where the code
@@ -469,7 +469,7 @@ holds them.
 - A further repository under `.qory/repositories` stays read-only. A repository with no
   change request in the run has no folder to write.
 - Shape gives its agents no line `Folders:`, so its code explorer reads and searches the
-  working folder only (`skills/exploring-code/SKILL.md:30-32`). Its proposal takes the
+  working folder only (`skills/exploring-code/SKILL.md:28`). Its proposal takes the
   Standard track.
 - `built` counts a commit in a folder where the session has no row of the build ledger for
   nothing, such as a commit that qory makes after the session: the next round reviews it

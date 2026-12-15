@@ -1186,12 +1186,10 @@ test('Explore copies only the destinations that the code explorer names, with on
   has(read('skills/exploring-code/SKILL.md'), 'When you got the line "Further repositories: yes"');
   // The code explorer and the planner read and search each other folder of the run.
   has(read('skills/exploring-code/SKILL.md').replace(/\s+/g, ' '),
-    'When you got the line "Folders:", the target\'s files also include each folder on it',
-    'on it, an item `<name> at <folder>` below the top of the working folder: a target\'s ' +
-      'folder, which you read and search as the working folder.',
-    'search each source folder of each target\'s folder with',
-    'It searches the source folders of each target\'s folder.',
-    'Write a file of a folder on the line "Folders:" as its name, a colon and the path');
+    'Each item `<name> at <folder>` of the line "Folders:" is a target\'s folder too.',
+    'search each source folder with',
+    'Write a file of a folder on the line "Folders:", or of a destination, as its name or id, ' +
+      'a colon and the path inside that folder');
   has(read('agents/code-explorer.md').replace(/\s+/g, ' '),
     'When you got the line "Folders:", read and search each folder on it too');
   has(read('agents/build-planner.md').replace(/\s+/g, ' '),
@@ -3754,14 +3752,13 @@ test('a word that asks for a screen the spec lacks: the rule number that plannin
   const n = screen[0].number;
   const flat = planning.replace(/\s+/g, ' ');
   // Both places that cite the item cite its number.
-  assert.ok(flat.includes(`Rule ${n} adds \`write-requirements\` to a comment that asks for a ` +
-    `screen`),
-    `item 1 cites rule ${n}`);
   assert.ok(flat.includes(`(rule ${n} of "Which workflow a person's word concerns")`),
     `the write-requirements bullet cites rule ${n}`);
+  assert.ok(flat.includes(`the line about no mockup while rule ${n} lists`),
+    `"A stop in the log" cites rule ${n}`);
   // The item routes write-requirements, then draw-mockups, as checking-shape routes a word on the
   // spec.
-  assert.match(screen[0].text, /List `write-requirements`, then `draw-mockups`, each with a fact/);
+  assert.match(screen[0].text, /list `write-requirements`, then `draw-mockups`, until a follow/);
   assert.match(read('skills/checking-shape/SKILL.md').replace(/\s+/g, ' '),
     /Where a person's word needs the spec or a criterion to change, the finding goes to `write-requirements`/);
 });
@@ -3770,16 +3767,13 @@ test('a word that asks for a screen the spec lacks: no second write-requirements
   const module = path.join(MODULES, 'software-factory');
   const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
   const planning = read('skills/planning-shape/SKILL.md');
-  assert.match(planning, /After a follow of `write-requirements` in the log after the word's `at`, the spec needs no further change for the word, also when the reply of the spec writer has outcome `declined` or `asked`\. Then list `draw-mockups` when the newest spec lists the screen and the newest mockup lacks it\./);
-  // Otherwise the screen has no spec part, so draw-mockups is "Not run", with the reason.
-  assert.match(planning, /Otherwise, when the spec does not list the screen and no other word or change needs `draw-mockups`, list it under "Not run", with that reason/);
+  assert.match(planning, /until a follow of `write-requirements` after the word's `at`, whatever its outcome\. Then list `draw-mockups` only when the newest spec lists the screen and the mockup lacks it\./);
   // The session plans again after a follow of write-requirements that pushed no spec, or the case
   // never starts: no push, so no other case of step 3 does step 2.
   assert.match(read('skills/workflow-write-specification/SKILL.md'),
     /After a push of the spec or the acceptance criteria, or after a follow of `write-requirements` that pushed no spec while a later workflow of the same pass is still listed or has a pending item, do step 2\. Other pending items stay pending\./);
   // The rule and its end agree: write-requirements runs for the word until that follow.
-  assert.match(planning, /does not list as `Mockup screen:`, until a follow of `write-requirements` after the word's `at` \(rule \d of/);
-  assert.match(planning, /and the log has no follow of `write-requirements` after the word's `at`: the spec needs a change/);
+  assert.match(planning, /`write-requirements`: when no spec exists, and for a word on a screen \(rule \d of/);
   // checking-shape covers the same word, so shape-reviewer sends it to write-requirements no more.
   const shape = read('skills/checking-shape/SKILL.md');
   // shape-reviewer gets no follow log, so the follow is no part of its rule.
@@ -3833,8 +3827,8 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     'folder, the log never kept that stop, and its small workflow and line are lost with the ' +
     'log: pass its points on as on a "Stop:" line in step 3, with no `--back`, and end with ' +
     'the text of its first point.'));
-  assert.ok(stop.includes('When the workflow wrote `points.json`, the log also has the points ' +
-    'of the stop, each as `<action>: <text>` or `person: <text>`.'));
+  assert.ok(stop.includes('When a small workflow that stopped wrote `points.json`, the log also ' +
+    'has the points of the stop, each as `<action>: <text>` or `person: <text>`.'));
   // Follows left: only the two lines of "Findings" route, with no point for a person and no
   // point on points left out (F6).
   const lines = ['The run pushed <output> with review findings left.',
@@ -3846,10 +3840,6 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
     `"${lines[0]}" or "${lines[1]}" No point starts with \`answer:\`, \`person:\` or "The run ` +
     'left out". List the stopped workflow, with the fact "Its review left findings for the ' +
     'writers; the points of the stop are in the log."'));
-  assert.ok(stop.includes('- A stop with a point that starts with `answer:` or `person:`: a ' +
-    'person must answer it.'));
-  assert.ok(stop.includes('- A stop with a point that starts with "The run left out": the ' +
-    'writers cannot get the points that the run left out.'));
   assert.ok(running.includes('"The run left out <m> more points."'));
   // A failure ends with a line of "Failures", never with a line of "Findings", so its
   // run_again point routes nowhere and goes after "Stop:".

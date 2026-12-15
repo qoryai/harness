@@ -977,8 +977,7 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     'point that can be read in two or more ways', '2. `fix`, for a point that is a change of ' +
     'that kind and keeps what the product does', '3. `outside`, for any other point: a change ' +
     'of another kind, or a change of what the product does', 'A request that adds, changes ' +
-    'or removes a criterion or a demo scenario is `outside` too.', 'No step builds it, and the ' +
-    'build report of the fast track lists its `change` as not built.']) {
+    'or removes a criterion or a demo scenario is `outside` too.']) {
     assert.ok(fastPart.includes(phrase), phrase);
   }
   for (const phrase of ['`track` of the input file is `fast-track`', 'the run skips ' +
@@ -999,11 +998,9 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   assert.ok(fastPart.includes('read the first line of `## Track` of the approved proposal, ' +
     '"Fast track: <kind>. <exact change>"'));
   // The approved version, as prove and the code reviewer read it, not a newer one.
-  assert.ok(fastPart.includes('The approved proposal is the version that a member approved, ' +
-    'not a newer one: in `<start>/index.json`, where `<start>` is `qory.start_artifacts` of ' +
-    'the input file, the entry of `artifacts` whose `type` is `proposal` has ' +
-    '`approved_version`, the id of one of its `versions`. Read ' +
-    '`<start>/proposal/main/v<N>/proposal.md`, where `<N>` is the `number` of that version.'));
+  assert.ok(fastPart.includes('The approved proposal is `<start>/proposal/main/v<N>/proposal.md`: ' +
+    '`<start>` is `qory.start_artifacts` of the input file, and `<N>` the `number` of the ' +
+    'version `approved_version` of the `proposal` entry in `<start>/index.json`.'));
   assert.ok(!fastPart.includes('newest proposal'));
   assert.ok(fastPart.includes('`fix`, for a point that is a change of that kind'));
   const { kinds } = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'));
@@ -1014,7 +1011,7 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
     }
   }
   // On the standard track the sort reads the criteria as before.
-  assert.ok(flat(SORTING).includes('Otherwise, read the newest approved `acceptance-criteria`, ' +
+  assert.ok(flat(SORTING).includes('Read the newest approved `acceptance-criteria`, ' +
     'the `spec` and the `demo-scenarios`'));
 });
 
@@ -2131,9 +2128,9 @@ test('the undo of a reword is a criterion change on the criterion of its record'
   fails(sortedUndo('fix'), 'Add a criterion-change point on ac-4 for an_1.');
   assert.ok(sortedUndo('fix').lines.includes('  The member picked Undo this change in q3.'));
   // The triager reads that line in its skill, and the session in step 2 of the workflow.
-  assert.ok(flat(SORTING).includes('When a line "Restore of <id>: <criterion>" follows the ' +
-    'source, the run changed the words of that criterion, and the second option gets one ' +
-    '`criterion-change` in place of the `fix`'));
+  assert.ok(flat(SORTING).includes('After a line "Restore of <id>: <criterion>", it is a ' +
+    '`criterion-change` with the `output` `acceptance-criteria` and that criterion as its ' +
+    '`item`.'));
   assert.ok(flat(WORKFLOW).includes('A line "Restore of <id>: <criterion>" is the criterion ' +
     'whose approved words the answer puts back'));
   // On another criterion, the point is a question, as for any answer.
@@ -2206,9 +2203,8 @@ test('the undo of the change of a demo scenario is a criterion change on that sc
   data.points = data.points.map((one) => ({ id: one.id, source: one.source, quote: one.quote,
     sort: 'fix', change: one.change, ...(one.reply === undefined ? {} : { reply: one.reply }) }));
   passes(check(data, { notes: [GD1, AN1], types, plugin: fast }));
-  assert.ok(flat(SORTING).includes('When the record is about a demo scenario (`about.type` ' +
-    'is `demo-scenarios`), the second option gets one `criterion-change` in place of the ' +
-    '`fix`'));
+  assert.ok(flat(SORTING).includes('For a record with `about.type` `demo-scenarios`, it is a ' +
+    '`criterion-change` with the `output` `demo-scenarios`'));
 });
 
 test('on the Fast track, the undo of a reword is a fix, and never outside', () => {
@@ -2232,8 +2228,7 @@ test('on the Fast track, the undo of a reword is a fix, and never outside', () =
     .lines.filter((line) => line.startsWith('Restore of'));
   assert.deepEqual(lines(fast), []);
   assert.deepEqual(lines(trackHome('standard')), ['Restore of an_1: ac-4']);
-  assert.ok(flat(SORTING).includes('On the Fast track no such line comes, and the second ' +
-    'option gets the `fix`: it is never `outside`.'));
+  assert.ok(flat(SORTING).includes('On the Fast track it is the `fix`, never `outside`.'));
 });
 
 test('an undo that restores no words stays one fix point, as before', () => {
@@ -2684,18 +2679,16 @@ test('the skill writes each group as one linked version that feedback amended an
   // The wording of a Change pick: the triager sorts it, the writer writes it, the reviewer
   // compares it, and the group of an answer changes only its question's criterion.
   assert.ok(flat(WORKFLOW).includes('- `wording`: only for a group of the acceptance criteria'));
-  for (const line of ['## A pick on a criterion that Build cannot meet',
+  for (const line of ['## A pick on a question of Build',
     '- "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria`',
-    '- "Make it met another way": a `fix`.', 'Ask no question for it.',
+    '- "Make it met another way": a `fix`, with the note. Ask no question for it.',
     '- "Withdraw AC-N": a `criterion-change` that removes the criterion',
-    'those are the options of the question of Build about a criterion that it cannot meet.',
     // The picks of the question about a screen change: one change that adds the criterion,
     // with no point that adds a scenario, or a fix.
-    '## A pick on a screen change',
     '- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`',
     'Write no point that adds a scenario, a point on `demo-scenarios` with no `item`',
     '- "Undo the screen change": a `fix`',
-    'those are the options of the question of Build about a screen change.']) {
+    'Give no option a title that "A pick on a question of Build" lists.']) {
     assert.ok(flat(SORTING).includes(line), line);
   }
   assert.ok(!flat(SORTING).includes('a question of Verify'));
