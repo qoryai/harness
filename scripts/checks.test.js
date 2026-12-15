@@ -9009,19 +9009,23 @@ test('commands: install_command is one line of 1 to 1000 characters, and no pick
     assert.deepEqual(findings('x'.repeat(1000)), []);
     assert.deepEqual(findings(''), ['Write install_command in qory.yaml as text of at least 1 ' +
       'character.\nIt has 0 characters.']);
-    // The verb commands prints no install line, and the setting is no pick of a check.
+    // The verb commands prints no install line, and the setting is no pick of a check. Two
+    // modules that offer an install command leave the full row to the setting.
     const plugin = commandModules({ pnpm: INSTALL_ROWS.pnpm, bun: INSTALL_ROWS.bun,
       vitest: COMMAND_ROWS.vitest });
     const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json']);
     const before = commands(plugin, checkout);
-    assert.equal(before.status, 0, before.out);
-    assert.deepEqual(before.lines.map((line) => line.split(' | ')[0]), ['targeted', 'full']);
+    assert.equal(before.status, 1, before.out);
+    assert.deepEqual(before.lines, [`targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | ` +
+      'junit | module: vitest', 'Set harness.extensions.software-factory.install_command in ' +
+      'qory.yaml to the install command.', '  Two modules offer install commands: bun and pnpm.']);
     fs.mkdirSync(path.join(checkout, '.qory'));
     fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
       extensions: { 'software-factory': { install_command: 'pnpm install' } } }));
     const after = commands(plugin, checkout);
     assert.equal(after.status, 0, after.out);
-    assert.deepEqual(after.lines, before.lines);
+    assert.deepEqual(after.lines.map((line) => line.split(' | ').slice(0, 2)), [
+      ['targeted', VITEST_PNPM], ['full', `pnpm install && ${VITEST_PNPM}`]]);
   });
 
 // buildRow returns a fast-track proposal fixture whose ## Commands has the lint and full rows
@@ -9111,6 +9115,33 @@ test('commands: a check in a checkout takes the rows whose when applies, end --o
     'nextjs', 'npm run build'), null);
   assert.equal(moduleSource(context({ mode: 'check', offline: true, workingFolder: checkout }),
     'build', 'remix', 'npm run build'), null);
+});
+
+// The full suite runs in a fresh copy, so its row installs first, with the install command of
+// the checkout before it.
+test('commands: the full row has the install command of the checkout before it', () => {
+  const plugin = commandModules({ pnpm: INSTALL_ROWS.pnpm, vitest: COMMAND_ROWS.vitest });
+  const pnpm = INSTALL_ROWS.pnpm[0].command;
+  const fullOf = (got) => got.lines.find((line) => line.startsWith('full | '));
+  assert.equal(fullOf(commands(plugin, commandCheckout(['pnpm-lock.yaml']))),
+    `full | ${pnpm} && ${VITEST_PNPM} | none | ${JUNIT} | junit | module: vitest`);
+  // With no install command, the row stays as the module has it.
+  assert.equal(fullOf(commands(plugin, commandCheckout(['package-lock.json']))),
+    `full | ${VITEST_NPM} | none | ${JUNIT} | junit | module: vitest`);
+  // The check of a Source "module: <name>" takes the same row.
+  const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
+  const { moduleSource } = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/check-commands.cjs'))(LIBRARY);
+  const context = (mode) => ({ plugin, extensions: () => ({}), env: process.env, mode,
+    workingFolder: commandCheckout(['pnpm-lock.yaml']) });
+  assert.equal(moduleSource(context('check'), 'full', 'vitest', `${pnpm} && ${VITEST_PNPM}`),
+    null);
+  assert.equal(moduleSource(context('check'), 'full', 'vitest', VITEST_PNPM),
+    'module vitest offers another full command');
+  // A push check has no checkout, so the row counts with and without the install command.
+  for (const command of [VITEST_PNPM, `${pnpm} && ${VITEST_PNPM}`]) {
+    assert.equal(moduleSource(context('push'), 'full', 'vitest', command), null);
+  }
 });
 
 test('commands: no module offers a kind that has no row, and the home is the plugin\'s', () => {
