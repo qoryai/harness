@@ -1,96 +1,60 @@
 ---
 name: writing-acceptance-checks
-description: Load before you write the acceptance checks of a build. Contains where each check goes, what a check tests, its command, its time, the run on the start commit and what counts as failing there, the checks that do not run when the checkout can have Build's commits, the helpers, the marks that no check has, and the draft of the acceptance lock.
+description: Load before you write the acceptance checks of a build. Contains where a check goes, what it tests, its command and time, the run on the start commit, and the draft of the acceptance lock.
 ---
 
 # Writing acceptance checks
 
-Load ${qory:skills/checking-acceptance-checks} before you report. Its check list applies to
-what you write, and this skill adds the rest.
+Load ${qory:skills/checking-acceptance-checks} before you report.
 
-An acceptance check is a test file that shows one or more criteria planned as `Tests`. The
-run locks each check before the build changes code: from then on, no step can change the
-check, and each later change must make it pass. So each check fails on the start commit, the
-commit of the checkout at the start of the run, and passes once the code meets its criteria.
+An acceptance check is a test file that shows one or more criteria planned as `Tests`. It
+fails on the start commit and passes once the code meets its criteria.
 
 ## Where each check goes
 
-Read the newest build plan, `build-plan/main/v<N>/build-plan.md` of the artifact folder with
-the largest `<N>`, and the newest approved acceptance criteria. A check path is a relative
-path with no space and no `.` or `..` part, whose file name has an extension, such as
-`tests/export.test.ts`; `n/a`, `none`, `-`, `TBD` and a scenario id are none. Each row of
-`## Deliverables` whose Check is a check path has one check: the file at that path. Its
-criteria are the ones of the Criteria cell of that row. Where the spec and a newer criterion
-differ, the criterion applies: a change from a person's feedback changes the criteria and
-leaves the spec as it was.
+Read the newest build plan, `build-plan/main/v<N>/build-plan.md` with the largest `<N>`, and
+the newest approved acceptance criteria. A check path is a relative path with no space and no
+`.` or `..` part, whose file name has an extension, such as `tests/export.test.ts`; `n/a`,
+`none`, `-`, `TBD` and a scenario id are none. Each row of `## Deliverables` whose Check is a
+check path has one check at that path, for the criteria of its Criteria cell. Where the spec
+and a newer criterion differ, the criterion applies.
 
-The check scope of a row is its Check path, and each folder of its Files that is the first
-folder of the Check path or lies below it (`src/` and `src/test/resources/` for
-`src/test/java/x/FooTest.java`), unless the folder contains a Files entry of any row that is
-a file and no Check path, such as `src/` with `src/a.ts`; a Check path with no folder adds
-none. A code folder that contains its check, such as `src/export/` for
-`src/export/export.test.ts`, is in scope, and `check-reviewer` reports a write there to code
-under test. The scope check of the run fails on each changed path outside the check scope of
-every row.
+The check scope of a row is as step 3 of `checking-acceptance-checks` lists.
 
-- Write the check at its Check path, and nowhere else.
-- Write a new helper or fixture of the check only below a folder of the check scope of the
-  same row. Another folder of the Files, such as `src/`, is not in it.
-- When the Check path already exists, as after an earlier round, edit it in place.
-- Change no other file. Code under test, also when the Files of the row list it, a file of
-  another row and a file that sets up the tests, such as a config of the test runner or a
-  global setup file, stay as they are.
-- Write checks only in the working folder, the run's repository, the target, and never in
-  a further repository under `.qory/repositories`: the run pushes only the target, so a
-  file there reaches no commit.
+- Write the check at its Check path, and nowhere else. Edit it in place when it exists.
+- Write a new helper or fixture only below a folder of the check scope of the same row.
+- Change no other file: not code under test, a file of another row, or a test setup file.
+- Write checks only in the working folder, never under `.qory/repositories`.
 
 ## What a check tests
 
-- For each criterion of the row, the check has at least one test that states the
-  criterion's outcome as an assertion, as a member would check it. Name the test by the
-  criterion, such as `AC-4: each customer with the old hours gets a corrected reply`.
-- Call the code as its users do: through its public functions, its routes or its commands.
-  A test that reads a private detail fails on a later change that meets the criterion.
-- When the code that the criterion needs does not exist yet, call it where the build plan
-  puts it, such as the "new file" of a deliverable. Read the Change cell and the Files of
-  the row for its place and name.
-- Use the test framework and the helpers that the tests of that area use: the code
-  explorer's facts are in the build plan, and `exploring-code` finds the rest.
+- For each criterion of the row, at least one test states the criterion's outcome as an
+  assertion. Name the test by the criterion, such as `AC-4: each customer with the old hours
+  gets a corrected reply`.
+- Call the code through its public functions, routes or commands, where the build plan puts
+  it, with the test framework and helpers of that area.
 - A check has no skip, xfail or only mark, nor the runtime's equivalent, such as
   `test.skip`, `it.only`, `xit`, `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or
-  `@Disabled`. A skipped test is red in every run of a locked check.
-- A check runs only the tests that its criterion needs, not the whole test suite.
-- Stub each service on an outside host that the code under test calls, such as error
-  reporting, a shop or a captcha, in the files of the check, such as with a mock or a route
-  of the browser. A check reaches no outside host that its files can stub: its result would
-  depend on that host, and the policy of the run can block it.
+  `@Disabled`.
+- A check runs only the tests that its criteria need.
+- Stub each service on an outside host that the code calls, in the files of the check.
 
 ## The command
 
 The command of a check is the command of the targeted row whose Test files match the Check
-path, with the path in place of `{path}`, its folder in place of `{folder}`, or the path at
-the end, such as `npm test -- tests/corrected-reply.test.ts` for the command `npm test --`.
-The path is relative to the check's repository. `run targeted <path>` runs that command,
-and its record has it as `command`. Give each check a path that matches the Test files of
-exactly one targeted row of the build plan, of letters, digits and `. _ / @ + -`: `run
-targeted`, `probe` and `lock` stop on another path. Add no flag, no variable and no other
-path. A row with two criteria has two entries under `checks`, each with the same path and
-command. Put checks of two criteria that share a folder under a `{folder}` row in one test
-file, or in separate folders. `lock` writes the command and the `format` of each check
-again from its row, so a copied check takes the command of a newer plan. When that command
-differs from the one of the newest lock, `lock` runs the check with it, as `run targeted`
-does, and writes the exit as `failed_with`.
+path, filled with the path as `running-checks` lists.
+Give each check a path that matches the Test files of exactly one targeted row of the build
+plan, of letters, digits and `. _ / @ + -`: `run targeted`, `probe` and `lock` stop on another
+path. Add no flag, no variable and no other path. A row with two criteria has two entries
+under `checks`, each with the same path and command. Put checks of two criteria that share a
+folder under a `{folder}` row in one test file, or in separate folders.
 
 ## The time of a check
 
-A check runs within the limit of the targeted checks, on the start commit and in Verify,
-after the build: `command_limits_minutes.targeted_checks` of
+A check runs within `command_limits_minutes.targeted_checks` of
 `qory.harness_extensions.software-factory` in the input file, or 5 minutes when it is not
-set. The checks script stops the command at the limit, and the check is red. Give each step
-that a check starts, such as a build, a server start or a run of a test suite, a time limit,
-and keep the sum of these time limits below the limit of the check. Read the time of a run
-of a check in `seconds` of its record, `.reports/runs/<id>.json`, and never turn off an
-assertion to time a check.
+set. Give each step that a check starts a time limit, and
+keep the sum of these time limits below the limit of the check.
 
 When the steps of a criterion need more time and the plan has more than one check path for
 it, the paths of the rows whose Criteria cell lists it, split the steps over checks at these
@@ -99,41 +63,26 @@ cover a criterion that has several check paths.
 
 ## The run on the start commit
 
-The checkout is at the start commit, with your checks added and no other change. Run each
-check with the checks script of `running-a-workflow`. `<skill folder>` is the folder of the
-skill `running-a-workflow`, not the folder of this skill: put `running-a-workflow` in place of
-the last name of the folder that your runtime states for this skill.
+`<skill folder>` is the folder of this skill with
+`running-a-workflow` as its last name.
 
 ```
 <skill folder>/checks.cjs run targeted <path> --inputs <input file>
 ```
 
-`<path>` is the Check path, and `<input file>` is the path of the input file that you got.
 Give each such Bash call the timeout 3600000 ms, and run no other command in the same call.
 
 - A check fails right when the last line of the run ends with "The check failed a test, as a
-  new check must before the build.", and the output in the log shows that an assertion of the
-  check failed because the outcome of the criterion is missing. The line before it has the id
-  of the record, "The output and the record are in .reports/runs/, as <id>.": read
-  `.reports/runs/<id>.json` of the artifact folder, and its `exit` is the value of `failed_with`.
-- Every other result is wrong, but for the green run of the next item: a green run, a
-  missing tool, zero tests, a skipped test, no result file, a time-out, or a failure that
-  an error of the check causes, such as a syntax error or a wrong import of a helper. Fix the check, and run it again.
-- One green run is right: the check tests what its criterion asks, and the code of the start
-  commit already does it. Read that code first. A check that would pass whatever the code
-  does is wrong. Keep such a check with `"already_met": true` in its entry, in place of
-  `failed_with`, and list the claim in your report, as "The draft in change mode" lists
-  its form. The entry of a locked check that you keep stays as it is, unless your input
-  has the line "Write the check of <ac-N> again: its locked check passed with the build
-  plan's new command.": then it takes `"already_met": true` too.
-- A failed test that passes when it runs alone makes the run green: make the check fail
-  alone too.
-- A run whose check failed a test, with no skipped test, time-out or other fault, and no
-  failed test in another file that the result file names, exits with 0, and its last line
-  ends with "The check failed a test, as a new check must before the build." A failed test
-  whose file the result file does not name counts only when a word of the command is the path
-  of the check. Any other run exits with 1, a green one too. Read the log of each run as the
-  first item lists: the exit does not show why a test failed.
+  new check must before the build.", and the log shows that an assertion failed because the
+  outcome of the criterion is missing. The line before it, "The output and the record are in
+  .reports/runs/, as <id>.", names the record: its `exit` is the value of `failed_with`.
+- Every other result is wrong, but for a green run of the next item: fix the check, and run
+  it again.
+- One green run is right when the code of the start commit already does what the criterion
+  asks: keep the check with `"already_met": true` in place of `failed_with`, and list the
+  claim. A kept locked check stays as it is, unless your input has the line "Write the check
+  of <ac-N> again: its locked check passed with the build plan's new command.": then it takes
+  `"already_met": true` too.
 
 `.reports/runs/` has only the records of the runs in this session. A run of an earlier
 session has no record there, and its report, such as one in the build ledger, is no evidence
@@ -144,29 +93,17 @@ of how a check ran: state no result of it.
 When `run targeted` exits with 3 and its first line is "Write each check with "not_run":
 "branch-commits", and run none: Verify runs each check first.", run no check again, and
 when your start has the line "Run no check: the checkout can have Build's commits.", run
-none. Write each check as the sections above list it, and draft its entry with
-`"not_run": "branch-commits"` in place of `failed_with`. In a later round, after a step of
-Build, the checkout can have Build's commits, so a run there would run code of the change
-before the lock exists; Verify runs the check first.
+none. Write each check as above, and draft its entry with
+`"not_run": "branch-commits"` in place of `failed_with`.
 
 ## The helpers
 
-A helper is a file of the repository, other than a check, that the command runs or a check
-imports and whose only use is the tests: shared test code, a fixture, a setup file, or a
-script that the command starts. The lock holds only the files of the checks, so list no
-helper in the draft. Build's test review reads each later change to a helper against the
-locked checks, and the tamper review of Verify reads it too.
-
-Verify runs each check a second time with each other file in the folder of a check put back
-as on its base commit: the lock's commit in the run's repository, and the start commit of a
-further repository. A file that the build adds or changes there, and that no Files cell
-names or holds as a folder, is a finding when it changes the result. The Files cells are
-those of the build-plan version that the lock records, so a file that a later plan names is
-put back too.
+The lock holds only the files of the checks, so list no helper in the
+draft.
 
 ## The draft of the lock
 
-Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this shape:
+Write `acceptance-lock.json` at the top of the artifact folder:
 
 ```json
 {
@@ -184,65 +121,40 @@ Write `acceptance-lock.json` at the top of the artifact folder, as JSON in this 
 }
 ```
 
-- `criteria.version`: the number of the approved version of the acceptance criteria, the
-  version whose `id` is the `approved_version` of `acceptance-criteria` in `index.json`.
+- `criteria.version`: the number of the approved version of the acceptance criteria.
 - `start_commit` and `commit`: the commit of `qory.start_commits` in the input file whose
-  `path` is the working folder. The run sets `commit` to the commit of the checks before it
-  locks them.
+  `path` is the working folder.
 - `checks`: one entry for each check of each criterion planned as `Tests`, in the order of
-  the criteria.
-  `failed_with` is the `exit` of the record of the last run of that check. A check that did
-  not run, as "When the checkout can have Build's commits" lists, has `"not_run":
-  "branch-commits"` and no `failed_with`. A new check that passes because the start commit
-  already meets its criterion has `"already_met": true` and no `failed_with`: `lock` takes
-  it only after the check reviewer's clean review of the draft, and the reviewer judges it
-  from your claim in the report. `run locked` must then pass the check on the start commit,
-  and the run records the criterion for the member as already met. Where a check has `not_run`, no
-  check ran, so no check gets `already_met`.
-- Write no `sha256`, no `criterion_sha256` and no `/criteria/sha256`: the lock fills them.
+  the criteria. `failed_with` is the `exit` of the record of the last run of that check, or
+  the entry has `"not_run": "branch-commits"` or `"already_met": true` in its place. Where a
+  check has `not_run`, no check gets `already_met`.
+- Write no `sha256`, `criterion_sha256`, `/criteria/sha256`, `build_plan` or
+  `step_manifest`: `lock` fills them.
 - For a check whose Check cell is `<name>: <path>`, a check of another folder of the run,
   write `"repository": "<name>"` and `"path": "<path>"`, the path relative to that folder.
   Write no `repository` for any other check.
-- Write no `build_plan` and no `step_manifest`: `lock` sets `build_plan` to `{"version":
-  N, "sha256": "<hex>"}`, the newest build-plan version that the run pulled at its start
-  and the SHA-256 of its file, and writes the step manifest from that plan. When the run
-  pulled no build plan, `lock` exits 3 with "Push a build plan, then lock the checks in a
-  new run."
 
 ## The draft in change mode
 
-When you get the lines "Changed:", "Added:", "Removed:", "Causes of the run:" or "Checks to
-drop:", a member changed those criteria since the newest acceptance lock, or a finding or a
-point names them, and you write checks for the criteria of "Checks to write:" only. Start
-the draft from the newest lock in `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
+With the lines "Changed:", "Added:", "Removed:", "Causes of the run:" or "Checks to drop:",
+start the draft from the newest lock in
+`<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
 
-- Set `criteria.version`, `start_commit` and `commit` as the draft above lists them.
-- Copy the `checks` entry of each other criterion, with its `criterion`, `path`, `command`,
-  and `failed_with`, `not_run` or `already_met`, as it is. Run none of these checks again:
-  `lock` runs each one whose command changed.
+- Set `criteria.version`, `start_commit` and `commit` as above.
+- Copy the `checks` entry of each other criterion as it is. Run none of these checks again.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
-- For each criterion of "Checks to write:" whose check you do not keep, as the items after
-  this one list, write the check as the sections above list it, and add its entry. You may
-  rewrite a file that the newest lock lists as the check of these criteria alone, at its
-  path. A helper that another check imports keeps its path and its content: for a helper
-  that must change, add a new file at a new path.
-- A criterion of "Changed:" whose check in the newest lock still tests its new words, as
-  they stand, keeps that check: copy its entry as for another criterion, and change no file
-  of it. The check reviewer judges it against the new words.
+- For each other criterion of "Checks to write:", write the check and add its entry. A
+  helper that another check imports keeps its path and content.
+- A criterion of "Changed:" whose locked check still tests its new words keeps it as is.
 - A line "Write the check of <ac-N> again: <cause>" can name the check of a criterion that
-  did not change. Write that check again, at its path or at a new one, so that it fails on
-  the start commit, and give its entry the new values. When the line says that the check
-  did not fail on the start commit, and the code of the start commit already does what the
-  criterion asks, keep the check and list the claim.
+  did not change. Write that check again so that it fails on the start commit. When the
+  line says that the check did not fail on the start commit, and the code of the start
+  commit already does what the criterion asks, keep the check and list the claim.
 - A "Fix first:" line under "Causes of the run:" names the check of a criterion that did not
-  change, through a finding or a point. That check may need to change, or the code may: a
-  finding such as "AC-4 is not met" is often about the code. When the check still tests
-  what its criterion asks, keep it: copy its entry, change no file of it, and list it as
-  kept for a cause, with why it is right. Otherwise write it again, as for the line above.
-  Either way the finding or the point stays open: Build's developer fixes the code for it,
-  and a kept check closes none.
-- Change no other check: the tool guard lifts only the files of the criteria that such a
-  line names, and `lock` refuses any other change of a locked check.
+  change. When the check still tests what its criterion asks, keep it, with why it is
+  right. Otherwise write it again. Either way the finding or the point stays open: Build's
+  developer fixes the code for it, and a kept check closes none.
+- Change no other check.
 
 Your report lists under "Checks:" the entries that you wrote, and each check that you kept,
 in one of these forms:
@@ -253,13 +165,10 @@ in one of these forms:
   `"already_met": true`: `- <id>: kept: the start commit already meets <id>: <what you
   checked in its code>`.
 
-The check reviewer judges each kept check and its why.
-
 When you get a line of `scope` or `lock`, change only the file or the field that the line is
 about. A line that sets `/criteria/version` contains the version to write.
 
 ## Notes and review comments
 
-Apply each note and each line that starts with "Fix first:" that concerns the checks. A
-"Fix first:" line of a cause whose check you keep needs no change of it, as "The draft in
-change mode" lists. A note that concerns only another output is no word on the checks.
+Apply each note and each "Fix first:" line that concerns the checks, except for a kept check
+of a cause.
