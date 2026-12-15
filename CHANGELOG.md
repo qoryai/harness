@@ -2666,8 +2666,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `qory.yaml` sets, which qory passes as `qory.commands` in `inputs.json`, or the
   `commands` of a change request's entry; a kind that is not set runs nothing. The
   acceptance lock takes the install command from `commands.install` the same way. The tamper
-  review reads a change to a file that such a command runs, such as a script of
-  `package.json` (1247 (a)).
+  review reads a change to `commands` in `qory.yaml`, and to a file that such a command runs,
+  such as a script of `package.json`. When the repository has no test suite, the plan's
+  first deliverable sets `commands.test` in `qory.yaml` (1247 (a)).
 
 - Prose checks never refuse a draft or a report, and never start an agent again (1243 (a)).
   A script fixes what it can, such as the line of a point or the reason of `fault.json`,

@@ -99,9 +99,11 @@ line into a separate row, with its `{path}` or `{folder}` unchanged. A line
 
 ## No full test suite
 
-When the repository has no full test suite, make the first deliverable, `d-1`, create it,
-with the command that runs every test. Write the `targeted` rows with its commands, and `plan: d-1` as their Source. Never ask a person for
-the command.
+When the repository has no full test suite, make the first deliverable, `d-1`, create it and
+set `commands.test` in the repository's `qory.yaml` to the command that runs every test, and
+`commands.install` when the tests need an install, so that later runs run it. Write the
+`targeted` rows with its commands, and `plan: d-1` as their Source. The plan sets the
+command, so never ask a person for it.
 
 ## The app address
 
