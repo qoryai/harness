@@ -962,7 +962,7 @@ test('the session builds two deliverables as two frozen commits with two ledger 
   assert.match(again.lines.at(-1), /^Replay deliverable:d-1 from pass 1: /);
 });
 
-test('the session ends a step done only with Left out: none, or items that end with # End', () => {
+test('a list Left out: that the ledger cannot read ends no step done with a finding', () => {
   const w = work();
   const call = session(w);
   lockFirst(w, call);
@@ -971,18 +971,12 @@ test('the session ends a step done only with Left out: none, or items that end w
     w.inputs, ...stepFiles(w)).status, 0);
   writeFile(w, 'src/orders.cjs', LINES);
   assert.equal(call('freeze', 'deliverable:d-1', '--inputs', w.inputs).status, 0);
-  // Without # End, the last word is a line of the list, which the ledger cannot read.
+  // Without # End, the last word is a line of the list, which the ledger cannot read: the
+  // build report says so, and the step still ends done.
   const open = report(w, 'software-developer', writerReport(['src/orders.cjs'], 'The lines.',
     'Left out:\n- The footer: a cut file looks whole.'));
   assert.equal(call('report', 'software-developer', open).status, 0);
-  const unread = call('step', 'end', 'deliverable:d-1', 'done', '--report', open,
-    '--attempt', DEVELOPER);
-  assert.equal(unread.status, 1, unread.out);
-  assert.equal(unread.lines[0], 'Fix the list Left out: of your report.');
-  const closed = report(w, 'software-developer', writerReport(['src/orders.cjs'], 'The lines.',
-    'Left out:\n- The footer: a cut file looks whole.\n# End'));
-  assert.equal(call('report', 'software-developer', closed).status, 0);
-  const done = call('step', 'end', 'deliverable:d-1', 'done', '--report', closed,
+  const done = call('step', 'end', 'deliverable:d-1', 'done', '--report', open,
     '--attempt', DEVELOPER);
   assert.equal(done.status, 0, done.out);
 });

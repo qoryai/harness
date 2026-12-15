@@ -86,8 +86,9 @@ test('the session reads the approved proposal, starts the developer once and com
   inOrder(order, 'Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume` once',
     'whose `id` is its `approved_version`', '`<start>/proposal/main/v<N>/proposal.md`',
     'the first line of `## Track`', '`findings open <in>/open-findings.json`',
-    '`<skill folder>/checks.cjs feedback points`', 'do "The step".', 'Do "A point of feedback" for each open ' +
-    'point of step 4', 'Do "The submission", then "The end".');
+    '`<skill folder>/checks.cjs feedback points`', 'do "The step".',
+    'Do "A point of feedback" for each open point of step 4',
+    'Do "The submission", then "The end".');
   // The points are those that analyze-feedback sorted, as feedback points prints them: only a
   // point with no done row fix:p<N> after the newest done revert, as implement-plan builds a
   // point.
@@ -245,8 +246,9 @@ test('a change that shows on a screen never stops the run, and the session takes
     'that exits with 4, or a third push that fails, remove `<folder>/.film/pages/`');
   // Each picture that is not taken has its reason in the output of the session.
   for (const line of ['"The run took no picture of the changed pages: " and the last line of ' +
-    '`screens` with 0, or its first line, in your output', '"The run took no picture of the changed pages: the developer ' +
-    'listed none."', '"The run took no picture of the changed pages: " and the first line of ' +
+    '`screens` with 0, or its first line, in your output',
+    '"The run took no picture of the changed pages: the developer listed none."',
+    '"The run took no picture of the changed pages: " and the first line of ' +
     '`film pages` in your output', '"The run took pictures of the changed pages and could not ' +
     'push them: "']) {
     contains(text, line);
@@ -2258,9 +2260,9 @@ test('a note that asks for more than the kind fails the step before any change, 
 });
 
 // blockedEnd does the end of a session whose developer stopped with a line on a criterion:
-// report records the report and exits 0, step end fails the step, and the end check finds
-// the line with no points.json. At its third check, end writes the answer point to
-// points.json and runs the verdict escalate once.
+// report records the report and exits 0, and step end fails the step. The fast track has no
+// criteria to change, so the run ends as "Failures" lists: the session writes its point, and
+// the first end check passes and runs the verdict escalate once.
 function blockedEnd(w, call, step) {
   const written = report(w, 'software-developer', 'What you read:\n- proposal.md\n\nBlocked: ' +
     'needs a change to criterion ac-1: the button opens the order in a new tab.\nblocked\n');
@@ -2274,17 +2276,18 @@ function blockedEnd(w, call, step) {
   const verdicts = () => logOf(w).filter((one) => one.startsWith('run verdict'));
   const before = verdicts().length;
   const points = path.join(w.artifacts, 'points.json');
-  for (const status of [1, 1, 0]) {
-    const ended = call('end', w.artifacts, '--inputs', withOutput(w));
-    assert.equal(ended.status, status, ended.out + ended.err);
-    assert.ok((ended.out + ended.err).includes('Add an answer point for ac-1.'), ended.out);
-  }
-  assert.deepEqual(JSON.parse(read(points)), [{ text: 'The run stopped on a criterion that ' +
-    'cannot be met as approved and asked no question about it.', action: 'run_again' }]);
+  fs.writeFileSync(points, JSON.stringify([{ text: 'The change did not finish, because it ' +
+    'stopped with "the button needs a change to criterion ac-1", so the run pushed no build ' +
+    'report.', action: 'run_again' }]));
+  const checked = call('check', 'points', points);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  const ended = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.ok(!(ended.out + ended.err).includes('Add an answer point'), ended.out);
   assert.deepEqual(verdicts().slice(before), [`run verdict escalate --points ${points}`]);
 }
 
-test('a criterion line in the step small-change ends the run with the answer point', () => {
+test('a criterion line in the step small-change ends the run as Failures lists', () => {
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
     'Change the label "Go" to "OK"');

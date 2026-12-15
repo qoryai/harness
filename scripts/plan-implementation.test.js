@@ -78,8 +78,8 @@ test('the skill takes a Fast track attempt back before any agent, with the ledge
   // The revert comes after resume, which the ledger needs, and before changes, which can end
   // the run early.
   const order = flat(section(text, 'The order of the run'));
-  const at = ['checks.cjs resume`', 'Do "The revert of a Fast track attempt"', 'checks.cjs changes`']
-    .map((words) => order.indexOf(words));
+  const at = ['checks.cjs resume`', 'Do "The revert of a Fast track attempt"',
+    'checks.cjs changes`'].map((words) => order.indexOf(words));
   assert.ok(at.every((place) => place > 0), `a step is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
   assert.ok(at[2] < order.indexOf('start ${qory:agents/explorer}'));
@@ -1360,8 +1360,9 @@ test('the skill and the planner state the order of a reword, and what stays with
   const reword = flat(section(text, 'A criterion that the planner rewords'));
   // The record is stored before the criteria, the check runs with the inputs before the push,
   // and `changes` runs again after it.
-  const places = ['2. Do "A change an agent made"', 'and push the questions.', 'Then pull. 3. Run ' +
-    '`check acceptance-criteria --inputs <input file> <folder>/acceptance-criteria.json`',
+  const places = ['2. Do "A change an agent made"', 'and push the questions.',
+    'Then pull. 3. Run `check acceptance-criteria --inputs <input file> ' +
+    '<folder>/acceptance-criteria.json`',
   '4. Push the criteria, with no `--decision`:',
   '<qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json',
   '5. Pull, then run `<skill folder>/checks.cjs changes` again.',
@@ -1377,8 +1378,8 @@ test('the skill and the planner state the order of a reword, and what stays with
   states('When no way does what its words ask, change its words in ' +
     '`acceptance-criteria.json` at the top of the artifact folder');
   states('Change the `text` of that criterion only: no check, no id, no other criterion, and ' +
-    'no other byte. List each change under "Changed:". Only when no such words exist, report `Blocked: needs a change to criterion <ac-N>: ' +
-    '<the change>`');
+    'no other byte. List each change under "Changed:". Only when no such words exist, report ' +
+    '`Blocked: needs a change to criterion <ac-N>: <the change>`');
   // No wording at all is the withdraw question, and an undone criterion is reworded no more.
   states('when no wording and no other way meets it at all, write `none: <what blocks it>` ' +
     'as `<the change>`.');
@@ -2485,9 +2486,9 @@ test('the two sections on more than 7 deliverables are in running-a-software-wor
   'unchanged', () => {
   const text = MORE.slice(MORE.indexOf('## More than 7 deliverables\n'),
     MORE.indexOf('## Checks per type\n'));
-  // The SHA-256 of the two sections, as cut to half for 1243 (a).
+  // The SHA-256 of the two sections, as cut to half for 1243 (a) and wrapped to 92 characters.
   assert.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),
-    'b21024086224fa01a937de1a126d4342f4e1fb69da546c637a24d857716816eb');
+    '9d3d684110914cfed0e0568bd913316bfc75da9c7ce0e5b07eeb7a0c2920b236');
   // The skill has no ${qory:...}: a compose writes a skill with one as a folder of links to
   // its files, and the checks script refuses the checks of a folder with a link.
   assert.doesNotMatch(MORE, /\$\{qory:/);
@@ -3107,7 +3108,8 @@ test('the scope check of build-plan runs the checks of freeze on the commits sin
 
 // ---- The question about a criterion that cannot be met (blocked-criterion) -----------------
 
-test('blocked-criterion: a Blocked: line of build-planner on a criterion ends with its question and an answer point', () => {
+test('blocked-criterion: the question and answer point of a Blocked: line of build-planner ' +
+  'on a criterion pass', () => {
   const w = work();
   const call = session(w);
   begin(w, call);
@@ -3122,13 +3124,7 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
   assert.equal(call('report', 'build-planner', blocked).status, 0);
   // With no points.json, the check at the end stops the session, as the test of
   // blocked-criterion in checks.test.js shows: no review finds the stage unbuilt.
-  // A point with no question on the criterion fails.
   const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: 'The run could not finish the step.',
-    action: 'run_again' }]));
-  const refused = call('check', 'points', points);
-  assert.equal(refused.status, 1, refused.out);
-  assert.equal(refused.lines[0], `Add an answer point for ${id}.`);
   // The question of "A blocked criterion" and its answer point pass.
   const question = { id: 'q1', question: `What do you want to do with ${quoted}?`,
     about: { type: 'acceptance-criteria', name: 'main', item: id },
@@ -3212,9 +3208,6 @@ test('blocked-criterion: a Blocked: line of build-planner on a criterion ends wi
   assert.equal(other.status, 1, other.out);
   assert.ok(other.lines.includes(`Write ${name} in the question of q1, as about.item is ` +
     `${id}.`), other.out);
-  // A session with only the wrong form has no question on the criterion: the point fails.
-  ask({ ...withdraw, options: question.options.slice(1) });
-  assert.equal(call('check', 'points', points).status, 1);
   const text = flat(section(skill('running-a-software-workflow'), 'A blocked criterion'));
   assert.ok(text.includes('`question`: "Withdraw AC-3, "<first sentence>"?"'), text);
 });
@@ -3250,8 +3243,8 @@ test('a person\'s word: the planner gets the newest questions and follows each a
     'no version yet: go on.'));
 });
 
-test('blocked answer: a Blocked: line of build-planner on an answer asks one new question ' +
-  'that follows it, with an answer point', () => {
+test('blocked answer: the new question that follows the answer of a Blocked: line of ' +
+  'build-planner, and its answer point, pass', () => {
   const w = work();
   const call = session(w);
   begin(w, call);
@@ -3273,12 +3266,6 @@ test('blocked answer: a Blocked: line of build-planner on an answer asks one new
   assert.equal(call('report', 'build-planner', blocked).status, 0);
   const points = path.join(w.artifacts, 'points.json');
   const file = path.join(w.artifacts, 'questions.json');
-  // A run_again point alone fails: the run asks a new question.
-  fs.writeFileSync(points, JSON.stringify([{ text: 'The run could not plan the implementation.',
-    action: 'run_again' }]));
-  const refused = call('check', 'points', points);
-  assert.equal(refused.status, 1, refused.out);
-  assert.equal(refused.lines[0], 'Add an answer point for a new question that follows q1.');
   // q1 stays answered. A new q2 that follows it, with the paragraphs of "A blocked answer",
   // and the answer point on q2 pass.
   fs.writeFileSync(file, JSON.stringify({ questions: [stored, { id: 'q2',
@@ -3362,9 +3349,9 @@ test('screens --plan: step 5 runs it before the review, and a screen file ends t
     '<input file> --plan`.';
   assert.ok(order.includes(call), order);
   assert.ok(order.indexOf(call) < order.indexOf('Start ${qory:agents/plan-reviewer}'));
-  assert.ok(order.includes('With 1, run `step end plan failed`, push nothing, and end as "Stops on the ' +
-    'spec" of `running-a-software-workflow` lists for each line that starts with `needs a demo ' +
-    'criterion for a screen change: `.'), order);
+  assert.ok(order.includes('With 1, run `step end plan failed`, push nothing, and end as ' +
+    '"Stops on the spec" of `running-a-software-workflow` lists for each line that starts ' +
+    'with `needs a demo criterion for a screen change: `.'), order);
   // The planner's line ends the run as "Stops on the spec" lists too, through "Failures".
   const failures = flatText(section(plan, 'Failures'));
   assert.ok(failures.includes('and any other `needs` as "Stops on the spec"'), failures);

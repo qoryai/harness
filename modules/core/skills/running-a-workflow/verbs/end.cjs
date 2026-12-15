@@ -69,9 +69,10 @@ function endReports(root, plugin, review) {
     }
   }
   return [...started].sort().filter((agent) => !reported.has(agent)).map((agent) => ({
-    line: `Write the report that ${short(agent)} returned to .reports/${short(agent)}-<n>.md, ` +
-      `and run checks.cjs report on it.\nstarts.json counts a start of ${agent}, and the agent ` +
-      'wrote no report.',
+    // An agent name has at most 23 characters, so the first line stays within 100.
+    line: `Write the report that ${short(agent)} returned to its file, and run checks.cjs ` +
+      `report on it.\nIts file is .reports/${agent}-<n>.md. starts.json counts a start of ` +
+      `${agent}, and the agent wrote no report.`,
     point: REPORT_NONE,
     item: agent,
   }));

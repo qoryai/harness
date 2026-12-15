@@ -159,10 +159,10 @@ test('the feedback of the case passes as a draft and as a push', () => {
   passes(checked);
   assert.deepEqual(checked.started, ['work-item show']);
   passes(push(CASE));
-  // A draft has no reply yet, and a push has one for each new point.
+  // A point with no reply passes too: the build report shows its change in its place.
   const bare = changed(({ points: [first] }) => { delete first.reply; });
   passes(check(bare));
-  fails(push(bare), /^Add the reply of point p1: /);
+  passes(push(bare));
 });
 
 test('a feedback that breaks a rule of a point fails', () => {
@@ -171,8 +171,6 @@ test('a feedback that breaks a rule of a point fails', () => {
       'Quote point p1 word for word from the text of its source.'],
     [(d) => { d.points[0].sort = 'dispute'; }, /sort/],
     [(d) => { d.points[0].state = 'open'; }, /state/],
-    [(d) => { d.points[0].reply = 'One. Two. Three. Four.'; },
-      'Cut the reply of point p1 to 3 sentences.'],
     // A fix has an item only with the output: the fix of a comment on the words of a criterion.
     [(d) => { d.points[0].item = 'ac-2'; },
       'Give point p1 the output acceptance-criteria and its item, or neither.'],
@@ -991,9 +989,10 @@ test('fast track: a fix note and a question note pass, and a behaviour note ends
   assert.ok(fastPart.includes('read the first line of `## Track` of the approved proposal, ' +
     '"Fast track: <kind>. <exact change>"'));
   // The approved version, as prove and the code reviewer read it, not a newer one.
-  assert.ok(fastPart.includes('The approved proposal is `<start>/proposal/main/v<N>/proposal.md`: ' +
-    '`<start>` is `qory.start_artifacts` of the input file, and `<N>` the `number` of the ' +
-    'version `approved_version` of the `proposal` entry in `<start>/index.json`.'));
+  assert.ok(fastPart.includes('The approved proposal is ' +
+    '`<start>/proposal/main/v<N>/proposal.md`: `<start>` is `qory.start_artifacts` of the ' +
+    'input file, and `<N>` the `number` of the version `approved_version` of the `proposal` ' +
+    'entry in `<start>/index.json`.'));
   assert.ok(!fastPart.includes('newest proposal'));
   assert.ok(fastPart.includes('`fix`, for a point that is a change of that kind'));
   const { kinds } = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'));

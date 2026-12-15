@@ -1808,7 +1808,8 @@ test('past 200 lines, lock shows whole refusals and counts the refusals not show
   const result = lock(artifacts(), work, draft, qory);
   assert.equal(result.status, 1, result.out);
   assert.equal(result.lines.length, 200, result.out);
-  assert.deepEqual(result.lines.slice(196), [OWN(100), '  `repository` is "example-org/shop", the run\'s repository.',
+  assert.deepEqual(result.lines.slice(196), [OWN(100),
+    '  `repository` is "example-org/shop", the run\'s repository.',
     'Fix the findings above and lock again: 2 more are not shown.',
     'Locked nothing: 101 findings on the listed files.']);
   assert.deepEqual(result.calls, []);
@@ -1840,7 +1841,8 @@ test('lock --verify shows each refusal while they fit in 200 lines', () => {
   const result = verify(stored(artifacts(), 1, doc), work, [], qory);
   assert.equal(result.status, 1, result.out);
   assert.equal(result.lines.length, 99, result.out);
-  assert.deepEqual(result.lines.slice(96), [OWN(50), '  `repository` is "example-org/shop", the run\'s repository.',
+  assert.deepEqual(result.lines.slice(96), [OWN(50),
+    '  `repository` is "example-org/shop", the run\'s repository.',
     'Verified acceptance-lock version 1: 50 locked files, 49 findings.']);
 });
 

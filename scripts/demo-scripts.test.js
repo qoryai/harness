@@ -1359,9 +1359,10 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     'when a line starts with "Push the frozen script"', 'Otherwise run', 'a script has 2',
     'With 0, run `<skill folder>/checks.cjs step end <step> done` for the path of the ' +
       'report file');
-  inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with "Start check-reviewer", ' +
-    'do step 1, then go on from step 5.', 'When it starts with "Push the frozen script", copy ' +
-    'the pushed file', 'do step 1, and go on from step 5 on that copy, as a correction.');
+  inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +
+    '"Start check-reviewer", do step 1, then go on from step 5.',
+    'When it starts with "Push the frozen script", copy the pushed file',
+    'do step 1, and go on from step 5 on that copy, as a correction.');
   inText(SCRIPTING, '5. Run `<skill folder>/checks.cjs demo check <id>',
     'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
       '1`, then, with 0, `starts <run> implement-plan-first-scripts 12`; else `starts <run> ' +

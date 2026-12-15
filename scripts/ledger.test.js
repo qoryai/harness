@@ -1942,7 +1942,7 @@ test('ledger: a failed step and a step of another kind end with no review', () =
     assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
     assert.equal(call('step', 'end', id, 'failed').status, 0, id);
   }
-  // A fix of a finding ends done only with its reply.
+  // A fix of a finding ends done, here with its reply.
   const replied = ['--report', report(call, 'software-developer-fix-f1',
     'Reply: fixed: The export returns the first limit rows.\n')];
   for (const id of ['deliverable:d-1', 'fix:f1', 'small-change', 'revert']) {
@@ -1953,28 +1953,13 @@ test('ledger: a failed step and a step of another kind end with no review', () =
   assert.ok(!fs.existsSync(path.join(call.artifacts, '.step-reports')));
 });
 
-// An unreadable list `Left out:` in the report fails step end done, with the cause of each
-// list on its own line; a list that leftOut reads, and a report with no such line, pass.
-const LINE = 'a line that is not an item in the list `Left out:`';
-const HEADER = 'a header that is not `Left out:` or `**Left out:**` at column 0';
-
-test('ledger: step end done of a fix of a finding needs one line Reply:, and records it', () => {
+test('ledger: step end done of a fix of a finding records its first line Reply: with a reason',
+  () => {
   const w = work();
   const call = resumed(w);
   const fix = 'Add one line Reply: fixed: <what changed> or Reply: disputed: <why> to the report ' +
     'of fix:f3.';
   assert.equal(begin(call, w, 'fix:f3').status, 0);
-  for (const [text, cause] of [['Change: the limit.\n', 'The report has no line Reply:.'],
-    ['Reply: fixed:   \n', 'The line Reply: has no reason.'],
-    ['Reply: fixed: a\nReply: disputed: b\n', 'The report has 2 lines Reply:.'],
-    ['Reply: agreed: the limit\n', 'The report has no line Reply:.']]) {
-    const refused = call('step', 'end', 'fix:f3', 'done', '--report',
-      report(call, 'software-developer-fix-f3', `${text}done\n`));
-    assert.equal(refused.status, 1, refused.out);
-    assert.deepEqual(refused.lines.slice(0, 2), [fix, `  ${cause}`], text);
-    assert.equal(refused.lines.at(-1), 'Checked the step fix:f3: the ledger is unchanged.');
-    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], text);
-  }
   // With no --report, or a report too long for the ledger, the cause is that report.
   const none = call('step', 'end', 'fix:f3', 'done');
   assert.equal(none.status, 1, none.out);
@@ -2015,72 +2000,83 @@ test('ledger: step end done of a fix of a finding needs one line Reply:, and rec
   assert.equal(call('step', 'end', 'fix:f5', 'done', '--report', fixed).status, 0);
   assert.deepEqual(stored(w).ledger.steps.at(-1).reply,
     { kind: 'fixed', reason: 'Export the first limit rows.' });
+  // A report with no line Reply: with a reason ends the step done with no reply, and of
+  // several lines Reply:, the first one with a reason is the reply.
+  [['Change: the limit.\n'], ['Reply: fixed:   \n'], ['Reply: agreed: the limit\n'],
+    ['Reply: fixed: a\nReply: disputed: b\n', { kind: 'fixed', reason: 'a' }],
+    ['Reply: fixed:   \nReply: disputed: b\n', { kind: 'disputed', reason: 'b' }],
+  ].forEach(([text, answer], at) => {
+    const id = `fix:f${at + 6}`;
+    assert.equal(begin(call, w, id).status, 0, text);
+    const ended = call('step', 'end', id, 'done', '--report',
+      report(call, `software-developer-fix-f${at + 6}`, `${text}done\n`));
+    assert.equal(ended.status, 0, ended.out);
+    const last = stored(w).ledger.steps.at(-1);
+    assert.equal(last.state, 'done', text);
+    assert.deepEqual(last.reply, answer, text);
+  });
 });
 
-test('ledger: step end done of a fix of a point of feedback needs Reply: fixed:, not disputed',
-  () => {
+test('ledger: step end done of a fix of a point of feedback records its line Reply:', () => {
   const w = work();
   const call = resumed(w);
   assert.equal(begin(call, w, 'fix:p1').status, 0);
-  for (const [text, lines] of [
-    ['Change: the header row.\n', ['Add one line Reply: fixed: <what changed> to the report of ' +
-      'fix:p1.', '  The report has no line Reply:.']],
-    ['Reply: disputed: the export has a header row.\n', ['Write Reply: fixed: <reason> in the ' +
-      'report of fix:p1.', "  A person's point has no dispute."]]]) {
-    const refused = call('step', 'end', 'fix:p1', 'done', '--report',
-      report(call, 'software-developer-fix-p1', `${text}done\n`));
-    assert.equal(refused.status, 1, refused.out);
-    assert.deepEqual(refused.lines.slice(0, 2), lines, text);
-    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], text);
-  }
+  // With no --report, the finding asks only for Reply: fixed:.
+  const none = call('step', 'end', 'fix:p1', 'done');
+  assert.equal(none.status, 1, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Add one line Reply: fixed: <what changed> to the ' +
+    'report of fix:p1.', '  Give the call --report.']);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running']);
   const done = call('step', 'end', 'fix:p1', 'done', '--report', report(call,
     'software-developer-fix-p1', 'Reply: fixed: The export starts with a header row.\ndone\n'));
   assert.equal(done.status, 0, done.out);
   assert.deepEqual(stored(w).ledger.steps[0].reply,
     { kind: 'fixed', reason: 'The export starts with a header row.' });
+  // A report with no line Reply: ends done with no reply; a disputed one keeps its reply.
+  for (const [id, text, answer] of [['fix:p2', 'Change: the header row.\n'],
+    ['fix:p3', 'Reply: disputed: the export has a header row.\n',
+      { kind: 'disputed', reason: 'the export has a header row.' }]]) {
+    assert.equal(begin(call, w, id).status, 0, id);
+    const ended = call('step', 'end', id, 'done', '--report',
+      report(call, `software-developer-${id.replace(':', '-')}`, `${text}done\n`));
+    assert.equal(ended.status, 0, ended.out);
+    const last = stored(w).ledger.steps.at(-1);
+    assert.equal(last.state, 'done', id);
+    assert.deepEqual(last.reply, answer, id);
+  }
+  // The next push keeps the rows with their replies.
+  assert.equal(begin(call, w, 'fix:p4').status, 0);
+  assert.deepEqual(stored(w).ledger.steps.map((row) => row.reply?.kind),
+    ['fixed', undefined, 'disputed', undefined]);
 });
 
-test('ledger: step end done refuses a report with a list Left out: that cannot be read', () => {
+// A list `Left out:` that cannot be read refuses no step end done: the report is stored.
+test('ledger: step end done accepts a report with a list Left out: that cannot be read', () => {
   const w = work();
   const call = resumed(w);
-  assert.equal(begin(call, w, 'plan').status, 0);
-  const cases = [
-    ['an indented bullet', 'Built it.\n\nLeft out:\n  - the cache: slow\n',
-      'an indented list'],
-    ['an item continued on an indented line', 'Left out:\n- the cache: slow\n  and stale\n',
-      'an item that continues on an indented line'],
-    ['items after none', 'Left out: none\n- the cache: slow\n', 'items after `Left out: none`'],
-    ['text after the header', 'Left out: the cache\n', 'text after `Left out:` on its line ' +
-      'that is not none'],
-    ['a header with no item', 'Left out:\n\nBuilt it.\n', 'no item and no none after `Left out:`'],
-    ['a line after an item', 'Left out:\n- the cache: slow\nBuilt it.\n', LINE],
-    ['a paragraph after a blank line', 'Left out:\n- the cache: slow\n\nBuilt it.\n', LINE],
-    ['a paragraph after two items', 'Left out:\n- a: r\n\n- b: r\n\nBuilt it.\n', LINE],
-    ['bold with the colon outside', '**Left out**:\n- the cache: slow\n', HEADER],
-    ['lower case', 'left out:\n- the cache: slow\n', HEADER],
-    ['leading spaces', '  Left out:\n- the cache: slow\n', HEADER],
-    ['a heading', '## Left out\n- the cache: slow\n', HEADER],
-    ['a heading with a colon', '### Left out:\n- the cache: slow\n', HEADER],
-    ['bold with an item on its line', '**Left out**: the cache\n', HEADER],
-    ['lower case with an item on its line', 'left out: the cache\n', HEADER],
-    ['a heading with an item on its line', '## Left out: the cache\n', HEADER],
+  const texts = [
+    'Built it.\n\nLeft out:\n  - the cache: slow\n',
+    'Left out:\n- the cache: slow\n  and stale\n',
+    'Left out: none\n- the cache: slow\n',
+    'Left out: the cache\n',
+    'Left out:\n\nBuilt it.\n',
+    'Left out:\n- the cache: slow\nBuilt it.\n',
+    'Left out:\n- a: r\n\n- b: r\n\nBuilt it.\n',
+    '**Left out**:\n- the cache: slow\n',
+    'left out: the cache\n',
+    '## Left out: the cache\n',
+    'Left out:\n\nLeft out: a\n',
   ];
-  for (const [name, text, problem] of cases) {
-    const refused = call('step', 'end', 'plan', 'done', '--report',
+  texts.forEach((text, at) => {
+    const id = `deliverable:d-${at + 1}`;
+    assert.equal(begin(call, w, id).status, 0, text);
+    const ended = call('step', 'end', id, 'done', '--report',
       report(call, 'software-developer-plan', text));
-    assert.equal(refused.status, 1, `${name}: ${refused.out}`);
-    assert.deepEqual(refused.lines.slice(0, 2),
-      ['Fix the list Left out: of your report.', `  ${problem}`], name);
-    assert.equal(refused.lines.at(-1), 'Checked the step plan: the ledger is unchanged.');
-    assert.deepEqual(stored(w).ledger.steps.map((row) => row.state), ['running'], name);
-  }
-  // Each list that cannot be read adds a line.
-  const two = call('step', 'end', 'plan', 'done', '--report',
-    report(call, 'software-developer-plan', 'Left out:\n\nLeft out: a\n'));
-  assert.equal(two.status, 1, two.out);
-  assert.deepEqual(two.lines.slice(0, 3), ['Fix the list Left out: of your report.',
-    '  no item and no none after `Left out:`', '  text after `Left out:` on its line that is ' +
-    'not none']);
+    assert.equal(ended.status, 0, `${text}: ${ended.out}`);
+    const row = stored(w).ledger.steps[at];
+    assert.equal(row.state, 'done', text);
+    assert.equal(row.report, text);
+  });
 });
 
 test('ledger: step end done accepts each list Left out: that can be read, or none', () => {

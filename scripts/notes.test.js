@@ -191,10 +191,8 @@ test('notes: a file that a note matches gets its role notes, and the start is re
   const text = notesFile(result);
   assert.match(text, /^## Role note: typescript-naming\n\n```text\n# typescript-naming\n\nName types in PascalCase\.\n```\n/m);
   assert.doesNotMatch(text, /notes_for|python-naming|^---$/m);
-  // The instruction to list the role notes is before and after the role notes.
-  assert.equal(text.split('under "Role notes read:" in your report').length, 3);
-  assert.ok(text.indexOf('List the name') < text.indexOf('## Role note:'));
-  assert.ok(text.lastIndexOf('List the name') > text.lastIndexOf('```'));
+  // No check reads a list of the role notes that a report names, so the file asks for none.
+  assert.doesNotMatch(text, /Role notes read:/);
   assert.deepEqual(record(run, DEVELOPER), [{ notes: ['typescript-naming'], left_out: [],
     file: `.notes/${DEVELOPER}-1.md`, sha256: sha(file) }]);
   // A second start counts as the second one, and the prefix of the runtime is left out.
@@ -926,22 +924,22 @@ test('notes: the agent constructor, as an agent and as a run, is a name like any
   assert.equal(report(run, null, 'constructor-1.md', { agent: 'constructor' }).status, 0);
 });
 
-test('notes and report take the run from inputs.json of the harness home', () => {
+test('notes takes the run from inputs.json of the harness home', () => {
   // A decoy QORY_RUN_ID counts for nothing: the run is qory.run_id of the harness home.
   const decoy = { QORY_RUN_ID: 'run_decoy' };
   const inRun = setup({ files: ['src/app.py'], env: decoy, run: 'run_home' });
   assert.equal(notes(inRun).status, 0);
   assert.equal(report(inRun, null).status, 0);
   assert.deepEqual(Object.keys(record(inRun).runs), ['run_home']);
-  // report adds the mark of the report to the starts of its agent.
-  assert.equal(record(inRun, DEVELOPER, 'run_home').at(-1).passed, `${DEVELOPER}-1.md`);
+  // report adds no mark to the starts of its agent.
+  assert.equal(record(inRun, DEVELOPER, 'run_home').at(-1).passed, undefined);
   // A harness home with no inputs.json is outside a run: the key is local.
   const outside = setup({ files: ['src/app.py'], env: decoy });
   assert.equal(notes(outside).status, 0);
   assert.equal(report(outside, null).status, 0);
   assert.deepEqual(Object.keys(record(outside).runs), ['local']);
-  for (const verb of ['notes', 'report']) {
-    const start = (run) => (verb === 'notes' ? notes(run) : report(run, null));
+  for (const verb of ['notes']) {
+    const start = (run) => notes(run);
     // A plugin folder in no harness home exits 3 with the fix of the walk.
     const homeless = setup({ files: ['src/app.py'], env: decoy });
     homeless.deps.plugin = PLUGIN;
@@ -970,22 +968,24 @@ test('notes and report take the run from inputs.json of the harness home', () =>
   }
 });
 
-test('report: a corrupt record fails with its fix, and a record that is no file', () => {
+test('notes: a corrupt record fails with its fix, and a record that is no file', () => {
   const run = setup({ files: ['src/app.py'] });
   const store = path.join(run.artifacts, '.reports', 'note-starts.json');
   fs.writeFileSync(store, 'x');
-  assert.match(report(run, null).lines[0], /^Write note-starts\.json as valid JSON\.$/);
+  assert.match(notes(run).lines[0], /^Write note-starts\.json as valid JSON\.$/);
   assert.equal(notes(run).status, 3);
+  // report reads no record of the role notes.
+  assert.equal(report(run, null).status, 0);
   fs.writeFileSync(store, '{"runs": []}');
-  const form = report(run, null);
+  const form = notes(run);
   assert.equal(form.status, 3);
   assert.match(form.lines[0], /^Write runs in note-starts\.json as an object of runs, each of agents and lists of starts\.$/);
   fs.writeFileSync(store, '{"runs":{"local":{"software-developer":[{"notes":["a-note"],"left_out":[]}]}}}');
-  assert.equal(report(run, null).status, 3);
+  assert.equal(notes(run).status, 3);
   // A record that cannot be read has its fix in the first line.
   fs.rmSync(store);
   fs.mkdirSync(store);
-  const read = report(run, null);
+  const read = notes(run);
   assert.equal(read.status, 3);
   assert.equal(read.lines[0], 'Make .reports/note-starts.json readable, or remove it.');
 });

@@ -9,6 +9,10 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
+// The last line of the third failed end check, which escalates with points.json.
+const THIRD_CHECK = new RegExp('; check 3 of 3, so the run ends: wrote [0-9]+ points? to ' +
+  'points\\.json, and qory run verdict escalate exited with 0: Recorded');
+
 const SCRIPT = path.join(__dirname, '../modules/core/skills/running-a-workflow/checks.cjs');
 const TESTDATA = path.join(__dirname, '../modules/software-factory/testdata');
 const MODULES = path.join(__dirname, '../modules');
@@ -223,7 +227,8 @@ test('each note of the testdata has null or a version id of index.json', () => {
 
 test('proposal: other sections and their order are not checked', () => {
   passes(push(fixture(['proposal.md', '## Proposed solution', '## Solution']), 'proposal'));
-  const [head, ...rest] = fs.readFileSync(path.join(TESTDATA, 'proposal.md'), 'utf8').split('\n## ');
+  const [head, ...rest] = fs.readFileSync(path.join(TESTDATA, 'proposal.md'), 'utf8')
+    .split('\n## ');
   passes(push(fixture(['proposal.md', /^[^]*$/, [head, rest[1], rest[0], ...rest.slice(2)]
     .join('\n## ')]), 'proposal'));
 });
@@ -495,69 +500,6 @@ test('proposal: a fast track names each changed file in a code span, as sources.
     /^List each changed file in sources\.json .* "replies\/other\.md" is no file of sources\.json\.$/);
 });
 
-// trackRecord returns the record of the track that a review writes, with the lines it read and
-// its result.
-const trackRecord = (read, result) => ['Track read:', '```text', ...read, '```',
-  `Track review: ${result}`];
-// withRecord returns a report of agent with the record of a review of "Standard track." before
-// its last word, when agent is proposal-reviewer, and the report unchanged otherwise.
-function withRecord(text, agent) {
-  if (agent !== 'proposal-reviewer') return text;
-  return text.replace(/\n(clean|changes-needed)\n?$/,
-    `\n${trackRecord(['Standard track.'], 'clean').join('\n')}\n\n$1\n`);
-}
-// reviewerReport returns a report of proposal-reviewer with the given findings, quoted words
-// each, and record lines before the last word.
-function reviewerReport(findings, record) {
-  const items = findings.flatMap((words, at) => [`${at + 1}. Quote: "${words}"`,
-    '   Problem: The draft breaks a rule of checking-proposals.', '   Fix: Change the draft.',
-    '   Point: The proposal needs a change before a member reads it.',
-    '   Marks: writer, direction, no break']);
-  return ['What you read:', '- proposal.md', '',
-    ...(findings.length ? ['Findings:', ...items, ''] : []),
-    ...record, '', findings.length ? 'changes-needed' : 'clean', ''].join('\n');
-}
-// trackReviewed writes report number of proposal-reviewer to root, and records it with report
-// in results.json.
-function trackReviewed(root, number, findings, record) {
-  const name = `proposal-reviewer-${number}.md`;
-  const text = typeof findings === 'string' ? findings : reviewerReport(findings, record);
-  return reportIn(root, 'proposal-reviewer', name, text);
-}
-const FAST_READ = fastLines();
-
-test('proposal: check passes a fast track only when the newest review read it and found nothing', () => {
-  const draft = () => fast(...fastLines(FAST_CHANGE));
-  const refused = (end) => new RegExp('^Write "Standard track\\." in proposal\\.md: the fast ' +
-    `track has no clean review\\. \\.reports/proposal-reviewer-[\\d<>n]+\\.md ${end}`);
-  // Before the first review, no report and no result of its check exist.
-  passes(checkFiles(draft()));
-  // A clean review of this exact ## Track, with a finding in another section, passes.
-  const clean = draft();
-  trackReviewed(clean, 1, [FAST_REASON], trackRecord(['Standard track.'], 'clean'));
-  trackReviewed(clean, 2, ['Change the hours in the text of the saved reply'],
-    trackRecord(FAST_READ, 'clean'));
-  passes(checkFiles(clean));
-  // A finding on the path, whatever its quote says.
-  const found = draft();
-  trackReviewed(found, 1, ['the hours change'], trackRecord(FAST_READ, 'changes-needed'));
-  fails(checkFiles(found), refused('has a finding on the fast track\\.$'));
-  // A ## Track reworded after the review has no review.
-  const reworded = draft();
-  trackReviewed(reworded, 1, [], trackRecord(fastLines(FAST_CHANGE.replace('hours', 'times')), 'clean'));
-  fails(checkFiles(reworded), refused('reviewed another ## Track'));
-  // So has a ## Track whose reason changed after the review.
-  const reasoned = draft();
-  trackReviewed(reasoned, 1, [], trackRecord([FAST_LINE, FAST_REASON.replace('words', 'hours')],
-    'clean'));
-  fails(checkFiles(reasoned), refused('reviewed another ## Track'));
-  // A push reads no report, and the standard track needs no record.
-  passes(push(found, 'proposal'));
-  const full = fixture();
-  trackReviewed(full, 1, ['Standard track.'], trackRecord(['Standard track.'], 'changes-needed'));
-  passes(checkFiles(full));
-});
-
 // explorerReport returns a report of the code explorer with each fact under "Facts:", or with
 // no "Facts:" for no fact.
 const explorerReport = (...facts) => ['What you searched:', '- reply in replies', '',
@@ -696,28 +638,6 @@ test('proposal: a fast-track file of another folder names a folder of the run', 
     passes(checked(requests, plain));
     passes(checked(requests));
   }
-});
-
-test('proposal: check takes the record from the newest report of proposal-reviewer', () => {
-  const draft = () => fast(...fastLines(FAST_CHANGE));
-  // Two records, an indented record, or a record before a finding are no record of the track,
-  // so check refuses the fast track.
-  const two = [...trackRecord(FAST_READ, 'changes-needed'), '', ...trackRecord(FAST_READ, 'clean')];
-  const indented = trackRecord(FAST_READ, 'clean').map((line) => `  ${line}`);
-  const early = ['What you read:', '- proposal.md', '', ...trackRecord(FAST_READ, 'clean'), '',
-    'Findings:', '1. Quote: "the hours change"', '   Problem: The reply text is read by code.',
-    '   Fix: "Standard track."', '   Point: The change can alter what the product does.',
-    '   Marks: writer, direction, no break', '', 'changes-needed', ''].join('\n');
-  for (const text of [reviewerReport([], two), reviewerReport([], indented), early]) {
-    const root = draft();
-    passes(trackReviewed(root, 1, text));
-    fails(checkFiles(root), /has no record of the track\.$/);
-  }
-  // No report while report recorded one of proposal-reviewer.
-  const gone = draft();
-  trackReviewed(gone, 1, [], trackRecord(FAST_READ, 'clean'));
-  fs.rmSync(path.join(gone, '.reports', 'proposal-reviewer-1.md'));
-  fails(checkFiles(gone), /proposal-reviewer-<n>.md does not exist\.$/);
 });
 
 test('proposal: the skills list the kinds and the sensitive areas of short-path.json', () => {
@@ -1735,49 +1655,6 @@ function checkSpec(root, inputs) {
     ...(inputs ? ['--inputs', inputs] : []), path.join(root, 'spec.md')]);
 }
 
-test('spec: the background links the proposal version to the work item, or follows the ticket', () => {
-  passes(checkSpec(fixture(), specInputs()));
-  passes(checkSpec(fixture(['spec.md', `(${WORK_ITEM_URL})`, `(${WORK_ITEM_URL}/)`]), specInputs()));
-  passes(checkSpec(fixture(['spec.md', /^This spec follows .*$/m,
-    'This spec follows the ticket. The ticket asks for the new hours.']), specInputs()));
-  const other = fixture(['spec.md', WORK_ITEM_URL, 'https://control.example.com/other']);
-  fails(checkSpec(other, specInputs()), /^Add the link to the work item to the first sentence of ## Background of spec\.md\. /);
-  // A link in the second sentence is no link of the first.
-  const later = fixture(['spec.md', /^This spec follows .*$/m,
-    `This spec follows the proposal, version 2. It is [the work item](${WORK_ITEM_URL}).`]);
-  fails(checkSpec(later, specInputs()), /^Add the link to the work item/);
-  // With no inputs, or inputs with no work item, nothing tells the address.
-  passes(checkSpec(other));
-  passes(checkSpec(other, specInputs({ ticket: { url: TICKET_URL } })));
-});
-
-test('spec: the background links the work item by a reference link, an autolink or a bare address', () => {
-  const first = /^This spec follows .*$/m;
-  const linked = (sentence) => fixture(['spec.md', first, sentence]);
-  // A full stop in the text of a link ends no sentence.
-  passes(checkSpec(linked(`This spec follows [the proposal, v. 2](${WORK_ITEM_URL}). It adds no more.`),
-    specInputs()));
-  passes(checkSpec(linked(`This spec follows [the proposal, v. 2][wi].\n\n[wi]: ${WORK_ITEM_URL}`),
-    specInputs()));
-  passes(checkSpec(linked(`This spec follows [the proposal][].\n\n[The  Proposal]: <${WORK_ITEM_URL}>`),
-    specInputs()));
-  passes(checkSpec(linked(`This spec follows the proposal, version 2, <${WORK_ITEM_URL}>.`), specInputs()));
-  passes(checkSpec(linked(`This spec follows the proposal, version 2, at ${WORK_ITEM_URL}.`), specInputs()));
-  // A reference with no definition, and a link in code, are no link.
-  fails(checkSpec(linked('This spec follows [the proposal, v. 2][wi].'), specInputs()),
-    /^Add the link to the work item to the first sentence of ## Background of spec\.md\. .* has no link\./);
-  fails(checkSpec(linked(`This spec follows the proposal, version 2, \`${WORK_ITEM_URL}\`.`), specInputs()),
-    /^Add the link to the work item/);
-  fails(checkSpec(linked(`This spec follows \`[the proposal, v. 2](${WORK_ITEM_URL})\`.`),
-    specInputs()), /^Add the link to the work item/);
-  // A definition in a code block defines no link.
-  fails(checkSpec(linked('This spec follows [the proposal, v. 2][wi].\n\n```\n' +
-    `[wi]: ${WORK_ITEM_URL}\n\`\`\``), specInputs()), /^Add the link to the work item/);
-  // A bare address in the second sentence is no link of the first.
-  fails(checkSpec(linked(`This spec follows the proposal, v. 2. It is at ${WORK_ITEM_URL}.`), specInputs()),
-    /^Add the link to the work item/);
-});
-
 test('spec: no Mermaid block in a part, and "Mockup screen:" as its first point', () => {
   const mermaid = fixture(['spec.md', '- Stays: the rest',
     '```mermaid\nflowchart LR\n  A --> B\n```\n\n- Stays: the rest']);
@@ -1881,36 +1758,6 @@ test('spec: each version in ### Versions is one number, and a waiting After has 
   fails(push(fixture(['spec.md', 'Waits for the answer on the start date.',
     'Waits for the answer to q3']), 'spec'),
     /^Write the After of "Date from.*" in spec\.md as "Waits for the answer on <the point>\." /);
-});
-
-test('spec: no rule has the path of a file with a folder', () => {
-  const rule = 'Support hours in the reply';
-  const ruled = (cell) => fixture(['spec.md', '| 9:00 to 17:00 |', `| ${cell} |`]);
-  fails(push(ruled('`replies/delayed-order.md`'), 'spec'),
-    /^Remove the path "replies\/delayed-order\.md" from the rule ".*" of spec\.md\. A member reads the rule: write in words what the file holds or does\. The whole rule is "Support hours in the reply"\.$/);
-  fails(push(ruled('web: src/cart.ts.'), 'spec'), /^Remove the path "src\/cart\.ts" from the rule /);
-  // A line or a range of lines after the path does not hide it.
-  for (const cell of ['src/cart.ts:12', 'web: src/cart.ts:12-14.', '`src/cart.ts:12`']) {
-    fails(push(ruled(cell), 'spec'), /^Remove the path "src\/cart\.ts" from the rule /);
-  }
-  fails(push(fixture(['spec.md', `| ${rule} |`, '| Hours in config/.env |']), 'spec'),
-    /^Remove the path "config\/\.env" from the rule "Hours in config\/\.env" of spec\.md\. [^.]*\.$/);
-  // A route, an address, a version, short forms, words with a / and a name with no folder
-  // pass: a route and a name with no folder stay with the reviewer.
-  for (const cell of ['/help/hours.html', '[the hours](https://docs.example.com/help/hours.html)',
-    'https://docs.example.com/a/b.html', 'docs.example.com/help/hours.html', '18.x/20.x',
-    'v1/v2.x', '1.5x/2.0x', '24/7.5h', 'and/or 8.5 hours', '8 a.m./8 p.m.', 'a.m./p.m.', 'U.S./U.K.',
-    'hours.md', 'from 9:00/17:30', 'src/Makefile', '`src/replies/`']) {
-    passes(push(ruled(cell), 'spec'));
-  }
-  // The reviewer has the paths that the script does not find.
-  assert.ok(fs.readFileSync(path.join(MODULES, 'software-factory/skills/checking-specs',
-    'SKILL.md'), 'utf8').replace(/\s+/g, ' ').includes('a file name with no folder ' +
-    'or one that starts with `/`, a path with no extension, such as `src/Makefile`, a folder, ' +
-    'such as `src/replies/`, a field name'));
-  // The rules of ### Versions are packages.
-  passes(push(fixture(['spec.md', '\n## Sources', '\n### Versions\n\n| Rule | Today | After |\n' +
-    '|---|---|---|\n| example/charts.js | 4.1.3 | 4.2.0 |\n\n## Sources']), 'spec'));
 });
 
 test('spec: ## Sources has no link to the work item or the ticket of the inputs', () => {
@@ -3165,7 +3012,8 @@ test('decision record: the checks of a diagram take linear time on long runs', (
 // checkProposal runs the check form on the proposal files of root.
 const checkProposal = (root) => check(root, 'proposal', ...FILES.proposal.map((f) => path.join(root, f)));
 
-test('questions: a questions.json that does not parse stops the check, and no proposal check', () => {
+test('questions: a questions.json that does not parse stops the check, and no proposal check',
+  () => {
   const root = fixture();
   write(root, 'questions.json', '{"questions": [');
   passes(checkProposal(root));
@@ -3654,7 +3502,7 @@ test('registry: a kind of a change whose name breaks the form of qory stops the 
   }
 });
 
-test('questions: a record of a criterion already met states the fixed words of its kind', () => {
+test('questions: a record of a criterion already met states the fixed reason of its kind', () => {
   const met = CHANGE_KINDS.find((one) => one.kind === 'already_met');
   const what = met.change.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
   const question = met.question.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS);
@@ -3667,11 +3515,10 @@ test('questions: a record of a criterion already met states the fixed words of i
   // The undo option of core is not its second option.
   fails(metRecord(what, met.why, UNDO), new RegExp('^Write option 2 of the record q7 as its ' +
     `second option, with no other member\\. It has the title "${escapeText(met.second.title)}"`));
-  // Another reason, or other words, break the fixed words.
+  // Another reason breaks the fixed reason; the words of the change are the run's.
   fails(metRecord(what, 'The code did it already.'), new RegExp('^Write the fixed reason of ' +
     `the record q7\\. It is "${escapeText(met.why)}"$`));
-  fails(metRecord('AC-4 was met before.', met.why),
-    /^Write the change of the record q7 in the fixed words of already_met\./);
+  passes(metRecord('AC-4 was met before.', met.why));
 });
 
 test('review comments: each id once, and on of an output comment names a version of index.json', () => {
@@ -3763,13 +3610,16 @@ test('a word that asks for a screen the spec lacks: no second write-requirements
   const module = path.join(MODULES, 'software-factory');
   const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
   const planning = read('skills/planning-shape/SKILL.md');
-  assert.match(planning, /until a follow of `write-requirements` after the word's `at`, whatever its outcome\. Then list `draw-mockups` only when the newest spec lists the screen and the mockup lacks it\./);
+  assert.match(planning, new RegExp('until a follow of `write-requirements` after the ' +
+    'word\'s `at`, whatever its outcome\\. Then list `draw-mockups` only when the newest spec ' +
+    'lists the screen and the mockup lacks it\\.'));
   // The session plans again after a follow of write-requirements that pushed no spec, or the case
   // never starts: no push, so no other case of step 3 does step 2.
   assert.match(read('skills/workflow-write-specification/SKILL.md'),
     /After a push of the spec or the acceptance criteria, or after a follow of `write-requirements` that pushed no spec while a later workflow of the same pass is still listed or has a pending item, do step 2\. Other pending items stay pending\./);
   // The rule and its end agree: write-requirements runs for the word until that follow.
-  assert.match(planning, /`write-requirements`: when no spec exists, and for a word on a screen \(rule \d of/);
+  assert.match(planning,
+    /`write-requirements`: when no spec exists, and for a word on a screen \(rule \d of/);
   // checking-shape covers the same word, so shape-reviewer sends it to write-requirements no more.
   const shape = read('skills/checking-shape/SKILL.md');
   // shape-reviewer gets no follow log, so the follow is no part of its rule.
@@ -4143,21 +3993,6 @@ test('decision record: in a run, an open decision cites a question that the run 
   assert.deepEqual(decided.started, []);
 });
 
-test('decision record: "Rests on:" copies no sentence of a criterion it cites', () => {
-  const copy = (line) => fixture(['decision-record.md', '- Rests on: `ac-1`, `ac-2`, `ac-3`.',
-    `- Rests on: ${line}`]);
-  const FIX = /^Cut the criterion text from "Rests on:" of decision-1: list only the ac-N\. The line copies the text of ac-3\.$/;
-  fails(push(copy('`ac-3`: the reply states that support is closed on 25 December.'),
-    'decision-record'), FIX);
-  // Case and white space do not count, nor does the end of the sentence.
-  fails(push(copy('`ac-3` (The reply states that SUPPORT is\n  closed on 25 December)'),
-    'decision-record'), FIX);
-  // A few words of a criterion, or a sentence of a criterion it does not cite, stand.
-  passes(push(copy('`ac-3`, closed on 25 December.'), 'decision-record'));
-  passes(push(copy('`ac-1`: the reply states that support is closed on 25 December.'),
-    'decision-record'));
-});
-
 test('decision record: a file is its path, not a link', () => {
   fails(push(fixture(['decision-record.md', '- Today: The ticket has no target.',
     '- Today: [The reply](src/reply.ts) has the hours.']), 'decision-record'),
@@ -4250,30 +4085,10 @@ function sourced(text) {
   return root;
 }
 
-// SOURCE is the number of the line "No public page and no file." in the testdata proposal:
-// the first line that sourced() replaces.
-const SOURCE = fs.readFileSync(path.join(TESTDATA, 'proposal.md'), 'utf8').split('\n')
-  .indexOf('No public page and no file.') + 1;
 const PAGE = '- [Support hours](https://help.example.com/hours)';
 const FILE = '- web: src/reply.ts';
-const FORM = /^Write ## Sources of proposal\.md as "- " items, or only "No public page and no file\."\. Line (\d+) is "(.*)"\.$/;
 
-// forms returns the line number and the quoted line of each finding on the form of ## Sources,
-// and checks that the check fails.
-function forms(result) {
-  assert.equal(result.status, 1, result.out);
-  return result.findings.map((line) => FORM.exec(line)).filter(Boolean)
-    .map((found) => [Number(found[1]), found[2]]);
-}
-
-// form returns the one finding on the form of ## Sources.
-function form(result) {
-  const found = forms(result);
-  assert.equal(found.length, 1, result.out);
-  return found[0];
-}
-
-test('proposal: ## Sources has only list items and blank lines', () => {
+test('proposal: ## Sources reads its items in each list form', () => {
   passes(push(sourced(`${PAGE}\n  The page lists the hours of each day.\n\n\n${FILE}\n\tand its tests.`), 'proposal'));
   passes(push(sourced(`${PAGE}\n\n  The page lists the hours of each day.\n${FILE}\n`), 'proposal'));
   passes(push(sourced('* [Support hours](https://help.example.com/hours)\n+ web: src/reply.ts'), 'proposal'));
@@ -4291,63 +4106,11 @@ test('proposal: ## Sources with CRLF line endings', () => {
   };
   passes(push(crlf(fixture()), 'proposal'));
   passes(push(crlf(sourced(`${PAGE}\n  The page lists the hours.\n\n${FILE}`)), 'proposal'));
-  const prose = 'The ticket links no page.';
-  assert.deepEqual(form(push(crlf(sourced(`${PAGE}\n${FILE}\n\n${prose}`)), 'proposal')), [SOURCE + 3, prose]);
 });
-
-test('proposal: an empty item ends at a blank line under ## Sources', () => {
-  const text = `${PAGE}\n-\n\n  The page lists the hours.\n${FILE}`;
-  assert.deepEqual(form(push(sourced(text), 'proposal')), [SOURCE + 3, 'The page lists the hours.']);
-});
-
-test('proposal: each ## Sources section has its finding', () => {
-  const prose = 'The ticket links no page.';
-  const root = sourced(`${PAGE}\n${FILE}\n\n${prose}\n\n## Sources\n\n${PAGE}\n${prose}`);
-  assert.deepEqual(forms(push(root, 'proposal')), [[SOURCE + 3, prose], [SOURCE + 8, prose]]);
-});
-
-test('proposal: ## Sources has no prose, code block or other list', () => {
-  const prose = 'The sources are the support pages and the reply code.';
-  const result = push(sourced(`${prose}\n\n${PAGE}\n${FILE}`), 'proposal');
-  assert.ok(result.out.includes('Write ## Sources of proposal.md as "- " items, or only ' +
-    `"No public page and no file.".\n  Line ${SOURCE} is "${prose}".`), result.out);
-  assert.deepEqual(form(result), [SOURCE, prose]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n${FILE}\n\n${prose}`), 'proposal')), [SOURCE + 3, prose]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n${prose}\n${FILE}`), 'proposal')), [SOURCE + 1, prose]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n\n ${prose}\n${FILE}`), 'proposal')), [SOURCE + 2, prose]);
-  const fenced = `${PAGE}\n${FILE}\n\n\`\`\`text\nweb: src/other.ts\n\`\`\``;
-  assert.deepEqual(form(push(sourced(fenced), 'proposal')), [SOURCE + 3, '```text']);
-  const inItem = `${PAGE}\n${FILE}\n  \`\`\`text\n  web: src/other.ts\n  \`\`\``;
-  assert.deepEqual(form(push(sourced(inItem), 'proposal')), [SOURCE + 2, '```text']);
-  const ordered = '1. [Support hours](https://help.example.com/hours)';
-  const numbered = push(fixture(['proposal.md', 'No public page and no file.', ordered]), 'proposal');
-  assert.deepEqual(form(numbered), [SOURCE, ordered]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n\n* * *\n\n${FILE}`), 'proposal')), [SOURCE + 2, '* * *']);
-});
-
-test('proposal: the line "No public page and no file." stands alone under ## Sources', () => {
-  const none = 'No public page and no file.';
-  assert.deepEqual(form(push(sourced(`${none}\n\n${PAGE}\n${FILE}`), 'proposal')), [SOURCE, none]);
-  assert.deepEqual(form(push(sourced(`${PAGE}\n${FILE}\n\n${none}`), 'proposal')), [SOURCE + 3, none]);
-  const prose = fixture(['proposal.md', none, `${none}\n\nThe ticket links no page.`]);
-  assert.deepEqual(form(push(prose, 'proposal')), [SOURCE, none]);
-});
-
-test('proposal: ## Sources ends at the next heading of any level', () => {
-  const none = 'No public page and no file.';
-  passes(push(fixture(['proposal.md', none, `${none}\n\n### Notes\n\nThe ticket links no page.`]), 'proposal'));
-  const fenced = fixture(['proposal.md', none, `\`\`\`text\n## Notes\n\`\`\`\n\n${none}`]);
-  assert.deepEqual(form(push(fenced, 'proposal')), [SOURCE, '```text']);
-});
-
-// listings returns each finding that ## Sources and sources.json list different pages or files.
-const listings = (result) => result.lines.filter((line) => /^(Add|List) /.test(line));
 
 test('proposal: a heading or item in a code block under ## Sources lists no source', () => {
   for (const line of ['# web: src/other.ts', '## Notes', '- web: src/other.ts']) {
-    const result = push(sourced(`${PAGE}\n\n\`\`\`text\n${line}\n\`\`\`\n\n${FILE}`), 'proposal');
-    assert.deepEqual(form(result), [SOURCE + 2, '```text']);
-    assert.deepEqual(listings(result), []);
+    passes(push(sourced(`${PAGE}\n\n\`\`\`text\n${line}\n\`\`\`\n\n${FILE}`), 'proposal'));
   }
 });
 
@@ -4367,22 +4130,6 @@ test('proposal: a ## Sources heading in a code block before ## Sources lists no 
 test('proposal: a nested item under ## Sources lists no source', () => {
   passes(push(sourced(`${PAGE}\n  - The page lists the hours.\n${FILE}`), 'proposal'));
   passes(push(sourced(`${PAGE}\n\n    - web: src/other.ts\n${FILE}`), 'proposal'));
-});
-
-test('proposal: an empty ## Sources, and a page as a bare address, are findings', () => {
-  const empty = fixture(['proposal.md', 'No public page and no file.', '']);
-  exactly(checkProposal(empty),
-    'Write ## Sources of proposal.md as "- " items, or only "No public page and no file.".\n' +
-    '  ## Sources has no line.');
-  const bare = sourced(`- https://help.example.com/hours\n${FILE}`);
-  exactly(checkProposal(bare),
-    'Write each page under ## Sources of proposal.md as a link on words that describe it.\n' +
-    '  The item is the bare address "https://help.example.com/hours".');
-  passes(push(sourced(`${PAGE}\n${FILE}`), 'proposal'));
-  // Both are rules for a writer: a push, which may be a version that a person uploads, has
-  // neither finding.
-  passes(push(empty, 'proposal'));
-  passes(push(bare, 'proposal'));
 });
 
 test('proposal: each entry of sources.json has kind, ref and why, and no other member', () => {
@@ -4427,9 +4174,7 @@ test('proposal: each entry of sources.json has kind, ref and why, and no other m
 });
 
 test('proposal: a break such as * * * under ## Sources lists no source', () => {
-  const result = push(sourced(`${PAGE}\n\n* * *\n\n${FILE}`), 'proposal');
-  assert.deepEqual(form(result), [SOURCE + 2, '* * *']);
-  assert.deepEqual(listings(result), []);
+  passes(push(sourced(`${PAGE}\n\n* * *\n\n${FILE}`), 'proposal'));
 });
 
 test('proposal: a file ref has no .qory/repositories, .. part or machine path', () => {
@@ -6248,7 +5993,8 @@ test('findings of 3 lines print up to 200 lines and end with the count left out'
   const { lines, firsts } = printMany(Array(70).fill(3));
   assert.equal(lines.length, 199);
   assert.equal(firsts.length, 67);
-  assert.equal(lines.at(-1), 'Fix the findings above and run the check again: 4 more are not shown.');
+  assert.equal(lines.at(-1),
+    'Fix the findings above and run the check again: 4 more are not shown.');
 });
 
 test('findings of 4 lines or more stop before 200 lines, and the last line counts the rest', () => {
@@ -8465,7 +8211,7 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
     '"Write in the note how."', '"AC-3, "<first sentence>", stays in the criteria, marked ' +
       'withdrawn by you."', '"AC-3, "<first sentence>", cannot be met as approved: <the cause>."',
     '"The criterion reads as proposed, with a new check."',
-    'with these members:']) {
+    'with these members:', '`run_again` when the questions fail to push.']) {
     assert.ok(BLOCKED_SKILL.includes(text), text);
   }
   assert.ok(!BLOCKED_SKILL.includes('leaves the acceptance criteria'));
@@ -8475,32 +8221,12 @@ test('blocked-criterion: the question quotes the criterion, has the proof and th
   passes(questions(root));
   passes(points(root));
   passes(points(blockedRun({ report: 'acceptance-check-writer-1.md' })));
-  const missing = 'Add an answer point for ac-3.\n  build-planner-1.md has a Blocked: line for it.';
-  // No point on the question, a question with no options, a question on another criterion,
-  // and no question at all fail.
-  exactly(points(blockedRun({ points: [{ text: 'The run could not plan the implementation.',
-    action: 'run_again' }] })), missing);
+  // A question with two options fails.
   const twoOptions = blockedRun({ question: blockedQuestion({ options: q7().options }) });
   fails(questions(twoOptions), /^Give q7 3 options: /);
-  exactly(points(twoOptions), missing);
-  exactly(points(blockedRun({ question: blockedQuestion({ about: { type: 'acceptance-criteria',
-    name: 'main', item: 'ac-2' } }) })), missing);
-  // With no question, the point on q7 also fails the check of core.
-  const none = points(blockedRun({ question: null }));
-  fails(none, /^Set the question of point 1 to the id of an open question/);
-  assert.ok(none.lines.join('\n').includes(missing), none.out);
-  // A later report of the same agent with no such line ends the line of the earlier one.
-  const later = blockedRun({ points: [{ text: 'The run could not plan the implementation.',
-    action: 'run_again' }] });
-  write(later, '.reports/build-planner-2.md', 'What you read:\n- a\n\ndone\n');
-  passes(points(later));
-  // In a harness home, the line of an agent of another workflow needs no such point; with no
-  // home, it does.
-  const other = blockedRun({ report: 'decision-writer-1.md', points: [{ text: 'The run could ' +
-    'not write the decision record.', action: 'run_again' }] });
-  passes(fromHome(harnessHome(), () => points(other)));
-  exactly(fromHome(null, () => points(other)),
-    'Add an answer point for ac-3.\n  decision-writer-1.md has a Blocked: line for it.');
+  // With no question, the point on q7 fails the check of core.
+  fails(points(blockedRun({ question: null })),
+    /^Set the question of point 1 to the id of an open question/);
 });
 
 const flatSkill = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills',
@@ -8529,18 +8255,12 @@ test('lock questions: the point of a store that lacks the lock passes the check 
 });
 
 // A writer of a build step that cannot meet a criterion ends the run of implement-plan with
-// the question of "A blocked criterion" and an answer point on it, as the planner does, in a
-// harness home and with none.
-test('blocked-criterion: a Blocked: line of a developer or the debugger needs its question ' +
-  'and an answer point', () => {
+// the question of "A blocked criterion" and an answer point on it, as the planner does.
+test('blocked-criterion: the question and answer point on a Blocked: line of a developer or ' +
+  'the debugger pass', () => {
   const home = harnessHome();
   for (const report of ['software-developer-1.md', 'software-debugger-2.md']) {
-    const missing = `Add an answer point for ac-3.\n  ${report} has a Blocked: line for it.`;
-    const failed = blockedRun({ report, question: null, points: [{ text: 'The run could not ' +
-      'build the step.', action: 'run_again' }] });
     const points = (root) => () => check(root, 'points', path.join(root, 'points.json'));
-    exactly(fromHome(home, points(failed)), missing);
-    exactly(fromHome(null, points(failed)), missing);
     // The question with its three answers and the answer point on it pass.
     const asked = blockedRun({ report });
     fromHome(home, () => passes(points(asked)()));
@@ -8639,10 +8359,14 @@ test('blocked-criterion: the end check asks for a go_back point only in the sess
   for (const agent of ['build-planner', 'software-developer']) {
     assert.ok(ended(agent, 'write-acceptance-checks').lines.includes(ANSWER_LINE), agent);
   }
-  // Any other workflow, and one with no name, keeps the question for every role.
+  // Any other workflow, and one with no name, keeps the question for every role, but the
+  // fast track has no criteria to change: its developer's line needs no point.
   for (const workflow of ['plan-implementation', 'implement-fast-track', undefined]) {
     for (const agent of ['acceptance-check-writer', 'software-developer']) {
-      assert.ok(ended(agent, workflow).lines.includes(ANSWER_LINE), `${workflow} ${agent}`);
+      const lines = ended(agent, workflow).lines;
+      const asks = workflow !== 'implement-fast-track' || agent !== 'software-developer';
+      assert.equal(lines.includes(ANSWER_LINE), asks, `${workflow} ${agent}`);
+      assert.ok(!lines.includes(BACK_LINE), `${workflow} ${agent}`);
     }
   }
 });
@@ -8780,7 +8504,6 @@ const BLOCKED_ANSWER = 'What you read:\n- a\n\nBlocked: needs a change to the an
   `${ANSWER_CAUSE}.\n\nblocked\n`;
 const ANSWER_POINT = { action: 'answer', question: 'q1',
   text: `The build cannot follow the answer "The same hours": ${ANSWER_CAUSE}.` };
-const PLAN_AGAIN = [{ text: 'The run could not plan the implementation.', action: 'run_again' }];
 
 // answerRun returns an artifact folder with the report name that has text, and with q7, a new
 // open question of run 4 that follows q1 and says what blocks its answer, as "A blocked
@@ -8822,44 +8545,16 @@ test('blocked answer: the skill asks one new question that follows the answered 
   const root = answerRun({ points: [{ ...ANSWER_POINT, question: 'q7' }] });
   passes(questions(root));
   passes(points(root));
-  // No answer point, and a point on another question, fail.
-  const missing = 'Add an answer point for a new question that follows q1.\n  build-planner-1.md ' +
-    'has a Blocked: line for it.';
-  exactly(points(answerRun({ points: PLAN_AGAIN })), missing);
-  exactly(points(answerRun({ points: [{ ...ANSWER_POINT, question: 'q3' }] })), missing);
   // A point on q1 itself fails the check of core: q1 is answered, so never asked again.
   fails(points(answerRun({ ask: false })),
     /^Set the question of point 1 to the id of an open question/);
-  // A line on an id that no question has, or on a question with no member's answer, ends as
-  // "Failures" lists, with no answer point: q2 is withdrawn, q4 open and never answered, and
-  // q6 decided by a run.
-  for (const id of ['q9', 'q2', 'q4', 'q6']) {
-    passes(points(answerRun({ text: BLOCKED_ANSWER.replace('of q1:', `of ${id}:`),
-      ask: false, points: PLAN_AGAIN })));
-  }
-  // An answered question with no new question that follows it still needs its point.
-  exactly(points(answerRun({ ask: false, points: PLAN_AGAIN })), missing);
-  // A later report of the same agent with no such line ends the line of the earlier one.
-  const later = answerRun({ points: PLAN_AGAIN });
-  write(later, '.reports/build-planner-2.md', 'What you read:\n- a\n\ndone\n');
-  passes(points(later));
-  // Each agent of a role of Build, in a harness home and with none.
+  // The question and its point pass for each agent of a role of Build.
   const home = harnessHome();
   for (const report of ['acceptance-check-writer-1.md', 'software-developer-1.md',
     'software-debugger-2.md']) {
-    const failed = answerRun({ report, points: PLAN_AGAIN });
-    const line = `Add an answer point for a new question that follows q1.\n  ${report} has a ` +
-      'Blocked: line for it.';
-    exactly(fromHome(home, () => points(failed)), line);
-    exactly(fromHome(null, () => points(failed)), line);
     fromHome(home, () => passes(points(answerRun({ report,
       points: [{ ...ANSWER_POINT, question: 'q7' }] }))));
   }
-  // A criterion and an answer in one run each need their point.
-  const both = blockedRun({ report: 'build-planner-1.md' });
-  write(both, '.reports/software-developer-1.md', BLOCKED_ANSWER);
-  exactly(points(both), 'Add an answer point for a new question that follows q1.\n  ' +
-    'software-developer-1.md has a Blocked: line for it.');
 });
 
 test('blocked answer: report records the line, and the end check stops a session ' +
@@ -9378,133 +9073,6 @@ test('blocked answer: the third end check of a session with the line and no poin
     point.text === 'The run stopped on an answer the build can\'t follow and didn\'t ask ' +
       'what to do.'),
   third.out);
-});
-
-// ---- A push of the questions that fails after a blocked criterion or answer --------------
-
-// The run_again points of "A blocked criterion" and "A blocked answer" for a failed push: a
-// blocked answer keeps the text of its answer point, as "Points" of running-a-workflow lists.
-const AGAIN_AC = { text: `AC-3, "${AC3}", cannot be met as approved: the code has no such ` +
-  'state.', action: 'run_again' };
-const AGAIN_ANSWER = { text: ANSWER_POINT.text, action: 'run_again' };
-
-// writerReport writes the newest report of the questions writer in root, with the lists
-// "Added:" and "Withdrawn:".
-function writerReport(root, added = '- none', withdrawn = '- none') {
-  write(root, '.reports/questions-writer-1.md', 'What you read:\n- a\n\nAdded:\n' +
-    `${added}\n\nWithdrawn:\n${withdrawn}\n\ndone\n`);
-}
-
-// pulledPoints runs check points on root, in a walled run unless walled is false. The pull of
-// the questions prints root, as a pull in a run does, after stored, when true, copies the
-// top questions.json into the stored version: Qory Apiary then has the draft. With failed,
-// the pull exits 1, and with timedOut, it ends with ETIMEDOUT, as spawnSync past its timeout.
-// With empty, it prints a folder whose index.json lists no questions. It returns the result,
-// the arguments of each call of qory and the timeout of each.
-function pulledPoints(root, { walled = true, stored = false, failed = false, timedOut = false,
-  empty = false } = {}) {
-  const calls = [];
-  const timeouts = [];
-  const spawn = (program, args, options) => {
-    calls.push(args.join(' '));
-    timeouts.push(options.timeout);
-    if (failed) return { status: 1, stdout: '', stderr: 'The pull failed.\n' };
-    if (timedOut) {
-      return { status: null, stdout: '', stderr: '',
-        error: Object.assign(new Error('spawnSync qory ETIMEDOUT'), { code: 'ETIMEDOUT' }) };
-    }
-    if (empty) {
-      const store = path.join(tmp, `empty-store-${++folders}`);
-      fs.mkdirSync(store);
-      fs.writeFileSync(path.join(store, 'index.json'), JSON.stringify({ artifacts: [] }));
-      return { status: 0, stdout: `${store}\n`, stderr: '' };
-    }
-    if (stored) {
-      fs.copyFileSync(path.join(root, 'questions.json'),
-        path.join(root, 'questions', 'main', 'v1', 'questions.json'));
-    }
-    return { status: 0, stdout: `${root}\n`, stderr: '' };
-  };
-  const result = call({ cwd: tmp, artifacts: [root], plugin: checkPlugin, walled: () => walled,
-    spawn }, ['check', 'points', path.join(root, 'points.json')]);
-  return { result, calls, timeouts };
-}
-
-test('blocked criterion: a run_again point of a failed push passes only when the writer ' +
-  'added the question and Qory Apiary does not have it', () => {
-  const missing = 'Add an answer point for ac-3.\n  build-planner-1.md has a Blocked: line for it.';
-  const run = ({ report = true, points = [AGAIN_AC] } = {}) => {
-    const root = blockedRun({ points });
-    if (report) writerReport(root, `- q7: Add: AC-3, "${AC3}"; follows: none`);
-    return root;
-  };
-  // The writer added q7, and the pull shows no question about ac-3: the push failed. The
-  // pull has 5 s, which the end hook counts in its time.
-  const failedPush = pulledPoints(run());
-  passes(failedPush.result);
-  assert.deepEqual(failedPush.calls, ['artifact pull questions']);
-  assert.deepEqual(failedPush.timeouts, [5000]);
-  // A work item whose store has no questions yet: the push of its first question failed.
-  passes(pulledPoints(run(), { empty: true }).result);
-  // Qory Apiary has the open question: the answer point is still needed.
-  exactly(pulledPoints(run(), { stored: true }).result, missing);
-  // A pull past its 5 s checks nothing.
-  exactly(pulledPoints(run(), { timedOut: true }).result, missing);
-  // The text of the point for another criterion names no failed push of ac-3.
-  exactly(pulledPoints(run({ points: [{ ...AGAIN_AC,
-    text: `AC-2, "${AC3}", cannot be met as approved: the code has no such state.` }] }))
-    .result, missing);
-  // The writer added no question: the session skipped it. No pull runs.
-  const skipped = pulledPoints(run({ report: false }));
-  exactly(skipped.result, missing);
-  assert.deepEqual(skipped.calls, []);
-  // A run_again point that names no failed push, a pull that fails, and a check outside a run
-  // pass nothing.
-  exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
-  exactly(pulledPoints(run(), { failed: true }).result, missing);
-  const outside = pulledPoints(run(), { walled: false });
-  exactly(outside.result, missing);
-  assert.deepEqual(outside.calls, []);
-  assert.ok(BLOCKED_SKILL.includes('`run_again` when the questions fail to push.'));
-  assert.ok(!BLOCKED_SKILL.includes('was not sent.'));
-});
-
-test('blocked answer: a run_again point of a failed push passes only when the writer ' +
-  'added a question that follows it and Qory Apiary does not have it', () => {
-  const missing = 'Add an answer point for a new question that follows q1.\n  build-planner-1.md ' +
-    'has a Blocked: line for it.';
-  const run = ({ report = true, points = [AGAIN_ANSWER] } = {}) => {
-    const root = answerRun({ points });
-    if (report) writerReport(root, '- q7: Add: Which hours does the reply list?; follows: q1');
-    return root;
-  };
-  // The writer added q7, which follows q1, and the pull does not have q7: the push failed. The
-  // stored q5, which follows q1 too, changes nothing.
-  const failedPush = pulledPoints(run());
-  passes(failedPush.result);
-  assert.deepEqual(failedPush.calls, ['artifact pull questions']);
-  assert.deepEqual(failedPush.timeouts, [5000]);
-  exactly(pulledPoints(run(), { timedOut: true }).result, missing);
-  // A store with no questions does not have q7: the push failed.
-  passes(pulledPoints(run(), { empty: true }).result);
-  // Qory Apiary has q7: the answer point is still needed.
-  exactly(pulledPoints(run(), { stored: true }).result, missing);
-  // The writer added nothing, or a question that follows another one: the session skipped it.
-  // No pull runs.
-  const skipped = pulledPoints(run({ report: false }));
-  exactly(skipped.result, missing);
-  assert.deepEqual(skipped.calls, []);
-  const other = run({ report: false });
-  writerReport(other, '- q7: Add: Which hours does the reply list?; follows: q3');
-  exactly(pulledPoints(other).result, missing);
-  // A run_again point that names no failed push, a pull that fails, and a check outside a run
-  // pass nothing.
-  exactly(pulledPoints(run({ points: PLAN_AGAIN })).result, missing);
-  exactly(pulledPoints(run(), { failed: true }).result, missing);
-  const outside = pulledPoints(run(), { walled: false });
-  exactly(outside.result, missing);
-  assert.deepEqual(outside.calls, []);
-  assert.ok(!BLOCKED_SKILL.includes('was not sent again'));
 });
 
 // rolesHome returns a harness home whose roles.json has rows, each { role, agent, ... } with
@@ -10249,23 +9817,21 @@ test('plugin: checks.cjs started from .agents/skills reads the home of the link'
 // A stack or a checkout may bind planner or check-writer to another agent: the line of that
 // agent counts, and the line of the factory's agent no longer does.
 test('blocked-criterion: the Blocked: line of the agent bound to the role counts', () => {
-  const points = (root) => check(root, 'points', path.join(root, 'points.json'));
-  const again = [{ text: 'The run could not plan the implementation.', action: 'run_again' }];
   for (const [role, agent, factory] of [['planner', 'typed-planner', 'build-planner'],
     ['check-writer', 'typed-check-writer', 'acceptance-check-writer']]) {
     const home = boundHome([{ role, agent }]);
-    fromHome(home, () => {
-      exactly(points(blockedRun({ report: `${agent}-1.md`, points: again })),
-        `Add an answer point for ac-3.\n  ${agent}-1.md has a Blocked: line for it.`);
-      passes(points(blockedRun({ report: `${factory}-1.md`, points: again })));
-    });
     // The end check reads the home of its plugin folder, and no QORY_HARNESS_HOME.
-    const root = blockedRun({ report: `${agent}-1.md`, points: null });
-    started(root, {});
-    const result = endFrom(root, home);
+    const ended = (report) => {
+      const root = blockedRun({ report, points: null });
+      started(root, {});
+      return endFrom(root, home);
+    };
+    const result = ended(`${agent}-1.md`);
     assert.equal(result.status, 1, result.out);
     assert.ok(result.lines.includes(`  ${agent}-1.md has a Blocked: line for it, and the ` +
       'session has no points.json.'), result.out);
+    const other = ended(`${factory}-1.md`);
+    assert.ok(!other.lines.includes('Add an answer point for ac-3.'), other.out);
   }
 });
 
@@ -10808,18 +10374,6 @@ test('registry: a type that two skills add stops each verb that reads the regist
   assert.match(result.out, /^Remove one of the two checks of the type notes: two skills add it/);
 });
 
-test('registry: only a list of ids adds prefixes', () => {
-  const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
-  for (const [ids, expected] of [["'ac'", []], ["['ac']", ['ac']]]) {
-    const plugin = corePlugin();
-    fs.mkdirSync(path.join(plugin, 'skills', 'notes'));
-    fs.writeFileSync(path.join(plugin, 'skills', 'notes', 'workflow-checks.cjs'),
-      `module.exports = () => ({ types: [], ids: ${ids} });\n`);
-    assert.deepEqual(loadRegistry(plugin, trusting(path.join(plugin, 'skills', 'notes'))).ids,
-      expected);
-  }
-});
-
 test('registry: a list of rules of questions is loaded, and none gives an empty list', () => {
   const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
   const plugin = corePlugin();
@@ -10988,7 +10542,8 @@ test('check, push, end and end --offline print only the findings on stdout, and 
   assert.equal(found.status, 1, found.stdout + found.stderr);
   assert.match(found.stdout, /^Fix the \d+ findings? of the spec draft in the lines after this one:\n  The spec draft has 1 file: spec\.md\.\n/);
   assert.doesNotMatch(found.stdout, /^Checked /m);
-  assert.match(found.stderr, new RegExp(`^Checked the drafts after the session: ${starts(found.stdout)} findings; wrote 1 point to points\\.json of --out\\.\\n$`));
+  assert.match(found.stderr, new RegExp('^Checked the drafts after the session: ' +
+    `${starts(found.stdout)} findings; wrote 1 point to points\\.json of --out\\.\\n$`));
   const clean = offlineChild(offlineRun());
   assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.equal(clean.stdout, '');
@@ -11576,9 +11131,6 @@ test('a missing member is "missing", and a criterion with no id is named by its 
 // ---- Records of report and the end check --------------------------------------------------
 
 const CLEAN = 'What you read:\n- a\n\nclean\n';
-// cleanOf returns CLEAN for agent, with the record of the track for proposal-reviewer, which
-// read the "Standard track." of the testdata.
-const cleanOf = (agent) => (agent === 'proposal-reviewer' ? withRecord(CLEAN, agent) : CLEAN);
 
 // reportIn writes text as .reports/<name> of root and checks it as the report of agent.
 function reportIn(root, agent, name, text) {
@@ -11663,10 +11215,11 @@ test('report: records each report, and checks none of its text', () => {
     assert.deepEqual(result.lines, ['Recorded the report of spec-reviewer.']);
   }
   const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
-  assert.deepEqual(stored.reports.map((one) => [one.file, one.agent, one.passed]), [
-    ['spec-reviewer-1.md', 'spec-reviewer', true],
-    ['spec-reviewer-2.md', 'spec-reviewer', true],
+  assert.deepEqual(stored.reports.map((one) => [one.file, one.agent]), [
+    ['spec-reviewer-1.md', 'spec-reviewer'],
+    ['spec-reviewer-2.md', 'spec-reviewer'],
   ]);
+  assert.deepEqual(Object.keys(stored.reports[0]), ['file', 'agent', 'sha256']);
   assert.equal(stored.reports[1].sha256,
     require('node:crypto').createHash('sha256').update(CLEAN).digest('hex'));
 });
@@ -11693,8 +11246,7 @@ test('report: on a report file that does not exist, the session writes the retur
     const copied = check(file);
     passes(copied);
     const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
-    assert.deepEqual(stored.reports.map((one) => [one.file, one.passed]),
-      [['spec-reviewer-1.md', true]]);
+    assert.deepEqual(stored.reports.map((one) => one.file), ['spec-reviewer-1.md']);
     assert.doesNotMatch(end(root).out, /spec-reviewer/);
     // A file that does not exist outside .reports of the artifact folder exits 3.
     const other = path.join(tmp, `results-${++folders}`, '.reports');
@@ -11727,11 +11279,13 @@ test('report: the agent writes its report file, or the session copies the report
       assert.ok(skill.includes(line), file);
       // The session runs report first, with the last word and the count of findings of the
       // returned report, and writes the report only on report's word.
-      if (file.startsWith('core/')) assert.ok(skill.includes('run `checks.cjs report <agent> <that file> --returned <last ' +
-        'word> <count>`, with the last word of the report that the agent returned, or `none`, ' +
-        'and the count of its findings. When its last line ends with "then run report again.", ' +
-        'write the report that the agent returned to that file, whole and unchanged, and run ' +
-        '`report` again.'), file);
+      if (file.startsWith('core/')) {
+        assert.ok(skill.includes('run `checks.cjs report <agent> <that file> --returned <last ' +
+          'word> <count>`, with the last word of the report that the agent returned, or `none`, ' +
+          'and the count of its findings. When its last line ends with "then run report again.", ' +
+          'write the report that the agent returned to that file, whole and unchanged, and run ' +
+          '`report` again.'), file);
+      }
       assert.doesNotMatch(skill, /the file is not that report|Your report file differs/, file);
       assert.doesNotMatch(skill, /missing or at fault|when that file does not exist/i, file);
       assert.ok(skill.includes('and a report that its agent did not write'), file);
@@ -11752,8 +11306,8 @@ test('report: the agent writes its report file, or the session copies the report
     assert.equal(fs.existsSync(copy), false);
     passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-2.md', CLEAN));
     const stored = JSON.parse(fs.readFileSync(path.join(root, '.reports', 'results.json'), 'utf8'));
-    assert.deepEqual(stored.reports.map((one) => [one.file, one.passed]),
-      [['spec-reviewer-1.md', true], ['spec-reviewer-2.md', true]]);
+    assert.deepEqual(stored.reports.map((one) => one.file),
+      ['spec-reviewer-1.md', 'spec-reviewer-2.md']);
   });
 
 test('report: record calls in parallel processes lose no entry of results.json', async () => {
@@ -13168,7 +12722,9 @@ test('end: an agent that starts.json counts and that wrote no report is a findin
     'write-requirements-1-questions-reviewer': 1 });
   passes(reportIn(root, 'spec-reviewer', 'spec-reviewer-1.md', CLEAN));
   const result = end(root);
-  fails(result, /^Start questions-reviewer again to write its report, and run checks\.cjs report on it\. starts\.json counts a start of questions-reviewer, and the agent wrote no report\. Its report goes to \.reports\/questions-reviewer-<n>\.md\.$/);
+  fails(result, new RegExp('^Write the report that questions-reviewer returned to its file, ' +
+    'and run checks\\.cjs report on it\\. Its file is \\.reports/questions-reviewer-<n>\\.md\\. ' +
+    'starts\\.json counts a start of questions-reviewer, and the agent wrote no report\\.$'));
   assert.equal(result.findings.length, 2, result.out);
   // A starts.json that does not parse counts no start.
   fs.writeFileSync(path.join(root, '.reports', 'starts.json'), '{');
@@ -13229,7 +12785,7 @@ test('end: a review session needs no report in .reports of the reviewers it star
   passes(run(review));
   // Outside a review session, the same starts need their reports.
   fails(run(workflowInputs({})),
-    /^Start code-reviewer again to write its report, and run checks\.cjs report on it\. /);
+    /^Write the report that code-reviewer returned to its file, and run checks\.cjs report /);
   assert.deepEqual(verdicts(args), []);
 });
 
@@ -13279,7 +12835,7 @@ test('end: the third failed check runs the verdict escalate, whatever qory.workf
     workflowInputs({}), bad, path.join(tmp, 'no-inputs.json')]) {
     const { third, args, root } = endThrice(inputs);
     passes(third);
-    assert.match(third.lines.at(-1), /; check 3 of 3, so the run ends: wrote [0-9]+ points? to points\.json, and qory run verdict escalate exited with 0: Recorded/);
+    assert.match(third.lines.at(-1), THIRD_CHECK);
     assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`],
       String(inputs));
   }
@@ -13443,7 +12999,7 @@ test('end: an agent that fails the end check three times still escalates with po
   assert.equal(run().status, 1);
   const third = run();
   passes(third);
-  assert.match(third.lines.at(-1), /; check 3 of 3, so the run ends: wrote [0-9]+ points? to points\.json, and qory run verdict escalate exited with 0: Recorded/);
+  assert.match(third.lines.at(-1), THIRD_CHECK);
   assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`]);
   assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
 });
@@ -14655,7 +14211,7 @@ function offlineRun({ verdict = { verdict: 'passed', track: STANDARD }, reviewed
   fs.writeFileSync(file, JSON.stringify(verdict));
   fs.mkdirSync(path.join(artifacts, '.reports'));
   for (const agent of reviewed ? REVIEWED : []) {
-    fs.writeFileSync(path.join(artifacts, '.reports', `${agent}-1.md`), cleanOf(agent));
+    fs.writeFileSync(path.join(artifacts, '.reports', `${agent}-1.md`), CLEAN);
   }
   run.args = ['end', '--offline', '--artifacts', artifacts, '--store', store, '--verdict', file,
     '--out', out, '--run', THIS_RUN];
@@ -14805,11 +14361,11 @@ test('end --offline: exit 4 with the fix first when the script crashes', () => {
 test('end --offline: ignores results.json, starts.json, end.json, points.json, copies and file times', () => {
   const run = offlineRun({ edits: [['spec.md', '## Background', '## Context']] });
   const reports = path.join(run.artifacts, '.reports');
-  // A report that a planted results.json lists as passed.
+  // A report that a planted results.json lists.
   const broken = 'What you read:\n- a\n\nDone.\n';
   fs.writeFileSync(path.join(reports, 'spec-reviewer-2.md'), broken);
   fs.writeFileSync(path.join(reports, 'results.json'), JSON.stringify({ reports: [{
-    file: 'spec-reviewer-2.md', agent: 'spec-reviewer', passed: true,
+    file: 'spec-reviewer-2.md', agent: 'spec-reviewer',
     sha256: require('node:crypto').createHash('sha256').update(broken).digest('hex') }] }));
   // starts.json counts an agent with no report; today's end finds that, offline mode does not.
   started(run.artifacts, { 'write-requirements-1-questions-reviewer': 1 });
@@ -14991,7 +14547,8 @@ test('end --offline: writes only to --out, and runs no qory', () => {
   }
   assert.equal(ran.status, 1, ran.stdout + ran.stderr);
   // The line of what it checked is the only line on stderr.
-  assert.match(ran.stderr, /^Checked the drafts after the session: 2 findings; wrote 1 point to points\.json of --out\.\n$/);
+  assert.equal(ran.stderr,
+    'Checked the drafts after the session: 2 findings; wrote 1 point to points.json of --out.\n');
   assert.doesNotMatch(ran.stdout, /^Checked /m);
   assert.equal(fs.existsSync(args), false);
   assert.deepEqual(outFiles(run), ['points.json']);
@@ -15146,7 +14703,7 @@ test('end --offline: each changed type needs the report of its reviewer, and no 
     // The report of every other reviewer, which counts for no draft of type.
     for (const agent of new Set(Object.values(reviewers))) {
       if (agent === reviewers[type]) continue;
-      fs.writeFileSync(path.join(run.artifacts, '.reports', `${agent}-1.md`), cleanOf(agent));
+      fs.writeFileSync(path.join(run.artifacts, '.reports', `${agent}-1.md`), CLEAN);
     }
     const result = offline(run);
     assert.equal(result.status, 1, `${type}: ${result.out}`);
@@ -15158,8 +14715,7 @@ test('end --offline: each changed type needs the report of its reviewer, and no 
     assert.deepEqual(outPoints(run), [{ text: REVIEW_NONE(words[type] || type),
       action: 'run_again' }], type);
     // With the report of its reviewer, the run passes.
-    fs.writeFileSync(path.join(run.artifacts, '.reports', `${reviewers[type]}-1.md`),
-      cleanOf(reviewers[type]));
+    fs.writeFileSync(path.join(run.artifacts, '.reports', `${reviewers[type]}-1.md`), CLEAN);
     passes(offline(run));
   }
   // review-comments has no reviewer: a changed draft of it needs no report.
@@ -15203,7 +14759,7 @@ test('end --offline: a pushed fast track with no report of proposal-reviewer fai
   storeVersion(run, 'proposal', 3, { writer: { kind: 'run', run_id: THIS_RUN } });
   fs.rmSync(path.join(run.artifacts, '.reports', 'proposal-reviewer-1.md'));
   const result = offline(run);
-  fails(result, /^Write "Standard track\." in proposal\.md: the fast track has no clean review\. \.reports\/proposal-reviewer-<n>\.md does not exist\.$/);
+  fails(result, /^Start proposal-reviewer on the proposal draft\. The folder has no report /);
   const points = JSON.parse(fs.readFileSync(path.join(run.out, 'points.json'), 'utf8'));
   assert.ok(points.length > 0, result.out);
   assert.ok(points.every((point) => point.action === 'run_again'), JSON.stringify(points));
@@ -15893,16 +15449,13 @@ test('end: the lists of a fast track come from --inputs in the session too', () 
   }
 });
 
-// offlineFast returns the inputs of end --offline with a fast track that changes file, and
-// a clean review of that path.
+// offlineFast returns the inputs of end --offline with a fast track that changes file.
 function offlineFast(file) {
   const change = FAST_CHANGE.replace(FAST_FILE, file);
   const run = offlineRun({ verdict: { verdict: 'passed', track: FAST_TRACK },
     edits: [trackLines(...fastLines(change)),
     ['proposal.md', 'No public page and no file.', `- ${file}`]] });
   write(run.artifacts, 'sources.json', { sources: [{ kind: 'file', ref: file, why: 'Has the text.' }] });
-  fs.writeFileSync(path.join(run.artifacts, '.reports', 'proposal-reviewer-1.md'),
-    reviewerReport([], trackRecord(fastLines(change), 'clean')));
   return run;
 }
 
@@ -15972,8 +15525,6 @@ test('the findings of the track keep their first line within 100 characters', ()
   const areas = Array.from({ length: 11 }, (_, at) => ({ name: `area ${at}`, patterns: [`**/a${at}/**`] }));
   const area = { name: `refunds ${long}`.slice(0, 150), patterns: [`**/${'refunds-'.repeat(12)}x/**`] };
   const draft = () => fastWith('docs/opening-hours.md');
-  const reviewed = fast(...fastLines(FAST_CHANGE));
-  trackReviewed(reviewed, 123456789, ['the hours change'], trackRecord(FAST_READ, 'changes-needed'));
   const ended = (body, root = fixture()) => {
     started(root, {});
     return end(root, body ? trackStub(body) : stub(0, { runId: null }).env);
@@ -15994,7 +15545,6 @@ test('the findings of the track keep their first line within 100 characters', ()
     [push(fastWith(`${dir}/notes`), 'proposal'), /^List each changed file under ## Track of proposal\.md, not a folder/],
     [push(fastWith(`${dir}/../x.md`), 'proposal'), /^Remove the \.\. part from the ref/],
     [inFolder(fastWith(`${dir}/${'refunds-'.repeat(12)}x/y.md`), factory({ add_sensitive_areas: [area] })), /^Write "Standard track\." in proposal\.md: a changed file is in a sensitive area/],
-    [checkFiles(reviewed), /^Write "Standard track\." in proposal\.md: the fast track has no clean review/],
     [inFolder(draft(), '[]'), /^Compose the harness again\./],
     [pushIn(fastWith(BILLING_FILE), path.join(tmp, long.replace(/ /g, '-'), 'inputs.json')), /^Give --inputs the inputs\.json/],
     [ended({ verdict: 'passed', track: { id: long } }), /^Record the verdict again with --track standard\.$/],

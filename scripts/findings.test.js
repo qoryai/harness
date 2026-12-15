@@ -130,13 +130,15 @@ test('reviewing-changes has the steps to write one file and, when the reviewer c
   assert.match(REVIEWING,
     /Write one file, the report, with Write or, on Codex, with `apply_patch`/);
   // In a hook session the path is qory.hook_session.report, the first case of the list.
-  assert.match(REVIEWING, /Its path is the first of these that `inputs\.json` has:\s+- `qory\.hook_session\.report`;/);
+  assert.match(REVIEWING,
+    /Its path is the first of these that `inputs\.json` has:\s+- `qory\.hook_session\.report`;/);
   assert.ok(REVIEWING.indexOf('qory.hook_session.report') <
     REVIEWING.indexOf('qory.review.report'));
   assert.ok(REVIEWING.indexOf('qory.review.report') <
     REVIEWING.indexOf('`<reports>/<your agent name>.json`'));
   // As an agent of a review session, the reviewer writes <reports>/<name>.json.
-  assert.match(REVIEWING, /`<reports>\/<your agent name>\.json`, where `<reports>` is\s+`qory\.review_session\.reports`/);
+  assert.match(REVIEWING,
+    /`<reports>\/<your agent name>\.json`, where `<reports>` is\s+`qory\.review_session\.reports`/);
   assert.match(REVIEWING, /When you cannot finish the review, stop and write no file\./);
   assert.match(REVIEWING, /If your session has a shell, run only commands that read\./);
   assert.match(REVIEWING, /Start no agent and use no network\./);

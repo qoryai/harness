@@ -651,8 +651,8 @@ module.exports = (lib) => {
   // step, of a file its reviewer did not pass, of a missing flag, and in the checks step of a
   // change that no report of the writer lists (unlisted). A failed row gets none of them, and
   // a call of the checks step with no --report no finding of an edit. answer is true when the
-  // findings are only those of a missing flag and of the review to run or to fix. A done or failed row keeps folder_bases
-  // only of the folders where it committed (movedBases).
+  // findings are only those of a missing flag and of the review to run or to fix. A done or
+  // failed row keeps folder_bases only of the folders where it committed (movedBases).
   //
   // folder is the name of --folder, or undefined for the working folder: it must be the folder
   // of the row, whose checkout the checks of a done row read. origin is what origin returned

@@ -76,7 +76,7 @@
 // not exist is a report that the agent did not write: report records nothing, prints that the
 // session writes the report that the agent returned to it and runs report again, and exits 1.
 //
-// The run: end, lock, lock --verify, notes, report, step and resume take the ID of the run from
+// The run: end, lock, lock --verify, notes, step and resume take the ID of the run from
 // qory.run_id of inputs.json in the harness home that pluginHome of lib/plugin.cjs finds from
 // the plugin folder (lib/run-id.cjs), never from QORY_RUN_ID. A home with no inputs.json is a
 // session outside a run. With no home, or an inputs.json without run_id, they exit 3.

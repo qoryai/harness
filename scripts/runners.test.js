@@ -9733,8 +9733,8 @@ test('report-build: spaces after the # of the title are trimmed', () => {
 
 test('report-build: the parts of the text are not checked', () => {
   const { dir } = buildRepo();
-  write(dir, '.qory/artifacts/.reports/submission.md', TEXT.replace('\n## Problem', '\nSome words.\n\n## Problem')
-    .replace('## Disclosed', '## Notes'));
+  write(dir, '.qory/artifacts/.reports/submission.md', TEXT
+    .replace('\n## Problem', '\nSome words.\n\n## Problem').replace('## Disclosed', '## Notes'));
   assert.equal(bcall(dir, ['report-build']).status, 0);
   assert.ok(fs.existsSync(outboxPath(dir)));
 });

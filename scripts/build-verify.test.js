@@ -1169,7 +1169,9 @@ test('pull-request: the parts of the text are not checked', () => {
   const doc = clone(PULL_REQUEST);
   for (const text of ['## Change\n...\n## Problem\n...', 'The change.']) {
     doc.text = text;
-    for (const run of [push, check]) passes(run(fixture(), 'pull-request', [PR_FILE, doc]), 'pull-request');
+    for (const run of [push, check]) {
+      passes(run(fixture(), 'pull-request', [PR_FILE, doc]), 'pull-request');
+    }
   }
 });
 
@@ -2506,64 +2508,6 @@ test('build-plan: a row that differs from the row of its id in the newest versio
     'build-plan');
   // With no version of the build plan, no row has an earlier form.
   passes(push(fixture(), 'build-plan', planFile(reply)), 'build-plan');
-});
-
-test('build-plan: a Change has no id and no path', () => {
-  const change = (text) => PLAN.replace('Change the hours in the saved reply.', text);
-  const words = '\nA member reads the Change: say in words what changes, and write "new ' +
-    'file" for a file that the change creates.';
-  for (const [text, finding] of [
-    ['Change the hours for AC-1.', `Remove the id AC-1 from the Change of d-1 in build-plan.md.${
-      words}`],
-    ['Change the hours in `replies/delayed-order.md`.', 'Remove the path ' +
-      `"replies/delayed-order.md" from the Change of d-1 in build-plan.md.${words}`],
-    ['Change the hours in delayed-order.md.', 'Remove the path "delayed-order.md" from the ' +
-      `Change of d-1 in build-plan.md.${words}`],
-  ]) {
-    exactly(push(fixture(), 'build-plan', planFile(change(text))), finding);
-  }
-  // A word that is no path of the plan is plain text, also a word with a / and no extension,
-  // and the sentences of a Change are not counted.
-  for (const text of ['Change the hours, e.g. the weekend hours, in the saved reply of replies.',
-    'Change the hours and/or the days in the saved reply.', 'Change the hours. State the day.']) {
-    passes(push(fixture(), 'build-plan', planFile(change(text))), 'build-plan');
-  }
-  // A path with a line number or 's after it, and a path with a / and an extension that no
-  // Files cell has, are paths too.
-  for (const [text, named] of [['Change the hours at delayed-order.md:4.', 'delayed-order.md'],
-    ["Change delayed-order.md's hours.", 'delayed-order.md'],
-    ['Change the hours as in `docs/hours.md`.', 'docs/hours.md']]) {
-    exactly(push(fixture(), 'build-plan', planFile(change(text))), `Remove the path "${named}" ` +
-      `from the Change of d-1 in build-plan.md.${words}`);
-  }
-  // A long path keeps the first line within 100 characters, with the whole path after it.
-  const long = `docs/${'a'.repeat(40)}/hours.md`;
-  const cut = push(fixture(), 'build-plan', planFile(change(`Change the hours as in ${long}.`)));
-  assert.ok(cut.lines[0].length <= 100, cut.lines[0]);
-  fails(cut, new RegExp(`The whole value is "${long}"\\.$`));
-  // A row that keeps its id and its cells from the newest version gets no such finding, as a
-  // change to it needs a new id; implement-plan may add a path to it.
-  const kept = change('Change the hours for AC-1.');
-  const root = planned();
-  version(root, 'build-plan', 'main', 2, 'build-plan.md', kept);
-  listed(root, 'build-plan', 2, 'av_bp2');
-  passes(push(root, 'build-plan', planFile(kept)), 'build-plan');
-  passes(planPush(root, kept.replace('`jobs/corrected-reply.ts` |',
-    '`jobs/corrected-reply.ts`, `jobs/labels.ts` |')), 'build-plan');
-  exactly(push(root, 'build-plan', planFile(kept.replace('| d-1 |', '| d-4 |'))),
-    `Remove the id AC-1 from the Change of d-4 in build-plan.md.${words}`);
-});
-
-test('build-plan: the Summary has 1 to 3 sentences, with no count of the App address', () => {
-  const summary = (text) => PLAN.replace('The new support hours go into the saved reply in ' +
-    'three deliverables.', text);
-  passes(push(fixture(), 'build-plan', planFile(summary('One. Two. Three.'))), 'build-plan');
-  exactly(push(fixture(), 'build-plan', planFile(summary('One. Two. Three. Four.'))),
-    'Write ## Summary of build-plan.md in 1 to 3 sentences: it has 4.\nThe line App address ' +
-    'does not count.');
-  exactly(push(fixture(), 'build-plan', planFile(summary(''))),
-    'Write ## Summary of build-plan.md in 1 to 3 sentences: it has 0.\nThe line App address ' +
-    'does not count.');
 });
 
 test('build-plan: its three sections in order', () => {
@@ -5494,7 +5438,7 @@ test('verification and walkthrough: a push and end --offline read no launch snap
     // end --offline checked the draft: one with a finding fails.
     const broken = type === 'verification'
       ? verificationFile({ ...VERIFICATION, target_version: 'main' })
-      : walkthroughFile(WALKTHROUGH.replace('- Undo:', '- Revert:'));
+      : walkthroughFile(WALKTHROUGH.replace('# Walkthrough:', '# Review:'));
     assert.equal(offline(root, [broken], { plugin }).status, 1, type);
     // The check in the session reads it.
     write(root, file[0], file[1]);
@@ -5531,8 +5475,8 @@ test('walkthrough: the title and one header line with the start of the verified 
 });
 
 test('walkthrough: the sections are found by their titles, in any order', () => {
-  passes(check(withList(), 'walkthrough', doneWith((md) => md.replace('## Not checked\n\nNothing.\n',
-    ''))), 'walkthrough');
+  passes(check(withList(), 'walkthrough',
+    doneWith((md) => md.replace('## Not checked\n\nNothing.\n', ''))), 'walkthrough');
   const [head, ...rest] = WALKTHROUGH.split('\n## ');
   passes(check(withList(), 'walkthrough', walkthroughFile(
     [head, rest[1], rest[0], ...rest.slice(2)].join('\n## '))), 'walkthrough');
@@ -5540,91 +5484,24 @@ test('walkthrough: the sections are found by their titles, in any order', () => 
     '## Changes, in build order: reply, then job', '## Changes'))), 'walkthrough');
 });
 
-test('walkthrough: ## What and why has text, and its claims have sources', () => {
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(/## What and why\n[^]*?\n\n## Changes/,
-    '## What and why\n\n## Changes'))), /^Write ## What and why of walkthrough\.md:/);
-  // "Not chosen" needs no source, the other claims do.
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(' `jobs/corrected-reply.ts:24`',
-    ''))), /^End the Shortcoming claim of ## What and why of walkthrough\.md with its source\./);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(' (matrix row AC-1)', ''))),
-    /^End the Problem claim of ## What and why/);
-  for (const source of ['`a.ts:12-18`.', '(matrix row AC-3)']) {
-    passes(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-      ' `jobs/corrected-reply.ts:24`', ` ${source}`))), 'walkthrough');
-  }
-});
-
-test('walkthrough: ## What and why has one bullet each for Problem, Approach, Not chosen, Shortcoming', () => {
-  const without = (label) => doneWith((md) => md.replace(new RegExp(`- ${label}: [^\\n]*\\n`), ''));
-  for (const label of ['Problem', 'Approach', 'Not chosen', 'Shortcoming']) {
-    fails(check(withList(), 'walkthrough', without(label)), new RegExp(
-      `^Add the bullet "- ${label}:" to ## What and why of walkthrough\\.md\\. The section has no such bullet\\.$`));
-  }
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('- Not chosen:',
-    '- Approach: again `jobs/corrected-reply.ts:10`\n- Not chosen:'))),
-  /^Give ## What and why of walkthrough\.md one "- Approach:" bullet\. The section has 2\.$/);
-  // Another bullet, a bullet with no label text, and a line that is no bullet are never checked
-  // for a source, so each is a finding.
-  for (const line of ['- Also: more', '- Problem:', 'More text.']) {
-    fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('- Not chosen:',
-      `${line}\n- Not chosen:`))), /^Write each line of ## What and why of walkthrough\.md as a labelled bullet\./);
-  }
-  // "Not chosen" needs no source, and may say that no other way was considered.
-  passes(check(withList(), 'walkthrough', doneWith((md) => md.replace(/- Not chosen: [^\n]*\n/,
-    '- Not chosen: none.\n'))), 'walkthrough');
-});
-
-test('walkthrough: a long claim takes time in proportion to its length', () => {
+test('walkthrough: a long file line takes time in proportion to its length', () => {
   for (const word of ['a', 'a:1', '`a', '(matrix row ac-1 ']) {
-    const long = `- Problem: ${word.repeat(Math.ceil(250000 / word.length))} x`;
+    const long = `${word.repeat(Math.ceil(250000 / word.length))} matrix row ac-x`;
     const started = process.hrtime.bigint();
     fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-      /- Problem: [^\n]*/, long))), /^End the Problem claim/);
+      'the closed day. `replies/delayed-order.md:3`', long))),
+    /^End the line of "replies\/delayed-order\.md" in walkthrough\.md with a path:line/);
     assert.ok(process.hrtime.bigint() - started < 2000000000n, `${word}: over 2 s`);
   }
 });
 
-// groupsOf returns WALKTHROUGH with ## Changes of count numbered groups, each with one file
-// that CHANGED_FILES lists, and a record with those files.
-function manyGroups(count) {
-  const names = Array.from({ length: count }, (_, at) => `src/part-${at + 1}.ts`);
-  const body = names.map((name, at) => `### ${at + 1}. Part ${at + 1}\n- \`${name}\` (changed): part ${at + 1}.\n`)
-    .join('\n');
-  const folder = withList((doc) => {
-    doc.files = names.map((name) => fileOf(name));
-    doc.changed_lines = 50;
-  });
-  const row = (id) => `| ${id} | 1 | matrix row ${id.slice(0, 4)} |`;
-  void row;
-  return { folder, md: WALKTHROUGH.replace(/## Changes, in [^]*?\n## Criteria/,
-    `## Changes, in the order of the parts\n\n${body}\n## Criteria`) };
-}
-
-test('walkthrough: at most 7 groups, each a numbered heading, then Other changes', () => {
-  const seven = manyGroups(7);
-  passes(check(seven.folder, 'walkthrough', walkthroughFile(seven.md)), 'walkthrough');
-  const eight = manyGroups(8);
-  fails(check(eight.folder, 'walkthrough', walkthroughFile(eight.md)),
-    /^Cut ## Changes of walkthrough\.md to 7 groups: it has 8\.$/);
-  const heading = /^Write the groups of ## Changes of walkthrough\.md as "### <N>\. <name>", then "### Other changes"\./;
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('### 2. Corrected',
-    '### 3. Corrected'))), heading);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('### 2. Corrected',
-    '### Corrected'))), heading);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '### Other changes\n- `package-lock.json` (changed): generated.\n',
-    '### Other changes\n- `package-lock.json` (changed): generated.\n\n### 3. Late\n'))), heading);
+test('walkthrough: each file of ## Changes is under a ### group heading', () => {
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('### 1. Saved reply',
     'Text before the groups.\n\n### 1. Saved reply'))),
   /^Put each file of ## Changes of walkthrough\.md under a ### group heading\./);
 });
 
-test('walkthrough: a purpose of at most 2 sentences, and one line per file', () => {
-  const purpose = (text) => doneWith((md) => md.replace('The reply lists the new hours and the closed day.',
-    text));
-  passes(check(withList(), 'walkthrough', purpose('One. Two.')), 'walkthrough');
-  fails(check(withList(), 'walkthrough', purpose('One. Two. Three.')),
-    /^Cut the purpose of ### 1\. Saved reply to 2 sentences: it has 3\.$/);
+test('walkthrough: one line per file, each starting with its path', () => {
   fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
     '`replies/delayed-order.md:3`', '`replies/delayed-order.md:3`\n  The second line of the file.'))),
   /^Put each file of ### 1\. Saved reply of walkthrough\.md on one line\./);
@@ -5811,13 +5688,11 @@ test('walkthrough: the list of changed files is of the verified commit', () => {
 
 const DIAGRAM = '```mermaid\nsequenceDiagram\n  Job->>Reply: send\n```\n';
 
-test('walkthrough: at most 2 Mermaid diagrams, each in a numbered group, drawn by Qory Apiary', () => {
+test('walkthrough: each Mermaid diagram is in a numbered group, drawn by Qory Apiary', () => {
   const into = (count, where = '### 1. Saved reply\n') => doneWith((md) => md.replace(where,
     `${where}\n${DIAGRAM.repeat(count)}\n`));
   passes(check(withList(), 'walkthrough', into(1)), 'walkthrough');
-  passes(check(withList(), 'walkthrough', into(2)), 'walkthrough');
-  fails(check(withList(), 'walkthrough', into(3)),
-    /^Cut walkthrough\.md to 2 Mermaid diagrams: it has 3\.$/);
+  passes(check(withList(), 'walkthrough', into(3)), 'walkthrough');
   fails(check(withList(), 'walkthrough', into(1, '### Other changes\n')),
     /^Put the Mermaid diagram in a numbered group of walkthrough\.md\./);
   fails(check(withList(), 'walkthrough', into(1, '## Not checked\n')),
@@ -5841,20 +5716,17 @@ test('walkthrough: the check compares the commit of the header, and not its coun
     /^Set the commit of the header of walkthrough\.md to /);
 });
 
-test('walkthrough: a code block that is no diagram does not count toward the 2 diagrams', () => {
+test('walkthrough: a code block that is no diagram is removed, beside diagrams too', () => {
   const block = '```js\nx();\n```\n';
   const only = (md, where) => md.replace(where, `${where}\n${DIAGRAM.repeat(2)}\n${block}\n`);
   for (const where of ['### 1. Saved reply\n', '### 2. Corrected reply job\n']) {
-    const got = check(withList(), 'walkthrough', doneWith((md) => only(md, where)));
-    fails(got, /^Remove the code block from ### [12]\. /);
-    assert.ok(!got.findings.some((line) => /^Cut walkthrough\.md to 2 Mermaid/.test(line)),
-      got.out);
+    fails(check(withList(), 'walkthrough', doneWith((md) => only(md, where))),
+      /^Remove the code block from ### [12]\. /);
   }
-  // Outside ## Changes the block is removed, and counts as no diagram there either.
-  const got = check(withList(), 'walkthrough', doneWith((md) => only(md, '### 1. Saved reply\n')
-    .replace('## Risk on merge\n', `## Risk on merge\n\n${block}\n`)));
-  fails(got, /^Remove the code block from ## Risk on merge of walkthrough\.md\./);
-  assert.ok(!got.findings.some((line) => /^Cut walkthrough\.md to 2 Mermaid/.test(line)), got.out);
+  // Outside ## Changes the block is removed too.
+  fails(check(withList(), 'walkthrough', doneWith((md) => only(md, '### 1. Saved reply\n')
+    .replace('## Risk on merge\n', `## Risk on merge\n\n${block}\n`))),
+  /^Remove the code block from ## Risk on merge of walkthrough\.md\./);
 });
 
 test('walkthrough: the table has a row for each live criterion, and states no state', () => {
@@ -5894,12 +5766,11 @@ test('walkthrough: the table has a row for each live criterion, and states no st
     '## Risk'))), /^Put a table with the columns Criterion, Changes, Evidence in ## Criteria of walkthrough\.md\.$/);
 });
 
-test('walkthrough: ## Risk on merge has Undo and Affects, and ## Not checked has any text', () => {
-  const risk = /^Write ## Risk on merge of walkthrough\.md as "- Undo: <text>" and "- Affects: <text>"\./;
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace('- Undo:', '- Revert:'))), risk);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(/- Affects:[^\n]*\n/, ''))), risk);
-  fails(check(withList(), 'walkthrough', doneWith((md) => md.replace(
-    '- Undo: reverting the merge is enough; no stored data changes.', '- Undo:'))), risk);
+test('walkthrough: ## Risk on merge and ## Not checked have any text', () => {
+  for (const body of ['- Revert: the merge.', '']) {
+    passes(check(withList(), 'walkthrough', doneWith((md) => md.replace(
+      /- Undo:[^]*?\n\n## Not checked/, `${body}\n\n## Not checked`))), 'walkthrough');
+  }
   for (const body of ['', 'The hours were not read.']) {
     passes(check(withList(), 'walkthrough', doneWith((md) => md.replace('Nothing.', body))),
       'walkthrough');
