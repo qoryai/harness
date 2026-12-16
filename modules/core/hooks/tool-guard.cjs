@@ -6,7 +6,7 @@
 //   run_in_background true. Codex starts every agent with spawn_agent, which returns at
 //   once and has no such key, so decide lets spawn_agent run;
 // - a write to a path under .qory/build/, where lib/lock-cache.cjs keeps the cache of the
-//   lock;
+//   lock, and a chmod, chown, chgrp or chflags of .qory/ or a folder above it;
 // - a write to a path that the lock lists, as checks.cjs lock --verify reads the lock, through
 //   the cache of the run that lib/lock-cache.cjs keeps;
 // - a write below $QORY_HARNESS_HOME when it lies below the working folder, where the guard
@@ -85,6 +85,8 @@ const unread = ({ type, problem, fix }) => `${fix || `Run \`qory artifact pull` 
 const CRASHED = 'Report this error in your output: the tool guard crashed.\n';
 const HOMED = 'Leave the composed harness as it is: the tool guard and the agent files ' +
   'are there.\nThe harness home is ';
+const MODED = 'Leave the mode and owner of .qory/ and the folders above it as they are.\n' +
+  'The tool guard keeps the cache of the lock in .qory/build/; the command changes ';
 const LINKED = 'Replace the link at the artifact folder with a folder: a link is no artifact ' +
   'folder.\nThe main session writes only in the artifact folder, and ';
 const NO_ROOT = 'Start the session through qory: the tool guard found no working folder of ' +
@@ -291,6 +293,8 @@ const COPY_FORMS = {
 const WRITERS = new Set(['tee', 'rm', 'rmdir', 'unlink', 'touch', 'truncate', 'dd', 'chmod',
   'chown', 'chgrp', 'chflags', 'mkdir', 'patch', ...Object.keys(COPY_FORMS)
     .filter((one) => one !== 'link')]);
+// The commands that change the mode, owner or flags of the files they name.
+const MODES = new Set(['chmod', 'chown', 'chgrp', 'chflags']);
 // The subcommands that make a command write the files it names, as in `<tool> rm <path>` or
 // `<tool> -C <folder> restore <path>` of a version control tool.
 const SUB_WRITERS = new Set(['rm', 'mv', 'restore', 'checkout']);
@@ -1318,12 +1322,12 @@ function escaped(text, which, put) {
 // segments returns the simple commands of a shell command and of the text of each shell in
 // it that commands finds: each text split at ; & | ( ) ` and line breaks, but not at the |
 // or & of a redirect, which plainRedirects reads, so that a group such as `( cp a b )` or
-// `$(cp a b)` reads as its command, each as { text, words, cwds, at, dots }. words are the
+// `$(cp a b)` reads as its command, each as { text, words, cwds, lost, dots }. words are the
 // words that commandWords keeps; cwds the known folders that the command can run in, as
-// folders finds them from cwd; at the folder it runs in, as walk finds it, or null when that
-// is unknown; and dots whether a wildcard matches a leading dot.
+// folders finds them from cwd; lost whether even cwds may lack its folder, as walk finds it;
+// and dots whether a wildcard matches a leading dot.
 function segments(command, cwd = process.cwd()) {
-  const texts = commands(dropBodies(command)).map((one, index) => {
+  const texts = commands(dropBodies(command)).map((one) => {
     // An escaped parenthesis, as in `find . \( -name a \) -delete`, is a word of the command.
     // The & of a copy of a stream, as in 2>&1, <&3 or >&-, ends no command: the copy is a word
     // of the command, so `cp a /x 2>&1 /y` reads as one copy into /y. An escaped ; ends no
@@ -1337,7 +1341,7 @@ function segments(command, cwd = process.cwd()) {
     const out = [];
     for (let at = 0; at < pieces.length; at += 2) {
       const after = pieces[at + 1] || '';
-      out.push({ text: pieces[at], before: pieces[at - 1] || '', after, index,
+      out.push({ text: pieces[at], before: pieces[at - 1] || '', after,
         ...commandWords(pieces[at].trim().split(/\s+/).filter(Boolean).flatMap(braces)) });
     }
     return out;
@@ -1350,23 +1354,18 @@ function segments(command, cwd = process.cwd()) {
     one.vars = one.vars || (exported && one.words.length > 0);
     exported = exported || exports(one.words);
   }
-  const changes = all.some((one) => one.words.length &&
-    CD.has(path.basename(unquote(one.words[0]))));
   const flags = { cdpath: /\bCDPATH=/.test(command) || Boolean(process.env.CDPATH),
     autocd: optionsIn(command, all, ['autocd']) };
-  for (const parts of texts) walk(parts, parts[0].index === 0 || !changes ? cwd : null, flags);
+  for (const parts of texts) walk(parts, flags);
   const parts = all.filter((one) => one.words.length);
   const from = folders(parts, cwd);
   // A wildcard matches a leading dot only after the shell is set to: dotglob in bash,
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
-  return parts.map(({ text, words, dirs, outputs, at, lost, vars, blind }) => {
-    const chdirs = [...dirs, ...toolDirs(words)];
-    const known = chdirs.filter((dir) => !vague(dir));
+  return parts.map(({ text, words, dirs, outputs, lost, vars, blind }) => {
+    const known = [...dirs, ...toolDirs(words)].filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
-    const sure = at !== null && known.length === chdirs.length;
-    return { text, words, outputs, cwds, lost, vars, blind,
-      at: sure ? into(at, known) : null, dots };
+    return { text, words, outputs, cwds, lost, vars, blind, dots };
   });
 }
 
@@ -1464,43 +1463,28 @@ const CLOSES = new Set(['fi', 'done', 'esac']);
 // does not read, which can change the folder.
 const LOSES = new Set(['eval', 'source', '.']);
 
-// walk sets at on each of parts, the commands of one shell text in order, to the folder that
-// the shell runs it in, from start, or to null when that is unknown. A cd, pushd or popd
-// changes the folder of the commands after it, and the end of its ( ... ), $( ... ) or
-// backtick group sets the folder back. The folder is unknown from a command on whose folder
-// after it the guard cannot tell: a cd to a vague folder, a cd in a pipe, a popd with no
-// pushd, a cd after builtin, a cd while CDPATH may be set, a cd in an if, a loop, a case or
-// a { ... } body, which includes a function, eval, source or ., and a call that may set
-// auto_cd, where a folder name runs as a cd. From such a command on, walk also sets lost on
-// each part: then even folders cannot list the folders that the part can run in. The folder
-// is unknown too, but folders lists it, after a cd to a folder that does not exist or
-// cannot be read, after `cd ... ||`, and for a command that a ; or a || joins after a cd
-// that ran only on the condition of a && before it. A command after `cd <folder> &&` runs in
-// that folder, as it runs only when the cd worked. flags are { cdpath, autocd }: whether
-// CDPATH may be set and whether the call may set auto_cd.
-function walk(parts, start, flags) {
+// walk sets lost on each of parts, the commands of one shell text in order, from the first
+// command on whose folder after it the guard cannot tell: a cd to a vague folder, a cd in a
+// pipe, a cd after builtin, a cd while CDPATH may be set, a cd in an if, a loop, a case or a
+// { ... } body, which includes a function, eval, source or ., and a call that may set
+// auto_cd, where a folder name runs as a cd. Then even folders cannot list the folders that
+// the part can run in. The end of a ( ... ), $( ... ) or backtick group sets lost back.
+// flags are { cdpath, autocd }: whether CDPATH may be set and whether the call may set
+// auto_cd.
+function walk(parts, flags) {
   const { cdpath, autocd } = flags;
-  let at = autocd ? null : start;
   let lost = autocd;
-  let maybe = false;
   let depth = 0;
   const saved = [];
-  const pushed = [];
   let quoted = false;
   for (const part of parts) {
     for (const char of part.before) {
-      if (char === '(' || (char === '`' && !quoted)) saved.push({ at, lost, maybe, depth });
+      if (char === '(' || (char === '`' && !quoted)) saved.push({ lost, depth });
       if ((char === ')' || (char === '`' && quoted)) && saved.length) {
-        ({ at, lost, maybe, depth } = saved.pop());
+        ({ lost, depth } = saved.pop());
       }
       if (char === '`') quoted = !quoted;
     }
-    const kind = link(part.before);
-    if (maybe && kind !== '&&' && kind !== '') {
-      at = null;
-      maybe = false;
-    }
-    part.at = at;
     part.lost = lost;
     const raw = part.text.trim().split(/\s+/).filter(Boolean).map(unquote);
     const first = raw[0] === '!' ? raw[1] : raw[0];
@@ -1514,27 +1498,11 @@ function walk(parts, start, flags) {
     const to = CD.has(tool) && part.words.slice(1).map(unquote).find((word) =>
       !/^-[LPe@]+$/.test(word) && word !== '--');
     // A cd in a pipe: zsh runs the last command of a pipe in the shell.
-    const piped = kind === '|' || link(part.after) === '|';
+    const piped = link(part.before) === '|' || link(part.after) === '|';
     if (LOSES.has(tool) || (tool === 'builtin' && raw.some((word) => CD.has(word))) ||
       (CD.has(tool) && (piped || depth > 0 || (tool !== 'popd' && (to === undefined ||
       vague(to) || (cdpath && !/^\.{0,2}\//.test(to) && !path.isAbsolute(to))))))) {
-      at = null;
       lost = true;
-      continue;
-    }
-    if (!CD.has(tool) || link(part.after) === '&') continue;
-    if (link(part.after) === '||') {
-      at = null;
-      continue;
-    }
-    if (kind === '&&' || kind === '||') maybe = true;
-    if (tool === 'popd') at = pushed.length ? pushed.pop() : null;
-    else if (at !== null) {
-      if (tool === 'pushd') pushed.push(at);
-      const next = path.resolve(at, to);
-      // A folder that cannot be read, a name too long or a NUL: the cd fails.
-      const stat = disk.stat(next);
-      at = stat && stat.isDirectory() ? next : null;
     }
   }
 }
@@ -2578,7 +2546,7 @@ function readsOnly(name, words) {
 // above it below root, but not by its name. It returns { word, file }, or null. A word of a
 // command whose folder is lost, after eval, source, . or a cd to a vague folder, is read from
 // cwd, the working folder of the call, as well as by its name, and an absolute word from any
-// folder. The folder of a cd, which walk follows, is no word that reaches.
+// folder. The folder of a cd is no word that reaches.
 function reaches(parts, files, folder, root, { realOf, fold, spend, cwd }) {
   const top = fold(root);
   const depth = top.split(path.sep).filter(Boolean).length;
@@ -2684,6 +2652,16 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
       return writes(one, name, nocase);
     }));
   const fold = how.fold;
+  const qory = path.join(root, '.qory');
+  for (const one of parts) {
+    if (!MODES.has(path.basename(unquote(one.words[0])))) continue;
+    if (fold(one.text).includes(fold('.qory'))) return `${MODED}${one.text.trim()}.`;
+    const word = pathWords(one).find((each) => one.cwds.some((cwd) => {
+      spend();
+      return globMeets(path.resolve(cwd, each), qory, how, one.dots);
+    }));
+    if (word !== undefined) return `${MODED}${word}.`;
+  }
   if (hit(path.join(root, BUILD), true) || parts.some((one) => writes(one, BUILD, nocase))) {
     return `${BUILT}The command writes .qory/build/.`;
   }
@@ -2844,6 +2822,16 @@ function globMatch(part, name, { nocase = false, dots = false } = {}) {
   }
   while (t < tokens.length && tokens[t].kind === 'star') t += 1;
   return t === tokens.length;
+}
+
+// globMeets reports whether pattern, a full path that may have wildcards, matches dir, a
+// path below dir, or a folder above dir. realOf and fold resolve and compare paths.
+function globMeets(pattern, dir, { realOf, fold }, dots) {
+  if (!wild(pattern)) {
+    const full = fold(realOf(literal(pattern)));
+    return under(full, fold(dir)) || under(fold(dir), full);
+  }
+  return globReach(pattern, dir, fold, dots) !== null;
 }
 
 // globReach returns how pattern, a full path with wildcards, meets full: 'equal' when it
@@ -3307,8 +3295,8 @@ function run({ runtime, before } = {}) {
 }
 
 // The fixed texts that start a deny, for the check of their first lines.
-const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, LINKED, MULTI, NO_ROOT, TOO_MUCH,
-  OPAQUE, LOST, LINK_MADE, UNSURE, NOT_JSON, CONFINED_NO_AGENT,
+const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI, NO_ROOT,
+  TOO_MUCH, OPAQUE, LOST, LINK_MADE, UNSURE, NOT_JSON, CONFINED_NO_AGENT,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
 module.exports = { decide, budget, lockedFiles, patchPaths, deny, run, reportName, writesOf,

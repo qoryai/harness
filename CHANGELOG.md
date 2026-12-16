@@ -1927,20 +1927,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A guard of tool calls in a run, `hooks/tool-guard-claude.cjs` on Claude Code and
   `hooks/tool-guard-codex.cjs` on Codex, run by a `PreToolUse` hook of the settings of
   `core`. It denies an agent in the background on Claude Code, a write to `.qory/build/`, a
-  write below `$QORY_HARNESS_HOME` when it lies below the working folder, a write to a file
-  that the lock lists, and a write from the main session outside the artifact folder. The
-  Codex hook reads Codex's tool names, `apply_patch` and `Bash`, lets `spawn_agent` run,
-  because Codex starts no agent in the foreground. On both runtimes the guard runs
-  `reports-guard.cjs`, so a direct write to `.reports/`, in a shell command too, is denied;
-  a call of read-only commands reads it. The guard reads a shell command as text and gives a
-  message for each form in which a locked path or `.qory/build/` appears literally in the
-  call, also after quote removal, brace expansion and the expansion of a `~` at the start of
-  a word; a write whose path only a variable, a `~user`, a `$( ... )`, a backtick or `eval`
-  makes passes, and Verify's `lock --verify --version <N>` keeps the lock for it. The guard
-  takes the working folder from `CLAUDE_PROJECT_DIR` on Claude Code and from the folder of
-  the hook on Codex, not from the `cwd` of a call, which on Codex is the model's `workdir`.
-  In a run with no working folder, it denies each call. An artifact folder that is a link is
-  no artifact folder.
+  `chmod`, `chown`, `chgrp` or `chflags` of `.qory/` or a folder above it, a write below
+  `$QORY_HARNESS_HOME` when it lies below the working folder, a write to a file that the
+  lock lists, and a write from the main session outside the artifact folder. The Codex hook
+  reads Codex's tool names, `apply_patch` and `Bash`, lets `spawn_agent` run, because Codex
+  starts no agent in the foreground. On both runtimes the guard runs `reports-guard.cjs`, so
+  a direct write to `.reports/`, in a shell command too, is denied; a call of read-only
+  commands reads it. The guard reads a shell command as text and gives a message for each
+  form in which a locked path or `.qory/build/` appears literally in the call, also after
+  quote removal, brace expansion and the expansion of a `~` at the start of a word; a write
+  whose path only a variable, a `~user`, a `$( ... )`, a backtick or `eval` makes passes,
+  and Verify's `lock --verify --version <N>` keeps the lock for it. The guard takes the
+  working folder from `CLAUDE_PROJECT_DIR` on Claude Code and from the folder of the hook on
+  Codex, not from the `cwd` of a call, which on Codex is the model's `workdir`. In a run
+  with no working folder, it denies each call. An artifact folder that is a link is no
+  artifact folder.
 - In a run, the `PreToolUse` command of the tool guard exits 2 when the guard crashes or is
   missing, so every Claude Code build and Codex block the call. The hook in the Claude Code
   settings of `core` also sets `onFailure: "block"`, so on Claude Code 2.1.295 or later a
@@ -4368,9 +4369,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `full` and `install`: the `pnpm` and `typescript` modules have no `check-commands.json`,
   `nextjs` offers only `serve`, and `vitest` only `targeted`. `check_commands` keeps only
   `targeted` and `serve`, and `checks.cjs commands` prints only their lines (1247 (a)).
-- The step limit of an agent that writes files, and the deny of a `chmod`, `chown`, `chgrp`
-  or `chflags` of `.qory/` that protected its counts (1254 (a)). The session's time limit
-  and the end check stay.
+- The step limit of an agent that writes files (1254 (a)). The session's time limit and the
+  end check stay.
 
 - Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
   sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the

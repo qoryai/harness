@@ -245,9 +245,11 @@ test('a command name with quotes or backslashes is read as the shell reads it', 
     `"ba"sh -c 'rm ${CHECK_PATH}'`]) {
     firstLine(guard(codex('Bash', { command }, 'implementer')), locked);
   }
-  for (const command of ['\\cp /tmp/z .qory/build/steps/s.json', '\\rm -rf .qory/build']) {
+  for (const command of ['\\cp /tmp/z .qory/build/lock-cache/cache.json', '\\rm -rf .qory/build']) {
     firstLine(guard(codex('Bash', { command }, 'implementer')), built);
   }
+  firstLine(guard(codex('Bash', { command: '\\chmod -R a-w .qory/build' }, 'implementer')),
+    'Leave the mode and owner of .qory/ and the folders above it as they are.');
 });
 
 test('a path is read through its links before each .., as the system reads it', () => {
@@ -298,7 +300,7 @@ test('a command whose writes the guard does not read is denied when it reaches a
       assert.ok(typeof reason === 'string' && [opaque, 'Leave the locked file as it is']
         .some((one) => reason.startsWith(one)), `${command}: ${reason}`);
     }
-    firstLine(guard(codex('Bash', { command: "node -e \"fs.writeFileSync('.qory/build/steps/s." +
+    firstLine(guard(codex('Bash', { command: "node -e \"fs.writeFileSync('.qory/build/x." +
       "json', '{}')\"" }, 'implementer')), 'Leave .qory/build/ as it is');
     for (const command of ['node -e "console.log(1)"', 'npm test', 'npm run build',
       'python3 -c "print(1)"', 'curl -o /tmp/x https://example.com', `sed -n 1,20p ${file}`,
@@ -1564,22 +1566,22 @@ test('the guard denies a redirect to a brace list of more than one word, as zsh 
 });
 
 test('a write to .qory/build/ is denied, on Claude Code and on Codex', () => {
-  const ledger = path.join(WORK, '.qory', 'build', 'steps.json');
+  const ledger = path.join(WORK, '.qory', 'build', 'x.json');
   const start = 'Leave .qory/build/ as it is: the tool guard keeps the cache of the lock there.';
   firstLine(guard(claude('Write', { file_path: ledger, content: '{}' }, 'implementer')), start);
-  firstLine(guard(codex('apply_patch', patch('.qory/build/steps.json'), 'default')), start);
-  firstLine(guard(claude('Bash', { command: 'echo {} > .qory/build/steps.json' })), start);
+  firstLine(guard(codex('apply_patch', patch('.qory/build/x.json'), 'default')), start);
+  firstLine(guard(claude('Bash', { command: 'echo {} > .qory/build/x.json' })), start);
   firstLine(guard(codex('Bash', { command: 'rm -rf .qory/build' })), start);
   for (const command of ['rm -rf .qory', 'mv .qory /tmp/old-qory', 'rm -rf ./x/../.qory/build',
-    'cp a .qory//build/steps.json', 'env rm -rf .qory', 'rm -rf .', `rm -rf ${WORK}`]) {
+    'cp a .qory//build/x.json', 'env rm -rf .qory', 'rm -rf .', `rm -rf ${WORK}`]) {
     firstLine(guard(codex('Bash', { command }, 'default')), start);
   }
   assert.equal(guard(codex('Bash', { command: 'rm -rf .qory/artifacts/a.md' }, 'default')),
     null);
   firstLine(guard(codex('Bash', { command: `rm -rf ${path.join(WORK, '.qory', 'build')}` })),
     start);
-  firstLine(guard(codex('Bash', { command: 'echo {}>.qory/build/steps.json' })), start);
-  assert.equal(guard(codex('Bash', { command: 'cat .qory/build/steps.json' })), null);
+  firstLine(guard(codex('Bash', { command: 'echo {}>.qory/build/x.json' })), start);
+  assert.equal(guard(codex('Bash', { command: 'cat .qory/build/x.json' })), null);
 });
 
 test('an agent in the background is denied on Claude Code; spawn_agent runs on Codex', () => {
@@ -1754,7 +1756,7 @@ const shellPatch = (file) => ({ command: `apply_patch <<'EOF'\n${patch(file).com
 test('a Codex patch through the shell is read as a write of its files', () => {
   const start = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
   firstLine(guard(codex('Bash', shellPatch(CHECK_PATH), 'default')), start);
-  firstLine(guard(codex('Bash', shellPatch('.qory/build/steps.json'), 'default')),
+  firstLine(guard(codex('Bash', shellPatch('.qory/build/x.json'), 'default')),
     'Leave .qory/build/ as it is');
   firstLine(guard(codex('Bash', shellPatch('src/reply.ts'))), 'Start an agent to change');
   assert.equal(guard(codex('Bash', shellPatch('src/reply.ts'), 'default')), null);
@@ -1923,7 +1925,7 @@ const decoyShell = (path250k, file) => `cat > /dev/null <<'X'\n*** Begin Patch\n
 test('a decoy path of 250,000 characters does not hide a real write, in under 1 second', () => {
   const folder = '.reports/'.repeat(Math.ceil(250000 / 9)).slice(0, 250000);
   const decoys = [[`/a${folder}x`, '.reports/end.json', 'Write no file under .reports/'],
-    [`/a${' '.repeat(250000)}x`, '.qory/build/steps.json', 'Leave .qory/build/ as it is']];
+    [`/a${' '.repeat(250000)}x`, '.qory/build/x.json', 'Leave .qory/build/ as it is']];
   for (const [decoy, file, start] of decoys) {
     for (const make of [codex, claude]) {
       const begun = process.hrtime.bigint();
@@ -1955,7 +1957,7 @@ test('each hook entry decides a call of 250,000 characters in under 5 seconds', 
   };
   const folder = '.reports/'.repeat(Math.ceil(250000 / 9)).slice(0, 250000);
   const spaces = ' '.repeat(250000);
-  for (const [decoy, file, start] of [[`/a${spaces}x`, '.qory/build/steps.json',
+  for (const [decoy, file, start] of [[`/a${spaces}x`, '.qory/build/x.json',
     'Leave .qory/build/ as it is'], [`/a${folder}x`, '.reports/end.json',
     'Write no file under .reports/']]) {
     const command = decoyShell(decoy, file);
@@ -2745,6 +2747,19 @@ test('a path after cd, git -C or env -C is read from that folder', () => {
     'Run the checks with no file path or');
 });
 
+test('a change of the mode or owner of .qory/ or a folder above it is denied', () => {
+  const start = 'Leave the mode and owner of .qory/ and the folders above it as they are.';
+  for (const command of ['chmod -w .qory/b*/lock-cache', 'chmod -R -w .qory', 'chmod a-w .',
+    `chmod -w ${WORK}`, 'chflags uchg .qory/build/lock-cache', 'chown -R nobody .qory',
+    'chmod -w $PWD/.qory/build', 'chmod -w .q*', 'chgrp staff .qory/build',
+    'chmod 555 ./src/../.qory/build/lock-cache', 'cd .qory && chmod -w build']) {
+    firstLine(guard(codex('Bash', { command }, 'implementer')), start);
+  }
+  for (const command of ['chmod +x scripts/run.sh', 'chmod -R u+w src', 'chmod 644 *.md']) {
+    assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
+  }
+});
+
 test('a copy into a folder above a locked file, find -delete and sed --in-place are denied',
   () => {
     const start = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
@@ -2783,7 +2798,7 @@ test('a glob of a remover, a restore or a copy that covers a protected path is d
     firstLine(guard(codex('Bash', { command }, 'implementer')), locked);
   }
   for (const command of ['rm -rf .q*', 'rm -rf .[!.]*', 'rm -rf .qory/b*', 'mv .q* old',
-    'rm -f .qory/build/steps/*.json', 'shopt -s dotglob; rm -rf */build',
+    'rm -f .qory/build/lock-cache/*.json', 'shopt -s dotglob; rm -rf */build',
     'setopt globdots && rm -rf *', 'GLOBIGNORE=x rm -rf */build']) {
     firstLine(guard(codex('Bash', { command }, 'implementer')), built);
   }
@@ -2827,14 +2842,14 @@ test('a ~ at the start of a word is the home folder, as the shell expands it', (
     `time -o ${at}/${CHECK_PATH} ls`, `cd ${at} && rm -rf checks`, `rm -rf ${at}/ch*`]) {
     firstLine(run(command), 'Leave the locked file as it is');
   }
-  firstLine(run(`echo x > ${at}/.qory/build/steps/s.json`), 'Leave .qory/build/ as it is');
+  firstLine(run(`echo x > ${at}/.qory/build/lock-cache/cache.json`), 'Leave .qory/build/ as it is');
   firstLine(run(`node x.js ${at}/checks`), 'Run the checks with no file path');
   // A ~+ is the folder that the shell runs the command in.
   for (const command of ['rm -rf ~+/checks', `cd src && rm -rf ~+/../${CHECK_PATH}`,
     `cd ~+/src && rm ../${CHECK_PATH}`]) {
     firstLine(run(command), 'Leave the locked file as it is');
   }
-  firstLine(run('echo x > ~+/.qory/build/steps/s.json'), 'Leave .qory/build/ as it is');
+  firstLine(run('echo x > ~+/.qory/build/lock-cache/cache.json'), 'Leave .qory/build/ as it is');
   assert.equal(run('rm -rf ~+/src'), null);
   // A quoted ~, a ~user and $HOME stay as the call has them.
   for (const command of [`rm -rf "${at}/checks"`, `rm -rf ~user/${path.basename(WORK)}/checks`,
@@ -2917,7 +2932,7 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
 
 test('a write through a dangling link into .qory/build/ is denied', () => {
   const built = 'Leave .qory/build/ as it is';
-  const links = [['dangle-a', path.join(WORK, '.qory', 'build', 'steps', 'missing.json')],
+  const links = [['dangle-a', path.join(WORK, '.qory', 'build', 'lock-cache', 'missing.json')],
     ['dangle-b', path.join('.qory', 'build', 'no-folder', 'x.json')]];
   for (const [name, target] of links) fs.symlinkSync(target, path.join(WORK, name));
   try {
@@ -2939,7 +2954,7 @@ test('the first line of each deny has at most 100 characters and says what to do
   const texts = { ...guardModule.REASONS, WRITE_REASON: reports.WRITE_REASON,
     SHELL_REASON: reports.SHELL_REASON, FAILED_REASON: reports.FAILED_REASON,
     SPECIAL_REASON: reports.SPECIAL_REASON };
-  assert.ok(Object.keys(texts).length >= 21, Object.keys(texts).join(' '));
+  assert.ok(Object.keys(texts).length >= 22, Object.keys(texts).join(' '));
   for (const [name, text] of Object.entries(texts)) {
     const [first, ...rest] = text.split('\n');
     assert.ok(first.length <= 100, `${name}: ${first.length} characters: ${first}`);
@@ -3039,7 +3054,7 @@ test('after eval, source, . or a cd to a vague folder, an opaque command is stil
       firstLine(guard(make('Bash', { command }, 'implementer')), opaque);
     }
     for (const command of ['cd "$PWD"; python3 -c x .qory/build',
-      '. ./env.sh; node x.js .qory/build/steps', 'eval x; python3 -c x ./.qory']) {
+      '. ./env.sh; node x.js .qory/build/lock-cache', 'eval x; python3 -c x ./.qory']) {
       firstLine(guard(make('Bash', { command }, 'implementer')), built);
     }
     for (const command of ['source /dev/null; python3 -c x src', 'cd "$X"; node y.js lib']) {
@@ -3067,7 +3082,7 @@ test('a shell gets each word after its -c text as a path it can write', () => {
       'implementer')), opaque);
     firstLine(guard(codex('Bash', { command: `${shell} -c 'echo x > $0' ${CHECK_PATH}` },
       'implementer')), opaque);
-    firstLine(guard(codex('Bash', { command: `${shell} -c ': > "$1"' _ .qory/build/steps/s.json` },
+    firstLine(guard(codex('Bash', { command: `${shell} -c ': > "$1"' _ .qory/build/x.json` },
       'implementer')), built);
     // find gets the paths that it walks to the shell of its -exec.
     for (const command of [`find ${CHECK_PATH} -exec ${shell} -c 'cat /dev/null > $0' {} \\;`,
@@ -3092,7 +3107,7 @@ test('each redirect of bash and zsh that writes a file is read as one', () => {
       firstLine(guard(codex('Bash', { command }, 'implementer')), locked);
     }
   }
-  firstLine(guard(codex('Bash', { command: 'echo 0 >! .qory/build/steps/s.json' },
+  firstLine(guard(codex('Bash', { command: 'echo 0 >! .qory/build/lock-cache/cache.json' },
     'implementer')), 'Leave .qory/build/ as it is');
   // A >& to a stream, or a > in quotes, writes no file.
   for (const command of ['echo x >&2', 'echo x 2>&1', 'echo x >&-', 'echo x >& 2',
@@ -3145,7 +3160,7 @@ test('a write through an entry that an earlier command of the call makes is deni
   fs.symlinkSync('checks', old);
   try {
     for (const command of [`ln -s checks l && echo x > l/${base}`,
-      'ln -s .qory q && echo 0 > q/build/steps/s.json',
+      'ln -s .qory q && echo 0 > q/build/lock-cache/cache.json',
       `cp -al checks c2 && echo x > c2/${base}`, `ln -s checks l; cd l && echo x > ${base}`,
       'rsync -a checks/ c3/ && rm c3/*', 'ln -s "$D" l && echo x > l/a.ts',
       `cp -a old-link l2 && echo x > l2/${base}`, `cp -R old-link l2 && echo x > l2/${base}`,
@@ -3178,7 +3193,7 @@ test('a folder that the guard cannot follow is unknown: a relative write there i
     const lost = 'Write with a path that starts with /: the guard cannot tell the folder';
     const built = 'Leave .qory/build/ as it is';
     for (const command of ['builtin cd .qory && touch build/pwned', 'eval cd .qory; touch build/x',
-      'CDPATH=.qory cd build && touch steps/pwned', 'cd "$X" && echo x > a',
+      'CDPATH=.qory cd build && touch lock-cache/pwned', 'cd "$X" && echo x > a',
       'for d in a b; do cd src; done; rm a.ts', 'f() { cd .qory; }; f; touch build/x',
       'source ./env.sh; rm a.ts', 'echo | cd .qory; touch build/x', 'cd; rm a.ts',
       'setopt auto_cd; .qory; touch build/x', 'if true; then cd .qory; fi; rm -rf build']) {
@@ -3186,7 +3201,7 @@ test('a folder that the guard cannot follow is unknown: a relative write there i
       assert.ok(typeof reason === 'string' && [lost, built].some((one) => reason.startsWith(one)),
         `${command}: ${reason}`);
     }
-    firstLine(guard(codex('Bash', { command: 'command cd .qory/build && touch steps/pwned' },
+    firstLine(guard(codex('Bash', { command: 'command cd .qory/build && touch lock-cache/pwned' },
       'implementer')), built);
     for (const command of ['cd src && echo x > a.ts', 'cd "$X" && echo x > /tmp/a',
       'eval "$(x)"; ls', 'cd src; rm "$f"']) {
@@ -3813,7 +3828,7 @@ test('a report path in the harness home is allowed when the home is outside the 
 });
 
 test('the report path never overrides the guard of .qory/build/, the lock or the harness home', () => {
-  for (const sub of [path.join('.qory', 'build', 'steps.json'), CHECK_PATH]) {
+  for (const sub of [path.join('.qory', 'build', 'x.json'), CHECK_PATH]) {
     const bad = reviewSetup(path.join(WORK, sub));
     const reason = guard(write(path.join(WORK, sub)), bad.env);
     assert.equal(typeof reason, 'string', sub);
