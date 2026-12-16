@@ -32,6 +32,9 @@
 // model: line of their agent files, else the model of the settings.json in the plugin folder
 // or beside it, else unknown; on Codex, the model of their agents/<agent>.toml, else of
 // config.toml; as lib/models.cjs reads them.
+// matrix --no-criteria writes both for a work item with no acceptance criteria
+// (changeDescription of lib/build.cjs), which has no lock: matrix and not_verified are empty.
+// It exits 3 for any other work item, so that no missing criteria and no missing lock pass.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
@@ -60,8 +63,9 @@ function familyOf(id) {
 
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
-  const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, cut,
-    criteriaVersion, isObject, liveLocks, lockDoc, parseJson, plainLine, plural, writeJson } = lib;
+  const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder,
+    changeDescription, cut, criteriaVersion, isObject, liveLocks, lockDoc, parseJson, plainLine,
+    plural, writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
   // version of build-ledger of context, and of the agents of Verify, once each. With no
@@ -236,7 +240,9 @@ module.exports = (lib) => {
       typeof def.lock.relocks === 'function' && def.lock.relocks(io, locks, older, newer));
   }
 
-  function run(io, version) {
+  // begin returns { runId, root, top, commit, pulled } of a call of matrix: the run, the
+  // artifact folder, the checkout, the commit of its HEAD, and the pull of a type.
+  function begin(io) {
     const runId = starts.runId(io, 'matrix');
     if (!runId) {
       throw new Missing('Run matrix in a run that qory started.\nWithout a run, no ' +
@@ -258,6 +264,43 @@ module.exports = (lib) => {
         return null;
       }
     };
+    return { runId, root, top, commit, pulled };
+  }
+
+  // writeDraft writes verification.json for commit, with the failed scenarios of the evidence
+  // of demos, and its record, for the lock version lock. With no number, the file has no
+  // criteria_version.
+  function writeDraft(io, { root, commit, pulled }, draft) {
+    const { lock, number, matrix, notVerified, demos } = draft;
+    const failed = failedScenarios(demos, commit);
+    writeJson(path.join(root, FILE), { target_version: commit,
+      ...(number === undefined ? {} : { criteria_version: number }),
+      matrix, not_verified: notVerified, failed_scenarios: failed,
+      model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
+    writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
+      matrix: matrix.map(({ criterion, state }) => ({ criterion, state })),
+      not_verified: notVerified.map((one) => one.criterion),
+      failed_scenarios: failed.map((one) => one.scenario) });
+  }
+
+  // noCriteria is matrix --no-criteria.
+  function noCriteria(io) {
+    const call = begin(io);
+    const context = call.pulled('acceptance-criteria', true);
+    if (changeDescription(context) === null) {
+      throw new Missing('Give matrix --version with the approved acceptance-lock version.',
+        ['The work item has acceptance criteria, or it has no change description.']);
+    }
+    writeDraft(io, call, { lock: null, matrix: [], notVerified: [],
+      demos: call.pulled('demo-evidence', true) });
+    io.print([], `Wrote ${FILE} for ${call.commit.slice(0, 12)}: the work item has no ` +
+      'acceptance criteria.');
+    return 0;
+  }
+
+  function run(io, version) {
+    const call = begin(io);
+    const { runId, root, top, commit, pulled } = call;
     // relocked reads the locks, so they are pulled; a pull of the lock that fails exits 3. A
     // plain pull fetches one version of the lock (the approved one, or the newest), so each
     // other live lock of index.json that the store lacks is pulled by its number.
@@ -337,14 +380,8 @@ module.exports = (lib) => {
       if (got.state) matrix.push({ criterion: criterion.id, state: got.state, evidence: got.text });
       else notVerified.push({ criterion: criterion.id, reason: got.reason });
     }
-    const failed = failedScenarios(evidence(), commit);
-    writeJson(path.join(root, FILE), { target_version: commit, criteria_version: judged.number,
-      matrix, not_verified: notVerified, failed_scenarios: failed,
-      model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
-    writeJson(path.join(root, MATRIX_RECORD), { commit, lock: number,
-      matrix: matrix.map(({ criterion, state }) => ({ criterion, state })),
-      not_verified: notVerified.map((one) => one.criterion),
-      failed_scenarios: failed.map((one) => one.scenario) });
+    writeDraft(io, call, { lock: number, number: judged.number, matrix, notVerified,
+      demos: evidence() });
     const met = matrix.filter((row) => row.state === 'met').length;
     io.print([], `Wrote ${FILE} for ${commit.slice(0, 12)}: ${met} met, ${matrix.length - met} ` +
       `not met, ${notVerified.length} not verified.`);
@@ -353,11 +390,11 @@ module.exports = (lib) => {
 
   return {
     matrix: {
-      usage: ['matrix --version <N>'],
-      args: (io, flag, rest) => (flag === '--version' && rest.length === 1 &&
-        VERSION.test(rest[0]) ? null
-        : 'Give matrix --version with the acceptance-lock version that Build\'s approval lists.'),
-      run: (io, flag, rest) => run(io, rest[0]),
+      usage: ['matrix --version <N>', 'matrix --no-criteria'],
+      args: (io, flag, rest) => ((flag === '--version' && rest.length === 1 &&
+        VERSION.test(rest[0])) || (flag === '--no-criteria' && !rest.length) ? null
+        : 'Give matrix --version with the approved acceptance-lock version, or --no-criteria.'),
+      run: (io, flag, rest) => (flag === '--no-criteria' ? noCriteria(io) : run(io, rest[0])),
     },
   };
 };

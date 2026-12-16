@@ -30,7 +30,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/reviewing-drafts}, before you write a finding.
 - ${qory:skills/simple-communication}, before you write a finding.
 
-The prompt contains the path of the input file. Read `qory.review_session` and
+The prompt contains the path of the input file, and for a work item with no acceptance
+criteria, the lines of that item. Read `qory.review_session` and
 `qory.start_artifacts` in it. Where a skill lists a value of `qory.review`, read the member
 of the same name in `qory.review_session`. `suite_result`, when it exists, is the path of
 the file with the suite result. The working folder is empty; read the change in the
@@ -58,6 +59,8 @@ These cases are no reason to stop:
   that file is not `criteria.version` of the acceptance lock, as `judging-criteria` lists.
   qory raises a finding for that. Write the report with an empty `findings` list, and read
   nothing more.
+- With a line "No acceptance criteria.", the matrix has no row: read no criteria and no
+  lock, and write the report with an empty `findings` list, as `judging-criteria` lists.
 - With no `previous_findings` in `qory.review_session`, the stage has no earlier finding of
   a reviewer: go on. The same holds when its file has no finding of your role.
 - A finding outside the area of this review: leave it out.

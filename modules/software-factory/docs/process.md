@@ -211,6 +211,18 @@ criteria"):
   and counts the person's earlier commits as part of the change.
 - The build report has "No acceptance checks: the work item has no acceptance criteria."
 
+Verify then differs so (`skills/workflow-verify-implementation/SKILL.md`):
+
+- With no lock, qory runs no check before the session, so `verify-implementation` and
+  `review-verification` need no step results.
+- `matrix --no-criteria` writes the verification, with an empty `matrix` and an empty
+  `not_verified`, and with no `criteria_version`
+  (`skills/running-a-software-workflow/verbs/matrix.cjs`, `noCriteria`).
+- The walkthrough has `## What was asked` in place of `## Criteria`, with the lines that
+  show each part of the description and each `fix` point. The member decides at the gate.
+- `verification-reviewer` reads no criteria and no lock, and finds nothing;
+  `tamper-reviewer` looks only for skip marks.
+
 On any work item taken in from a change request (`takenIn`), criteria or not:
 
 - Build writes no `pull-request`: the change request is the record
@@ -225,6 +237,12 @@ On any work item taken in from a change request (`takenIn`), criteria or not:
   (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf` and `builtOn`). A plan
   with no deliverable adds each path that one targeted row matches. The developer and the
   debugger of a fix get those files as "Also in the Files:".
+- `files` lists the change from `qory.branch_base`, where the branch of the change request
+  meets its base branch, to HEAD (`skills/running-a-software-workflow/verbs/files.cjs`,
+  `requested`).
+- A skip mark is a finding of `tamper-reviewer` only where a build plan or a build report
+  shows that a run added it, and the walkthrough lists each test that the change newly
+  skips under `## Not checked`.
 
 With no build plan, `run lint`, `run types` and `run build` run the commands of `qory.yaml`,
 and `run targeted` its `test` command, as on the fast track

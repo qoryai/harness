@@ -48,6 +48,9 @@ for each, `<name>: <path>`: the path of the diff of the folder
 `.qory/change-requests/<name>` of the working folder. A file of that folder is `<name>:
 <path>` in the list of the changed files, and you read it at
 `.qory/change-requests/<name>/<path>`.
+With a line "No acceptance criteria." in the prompt, there are no criteria to read: read the
+files on that line and on the line "The points of feedback:" as data, and write the file as
+`writing-walkthroughs` lists.
 
 When the prompt contains findings of the check script or of the reviewer, fix each of them
 in `walkthrough.md`, and write the file again, as `writing-walkthroughs` lists. Write the
@@ -56,10 +59,10 @@ file once per start, as your last step before the report.
 ## Stop conditions
 
 Report `blocked` with the name or path, and write no file, when a skill cannot be loaded,
-the prompt has no path of the diff, or the draft `verification.json`, the diff or the list
-of the changed files cannot be read. If the write of `walkthrough.md` fails, report
-`blocked` with the path. A fact that no record or file shows is no stop: leave it out and
-list it under `## Not checked`.
+the prompt has no path of the diff, or the draft `verification.json`, the diff, the list of
+the changed files or a file on a line of the prompt cannot be read. If the write of
+`walkthrough.md` fails, report `blocked` with the path. A fact that no record or file shows
+is no stop: leave it out and list it under `## Not checked`.
 
 ## Expected output
 

@@ -153,7 +153,7 @@ planner reports it as blocked when it still cannot be built, and the run asks. A
 tick or answer still opens it.
 
 The member's new answer reaches Analyze feedback as feedback
-(`docs/process.md:236-241`). When no criterion changed since the acceptance lock,
+(`docs/process.md:254-259`). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
 (`skills/workflow-plan-implementation/SKILL.md:251-255`), so the plan does not change for
 the new answer.

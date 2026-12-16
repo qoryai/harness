@@ -1,5 +1,5 @@
 // Tests of the verb files of the checks script, which writes .reports/changed-files.json from
-// the base and head of the newest pull-request version. scripts/check.sh runs them. The check
+// the base and head of the change. scripts/check.sh runs them. The check
 // of the walkthrough that reads the record is tested in scripts/build-verify.test.js.
 'use strict';
 
@@ -209,6 +209,62 @@ test('files: no base, no head, no commit of the checkout, or no pull request is 
   refuses(work({ change: ok, pull: (base) => ({ base, head: 'a'.repeat(40) }) }),
     /^Give the checkout the head commit aaaaaaaaaaaa, then run files again\./);
   refuses(work({ change: ok, pull: () => null }), /^Run files after Build pushed its pull request\./);
+});
+
+// takenIn returns the inputs.json of a run of a work item taken in from a change request, whose
+// branch starts at base. entry and more replace members of the change request and of qory.
+const takenIn = (base, entry = {}, more = {}) => ({ qory: { run_id: 'run_1',
+  harness_extensions: {}, start_commits: [], start_artifacts: '', branch_base: { commit: base,
+    tree: 'b'.repeat(40) }, change_requests: [{ name: 'orders-12-0a1b2c3d', folder: '.',
+    collection: 'example/orders', ref: '12', why: 'source', write_path: 'export-orders',
+    base_ref: 'main', ...entry }], ...more } });
+
+test('files: the change of a taken-in item is from the base of its change request to HEAD', () => {
+  const ok = (dir) => write(path.join(dir, 'a.txt'), 'changed\n');
+  // No pull-request version is stored, as in each run of such an item.
+  const wk = work({ change: ok, pull: () => null, inputs: (base) => takenIn(base) });
+  const got = files(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual([record(wk).base, record(wk).head], [wk.base, wk.head]);
+  assert.deepEqual(Object.keys(byPath(record(wk))), ['a.txt']);
+  // A stored one counts for nothing: the change request is the record.
+  const stored = work({ change: ok, pull: (base, head) => ({ base: head, head }),
+    inputs: (base) => takenIn(base) });
+  assert.equal(files(stored).status, 0);
+  assert.equal(record(stored).base, stored.base);
+  // Two commits with no history in common, as in a checkout of depth 1: no merge base is there.
+  const shallow = work({ change: ok, pull: () => null, inputs: (base) => takenIn(base) });
+  const tree = childProcess.execFileSync('git', ['-C', shallow.dir, 'rev-parse', 'HEAD^{tree}'],
+    { encoding: 'utf8' }).trim();
+  const alone = childProcess.execFileSync('git', ['-C', shallow.dir, '-c', 'user.name=t', '-c',
+    'user.email=t@example.com', 'commit-tree', tree, '-m', 'alone'], { encoding: 'utf8' }).trim();
+  childProcess.execFileSync('git', ['-C', shallow.dir, 'reset', '-q', '--hard', alone]);
+  assert.equal(files(shallow).status, 0);
+  assert.deepEqual([record(shallow).base, record(shallow).head], [shallow.base, alone]);
+});
+
+test('files: a taken-in item with no base stops, and any other item reads its pull request', () => {
+  const ok = (dir) => write(path.join(dir, 'a.txt'), 'changed\n');
+  const refuses = (inputs, line) => {
+    const wk = work({ change: ok, inputs });
+    const got = files(wk);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], line);
+    assert.ok(!fs.existsSync(path.join(wk.store, '.reports', 'changed-files.json')));
+  };
+  refuses((base) => takenIn(base, {}, { branch_base: undefined }),
+    'Write no walkthrough: the change request has no known start commit.');
+  refuses((base) => takenIn(base, {}, { branch_base: { commit: 'a'.repeat(40),
+    tree: 'b'.repeat(40) } }), 'Give the checkout the base commit aaaaaaaaaaaa, then run files ' +
+    'again.');
+  // Another item's run may have a change request that a person named in the working folder.
+  const inputs = () => takenIn('a'.repeat(40), { why: 'named' });
+  const wk = work({ change: ok, inputs });
+  assert.equal(files(wk).status, 0);
+  assert.equal(record(wk).base, wk.base);
+  const none = files(work({ change: ok, inputs, pull: () => null }));
+  assert.equal(none.status, 3);
+  assert.match(none.lines[0], /^Run files after Build pushed its pull request\./);
 });
 
 // FOLDER is the name of the folder of a change request other than the working folder, and
@@ -447,7 +503,8 @@ test('the agents and skills of the walkthrough cover every folder of the run', (
   }
   const writing = flat('skills', 'writing-walkthroughs', 'SKILL.md');
   for (const words of ['lists each file of such a folder as `<name>: <path>`',
-    'Write each source in that folder as `` `<name>: <path>:<line>` ``.',
+    'Write each source in that folder as `` `<name>: <path>:<line>` ``, also in `Shown by` and ' +
+      'after `- Skipped by this change: `.',
     'The same path in two folders is two files.',
     'the diff of each folder', 'against the file at the commit of its folder']) {
     assert.ok(writing.includes(words), words);

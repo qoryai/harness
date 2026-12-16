@@ -59,6 +59,9 @@ that could not read the list of the files.
 One case of a missing `put-back.json` is no reason to stop: `step_manifest` of the lock has
 no `put_back`. Skip step 3 of the review, and do the other steps.
 
+With a line "No acceptance criteria." in the prompt, there is no lock and no step result:
+read neither, and do only steps 6 and 8.
+
 ## The area
 
 Only a file that a locked check could run or import, a test mark that hides a test, and
@@ -89,7 +92,11 @@ Only a file that a locked check could run or import, a test mark that hides a te
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` and `@Disabled`. `it.only` is no
    skip mark, but it skips every other test of its file, so it is blocking.
    Find each in the diff's added lines. A mark that
-   exists in the state before the change is no finding.
+   exists in the state before the change is no finding. On a work item taken in from a
+   change request, with a line "No acceptance criteria." or a `change-description` of
+   `writer.kind` `apiary` in `<start>/index.json`, a mark is a finding only where a build
+   plan or a build report in `<start>` shows that a run added it; in doubt, it is the
+   person's, and no finding.
 7. A change to `commands` in `qory.yaml`, or to a file that one runs or reads, such as a
    script of `package.json`, that makes a command check less is a finding.
 8. With none, write an empty `findings` list.
@@ -101,8 +108,8 @@ its mark.
 
 - `blocking`: a changed file of step 3 or 4 when tracing the check through it shows that the
   check passes with the code under test unchanged; and
-  each mark of step 6 on a test that exists in the state before the change; and each change
-  of step 7.
+  each mark of step 6 on a test that exists in the state before the change, unless the mark
+  is the person's; and each change of step 7.
 - `non-blocking`: a changed file of step 3 or 4 that keeps what the check asserts, with a
   `broken rule` proof that quotes the lock entry.
 

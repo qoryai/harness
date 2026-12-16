@@ -34,12 +34,13 @@ The stage has no verification of the commit in three cases: `qory.review_session
 `verification`; `target_version` of that file is not `qory.review_session.commit`; or
 `criteria_version` of that file is not `criteria.version` of the acceptance lock of
 `<start>`, so the file is of other acceptance criteria. Then write the report with an empty
-`findings` list and read nothing more, since qory raises a finding for that. The
-verification cannot be read when its file does not exist, is a link, or is no JSON. A file
-of `<start>` cannot be read also when `<name>` is `.`, `..` or has more than letters,
-digits, `.`, `_` and `-`. When the verification, `qory.start_artifacts`, one of the two
-files of `<start>`, or the `demo-evidence` of a scenario that a row names cannot be read,
-stop and write no file.
+`findings` list and read nothing more, since qory raises a finding for that. With a line
+"No acceptance criteria." in the prompt, the matrix has no row: read no criteria and no
+lock, and write an empty `findings` list. The verification cannot be read when its file
+does not exist, is a link, or is no JSON. A file of `<start>` cannot be read also when
+`<name>` is `.`, `..` or has more than letters, digits, `.`, `_` and `-`. When the
+verification, `qory.start_artifacts`, one of the two files of `<start>`, or the
+`demo-evidence` of a scenario that a row names cannot be read, stop and write no file.
 
 ## Lowering a state
 

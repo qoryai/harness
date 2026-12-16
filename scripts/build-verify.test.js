@@ -4817,6 +4817,55 @@ test('verification: the matrix of the approved criteria passes check and push', 
   }
 });
 
+// taken returns root, a fixture, as the folder of a work item that was taken in from a change
+// request: it lists a change description and no criteria. With criteria, it keeps the entry of
+// the criteria, which nobody approved.
+function taken(root, criteria = false) {
+  indexed(root, (index) => {
+    const at = index.artifacts.findIndex((one) => one.type === 'acceptance-criteria');
+    if (criteria) index.artifacts[at].approved_version = null;
+    else index.artifacts.splice(at, 1);
+  });
+  listed(root, 'change-description', 1, 'av_cd1', { writer: { kind: 'apiary' } });
+  if (!criteria) fs.rmSync(path.join(root, 'acceptance-criteria'), { recursive: true });
+  return root;
+}
+
+// EMPTY is the verification of such a work item, as matrix --no-criteria writes it.
+const EMPTY = verified((doc) => {
+  Object.assign(doc, { matrix: [], not_verified: [] });
+  delete doc.criteria_version;
+});
+
+test('verification: a work item with no criteria has empty lists, and no other does', () => {
+  for (const mode of [check, push]) {
+    passes(mode(taken(fixture()), 'verification', verificationFile(EMPTY)), 'verification');
+    // A row names a criterion that the work item does not have.
+    fails(mode(taken(fixture()), 'verification', verificationFile({ ...EMPTY,
+      matrix: VERIFICATION.matrix })), /^Remove ac-1 from matrix of verification\.json\./);
+    fails(mode(taken(fixture()), 'verification', verificationFile({ ...EMPTY,
+      target_version: C2.slice(0, 12) })), /target_version/);
+    // Catches: a normal work item whose empty lists pass.
+    fails(mode(fixture(), 'verification', verificationFile({ ...EMPTY,
+      criteria_version: 1 })), /ac-1/i);
+    // A work item with criteria needs criteria_version, which the schema leaves optional.
+    exactly(mode(fixture(), 'verification', verificationFile(EMPTY)), 'Set criteria_version ' +
+      'of verification.json to 1, or run matrix again.\nThe work item has acceptance criteria.');
+    // Criteria that nobody approved are no work item with none.
+    fails(mode(taken(fixture(), true), 'verification', verificationFile(EMPTY)),
+      /^Write the verification after a person approves the acceptance criteria\./);
+  }
+  // A failed scenario of the record stays in the file.
+  const root = taken(fixture());
+  fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
+  write(root, '.reports/matrix-record.json', { commit: C2, lock: null, matrix: [],
+    not_verified: [], failed_scenarios: ['scenario-1'] });
+  fails(check(root, 'verification', verificationFile(EMPTY)), /scenario-1/);
+  // With no record, the check names the form of matrix that writes it.
+  fails(checkBare(taken(fixture()), 'verification', verificationFile(EMPTY)),
+    /^Run matrix --no-criteria to write /);
+});
+
 test('verification: the members and values of its schema', () => {
   const schemaLine = (change, line) => {
     for (const mode of [push, check]) {

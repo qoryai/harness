@@ -44,6 +44,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   developer and the debugger of a fix get them as "Also in the Files:". The revert of a
   fast-track attempt takes the working folder back to where the attempt began, not to the
   branch cut.
+- Verify runs on a work item taken in from a change request that has no acceptance criteria,
+  also as its first stage. `matrix --no-criteria` writes a verification with an empty matrix
+  and no `criteria_version`, and the reviewers of the verification read no criteria and no
+  lock. The walkthrough has `## What was asked` in place of `## Criteria`: each part of the
+  change description and each `fix` point, with the lines that show it. On any work item
+  taken in from a change request, `files` takes the change from `qory.branch_base` to HEAD,
+  as Build writes no pull request, and a skip mark of the person is no finding of
+  `tamper-reviewer`; the walkthrough lists each test that the change newly skips.
 - In the folder of a named change request, `scope --plan --folder <name>` allows the files
   of that change request and the conflicts of the merge of its base, the check of a fix of
   `resolve-conflicts` and `fix-failed-checks` there.
