@@ -8,9 +8,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `docs/process.md` says that a return of the work item to Build is not new feedback on its
-  own: `analyze-feedback` does not run first, and Build starts at its next entry. Before, it
-  named a run's return, a Move back on an escalation included, as feedback.
 - `.github/workflows/check.yml` runs the check writer tests of qory's main against the
   pull request, so a skill that types a checks script command that qory's rules deny
   fails the check before it merges.
@@ -1167,8 +1164,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   custom type `feedback` with its push check, the rule for the question of a point, and the
   verbs `feedback open` and `feedback points`. `reply-writer` also adds the `reply` of each
   entry of a file whose path it gets from a workflow. Build's process entry starts the
-  workflow on new feedback, which a member's note makes. An
-  answer to a question is a source with the id `an_` of its note. `feedback open` prints
+  workflow on new feedback, which a member's note makes. An answer to a question is a source
+  with the id `an_` of its note. `feedback open` prints
   after it a line `Question of <id>: <question>` with the question in the newest questions
   whose answer, or an earlier answer in its history, has the text of the note and its time
   to the second; each answer pairs with one note, in one order in `feedback open` and in the
@@ -2654,6 +2651,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `docs/process.md` says that a return of the work item to Build is not new feedback on its
+  own: `analyze-feedback` does not run first, and Build starts at its next entry. Before, it
+  named a run's return, a Move back on an escalation included, as feedback. (1255 (a))
 - A build plan and a fast-track proposal have no `lint`, `types`, `build` or `full` row,
   and a stored plan with those rows still passes its check, which ignores them. `run lint`,
   `run types` and `run build` run the command that `commands` of the repository's

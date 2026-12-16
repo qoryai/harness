@@ -105,8 +105,8 @@ Feedback is any of these:
 - the note of an escalation that a member resolved other than by accepting it.
 
 A return of the work item to Build, a Move back on an escalation included, is not feedback
-on its own. A run of the entry that ends `passed` or `changes-requested` handles each such
-note older than its start. A run that stopped, escalated or gave no verdict handles
+on its own. A run of the entry that ends `passed` or `changes-requested` handles all such
+feedback older than its start. A run that stopped, escalated or gave no verdict handles
 nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
@@ -273,9 +273,10 @@ has such a line and the session recorded no go-back
 points, `go-back` records `changes-requested` with no point. The same lines of the
 planner, and of a developer on the Fast track, still end with a question to a member.
 
-A return on its own is not new feedback, so `{feedback: new}` is not met and Build starts at
-its next entry: `plan-implementation` on the standard track, `implement-fast-track` on the
-fast track. The verdict of the return stays in the work item's `inputs` with `"from":
+A return on its own is not new feedback, so `{feedback: new}` is not met: Build starts again
+at its first entry, Qory Apiary passes over the loop of `analyze-feedback`, and Build goes
+on at its next entry: `plan-implementation` on the standard track, `implement-fast-track` on
+the fast track. The verdict of the return stays in the work item's `inputs` with `"from":
 "return"` until Build's gate passes, also after a later session recorded `passed`, such as
 `analyze-feedback` for a member's note. `checks.cjs fixes` of `plan-implementation` reads it
 there, pulls that version of `verdict`, and prints its points as "Fix first:" lines and the

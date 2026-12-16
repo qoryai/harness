@@ -14,8 +14,8 @@
 // counts them. In a loop, an entry may have a return key to its own stage: its run returns the
 // work item to the first entry of the stage, as a new run, only when its verdict
 // changes-requested has a point go_back, and any other verdict goes round as before. The
-// return is not feedback: the stage starts again at its next entry, and an entry with
-// {feedback: new} runs first only when a member's note came with the return.
+// return is not feedback, so an entry with {feedback: new} runs only when a member's note
+// came with the return.
 // requestChanges returns the stage that Request changes at a gate enters. A
 // condition {track: <id>} is met when the track of the work item is that id, so a work item
 // with no track meets none. A condition {feedback: new} on a workflow entry is met while the
