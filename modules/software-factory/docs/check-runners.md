@@ -491,7 +491,7 @@ It also finds a missing `criteria_version`, which qory's schema leaves optional 
 item with no acceptance criteria, and one other than that version, which qory refuses. A
 push and `end --offline` compare none, as their containers have no launch snapshot, and
 check the criteria of the rows only when `criteria_version` is the version that their store
-has (`skills/running-a-software-workflow/types/verification.cjs:156-182`).
+has (`skills/running-a-software-workflow/types/verification.cjs:160-186`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
 (`skills/running-a-software-workflow/verbs/matrix.cjs:123-136`,
@@ -501,10 +501,10 @@ scenario with that title. It counts only when a Record demos session pushed it, 
 `writer.workflow` of `index.json` records it, and `matrix` never reads an older version. A
 film or pictures count only when the evidence's `media` version is in `index.json`, neither
 withdrawn nor cancelled, and a Record demos session pushed it too
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:21-55`, `:80-122`). The push
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:21-55`, `:79-122`). The push
 check of `verification` reads `demo-evidence` and judges each met row of such a criterion
 again, so that a met row that the evidence does not show is refused outside the session
-(`skills/running-a-software-workflow/types/verification.cjs:114-131`).
+(`skills/running-a-software-workflow/types/verification.cjs:114-135`).
 
 `matrix --no-criteria` is for a work item with no acceptance criteria
 (`changeDescription` of `skills/running-a-software-workflow/lib/build.cjs`), which has no
@@ -512,4 +512,4 @@ lock. It writes the verification with an empty `matrix` and `not_verified`, the 
 scenarios, and no `criteria_version`, and the record with the lock `null`
 (`skills/running-a-software-workflow/verbs/matrix.cjs:217-224`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
-(`skills/running-a-software-workflow/types/verification.cjs:135-154`).
+(`skills/running-a-software-workflow/types/verification.cjs:139-158`).

@@ -115,9 +115,10 @@ module.exports = (lib) => {
   // `Demo: <title>` whose demo evidence in the push store does not show it met on
   // target_version, as byDemo of lib/demo-evidence.cjs judges it for matrix. The record of
   // matrix is in the session, so the push judges the evidence again. It runs whatever
-  // criteria_version is: a met row of a criterion that live lacks is not judged here.
+  // criteria_version is: a met row of a criterion that live lacks is not judged here. A
+  // target_version that is no commit id is a finding already, so it judges nothing then.
   function demoRows(run, data, live) {
-    if (run.context.mode !== 'push') return;
+    if (run.context.mode !== 'push' || !COMMIT.test(data.target_version)) return;
     run.did('demo evidence');
     const demos = new Map(live.map((one) => [one.id, /^Demo: (.+)$/.exec(one.check || '')]));
     for (const row of data.matrix) {
@@ -125,8 +126,11 @@ module.exports = (lib) => {
       if (!demo) continue;
       const got = byDemo(run.context, demo[1].trim(), data.target_version);
       if (got.state === 'met') continue;
-      run.find(`Put ${row.criterion} in not_verified of ${FILE}, or run matrix again.\n` +
-        `${got.reason || got.text}`);
+      run.find(got.state === 'not_met'
+        ? `Set the state of ${row.criterion} in ${FILE} to not_met, or run matrix again.\n` +
+          `${got.text}`
+        : `Put ${row.criterion} in not_verified of ${FILE}, or run matrix again.\n` +
+          `${got.reason}`);
     }
   }
 

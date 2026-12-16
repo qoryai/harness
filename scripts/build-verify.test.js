@@ -4967,12 +4967,7 @@ test('verification: each live criterion once, in matrix or in not_verified', () 
 test('verification: target_version is the full id of the verified commit', () => {
   const loaded = schema.load('verification');
   for (const value of ['main', 'a1b2c3d', C2.toUpperCase(), `${C2}0`]) {
-    // No row rests on a demo, whose evidence of C2 a push compares with the value.
-    const doc = verified((one) => {
-      one.target_version = value;
-      one.not_verified.push(...one.matrix.splice(0, 2).map(({ criterion }) =>
-        ({ criterion, reason: 'The run has no demo evidence of its scenario.' })));
-    });
+    const doc = verified((one) => { one.target_version = value; });
     // The schema accepts each value: its grammar fits a version of any target.
     assert.deepEqual(schema.errors(loaded, doc, 'verification.json'), [], value);
     for (const mode of [push, check]) {
@@ -5097,6 +5092,14 @@ test('verification: a push judges each met demo row again from the demo evidence
   exactly(push(fixture(), 'verification', verificationFile(oneDemo((doc) => {
     doc.target_version = C1;
   }))), refused('The demo evidence of scenario-1 is of another commit than the verified one.'));
+  // A met row over a demo of Record demos that failed is not met.
+  const failed = fixture();
+  version(failed, 'demo-evidence', 'scenario-1', 1, 'scenario-1.json', { ...EVIDENCE_DOC,
+    verdict: 'failed', class: 'product', steps: EVIDENCE_DOC.steps.map((step, place) =>
+      (place ? { ...step, verdict: 'failed', finding: 'The hours are missing.' } : step)) });
+  exactly(push(failed, 'verification', file), 'Set the state of ac-1 in verification.json to ' +
+    'not_met, or run matrix again.\nThe demo of scenario-1 failed in step 2 (product): The ' +
+    'hours are missing.');
   // Catches: the judgment skipped with the criteria, when criteria_version is not the version
   // of the push store. The file is text, so that atNewest keeps its version.
   exactly(push(bare(), 'verification', verificationFile(JSON.stringify(oneDemo((doc) => {
