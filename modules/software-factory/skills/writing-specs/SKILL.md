@@ -18,7 +18,7 @@ made.
 ## The spec
 
 `spec.md` follows "Markdown documents" of `artifact-text`, with the sections `## Summary`,
-`## Background`, `## Changes` and `## Sources`, in this order.
+`## Background`, `## Changes` and `## Sources`, in this order. Write no commit id.
 
 - **Background:** its first sentence names the approved proposal version, else the newest.
 - **Changes:** one `###` part per piece of the work, opened by a table with the columns
@@ -37,10 +37,10 @@ made.
 a list of at least one criterion with only `id`, `text`, `check` and, when it no longer
 applies, `removed`.
 
-- Write no question, rule, point or criterion on internal work, such as lint, type checks,
-  a build, passing tests, no regressions, code structure, refactoring, updated docs or CI,
-  also when the ticket asks for it. Write a criterion only on what the product does for its
-  users, and mark a stored criterion on internal work removed, as Ids lists.
+- Write no summary, question, rule, point or criterion on internal work, such as lint, type
+  checks, a build, passing tests, no regressions, code structure, refactoring, updated docs
+  or CI, also when the ticket asks for it. Write a criterion only on what the product does
+  for its users, and mark a stored criterion on internal work removed, as Ids lists.
 - **Check:** `Demo: <title>` for each criterion that a person can see on a screen, at least
   one when the ticket changes a screen, else `Tests`. The demo scenario with that title
   shows the criterion, and criteria that one scenario shows share a title.
@@ -58,13 +58,15 @@ applies, `removed`.
 
 Ask as `reading-the-work` lists, and follow the recommended option. A question on one
 criterion has the `about` `{"type": "acceptance-criteria", "name": "main", "item": "ac-3"}`.
+Withdraw a decided question on internal work.
 
 ## Review comments and notes
 
 Decide on each open review comment by ${qory:skills/replying-to-comments}, and apply
-comments and notes as steps 1 and 7 of `checking-specs` list; the latest word wins. Write
-each comment that you decline to `declines.md` at the top of the artifact folder: its id,
-the fact that rules it out, and a source file that the reviewer can read.
+comments and notes as steps 1 and 7 of `checking-specs` list; the latest word wins, and a
+change that it asks for needs no record. Write each comment that you decline to
+`declines.md` at the top of the artifact folder: its id, the fact that rules it out, and a
+source file that the reviewer can read.
 
 ## A change from a person's feedback
 

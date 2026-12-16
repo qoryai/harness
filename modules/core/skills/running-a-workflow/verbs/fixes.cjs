@@ -82,8 +82,8 @@ function returned(io, qory, item, stage) {
       'verdict.json');
     let file = inStore(folder);
     if (!fs.existsSync(file)) {
-      // The pull of the session fetched the newest verdict only, so fixes pulls this version,
-      // and reads it in the directory that the pull prints.
+      // A pull with no --version fetches one version of each type, which can be another one,
+      // so fixes pulls this version, and reads it in the directory that the pull prints.
       const pull = (io.spawn || childProcess.spawnSync)(qory,
         ['artifact', 'pull', 'verdict', '--version', String(version.number)],
         { env: io.env, encoding: 'utf8', timeout: PULL_MS });

@@ -3634,20 +3634,23 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
 
 // A spec states no internal work, such as lint or a build, in any form, also when the ticket
 // asks for it, and the spec reviewer counts such an item that the drafts keep.
-test('a spec leaves internal work out of every question, rule, point and criterion', () => {
+test('a spec leaves internal work out of every summary, question, rule, point and criterion',
+  () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
     .replace(/\s+/g, ' ');
   const writing = read('skills/writing-specs/SKILL.md');
-  assert.ok(writing.includes('Write no question, rule, point or criterion on internal work, ' +
-    'such as lint, type checks, a build, passing tests, no regressions, code structure, ' +
+  assert.ok(writing.includes('Write no summary, question, rule, point or criterion on internal ' +
+    'work, such as lint, type checks, a build, passing tests, no regressions, code structure, ' +
     'refactoring, updated docs or CI, also when the ticket asks for it.'));
   assert.ok(writing.includes('Write a criterion only on what the product does for its users, ' +
     'and mark a stored criterion on internal work removed, as Ids lists.'));
+  assert.ok(writing.includes('Withdraw a decided question on internal work.'));
   const checking = read('skills/checking-specs/SKILL.md');
   assert.ok(checking.includes('unless the writer\'s questions or a `Stays:` point cover it, or ' +
     'it is internal work.'));
-  assert.ok(checking.includes('No question, rule, point or criterion is on internal work, such ' +
-    'as lint, type checks, a build, passing tests or CI, also when the ticket asks for it.'));
+  assert.ok(checking.includes('No summary, question, rule, point or criterion is on internal ' +
+    'work, such as lint, type checks, a build, passing tests or CI, also when the ticket asks ' +
+    'for it.'));
 });
 
 // A session reads the time of a version with versions.cjs, so it writes no pattern on the
@@ -3673,9 +3676,11 @@ test('a session takes the time of a version from versions.cjs time', () => {
     'as the time. When the run has no number, `time` fails,'));
   assert.ok(request.includes('push nothing for it, and the time is the line that `time` ' +
     'prints.'));
+  assert.ok(request.includes('then `<script folder>/versions.cjs time proposal <N>` with the ' +
+    'version that the push printed as `<N>`, and take the line that it prints, as it is.'));
   for (const [name, text] of [['running-a-workflow', workflow], ['analyze-feedback', feedback],
     ['analyze-request', request]]) {
-    assert.ok(!text.includes('largest `at` in `index.json`'), name);
+    assert.ok(!text.includes('`at` in `index.json`'), name);
   }
 });
 
@@ -11333,6 +11338,29 @@ test('end: in a run, a failed lookup of the verdict is a finding when a draft ne
   const none = stub(0, { runId: null });
   assert.equal(end(spec, none.env).lines.filter((line) => /^Run end again/.test(line)).length, 0);
   assert.equal(fs.existsSync(none.args), false);
+});
+
+test('end: a verdict that the pull with no version did not fetch is pulled by its version', () => {
+  // The pull with no --version fetches an older input verdict: the store has only index.json.
+  const qory = stub(0, { runId: 'run_9f4n2', index: verdictIndex('run_9f4n2') });
+  const store = path.join(qory.bin, 'versioned');
+  fs.mkdirSync(path.join(store, 'verdict', 'main', 'v2'), { recursive: true });
+  fs.writeFileSync(path.join(store, 'verdict', 'main', 'v2', 'verdict.json'),
+    JSON.stringify({ verdict: 'escalate' }));
+  const script = path.join(qory.bin, 'qory');
+  fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replace("'run verdict'*)",
+    `'artifact pull verdict --version 2') echo '${store}/'; exit 0;;\n'run verdict'*)`));
+  const root = fixture();
+  started(root, {});
+  write(root, 'points.json', [AGAIN_POINT]);
+  older(root);
+  const result = end(root, qory.env);
+  passes(result);
+  assert.deepEqual(result.lines, ['Checked nothing: the run has points.json and stored ' +
+    'version 2 of verdict, so it has ended.']);
+  assert.ok(fs.readFileSync(qory.args, 'utf8').split('\n')
+    .includes('artifact pull verdict --version 2'));
+  assert.deepEqual(verdicts(qory.args), []);
 });
 
 test('end: a forged work item in the cache of the run changes nothing', () => {
