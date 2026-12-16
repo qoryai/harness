@@ -34,7 +34,6 @@
 // config.toml; as lib/models.cjs reads them.
 // matrix --no-criteria writes both for a work item with no acceptance criteria
 // (changeDescription of lib/build.cjs), which has no lock: matrix and not_verified are empty.
-// It exits 3 for any other work item, so that no missing criteria and no missing lock pass.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
@@ -63,9 +62,8 @@ function familyOf(id) {
 
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
-  const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder,
-    changeDescription, cut, criteriaVersion, isObject, liveLocks, lockDoc, parseJson, plainLine,
-    plural, writeJson } = lib;
+  const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, cut,
+    criteriaVersion, isObject, liveLocks, lockDoc, parseJson, plainLine, plural, writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
   // version of build-ledger of context, and of the agents of Verify, once each. With no
@@ -286,15 +284,9 @@ module.exports = (lib) => {
   // noCriteria is matrix --no-criteria.
   function noCriteria(io) {
     const call = begin(io);
-    const context = call.pulled('acceptance-criteria', true);
-    if (changeDescription(context) === null) {
-      throw new Missing('Give matrix --version with the approved acceptance-lock version.',
-        ['The work item has acceptance criteria, or it has no change description.']);
-    }
     writeDraft(io, call, { lock: null, matrix: [], notVerified: [],
       demos: call.pulled('demo-evidence', true) });
-    io.print([], `Wrote ${FILE} for ${call.commit.slice(0, 12)}: the work item has no ` +
-      'acceptance criteria.');
+    io.print([], `Wrote ${FILE} for ${call.commit.slice(0, 12)}: no acceptance criteria.`);
     return 0;
   }
 

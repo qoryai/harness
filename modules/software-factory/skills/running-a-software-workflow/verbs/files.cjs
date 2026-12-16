@@ -78,11 +78,7 @@ module.exports = (lib) => {
         ['inputs.json has no member qory.branch_base: the branch meets its base branch at no ' +
           'commit or at several, or qory could not read where.']);
     }
-    const head = git.head(top, io.env);
-    if (!head) {
-      throw new Missing('Start the run again from the work item.', ['The checkout has no commit.']);
-    }
-    return { base: present(io, top, 'base', branchBase.commit), head };
+    return { base: present(io, top, 'base', branchBase.commit), head: git.head(top, io.env) };
   }
 
   // endpoints returns { base, head } of requested, else of the newest pull-request version of

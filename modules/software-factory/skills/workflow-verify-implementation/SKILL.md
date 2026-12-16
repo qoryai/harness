@@ -24,8 +24,8 @@ but the two walkthrough agents.
 
 For a work item with no acceptance criteria, a missing `qory.step_results` is no reason to
 end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix
---no-criteria`, which prints "Wrote verification.json for <commit>: the work item has no
-acceptance criteria."
+--no-criteria`, which prints "Wrote verification.json for <commit>: no acceptance
+criteria."
 
 ## The order of the run
 

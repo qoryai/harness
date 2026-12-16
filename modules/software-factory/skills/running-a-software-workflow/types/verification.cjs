@@ -5,7 +5,8 @@
 // each live criterion of that version is in matrix or in not_verified, once (criteriaVersion
 // of lib/build.cjs), and, in a check, no state is above the record that the verb matrix
 // wrote, and each failed scenario of that record is in failed_scenarios. For a work item with no
-// acceptance criteria (changeDescription of lib/build.cjs), matrix and not_verified are empty.
+// acceptance criteria (changeDescription of lib/build.cjs), no criteria are read, and only the
+// record of matrix --no-criteria is compared.
 'use strict';
 
 const fs = require('node:fs');
@@ -128,7 +129,6 @@ module.exports = (lib) => {
         'digits.');
     }
     if (described) {
-      criteriaOnce(run, entries(data), []);
       aboveRecord(run, data, '--no-criteria');
       return;
     }

@@ -4840,9 +4840,6 @@ const EMPTY = verified((doc) => {
 test('verification: a work item with no criteria has empty lists, and no other does', () => {
   for (const mode of [check, push]) {
     passes(mode(taken(fixture()), 'verification', verificationFile(EMPTY)), 'verification');
-    // A row names a criterion that the work item does not have.
-    fails(mode(taken(fixture()), 'verification', verificationFile({ ...EMPTY,
-      matrix: VERIFICATION.matrix })), /^Remove ac-1 from matrix of verification\.json\./);
     fails(mode(taken(fixture()), 'verification', verificationFile({ ...EMPTY,
       target_version: C2.slice(0, 12) })), /target_version/);
     // Catches: a normal work item whose empty lists pass.

@@ -60,7 +60,7 @@ One case of a missing `put-back.json` is no reason to stop: `step_manifest` of t
 no `put_back`. Skip step 3 of the review, and do the other steps.
 
 With a line "No acceptance criteria." in the prompt, there is no lock and no step result:
-read neither, and do only steps 6 and 8.
+read neither, and do only steps 6 to 8.
 
 ## The area
 
@@ -95,8 +95,8 @@ Only a file that a locked check could run or import, a test mark that hides a te
    exists in the state before the change is no finding. On a work item taken in from a
    change request, with a line "No acceptance criteria." or a `change-description` of
    `writer.kind` `apiary` in `<start>/index.json`, a mark is a finding only where a build
-   plan or a build report in `<start>` shows that a run added it; in doubt, it is the
-   person's, and no finding.
+   plan or a build report in `<start>` shows that a run added it or changed that test; in
+   doubt, it is the person's, and no finding.
 7. A change to `commands` in `qory.yaml`, or to a file that one runs or reads, such as a
    script of `package.json`, that makes a command check less is a finding.
 8. With none, write an empty `findings` list.

@@ -221,7 +221,8 @@ Verify then differs so (`skills/workflow-verify-implementation/SKILL.md`):
 - The walkthrough has `## What was asked` in place of `## Criteria`, with the lines that
   show each part of the description and each `fix` point. The member decides at the gate.
 - `verification-reviewer` reads no criteria and no lock, and finds nothing;
-  `tamper-reviewer` looks only for skip marks.
+  `tamper-reviewer` looks only for skip marks and for changes to the commands of
+  `qory.yaml`.
 
 On any work item taken in from a change request (`takenIn`), criteria or not:
 

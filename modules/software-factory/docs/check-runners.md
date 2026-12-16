@@ -432,7 +432,7 @@ folder of the type is a link. A link above those three folders is followed
 (`skills/running-a-software-workflow/lib/start.cjs:485-508`). Such a folder's change runs
 from the `branch_base` of its entry to its HEAD, and each of its paths is `<name>: <path>`;
 the record then has `folders`, one `{ name, folder, base, head }` each
-(`skills/running-a-software-workflow/verbs/files.cjs:51-68`, `:190-214`). A folder that is
+(`skills/running-a-software-workflow/verbs/files.cjs:51-68`, `:186-210`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs:573-582`). `scope`, `freeze`,
@@ -466,10 +466,10 @@ run the `commands` of its entry, each with the `command_limits_minutes` of the
 member `folders`.
 
 When the working folder is the change request that the work item was taken in from, an entry
-`why: source`, `folder: .` of `qory.change_requests`, `files` reads no `pull-request`, which
-Build writes none of there: the change runs from `qory.branch_base` to HEAD. With no
+`why: source`, `folder: .` of `qory.change_requests`, `files` reads no `pull-request`, as
+Build writes none there: the change runs from `qory.branch_base` to HEAD. With no
 `qory.branch_base`, it exits 3 with "Write no walkthrough: the change request has no known
-start commit." (`skills/running-a-software-workflow/verbs/files.cjs:70-86`).
+start commit." (`skills/running-a-software-workflow/verbs/files.cjs:70-82`).
 
 ## The verb matrix
 
@@ -480,13 +480,13 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 `source.json`. That version must be the approved version of the snapshot, whose file it
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:323-325`, `:383`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:315-317`, `:375`,
 `skills/running-a-software-workflow/lib/build.cjs:1135-1226`, `:1228-1252`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:280-283`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:278-281`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
-state in the record (`skills/running-a-software-workflow/types/verification.cjs:83-109`).
+state in the record (`skills/running-a-software-workflow/types/verification.cjs:84-110`).
 It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
 item with no acceptance criteria, and one other than that version, which qory refuses. A
 push and `end --offline` compare none, as their containers have no launch snapshot, and
@@ -494,13 +494,12 @@ check the criteria of the rows only when `criteria_version` is the version that 
 has (`skills/running-a-software-workflow/types/verification.cjs:136-162`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
-(`skills/running-a-software-workflow/verbs/matrix.cjs:124-137`, `:204-205`).
+(`skills/running-a-software-workflow/verbs/matrix.cjs:122-135`, `:202-203`).
 
 `matrix --no-criteria` is for a work item with no acceptance criteria
 (`changeDescription` of `skills/running-a-software-workflow/lib/build.cjs`), which has no
 lock. It writes the verification with an empty `matrix` and `not_verified`, the failed
-scenarios, and no `criteria_version`, and the record with the lock `null`. Any other work
-item exits 3 (`skills/running-a-software-workflow/verbs/matrix.cjs:286-300`). `check
-verification` of such a work item reads no criteria; a row in either list is a finding, and
-the record is that of `matrix --no-criteria`
-(`skills/running-a-software-workflow/types/verification.cjs:114-134`).
+scenarios, and no `criteria_version`, and the record with the lock `null`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:284-291`). `check verification` of
+such a work item reads no criteria, and compares the record of `matrix --no-criteria`
+(`skills/running-a-software-workflow/types/verification.cjs:115-134`).
