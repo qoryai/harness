@@ -40,7 +40,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of that change request and the conflicts of the merge of its base, the check of a fix of
   `resolve-conflicts` and `fix-failed-checks` there.
 - With no build plan, `run lint`, `run types` and `run build` run the commands of
-  `qory.yaml`, and `run targeted` with no path its `test` command, as on the fast track. So
+  `qory.yaml`, and `run targeted` its `test` command, as on the fast track. So
   `fix-failed-checks` and `resolve-conflicts` work on a work item with no build plan.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of
   their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks

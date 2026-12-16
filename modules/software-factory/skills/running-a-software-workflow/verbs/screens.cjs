@@ -49,7 +49,8 @@
 //
 // Exit 0 when every screen file is covered; also, with one line, when the work item has no
 // acceptance criteria (changeDescription of lib/build.cjs), so that no criterion can plan a
-// demo, when no module lists a screen, or when no rule matches any path. With no criteria,
+// demo, when the draft of --plan of a work item from a change request (takenIn) has no
+// deliverable, when no module lists a screen, or when no rule matches any path. With no criteria,
 // scope alone judges a screen file outside the Files of a step. Exit 1 prints a line "needs a
 // demo criterion for a screen change: <path>" for each screen file that is not covered, at
 // most MOST, then one line with the count of the rest. The path has no control, refused or
@@ -142,7 +143,7 @@ module.exports = (lib) => {
   const {
     Context, Missing, STEP, artifactFolder, brief, changeDescription, covers, filesCell,
     folderEntry, folderTest, isObject, listedPaths, liveCriteria, plainText, plural, reach,
-    readFile, readPlan, readRules, sectionRows, workingTop, writeScope,
+    readFile, readPlan, readRules, sectionRows, takenIn, workingTop, writeScope,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
@@ -169,7 +170,11 @@ module.exports = (lib) => {
     }
     const text = readFile(file, `The draft ${FILE}`).replace(/\r\n?/g, '\n');
     const rows = sectionRows(text, 'Deliverables', COLUMNS, DRAFT_LACK);
-    // A table with no row would pass with no screen file, as no file of the plan is known.
+    // A table with no row would pass with no screen file, as no file of the plan is known. A
+    // work item from a change request can have no deliverable: its code may do what was asked.
+    if (!rows.length && takenIn(new Context(artifactFolder(io), 'check', io.home)) !== null) {
+      return [];
+    }
     if (!rows.length) {
       throw new Missing(`${DRAFT_LACK.fix}\n${DRAFT_LACK.has} no row in the table under ` +
         '## Deliverables.');
@@ -386,11 +391,17 @@ module.exports = (lib) => {
         'a demo criterion.');
       return 0;
     }
+    const cells = given.plan ? draftCells(io) : null;
+    if (cells && !cells.length) {
+      writeList(io, given, [], []);
+      io.print([], 'Passed: the build plan has no deliverable.');
+      return 0;
+    }
     // A path of --files is a folder as panel finds it: given with / at the end, or a folder of
     // the checkout of its folder.
     const listed = given.plan ? null : listedPaths(path.resolve(io.cwd, given.files));
     const folders = given.plan ? new Map() : runFolders(io, given.inputs, listed.paths);
-    const paths = given.plan ? [...new Map(draftCells(io).filter((one) => !one.inside
+    const paths = given.plan ? [...new Map(cells.filter((one) => !one.inside
       .endsWith('/')).map((one) => [one.shown, one])).values()]
       : listed.paths.map((one) => {
         const { name, inside } = folderEntry(one, folders);

@@ -65,7 +65,7 @@ When you start again, fix the findings, and repeat your newest list, changed.
 
 - If a skill cannot be loaded, report `blocked` with its name and the files you wrote.
 - If the work item has no acceptance criteria, or `index.json` lists no approved version of
-  them, report its "Blocked:" line, unless you got "No acceptance criteria.".
+  them, report its "Blocked:" line.
 - If a criterion cannot be built as it is written, plan a way that does what it asks. When
   no way does what its words ask, change its words in `acceptance-criteria.json` at the top
   of the artifact folder to words that the build can meet and that keep what the member

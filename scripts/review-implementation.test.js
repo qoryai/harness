@@ -1681,8 +1681,9 @@ test('with no acceptance criteria, the acceptance reviewer gets the change descr
     says(own, phrase);
   }
   const reviewer = agent('acceptance-reviewer');
-  says(reviewer, 'It can also have the lines of "No acceptance criteria" of ' +
-    '`checking-acceptance`');
+  says(reviewer, 'It can also have the lines of "A work item with no acceptance criteria" of ' +
+    '`running-a-software-workflow`; then "No acceptance criteria" of `checking-acceptance` sets ' +
+    'what you check the change against');
   // A change with criteria has the person's commits too.
   says(section(skill('checking-acceptance'), 'From a change request'), 'With acceptance ' +
     'criteria and a `change-description` in `<start>/index.json`, report in step 4 only ' +

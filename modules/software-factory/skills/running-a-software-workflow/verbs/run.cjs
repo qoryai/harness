@@ -165,15 +165,11 @@ module.exports = (lib) => {
     const work = git.checkout(Missing, { ...io, cwd: place.cwd });
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
-    // targeted takes the test command of qory.yaml, with no path.
+    // targeted takes the test command of qory.yaml, which covers each path.
     const full = kind === 'targeted' && plan.none;
     if (full && paths.length && plan.fast) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
         [`${section} of the approved proposal has no targeted row.`]);
-    }
-    if (full && paths.length) {
-      throw new Missing('Give run targeted no path: with no build plan, it runs only the full ' +
-        'suite.');
     }
     const rows = kind === 'targeted' && !full ? plan.commands.targeted || [] : null;
     const row = rows ? rows[0]

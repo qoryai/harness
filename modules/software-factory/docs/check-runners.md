@@ -303,7 +303,7 @@ of the change request (`builtOn`). In the folder of a change request with `why` 
 base (`skills/running-a-software-workflow/lib/git.cjs`, `conflicts`).
 
 With no build plan, `run lint`, `run types` and `run build` run the commands of `qory.yaml`,
-and `run targeted` with no path its `test` command, as on the fast track
+and `run targeted` its `test` command, which covers any path
 (`skills/running-a-software-workflow/verbs/run.cjs`).
 
 ## The proof of the fast track
@@ -369,7 +369,7 @@ whole frame changes at every frame, such as random full-frame motion.
 
 `screens` reads the surface rules with `readRules`, the code of `surfaces`
 (`modules/core/skills/running-a-workflow/lib/surfaces.cjs:35-40`,
-`skills/running-a-software-workflow/verbs/screens.cjs:380`). In a session with no harness
+`skills/running-a-software-workflow/verbs/screens.cjs:385`). In a session with no harness
 home, it exits 3 with the line of `surfaces`: "Run surfaces in a session that qory
 launched: this checks.cjs is in no harness home." It exits 2 on wrong arguments, and
 writes no file.
@@ -378,7 +378,7 @@ Every screen file of the change counts when `qory.branch_base.commit` of `inputs
 no full commit id, or when a git call that compares the files with that commit fails. A file
 of another folder is compared with the `branch_base` of its entry in `qory.change_requests`,
 in the checkout of that folder
-(`skills/running-a-software-workflow/verbs/screens.cjs:235-303`).
+(`skills/running-a-software-workflow/verbs/screens.cjs:240-308`).
 
 ## The build report
 
@@ -458,8 +458,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:158-180`, `:196-198`, `:212`,
-`:1016-1025`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:158-176`, `:192-194`, `:208`,
+`:1012-1021`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

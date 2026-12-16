@@ -236,16 +236,17 @@ the verdict at `<path>`.
 
 ## No acceptance criteria
 
-- Step 1: run `<skill folder>/checks.cjs feedback points` once; keep each `Fix first:` line
-  and its `Words of` line.
+- Step 1: run `<skill folder>/checks.cjs feedback points` once; keep each `Fix first:` line,
+  an open `fix` point, and its `Words of` line.
 - Step 2: `step begin` takes `<description>` and `<points>` of "A work item with no
   acceptance criteria" of `running-a-software-workflow`.
-- Step 3: copy no criteria; ask the explorer what the description and the points ask, and
-  what the code does already.
-- Steps 4 and 6: give the planner and the plan reviewer the points in place of the
-  criteria; skip "A criterion that the planner rewords".
-- Step 9: with no deliverable and no point, end with "The change already does what was
-  asked."
+- Step 3: copy no criteria; ask the explorer what the description and every `fix` point of
+  `<points>` ask, and what the code does already.
+- Steps 4 and 6: give the planner and the plan reviewer every `fix` point of `<points>` in
+  place of the criteria, and the `Fix first:` lines of step 1 as the open ones; skip "A
+  criterion that the planner rewords".
+- Step 9: with no deliverable and no `Fix first:` line, end with "The change already does
+  what was asked."
 
 ## No criterion changed
 

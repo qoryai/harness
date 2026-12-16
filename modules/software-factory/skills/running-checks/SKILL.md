@@ -80,7 +80,7 @@ the repository's `qory.yaml` sets for the kind, which qory passes in `inputs.jso
 `.qory/change-requests/<name>`, with the rows of `## Commands in <name>`, the commands of that
 folder and the Files that start with `<name>: `. Run them from the working folder. On the
 fast track and with no build plan, `run targeted` with no path runs the `test` command once,
-with no rerun: its exit status is the result. With a path, it exits 3.
+with no rerun: its exit status is the result.
 
 ## The locked checks
 

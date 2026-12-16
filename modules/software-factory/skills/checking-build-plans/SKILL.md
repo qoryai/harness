@@ -20,8 +20,8 @@ A writer works through the check list before it reports. A reviewer does the sec
    With "No acceptance criteria.", the description and the points take the place of the
    criteria, and the checkout has the change request's code: an asked change that neither
    the code nor a deliverable makes is a finding, and so is an unasked deliverable. A point
-   lacks a deliverable unless its change needs a path outside the change request's files and
-   the Files cells. Each Criteria cell is `none`; each Check a test path or `n/a`.
+   needs no deliverable unless its change needs a path outside the change request's files
+   and the Files cells.
 2. A deliverable that joins unrelated changes, splits one behaviour so that no part works
    alone, or needs a later one is a finding.
 3. Compare the Files with the code explorer's report, or with the report of the developer

@@ -998,10 +998,10 @@ test('run: with no build plan, targeted runs the test command of qory.yaml, and 
   const red = call(dir, ['run', 'targeted', '--inputs', inputs(TEST)],
     { env: { FAKE_LINT: '1' } });
   assert.equal(red.status, 1, red.out);
+  // A path changes nothing: the test command covers it.
   const path = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs(TEST)]);
-  assert.equal(path.status, 3, path.out);
-  assert.equal(path.lines[0],
-    'Give run targeted no path: with no build plan, it runs only the full suite.');
+  assert.equal(path.status, 0, path.out);
+  assert.equal(lastRecord(dir).command, 'node tool/lint.js');
   const lint = call(dir, ['run', 'lint', '--inputs', inputs(LINT)]);
   assert.equal(lint.status, 0, lint.out);
   assert.match(lint.lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);

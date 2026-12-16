@@ -155,5 +155,5 @@ tick or answer still opens it.
 The member's new answer reaches Analyze feedback as feedback
 (`docs/process.md:211-216`). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:250-254`), so the plan does not change for
+(`skills/workflow-plan-implementation/SKILL.md:251-255`), so the plan does not change for
 the new answer.

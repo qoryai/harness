@@ -3895,6 +3895,15 @@ test('a plan has no deliverable only for a work item from a change request', () 
   assert.equal(got.status, 0, got.out);
   assert.match(got.err, / 0 deliverables; 0 findings/);
   assert.equal(criteriaLess(screensSetup({ draft: empty }))('--plan').status, 0);
+  // screens --plan passes such a plan: with criteria that the code meets, and with no criteria
+  // in a stack whose modules find no screen.
+  const described = screensSetup({ draft: empty, check: DEMO });
+  reindex([path.join(path.dirname(described.home), 'artifacts')], (list) => list.push(DESCRIBED));
+  for (const call of [described, criteriaLess(screensSetup({ rules: null, draft: empty }))]) {
+    const got = call('--plan');
+    assert.equal(got.status, 0, got.out);
+    assert.deepEqual(got.lines, ['Passed: the build plan has no deliverable.']);
+  }
   // With criteria, the code of the change request may meet each of them.
   const met = taken((entry) => entry);
   fs.writeFileSync(path.join(met.artifacts, 'build-plan.md'), empty);
@@ -3907,8 +3916,8 @@ test('a plan has no deliverable only for a work item from a change request', () 
     'build-plan.md'));
   assert.equal(none.status, 1, none.out);
   assert.ok(flatText(section(skill('workflow-plan-implementation'), 'No acceptance criteria'))
-    .includes('Step 9: with no deliverable and no point, end with "The change already does ' +
-      'what was asked."'));
+    .includes('Step 9: with no deliverable and no `Fix first:` line, end with "The change ' +
+      'already does what was asked."'));
   assert.ok(flatText(section(skill('planning-builds'), 'No acceptance criteria'))
     .includes('With nothing left, leave `## Deliverables` with its header row.'));
 });
@@ -4009,23 +4018,23 @@ test('the texts of Build plan a work item with no acceptance criteria from its d
   assert.ok(steps.includes('checks.cjs feedback points` once'));
   const planner = flatText(agent('build-planner'));
   assert.ok(planner.includes('With "No acceptance criteria.", plan as `planning-builds` lists'));
-  // A normal item with a missing file still stops.
-  assert.ok(planner.includes('report its "Blocked:" line, unless you got "No acceptance ' +
-    'criteria.".'));
+  // The exception to "Blocked:" is stated once.
+  assert.ok(planner.includes('and report no "Blocked:" on criteria, spec or demo.'));
+  assert.ok(!planner.includes('unless you got "No acceptance criteria."'));
   assert.ok(flatText(agent('plan-reviewer')).includes('With "No acceptance criteria.", read ' +
     'its files and the points in place of the criteria.'));
   const cells = flatText(section(skill('planning-builds'), 'No acceptance criteria'));
   // The planner and the plan reviewer agree on when a point needs a deliverable.
   for (const phrase of ['**Criteria:** `none`.', 'Keep each deliverable of the newest plan; ' +
     'add one only for what neither it nor the code does.', 'A point needs a deliverable only ' +
-    'for a path outside the change request\'s files and the Files cells: its own step makes ' +
-    'the rest.']) {
+    'for a path outside the change request\'s files and the Files cells: its own step, ' +
+    '`fix:p<N>`, makes the rest.']) {
     assert.ok(cells.includes(phrase), phrase);
   }
   assert.ok(flatText(skill('checking-build-plans')).includes('With "No acceptance criteria.", ' +
     'the description and the points take the place of the criteria'));
-  assert.ok(flatText(skill('checking-build-plans')).includes('A point lacks a deliverable unless ' +
-    'its change needs a path outside the change request\'s files and the Files cells.'));
+  assert.ok(flatText(skill('checking-build-plans')).includes('A point needs no deliverable ' +
+    'unless its change needs a path outside the change request\'s files and the Files cells.'));
   assert.ok(flatText(skill('exploring-code')).includes('With "No acceptance criteria.", each ' +
     'change that the description and each `fix` point ask for counts as a criterion'));
 });
