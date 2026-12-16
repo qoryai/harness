@@ -17,6 +17,7 @@
 //   checks.cjs notes <agent> [--files <file> [--ranked] | --tree [--inputs <file>]]
 //                                           before an agent starts
 //   checks.cjs surfaces --files <file>       for the files of a change, the surfaces they reach
+//   checks.cjs hooks <point>                 at a hook point inside a session, to run its hooks
 //   checks.cjs fixes                         once per session, after `work-item show`
 //   checks.cjs destinations --inputs <file> <id>...   before a session reads destinations
 //   checks.cjs findings open <file>          at the start of a session
@@ -348,6 +349,7 @@ const VERBS = {
   ...require('./verbs/ledger.cjs').verbs,
   ...require('./verbs/notes.cjs').verbs,
   ...require('./verbs/surfaces.cjs').verbs,
+  ...require('./verbs/hooks.cjs').verbs,
 };
 
 // missingFindings returns the findings of a Missing: its message with the lines of more

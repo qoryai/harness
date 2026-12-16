@@ -246,8 +246,8 @@ test('the stack declares analyze-feedback and plan-implementation with the tier 
   assert.ok(stack.includes('\n  analyze-feedback: {name: Analyze feedback, tier: thinking, ' +
     'access: write,\n    plan: build-plan}\n'));
   assert.ok(stack.includes('\n  plan-implementation: {name: Plan implementation, tier: thinking, ' +
-    'access: write,\n    plan: build-plan,\n    hook_points: {after-plan: {at: end, kinds: ' +
-    '[check, review, enrich]}}}\n'));
+    'access: write,\n    plan: build-plan,\n    hook_points: {after-code-map: {at: inside, kinds: ' +
+    '[check, enrich]},\n      after-plan: {at: end, kinds: [check, review, enrich]}}}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-plan-implementation)',
     'Skill(harness:planning-builds)',

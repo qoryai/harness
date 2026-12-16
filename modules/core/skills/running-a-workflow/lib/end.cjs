@@ -91,6 +91,17 @@ const POINTS_BROKEN = (left) => (left
 // A report of an agent at .reports/<agent>-<n>.md.
 const REPORT_FILE = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 
+// hooksIn returns the workflow hooks that hooks.json of the harness home lists, as qory
+// writes them: none without a home or a hooks.json.
+function hooksIn(home) {
+  const file = home && path.join(home, 'hooks.json');
+  if (!file || !fs.existsSync(file)) return [];
+  return JSON.parse(fs.readFileSync(file, 'utf8')).hooks;
+}
+
+// recordsFile returns the file of the records of the hooks that session ran inside it.
+const recordsFile = (root, session) => path.join(root, '.reports', `hooks-${session}.json`);
+
 // unchanged reports whether the files names at the top of root are the files of the newest
 // version of type in store, with the same bytes: such a copy is no draft of this run. With
 // base, what baseVersions returns, the version is the base, and a type with none changed.
@@ -309,6 +320,6 @@ function endList(kept, found) {
 
 module.exports = {
   END_POINT, REPORT_NONE, REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP,
-  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, REPORT_FILE, VERDICT_UNREAD, unchanged, endDrafts,
-  endList, leftLine, verdictDrafts,
+  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, REPORT_FILE, VERDICT_UNREAD, unchanged,
+  endDrafts, endList, hooksIn, leftLine, recordsFile, verdictDrafts,
 };

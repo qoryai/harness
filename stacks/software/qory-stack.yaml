@@ -29,13 +29,15 @@ workflows:
     plan: build-plan}
   plan-implementation: {name: Plan implementation, tier: thinking, access: write,
     plan: build-plan,
-    hook_points: {after-plan: {at: end, kinds: [check, review, enrich]}}}
+    hook_points: {after-code-map: {at: inside, kinds: [check, enrich]},
+      after-plan: {at: end, kinds: [check, review, enrich]}}}
   write-acceptance-checks: {name: Write acceptance checks, tier: balanced, access: write,
     plan: build-plan,
     hook_points: {after-checks-locked: {at: end, kinds: [check, review, enrich]}}}
   implement-plan: {name: Implement plan, tier: balanced, access: write, plan: build-plan,
     judges: false,
-    hook_points: {after-implementation-round: {at: end, kinds: [check, review, enrich]}}}
+    hook_points: {after-deliverable: {at: inside, kinds: [check, enrich]},
+      after-implementation-round: {at: end, kinds: [check, review, enrich]}}}
   review-implementation: {name: Review implementation, tier: thinking, access: read,
     review_group: reviewers,
     hook_points: {after-review-round: {at: end, kinds: [check, review, enrich]}}}

@@ -435,8 +435,10 @@ function composed(withModule, { name = 'software', developers = false, points = 
 // and the compose lists each hook with the workflow and the place of its point.
 test('a composed harness takes a check hook at each hook point of the software stack', () => {
   const points = {
+    'after-code-map': 'plan-implementation inside',
     'after-plan': 'plan-implementation end',
     'after-checks-locked': 'write-acceptance-checks end',
+    'after-deliverable': 'implement-plan inside',
     'after-implementation-round': 'implement-plan end',
     'after-review-round': 'review-implementation end',
     'after-small-change': 'review-fast-track end',
@@ -448,7 +450,7 @@ test('a composed harness takes a check hook at each hook point of the software s
     'utf8'));
   assert.deepEqual(Object.fromEntries(hooks.map((hook) =>
     [hook.at, `${hook.workflow} ${hook.point_at}`])), points);
-  assert.equal(hooks.length, 7);
+  assert.equal(hooks.length, 9);
   for (const hook of hooks) {
     assert.deepEqual([hook.kind, hook.run, hook.timeout_seconds],
       ['check', ['scripts/check.sh'], 600], hook.at);

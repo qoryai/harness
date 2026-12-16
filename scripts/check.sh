@@ -3227,6 +3227,8 @@ expect "the outbox tests pass" 0 "$ROOT" node --test scripts/outbox.test.js
 # The tests of the notes in an agent's start: the notes verb, and the report check of the list
 # "Notes read:".
 expect "the notes tests pass" 0 "$ROOT" node --test scripts/notes.test.js
+# The tests of the workflow hooks at a point inside a session: the hooks verb.
+expect "the hooks tests pass" 0 "$ROOT" node --test scripts/hooks.test.js
 # rule_check_commands DIR: the check-commands.json of each module of DIR/modules, as
 # scripts/module-dirs.cjs finds them, passes schemas/check-commands.schema.json of
 # running-a-software-workflow, the schema that the verb commands reads it with. Each finding
