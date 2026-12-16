@@ -7,11 +7,13 @@ description: Load before you write any text a person reads, such as a chat reply
 
 ## First principle
 
-Write as little as the reader can act on, and never less. Delete each sentence that the
-reader can understand and act without. Keep every fact and piece of context that the
-reader needs: if the reader has to come back with a question, the text was too short. The
-reader is competent, English may be their second language, and they often lack your
-context.
+Write as little as the reader can act on, and never less. Ask three questions before you
+keep a sentence: does it need saying at all, is it already said in another place (say it
+once, there), and would the reader understand it anyway? Delete the sentence when the
+first answer is no, or the second or third is yes. Keep every fact and piece of context
+that the reader needs: if the reader has to come back with a question, the text was too
+short. The reader is competent, English may be their second language, and they often lack
+your context.
 
 ## How to write any text
 
@@ -137,6 +139,7 @@ cut a fact that a decision depends on.
 | Error message in code | first line 100 characters, and that line contains the fix | fix, cause, value |
 | Pull request description | 200 words of visible prose | problem, change, tests |
 | Brief for a subagent | as long as the task needs | goal, context, limits, done |
+| Skill or agent instructions | as long as the meaning needs; each rule once |
 | Documentation | one task or one concept per page or section | goal, steps, result |
 | Design document or requirement | 1,500 words; split a larger design | problem, cost, design |
 | UI text | 3 words on a button, 2 sentences in a message | action, then result |

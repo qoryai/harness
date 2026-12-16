@@ -8,6 +8,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `simple-communication` asks three questions before a sentence stays: does it need saying,
+  is it said elsewhere, would the reader understand it anyway. Its length table gets a row
+  for skill and agent instructions (1256 (a)).
 - `.github/workflows/check.yml` runs the check writer tests of qory's main against the
   pull request, so a skill that types a checks script command that qory's rules deny
   fails the check before it merges.
