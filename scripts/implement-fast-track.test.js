@@ -2403,7 +2403,8 @@ test('the review skill starts only code-reviewer, the one member of its group', 
   // The stack entry and the group: one reviewer, read only, and no plan.
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes('\n  review-fast-track: {name: Review (fast track), tier: thinking, ' +
-    'access: read,\n    review_group: small-change-reviewers}\n'));
+    'access: read,\n    review_group: small-change-reviewers,\n    hook_points: ' +
+    '{after-small-change: {at: end, kinds: [check, review, enrich]}}}\n'));
   const manifest = read(SOFTWARE, 'qory-module.yaml');
   assert.ok(manifest.includes('\n    small-change-reviewers: many\n'));
   assert.ok(manifest.includes('\n    small-change-reviewers: [code-reviewer]\n'));

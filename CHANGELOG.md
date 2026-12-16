@@ -11,6 +11,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `checks.cjs notes` adds the notes of the enrich hooks of the run to an agent's start,
   after its role notes: the text of each file that `qory.hook_notes` of `inputs.json`
   lists. An empty file adds nothing.
+- The `software` stack declares hook points: `after-plan`, `after-checks-locked`,
+  `after-implementation-round`, `after-review-round`, `after-small-change` and
+  `after-verify` for `check`, `review` and `enrich` hooks, and `before-matrix` for `check`
+  and `enrich` hooks. `extending.hooks` sets 3 hooks per point, 10 per workflow and 10
+  minutes each.
 - `analyze-feedback` picks the stage where a work item taken in from a change request
   starts, as `start_stage.picked_by` of Deliver sets. With no stage in `work-item show` and
   a `change-description` of Qory Apiary in the artifacts, the triager reads that

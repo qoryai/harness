@@ -2022,7 +2022,9 @@ test('the stack lists verify-implementation with write-no-push and the review wi
   assert.ok(stack.includes('\n  verify-implementation: {name: Verify implementation, tier: ' +
     'thinking,\n    access: write-no-push, judges: false,\n    before_session: {artifact: ' +
     'acceptance-lock, member: step_manifest,\n      pinned_by: {artifact: acceptance-criteria, ' +
-    'member: criteria.version},\n      pushed_by: write-acceptance-checks}}\n'));
+    'member: criteria.version},\n      pushed_by: write-acceptance-checks},\n    hook_points: ' +
+    '{before-matrix: {at: start, kinds: [check, enrich]},\n      after-verify: {at: end, kinds: ' +
+    '[check, review, enrich]}}}\n'));
   // No line of the stack is over 100 characters.
   assert.deepEqual(stack.split('\n').filter((line) => line.length > 100), []);
   // The entry sets no plan: Verify pushes the matrix and the walkthrough, and no code.
