@@ -4371,6 +4371,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `targeted` and `serve`, and `checks.cjs commands` prints only their lines (1247 (a)).
 - The step limit of an agent that writes files (1254 (a)). The session's time limit and the
   end check stay.
+- The run of the tool guard before a tool that it does not read. Its `PreToolUse` hook now
+  matches `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Bash`, `Agent` and `Task` on Claude
+  Code, and `apply_patch`, `Bash` and `spawn_agent` on Codex.
 
 - Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
   sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the

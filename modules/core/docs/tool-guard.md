@@ -6,9 +6,10 @@ state, and the measurements and runtime versions behind them. Paths are relative
 
 ## Cost of a call
 
-The `PreToolUse` hook runs the guard before every tool call. Each call costs about 30 ms,
-the start of `node`: on a Mac with Node 24, a call that the guard lets run took 30.5 ms,
-and `node -e 0` took 27.4 ms.
+The `PreToolUse` hook runs the guard before each call of a tool that it reads: a file write,
+a shell command or the start of an agent. Each call costs about 30 ms, the start of `node`:
+on a Mac with Node 24, a call that the guard lets run took 30.5 ms, and `node -e 0` took
+27.4 ms.
 
 ## What the guard does not cover
 

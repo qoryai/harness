@@ -1,7 +1,7 @@
 // The guard of a run's tool calls that the adapters for Claude Code and Codex share. Each
-// runtime runs tool-guard-<runtime>.cjs before each tool call, and at the end of each step of
-// an agent, which releases the hold of the cache of the lock. Only in a run, when QORY_RUN_ID
-// is set, decide denies:
+// runtime runs tool-guard-<runtime>.cjs before each call of a tool that kindOf reads, and at
+// the end of each step of an agent, which releases the hold of the cache of the lock. Only
+// in a run, when QORY_RUN_ID is set, decide denies:
 // - an agent started in the background, on Claude Code: an Agent or Task call with
 //   run_in_background true. Codex starts every agent with spawn_agent, which returns at
 //   once and has no such key, so decide lets spawn_agent run;
