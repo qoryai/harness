@@ -11,6 +11,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `versions.cjs time <type> <N>` prints the time of a version, and `versions.cjs time` the
   largest `at` of `index.json`, of any type. A session takes the time from there, in place
   of a pattern on the one long line of `index.json`, which don't-ask mode can deny.
+- `simple-communication` asks three questions before a sentence stays: does it need saying,
+  is it said elsewhere, would the reader understand it anyway. Its length table gets a row
+  for skill and agent instructions (1256 (a)).
 - `.github/workflows/check.yml` runs the check writer tests of qory's main against the
   pull request, so a skill that types a checks script command that qory's rules deny
   fails the check before it merges.
@@ -2606,13 +2609,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   line, or a value that is no http or https URL whose host has only letters, digits, `.`
   and `-`, starts and ends with a letter or digit and has no `..`, or is an IPv6 address
   in brackets.
-- A limit on the size of an agent's report: at most about 2,000 tokens, counted as 8,000
-  bytes, set once in `lib/reports.cjs` for every agent. A longer report is a finding of
-  `checks.cjs report` and `end --offline`, and the finding states the limit in
-  both units, so that the agent can count its text. The list "Files:" of a writer, the
-  files it wrote, does not count. The 256 KB limit stays. The session passes the limit to
-  each agent at each start. The last line of `report`, on what it checked, lists "size"
-  first.
+- A limit on the size of an agent's report, set once in `verbs/ledger.cjs` of
+  `running-a-workflow` for every agent: at most 8,192 characters (`REPORT_LENGTH`) and
+  8,192 bytes as written in the ledger's file (`REPORT_BYTES`). A longer report is a
+  finding of `checks.cjs report` and `end --offline`, and the finding states the limit in
+  bytes, so that the agent can count its text. The list "Files:" of a
+  writer, the files it wrote, does not count. The 256 KB limit stays. The session passes
+  the limit to each agent at each start. The last line of `report`, on what it checked,
+  lists "size" first.
 - A run on a runtime with no tool that starts an agent ends with `escalate`: the session
   starts no agent, pushes nothing, and writes one `run_again` point, "The <agent> did not
   start on <runtime>, which starts no agents.", with the fix "Ask an owner or admin of your
@@ -3513,7 +3517,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   part, the model of the earlier form, `step end` exits 2. `matrix` reads the models of
   Verify's agents by the same code. `## Steps` of `build-report.md` has the columns Role,
   Tier and Model, with one value per agent start of the row, or `none`.
-- `## Counts` of `build-report.md` has no Tokens row.
 - Explore copies only the destinations that the ticket concerns. qory no longer fetches the
   destinations at the start of an Explore run. The first start of `code-explorer` reads only
   the input file and lists the ids under "Destinations:". The session checks them with
@@ -4557,14 +4560,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     public pages, and in `running-a-workflow` the writer of the output.
   - In `checking-proposals`, a step that a source settles widens nothing, and in
     `checking-questions`, a public page that a draft cites settles a question too.
-- Each agent whose text report `checks.cjs report` checks states the size limit in its
-  section "Expected output": at most about 2,000 tokens, counted as 8,000 bytes, and for an
-  agent whose report has the list "Files:", that list does not count. A test in
-  `scripts/checks.test.js` reads every agent of the modules and takes the numbers from
-  `REPORT_TOKENS` of `lib/reports.cjs`. The reviewers of `reviewing-changes` write a JSON
-  file, which no size check reads, and have no such sentence. Before, only the main session
-  passed the limit at each start, and in a run it passed it at 2 of 15 starts, so the code
-  explorer wrote 12,934 bytes, then 8,381, and passed the check only at its third start.
+- The session passes the limit of a report to each agent at each start: at most 8,000
+  bytes, and for an agent whose report has the list "Files:", that list does not count.
+  The section "Expected output" of an agent states no size limit. Before, only the main
+  session passed the limit at each start, and in a run it passed it at 2 of 15 starts, so
+  the code explorer wrote 12,934 bytes, then 8,381, and passed the check only at its third
+  start.
 - The Explore session names `<folder>/targets.json` in `check proposal` and in the push of
   the proposal only when the proposal writer's report lists that file, which the writer
   writes only when the input file has `destinations`. Before, a run with no destinations

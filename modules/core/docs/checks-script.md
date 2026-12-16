@@ -21,7 +21,7 @@ The Claude Code settings of `core` allow each script with one rule
 A session under `dontAsk` is denied each command that no rule allows. No run is known to
 have matched either rule. When `versions.cjs compare` cannot run, the session pushes, and
 when `versions.cjs copy` fails, the writer copies the files, so a failure of the rule costs
-tokens, not a result. The Explore session finds the folder of `versions.cjs` from the
+time, not a result. The Explore session finds the folder of `versions.cjs` from the
 folder of its workflow skill, with `running-a-workflow` in place of the last name.
 When `versions.cjs time` fails, the session pushes nothing that needs the time, such as the
 questions of an `answer` point.
