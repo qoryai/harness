@@ -59,6 +59,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `analyze-feedback`, else "Build: not needed". Build has work for a fix with no done row in
   the build ledger, a criterion change with no version, and a version that a criterion
   change made with no `passed` of `review-implementation` after it.
+- `simple-communication` asks three questions before a sentence stays: does it need saying,
+  is it said elsewhere, would the reader understand it anyway. Its length table gets a row
+  for skill and agent instructions (1256 (a)).
 - `.github/workflows/check.yml` runs the check writer tests of qory's main against the
   pull request, so a skill that types a checks script command that qory's rules deny
   fails the check before it merges.
@@ -608,8 +611,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `analyze-feedback` first, as the one entry of a loop of 2 rounds. The entry has
   `when: {feedback: new}`. Qory Apiary starts the session only on new feedback, which a
-  member's note or a return by a run of Verify makes. With no new feedback it passes the
-  loop over. Before, no run started `analyze-feedback`.
+  member's note makes. With no new feedback it passes the loop over. Before, no run started
+  `analyze-feedback`.
 - `implement-plan` builds each point of the feedback that `analyze-feedback` sorts as a
   fix. After the demo scripts and before the open findings, the session runs `checks.cjs
   feedback points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>".
@@ -1215,8 +1218,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   custom type `feedback` with its push check, the rule for the question of a point, and the
   verbs `feedback open` and `feedback points`. `reply-writer` also adds the `reply` of each
   entry of a file whose path it gets from a workflow. Build's process entry starts the
-  workflow on new feedback, which a member's note or a return by a run of Verify makes. An
-  answer to a question is a source with the id `an_` of its note. `feedback open` prints
+  workflow on new feedback, which a member's note makes. An answer to a question is a source
+  with the id `an_` of its note. `feedback open` prints
   after it a line `Question of <id>: <question>` with the question in the newest questions
   whose answer, or an earlier answer in its history, has the text of the note and its time
   to the second; each answer pairs with one note, in one order in `feedback open` and in the
@@ -2654,13 +2657,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   line, or a value that is no http or https URL whose host has only letters, digits, `.`
   and `-`, starts and ends with a letter or digit and has no `..`, or is an IPv6 address
   in brackets.
-- A limit on the size of an agent's report: at most about 2,000 tokens, counted as 8,000
-  bytes, set once in `lib/reports.cjs` for every agent. A longer report is a finding of
-  `checks.cjs report` and `end --offline`, and the finding states the limit in
-  both units, so that the agent can count its text. The list "Files:" of a writer, the
-  files it wrote, does not count. The 256 KB limit stays. The session passes the limit to
-  each agent at each start. The last line of `report`, on what it checked, lists "size"
-  first.
+- A limit on the size of an agent's report, set once in `verbs/ledger.cjs` of
+  `running-a-workflow` for every agent: at most 8,192 characters (`REPORT_LENGTH`) and
+  8,192 bytes as written in the ledger's file (`REPORT_BYTES`). A longer report is a
+  finding of `checks.cjs report` and `end --offline`, and the finding states the limit in
+  bytes, so that the agent can count its text. The list "Files:" of a
+  writer, the files it wrote, does not count. The 256 KB limit stays. The session passes
+  the limit to each agent at each start. The last line of `report`, on what it checked,
+  lists "size" first.
 - A run on a runtime with no tool that starts an agent ends with `escalate`: the session
   starts no agent, pushes nothing, and writes one `run_again` point, "The <agent> did not
   start on <runtime>, which starts no agents.", with the fix "Ask an owner or admin of your
@@ -2733,6 +2737,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `.github/workflows/check.yml` builds qory, and reads its contracts, at `f714a91c`, in
     place of `8f103a38`: a qory that reads a `qory.process/v2` file. The copy of
     `process.schema.json` is qory's at that commit.
+- `docs/process.md` says that a return of the work item to Build is not new feedback on its
+  own, so it starts no Analyze feedback, and Build starts again at its first entry. Before,
+  it named a run's return, a Move back on an escalation included, as feedback. (1255 (a))
 - A build plan and a fast-track proposal have no `lint`, `types`, `build` or `full` row,
   and a stored plan with those rows still passes its check, which ignores them. `run lint`,
   `run types` and `run build` run the command that `commands` of the repository's
@@ -2917,8 +2924,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   too. "What a push fails on" of `writing-questions` no longer lists when a reopen passes.
 - "Locked files" of `running-a-workflow` no longer has the example of the lock line "Then
   lock that version", which no lock prints.
-- `docs/process.md` says that feedback is also a run's return of the work item to Build,
-  a Move back on an escalation included. Before, it named only a run of a later stage.
 - Build and Verify use the acceptance criteria version that Qory Apiary serves as approved,
   and ask nothing about a newer version that does not count. This needs qory at commit
   `6a684fcf`, whose push check has the approved version in its store beside the newest one.
@@ -3587,7 +3592,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   part, the model of the earlier form, `step end` exits 2. `matrix` reads the models of
   Verify's agents by the same code. `## Steps` of `build-report.md` has the columns Role,
   Tier and Model, with one value per agent start of the row, or `none`.
-- `## Counts` of `build-report.md` has no Tokens row.
 - Explore copies only the destinations that the ticket concerns. qory no longer fetches the
   destinations at the start of an Explore run. The first start of `code-explorer` reads only
   the input file and lists the ids under "Destinations:". The session checks them with
@@ -4631,14 +4635,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     public pages, and in `running-a-workflow` the writer of the output.
   - In `checking-proposals`, a step that a source settles widens nothing, and in
     `checking-questions`, a public page that a draft cites settles a question too.
-- Each agent whose text report `checks.cjs report` checks states the size limit in its
-  section "Expected output": at most about 2,000 tokens, counted as 8,000 bytes, and for an
-  agent whose report has the list "Files:", that list does not count. A test in
-  `scripts/checks.test.js` reads every agent of the modules and takes the numbers from
-  `REPORT_TOKENS` of `lib/reports.cjs`. The reviewers of `reviewing-changes` write a JSON
-  file, which no size check reads, and have no such sentence. Before, only the main session
-  passed the limit at each start, and in a run it passed it at 2 of 15 starts, so the code
-  explorer wrote 12,934 bytes, then 8,381, and passed the check only at its third start.
+- The session passes the limit of a report to each agent at each start: at most 8,000
+  bytes, and for an agent whose report has the list "Files:", that list does not count.
+  The section "Expected output" of an agent states no size limit. Before, only the main
+  session passed the limit at each start, and in a run it passed it at 2 of 15 starts, so
+  the code explorer wrote 12,934 bytes, then 8,381, and passed the check only at its third
+  start.
 - The Explore session names `<folder>/targets.json` in `check proposal` and in the push of
   the proposal only when the proposal writer's report lists that file, which the writer
   writes only when the input file has `destinations`. Before, a run with no destinations
