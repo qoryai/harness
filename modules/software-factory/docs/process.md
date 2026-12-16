@@ -144,10 +144,11 @@ person's note that no run of Analyze feedback handled, and is any of these:
 - an answer, a review comment or a reply, the comment of Run another round included;
 - the note of an escalation that a member resolved other than by accepting it.
 
-A run's return of the work item and a move by `then` are no feedback. A run of Analyze
-feedback that ends `passed` or `changes-requested` handles each such note older than its
-start. A run that stopped, escalated or gave no verdict handles nothing. In a stage with
-`shared_run: true`, each session counts from its start.
+A return of the work item to Build, a Move back on an escalation included, is not feedback
+on its own, and a move by `then` is no feedback. A run of Analyze feedback that ends
+`passed` or `changes-requested` handles all such feedback older than its start. A run that
+stopped, escalated or gave no verdict handles nothing. In a stage with `shared_run: true`,
+each session counts from its start.
 
 `analyze-feedback` records `changes-requested` when `checks.cjs feedback build` prints
 "Build: needed", and `passed` otherwise (`skills/workflow-analyze-feedback/SKILL.md:35-38`,
@@ -299,9 +300,11 @@ has such a line and the session recorded no go-back
 points, `go-back` records `changes-requested` with no point. The same lines of the
 planner, and of a developer on the Fast track, still end with a question to a member.
 
-After the return, Build starts again at `plan-implementation`. The return is no feedback, so
-it starts no Analyze feedback. The verdict of the return stays in the work item's `inputs`
-with `"from": "return"` until Build's gate passes.
+After the return, Build starts again at its first entry: `plan-implementation` on the
+standard track, `implement-fast-track` on the fast track. A return on its own is not new
+feedback, so it starts no Analyze feedback. The verdict of the return stays in the work
+item's `inputs` with `"from": "return"` until Build's gate passes, also after a later
+session recorded `passed`, such as `analyze-feedback` for a member's note.
 `checks.cjs fixes` of `plan-implementation` reads it there, pulls that version of `verdict`,
 and prints its points as "Fix first:" lines and the line "Went back: <path>" after them. No
 other workflow of Build passes a line above "Went back:" to an agent. `inputs` may list the

@@ -1589,6 +1589,13 @@ test('Build on a qory stub: a go_back point of the checks or the review starts B
     const third = runStage(build, item, stub);
     assert.deepEqual([runsOf(third), third.end],
       [[...PLANS(1), ...ROUND(1)], 'approved']);
+    // A run's return adds no feedback, and a member's note that comes with it does. Build
+    // runs the plan first either way: it has no entry of analyze-feedback.
+    const noted = shaped();
+    runStage(build, noted, goes(workflow, 1));
+    assert.equal(noted.feedback, null);
+    note(noted);
+    assert.deepEqual(runsOf(runStage(build, noted, buildStub())), [...PLANS(1), ...ROUND(1)]);
     // Past the limit of 2 returns of the entry, the stage escalates.
     const many = shaped();
     const always = goes(workflow, 9);
