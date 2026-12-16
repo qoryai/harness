@@ -1,8 +1,8 @@
-# The tool guard and the step limit
+# The tool guard
 
-This file explains the limits of `hooks/tool-guard.cjs` and `hooks/step-limit.cjs` that the
-code comments do not state, and the measurements and runtime versions behind them. Paths
-are relative to `modules/core/`.
+This file explains the limits of `hooks/tool-guard.cjs` that the code comments do not
+state, and the measurements and runtime versions behind them. Paths are relative to
+`modules/core/`.
 
 ## Cost of a call
 
@@ -44,20 +44,8 @@ A change to a locked file still fails Verify's `lock --verify --version <N>`.
 ## The files of a module in the home
 
 qory links each module of the home to its source, so in a linked compose the file that the
-step limit and the `writes` key read is the file of the module source
-(`hooks/step-limit.cjs:187-195`). A session that runs with no wall can write that file by
+`writes` key is read from is the file of the module source
+(`hooks/tool-guard.cjs:2997-3005`). A session that runs with no wall can write that file by
 its real path, as its user can. A walled run, or a run that hides the harness, copies the
 modules into the home, where the guard keeps them.
 
-## The step limit on each runtime
-
-- Claude Code: in a probe run of Claude Code 2.1.325, four reads at once gave one
-  `PostToolBatch` with four calls.
-- Codex: `PreModelRequest` runs before each model request, with `agent_id` and
-  `agent_type` in an agent, as `core/src/session/turn.rs` of Codex 0.167.2 shows.
-- On Codex, the end check of the main session also removes the counts of agents that still
-  run, which sets their counts back to 0. Codex gives each agent the session id of the main
-  session (`core/src/session/session.rs:700-703` of Codex 0.167.2).
-- A write that fails, or that a permission rule or another hook denies, still counts as a
-  write on both runtimes. The calls of `PostToolBatch` have no field that marks a failed
-  call, and on Codex `PreToolUse` writes the line of a call before the call runs.

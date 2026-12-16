@@ -287,5 +287,39 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   return { status: ran.status, text };
 }
 
+// rootOf returns the working folder of the run, read through its links and in the case of
+// its name on the disk, or null when none is known. It never reads the cwd of the hook's
+// input, which on Codex is the folder that the model gives a shell call
+// (core/src/tools/handlers/unified_exec/exec_command.rs:349-364 of Codex 0.167.2):
+// - on Claude Code, CLAUDE_PROJECT_DIR, which Claude Code sets for each hook;
+// - on Codex, start, the folder that the hook process runs in. Codex runs every hook in the
+//   folder of the session (core/src/hook_runtime.rs:264-269,
+//   hooks/src/engine/command_runner.rs:281).
+function rootOf(runtime, env, start = process.cwd()) {
+  let dir = null;
+  if (runtime === 'claude') dir = env.CLAUDE_PROJECT_DIR;
+  else if (runtime === 'codex') dir = start;
+  if (typeof dir !== 'string' || dir === '') return null;
+  try {
+    return fs.realpathSync.native(dir);
+  } catch {
+    return null;
+  }
+}
+
+// clearCache invalidates the cache of the lock in root, when its folder exists, as
+// lib/lock-cache.cjs of the harness home of script, the hook's path, does, so that the next
+// session pulls the lock. It keeps the hold file, which an agent that still runs, as on Codex,
+// may hold.
+function clearCache(root, script = process.argv[1]) {
+  try {
+    const cache = require(path.join(path.resolve(path.dirname(script), '..'), 'modules', 'core',
+      'skills', 'running-a-workflow', 'lib', 'lock-cache.cjs'));
+    if (fs.existsSync(cache.filesOf(root).dir)) cache.invalidate(root);
+  } catch {
+    // A home with no cache code, or a folder that cannot be written, keeps no cache.
+  }
+}
+
 module.exports = { readInput, base, folder, inputsFile, qoryInputs, HOOK_SESSION, hookSession,
-  check };
+  check, rootOf, clearCache };

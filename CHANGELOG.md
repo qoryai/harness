@@ -1263,8 +1263,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   wildcard matches a link, as in `cp x lin?/.step-report?/`, or with a copy by `gcp`, as in
   `gcp --parents a/b /tmp`; and on Gemini CLI, Cursor and Copilot CLI any agent can write
   it. Any edit after the review needs a new review, so `workflow-plan-implementation` fixes
-  no sentence after the last one. Every other kind of step ends as before, and on Claude
-  Code the step limit leaves the two agents out, as before.
+  no sentence after the last one. Every other kind of step ends as before.
 - The end check of a Build write session that ends without `points.json` stops the end while
   a checkout of `qory.start_commits` has a change that no commit contains, so that the full
   suite and the review run on committed work. A session counts when `qory.outputs` has
@@ -1928,29 +1927,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A guard of tool calls in a run, `hooks/tool-guard-claude.cjs` on Claude Code and
   `hooks/tool-guard-codex.cjs` on Codex, run by a `PreToolUse` hook of the settings of
   `core`. It denies an agent in the background on Claude Code, a write to `.qory/build/`, a
-  `chmod`, `chown`, `chgrp` or `chflags` of `.qory/` or a folder above it, a write below
-  `$QORY_HARNESS_HOME` when it lies below the working folder, a write to a file that the
-  lock lists, and a write from the main session outside the artifact folder. The Codex hook
-  reads Codex's tool names, `apply_patch` and `Bash`, lets `spawn_agent` run, because Codex
-  starts no agent in the foreground. On both runtimes the guard runs `reports-guard.cjs`, so
-  a direct write to `.reports/`, in a shell command too, is denied; a call of read-only
-  commands reads it. The guard reads a shell command as text and gives a message for each
-  form in which a locked path or `.qory/build/` appears literally in the call, also after
-  quote removal, brace expansion and the expansion of a `~` at the start of a word; a write
-  whose path only a variable, a `~user`, a `$( ... )`, a backtick or `eval` makes passes,
-  and Verify's `lock --verify --version <N>` keeps the lock for it. The guard takes the
-  working folder from `CLAUDE_PROJECT_DIR` on Claude Code and from the folder of the hook on
-  Codex, not from the `cwd` of a call, which on Codex is the model's `workdir`. In a run
-  with no working folder, it denies each call. An artifact folder that is a link is no
-  artifact folder.
-- A step limit for an agent that writes files, in the same guard: after 12 steps in a row
-  that write no file and push no artifact, plus, until the agent's first write, one step
-  for each skill that its file refers to, it denies every call of the agent except a
-  write. The main session and, on Claude Code, read-only agents are exempt; on Codex every
-  agent counts, because `apply_patch` writes in every role. Claude Code ends a step with a
-  `PostToolBatch` hook, and Codex starts one with a `PreModelRequest` hook. The count of
-  each agent is in `.qory/build/steps/`, and the end check removes the counts of its
-  session. The guard now runs before every tool call, which costs about 30 ms per call.
+  write below `$QORY_HARNESS_HOME` when it lies below the working folder, a write to a file
+  that the lock lists, and a write from the main session outside the artifact folder. The
+  Codex hook reads Codex's tool names, `apply_patch` and `Bash`, lets `spawn_agent` run,
+  because Codex starts no agent in the foreground. On both runtimes the guard runs
+  `reports-guard.cjs`, so a direct write to `.reports/`, in a shell command too, is denied;
+  a call of read-only commands reads it. The guard reads a shell command as text and gives a
+  message for each form in which a locked path or `.qory/build/` appears literally in the
+  call, also after quote removal, brace expansion and the expansion of a `~` at the start of
+  a word; a write whose path only a variable, a `~user`, a `$( ... )`, a backtick or `eval`
+  makes passes, and Verify's `lock --verify --version <N>` keeps the lock for it. The guard
+  takes the working folder from `CLAUDE_PROJECT_DIR` on Claude Code and from the folder of
+  the hook on Codex, not from the `cwd` of a call, which on Codex is the model's `workdir`.
+  In a run with no working folder, it denies each call. An artifact folder that is a link is
+  no artifact folder.
 - In a run, the `PreToolUse` command of the tool guard exits 2 when the guard crashes or is
   missing, so every Claude Code build and Codex block the call. The hook in the Claude Code
   settings of `core` also sets `onFailure: "block"`, so on Claude Code 2.1.295 or later a
@@ -2971,16 +2961,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the session writes the report that the agent returned there, as before. The tool guard
   lets an agent write its own report file, denies report files to other agents, and lets
   the main session write only a report file that does not exist. The read-only agents
-  list Write with `writes: []`, so the guard keeps them to that one file. On Claude Code,
-  the step limit still counts none of their steps. A write of a report file counts as no
-  write for the step limit, so it gives an agent no new steps, and it passes the limit.
+  list Write with `writes: []`, so the guard keeps them to that one file.
 - `checks.cjs report` on a report file in `.reports` that does not exist tells the session
   to write the report that the agent returned to the file and to run `report` again, and
   records no check, in place of exit 3, which ended the run.
 - "Failures" of the workflow skills and `writing-skills` no longer end a run on a missing
   report: only a report that still fails its check after two fixes ends it.
-- `writing-specs` states the step limit as 12 steps plus, until the first write, one for
-  each skill that the agent file loads.
 - `checks.cjs notes --files <file> --ranked` takes the role notes of the first path of the
   file first, then of the next path, and only then orders by layer and module; every other
   start keeps the order by layer and module. The check writer and `check-reviewer` start
@@ -2992,10 +2978,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   below the limit of the targeted checks. When a criterion's steps need more and the plan
   has several check paths for it, the writer splits them over checks at these paths, each
   with its entry. The check list of `checking-acceptance-checks` has no rule on the time.
-- The step limit of an agent is 12 steps with no write, plus, until its first write, one
-  step for each skill that its file refers to with `${qory:skills/<name>}`, so the skills an
-  agent loads leave it 12 steps to read. The largest limit is 23, for `proposal-writer`.
-  The count file records the first write. A write of a report file is no first write.
 - A cache in `.qory/build/lock-cache/cache.json` of the working folder, keyed by the run,
   keeps reads for 5 minutes in place of a pull at each write, shell call and verb.
   `run locked`, `changes`, `lock --verify`, `end`'s verdict lookup and `step begin` read
@@ -4386,6 +4368,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `full` and `install`: the `pnpm` and `typescript` modules have no `check-commands.json`,
   `nextjs` offers only `serve`, and `vitest` only `targeted`. `check_commands` keeps only
   `targeted` and `serve`, and `checks.cjs commands` prints only their lines (1247 (a)).
+- The step limit of an agent that writes files, and the deny of a `chmod`, `chown`, `chgrp`
+  or `chflags` of `.qory/` that protected its counts (1254 (a)). The session's time limit
+  and the end check stay.
 
 - Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
   sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the
@@ -4419,7 +4404,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the session's end then takes the fault to the outbox, and the run stops as a fault instead
   of escalating to a member.
 - The spec writer writes acceptance criteria only on what the product does for its users; a criterion on internal work, such as lint, tests or CI, is dropped with no finding.
-- A call of `checks.cjs run` counts as progress for the step limit, as a write does.
 - A read-only call reads a | or a line break inside single quotes as text, as in `grep 'a\|b'` of a file under `.reports/`.
 - The check writer stops with a Blocked: line when a check cannot fit the limit of the targeted checks.
 - A reviewer looks for its report file before it reads it.
@@ -4458,7 +4442,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `step end` with no flag, the call that asks for the path of the reviewer's report, prints
   no "Give --report" or "Give --script-sha256" line while the review is not clear.
 - The session leaves each path under `.qory/` out of the "Changed paths:" lists that
-  `check-reviewer` gets, so the step counts of the step limit no longer show there.
+  `check-reviewer` gets.
 - A later round of `write-acceptance-checks` runs its checks on the start commit when the
   build ledger has no step of Build. Before, any start commit other than the commit where
   the work branch was cut stopped every check, also one that held only the changes that a
@@ -4581,13 +4565,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one as a blocking finding. Before, every session of `review-implementation`,
   `review-fast-track` and `review-verification` failed the end check three times and
   ended with the verdict escalate.
-- When the working folder cannot be written, as in a run that only reads it, the step limit
-  keeps the step counts in `qory-steps-<hash>` under the temporary folder, which the tool
-  guard keeps agents from writing and the end of the session cleans. The counts of a session
-  stay in the folder where they began, so a change of the mode of the working folder during
-  the session starts no count again. Before, the counts could not be written in the working
-  folder, so the guard denied each call of a writing agent, such as the proposal writer of
-  Explore, from its first call.
 - `checks.cjs report` and `starts` take an agent with the prefix of the runtime, such as
   `harness:questions-writer` or `<workflow>-1-harness:questions-reviewer`, and use the name
   without the prefix, as `notes` and `panel` do. The skills `running-a-workflow` and
@@ -4723,9 +4700,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   file that it expands to, and the rule for a brace list of more than one word reads the
   main session too. The body of a here-document keeps a line with `${` or `$[` as a
   command.
-- The step limit and the `writes` key read the agent file of a linked compose, where qory
-  links each module of a home in the working folder to its source outside it. Before, they
-  read no agent file there, so a read-only agent counted its steps and no `writes` key held.
+- The `writes` key is read from the agent file of a linked compose, where qory links each
+  module of a home in the working folder to its source outside it. Before, no agent file
+  was read there, so no `writes` key held.
   A module source in the working folder outside the home stays unread, since a session can
   write there as its user can. A file tool decides by the path as written too: a write
   through the link of a module in the home is denied, also when the link moves its real

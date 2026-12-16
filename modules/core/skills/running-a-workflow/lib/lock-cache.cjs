@@ -198,9 +198,9 @@ function drop(root, names) {
 // scopeOf returns the cache of io's run, { root, key, now }, for cached: root the real path of
 // the working folder io.cwd, key the run, as runId reads it for verb, and now the clock io.now;
 // or null outside a run, when the run or the folder cannot be told, and when root has no
-// .qory/build, where the step limit keeps its counts in the working folder of a session, unless
-// io.session is true, as the guard sets it, whose io.cwd is that folder: a verb in a folder
-// below it keeps no cache there.
+// .qory/build, which the guard makes in the working folder of a session at its first cache,
+// unless io.session is true, as the guard sets it, whose io.cwd is that folder: a verb in a
+// folder below it keeps no cache there.
 function scopeOf(io, verb) {
   try {
     const key = runId(io, verb);
