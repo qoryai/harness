@@ -1265,6 +1265,34 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   made.slice(0, 200));
 });
 
+// Shape writes the proposal and the criteria of a work item taken in from a change request,
+// and Build builds from those criteria, as for a ticket.
+test('a work item from a change request that went through Shape builds from its criteria', () => {
+  const w = work();
+  for (const root of [w.artifacts, w.store]) {
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts.push({ type: 'change-description', name: 'main', approved_version: null,
+      newest_version: 1, versions: [{ id: 'av_cd1', number: 1, writer: { kind: 'apiary' },
+        at: T, files: [], approvals: [] }] });
+    fs.writeFileSync(file, JSON.stringify(index));
+    version(root, 'change-description', 1, 'change-description.md',
+      '# Export the orders\n\nThe list gets an export.\n');
+    version(root, 'proposal', 1, 'proposal.md', '## Track\n\nStandard track.\n');
+    listVersion(file, 'proposal', 1, 'run-0');
+  }
+  assert.ok(!changesOf(w).includes('no acceptance criteria'));
+  const call = session(w);
+  const plan = path.join(w.artifacts, 'build-plan.md');
+  const none = planOf(1).replace(/^(\| d-1 \| [^|]*\| )[^|]*\|/m, '$1none |');
+  assert.ok(none.includes('| none |'));
+  fs.writeFileSync(plan, none);
+  assert.equal(call('check', 'build-plan', plan).status, 1);
+  fs.writeFileSync(plan, planOf(1));
+  const all = call('check', 'build-plan', plan);
+  assert.equal(all.status, 0, all.out);
+});
+
 test('changes counts a criterion that the plan quotes with other words as changed', () => {
   // Catches: after a member undid a reword, with only a lock older than the reword, a run
   // that ends at "No criterion changed" and keeps the plan of the reworded words.
