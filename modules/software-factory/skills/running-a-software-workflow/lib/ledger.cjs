@@ -818,6 +818,9 @@ module.exports = (lib) => {
     file: `${TYPE}.json`,
     id: ID,
     ids: 'plan, checks, deliverable:d-1, fix:f1 or fix:p1',
+    // The step that reaches each hook point inside a session: the code explorer reports
+    // during plan, and each deliverable is a step.
+    points: { 'after-code-map': 'plan', 'after-deliverable': 'deliverable' },
     check: (data) => schema.errors(LOADED, data, `${TYPE}.json`),
     flags: {
       '--script-sha256': {

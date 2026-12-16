@@ -13,7 +13,7 @@ const { Context } = require('../lib/context.cjs');
 const { allowed, checkFiles } = require('../lib/drafts.cjs');
 const {
   FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, OUTBOX_SETUP, POINTS_BROKEN, REPORT_FILE, REPORT_NONE,
-  VERDICT_UNREAD, endDrafts, endList, leftLine, verdictDrafts,
+  VERDICT_UNREAD, endDrafts, endHooks, endList, leftLine, verdictDrafts,
 } = require('../lib/end.cjs');
 const { offline, offlineArgs } = require('../lib/offline.cjs');
 const {
@@ -588,7 +588,9 @@ function end(io, folder) {
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
       place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env },
       verdict: body, workflow: workflowOf(io).name }),
-    ...endReports(root, io.plugin, reviewSession(io.inputs)), ...outboxResults,
+    ...endReports(root, io.plugin, reviewSession(io.inputs)),
+    ...endHooks(root, pluginHome(io.plugin), io.registry().ledger, runId(io, 'end'),
+      Number(session || 1)), ...outboxResults,
     ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter, session),
       verdict: body }) : [])];
   }

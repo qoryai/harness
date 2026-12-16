@@ -33,6 +33,9 @@
 //   flags by member, folder is the argument --folder, or undefined, and origin what origin
 //   returned at resume. A report that finish returns is the report that the row keeps.
 //   answer is true when the findings only answer the call, such as with the report to review;
+// - points: the kind of step by the name of each hook point inside a session: a done row of
+//   that kind, of the point's workflow, shows that the session reached the point, as the end
+//   check reads it (endHooks of lib/end.cjs);
 // - pin(io, { inputs, artifacts }): at step begin, before any change, reads the arguments
 //   --inputs and --artifacts, which may be undefined. Without pin, step begin exits 2 for
 //   either argument.
