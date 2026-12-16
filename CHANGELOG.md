@@ -4562,6 +4562,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `matrix` counts demo evidence only from a Record demos session: the newest `demo-evidence`
+  version of a scenario, never an older one, and for a film or pictures only a `media`
+  version that a Record demos session pushed and that is neither withdrawn nor cancelled.
+  Evidence from another session leaves its criterion not verified, with a reason, and is no
+  failed scenario.
+- The push check of `verification` reads `demo-evidence`, and refuses a met row of a
+  criterion with a demo check that the evidence does not show met on `target_version`, as
+  `matrix` judges it.
 - A session reads the input file whole, in one read with no script. Before, a session read
   its fields with a `python3` script, which the run's settings denied.
 - A session runs `checks.cjs` and `versions.cjs` with nothing after them, also no

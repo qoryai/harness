@@ -1,0 +1,125 @@
+// The demo evidence that judges a criterion with the check `Demo: <title>`: matrix in the
+// session, and the push check of verification outside it, judge alike. Only the newest
+// demo-evidence version of a scenario counts, and only when a Record demos session pushed it;
+// matrix never falls back to an older version. A film or pictures count only when the
+// evidence's media version is in index.json, counts (neither withdrawn nor cancelled), and a
+// Record demos session pushed it. Qory Apiary records the workflow of the session that pushed
+// each version as writer.workflow (docs/contract/run-api.md of Qory Apiary, "GET artifacts").
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+module.exports = (lib) => {
+  const { Missing, cut, isObject, parseJson, plainLine } = lib;
+
+  // The workflow whose sessions push the demo evidence that counts.
+  const RECORD_DEMOS = 'record-demos';
+  // The type of the media version by the evidence that was stored.
+  const MEDIA = { film: 'demo-video', pictures: 'screenshot' };
+
+  // recorded reports whether version, an entry of index.json, was pushed by a Record demos
+  // session.
+  const recorded = (version) => isObject(version.writer) && version.writer.kind === 'run' &&
+    version.writer.workflow === RECORD_DEMOS;
+
+  // counted returns the entry of index.json of the newest version of type and name that
+  // counts, or null for none.
+  function counted(context, type, name) {
+    const number = context.counted(type, name);
+    return number === null ? null
+      : context.counts(type, name).find((one) => one.number === number);
+  }
+
+  // demosOf returns the newest demo-evidence of each scenario in the store, as { scenario,
+  // data, version }, with version its entry of index.json, in the order of the scenario
+  // names. A scenario that index.json does not list, or that has no version that counts, has
+  // none. A pull gives a type with no version no folder, so only a store with no such folder
+  // has no evidence; a folder that cannot be read stops the caller.
+  function demosOf(context) {
+    let names = [];
+    try {
+      names = fs.readdirSync(path.join(context.store, 'demo-evidence'));
+    } catch (error) {
+      if (error.code === 'ENOENT') return [];
+      throw new Missing('Run `qory artifact pull demo-evidence`, then matrix again.\nThe ' +
+        `folder demo-evidence of the pulled artifacts cannot be read: ${error.code}.`);
+    }
+    return names.filter((name) => /^scenario-[1-9][0-9]?$/.test(name)).sort().flatMap((name) => {
+      const version = counted(context, 'demo-evidence', name);
+      if (!version) return [];
+      const found = lib.newestNamed(context, 'demo-evidence', name, `${name}.json`);
+      const data = found ? parseJson(found.text, `demo-evidence ${name}`) : null;
+      return isObject(data) ? [{ scenario: name, data, version }] : [];
+    });
+  }
+
+  // failedText returns the sentence for a demo that failed, such as "The demo of scenario-1
+  // failed in step 2 (setup): The app did not start." Build reads it in the row of the matrix.
+  // It has the scenario, the step, the class and the finding of that step, as one plain line,
+  // so that the text keeps the bound of the schema.
+  function failedText({ scenario, data }) {
+    const step = (Array.isArray(data.steps) ? data.steps : [])
+      .find((one) => isObject(one) && one.verdict === 'failed');
+    const finding = step && typeof step.finding === 'string'
+      ? plainLine(step.finding).replace(/[\s.]+$/, '') : '';
+    return cut(`The demo of ${scenario} failed${step ? ` in step ${step.step}` : ''}` +
+      `${data.class ? ` (${data.class})` : ''}${finding ? `: ${finding}` : ''}.`, 2000);
+  }
+
+  // failedScenarios returns failed_scenarios of the verification: { scenario, cause } of each
+  // scenario whose newest demo-evidence a Record demos session pushed, is of commit and has a
+  // verdict other than passed, also one that no criterion rests on. The cause is the sentence
+  // of failedText.
+  const failedScenarios = (context, commit) => demosOf(context)
+    .filter((one) => recorded(one.version) && one.data.commit === commit &&
+      one.data.verdict !== 'passed')
+    .map((one) => ({ scenario: one.scenario, cause: failedText(one) }));
+
+  // shows reports whether the media of one, an entry of demosOf, is a version of the type that
+  // its evidence names, of its scenario, that counts in index.json and that a Record demos
+  // session pushed.
+  function shows(context, { scenario, data }) {
+    const { media } = data;
+    if (!isObject(media) || media.type !== MEDIA[data.evidence] || media.name !== scenario) {
+      return false;
+    }
+    const version = context.counts(media.type, media.name)
+      .find((one) => one.number === media.version);
+    return Boolean(version) && recorded(version);
+  }
+
+  // byDemo returns { state, text } of a criterion with the check `Demo: <title>` from the
+  // demo-evidence of the scenario with that title on commit, or { reason }.
+  function byDemo(context, title, commit) {
+    const found = demosOf(context).filter((one) => one.data.title === title);
+    if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
+    const foreign = found.find((one) => !recorded(one.version));
+    if (foreign) {
+      return { reason: `The demo of ${foreign.scenario} is not from Record demos.` };
+    }
+    const bad = found.find((one) => one.data.commit !== commit);
+    if (bad) {
+      return { reason: `The demo evidence of ${bad.scenario} is of another commit than the ` +
+        'verified one.' };
+    }
+    const failed = found.find((one) => one.data.verdict !== 'passed');
+    if (failed) {
+      return { state: 'not_met', text: failedText(failed) };
+    }
+    const shown = found.find((one) => MEDIA[one.data.evidence]);
+    if (!shown) {
+      return { reason: `The demo of ${found[0].scenario} passed with no film and no pictures.` };
+    }
+    const film = shown.data.evidence === 'film';
+    if (!shows(context, shown)) {
+      return { reason: `The demo of ${shown.scenario} has no ${film ? 'film' : 'pictures'} ` +
+        'from Record demos.' };
+    }
+    // Qory Apiary links "scenario <N>", with a space, to the evidence of scenario-<N>.
+    return { state: 'met', text: `${film ? 'Demo video' : 'Pictures'}: ` +
+      `${shown.scenario.replace(/^scenario-/, 'scenario ')}` };
+  }
+
+  return { MEDIA, byDemo, failedScenarios };
+};

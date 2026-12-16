@@ -4,17 +4,18 @@
 // present and is the version of the acceptance criteria that the lock that qory ran locks,
 // each live criterion of that version is in matrix or in not_verified, once (criteriaVersion
 // of lib/build.cjs), and, in a check, no state is above the record that the verb matrix
-// wrote, and each failed scenario of that record is in failed_scenarios. For a work item with no
-// acceptance criteria (changeDescription of lib/build.cjs), no criteria are read, and only the
-// record of matrix --no-criteria is compared.
+// wrote, and each failed scenario of that record is in failed_scenarios. In a push, a met
+// criterion with a demo check needs demo evidence that shows it met, as matrix judges it. For a
+// work item with no acceptance criteria (changeDescription of lib/build.cjs), no criteria are
+// read, and only the record of matrix --no-criteria is compared.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { COMMIT, MATRIX_RECORD, changeDescription, characters, criteriaVersion, isObject,
-    jsonFile, paths, short } = lib;
+  const { COMMIT, MATRIX_RECORD, byDemo, changeDescription, characters, criteriaVersion,
+    isObject, jsonFile, paths, short } = lib;
 
   const FILE = 'verification.json';
 
@@ -110,6 +111,29 @@ module.exports = (lib) => {
     }
   }
 
+  // demoRows finds, in a push, each met row of a criterion of live with the check
+  // `Demo: <title>` whose demo evidence in the push store does not show it met on
+  // target_version, as byDemo of lib/demo-evidence.cjs judges it for matrix. The record of
+  // matrix is in the session, so the push judges the evidence again. It runs whatever
+  // criteria_version is: a met row of a criterion that live lacks is not judged here. A
+  // target_version that is no commit id is a finding already, so it judges nothing then.
+  function demoRows(run, data, live) {
+    if (run.context.mode !== 'push' || !COMMIT.test(data.target_version)) return;
+    run.did('demo evidence');
+    const demos = new Map(live.map((one) => [one.id, /^Demo: (.+)$/.exec(one.check || '')]));
+    for (const row of data.matrix) {
+      const demo = row.state === 'met' && demos.get(row.criterion);
+      if (!demo) continue;
+      const got = byDemo(run.context, demo[1].trim(), data.target_version);
+      if (got.state === 'met') continue;
+      run.find(got.state === 'not_met'
+        ? `Run matrix again, or set ${row.criterion} to not_met in ${FILE} with the line below ` +
+          `as its evidence.\n${got.text}`
+        : `Put ${row.criterion} in not_verified of ${FILE}, or run matrix again.\n` +
+          `${got.reason}`);
+    }
+  }
+
   // verification reads the criteria first: a finding of that read is the one finding, so that
   // the line for a member comes before any finding of the format.
   function verification(run, files) {
@@ -161,6 +185,7 @@ module.exports = (lib) => {
       criteriaOnce(run, all, live);
     }
     aboveRecord(run, data);
+    demoRows(run, data, live);
     for (const entry of all) {
       characters(run, FILE, entry.where, entry.text);
       paths(run, FILE, entry.where, entry.text);

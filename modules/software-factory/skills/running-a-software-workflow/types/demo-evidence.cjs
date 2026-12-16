@@ -3,10 +3,8 @@
 'use strict';
 
 module.exports = (lib) => {
-  const { jsonFile, newestNamed, parseJson, plural, scenarioFile, short, SCENARIO_JSON } = lib;
-
-  // The type of the media version by the evidence that was stored.
-  const MEDIA = { film: 'demo-video', pictures: 'screenshot' };
+  const { MEDIA, jsonFile, newestNamed, parseJson, plural, scenarioFile, short,
+    SCENARIO_JSON } = lib;
 
   function demoEvidence(run, files) {
     const one = scenarioFile(run, 'demo-evidence', files);
