@@ -102,11 +102,11 @@ Feedback is any of these:
 
 - the note of Request changes, and the note of a move;
 - an answer, a review comment or a reply, the comment of Run another round included;
-- the note of an escalation that a member resolved other than by accepting it;
-- a run's return of the work item to Build, a Move back on an escalation included.
+- the note of an escalation that a member resolved other than by accepting it.
 
-A run of the entry that ends `passed` or `changes-requested` handles each such note or
-return older than its start. A run that stopped, escalated or gave no verdict handles
+A return of the work item to Build, a Move back on an escalation included, is not feedback
+on its own. A run of the entry that ends `passed` or `changes-requested` handles all such
+feedback older than its start. A run that stopped, escalated or gave no verdict handles
 nothing. In a stage with `shared_run: true`, each session counts from its start.
 
 With no such feedback, Qory Apiary passes over the loop and counts no round.
@@ -273,18 +273,20 @@ has such a line and the session recorded no go-back
 points, `go-back` records `changes-requested` with no point. The same lines of the
 planner, and of a developer on the Fast track, still end with a question to a member.
 
-After the return, `{feedback: new}` is met, so `analyze-feedback` runs first. It sorts new
-feedback, if any, and changes no point. The verdict of the return stays in the work item's
-`inputs` with `"from": "return"` until Build's gate passes, also after `analyze-feedback`
-recorded `passed`. `checks.cjs fixes` of `plan-implementation` reads it there, pulls that
-version of `verdict`, and prints its points as "Fix first:" lines and the line "Went back:
-<path>" after them. No other workflow of Build passes a line above "Went back:" to an agent.
-`inputs` may list the return of a later stage, such as Verify, beside it: `fixes` takes the
-entry of Build, and `implement-plan` the entries of the later stages. With that line the
-planner starts also when no criterion changed since the lock, and `step begin` gets the file
-of the verdict, so one go-back is planned once. The planner then rewords the criterion,
-plans another way, or reports that it is blocked, which ends with the planner's question.
-`fixes` exits with 3 when it cannot read that verdict.
+A return on its own is not new feedback, so `{feedback: new}` is not met: Build starts again
+at its first entry, Qory Apiary passes over the loop of `analyze-feedback`, and Build goes
+on at its next entry: `plan-implementation` on the standard track, `implement-fast-track` on
+the fast track. The verdict of the return stays in the work item's `inputs` with `"from":
+"return"` until Build's gate passes, also after a later session recorded `passed`, such as
+`analyze-feedback` for a member's note. `checks.cjs fixes` of `plan-implementation` reads it
+there, pulls that version of `verdict`, and prints its points as "Fix first:" lines and the
+line "Went back: <path>" after them. No other workflow of Build passes a line above "Went
+back:" to an agent. `inputs` may list the return of a later stage, such as Verify, beside
+it: `fixes` takes the entry of Build, and `implement-plan` the entries of the later stages.
+With that line the planner starts also when no criterion changed since the lock, and `step
+begin` gets the file of the verdict, so one go-back is planned once. The planner then
+rewords the criterion, plans another way, or reports that it is blocked, which ends with the
+planner's question. `fixes` exits with 3 when it cannot read that verdict.
 
 A screen file that a step changed outside the Files of its plan is restored and is in no
 commit. `checks.cjs screens <id>` writes its path to `.reports/outside-files.md`, the step

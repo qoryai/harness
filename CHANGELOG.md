@@ -557,8 +557,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Build's stage in the `process.yaml` of `software-factory` lists the workflow
   `analyze-feedback` first, as the one entry of a loop of 2 rounds. The entry has
   `when: {feedback: new}`. Qory Apiary starts the session only on new feedback, which a
-  member's note or a return by a run of Verify makes. With no new feedback it passes the
-  loop over. Before, no run started `analyze-feedback`.
+  member's note makes. With no new feedback it passes the loop over. Before, no run started
+  `analyze-feedback`.
 - `implement-plan` builds each point of the feedback that `analyze-feedback` sorts as a
   fix. After the demo scripts and before the open findings, the session runs `checks.cjs
   feedback points` and runs one step `fix:p<N>` for each line "Fix first: p<N>: <change>".
@@ -1164,8 +1164,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   custom type `feedback` with its push check, the rule for the question of a point, and the
   verbs `feedback open` and `feedback points`. `reply-writer` also adds the `reply` of each
   entry of a file whose path it gets from a workflow. Build's process entry starts the
-  workflow on new feedback, which a member's note or a return by a run of Verify makes. An
-  answer to a question is a source with the id `an_` of its note. `feedback open` prints
+  workflow on new feedback, which a member's note makes. An answer to a question is a source
+  with the id `an_` of its note. `feedback open` prints
   after it a line `Question of <id>: <question>` with the question in the newest questions
   whose answer, or an earlier answer in its history, has the text of the note and its time
   to the second; each answer pairs with one note, in one order in `feedback open` and in the
@@ -2651,6 +2651,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `docs/process.md` says that a return of the work item to Build is not new feedback on its
+  own: `analyze-feedback` does not run first, and Build starts at its next entry. Before, it
+  named a run's return, a Move back on an escalation included, as feedback. (1255 (a))
 - A build plan and a fast-track proposal have no `lint`, `types`, `build` or `full` row,
   and a stored plan with those rows still passes its check, which ignores them. `run lint`,
   `run types` and `run build` run the command that `commands` of the repository's
@@ -2835,8 +2838,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   too. "What a push fails on" of `writing-questions` no longer lists when a reopen passes.
 - "Locked files" of `running-a-workflow` no longer has the example of the lock line "Then
   lock that version", which no lock prints.
-- `docs/process.md` says that feedback is also a run's return of the work item to Build,
-  a Move back on an escalation included. Before, it named only a run of a later stage.
 - Build and Verify use the acceptance criteria version that Qory Apiary serves as approved,
   and ask nothing about a newer version that does not count. This needs qory at commit
   `6a684fcf`, whose push check has the approved version in its store beside the newest one.
