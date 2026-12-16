@@ -1,9 +1,6 @@
-// The reader of a workflow hook's program, which the verb hooks of core runs: the file at the
-// hook's path in qory.branch_base.commit of inputs.json, the commit where the work branch was
-// cut from the target's history, so that no commit of the run runs as the program. git show
-// writes it into the folder that the verb gives.
-// shortcut: qory reads the programs at target_version, which inputs.json does not list, and
-// branch_base is the nearest commit that it lists; read target_version once inputs.json has it.
+// The reader of a workflow hook's program, which the verb hooks of core runs: git show writes
+// the file at the hook's path in qory.branch_base.commit of inputs.json into the folder that
+// the verb gives. No session of the run wrote that commit, so no session can change the program.
 'use strict';
 
 const fs = require('node:fs');
