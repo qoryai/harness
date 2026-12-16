@@ -295,7 +295,8 @@ of "The commands" for that folder.
 
 With a line "From a change request:", the change description and the notes are the person's
 words, and a later note wins. A note or a fact that the run gives changes a newest proposal
-as a review comment does. Propose the whole change, also what the target has already. Write
+as a review comment does. Propose the whole change, also what the target has already. With
+`none` on the line "The change so far:", the change description shows the change. Write
 "Standard track.". List neither the change description nor the file of the change so far
 under `## Sources`.
 

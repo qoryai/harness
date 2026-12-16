@@ -112,5 +112,6 @@ When the proposal, its sources and the target do not settle a value, search the 
 ## From a change request
 
 With a line "From a change request:", the spec and the criteria cover the whole change, also
-each rule that its code changes already. List neither the change description nor the file of
-the change so far under `## Sources`.
+each rule that its code changes already. With `none` on the line "The change so far:", the
+change description shows the change. List neither the change description nor the file of the
+change so far under `## Sources`.

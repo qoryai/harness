@@ -942,10 +942,11 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
     'Agents record each demo scenario as a demo video or pictures, run the acceptance',
-    'checks from Build, and mark each acceptance criterion Met or Not met. A failure',
-    'returns the work item to Build, at most 2 times for each reason. The stage',
-    'changes no code. It ends with the verification and the recorded demos. On the',
-    'Fast track, no agent runs here: you check and approve the change.']
+    'checks from Build, and mark each acceptance criterion Met or Not met. When',
+    'Verify finds a failure, the work item returns to Build, at most 2 times for the',
+    'same failure. The stage changes no code. It ends with the verification and the',
+    'recorded demos. On the Fast track, no agent runs here: you check and approve the',
+    'change.']
     .map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
@@ -5993,7 +5994,7 @@ test('process.yaml describes Build and its approval as approved', () => {
   const approval = 'with no member after a clean review, or with the member who accepts an ' +
     'escalation';
   assert.deepEqual([template, stageOf('Build').description, stageOf('Release').description], [
-    'Each work item starts from a ticket, or from a change request someone opened. Agents ' +
+    'Each work item starts from a ticket, or from a change request. Agents ' +
       'take it through the stages. A member approves the result of each stage before the next ' +
       'stage starts, except Build, whose approval Qory Apiary records ' + approval +
       '. Changes go to your repositories through the destination you connect.\n\n' +

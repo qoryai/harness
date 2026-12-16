@@ -107,7 +107,7 @@ Shape writes it." at each start.
 of steps 2, 3 and 5 the planner's fact and each pending item of `write-proposal`, quoted.
 Keep in the log what it pushed, as its report.
 
-1. Run `starts` with `write-proposal` and the limit 2, as "Limits" lists.
+1. Run `starts` with `write-proposal` and the limit 2.
 2. Run `notes <agent> --tree` before each start of steps 2, 3 and 5. Start
    ${qory:agents/explorer} with the input file's path, the artifact folder, the notes, and
    what to settle: what the change description and the notes ask, and what of it the code

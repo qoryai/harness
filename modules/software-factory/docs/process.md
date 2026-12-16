@@ -10,7 +10,7 @@ Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qo
 
 `process.yaml` is a `qory.process/v2` document (`process.yaml:11`), whose schema is
 `skills/running-a-software-workflow/schemas/process.schema.json`. Its `processes` list every
-process of a workspace made from the template (`process.yaml:27-287`). A process is a chain
+process of a workspace made from the template (`process.yaml:27-288`). A process is a chain
 of stages, and a work item can be in several processes at once.
 
 - `start` lists what starts the process: `take_in: true`, `event: <kind>`, `feedback: new`
@@ -27,19 +27,19 @@ of stages, and a work item can be in several processes at once.
 
 This template has five processes:
 
-- **Deliver** (`process.yaml:28-199`): Explore, Shape, Build, Verify and Release. It starts
+- **Deliver** (`process.yaml:28-200`): Explore, Shape, Build, Verify and Release. It starts
   at take in.
-- **Resolve conflicts** (`process.yaml:200-222`): it runs `resolve-conflicts` on the event
+- **Resolve conflicts** (`process.yaml:201-223`): it runs `resolve-conflicts` on the event
   `change.conflicted` or from the menu.
-- **Analyze feedback** (`process.yaml:223-254`): it runs `analyze-feedback` on new feedback
+- **Analyze feedback** (`process.yaml:224-255`): it runs `analyze-feedback` on new feedback
   or from the menu, once the work item has reached Build. Its `changes-requested` moves
   Deliver back to Build. It has the output `build-ledger`, which it never writes, so that a
   pull fetches the newest build ledger, where the open fixes are. It also picks the stage
   where a work item taken in from a change request starts, since `start_stage.picked_by`
   of Deliver is set to its id ("The start of a change request" below).
-- **Fix failed checks** (`process.yaml:255-277`): it runs `fix-failed-checks` on the event
+- **Fix failed checks** (`process.yaml:256-278`): it runs `fix-failed-checks` on the event
   `change.checks_failed` or from the menu.
-- **Update from base** (`process.yaml:278-287`): one stage with no workflow, on the event
+- **Update from base** (`process.yaml:279-288`): one stage with no workflow, on the event
   `change.out_of_date`.
 
 Resolve conflicts, Analyze feedback and Fix failed checks each have one stage with one
@@ -391,17 +391,17 @@ escalation (`process.yaml:5`). A stage with an open blocking finding stays at it
 a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
-`deliver: {send: after_gate}` (`process.yaml:310`), and Qory Apiary sends such a type when
+`deliver: {send: after_gate}` (`process.yaml:311`), and Qory Apiary sends such a type when
 an approval at a gate covers the version.
 
 ## Verify and its returns
 
-Verify has `shared_run: true` (`process.yaml:149`). Its sessions are `record-demos`, when
+Verify has `shared_run: true` (`process.yaml:150`). Its sessions are `record-demos`, when
 the work item has `demo-scenarios`, then `verify-implementation`, then `review-verification`
-(`process.yaml:169-177`).
+(`process.yaml:170-178`).
 
 `record-demos` and `review-verification` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:171`, `:176`). When either
+`{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:172`, `:177`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `record-demos` ends so after a setup fault
 (`skills/workflow-record-demos/SKILL.md:114`). Qory Apiary counts the returns of each
@@ -452,7 +452,7 @@ is `{track: fast-track}`.
   loop that no condition passes over: the loop of the track.
 - Verify's inputs `spec` and `acceptance-criteria` have `unless`, and so have the entries
   `verify-implementation` and `review-verification` and the output `verification`
-  (`process.yaml:150-189`). `record-demos` has no track condition: it runs only with
+  (`process.yaml:151-190`). `record-demos` has no track condition: it runs only with
   `demo-scenarios`, which Shape makes. So on a work item that skipped Shape, Verify runs no
   workflow, fails no check of an output, and stays at its gate. A member checks the change
   and approves it.
@@ -564,9 +564,9 @@ holds them.
 ## Gates and approvals
 
 Release runs no workflow. Each stage of Deliver but Build ends with a gate at which a member
-approves the result (`process.yaml:52`, `:77`, `:190`, `:199`).
+approves the result (`process.yaml:52`, `:77`, `:191`, `:200`).
 
-Release has `hands_over: true` (`process.yaml:195`), and no earlier stage has the key. The
+Release has `hands_over: true` (`process.yaml:196`), and no earlier stage has the key. The
 change is handed over for people to review from the first stage with `true` on, and every
 later stage keeps it handed over. A stage without the key has `false` (qory
 `contracts/harness/v1/process.schema.json:165`, at commit `f714a91c`). qory checks that the
@@ -585,7 +585,7 @@ these inputs to a run is not checked here.
 In this template, Build's approval at its gate `none` covers the newest version of each of
 Build's outputs that a workflow of Build wrote. A version with a `decision` is left out.
 Verify has five of Build's outputs as inputs: `pull-request`, `acceptance-lock`,
-`build-ledger`, `build-plan` and `demo-script` (`process.yaml:150-168`). So Verify reads
+`build-ledger`, `build-plan` and `demo-script` (`process.yaml:151-169`). So Verify reads
 the approved version of each.
 
 A member can approve a stage, or request changes, only while the stage is at its gate, not
@@ -598,7 +598,7 @@ Qory Apiary's states are `running`, `waiting_inputs`, `waiting_answers`,
 ## The schemas of custom types
 
 For a custom type, `process.yaml` has the same JSON Schema as
-`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:311`).
+`skills/running-a-software-workflow/schemas/<type>.schema.json` (`process.yaml:312`).
 
 Qory Apiary checks a run's version of a custom structured type against the `json_schema`
 of the run's process version: the schema that the harness file had when that version was

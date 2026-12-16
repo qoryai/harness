@@ -3537,7 +3537,12 @@ test('a work item from a change request: Shape writes the proposal that it lacks
     'from a newest proposal, so are a change that nobody asked for'));
   // The decision record compares with the target before the change request, as the spec does.
   assert.ok(read('skills/writing-decisions/SKILL.md').includes('With a line "From a change ' +
-    'request:", cite for "Today:" each changed file with its line in the working folder.'));
+    'request:", cite for "Today:" the changed file\'s line in the working folder.'));
+  // A base with no commit has no diff, so the change description shows the change.
+  for (const name of ['writing-proposals', 'writing-specs', 'writing-decisions']) {
+    assert.ok(read(`skills/${name}/SKILL.md`).includes('With `none` on the line "The change ' +
+      'so far:", the change description shows the change.'), name);
+  }
   assert.ok(read('skills/checking-decisions/SKILL.md').includes('With a line "From a change ' +
     'request:", check the facts against the file on "The change so far:" too.'));
   // Only with the line does a word on the proposal reach its writer, and the planner lists it.
