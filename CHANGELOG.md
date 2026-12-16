@@ -9,23 +9,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `analyze-feedback` picks the stage where a work item taken in from a change request
-  starts, as Deliver's `start_stage.picked_by` asks. With no stage in `work-item show` and a
-  `change-description` of Qory Apiary in the artifacts, the triager reads that description,
-  the notes of the take in and the diff, and the run sends its pick and one reason with
-  `qory run verdict passed --stage <id> --stage-reason "<reason>"`. With no pick, the run
-  escalates with "The run could not pick where the work starts." The notes count as sorted:
-  each change that they ask for is a fix at the stage that makes the change, and elsewhere
-  they have no point. `checks.cjs stage-ids` prints the stages of `start_stage.from`, and
-  `feedback open` reads notes of the kinds `comment` and `take_in`.
+  starts, as `start_stage.picked_by` of Deliver sets. With no stage in `work-item show` and
+  a `change-description` of Qory Apiary in the artifacts, the triager reads that
+  description, the notes of the take in and the diff, and the run sends its pick and one
+  reason with `qory run verdict passed --stage <id> --stage-reason "<reason>"`. With no
+  pick, the run escalates with "The run could not pick where the work starts." The notes
+  count as sorted: each change that they ask for is a fix at the stage that makes the
+  change, and elsewhere they have no point. `checks.cjs stage-ids` prints the stages of
+  `start_stage.from`, and `feedback open` reads notes of the kinds `comment` and `take_in`.
 - `checks.cjs verdict passed --stage <id> --stage-reason "<reason>"` checks the flags before
-  the same verdict of qory: the id is of a stage in `start_stage.from` of a `process.yaml` of
-  the harness, and the reason is one line of at most 300 characters.
+  the same verdict of qory: the id is of a stage in `start_stage.from` of a `process.yaml`
+  of the harness, and the reason is one line of at most 300 characters.
 - While a work item from a change request has no acceptance criteria, no request in its
   feedback is a change of a criterion. Criteria of a cancelled run count as none, unless a
   gate approved them; withdrawn criteria count.
 - The push check of `change-description` refuses every push: Qory Apiary writes the type.
-- `end --offline` takes a version that Qory Apiary wrote, with a `writer` of the kind `apiary`.
-
+- `end --offline` takes a version that Qory Apiary wrote, with a `writer` of the kind
+  `apiary`.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of
   their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks
   and Update from base. Each has one stage with one workflow, no loop, the gate `none` and

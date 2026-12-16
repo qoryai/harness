@@ -35,8 +35,8 @@ This template has five processes:
   or from the menu, once the work item has reached Build. Its `changes-requested` moves
   Deliver back to Build. It has the output `build-ledger`, which it never writes, so that a
   pull fetches the newest build ledger, where the open fixes are. It also picks the stage
-  where a work item taken in from a change request starts, as Deliver's
-  `start_stage.picked_by` names it ("The start of a change request" below).
+  where a work item taken in from a change request starts, since `start_stage.picked_by`
+  of Deliver is set to its id ("The start of a change request" below).
 - **Fix failed checks** (`process.yaml:256-278`): it runs `fix-failed-checks` on the event
   `change.checks_failed` or from the menu.
 - **Update from base** (`process.yaml:279-288`): one stage with no workflow, on the event

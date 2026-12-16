@@ -92,8 +92,8 @@ the scenario writer, the questions writer and the reply writer.
    `<skill folder>/checks.cjs verdict passed --stage <id> --stage-reason "<reason>"`, then
    `<qory> run verdict passed` with the same flags; after a failure, fix the flags and run
    it once more. End with "The work starts at <name>. <reason>", with the stage's name. With
-   none, end as "Points" lists, `escalate`, one `run_again` point: "The run could not pick
-   where the work starts."
+   none, end as "Points" lists, with one `run_again` point: "The run could not pick where
+   the work starts."
 
 ## Criterion changes
 

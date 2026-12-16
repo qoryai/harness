@@ -50,9 +50,8 @@ code that the feedback is about. Then pick the first sort that fits:
 A `question` about one criterion has its `output` and `item`; any other has neither. With a
 pick, sort any other request in the note as above.
 
-With a `change-description` of `writer.kind` `apiary` in `index.json`, and no
-`acceptance-criteria` but cancelled versions with no `approvals`, read the description as
-criteria. Sort each request as a `fix` with no `output` and no `item`, or a `question`.
+With a `change-description` of Qory Apiary and no `acceptance-criteria`, read the
+description as criteria, and sort no request as a `criterion-change`.
 
 ## A pick on a question of Build
 

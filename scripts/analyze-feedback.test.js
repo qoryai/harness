@@ -2749,7 +2749,7 @@ test('the verbs of feedback take a work item in no stage, with no ledger and no 
   }
 });
 
-test('with a change description and no criteria, no point changes a criterion, at any stage', () => {
+test('with a change description and no criteria, no point changes a criterion', () => {
   const BUILD = { ...START, stage: { ...START.stage, id: 'st_6ns22c4pav', name: 'Build' } };
   const TO_FIX = 'Set the sort of point p2 to fix, with no output and no item.';
   const CUT = 'Remove output, item and criterion from point p2.';
@@ -2779,7 +2779,9 @@ test('with a change description and no criteria, no point changes a criterion, a
       undefined, BUILD);
   };
   fails(cancelled({ approvals: [] }), TO_FIX);
-  assert.ok(!cancelled({}).lines.includes(TO_FIX));
+  // Approved at a gate, they count here, and the older check still refuses the change: no
+  // criteria version counts for a run.
+  fails(cancelled({}), 'Set the sort of point p2 to fix, question or outside.');
 });
 
 test('stage-ids prints the stages of start_stage.from only for a work item that needs its ' +
@@ -2846,9 +2848,9 @@ test('the skill picks the start of a work item in no stage, and sends it with th
   const pick = flat(SORTING.slice(SORTING.indexOf('## The start of the work')));
   for (const part of [text, pick]) assert.doesNotMatch(part, /\b(Explore|Shape|Build|Verify)\b/);
   assert.doesNotMatch(WORKFLOW + SORTING, /st_[0-9a-z]{10}/);
-  assert.ok(flat(SORTING).includes('With a `change-description` of `writer.kind` `apiary` in ' +
-    '`index.json`, and no `acceptance-criteria` but cancelled versions with no `approvals`, ' +
-    'read the description as criteria.'));
+  assert.ok(flat(SORTING).includes('With a `change-description` of Qory Apiary and no ' +
+    '`acceptance-criteria`, read the description as criteria, and sort no request as a ' +
+    '`criterion-change`.'));
   const triager = read('software-factory/agents/feedback-triager.md');
   assert.ok(triager.includes('\nStart:\n- <stage id>: <reason>\n'));
   assert.ok(flat(triager).includes('no line "Not asked:" and no "Pick the start:"'));
