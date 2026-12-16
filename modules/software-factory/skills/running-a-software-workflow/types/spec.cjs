@@ -22,7 +22,7 @@ module.exports = (lib) => {
   const SCREEN_POINT = /^Mockup screen:[ \t]*(`?)[a-z0-9][a-z0-9-]{0,31}\1\.?$/;
 
   // screenPoints finds each point "Mockup screen:" of list, the lines of spec.md, that is not
-  // SCREEN_POINT, as checking-specs (SKILL.md:39: "with exactly one screen id") lists. It
+  // SCREEN_POINT, as checking-specs (SKILL.md:40: "with exactly one screen id") lists. It
   // reads each point outside a code block, in any section, as the pack reads them, and names
   // the ### part of ## Changes that has the point, or spec.md for a point in no part.
   function screenPoints(run, list) {
@@ -51,7 +51,7 @@ module.exports = (lib) => {
     const md = files.get('spec.md');
     run.did('screen points');
     screenPoints(run, lines(md));
-    // checking-specs (SKILL.md:40: "no `![` or `<img`"): no image, as the decision record
+    // checking-specs (SKILL.md:41: "no `![` or `<img`"): no image, as the decision record
     // refuses it, also in code.
     markdownText(run, 'spec.md', md, { everyImage: true });
   }

@@ -2651,6 +2651,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The spec writer writes no question, rule or point on internal work, such as lint, a build
+  or passing tests, also when the ticket asks for it, as before no criterion. The spec
+  reviewer counts such an item that the drafts drop as no finding.
 - `docs/process.md` says that a return of the work item to Build is not new feedback on its
   own: `analyze-feedback` does not run first, and Build starts at its next entry. Before, it
   named a run's return, a Move back on an escalation included, as feedback. (1255 (a))

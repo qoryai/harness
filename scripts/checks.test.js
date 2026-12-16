@@ -3632,6 +3632,24 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   passes(push(root, 'spec'));
 });
 
+// A spec states no internal work, such as lint or a build, in any form, also when the ticket
+// asks for it, and the spec reviewer counts no such item that the drafts drop.
+test('a spec leaves internal work out of every question, rule, point and criterion', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  const writing = read('skills/writing-specs/SKILL.md');
+  assert.ok(writing.includes('Write a question, a rule, a point or a criterion only on what ' +
+    'the product does for its users, never on internal work'));
+  assert.ok(writing.includes('updated docs or CI, also when the ticket asks for it. Mark a ' +
+    'stored criterion on internal work removed, as Ids lists.'));
+  const checking = read('skills/checking-specs/SKILL.md');
+  assert.ok(checking.includes('unless the writer\'s questions or a `Stays:` point cover it, or ' +
+    'it is internal work.'));
+  assert.ok(checking.includes('A question, a rule, a point or a criterion on internal work, ' +
+    'such as lint, type checks, a build, passing tests or CI, also when the ticket asks for ' +
+    'it, is no finding: the writer drops it.'));
+});
+
 test('review comments: a reply cites a question that exists and, when asked, is not withdrawn', () => {
   fails(push(fixture(['review-comments.json', '"question": "q4"', '"question": "q8"']), 'review-comments'),
     /^Set the question of reply 1 of c2 to an id of this run's questions\. The question of reply 1 of c2 is "q8", which is not there\.$/);

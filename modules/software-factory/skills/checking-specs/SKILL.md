@@ -14,7 +14,8 @@ spec", then the check list.
    proposal, in the answers and the decided questions, and in the review comments on the
    drafts. A quote that differs from its source is a finding, and so is each item that the
    drafts drop, narrow or widen, such as a value that a decided question settles and the
-   spec leaves out, unless the writer's questions or a `Stays:` point cover it.
+   spec leaves out, unless the writer's questions or a `Stays:` point cover it, or it is
+   internal work.
 2. A criterion whose text moved to another id than in the newest version is a finding.
 3. A rule with no criterion, unless its "After" waits for an answer, a criterion that rests
    on no rule, and a criterion whose values differ from its rule are findings that quote
@@ -50,8 +51,9 @@ and no `![` or `<img`. Judge the rest:
   changes with another answer.
 - Each exclusion that a person recorded is a `Stays:` point that no rule contradicts.
 - Each criterion is one checkable statement, none stated as met.
-- A criterion on internal work, such as lint, type checks, a build, passing tests or CI, is
-  no finding: the writer drops it.
+- A question, a rule, a point or a criterion on internal work, such as lint, type checks, a
+  build, passing tests or CI, also when the ticket asks for it, is no finding: the writer
+  drops it.
 - Nothing in the drafts comes from no source, and "Sources" lists every page and file used.
 
 ## Review of a change from a person's feedback
