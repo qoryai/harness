@@ -8,15 +8,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- A checkout extending the `software` stack can add workflow hooks in its `qory.yaml`, at
-  most 3 per point, 10 per workflow, and 10 minutes each. The points take `check`, `review`
-  and `enrich` hooks: `after-plan`, `after-checks-locked`, `after-implementation-round`,
-  `after-review-round`, `after-small-change` and `after-verify` at the end of their
-  sessions. `before-matrix`, at the start of `verify-implementation`, takes `check` and
-  `enrich` hooks.
-- Two points inside a session take `check` and `enrich` hooks: `after-code-map` in
-  `plan-implementation` and `after-deliverable` in `implement-plan`. `checks.cjs hooks
-  <point>` runs the hooks of a point and records each in `.reports/hooks-<session>.json`.
+- The `software` stack declares hook points: `after-plan`, `after-checks-locked`,
+  `after-implementation-round`, `after-review-round`, `after-small-change` and
+  `after-verify` for `check`, `review` and `enrich` hooks, and `before-matrix` for `check`
+  and `enrich` hooks. `extending.hooks` sets 3 hooks per point, 10 per workflow and 10
+  minutes each.
+- The `software` stack declares two hook points inside a session for `check` and `enrich`
+  hooks: `after-code-map` in `plan-implementation` and `after-deliverable` in
+  `implement-plan`. `checks.cjs hooks <point>` runs the hooks of a point and records each in
+  `.reports/hooks-<session>.json`.
 - `analyze-feedback` picks the stage where a work item taken in from a change request
   starts, as `start_stage.picked_by` of Deliver sets. With no stage in `work-item show` and
   a `change-description` of Qory Apiary in the artifacts, the triager reads that
