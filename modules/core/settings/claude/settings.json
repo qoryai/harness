@@ -63,6 +63,9 @@
       "Edit(//tmp/qory-artifacts/.reports/*.json.lock*)",
       "Edit(/.qory/artifacts/.reports/*.json.lock*)",
       "Edit(./.qory/artifacts/.reports/*.json.lock*)"
+    ],
+    "additionalDirectories": [
+      "$QORY_HARNESS_HOME/claude/plugin"
     ]
   }
 }

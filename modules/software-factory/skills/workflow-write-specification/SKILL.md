@@ -23,15 +23,15 @@ proposal writer, the questions writer, the questions reviewer and the reply writ
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`, and take `run.id` and `verdict`. A small
-   skill's step 1 then only pulls. After
-   "Nothing pulled", follow only `write-requirements`, alone. With a `change-description` in
-   `index.json`, do "A work item from a change request". With none, `<P>` is the
-   `version.number` of the entry of `inputs` whose `type` is `proposal`: run
-   `<qory> artifact pull proposal --version <P>`, and give every agent, also of a small
-   workflow, the line "Proposal: read <folder>/proposal/main/v<P>/, and no newer version."
-   With an entry of `inputs`
-   whose `type` is `build-report` and whose `from` is `move`, run
+1. Pull, then run `<qory> work-item show`, and take `run.id` and `verdict`. When `verdict`
+   has a version, run `<qory> artifact pull verdict --version <N>` for its `version.number`.
+   A small skill's step 1 then only pulls. After "Nothing pulled", follow only
+   `write-requirements`, alone. With a `change-description` in `index.json`, do "A work item
+   from a change request". With none, `<P>` is the `version.number` of the entry of `inputs`
+   whose `type` is `proposal`: run `<qory> artifact pull proposal --version <P>`, and give
+   every agent, also of a small workflow, the line "Proposal: read
+   <folder>/proposal/main/v<P>/, and no newer version." With an entry of `inputs` whose
+   `type` is `build-report` and whose `from` is `move`, run
    `<qory> artifact pull build-report --version <N>` for its largest `version.number`, and
    give the line "Moved build report: <folder>/build-report/main/v<N>/build-report.md" at
    each start of the planner and, with the notes, to `write-requirements` alone.
