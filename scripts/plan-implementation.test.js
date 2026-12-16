@@ -72,6 +72,18 @@ test('the skill starts the code explorer, the build planner and the plan reviewe
   assert.match(text, /This workflow requires subagents\./);
 });
 
+// A later session of the run plans from the code explorer's report of an earlier session, so it
+// does not explore the same code again.
+test('the skill starts no code explorer when the run has its report', () => {
+  const order = section(skill('workflow-plan-implementation'), 'The order of the run')
+    .replace(/\s+/g, ' ');
+  const reuse = order.indexOf('When `<folder>/.reports/` holds a report of the code explorer ' +
+    'from an earlier session of this run, start no explorer: use the newest, ' +
+    '`code-explorer-<n>.md` with the largest `<n>`. Otherwise run `notes` for the explorer');
+  assert.ok(reuse > 0);
+  assert.ok(reuse < order.indexOf('start ${qory:agents/explorer}'));
+});
+
 test('the skill takes a Fast track attempt back before any agent, with the ledger step revert', () => {
   const text = skill('workflow-plan-implementation');
   const flat = (part) => part.replace(/\s+/g, ' ');
@@ -197,12 +209,11 @@ test('each change of the plan is reviewed again, also after the last review', ()
   assert.ok(failures.includes('The run goes round, as "Points" of `running-a-workflow` lists. ' +
     'The end of "The build ledger" when no start of the plan reviewer is left is an end where ' +
     'the starts of an agent ran out'));
-  // The plan pushed with review findings left goes round too: the step is recorded as failed,
-  // so the next round plans again from the pushed plan with the points as "Fix first:" lines
-  // (scripts/ledger.test.js runs the ledger part).
-  assert.ok(failures.includes('and so is "The run pushed build plan with review findings ' +
-    'left." Before such an end, run `step end plan failed`, with the version that the push ' +
-    'stored.'));
+  // A plan pushed with findings left goes round no more: a finding that breaks nothing gets
+  // no point, as "Findings" of running-a-workflow lists, and one for a person escalates.
+  assert.ok(failures.includes('the starts of an agent ran out. Before such an end, run `step ' +
+    'end plan failed`.'));
+  assert.ok(!failures.includes('review findings left'));
   assert.ok(order.includes('When findings are left that get a point, run `step end plan ' +
     'failed` with the same flags instead.'));
   assert.ok(skill('workflow-implement-plan').replace(/\s+/g, ' ').includes('`<n>` is the ' +

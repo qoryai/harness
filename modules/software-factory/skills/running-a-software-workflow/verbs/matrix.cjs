@@ -375,8 +375,8 @@ module.exports = (lib) => {
     writeDraft(io, call, { lock: number, number: judged.number, matrix, notVerified,
       demos: evidence() });
     const met = matrix.filter((row) => row.state === 'met').length;
-    io.print([], `Wrote ${FILE} for ${commit.slice(0, 12)}: ${met} met, ${matrix.length - met} ` +
-      `not met, ${notVerified.length} not verified.`);
+    io.print([], `${met} met, ${matrix.length - met} not met, ${notVerified.length} not verified ` +
+      `at ${commit.slice(0, 8)}.`);
     return 0;
   }
 

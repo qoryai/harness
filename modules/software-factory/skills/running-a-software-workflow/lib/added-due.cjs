@@ -4,7 +4,7 @@
 // about it, of a kind that opens a criterion (change-kinds.json). A session of
 // plan-implementation pushes the criteria with the new criterion first and its record after,
 // as "A person's comment on a criterion" of
-// workflow-plan-implementation (SKILL.md:149-153: "For an add, push the criteria first") lists:
+// workflow-plan-implementation (SKILL.md:151-155: "For an add, push the criteria first") lists:
 // Qory Apiary takes a record only about a criterion that a stored version has. When the push of
 // the record fails, or the session ends between the two pushes, no person is told of the
 // new criterion.

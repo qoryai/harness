@@ -92,7 +92,10 @@ with its Criteria cell.
 
 One `targeted` row per test tool, and a `serve` row when a criterion is planned as `Demo`, in
 the columns of the example. Lint, types, build and the full suite run the commands of the
-repository's `qory.yaml`, so write no row for them.
+repository's `qory.yaml`. Outside "No full test suite", write no deliverable, Change, row
+or Summary line on them, no Change that runs a whole test suite or changes the script that
+runs it, and no change to a command of `qory.yaml`, also when the ticket, the spec or an
+answer asks for it.
 
 - **targeted:** one row per test tool. Write `{path}` where the paths of the test files go,
   or `{folder}` where their folder goes. Test files are globs in backticks; no file matches
@@ -109,8 +112,9 @@ When no command of the repository meets "The commands" for a kind, copy the modu
 that kind that the session gives you,
 `<kind> | <command> | <test files> | <result file> | <format> | module: <name>`, with
 `module: <name>` as Source. Copy each `targeted`
-line into a separate row, with its `{path}` or `{folder}` unchanged. A line
-`App address: <url>` after the `serve` line gives the address.
+line into a separate row, with its `{path}` or `{folder}` unchanged, and narrow its Test
+files to the files that the tool's config runs, such as its include list or test folder. A
+line `App address: <url>` after the `serve` line gives the address.
 
 ## No full test suite
 

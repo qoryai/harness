@@ -715,8 +715,7 @@ test('matrix: a green locked check is met, and a demo with film or pictures name
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   const got = matrix(wk);
   assert.equal(got.status, 0, got.out + got.err);
-  assert.equal(got.lines.at(-1), `Wrote verification.json for ${wk.commit.slice(0, 12)}: 4 met, ` +
-    '0 not met, 0 not verified.');
+  assert.equal(got.lines.at(-1), `4 met, 0 not met, 0 not verified at ${wk.commit.slice(0, 8)}.`);
   const doc = verification(wk);
   assert.equal(doc.target_version, wk.commit);
   // The criteria version is the approved one of the launch snapshot.
@@ -1908,9 +1907,8 @@ test('the skill starts no reviewer and records no verdict: the review session ru
   assert.doesNotMatch(WORKFLOW, /findings round|run verdict (?:passed|changes-requested)/);
   const end = oneLine(section(WORKFLOW, 'The end'));
   assert.ok(end.includes('Run no verdict command.'));
-  assert.ok(end.includes('The first line is the line of `matrix` and "The review of the ' +
-    'verification runs next.", such as "Wrote verification.json for 4e1c9b0a21ff: 3 met, 1 ' +
-    'not met, 0 not verified. The review of the verification runs next."'));
+  assert.ok(end.includes('The first line is the line of `matrix`, such as "3 met, 1 not met, ' +
+    '0 not verified at 4e1c9b0a."'));
   assert.doesNotMatch(oneLine(WORKFLOW), /qory writes the findings/);
   // The limit of the verdict is in modules/core/hooks/tool-guard.cjs: a skill has none.
   assert.doesNotMatch(WORKFLOW, /shortcut:/);
@@ -2238,7 +2236,7 @@ test('a session: a failed check is not met, and the matrix writes no question', 
   const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   const wrote = matrix(wk);
   assert.equal(wrote.status, 0);
-  assert.match(wrote.lines.at(-1), /: 3 met, 1 not met, 0 not verified\.$/);
+  assert.match(wrote.lines.at(-1), /^3 met, 1 not met, 0 not verified at [0-9a-f]{8}\.$/);
   assert.equal(recordOf(wk).matrix.find((row) => row.criterion === 'ac-4')?.state, 'not_met',
     JSON.stringify(recordOf(wk).matrix));
   assert.equal(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, before);

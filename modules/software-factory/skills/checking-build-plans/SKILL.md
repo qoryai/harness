@@ -57,3 +57,9 @@ command, and only with one. Judge the rest:
 - Each Change is in plain words.
 - The plan has no code and no secret.
 - Each finding has its three marks, and is plain text with no backticks and no asterisks.
+- Each `Point:` says what goes wrong in the work, in the words of the work item, and names
+  no deliverable id, Files, Criteria or Check of the plan.
+- No deliverable, Change, row or Summary line is on internal work, such as lint, type
+  checks, a build, a whole test suite or CI, also when the ticket, the spec or an answer
+  asks for it, except the deliverable of "No full test suite" of `planning-builds`. A plan
+  that leaves such work out is no finding.
