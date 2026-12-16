@@ -28,7 +28,8 @@ description: >-
   ticket's demo scenarios; the
   skills writing-demo-scenarios and checking-demo-scenarios; the agents scenario-writer and
   scenario-reviewer; the workflow-write-specification skill, which orchestrates one ticket's
-  Shape stage through those four workflows; the skills planning-shape and checking-shape;
+  Shape stage through those four workflows, and writes the proposal of a work item that
+  started from a change request; the skills planning-shape and checking-shape;
   the agents shape-planner and shape-reviewer; the workflow-analyze-feedback skill, which
   sorts the feedback of a person on one ticket's change; the skill sorting-feedback; the
   agent feedback-triager; the workflow-plan-implementation skill, which orchestrates one

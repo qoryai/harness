@@ -12,6 +12,7 @@ const { Context } = require('./context.cjs');
 const {
   REPORT_FILE, REVIEW_NONE, endDrafts, endList, leftLine,
 } = require('./end.cjs');
+const { workflowIn } = require('./outbox.cjs');
 const { pluginHome } = require('./plugin.cjs');
 
 // The arguments of end --offline, each once with a value. --inputs is the path of the run's
@@ -198,7 +199,7 @@ function offline(io, args) {
   const drafts = endDrafts(root, io.home, registry.types,
     { store, view, base: context.base, checked, plugin: io.plugin,
       place: { workingFolder: path.resolve(io.cwd), inputs, env: io.env },
-      verdict: () => (recorded === null ? null : body) });
+      verdict: () => (recorded === null ? null : body), workflow: workflowIn(inputs).name });
   const needed = reviewNeeded(root, context.index, args['--run'], earlier, checked,
     registry.types);
   const found = [...drafts, ...offlineReviews(root, home, needed, registry)];

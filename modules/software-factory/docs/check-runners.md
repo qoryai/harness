@@ -214,19 +214,19 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:234-237`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:235-238`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
 - The second case is the Build sessions of `plan-implementation`, `write-acceptance-checks`
-  and `implement-plan` on the standard track (`process.yaml:95-111`). A session of
+  and `implement-plan` on the standard track (`process.yaml:96-112`). A session of
   `analyze-feedback` is in the stage of Analyze feedback, which has no `pull-request`. Not
   checked: which other fast-track sessions match, since that depends on the members that
   qory writes.
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:251-265`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:252-266`).
 
 The changes that count:
 
@@ -259,12 +259,12 @@ The finding and the point:
   the run ends with the verdict escalate, or with no verdict in `analyze-request` before the
   last round of its loop, as the registry lists it under `ends_without_verdict`. A third
   failed end check whose findings have no point sends no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:598-649`). It escalates
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:594-645`). It escalates
   with one point in place of no verdict, the line of the workflow under `unfinished` of
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:214-233`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:215-234`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
@@ -401,7 +401,7 @@ compared: the check runs no proof of the kind
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
 (`skills/running-a-software-workflow/verbs/report-build.cjs:188-205`,
-`modules/core/skills/running-a-workflow/lib/outbox.cjs:149-160`).
+`modules/core/skills/running-a-workflow/lib/outbox.cjs:160-171`).
 
 ## The changed files of every folder
 
@@ -453,7 +453,7 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:280-282`, `:341`,
-`skills/running-a-software-workflow/lib/build.cjs:1129-1220`, `:1222-1246`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1143-1234`, `:1236-1260`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
 (`skills/running-a-software-workflow/verbs/matrix.cjs:344-347`). `check verification`

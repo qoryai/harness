@@ -13,8 +13,9 @@ and no asterisks. An open question stops no workflow.
 ## What you read
 
 The input file, the notes, `index.json`, the newest answers, decisions, review comments and
-version of each type, and of the newest mockup only `screens.json`. The passed run is the
-`writer.run_id` of the newest verdict `passed`.
+version of each type, and of the newest mockup only `screens.json`. With a line "From a
+change request:", read its file too. The passed run is the `writer.run_id` of the newest
+verdict `passed`, unless that is `run.id`.
 
 ## When each workflow runs
 
@@ -37,7 +38,7 @@ no follow of the workflow that writes the type settled it.
 
 1. Route each word to each output that it or its question concerns, a note with an
    `artifact_version_id` also to the type of that `id`, and a comment only on `proposal` to
-   no workflow.
+   no workflow, unless "A proposal that Shape writes" applies.
 2. For a word, also on the mockup, that asks for a screen that the newest spec does not list
    as `Mockup screen: <screen id>`, list `write-requirements`, then `draw-mockups`, until a
    follow of `write-requirements` after the word's `at`, whatever its outcome. Then list
@@ -73,3 +74,9 @@ these:
   the points of the stop.
 
 Write each other stop after "Stop:", and list no workflow.
+
+## A proposal that Shape writes
+
+With the line "Proposal: Shape writes it.", `write-proposal` is a small workflow before the
+others. It runs only for an output comment on `proposal`, an answer about it, or a word that
+asks for what the proposal does not state. After it pushes, list `write-requirements` again.

@@ -11,7 +11,7 @@ commit `b49421da`.
 
 An agent with no `paths` key reads every change
 (`qory contracts/harness/v1/README.md:1670-1677`), so the three reviewers have no `paths`
-key (`qory-module.yaml:87-88`). qory reads `paths` as one glob or a list of one glob or
+key (`qory-module.yaml:88-89`). qory reads `paths` as one glob or a list of one glob or
 more, so an empty list, `paths: []`, fails qory's read of the module, with this fix line
 (`qory internal/module/references.go:332-351`, `:389-410`,
 `qory internal/module/module.go:918`):

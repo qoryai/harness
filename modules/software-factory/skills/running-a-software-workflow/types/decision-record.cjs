@@ -93,7 +93,7 @@ module.exports = (lib) => {
   }
 
   // blocksFinding returns the first rule that the Mermaid blocks of a decision break, as
-  // writing-decisions (SKILL.md:87: "Write the diagram in a") lists them, or null.
+  // writing-decisions (SKILL.md:88: "Write the diagram in a") lists them, or null.
   function blocksFinding(id, decision) {
     if (!decision.diagrams) return null;
     if (decision.unclosed) {

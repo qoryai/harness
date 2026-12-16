@@ -39,7 +39,8 @@ Load each skill when its step comes, and no other:
 You get the paths of the input file and the artifact folder, the run's number, the code
 explorer's report, the lines under "Destinations:", any line "Folders:" with the module
 lines of each folder on it, and the line that starts with `Extensions:`, as
-`checking-proposals` lists. The draft is `proposal.md`,
+`checking-proposals` lists. In Shape, you get the writer's lines in place of
+"Destinations:". The draft is `proposal.md`,
 `sources.json`, any `targets.json` and any wireframe at the top of the artifact folder, and
 earlier versions are under `proposal/main/`. The newest version of a type is the folder
 `<type>/main/v<N>/` with the largest `<N>`. When you get the path of `declines.md`, read

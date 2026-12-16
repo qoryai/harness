@@ -39,3 +39,8 @@ Each finding, in plain text with no backticks and no asterisks, has a "Workflow:
 the one small workflow that changes the output. A finding that only a person can settle
 goes to the workflow whose output depends on the answer, marked `person`. A break that the
 checks script checks is no finding.
+
+## A proposal that Shape writes
+
+With the line "Proposal: Shape writes it.", read the newest `proposal` too: a word on it
+that it does not cover is a finding with "Workflow: write-proposal".
