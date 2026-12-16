@@ -549,9 +549,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // and installFailed true, with the lines of installLines, and its install.log copied to
   // installLog, which the result has, or null when it cannot. The hashes of the locked files
   // count then too. Its install of another form is red as a result.json of another form.
+  // secretsOf returns the secret values of the run, as judge takes it.
   function readStep({
     dir, place, id, pass, criterion, resultFile, format, minutes, fromLock, locked, what, log,
     committed = null, unread = null, foreign = null, installs = [], installLog = null,
+    secretsOf = () => [],
   }) {
     const check = lockedWords(criterion);
     const Check = `The locked check of ${criterion}`;
@@ -661,7 +663,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       ? regular(path.join(dir, 'result'), MAX_RESULT_BYTES) : null;
     const after = text && sha256Of(text) === data.result_file.sha256
       ? { time: '', sha256: data.result_file.sha256, text: text.toString('utf8') } : null;
-    return { ...judge({ result, before: null, after, resultFile, format, minutes, words }),
+    return { ...judge({ result, before: null, after, resultFile, format, minutes, words,
+      secretsOf }),
       ...kept, changed };
   }
 

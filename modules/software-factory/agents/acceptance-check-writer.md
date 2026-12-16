@@ -66,8 +66,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/reading-the-work}, next: the input.
 - ${qory:skills/writing-acceptance-checks}, next: the checks and the lock draft.
 - ${qory:skills/checking-acceptance-checks}, before you report.
-- ${qory:skills/exploring-code}, only when the build plan lists no helper or fixture that
-  you need.
+- ${qory:skills/exploring-code}, only when you need a helper or fixture the build plan
+  lacks.
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 the line "Further repositories: yes" or "no", the path of each check, and any finding or

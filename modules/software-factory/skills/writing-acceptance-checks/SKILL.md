@@ -16,7 +16,7 @@ Read the newest build plan, `build-plan/main/v<N>/build-plan.md` with the larges
 the newest approved acceptance criteria. A check path is a relative path with no space and
 no `.` or `..` part, whose file name has an extension, such as `tests/export.test.ts`;
 `n/a`, `none`, `-`, `TBD` and a scenario id are none. Each row of `## Deliverables` whose
-Check is a check path has one check at that path, for the criteria of its Criteria cell.
+Check is a check path has one check there, for the criteria of its Criteria cell.
 Where the spec and a newer criterion differ, the criterion applies.
 
 The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
@@ -31,11 +31,11 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 - For each criterion of the row, at least one test states the criterion's outcome as an
   assertion. Name the test by the criterion, such as `AC-4: each customer with the old hours
   gets a corrected reply`.
-- Call the code through its public functions, routes or commands, with the test framework
-  and helpers of its area.
+- Call the code through its public functions, routes or commands, where the build plan puts
+  it, with that area's test framework and helpers.
 - A check has no skip, xfail or only mark of any runtime.
 - A check runs only the tests its criteria need.
-- Stub each service on an outside host that the code calls, in the files of the check.
+- Stub each outside service that the code calls, in the files of the check.
 
 ## The command
 
