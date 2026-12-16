@@ -14,7 +14,7 @@ type_settings:
       "type": "object",
       "required": ["full_suite"],
       "properties": {
-        "full_suite": {"description": "Whether the session runs the full test suite.", "type": "boolean"}
+        "full_suite": {"type": "boolean"}
       }
     }
 process:
