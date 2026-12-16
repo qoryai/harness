@@ -219,11 +219,12 @@
 // a "Left out:" line for each one that does not, and last the path of the notes file,
 // `.notes/<agent>-<k>.md` of the artifact folder, the first folder that exists, where <k>
 // is 1 more than the starts of <agent> that notes recorded in the run. The file has the
-// text of each attached role note after its front matter, in a code fence. A role note of
-// more than 256 KB, or with a refused or control character, exits 3. A start for which no
-// role note applies has no notes file. notes records each start in
+// text of each attached role note after its front matter, in a code fence, then the text of
+// each file of qory.hook_notes of inputs.json, the notes of the enrich hooks of the run. A
+// role note of more than 256 KB, or with a refused or control character, exits 3. A start
+// with no role note and no hook note has no notes file. notes records each start in
 // .reports/note-starts.json, under the run that the harness home or begin gives, else local:
-// the names that attached and were left out and, with a role note, the notes file and its
+// the names that attached and were left out and, with a notes file, that file and its
 // SHA-256, under the lock .reports/note-starts.json.lock. note-starts.json, its lock with the
 // .break file, and the files under .notes/ are the only files that notes writes for this.
 // notes exits 3 for a role-notes.json or roles.json in another form, with the fix "Compose
