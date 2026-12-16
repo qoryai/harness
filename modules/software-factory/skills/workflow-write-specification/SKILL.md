@@ -102,8 +102,9 @@ planner and `shape-reviewer` the line "Proposal: Shape writes it." at each start
 ## Write the proposal
 
 `write-proposal` is a small workflow that you follow with these steps. In it, the writer of
-`running-a-workflow` is the proposal writer, and `<output>` is `proposal`. Keep in the log
-what it pushed, as its report.
+`running-a-workflow` is the proposal writer, and `<output>` is `proposal`. Give each agent
+of steps 2, 3 and 5 the planner's fact and each pending item of `write-proposal`, quoted.
+Keep in the log what it pushed, as its report.
 
 1. Run `starts` with `write-proposal` and the limit 2, as "Limits" lists.
 2. Start ${qory:agents/explorer} with the input file's path, the artifact folder, the notes,
@@ -116,9 +117,9 @@ what it pushed, as its report.
 4. Do the first item of "Questions and replies".
 5. Run `<skill folder>/checks.cjs check proposal --inputs <input file> <file>...` with each
    file under the writer's "Files:" but `declines.md`, as "Check before each review" lists.
-   Start ${qory:agents/proposal-reviewer} with the writer's paths, number, notes and report,
-   the `Extensions:` line, and the path of `declines.md` when the writer lists it. Decide on
-   its findings as "Findings" lists.
+   Start ${qory:agents/proposal-reviewer} with the input file's path, the artifact folder,
+   the run's number, the notes, the explorer's report, the `Extensions:` line, and the path
+   of `declines.md` when the writer lists it. Decide on its findings as "Findings" lists.
 6. Push those files as "Push only what changed" lists:
    `<qory> artifact push proposal <file>...`.
 7. Do the other items of "Questions and replies".

@@ -26,9 +26,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   feedback changes it, and leaves one of Explore. `checks.cjs shape-proposal` prints which,
   and the push check of `proposal` refuses any other push of a run of Shape. The proposal,
   the spec and the criteria cover the whole change, and state no part of it as done. Shape
-  may output a `proposal`, and the descriptions of the template, Shape, Build and Verify
-  cover such a work item. The end check asks for a track only in the verdict of
-  `analyze-request`, because the gate of Shape offers none.
+  may output a `proposal`, the summary and the descriptions of the template, Shape and Build
+  cover such a work item, and Verify's description is shorter. The end check asks for a
+  track only in the verdict of `analyze-request`, because the gate of Shape offers none.
 - `end --offline` takes a version that Qory Apiary wrote, with a `writer` of the kind
   `apiary`.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of

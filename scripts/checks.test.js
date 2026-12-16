@@ -3517,6 +3517,9 @@ test('a work item from a change request: Shape writes the proposal that it lacks
   assert.deepEqual([...steps.matchAll(/\$\{qory:agents\/([a-z-]+)\}/g)].map(([, id]) => id),
     ['explorer', 'proposal-writer', 'proposal-reviewer']);
   for (const words of ['Run `starts` with `write-proposal` and the limit 2',
+    // On an update, the agents get what the planner or a finding asks of the proposal.
+    'Give each agent of steps 2, 3 and 5 the planner\'s fact and each pending item of ' +
+      '`write-proposal`, quoted.',
     'Copy the newest `proposal`, as "Copy the newest version" lists.',
     // A run with no change to the proposal pushes none.
     'as "Push only what changed" lists: `<qory> artifact push proposal <file>...`']) {
@@ -11546,17 +11549,25 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
 
 // Shape writes the proposal of a work item from a change request, and its gate has no tracks.
 test('end: a proposal that Shape wrote needs no track in the verdict', () => {
-  const track = /^Record the verdict again with --track /;
-  const passedIn = (name) => {
+  // ended returns the end of a session of the workflow name that wrote and reviewed a proposal.
+  const ended = (name) => {
     const home = path.join(tmp, `track-of-${++folders}`);
-    composed.runHome(home, { run_id: 'run-1', workflow: { name, judges: true } });
+    composed.runHome(home, { run_id: 'run-1', workflow: { name, judges: true },
+      harness_extensions: {} });
+    const plugin = composed.pluginAt(home, PLUGIN_FOLDER);
     const root = fixture();
-    started(root, {});
-    return end(root, trackStub({ verdict: 'passed' }), composed.pluginAt(home, PLUGIN_FOLDER))
-      .findings.filter((line) => track.test(line)).length;
+    const run = (...args) => call({ cwd: tmp, artifacts: [root], plugin }, args);
+    passes(run('starts', 'run-1', 'write-proposal', '2'));
+    passes(run('check', 'proposal', '--inputs', path.join(home, 'inputs.json'),
+      ...FILES.proposal.map((file) => path.join(root, file))));
+    passes(run('starts', 'run-1', 'write-proposal-1-proposal-reviewer', '3'));
+    const report = path.join(root, '.reports', 'proposal-reviewer-1.md');
+    fs.writeFileSync(report, CLEAN);
+    passes(run('report', 'proposal-reviewer', report));
+    return end(root, trackStub({ verdict: 'passed' }), plugin);
   };
-  assert.equal(passedIn('write-specification'), 0);
-  assert.equal(passedIn('analyze-request'), 1);
+  passes(ended('write-specification'));
+  assert.match(ended('analyze-request').out, /Record the verdict again with --track standard\./);
 });
 
 // sessionsQory returns a stub qory whose pull has each version of verdict by this run that
