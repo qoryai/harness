@@ -228,8 +228,7 @@ function notesFile(agent, attached, left, bodies, hooks) {
   }
   if (hooks.length > 0) {
     out.push('## Hook notes', '',
-      'Read each note below before you start. A hook of the repository wrote it earlier in ' +
-      'the run.', '');
+      'Read each note below before you start. A hook wrote it earlier in the run.', '');
     hooks.forEach((one) => {
       out.push(`### ${short(String(one.hook))} at ${short(String(one.point))}`, '',
         fenced(one.text), '');
