@@ -254,6 +254,4 @@ made" of `running-a-software-workflow` before `step end plan done`.
 
 The run goes round, as "Points" of `running-a-workflow` lists. The end of "The build ledger"
 when no start of the plan reviewer is left is an end where the starts of an agent ran out.
-Before such an end, run `step end plan failed`, with the version that the push stored. A
-finding marked `writer` and `no break` that is left after the plan reviewer's last start
-gets no point, also one marked `direction`.
+Before such an end, run `step end plan failed`.

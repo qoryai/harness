@@ -75,11 +75,11 @@ The sequence (`process.yaml:86-115`):
    of an agent ran out, with only `run_again` points, ends `changes-requested`, which runs
    the entry again as the loop's next round; after the second round the stage ends with
    `round_limit`, for a member. A run with no verdict runs the entry again too.
-   `plan-implementation` and `write-acceptance-checks` give no point to a review finding
-   marked `writer` and `no break` that is left after the last review, so the plan or the
-   checks pass with it. `write-acceptance-checks` records the step `checks` as failed after
-   it locked checks with other review findings left, or with a locked check that still does
-   not fail on the start commit: `changes` of the next round lists each check that the
+   A review finding marked `writer` and `no break` that is left after the last review gets
+   no point (`running-a-workflow`, "Findings"), so the plan or the checks pass with it.
+   `write-acceptance-checks` records the step `checks` as failed after it locked checks with
+   a review finding marked `person` left, or with a locked check that still does not fail on
+   the start commit: `changes` of the next round lists each check that the
    stored lock changed as a cause of the run, with the points as its lines "Fix first:"
    (`skills/running-a-software-workflow/lib/rewrites.cjs`, `unfinished`). A member's accept
    of the escalation of that step ends the cause: the run reads it from the work item's

@@ -18,7 +18,7 @@ write only the copies of the versions script, `points.json`, `fault.json`, the p
 "Notes in a start", and a report that its agent did not write ("Check each report").
 
 Read only the agents' reports, what you need from `index.json`, your commands' output, and
-the input file, whole, with your file read tool. From `<qory> work-item show`, take only
+the input file, whole, in one read with no script. From `<qory> work-item show`, take only
 `run.number`, `run.id`, `run.workflow`, `stage.id`, `notes` and the members that your
 workflow's skill names.
 
@@ -94,20 +94,17 @@ Start a reviewer at most twice per draft, as "Count the starts" lists. A `clean`
 report ends this section for that draft. After a reviewer's last start, start no writer on
 its findings, except for "Check before each push".
 
-A finding marked `writer`, `no direction`, `no break` and `sentence` that is left after
-the last start gets no point. With no other finding left, do the pushes and end as "The end"
-lists. Each other finding left gets a point: `answer` for one marked `person`, and
-`run_again` for one marked `writer`. Its text is the finding's first `Point:` line without
-its label, with each indented line that continues it joined by one space, or the finding's
-first line when it has no `Point:` line.
+A finding marked `writer` and `no break` that is left after the last start gets no point.
+With no other finding left, do the pushes and end as "The end" lists. Each other finding
+left gets a point: `answer` for one marked `person`, and `run_again` for one marked
+`writer`. Its text is the finding's first `Point:` line without its label, with each
+indented line that continues it joined by one space, or the finding's first line when it
+has no `Point:` line.
 
 A finding marked `break` fails a push: push no <output>, and end with "The run could not
-settle its review findings, so it pushed no <output>." With any other finding left that gets
-a point, do the pushes, and end with "The run pushed <output> with review findings left."
-The first of these ends can go round, as "Points" lists. The second goes round only when the
-skill of your workflow names it as an end that goes round, with these points as its lines
-"Fix first:". Otherwise the pushed <output> stands, so a member decides on the findings
-left.
+settle its review findings, so it pushed no <output>." That end can go round, as "Points"
+lists. With any other finding left that gets a point, do the pushes, and end with "The run
+pushed <output> with review findings left.", so that a member decides on those findings.
 
 ## Failures
 
@@ -215,16 +212,16 @@ When the run is alone, record one of these verdicts:
 - `escalate` in every other case.
 
 Run `<qory> run verdict changes-requested --points <folder>/points.json` or
-`<qory> run verdict escalate --points <folder>/points.json`. End with the line that ended
-the run, else with the text of the first point, and write nothing more. Under a higher
-workflow, return that line and the path of `points.json` in the report, and that workflow
-records the verdict.
+`<qory> run verdict escalate --points <folder>/points.json`. End with the line that a
+skill lists for the end, else with the text of the first point, and write nothing more.
+Under a higher workflow, return that line and the path of `points.json` in the report, and
+that workflow records the verdict.
 
 ## The versions script
 
 `versions.cjs` is in the folder of this skill. Run it with that folder's whole path in place
-of `<skill folder>`, with no variable, no `node` before it and nothing after it, such as
-`; echo $?`: your shell tool shows each exit code other than 0. The allow rule matches only:
+of `<skill folder>`, with no variable, no `node` before it and nothing after it, also no
+`; echo $?`. The allow rule matches only:
 
 ```
 <skill folder>/versions.cjs copy <type> <N>

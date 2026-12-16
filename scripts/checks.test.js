@@ -3409,17 +3409,18 @@ test('a stop with review findings for the writers: Shape follows the workflow ag
   assert.ok(shape.includes('A lost log starts again with the entry `lost`.'));
   assert.ok(stop.includes('When a small workflow that stopped wrote `points.json`, the log also ' +
     'has the points of the stop, each as `<action>: <text>` or `person: <text>`.'));
-  // Follows left: only the two lines of "Findings" route, with no point for a person and no
-  // point on points left out (F6).
-  const lines = ['The run pushed <output> with review findings left.',
-    'The run could not settle its review findings, so it pushed no <output>.'];
+  // Follows left: only the line of "Findings" for a finding that fails a push routes, with no
+  // point for a person and no point on points left out (F6). After a push with findings
+  // left, those findings are for a member: findings that break nothing get no point.
+  const lines = ['The run could not settle its review findings, so it pushed no <output>.'];
   for (const line of lines) {
     assert.ok(running.includes(line), `running-a-workflow ends with "${line}"`);
   }
   assert.ok(stop.includes(`- The review left findings for the writers. Its line is ` +
-    `"${lines[0]}" or "${lines[1]}" No point starts with \`answer:\`, \`person:\` or "The run ` +
-    'left out". List the stopped workflow, with the fact "Its review left findings for the ' +
-    'writers; the points of the stop are in the log."'));
+    `"${lines[0]}" No point starts with \`answer:\`, \`person:\` or "The run left out". ` +
+    'List the stopped workflow, with the fact "Its review left findings for the writers; the ' +
+    'points of the stop are in the log."'));
+  assert.ok(!stop.includes('with review findings left'));
   assert.ok(running.includes('"The run left out <m> more points."'));
   // A failure ends with a line of "Failures", never with a line of "Findings", so its
   // run_again point routes nowhere and goes after "Stop:".
@@ -3660,20 +3661,26 @@ test('a spec leaves internal work out of every summary, question, rule, point an
 test('a build plan leaves internal work out of every deliverable, row and Summary line', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
     .replace(/\s+/g, ' ');
-  assert.ok(read('skills/planning-builds/SKILL.md').includes('Write no deliverable, Change, ' +
-    'row or Summary line on them, and no Change that runs a whole test suite or changes what ' +
-    'it runs, also when the ticket, the spec or an answer asks for it. Change no command of ' +
-    '`qory.yaml`, except as "No full test suite" lists.'));
+  assert.ok(read('skills/planning-builds/SKILL.md').includes('Outside "No full test suite", ' +
+    'write no deliverable, Change, row or Summary line on them, no Change that runs a whole ' +
+    'test suite or changes the script that runs it, and no change to a command of ' +
+    '`qory.yaml`, also when the ticket, the spec or an answer asks for it.'));
   const checking = read('skills/checking-build-plans/SKILL.md');
   assert.ok(checking.includes('- No deliverable, Change, row or Summary line is on internal ' +
     'work, such as lint, type checks, a build, a whole test suite or CI, also when the ticket, ' +
     'the spec or an answer asks for it, except the deliverable of "No full test suite" of ' +
     '`planning-builds`. A plan that leaves such work out is no finding.'));
-  // A member reads each point: it names no part of the plan.
-  assert.ok(checking.includes('- Each `Point:` says what goes wrong in the work, in the words ' +
-    'of the work item, and names no deliverable, Files, Criteria or Check of the plan.'));
   assert.ok(read('skills/writing-proposals/SKILL.md').includes('write no row, part or point ' +
-    'on them, and no change to those commands, also when the ticket asks for it.'));
+    'on them, and no change to those commands, also when the ticket or an answer asks for it.'));
+});
+
+// A member reads each point of the plan reviewer, as a point of the run and as a line "Fix
+// first:" of the next round, so it says what goes wrong in the work.
+test('each point of the plan reviewer names no part of the plan', () => {
+  const checking = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
+    'checking-build-plans', 'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(checking.includes('- Each `Point:` says what goes wrong in the work, in the words ' +
+    'of the work item, and names no deliverable id, Files, Criteria or Check of the plan.'));
 });
 
 // A session reads the time of a version with versions.cjs, so it writes no pattern on the
@@ -12910,17 +12917,21 @@ test('Points: changes-requested only for a run that goes round, after its starts
     'An end with a line of the checks script that starts with "Ask a member" is none of these.',
     '- `escalate` in every other case.',
     // qory allows each of the two commands in the form of its literal line, the session of
-    // write-acceptance-checks included. The session ends with the line that ended the run and
+    // write-acceptance-checks included. The session ends with the line that a skill lists and
     // adds no summary of its own.
     'Run `<qory> run verdict changes-requested --points <folder>/points.json` or ' +
-      '`<qory> run verdict escalate --points <folder>/points.json`. End with the line that ' +
-      'ended the run, else with the text of the first point, and write nothing more.',
-    // The end after a push goes round only where the workflow's skill names it; else the
-    // pushed <output> stands for a member.
-    'The first of these ends can go round, as "Points" lists. The second goes round only when ' +
-      'the skill of your workflow names it as an end that goes round, with these points as its ' +
-      'lines "Fix first:". Otherwise the pushed <output> stands, so a member decides on the ' +
-      'findings left.']) {
+      '`<qory> run verdict escalate --points <folder>/points.json`. End with the line that a ' +
+      'skill lists for the end, else with the text of the first point, and write nothing more.',
+    // A finding that breaks nothing and is left after the last review gets no point, so it
+    // spends no round; the end after a push has findings for a member only.
+    'A finding marked `writer` and `no break` that is left after the last start gets no ' +
+      'point. With no other finding left, do the pushes and end as "The end" lists. Each other ' +
+      'finding left gets a point: `answer` for one marked `person`, and `run_again` for one ' +
+      'marked `writer`.',
+    'end with "The run could not settle its review findings, so it pushed no <output>." That ' +
+      'end can go round, as "Points" lists. With any other finding left that gets a point, do ' +
+      'the pushes, and end with "The run pushed <output> with review findings left.", so that ' +
+      'a member decides on those findings.']) {
     assert.ok(text.includes(words), words);
   }
 });

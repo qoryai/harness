@@ -735,8 +735,8 @@ test('ledger: the next round runs a failed step as a new pass, whose reviewer ha
   }
 });
 
-// plan-implementation pushes its plan with review findings left, records the step plan as failed
-// with that version, and ends changes-requested. The next round, a later session of the same
+// plan-implementation pushes its plan with a review finding for a member left, records the step
+// plan as failed with that version, and escalates. The next round, a later session of the same
 // run, then runs plan as a new pass from the pushed plan: a done row with the same inputs would
 // replay, and the round would pass with the findings unfixed.
 test('ledger: a plan pushed with findings left is redone in the next round, not replayed', () => {

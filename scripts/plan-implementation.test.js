@@ -209,13 +209,10 @@ test('each change of the plan is reviewed again, also after the last review', ()
   assert.ok(failures.includes('The run goes round, as "Points" of `running-a-workflow` lists. ' +
     'The end of "The build ledger" when no start of the plan reviewer is left is an end where ' +
     'the starts of an agent ran out'));
-  // A finding that breaks no person's word and is left after the last review gets no point, so
-  // the plan passes with it and spends no round; a finding marked break or person keeps its
-  // end.
+  // A plan pushed with findings left goes round no more: a finding that breaks nothing gets
+  // no point, as "Findings" of running-a-workflow lists, and one for a person escalates.
   assert.ok(failures.includes('the starts of an agent ran out. Before such an end, run `step ' +
-    'end plan failed`, with the version that the push stored. A finding marked `writer` and ' +
-    '`no break` that is left after the plan reviewer\'s last start gets no point, also one ' +
-    'marked `direction`.'));
+    'end plan failed`.'));
   assert.ok(!failures.includes('review findings left'));
   assert.ok(order.includes('When findings are left that get a point, run `step end plan ' +
     'failed` with the same flags instead.'));

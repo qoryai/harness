@@ -152,7 +152,8 @@ On the fast track, write `## Commands` after `## Track`: one table with the colu
 `Command`, `Test files`, `Result file`, `Result format` and `Source`, with a row `serve` when
 a report, a file or a module line shows the command that starts the app, else no row. Lint,
 build and the full suite run the commands of the repository's `qory.yaml`: write no row,
-part or point on them, and no change to those commands, also when the ticket asks for it.
+part or point on them, and no change to those commands, also when the ticket or an answer
+asks for it.
 
 - **Test files, Result file, Result format:** `none`.
 - **Command:** one that the code explorer's report, a file or a module line shows.

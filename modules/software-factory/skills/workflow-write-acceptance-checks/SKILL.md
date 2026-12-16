@@ -236,8 +236,7 @@ writer's report lists a change under "Changed:", do "A change an agent made" of
 `running-a-software-workflow` before `step end checks done`, and after a stored lock also
 before `step end checks failed`.
 
-A finding marked `writer` and `no break` that is left after the check reviewer's last start
-gets no point, also one marked `direction`. When the starts of an agent ran out, run
+When the starts of an agent ran out, run
 `git stash push --include-untracked -- ':/' ':!/.qory'` after `step end checks failed`, and
 record the verdict with
 `<qory> run verdict changes-requested --points <folder>/points.json`, as an end as "Back to

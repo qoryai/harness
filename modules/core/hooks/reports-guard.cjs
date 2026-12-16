@@ -139,10 +139,9 @@ const ENV_SHELL_REASON = 'Name no .env file in the command, such as .gemini/.env
 // The first line of a deny for a command whose first word is a device, a pipe or a socket; the
 // second line contains that word.
 const SPECIAL_REASON = 'Start the command with a program or a script, not a device, pipe or socket.\n';
-const SHELL_REASON = 'When a command names .reports/, run checks.cjs alone, with nothing after ' +
-  'it.\nAn agent writes its .md report with a file write tool. In a shell, only checks.cjs ' +
-  'reaches .reports/: it makes the folder and writes the .json files there, which contain the ' +
-  'report checks and the counts.';
+const SHELL_REASON = 'Write an agent\'s .md report with a file write tool; run checks.cjs ' +
+  'alone, with nothing after it.\nIn a shell, only checks.cjs reaches .reports/: it makes the ' +
+  'folder and writes the .json files there, which contain the report checks and the counts.';
 
 // strings returns each [key, text] of value: each string in it, with the key it is under. It
 // walks a list, not a recursion: a call nested 3,000 levels deep overflowed the call stack.

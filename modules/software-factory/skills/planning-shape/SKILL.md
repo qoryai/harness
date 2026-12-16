@@ -65,11 +65,10 @@ these:
 - A person's word asks for a change to the spec: list `write-requirements`, then the stopped
   workflow.
 - The run needs a `<type>`: list the workflow that writes it, then the stopped workflow.
-- The review left findings for the writers. Its line is "The run pushed <output> with
-  review findings left." or "The run could not settle its review findings, so it pushed no
-  <output>." No point starts with `answer:`, `person:` or "The run left out". List the
-  stopped workflow, with the fact "Its review left findings for the writers; the points of
-  the stop are in the log." Count no follows: at the limit, the session ends the run with
-  the points of the stop.
+- The review left findings for the writers. Its line is "The run could not settle its
+  review findings, so it pushed no <output>." No point starts with `answer:`, `person:` or
+  "The run left out". List the stopped workflow, with the fact "Its review left findings for
+  the writers; the points of the stop are in the log." Count no follows: at the limit, the
+  session ends the run with the points of the stop.
 
 Write each other stop after "Stop:", and list no workflow.
