@@ -2603,11 +2603,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   line, or a value that is no http or https URL whose host has only letters, digits, `.`
   and `-`, starts and ends with a letter or digit and has no `..`, or is an IPv6 address
   in brackets.
-- A limit on the size of an agent's report: at most 8,000 bytes, set once in
-  `lib/reports.cjs` for every agent. A longer report is a finding of `checks.cjs report`
-  and `end --offline`, and the finding states the limit in bytes, so that the agent can
-  count its text. The list "Files:" of a writer, the
-  files it wrote, does not count. The 256 KB limit stays. The session passes the limit to
+- A limit on the size of an agent's report: at most 8,000 bytes, set once as
+  `REPORT_BYTES` in `verbs/ledger.cjs` of `running-a-workflow` for every agent. A longer
+  report is a finding of `checks.cjs report` and `end --offline`, and the finding states
+  the limit in bytes, so that the agent can count its text. The list "Files:" of a
+  writer, the files it wrote, does not count. The 256 KB limit stays. The session passes the limit to
   each agent at each start. The last line of `report`, on what it checked, lists "size"
   first.
 - A run on a runtime with no tool that starts an agent ends with `escalate`: the session
