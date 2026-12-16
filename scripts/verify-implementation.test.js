@@ -1776,7 +1776,7 @@ test('matrix: a work item with no criteria gets a verification with empty lists'
   assert.equal(resumed.status, 0, resumed.out + resumed.err);
   const got = bare(wk);
   assert.equal(got.status, 0, got.out + got.err);
-  assert.equal(got.lines.at(-1), `No acceptance criteria at ${wk.commit.slice(0, 12)}.`);
+  assert.equal(got.lines.at(-1), `No acceptance criteria at ${wk.commit.slice(0, 8)}.`);
   assert.deepEqual(verification(wk), { target_version: wk.commit, matrix: [],
     not_verified: [], failed_scenarios: [], model_families: ['unknown'] });
   assert.deepEqual(recordOf(wk), { commit: wk.commit, lock: null, matrix: [], not_verified: [],
