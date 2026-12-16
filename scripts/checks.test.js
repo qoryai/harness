@@ -3550,7 +3550,7 @@ test('a work item from a change request: Shape writes the proposal that it lacks
   assert.ok(read('skills/checking-shape/SKILL.md').split(' ## A proposal that Shape writes ')[1]
     .includes('is a finding with "Workflow: write-proposal".'));
   assert.match(read('agents/proposal-writer.md'), /In Shape, you get the lines of "From a change/);
-  assert.match(read('agents/proposal-reviewer.md'), /In Shape, you get the writer's lines/);
+  assert.match(read('agents/proposal-reviewer.md'), /In Shape, you get the lines that the writer got in place of "Destinations:"/);
 });
 
 // Catches a later run of Shape that rewrites the proposal a member approved in Explore, and one
