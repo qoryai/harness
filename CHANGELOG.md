@@ -8,6 +8,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `versions.cjs time <type> <N>` prints the time of a version, and `versions.cjs time
+  <type>` the largest `at` of `index.json`. A session takes the time from there, in place of
+  a pattern on the one long line of `index.json`, which don't-ask mode can deny.
 - `.github/workflows/check.yml` runs the check writer tests of qory's main against the
   pull request, so a skill that types a checks script command that qory's rules deny
   fails the check before it merges.

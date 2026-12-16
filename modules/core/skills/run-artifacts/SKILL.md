@@ -65,9 +65,10 @@ what you push then.
 
 ## The time of a version
 
-After you push a version, run `<qory> artifact pull <type>`, and pass the `at` that
-`index.json` has for the version that the push printed, as it is. When this fails, push
-nothing that needs the time.
+After you push a version, run `<qory> artifact pull <type>`, then
+`versions.cjs time <type> <N>` as `running-a-workflow` lists, with the version that the push
+printed as `<N>`. Pass the line that it prints, as it is. When this fails, push nothing that
+needs the time.
 
 ## The verdict
 

@@ -1,17 +1,23 @@
 #!/usr/bin/env node
-// Copies the newest version of an artifact to the top of the artifact folder, and
-// compares a draft with that version.
+// Copies the newest version of an artifact to the top of the artifact folder, compares a
+// draft with that version, and prints the time of a version.
 //
 //   versions.cjs copy <type> <N>
 //   versions.cjs compare <type> <N> <file>...
+//   versions.cjs time <type> [<N>]
 //
 // <file> is each file that the push would send. compare compares every file byte for byte,
 // also each page of a mockup. It prints one line per changed, added or dropped file, such as
 // `changed: proposal.md`, or the one line `Same as <type> version <N>.` when every file is the
 // same.
 //
-// Exit status: 0 when copy copied or compare compared, also when it found a change. 1 when a
-// path is missing, outside the artifact folder, or a link. 2 for wrong arguments.
+// time prints the `at` that index.json has for version <N> of <type>. With no <N>, it prints
+// the largest `at` of index.json, of any type, approvals included, as newestAt of
+// types/questions.cjs finds it: the time that a run takes when it pushes no version.
+//
+// Exit status: 0 when copy copied, compare compared, also when it found a change, or time
+// printed a time. 1 when a path is missing, outside the artifact folder, or a link, or when
+// index.json has no such time. 2 for wrong arguments.
 'use strict';
 
 const fs = require('node:fs');
@@ -19,10 +25,12 @@ const path = require('node:path');
 
 const { moduleFolders } = require('./lib/module-folders.cjs');
 const { pluginFolder } = require('./lib/plugin.cjs');
+const { newestAt } = require('./types/questions.cjs');
 
 const TYPE = /^[a-z-]+$/;
 const NUMBER = /^[0-9]+$/;
-const USAGE = 'Usage: versions.cjs copy <type> <N> | compare <type> <N> <file>...';
+const USAGE = 'Usage: versions.cjs copy <type> <N> | compare <type> <N> <file>... | ' +
+  'time <type> [<N>]';
 
 class Refusal extends Error {}
 
@@ -77,6 +85,45 @@ function copy(root, type, number) {
   return `Copied ${files.size} files of ${type} version ${number}.`;
 }
 
+// time returns the `at` of version number of type in index.json, or the largest `at` of
+// index.json with no number.
+function time(root, type, number) {
+  const file = path.join(root, 'index.json');
+  let real;
+  try {
+    real = fs.realpathSync(file);
+  } catch {
+    throw new Refusal(`Pull the work item's artifacts first.\n${file} does not exist.`);
+  }
+  if (!inside(real, root) || !fs.statSync(real).isFile()) {
+    throw new Refusal(`Pull the work item's artifacts again.\n${file} is no file under ${root}.`);
+  }
+  let index;
+  try {
+    index = JSON.parse(fs.readFileSync(real, 'utf8'));
+  } catch {
+    throw new Refusal(`Pull the work item's artifacts again.\n${file} is no JSON.`);
+  }
+  const list = (value) => (Array.isArray(value) ? value.filter(
+    (one) => one !== null && typeof one === 'object') : []);
+  if (number === undefined) {
+    const newest = newestAt(index);
+    if (!newest || newest.at === null) {
+      throw new Refusal('Push a version first.\nindex.json has no time.');
+    }
+    return newest.at;
+  }
+  const version = list(index.artifacts)
+    .filter((artifact) => artifact.type === type && artifact.name === 'main')
+    .flatMap((artifact) => list(artifact.versions))
+    .find((one) => one.number === Number(number));
+  if (!version || typeof version.at !== 'string' || Number.isNaN(Date.parse(version.at))) {
+    throw new Refusal(`Pull ${type} again.\nindex.json has no time of ${type} version ` +
+      `${number}.`);
+  }
+  return version.at;
+}
+
 // compare returns one line per file that changed, was added or was dropped, and none when
 // the draft equals the version.
 function compare(root, type, number, given) {
@@ -122,15 +169,18 @@ function main(argv, deps = {
     deps.err.write(`${why}\n${USAGE}\n`);
     return 2;
   };
-  if (verb !== 'copy' && verb !== 'compare') return wrong('Start with copy or compare.');
+  if (!['copy', 'compare', 'time'].includes(verb)) {
+    return wrong('Start with copy, compare or time.');
+  }
   const given = (value) => (value === undefined ? 'missing' : value);
   if (!TYPE.test(type || '')) {
     return wrong(`Give a type of lower-case letters and hyphens.\nThe argument is ${given(type)}.`);
   }
-  if (!NUMBER.test(number || '')) {
+  if (!(verb === 'time' && number === undefined) && !NUMBER.test(number || '')) {
     return wrong(`Give a version number of digits.\nThe argument is ${given(number)}.`);
   }
   if (verb === 'copy' && files.length) return wrong('Give copy only a type and a number.');
+  if (verb === 'time' && files.length) return wrong('Give time only a type and a number.');
   if (verb === 'compare' && !files.length) return wrong('Give compare each file of the push.');
   try {
     let root;
@@ -139,6 +189,10 @@ function main(argv, deps = {
     } catch {
       throw new Refusal(`Pull the work item's artifacts first.\nThe artifact folder ` +
         `${deps.artifacts} does not exist.`);
+    }
+    if (verb === 'time') {
+      deps.out.write(`${time(root, type, number)}\n`);
+      return 0;
     }
     if (verb === 'copy') {
       deps.out.write(`${copy(root, type, number)}\n`);

@@ -423,7 +423,8 @@ function newestAt(index) {
 // has no answer.
 // A new decided question has no `decision.at` later than the largest `at` of index.json, the
 // time that a run takes for a decision (SKILL.md of running-a-workflow, "the time is then the
-// largest `at` in `index.json`"): a reader counts a decision from its time, and only this
+// line that `<skill folder>/versions.cjs time <type>` prints", which prints the largest `at`
+// of index.json): a reader counts a decision from its time, and only this
 // check bounds it. An index.json with no `at` that parses allows no time. A check with no
 // index.json, and a time that does not parse, such as `pending`, get no finding here.
 function newQuestion(run, which, question, ours) {
@@ -533,6 +534,7 @@ function keptAnswer(run, which, earlier, question, was) {
 }
 
 module.exports = {
+  newestAt,
   type: 'questions',
   main: 'questions.json',
   words: 'questions',

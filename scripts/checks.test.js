@@ -3650,6 +3650,23 @@ test('a spec leaves internal work out of every question, rule, point and criteri
     'it, is no finding: the writer drops it.'));
 });
 
+// A session reads the time of a version with versions.cjs, so it writes no pattern on the
+// one long line of index.json.
+test('a session takes the time of a version from versions.cjs time', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'core', 'skills', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.ok(read('run-artifacts/SKILL.md').includes('run `<qory> artifact pull <type>`, then ' +
+    '`versions.cjs time <type> <N>` as `running-a-workflow` lists, with the version that the ' +
+    'push printed as `<N>`. Pass the line that it prints, as it is.'));
+  const workflow = read('running-a-workflow/SKILL.md');
+  assert.ok(workflow.includes('also when you push no <output>: the time is then the line that ' +
+    '`<skill folder>/versions.cjs time <type>` prints.'));
+  assert.ok(workflow.includes('<skill folder>/versions.cjs time <type> [<N>]'));
+  assert.ok(workflow.includes('the push of `<output>` is then done, and the time is the line ' +
+    'that `time <type>` prints.'));
+  assert.ok(!workflow.includes('largest `at` in `index.json`'));
+});
+
 test('review comments: a reply cites a question that exists and, when asked, is not withdrawn', () => {
   fails(push(fixture(['review-comments.json', '"question": "q4"', '"question": "q8"']), 'review-comments'),
     /^Set the question of reply 1 of c2 to an id of this run's questions\. The question of reply 1 of c2 is "q8", which is not there\.$/);

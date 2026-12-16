@@ -177,8 +177,8 @@ the artifact folder, the run's number, the writer's newest list "Decided", and i
 can settle, with the finding or the "Blocked:" line quoted as the source. Start no review
 for these items. The point's `question` is the id that its report lists under "Added:". Push
 the questions as "Questions and replies" lists, before the verdict, also when you push no
-<output>: the time is then the largest `at` in `index.json`. When any of this fails, write
-the point with `run_again` and no `question`.
+<output>: the time is then the line that `<skill folder>/versions.cjs time <type>` prints.
+When any of this fails, write the point with `run_again` and no `question`.
 
 Write `points.json` at the top of the artifact folder, in place of any that exists, and
 never push it. With no artifact folder, write it in `/tmp/qory-artifacts` where that folder
@@ -228,6 +228,7 @@ rule matches only:
 ```
 <skill folder>/versions.cjs copy <type> <N>
 <skill folder>/versions.cjs compare <type> <N> <file>...
+<skill folder>/versions.cjs time <type> [<N>]
 ```
 
 `<type>` has only lower-case letters and hyphens, `<N>` only digits, and each `<file>` is a
@@ -262,8 +263,8 @@ lines come with the notes.
 Before each push of an output, run `compare` with `<N>`, the `newest_version` of its type in
 `index.json`, and each file that the push would send. When it prints the one line "Same as
 <type> version <N>.", push nothing for it, unless a workflow skill lists a case that pushes
-anyway: the push of `<output>` is then done, and the time is the largest `at` in
-`index.json`.
+anyway: the push of `<output>` is then done, and the time is the line that `time <type>`
+prints.
 
 ## Checks
 
