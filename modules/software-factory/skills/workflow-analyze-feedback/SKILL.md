@@ -89,11 +89,10 @@ the scenario writer, the questions writer and the reply writer.
    start:", each "Stage:" line and "Diff: <diff>".
 3. Check, reply to and push any feedback as steps 4, 6 and 7 there list.
 4. With an `<id>` and `<reason>` under the triager's "Start:", run
-   `<skill folder>/checks.cjs verdict passed --stage <id> --stage-reason "<reason>"`, then
-   `<qory> run verdict passed` with the same flags; after a failure, fix the flags and run
-   it once more. End with "The work starts at <name>. <reason>", with the stage's name. With
-   none, end as "Points" lists, with one `run_again` point: "The run could not pick where
-   the work starts."
+   `<qory> run verdict passed --stage <id> --stage-reason "<reason>"`; after a failure, fix
+   the flags and run it once more. End with "The work starts at <name>. <reason>", with the
+   stage's name. With none, end as "Points" lists, with one `run_again` point: "The run
+   could not pick where the work starts."
 
 ## Criterion changes
 

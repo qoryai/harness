@@ -276,6 +276,6 @@ function readOpen(data, name, kinds,
 }
 
 module.exports = {
-  SEVERITIES, FINDING_ID, FINDINGS_BYTES, FINDINGS_FIX, MAX_ITEMS, OFF_LINE, POINT_TEXT,
-  findingKinds, plain, readOpen, reportProblem,
+  SEVERITIES, FINDING_ID, FINDINGS_BYTES, FINDINGS_FIX, MAX_ITEMS, POINT_TEXT, findingKinds,
+  plain, readOpen, reportProblem,
 };

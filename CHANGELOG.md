@@ -17,13 +17,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   count as sorted: each change that they ask for is a fix at the stage that makes the
   change, and elsewhere they have no point. `checks.cjs stage-ids` prints the stages of
   `start_stage.from`, and `feedback open` reads notes of the kinds `comment` and `take_in`.
-- `checks.cjs verdict passed --stage <id> --stage-reason "<reason>"` checks the flags before
-  the same verdict of qory: the id is of a stage in `start_stage.from` of a `process.yaml`
-  of the harness, and the reason is one line of at most 300 characters.
 - While a work item from a change request has no acceptance criteria, no request in its
   feedback is a change of a criterion. Criteria of a cancelled run count as none, unless a
   gate approved them; withdrawn criteria count.
-- The push check of `change-description` refuses every push: Qory Apiary writes the type.
 - `end --offline` takes a version that Qory Apiary wrote, with a `writer` of the kind
   `apiary`.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of

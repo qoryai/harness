@@ -1004,12 +1004,6 @@ test('qory-module.yaml has a push check per type, with the types that each check
   }
 });
 
-test('change-description: every push is refused', () => {
-  const pushed = push(withList(), 'change-description',
-    ['change-description.md', '# Export the orders\n\nMembers can export the orders.\n']);
-  fails(pushed, /^Push no change-description\.$/);
-});
-
 test('the schema check throws for a keyword it does not check, and checks uniqueItems', () => {
   assert.throws(() => schema.compile({ type: 'object', maxProperties: 2 }, 'x.json'),
     /Fix x\.json\.\nThe keyword maxProperties at # of x\.json is one that lib\/schema\.cjs does /);

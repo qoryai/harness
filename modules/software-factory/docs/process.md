@@ -59,9 +59,9 @@ the work" in `skills/workflow-analyze-feedback/SKILL.md`):
   title and the text of the change request (`takenIn` in
   `skills/running-a-software-workflow/lib/build.cjs`). A version of a run counts for
   nothing.
-- `checks.cjs stage-ids` then prints the id and name of each stage of `start_stage.from`,
-  and `checks.cjs verdict` takes only those
-  (`modules/core/skills/running-a-workflow/lib/stages.cjs`).
+- `checks.cjs stage-ids` then prints the id and name of each stage of `start_stage.from`
+  (`startStages` in `skills/running-a-software-workflow/lib/template.cjs`). qory and Qory
+  Apiary check the stage and the reason of the verdict.
 - The triager reads the change description, the notes and the diff from
   `qory.branch_base.commit`. Its pick and its reason go with the verdict `passed` as
   `--stage` and `--stage-reason`. With no pick, the run ends with `escalate` and one
@@ -74,7 +74,7 @@ the work" in `skills/workflow-analyze-feedback/SKILL.md`):
   fix or a question, never a change of a criterion (`changeDescription` in
   `skills/running-a-software-workflow/lib/build.cjs`). Criteria of a run that a member
   cancelled count as none, unless a gate approved them. Withdrawn criteria count, since a
-  run may withdraw criteria. A push of `change-description` is refused.
+  run may withdraw criteria.
 
 ## Conditions
 
@@ -115,7 +115,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:207-210`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:206-209`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a

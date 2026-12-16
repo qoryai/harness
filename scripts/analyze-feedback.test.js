@@ -2793,22 +2793,16 @@ test('stage-ids prints the stages of start_stage.from only for a work item that 
   // Neither Explore, the first stage, nor Release.
   assert.deepEqual(got.lines, ['Stage: st_p9w5cvh311 Shape', 'Stage: st_6ns22c4pav Build',
     'Stage: st_m1mqbeywdg Verify', 'Pick the stage where the work starts.']);
-  // The checks script takes each id that it prints, as the stage of the verdict.
-  for (const line of got.lines.slice(0, -1)) {
-    passes(ids(takenIn(), [], ['verdict', 'passed', '--stage', line.split(' ')[1],
-      '--stage-reason', 'The change does what its description says and has tests.'], plugin));
-  }
-  // The process may have other stages: those of start_stage.from of the composed module count.
-  const home = fresh('other');
-  const other = homes.compose(home);
-  const module = path.join(home, 'modules', 'a-desk');
-  write(path.join(module, 'process.yaml'),
-    'process:\n  processes:\n    - id: pr_0000000001\n      start_stage:\n' +
-    '        from: [st_0000000002]\n      stages:\n        - id: st_0000000001\n' +
-    '          name: Read the mail\n        - id: st_0000000002\n' +
-    '          name: Draft the reply\n');
-  assert.ok(ids(takenIn(), [], ['stage-ids'], other).lines
-    .includes('Stage: st_0000000002 Draft the reply'));
+  // The process.yaml of the composed module counts, with its line ends, and an id of no
+  // stage is left out.
+  const { startStages } = require(path.join(SKILL, 'lib/template.cjs'));
+  const module = fresh('module');
+  write(path.join(module, 'process.yaml'), ['process:', '  processes:', '    - id: pr_1',
+    '      start_stage:', '        from: [st_0000000002, st_0000000009]', '      stages:',
+    '        - id: st_0000000001', '          name: Read the mail',
+    '        - id: st_0000000002', '          name: Draft the reply', ''].join('\r\n'));
+  assert.deepEqual(startStages({ moduleFolders: () => [{ name: 'software-factory', folder:
+    module }] }), [{ id: 'st_0000000002', name: 'Draft the reply' }]);
   // Notes that an earlier session of the run sorted change nothing.
   assert.equal(ids(takenIn({ feedback: [{ data: CASE }] }), [GD1], ['stage-ids'], plugin)
     .lines.length, 4);
@@ -2839,7 +2833,7 @@ test('the skill picks the start of a work item in no stage, and sends it with th
   assert.ok(order.includes('do "The start of the work" in place of steps 2 to 10'));
   for (const line of ['`<skill folder>/checks.cjs feedback open`',
     '`<skill folder>/checks.cjs diff --from <commit>`', '"Pick the start:"',
-    '`<skill folder>/checks.cjs verdict passed --stage <id> --stage-reason "<reason>"`',
+    '`<qory> run verdict passed --stage <id> --stage-reason "<reason>"`',
     'End with "The work starts at <name>. <reason>"',
     'with one `run_again` point: "The run could not pick where the work starts."']) {
     assert.ok(text.includes(line), line);
@@ -2849,8 +2843,8 @@ test('the skill picks the start of a work item in no stage, and sends it with th
   for (const part of [text, pick]) assert.doesNotMatch(part, /\b(Explore|Shape|Build|Verify)\b/);
   assert.doesNotMatch(WORKFLOW + SORTING, /st_[0-9a-z]{10}/);
   assert.ok(flat(SORTING).includes('With a `change-description` of Qory Apiary and no ' +
-    '`acceptance-criteria`, read the description as criteria, and sort no request as a ' +
-    '`criterion-change`.'));
+    '`acceptance-criteria`, read the description as criteria, and sort each request as a ' +
+    '`fix` with no `output` and no `item`, or a `question`.'));
   const triager = read('software-factory/agents/feedback-triager.md');
   assert.ok(triager.includes('\nStart:\n- <stage id>: <reason>\n'));
   assert.ok(flat(triager).includes('no line "Not asked:" and no "Pick the start:"'));

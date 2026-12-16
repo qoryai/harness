@@ -151,9 +151,6 @@ push_checks:
   - type: feedback
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, feedback]
     reads: [acceptance-criteria, questions]
-  - type: change-description
-    command: [skills/running-a-software-workflow/workflow-checks.cjs, push,
-      change-description]
 # The check of what a write workflow's session may push, for `plan: build-plan` and
 # `plan: proposal`. qory adds --inputs <inputs.json> --base <start commit> --artifacts <folder>
 # after the command. It checks each path of the commits since the base against the Files of the

@@ -197,7 +197,6 @@ function workflowChecks(core) {
       scenarios.type,
       ...BUILD_AND_VERIFY.map((type) => require(`./types/${type}.cjs`)(lib)),
       feedback.type,
-      require('./types/change-description.cjs')(),
     ].map(withContext),
     finding_kinds: FINDING_KINDS,
     // analyze-request runs in a loop: a draft or a report that still fails at the end is work

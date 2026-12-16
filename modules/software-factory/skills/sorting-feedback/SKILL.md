@@ -51,7 +51,8 @@ A `question` about one criterion has its `output` and `item`; any other has neit
 pick, sort any other request in the note as above.
 
 With a `change-description` of Qory Apiary and no `acceptance-criteria`, read the
-description as criteria, and sort no request as a `criterion-change`.
+description as criteria, and sort each request as a `fix` with no `output` and no `item`,
+or a `question`.
 
 ## A pick on a question of Build
 
@@ -169,8 +170,8 @@ With "Pick the start:", read the newest `change-description`, the diff on "Diff:
 files it changes. Pick the first "Stage:" line that fits:
 
 1. Nothing says what the change must do: the stage that settles it.
-2. A note or a `fix` that the change lacks asks for more, the change misses its description,
-   or changed behaviour has no test: the stage that makes it.
+2. A note or a `fix` that the change lacks asks for more, or the change misses its
+   description: the stage that makes it.
 3. Else: the stage that checks it.
 
 List under "Start:" the id and one short reason on what the change has or lacks, naming no

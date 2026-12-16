@@ -693,29 +693,6 @@ test('short-path.json: the track is lower-case words joined by single hyphens', 
   assert.equal(load('fast').TRACK_LISTS.track, 'fast');
 });
 
-test('startStages returns the stages of start_stage.from of each process, by their names', () => {
-  const { startStages } = require(path.join(MODULES,
-    'core/skills/running-a-workflow/lib/stages.cjs'));
-  const home = path.join(tmp, `home-${++folders}`);
-  const plugin = composed.compose(home);
-  // Deliver's start_stage: not Explore, the first stage, and not Release.
-  const own = startStages(plugin);
-  assert.deepEqual(own.map((one) => one.name), ['Shape', 'Build', 'Verify']);
-  // A process of other stages, with another indent, line ends of two characters, quotes, a
-  // comment, a name before its id, a block list of from, an id of no stage, and a stage id in
-  // the text of a description.
-  const module = path.join(home, 'modules', 'a-desk');
-  fs.mkdirSync(module);
-  fs.writeFileSync(path.join(module, 'process.yaml'), ['process:', '  processes:',
-    '  - id: pr_0000000001', '    start_stage:', '      from:', '      - "st_0000000002"',
-    "      - 'st_0000000009'", '    stages:', '    - id: st_0000000001',
-    '      name: Read the mail', "    - name: 'Draft the reply'", '      id: "st_0000000002"',
-    '      # name: Wait', '      description: >-', '        id: st_0000000003', 'side:',
-    '- id: st_0000000004', ''].join('\r\n'));
-  assert.deepEqual(startStages(plugin), [{ id: 'st_0000000002', name: 'Draft the reply' },
-    ...own]);
-});
-
 // trackFix finds the track of short-path.json that process.yaml does not declare, and trackIds
 // reads the ids of process.yaml, which the harness ships with the track.
 test('the track of short-path.json is a track id that process.yaml declares', () => {
@@ -5475,109 +5452,6 @@ test('reading-the-work and reviewing-drafts read a file with Read when a search 
       drafts.indexOf('## Sentence rules')).includes(rule), 'reviewing-drafts');
   });
 
-// ---- verdict ------------------------------------------------------------------------------
-
-const START_STAGE = 'st_0000000002';
-const PROCESS_YAML = 'apiVersion: qory.dev/v1alpha1\nprocess:\n  processes:\n' +
-  '    - id: pr_0000000001\n      start_stage:\n' +
-  `        from: [st_0000000009, ${START_STAGE}]\n        default: ${START_STAGE}\n` +
-  '      stages:\n        - id: st_0000000001\n          name: Draft\n' +
-  `        - id: ${START_STAGE}\n          name: Check\n` +
-  '    - id: pr_0000000002\n      stages:\n        - id: st_0000000003\n          name: Send\n';
-
-// verdictHome returns the deps of a session of a runtime, in a home whose module example-team
-// is a copy with the process template text, or has none for null.
-function verdictHome(text = PROCESS_YAML) {
-  const { home, deps } = surfaceSetup({ files: [], rules: {}, runtime: true });
-  fs.mkdirSync(path.join(home, 'modules', 'example-team'));
-  if (text !== null) {
-    fs.writeFileSync(path.join(home, 'modules', 'example-team', 'process.yaml'), text);
-  }
-  return deps;
-}
-
-const verdictCall = (deps, id, reason) =>
-  call(deps, ['verdict', 'passed', '--stage', id, '--stage-reason', reason]);
-
-test('verdict: a stage of the process and a reason of one line pass', () => {
-  const deps = verdictHome();
-  // 300 characters, counted by code point, and a joiner, which qory takes in a line.
-  for (const reason of ['The change has no tests.', '\u{1F600}'.repeat(300), 'a‍b']) {
-    const result = verdictCall(deps, START_STAGE, reason);
-    assert.equal(result.status, 0, result.out);
-    assert.deepEqual(result.lines, [`Checked the stage ${START_STAGE} and its reason.`]);
-  }
-  const turned = call(deps, ['verdict', 'passed', '--stage-reason', 'It is new.', '--stage',
-    START_STAGE]);
-  assert.equal(turned.status, 0, turned.out);
-});
-
-test('verdict: a stage where no work can start fails', () => {
-  const deps = verdictHome();
-  const reason = 'The change has no tests.';
-  // from has an id of no stage, the first stage is not in from, and the stage of the other
-  // process has no start_stage.
-  for (const id of ['st_0000000009', 'st_0000000001', 'st_0000000003']) {
-    assert.deepEqual(verdictCall(deps, id, reason).lines, [
-      'Set --stage to the id of a stage where work can start.',
-      `  The value is ${id}. The stages are:`,
-      `  ${START_STAGE}.`,
-      `Checked the stage ${id} and its reason.`,
-    ]);
-  }
-  for (const id of ['', 'Check', 'st_000000000', 'st_00000000011', 'st_000000000i',
-    'ST_0000000001', `${START_STAGE}\n`]) {
-    const result = verdictCall(deps, id, reason);
-    assert.equal(result.status, 1, result.out);
-    assert.match(result.lines[0], /^Set --stage to a stage's id, such as st_0000000001\.$/);
-  }
-});
-
-test('verdict: the reason breaks the rules of qory for a line', () => {
-  const deps = verdictHome();
-  for (const [reason, line] of [
-    ['', 'Set --stage-reason to one sentence on one line, 1 to 300 characters.'],
-    ['x'.repeat(301), 'Shorten --stage-reason to at most 300 characters.'],
-    ['One line.\nTwo lines.', 'Write --stage-reason on one line.'],
-    ['One\ttab.', 'Write --stage-reason on one line.'],
-    ['One line.', 'Remove the character U+2028 from --stage-reason.'],
-    ['A​space.', 'Remove the character U+200B from --stage-reason.'],
-  ]) {
-    const result = verdictCall(deps, START_STAGE, reason);
-    assert.equal(result.status, 1, result.out);
-    assert.equal(result.lines[0], line);
-  }
-  // Two findings, and the line of what the verb checked.
-  assert.equal(verdictCall(deps, 'Check', '').findings.length, 3);
-});
-
-test('verdict: no home, no process and wrong arguments', () => {
-  const reason = 'The change has no tests.';
-  for (const text of [null, 'process:\n  processes: []\n', 'process:\n  processes:\n' +
-    `    - id: pr_0000000001\n      stages:\n        - id: ${START_STAGE}\n`]) {
-    const result = verdictCall(verdictHome(text), START_STAGE, reason);
-    assert.equal(result.status, 3, result.out);
-    assert.equal(result.lines[0], 'Compose the harness with a module that has a process.yaml.');
-  }
-  const bare = path.join(tmp, `bare-${++folders}`);
-  fs.mkdirSync(bare);
-  const outside = verdictCall({ ...verdictHome(), plugin: bare }, START_STAGE, reason);
-  assert.equal(outside.status, 3, outside.out);
-  assert.equal(outside.lines[0],
-    'Run this verb in a session that qory launched: this checks.cjs is in no harness home.');
-  const deps = verdictHome();
-  for (const argv of [['verdict'], ['verdict', 'passed'],
-    ['verdict', 'passed', '--stage', START_STAGE],
-    ['verdict', 'passed', '--stage', START_STAGE, '--stage', START_STAGE],
-    ['verdict', 'escalate', '--stage', START_STAGE, '--stage-reason', reason],
-    ['verdict', 'passed', '--stage', START_STAGE, '--stage-reason', reason, 'more']]) {
-    const wrong = call(deps, argv);
-    assert.equal(wrong.status, 2, argv.join(' '));
-    assert.match(wrong.err,
-      /^Give verdict passed --stage <id> --stage-reason <text>\.\n/);
-  }
-});
-
 // ---- Time and size ------------------------------------------------------------------------
 
 // HOSTILE are lines of about 200 KB that made a pattern of the script take seconds or more.
@@ -10034,7 +9908,7 @@ module.exports = (lib) => ({
   write(root, 'notes.md', '');
   fails(call(deps, ['check', 'notes', path.join(root, 'notes.md')]), /^Write notes\./);
   assert.deepEqual(call(deps, ['hello']).lines, ['Checked hello.']);
-  assert.match(call(deps, ['nothing']).err, /^Start with a verb that the usage of checks\.cjs lists\.\n  The verbs are check, push, report, starts, begin, keep-points, panel, fixes, destinations, findings, lock, end, step, resume, notes, surfaces, verdict and hello\./);
+  assert.match(call(deps, ['nothing']).err, /^Start with a verb that the usage of checks\.cjs lists\.\n  The verbs are check, push, report, starts, begin, keep-points, panel, fixes, destinations, findings, lock, end, step, resume, notes, surfaces and hello\./);
 });
 
 test('workflow-checks.cjs push runs the push of checks.cjs from the harness home', () => {

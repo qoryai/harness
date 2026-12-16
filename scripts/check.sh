@@ -3387,7 +3387,6 @@ acceptance-lock:software-factory:acceptance-criteria,build-plan,questions
 build-ledger:software-factory:
 build-plan:software-factory:acceptance-criteria,acceptance-lock,questions,build-ledger
 build-report:software-factory:
-change-description:software-factory:
 decision-record:software-factory:acceptance-criteria,questions
 demo-evidence:software-factory:demo-script
 demo-scenarios:software-factory:acceptance-criteria
@@ -3407,8 +3406,8 @@ walkthrough:software-factory:'
 	fail "the core stack's push-checks.json has the checks of questions and review-comments"
 pass "the core stack's push-checks.json has the checks of questions and review-comments"
 [ "$(push_types "$TMP/software/.qory/harness/push-checks.json")" = "$SOFTWARE_CHECKS" ] ||
-	fail "the software stack's push-checks.json has the checks of core and the 18 of software-factory"
-pass "the software stack's push-checks.json has the checks of core and the 18 of software-factory"
+	fail "the software stack's push-checks.json has the checks of core and the 17 of software-factory"
+pass "the software stack's push-checks.json has the checks of core and the 17 of software-factory"
 # The authoring stack composes only simple-communication of core, and still gets the push
 # program of core, which lies outside every entry.
 expect "checkout extending authoring by path: harness compose --no-links --runtime claude exits 0" \

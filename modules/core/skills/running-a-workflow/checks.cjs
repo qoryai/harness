@@ -28,8 +28,6 @@
 //   checks.cjs end --offline --artifacts <dir> --store <dir> --verdict <file> --out <dir>
 //                --run <id> [--continues <id>[,<id>...]] [--inputs <file>]
 //                                           after the session, in a container that qory starts
-//   checks.cjs verdict passed --stage <id> --stage-reason <text>
-//                                           before the same verdict of `qory run`
 //   checks.cjs resume                        once, at the start of a session with a ledger
 //   checks.cjs step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>]
 //                [--folder <name>] [--notes] <file>...   before each step of the ledger
@@ -245,12 +243,6 @@
 // 64 KB, is no JSON or breaks its schema exits 3, with the fix "Fix the surface rules of a
 // module". surfaces writes no file.
 //
-// verdict checks the stage that a verdict passed picks for the work item, with the flags of
-// `qory run verdict`: --stage is an id of `start_stage.from` of a process, in the process.yaml
-// of a module in <home>/modules, where home is found as for surfaces, and --stage-reason is
-// one line of 1 to 300 characters, as qory checks it. Each finding exits 1. No home, or no
-// process.yaml with such a stage, exits 3. It records no verdict and writes no file.
-//
 // fixes runs `work-item show` with /qory/qory or qory, as end does, and reads `verdict`, the
 // work item's newest verdict, which may come from an earlier run or stage. When that verdict
 // is changes-requested, and index.json of the artifact folder lists its version under the
@@ -355,7 +347,6 @@ const VERBS = {
   ...require('./verbs/ledger.cjs').verbs,
   ...require('./verbs/notes.cjs').verbs,
   ...require('./verbs/surfaces.cjs').verbs,
-  ...require('./verbs/verdict.cjs').verbs,
 };
 
 // missingFindings returns the findings of a Missing: its message with the lines of more
