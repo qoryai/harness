@@ -6,6 +6,7 @@
 
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const { artifactFolder, plural, writeJson } = require('../lib/base.cjs');
@@ -46,14 +47,18 @@ function record(hook, exit, cause, red, limit) {
   }] };
 }
 
-// runHook runs the program of hook in the working folder, with no shell and with HOME=/tmp
-// alone as its environment, as qory starts a hook, and returns [exit, cause, limit].
-// shortcut: the program runs as the working folder has it, with no undo of what it changes;
-// qory runs the saved program and undoes its changes. Replace it when qory runs these hooks.
-function runHook(io, hook) {
+// runHook runs the program of hook in the working folder, with no shell, with PATH of the
+// session and HOME=/tmp as its environment, as qory starts a hook, and returns [exit, cause,
+// limit]. The program is the file that hook_program of the registry writes into folder, as the
+// run pinned it before the session, so that no change of the session runs as the program.
+// What the program changes in the working folder stays.
+function runHook(io, hook, folder) {
   if (hook.agent) return [-1, 'agent hooks are not built yet'];
-  const done = spawnSync(path.resolve(io.cwd, hook.run[0]), hook.run.slice(1), {
-    cwd: io.cwd, env: { HOME: '/tmp' }, encoding: 'utf8', maxBuffer: Infinity,
+  const read = io.registry().hook_program;
+  const program = read ? read(io, hook, folder) : { cause: 'no module reads hook programs' };
+  if (program.cause) return [-1, program.cause];
+  const done = spawnSync(program.file, hook.run.slice(1), {
+    cwd: io.cwd, env: { PATH: io.env.PATH, HOME: '/tmp' }, encoding: 'utf8', maxBuffer: Infinity,
     timeout: hook.timeout_seconds * 1000,
   });
   const output = `${done.stdout || ''}${done.stderr || ''}`.trimEnd();
@@ -83,13 +88,18 @@ function hooks(io, point) {
   const records = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).hooks : [];
   let red = records.filter((one) => one.verdict === 'red').length;
   const findings = [];
-  for (const hook of at) {
-    const [exit, cause, limit] = runHook(io, hook);
-    if (cause !== null) red += 1;
-    records.push(record(hook, exit, cause, red, limit));
-    if (cause !== null && hook.required) {
-      findings.push(`Change the work so that the hook ${hook.name} passes.\n${cause}`);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-'));
+  try {
+    for (const hook of at) {
+      const [exit, cause, limit] = runHook(io, hook, folder);
+      if (cause !== null) red += 1;
+      records.push(record(hook, exit, cause, red, limit));
+      if (cause !== null && hook.required) {
+        findings.push(`Change the work so that the hook ${hook.name} passes.\n${cause}`);
+      }
     }
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
   }
   writeJson(file, { session, hooks: records });
   io.print(findings, `Ran ${plural(at.length, 'hook')} at ${point}: ` +

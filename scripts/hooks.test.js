@@ -4,6 +4,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -29,19 +30,31 @@ const HOOKS = [
     name: 'plan.sh', run: ['scripts/plan.sh'], required: true, timeout_seconds: 600, index: 2 },
 ];
 
-// session returns a session in a run: a composed home with HOOKS in its hooks.json, a working
-// folder with the hooks' programs, and an artifact folder in it.
+// PROGRAMS are the hooks' programs that session commits, by path.
+const PROGRAMS = {
+  'scripts/map.sh': '#!/bin/sh\necho "mapped $HOME ${QORY_SESSION:-none}" > map.txt\n',
+  'scripts/lint.sh': '#!/bin/sh\necho "lint $1: 2 problems"\nexit 1\n',
+};
+
+// session returns a session in a run: a working folder whose commit has programs, the files
+// of PROGRAMS with those given, an artifact folder in it, and a composed home with hooks in its
+// hooks.json and that commit as qory.branch_base.commit of its inputs.json.
 let sessions = 0;
-function session() {
+function session(programs = {}, hooks = HOOKS) {
   const dir = path.join(tmp, `session-${++sessions}`);
-  const plugin = composed.runHome(path.join(dir, 'home'));
-  fs.writeFileSync(path.join(dir, 'home', 'hooks.json'), JSON.stringify({ hooks: HOOKS }));
   const cwd = path.join(dir, 'work');
   fs.mkdirSync(path.join(cwd, 'scripts'), { recursive: true });
-  fs.writeFileSync(path.join(cwd, 'scripts', 'map.sh'),
-    '#!/bin/sh\necho "mapped $HOME ${QORY_SESSION:-none}" > map.txt\n', { mode: 0o755 });
-  fs.writeFileSync(path.join(cwd, 'scripts', 'lint.sh'),
-    '#!/bin/sh\necho "lint $1: 2 problems"\nexit 1\n', { mode: 0o755 });
+  for (const [file, text] of Object.entries({ ...PROGRAMS, ...programs })) {
+    fs.writeFileSync(path.join(cwd, file), text, { mode: 0o755 });
+  }
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Sample',
+    '-c', 'user.email=sample@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('add', 'scripts');
+  git('commit', '-q', '-m', 'Add the hooks');
+  const plugin = composed.runHome(path.join(dir, 'home'),
+    { branch_base: { commit: git('rev-parse', 'HEAD') } });
+  fs.writeFileSync(path.join(dir, 'home', 'hooks.json'), JSON.stringify({ hooks }));
   const root = path.join(cwd, '.qory', 'artifacts');
   fs.mkdirSync(root, { recursive: true });
   return { plugin, cwd, root };
@@ -85,6 +98,16 @@ test('hooks runs the hook at each point inside a session and records it', () => 
   assert.equal(records(s).hooks.length, 2);
 });
 
+test('hooks runs the program of the pinned commit, with PATH of the session', () => {
+  const s = session({ 'scripts/hello.js': '#!/usr/bin/env node\n' +
+    "require('node:fs').writeFileSync('hello.txt', `hello from ${process.env.HOME}\\n`);\n" },
+  [{ ...HOOKS[0], name: 'hello.js', run: ['scripts/hello.js'] }]);
+  // An edit in the working folder does not change the program that runs.
+  fs.writeFileSync(path.join(s.cwd, 'scripts', 'hello.js'), '#!/bin/sh\nexit 0\n');
+  assert.equal(call(s, ['hooks', 'after-code-map']).status, 0);
+  assert.equal(fs.readFileSync(path.join(s.cwd, 'hello.txt'), 'utf8'), 'hello from /tmp\n');
+});
+
 test('hooks at a point with no hook inside the session runs and records nothing', () => {
   const s = session();
   // hooks.json lists a hook at after-plan, at the end of the session, which qory runs.
@@ -95,10 +118,8 @@ test('hooks at a point with no hook inside the session runs and records nothing'
 });
 
 test('hooks records a hook that ran past its limit as qory does, with no exit status', () => {
-  const s = session();
-  fs.writeFileSync(path.join(s.cwd, 'scripts', 'map.sh'), '#!/bin/sh\nsleep 5\n');
-  fs.writeFileSync(path.join(s.plugin, '..', '..', 'hooks.json'), JSON.stringify({ hooks: [
-    { ...HOOKS[0], timeout_seconds: 1 }] }));
+  const s = session({ 'scripts/map.sh': '#!/bin/sh\nsleep 5\n' },
+    [{ ...HOOKS[0], timeout_seconds: 1 }]);
   assert.equal(call(s, ['hooks', 'after-code-map']).status, 1);
   assert.deepEqual(records(s).hooks[0], { name: 'map.sh', index: 0, at: 'after-code-map',
     kind: 'check', required: true, verdict: 'red', cause: 'it ran past its limit of 1 seconds',
