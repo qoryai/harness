@@ -64,7 +64,7 @@ class Context {
   }
 
   // checkIndex refuses an index.json that contradicts itself, because the checks of ids rest on it:
-  // run-artifacts (SKILL.md:42-43: "`index.json` lists every version") lists every version in it,
+  // run-artifacts (SKILL.md:43-44: "`index.json` lists every version") lists every version in it,
   // and newest_version is the largest number of a version that no cancelled run wrote, or null
   // when a cancelled run wrote every version, as the run API (docs/contract/run-api.md of Qory
   // Apiary, "GET artifacts") sets it.

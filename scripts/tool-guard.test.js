@@ -6011,7 +6011,7 @@ test('the guard passes the restore of a screen file in implement-plan', () => {
   const block = /```\n([\s\S]*?)\n *```/.exec(screen);
   assert.ok(block, 'no block');
   const commands = block[1].split('\n').map((one) => one.trim().replace('<base>', 'a'.repeat(40))
-    .replace('<path>...', "'app/[id]/page.tsx' app/i/page.tsx"));
+    .replace("'<path>'...", "'app/[id]/page.tsx' app/i/page.tsx"));
   assert.equal(commands.length, 2);
   for (const command of commands) {
     assert.match(command, /^git --literal-pathspecs (add|restore) /);
@@ -6032,9 +6032,9 @@ test('the guard passes the git commands of a step of implement-plan in another f
   const lists = [...step.matchAll(/`(git -c core\.quotePath=false [^`]+)`/g)]
     .map((one) => inFolder(one[1].replace('<base>', 'a'.repeat(40))));
   const screen = skill.slice(skill.indexOf('## A screen file with no demo'));
-  const restores = [...screen.matchAll(/(git --literal-pathspecs (?:add|restore) [^\n]*?<path>\.\.\.)/g)]
+  const restores = [...screen.matchAll(/(git --literal-pathspecs (?:add|restore) [^\n]*?'<path>'\.\.\.)/g)]
     .slice(0, 2).map((one) => inFolder(one[1].replace('<base>', 'a'.repeat(40))
-      .replace('<path>...', 'app/orders/page.tsx')));
+      .replace("'<path>'...", 'app/orders/page.tsx')));
   const stash = /`(git -C \.qory\/change-requests\/<name> stash push [^`]+)`/.exec(skill);
   assert.ok(stash, 'no stash in a folder');
   const commands = [...lists, ...restores,

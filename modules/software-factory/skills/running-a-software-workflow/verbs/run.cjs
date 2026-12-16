@@ -679,7 +679,8 @@ module.exports = (lib) => {
         minutes: limits.get(id), fromLock: true,
         what: lock.what,
         locked: locked.map((file) => ({ ...file, required: file.entry === check })),
-        log: record.log(place), installs, installLog: record.log(`${place}-install`) });
+        log: record.log(place), installs, installLog: record.log(`${place}-install`),
+        secretsOf: () => values });
       byCheck[place] = got.findings;
       swapped.push(...got.changed);
       return {

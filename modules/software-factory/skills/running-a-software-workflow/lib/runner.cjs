@@ -153,6 +153,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       'tell the tests of the check from the other tests of its folder.'],
     skipped: (count) => [`Remove the skip from ${count === 1 ? 'the skipped test' :
       `the ${count} skipped tests`}, or end the step as failed.\nA skipped test is red.`],
+    notRun: (file, count, why) => [`Fix the failure in ${file}, then run ${name} again.\n` +
+      `${count === 1 ? 'Its skipped test' : `Its ${count} skipped tests`} did not run after a ` +
+      `failure in the file${why ? `: ${why}` : ''}.`],
     failed: (failed, tests) => [`Fix the code or the test of each failed test, then run ` +
       `${name} again.\n${failed} of ${tests} tests failed.`],
     exit: (exit) => [`Find why the ${name} command exited ${exit}, then run it again.\nThe ` +
@@ -188,6 +191,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       zero: () => [`Fix the code so that ${check} runs its tests, or report to a member.`,
         'It ran zero tests, and a run with zero tests is red.'],
       skipped: () => [`Report to a member: ${check} skips a test, and a skipped test is red.`],
+      notRun: (file, count, why) => [`Fix the code until ${check} passes.\n${count} of its ` +
+        `tests did not run after a failure in ${file}${why ? `: ${why}` : ''}.`],
       failed: (failed, tests) => [`Fix the code until ${check} passes.\n${failed} of ` +
         `${tests} tests failed.`],
       exit: (exit) => [`Find why ${check} exited ${exit}, then run locked again.`,
@@ -242,10 +247,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // With only, a test of a file path, the run is judged by the testcases whose file only
   // accepts, and its exit status counts for nothing, since the other tests of the run decide
   // it too: a testcase with no file makes the run red with unnamed set, as no testcase can be
-  // told apart.
+  // told apart. secretsOf returns the secret values of the run, which no line shows.
   function judge({
     result, before, after, resultFile, format, minutes, words = planWords('targeted'),
-    capped = false, only = null,
+    capped = false, only = null, secretsOf = () => [],
   }) {
     needFormat(format);
     const reason = exitReason(words, result, minutes, capped);
@@ -267,10 +272,31 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       return { state: 'red', counts: null, unnamed: true, ...found([words.unnamed()]) };
     }
     const counts = only ? narrowed(all, only) : all;
+    // A skipped test of a file with a failed test did not run because of that failure, as
+    // vitest skips each test of a file whose beforeAll throws. Only the other skips are skips,
+    // and the line of failed tests prints only when another test failed too.
+    const fileOf = (one) => one.file || one.classname;
+    const failedIn = new Map();
+    for (const one of counts.failures) {
+      if (fileOf(one) && !failedIn.has(fileOf(one))) failedIn.set(fileOf(one), one);
+    }
+    const notRun = new Map();
+    for (const one of counts.cases) {
+      const failure = one.state === 'skipped' && fileOf(one) ? failedIn.get(fileOf(one)) : null;
+      if (failure) notRun.set(failure, (notRun.get(failure) || 0) + 1);
+    }
+    const skipped = counts.skipped - [...notRun.values()].reduce((sum, n) => sum + n, 0);
     const findings = [];
     if (counts.tests === 0) findings.push(words.zero());
-    if (counts.skipped > 0) findings.push(words.skipped(counts.skipped));
-    if (counts.failed > 0) findings.push(words.failed(counts.failed, counts.tests));
+    if (skipped > 0) findings.push(words.skipped(skipped));
+    if (counts.failed > notRun.size) findings.push(words.failed(counts.failed, counts.tests));
+    const values = notRun.size ? secretsOf() : [];
+    for (const [one, n] of notRun) {
+      const message = one.message || '';
+      const why = secrets.scanLine(message, values) ? '' : message.replace(/\.$/, '');
+      findings.push(words.notRun(printable(secrets.shown(fileOf(one), values)), n,
+        why && qoryLine(why)));
+    }
     if (!findings.length && result.exit !== 0 && !only) findings.push(words.exit(result.exit));
     return { state: findings.length ? 'red' : 'green', ...found(findings), counts };
   }
@@ -325,7 +351,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       const result = execute({ cwd, command: lib.fill(command, args), paths: [], limitMs, log,
         env, proc });
       return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
-        minutes, capped, only: inFile }) };
+        minutes, capped, only: inFile, secretsOf: () => values }) };
     };
     const first = once(given, 0);
     const out = { ...first, reruns: [], logs: [first.log],
@@ -433,7 +459,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     const result = execute({ cwd, command, paths: [],
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
     return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
-      minutes, words: lockedWords(criterion), capped }) };
+      minutes, words: lockedWords(criterion), capped,
+      secretsOf: () => secrets.secretValues(env) }) };
   }
 
   const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -491,8 +518,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       `not run.${log ? ` Its output is in .reports/runs/${log}.` : ''}`];
   }
 
-  // qoryLine returns line, a first line that qory wrote, with each control character
-  // escaped and cut to at most 100 characters, so that it stays one line of the output.
+  // qoryLine returns line, a first line that qory or a test tool wrote, with each control
+  // character escaped and cut to at most 100 characters, so that it stays one line of the
+  // output.
   function qoryLine(line) {
     const chars = [...printable(line.trim())];
     return chars.length <= 100 ? chars.join('') : `${chars.slice(0, 97).join('')}...`;
@@ -525,9 +553,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // and installFailed true, with the lines of installLines, and its install.log copied to
   // installLog, which the result has, or null when it cannot. The hashes of the locked files
   // count then too. Its install of another form is red as a result.json of another form.
+  // secretsOf returns the secret values of the run, as judge takes it.
   function readStep({
     dir, place, id, pass, criterion, resultFile, format, minutes, fromLock, locked, what, log,
     committed = null, unread = null, foreign = null, installs = [], installLog = null,
+    secretsOf = () => [],
   }) {
     const check = lockedWords(criterion);
     const Check = `The locked check of ${criterion}`;
@@ -637,7 +667,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       ? regular(path.join(dir, 'result'), MAX_RESULT_BYTES) : null;
     const after = text && sha256Of(text) === data.result_file.sha256
       ? { time: '', sha256: data.result_file.sha256, text: text.toString('utf8') } : null;
-    return { ...judge({ result, before: null, after, resultFile, format, minutes, words }),
+    return { ...judge({ result, before: null, after, resultFile, format, minutes, words,
+      secretsOf }),
       ...kept, changed };
   }
 

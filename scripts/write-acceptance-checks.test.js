@@ -215,9 +215,9 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   // no Glob or Grep. It reads with Read and lists and searches with three shell forms, which
   // the allow list of qory for the check-writer session matches byte for byte.
   assert.match(writer, /\ntools: Read, Skill, Write, Edit, Bash\n/);
-  const forms = ['ls -a <folder>', "find <folder> -name '<pattern>'",
+  const forms = ["ls -a '<folder>'", "find '<folder>' -name '<pattern>'",
     'grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/' +
-      "secret-files.txt -- '<word>' <folder>"];
+      "secret-files.txt -- '<word>' '<folder>'"];
   assert.deepEqual(fenced(section(writer, 'Guardrails')).split('\n'), forms);
   says(section(writer, 'Guardrails'), 'and these three forms, which list a folder, find files ' +
     'by name and search files for a word. Run one plain command in each call, with a folder of ' +
@@ -272,13 +272,13 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   // and end as the find rule of qory's allow list for the session that writes the checks,
   // `find * -name .git -prune -o -type l -print`.
   assert.deepEqual(fenced(section(explore, "The target's files")).split('\n'), [
-    'find <folder> -maxdepth 1 -name .git -prune -o -type l -print',
-    'find <source folder> -name .git -prune -o -type l -print']);
+    "find '<folder>' -maxdepth 1 -name .git -prune -o -type l -print",
+    "find '<source folder>' -name .git -prune -o -type l -print"]);
   says(section(explore, "The target's files"), 'List the links of each folder on the path of ' +
     'a file before you read it, and every link in a source folder before you read in it');
   assert.doesNotMatch(explore, /search the whole folder/);
   says(section(writer, 'Guardrails'), 'You run no command, except ' +
-    '`<skill folder>/checks.cjs run targeted <path>... --inputs <path>`');
+    '`<skill folder>/checks.cjs run targeted \'<path>\'... --inputs <path>`');
   says(section(writer, 'Guardrails'), 'below a folder of the check scope of that row, which is ' +
     'its Check path, and each folder of its Files that is the first folder of the Check path ' +
     'or lies below it');
@@ -3723,8 +3723,9 @@ test('the writer and the reviewer take no report of an earlier session as eviden
 // A locked check runs with the limit of the targeted checks in Verify, after the build, so the
 // writer fits the steps of a check in it and splits a criterion's steps over the check paths
 // that the plan has. A criterion with one path over the limit needs a change of the plan,
-// which the writer cannot make, so the check list has no rule on the time.
-test('the writer fits the steps of a check in the limit, over the paths of the plan', () => {
+// which the writer cannot make, so the check list has no rule on the time. After the first
+// run over the limit, the writer runs and changes that check no more.
+test('the writer fits the steps of a check in the limit, over the paths of the plan, and stops after a run over it', () => {
   const { KEY, DEFAULTS } = require(path.join(SOFTWARE,
     'skills/running-a-software-workflow/lib/limits.cjs'));
   const time = oneLine(section(skill('writing-acceptance-checks'), 'The time of a check'));
@@ -3737,6 +3738,12 @@ test('the writer fits the steps of a check in the limit, over the paths of the p
     'criterion. One check may cover a criterion that has several check paths.');
   says(oneLine(skill('writing-acceptance-checks')), '`checks`: one entry for each check of ' +
     'each criterion planned as `Tests`, in the order of the criteria.');
+  says(oneLine(skill('writing-acceptance-checks')), 'After a timeout, or a failure on a ' +
+    'step\'s time limit, run and change that check no more: report it as over the limit.');
+  says(oneLine(agent('acceptance-check-writer')), '- If a check cannot fit the limit of the ' +
+    'targeted checks, or a run of it timed out, or a step it starts did, run and change it no ' +
+    'more: report `Blocked: needs a change to criterion <ac-N>: its check would take longer ' +
+    'than <L> minutes (<the slow step>)`.');
   // lock refuses a criterion planned as Tests with no check, so the review makes no finding.
   says(oneLine(skill('checking-acceptance-checks')), '`lock` checks the path, the command and ' +
     'the criteria of each entry');
@@ -3997,7 +4004,7 @@ test('the writer and the skill write a check of another folder in that folder', 
     '<path>`, with the `<folder>` of that name in your line "Folders:"');
   // Each form ends in --folder <name>, the one form that qory allows the writer to type.
   says(agent('acceptance-check-writer'), 'for the checks of a folder `<name>` of your line ' +
-    '"Folders:", `<skill folder>/checks.cjs run targeted <path>... --inputs <path> --folder ' +
+    '"Folders:", `<skill folder>/checks.cjs run targeted \'<path>\'... --inputs <path> --folder ' +
     '<name>`, with their paths in that folder');
   const folders = section(WORKFLOW, 'Folders of the run');
   says(folders, 'A Check cell `<name>: <path>`, with the name of such a folder, is a check ' +

@@ -187,10 +187,10 @@ The targeted checks of a step:
 
 - A deliverable whose Check cell is the path of a locked check: `run locked <criterion>
   --inputs <inputs>`, with the criterion of that check.
-- A deliverable whose Check cell is another check path: `run targeted <path> --inputs
+- A deliverable whose Check cell is another check path: `run targeted '<path>' --inputs
   <inputs>`, with that path.
 - A deliverable with no check path: none.
-- A fix: one `run targeted <path>... --inputs <inputs>`, with each check path of the build
+- A fix: one `run targeted '<path>'... --inputs <inputs>`, with each check path of the build
   plan in its folder that is not the path of a locked check, and one `run locked --inputs
   <inputs>`, when such checks exist.
 
@@ -288,8 +288,8 @@ criterion for a screen change: `, or the path of the writer's "Blocked:" line.
      `<base>` of step 2.4 of "A step":
 
      ```
-     git --literal-pathspecs add -- <path>...
-     git --literal-pathspecs restore -s <base> -SW -- <path>...
+     git --literal-pathspecs add -- '<path>'...
+     git --literal-pathspecs restore -s <base> -SW -- '<path>'...
      ```
 
      When `git add` exits with 128, run the two for each path alone, and leave a path whose

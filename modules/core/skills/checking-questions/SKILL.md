@@ -27,7 +27,7 @@ no path for the working folder, and with `path: "<folder>"` for each such line. 
 Grep, search the working folder with
 `grep -r --exclude-dir=.git --exclude-dir=.qory --exclude='.env*' -- <quoted word> .` and
 each such folder with
-`grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> <folder>`. Never repeat a
+`grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> '<folder>'`. Never repeat a
 line of a file whose name marks it as containing secrets. Name each public page that you
 cannot fetch as a source you could not read.
 

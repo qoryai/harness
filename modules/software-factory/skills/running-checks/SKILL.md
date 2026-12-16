@@ -12,7 +12,7 @@ last name of the folder that your runtime states for this skill. Run the script 
 section "Checks" of `running-a-workflow` describes, with these forms:
 
 ```
-<skill folder>/checks.cjs run targeted [<path>...] [--inputs <path> [--folder <name>]]
+<skill folder>/checks.cjs run targeted ['<path>'...] [--inputs <path> [--folder <name>]]
     [--artifacts <folder>]
 <skill folder>/checks.cjs run lint [--inputs <path> [--folder <name>]]
     [--artifacts <folder>]
@@ -240,7 +240,7 @@ before you change files".
 
 A committed path outside gets the line "Take "<path>" out of the commits since the base".
 Run `git reset --soft <c>`, where `<c>` is the last commit before the path came in, then
-`git restore -s <c> -SW -- <path>`, then commit. If the path is in a frozen or pushed
+`git restore -s <c> -SW -- '<path>'`, then commit. If the path is in a frozen or pushed
 commit, report to a member. An uncommitted one gets "Undo the change to "<path>"".
 
 ## Freeze
