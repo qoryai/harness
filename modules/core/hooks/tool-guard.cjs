@@ -1322,7 +1322,7 @@ function escaped(text, which, put) {
 // words that commandWords keeps; cwds the known folders that the command can run in, as
 // folders finds them from cwd; at the folder it runs in, as walk finds it, or null when that
 // is unknown; and dots whether a wildcard matches a leading dot.
-function segments(command, cwd = process.cwd(), keep = () => true) {
+function segments(command, cwd = process.cwd()) {
   const texts = commands(dropBodies(command)).map((one, index) => {
     // An escaped parenthesis, as in `find . \( -name a \) -delete`, is a word of the command.
     // The & of a copy of a stream, as in 2>&1, <&3 or >&-, ends no command: the copy is a word
@@ -1360,7 +1360,7 @@ function segments(command, cwd = process.cwd(), keep = () => true) {
   // A wildcard matches a leading dot only after the shell is set to: dotglob in bash,
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
-  return parts.filter(keep).map(({ text, words, dirs, outputs, at, lost, vars, blind }) => {
+  return parts.map(({ text, words, dirs, outputs, at, lost, vars, blind }) => {
     const chdirs = [...dirs, ...toolDirs(words)];
     const known = chdirs.filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
