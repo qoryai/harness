@@ -2603,10 +2603,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   line, or a value that is no http or https URL whose host has only letters, digits, `.`
   and `-`, starts and ends with a letter or digit and has no `..`, or is an IPv6 address
   in brackets.
-- A limit on the size of an agent's report: at most about 2,000 tokens, counted as 8,000
-  bytes, set once in `lib/reports.cjs` for every agent. A longer report is a finding of
-  `checks.cjs report` and `end --offline`, and the finding states the limit in
-  both units, so that the agent can count its text. The list "Files:" of a writer, the
+- A limit on the size of an agent's report: at most 8,000 bytes, set once in
+  `lib/reports.cjs` for every agent. A longer report is a finding of `checks.cjs report`
+  and `end --offline`, and the finding states the limit in bytes, so that the agent can
+  count its text. The list "Files:" of a writer, the
   files it wrote, does not count. The 256 KB limit stays. The session passes the limit to
   each agent at each start. The last line of `report`, on what it checked, lists "size"
   first.
@@ -3506,7 +3506,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   part, the model of the earlier form, `step end` exits 2. `matrix` reads the models of
   Verify's agents by the same code. `## Steps` of `build-report.md` has the columns Role,
   Tier and Model, with one value per agent start of the row, or `none`.
-- `## Counts` of `build-report.md` has no Tokens row.
 - Explore copies only the destinations that the ticket concerns. qory no longer fetches the
   destinations at the start of an Explore run. The first start of `code-explorer` reads only
   the input file and lists the ids under "Destinations:". The session checks them with
@@ -4551,13 +4550,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - In `checking-proposals`, a step that a source settles widens nothing, and in
     `checking-questions`, a public page that a draft cites settles a question too.
 - Each agent whose text report `checks.cjs report` checks states the size limit in its
-  section "Expected output": at most about 2,000 tokens, counted as 8,000 bytes, and for an
-  agent whose report has the list "Files:", that list does not count. A test in
-  `scripts/checks.test.js` reads every agent of the modules and takes the numbers from
-  `REPORT_TOKENS` of `lib/reports.cjs`. The reviewers of `reviewing-changes` write a JSON
-  file, which no size check reads, and have no such sentence. Before, only the main session
-  passed the limit at each start, and in a run it passed it at 2 of 15 starts, so the code
-  explorer wrote 12,934 bytes, then 8,381, and passed the check only at its third start.
+  section "Expected output": at most 8,000 bytes, and for an agent whose report has the
+  list "Files:", that list does not count. A test in `scripts/checks.test.js` reads every
+  agent of the modules and checks that sentence. The reviewers of `reviewing-changes`
+  write a JSON file, which no size check reads, and have no such sentence. Before, only
+  the main session passed the limit at each start, and in a run it passed it at 2 of 15
+  starts, so the code explorer wrote 12,934 bytes, then 8,381, and passed the check only
+  at its third start.
 - The Explore session names `<folder>/targets.json` in `check proposal` and in the push of
   the proposal only when the proposal writer's report lists that file, which the writer
   writes only when the input file has `destinations`. Before, a run with no destinations
