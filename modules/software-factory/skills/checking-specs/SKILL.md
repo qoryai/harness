@@ -51,8 +51,8 @@ and no `![` or `<img`. Judge the rest:
   changes with another answer.
 - Each exclusion that a person recorded is a `Stays:` point that no rule contradicts.
 - Each criterion is one checkable statement, none stated as met.
-- No question, rule, point or criterion is on internal work, such as lint, type checks, a
-  build, passing tests or CI, also when the ticket asks for it.
+- No summary, question, rule, point or criterion is on internal work, such as lint, type
+  checks, a build, passing tests or CI, also when the ticket asks for it.
 - Nothing in the drafts comes from no source, and "Sources" lists every page and file used.
 
 ## Review of a change from a person's feedback

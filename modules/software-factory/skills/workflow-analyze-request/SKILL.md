@@ -10,9 +10,9 @@ section "Copy and compare the proposal", the checks script of the sections "The 
 run", "Destinations", "Module commands" and "Checks" and, for files, the read forms of
 `run-artifacts`. An agent does every other task.
 
-You read only the agents' reports, the output of your commands, the `at` and
-`newest_version` you need from `index.json`, and `run.number`, `run.id`, `stage.round` and
-`stage.rounds` of `<qory> work-item show`.
+You read only the agents' reports, the output of your commands, the `newest_version` you
+need from `index.json`, and `run.number`, `run.id`, `stage.round` and `stage.rounds` of
+`<qory> work-item show`.
 
 You write no file, except the copies that the versions script makes, `points.json`, which
 the section "Failures" lists, and a report that its agent did not write, as the section
@@ -348,8 +348,8 @@ Run `checks.cjs` in the forms that "Checks" of `running-a-workflow` lists, and
 ## Times
 
 Take the time only when a writer will write an `at`. After you push the proposal, run
-`<qory> artifact pull proposal`, and take the `at` in `index.json` of the version that the
-push printed, as it is, such as `2026-11-04T10:00:00Z`.
+`<qory> artifact pull proposal`, then `<script folder>/versions.cjs time proposal <N>` with
+the version that the push printed as `<N>`, and take the line that it prints, as it is.
 
 When this fails, push nothing more. When the writer's newest list marks a question that
 decides the direction, end with "The run could not add a

@@ -264,9 +264,11 @@ function newerThan(root, file, types) {
 // the index.json that `<qory> artifact pull verdict` writes. seen is the newest version of
 // verdict that this run wrote, 0 for none. number is the newest such version above hidden, the
 // newest version that an end call of another session found, and null when there is none. body
-// is the verdict.json of that version, which the pull writes in verdict/main/v<number>/, or
-// null. A body that cannot be read is a failed lookup too, whose result has id and seen as
-// well. stage has round and rounds of the stage of the work item, as work-item show prints
+// is the verdict.json of that version in verdict/main/v<number>/, or null. A pull with no
+// --version fetches the version of an input, such as an older verdict, so when the folder lacks
+// that file, storedVerdict pulls the version with --version and reads it in the folder that the
+// pull prints. A body that cannot be read is a failed lookup too, whose result has id and seen
+// as well. stage has round and rounds of the stage of the work item, as work-item show prints
 // them, or is null when it printed no stage or the caller gave known. io.spawn, when a caller
 // sets it, replaces spawnSync. It reads the work item from qory each time, never from the cache
 // of lib/lock-cache.cjs, which a process of an agent can write.
@@ -311,11 +313,19 @@ function storedVerdict(io, qory, hidden, known = null) {
   const mine = numbers.filter((one) => one > hidden);
   if (!mine.length) return { id, stage, seen, number: null, body: null };
   const number = Math.max(...mine);
-  const file = path.join(dir, 'verdict', 'main', `v${number}`, 'verdict.json');
+  const inStore = (store) => path.join(store, 'verdict', 'main', `v${number}`, 'verdict.json');
+  const file = inStore(dir);
+  let read = file;
+  if (!fs.existsSync(file)) {
+    const again = run(['artifact', 'pull', 'verdict', '--version', String(number)]);
+    const store = again.error || again.status !== 0 ? ''
+      : (again.stdout || '').trim().split('\n').at(-1).trim();
+    if (path.isAbsolute(store)) read = inStore(store);
+  }
   try {
-    return { id, stage, seen, number, body: JSON.parse(fs.readFileSync(file, 'utf8')) };
+    return { id, stage, seen, number, body: JSON.parse(fs.readFileSync(read, 'utf8')) };
   } catch {
-    return { failed: `${file} cannot be read`, id, stage, seen };
+    return { failed: `${read} cannot be read`, id, stage, seen };
   }
 }
 

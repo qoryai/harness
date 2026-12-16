@@ -18,7 +18,7 @@ give both an `asked` reply.
 
 ## The four outcomes
 
-- `changed`: you change the draft; the reply says what changed.
+- `changed`: you change the draft; the reply says in one sentence what changed.
 - `answered`: the reply answers a question.
 - `asked`: a question is added; the reply says what it asks, and `question` is the id of the
   question that was added.

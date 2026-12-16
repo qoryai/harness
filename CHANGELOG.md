@@ -2658,10 +2658,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The spec writer writes no question, rule, point or criterion on internal work, such as
-  lint, a build or passing tests, also when the ticket asks for it; before, the rule covered
-  criteria only. The spec reviewer counts such an item as a finding when the drafts keep it,
-  and as none when they drop it.
+- The spec writer writes no summary, question, rule, point or criterion on internal work,
+  such as lint, a build or passing tests, also when the ticket asks for it, and withdraws a
+  decided question on internal work; before, the rule covered criteria only. The spec
+  reviewer counts such an item as a finding when the drafts keep it, and as none when they
+  drop it.
+- The spec writer records no change that a person's newer word asks for. It writes no commit
+  id in a spec, and removes each one that the copy has. A reply with the outcome `changed`
+  says in one sentence what changed.
 - `docs/process.md` says that a return of the work item to Build is not new feedback on its
   own: `analyze-feedback` does not run first, and Build starts at its next entry. Before, it
   named a run's return, a Move back on an escalation included, as feedback. (1255 (a))
@@ -4401,6 +4405,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `write-specification` pulls the newest verdict by its version, and the end check pulls the
+  run's verdict by its version when the folder lacks it. A pull with no `--version` fetches
+  the input's version, which can be older, so the planner blocked and the end check failed
+  its lookup.
+- A Claude Code run reads `change-records.json` and `change-kinds.json` in the plugin
+  folder: the core settings add `$QORY_HARNESS_HOME/claude/plugin` to
+  `permissions.additionalDirectories`. Before, a read run denied those reads. It still
+  denies edits there.
 - The check writer runs and changes a check no more after a run of it, or a step it starts,
   timed out, and reports the Blocked: line of a check over the limit.
 - A skipped test in a file with a failed test, as vitest writes the tests of a file whose
