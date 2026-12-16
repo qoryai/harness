@@ -273,9 +273,13 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     }
     const counts = only ? narrowed(all, only) : all;
     // A skipped test of a file with a failed test did not run because of that failure, as
-    // vitest skips each test of a file whose beforeAll throws. Only the other skips are skips.
+    // vitest skips each test of a file whose beforeAll throws. Only the other skips are skips,
+    // and the line of failed tests prints only when another test failed too.
     const fileOf = (one) => one.file || one.classname;
-    const failedIn = new Map(counts.failures.filter(fileOf).map((one) => [fileOf(one), one]));
+    const failedIn = new Map();
+    for (const one of counts.failures) {
+      if (fileOf(one) && !failedIn.has(fileOf(one))) failedIn.set(fileOf(one), one);
+    }
     const notRun = new Map();
     for (const one of counts.cases) {
       const failure = one.state === 'skipped' && fileOf(one) ? failedIn.get(fileOf(one)) : null;
@@ -285,7 +289,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     const findings = [];
     if (counts.tests === 0) findings.push(words.zero());
     if (skipped > 0) findings.push(words.skipped(skipped));
-    if (counts.failed > 0) findings.push(words.failed(counts.failed, counts.tests));
+    if (counts.failed > notRun.size) findings.push(words.failed(counts.failed, counts.tests));
     const values = notRun.size ? secretsOf() : [];
     for (const [one, n] of notRun) {
       const message = one.message || '';

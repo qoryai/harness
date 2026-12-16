@@ -35,7 +35,7 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
   it, with that area's test framework and helpers.
 - A check has no skip, xfail or only mark of any runtime.
 - A check runs only the tests its criteria need.
-- Stub each outside service that the code calls, in the files of the check.
+- Stub each outside host that the code calls, in the files of the check.
 
 ## The command
 
@@ -66,7 +66,7 @@ skill: put `running-a-workflow` in place of the last name of the folder that you
 states for this skill.
 
 ```
-<skill folder>/checks.cjs run targeted <path> --inputs <input file>
+<skill folder>/checks.cjs run targeted '<path>' --inputs <input file>
 ```
 
 Give each such Bash call the timeout 3600000 ms, and run no other command in it.

@@ -4402,13 +4402,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- The check writer runs and changes a check no more after a run of it timed out or failed on
-  a step's time limit, and reports the Blocked: line of a check over the limit.
+- The check writer runs and changes a check no more after a run of it, or a step it starts,
+  timed out, and reports the Blocked: line of a check over the limit.
 - A skipped test in a file with a failed test, as vitest writes the tests of a file whose
-  `beforeAll` threw, gets "Fix the failure in <file>, then run targeted again." with the
-  first line of the failure, in place of "Remove the skip".
-- The `find` forms of the check writer and of `exploring-code` quote the folder, so a glob
-  character in a folder name, such as `[locale]`, is no glob.
+  `beforeAll` threw, now gets a line that names the failure, with its first line. `run
+  targeted` prints "Fix the failure in <file>, then run targeted again." in place of "Remove
+  the skip". `run locked` and Verify print "Fix the code until the locked check of <ac-N>
+  passes." with "<N> of its tests did not run after a failure in <file>", in place of "Report
+  to a member: the locked check of <ac-N> skips a test". When no other test failed, the line
+  of failed tests no longer prints.
+- The shell forms that the skills and agents give quote each folder or path placeholder:
+  `find`, `ls`, `grep`, `git add`, `git restore` and `run targeted`. A glob character in a
+  name, such as `[locale]`, is then no glob.
 - A session that wrote `fault.json` ends with no `points.json` and no verdict, also when its
   `checks.cjs end` call is refused or fails. On a runtime with an end hook, the end check at
   the session's end then takes the fault to the outbox, and the run stops as a fault instead
