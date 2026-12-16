@@ -7,7 +7,7 @@ description: Load before you write the acceptance checks of a build. Contains wh
 
 Load ${qory:skills/checking-acceptance-checks} before you report.
 
-An acceptance check is a test file that shows one or more criteria planned as `Tests`. It
+An acceptance check is a test file that shows criteria planned as `Tests`. It
 fails on the start commit and passes once the code meets its criteria.
 
 ## Where each check goes
@@ -21,7 +21,7 @@ Where the spec and a newer criterion differ, the criterion applies.
 
 The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 
-- Write the check at its Check path only. Edit it in place when it exists.
+- Write the check at its Check path only, in place when it exists.
 - Write a new helper or fixture only below a folder of the check scope of the same row.
 - Change no other file: not code under test, a file of another row, or a test setup file.
 - Write checks only in the working folder, never under `.qory/repositories`.
@@ -31,10 +31,10 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 - For each criterion of the row, at least one test states the criterion's outcome as an
   assertion. Name the test by the criterion, such as `AC-4: each customer with the old hours
   gets a corrected reply`.
-- Call the code through its public functions, routes or commands, where the build plan puts
-  it, with that area's test framework and helpers.
+- Call the code through its public functions, routes or commands, with the test framework
+  and helpers of its area.
 - A check has no skip, xfail or only mark of any runtime.
-- A check runs only the tests that its criteria need.
+- A check runs only the tests its criteria need.
 - Stub each service on an outside host that the code calls, in the files of the check.
 
 ## The command
@@ -69,14 +69,15 @@ states for this skill.
 <skill folder>/checks.cjs run targeted <path> --inputs <input file>
 ```
 
-Give each such Bash call the timeout 3600000 ms, and run no other command in the same call.
+Give each such Bash call the timeout 3600000 ms, and run no other command in it.
 
 - A check fails right when the last line of the run ends with "The check failed a test, as a
   new check must before the build.", and the log shows that an assertion failed because the
   outcome of the criterion is missing. The line before it, "The output and the record are in
   .reports/runs/, as <id>.", names the record: its `exit` is the value of `failed_with`.
 - Every other result is wrong, but for a green run of the next item: fix the check, and run
-  it again.
+  it again. After a timeout, or a failure on a step's time limit, run and change that check
+  no more: report it as over the limit.
 - One green run is right when the code of the start commit already does what the criterion
   asks: keep the check with `"already_met": true` in place of `failed_with`, and list the
   claim. A kept locked check stays as it is, unless your input has the line "Write the check
@@ -146,7 +147,7 @@ start the draft from the newest lock in
   helper that another check imports keeps its path and content.
 - A criterion of "Changed:" whose locked check still tests its new words keeps it as is.
 - A line "Write the check of <ac-N> again: <cause>" can name the check of a criterion that
-  did not change. Write that check again so that it fails on the start commit. When the
+  did not change. Write that check again to fail on the start commit. When the
   line says that the check did not fail on the start commit, and the code of the start
   commit already does what the criterion asks, keep the check and list the claim.
 - A "Fix first:" line under "Causes of the run:" names the check of a criterion that did not
@@ -155,8 +156,7 @@ start the draft from the newest lock in
   developer fixes the code for it, and a kept check closes none.
 - Change no other check.
 
-Your report lists under "Checks:" the entries that you wrote, and each check that you kept,
-in one of these forms:
+List under "Checks:" each entry you wrote and each check you kept, in one of these forms:
 
 - for a changed criterion: `- <id>: <path>; kept from acceptance-lock version <N>`;
 - for a cause of the run: `- <id>: kept: <why the check is right>`;
@@ -164,10 +164,10 @@ in one of these forms:
   `"already_met": true`: `- <id>: kept: the start commit already meets <id>: <what you
   checked in its code>`.
 
-When you get a line of `scope` or `lock`, change only the file or the field that the line is
-about. A line that sets `/criteria/version` contains the version to write.
+For a line of `scope` or `lock`, change only the file or field it is about. A line that sets
+`/criteria/version` contains the version to write.
 
 ## Notes and review comments
 
-Apply each note and each "Fix first:" line that concerns the checks, except for a kept check
-of a cause.
+Apply each note and each "Fix first:" line that concerns the checks, except a kept check of
+a cause.

@@ -3723,7 +3723,8 @@ test('the writer and the reviewer take no report of an earlier session as eviden
 // A locked check runs with the limit of the targeted checks in Verify, after the build, so the
 // writer fits the steps of a check in it and splits a criterion's steps over the check paths
 // that the plan has. A criterion with one path over the limit needs a change of the plan,
-// which the writer cannot make, so the check list has no rule on the time.
+// which the writer cannot make, so the check list has no rule on the time. After the first
+// run over the limit, the writer runs and changes that check no more.
 test('the writer fits the steps of a check in the limit, over the paths of the plan', () => {
   const { KEY, DEFAULTS } = require(path.join(SOFTWARE,
     'skills/running-a-software-workflow/lib/limits.cjs'));
@@ -3737,6 +3738,12 @@ test('the writer fits the steps of a check in the limit, over the paths of the p
     'criterion. One check may cover a criterion that has several check paths.');
   says(oneLine(skill('writing-acceptance-checks')), '`checks`: one entry for each check of ' +
     'each criterion planned as `Tests`, in the order of the criteria.');
+  says(oneLine(skill('writing-acceptance-checks')), 'After a timeout, or a failure on a ' +
+    'step\'s time limit, run and change that check no more: report it as over the limit.');
+  says(oneLine(agent('acceptance-check-writer')), '- If a check cannot fit the limit of the ' +
+    'targeted checks, or a run of it ran past that limit or a step\'s, run and change it no ' +
+    'more: report `Blocked: needs a change to criterion <ac-N>: its check would take longer ' +
+    'than <L> minutes (<the slow step>)`.');
   // lock refuses a criterion planned as Tests with no check, so the review makes no finding.
   says(oneLine(skill('checking-acceptance-checks')), '`lock` checks the path, the command and ' +
     'the criteria of each entry');
