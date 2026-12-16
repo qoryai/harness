@@ -2,8 +2,9 @@
 // demo check, which fails a stack with a demo scenario and no skill scripting-demos, and demo
 // write, which builds the demo script of a scenario from the actions of the demo author and the
 // approved scenario, so that no agent types a title or an expected result; the rows of
-// roles.json of a composed harness for each role of one agent; and the allow rule of each agent
-// that roles.json names. scripts/check.sh runs them.
+// roles.json of a composed harness for each role of one agent; the allow rule of each agent
+// that roles.json names; and a check hook at each hook point of the software stack.
+// scripts/check.sh runs them.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -379,9 +380,10 @@ const TYPED_RULE = 'Agent(harness:typed-developer)';
 // composed returns the checkout of a harness that qory composed from a copy of this repository
 // with the stack name, software by default, without the module browser-screens when
 // withModule is false, and with the checkout's module developers, which provides the role
-// developer, when developers is true. The binary is the one that QORY names, as
-// scripts/check.sh sets it.
-function composed(withModule, { name = 'software', developers = false } = {}) {
+// developer, when developers is true, and with a check hook that runs scripts/check.sh at each
+// hook point that points lists. The binary is the one that QORY names, as scripts/check.sh sets
+// it.
+function composed(withModule, { name = 'software', developers = false, points = [] } = {}) {
   const qory = process.env.QORY;
   assert.ok(qory, 'Set QORY to the qory binary, as scripts/check.sh does.');
   const root = fresh();
@@ -398,8 +400,10 @@ function composed(withModule, { name = 'software', developers = false } = {}) {
   assert.equal(kept.length === lines.length, withModule);
   fs.writeFileSync(stack, kept.join('\n'));
   const modules = developers ? '\n  modules: [{source: {path: developers}}]' : '';
+  const hooks = points.length ? `\n  hooks:${points.map((point) =>
+    `\n    - {at: ${point}, kind: check, run: scripts/check.sh}`).join('')}` : '';
   fs.writeFileSync(path.join(checkout, 'qory.yaml'), 'harness:\n' +
-    `  extends: {path: '${home.replace(/'/g, "''")}', stack: ${name}}${modules}\n`);
+    `  extends: {path: '${home.replace(/'/g, "''")}', stack: ${name}}${modules}${hooks}\n`);
   if (developers) {
     const module = path.join(checkout, 'developers');
     fs.mkdirSync(path.join(module, 'agents'), { recursive: true });
@@ -414,9 +418,42 @@ function composed(withModule, { name = 'software', developers = false } = {}) {
   }
   const env = { ...process.env, HOME: root, XDG_CONFIG_HOME: root };
   for (const dir of [home, checkout]) execFileSync('git', ['init', '-q'], { cwd: dir, env });
+  if (points.length) {
+    // qory reads a hook's program from the commit at HEAD of the checkout.
+    fs.mkdirSync(path.join(checkout, 'scripts'));
+    fs.writeFileSync(path.join(checkout, 'scripts/check.sh'), '#!/bin/sh\nexit 0\n',
+      { mode: 0o755 });
+    execFileSync('git', ['add', 'scripts/check.sh'], { cwd: checkout, env });
+    execFileSync('git', ['-c', 'user.name=Sample', '-c', 'user.email=sample@example.com',
+      'commit', '-q', '-m', 'Add the check'], { cwd: checkout, env });
+  }
   execFileSync(qory, ['harness', 'compose', '--runtime', 'claude'], { cwd: checkout, env });
   return checkout;
 }
+
+// A checkout extending the software stack adds a check hook at each hook point of the stack,
+// and the compose lists each hook with the workflow and the place of its point.
+test('a composed harness takes a check hook at each hook point of the software stack', () => {
+  const points = {
+    'after-plan': 'plan-implementation end',
+    'after-checks-locked': 'write-acceptance-checks end',
+    'after-implementation-round': 'implement-plan end',
+    'after-review-round': 'review-implementation end',
+    'after-small-change': 'review-fast-track end',
+    'before-matrix': 'verify-implementation start',
+    'after-verify': 'verify-implementation end',
+  };
+  const checkout = composed(true, { points: Object.keys(points) });
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(checkout, '.qory/harness/hooks.json'),
+    'utf8'));
+  assert.deepEqual(Object.fromEntries(hooks.map((hook) =>
+    [hook.at, `${hook.workflow} ${hook.point_at}`])), points);
+  assert.equal(hooks.length, 7);
+  for (const hook of hooks) {
+    assert.deepEqual([hook.kind, hook.run, hook.timeout_seconds],
+      ['check', ['scripts/check.sh'], 600], hook.at);
+  }
+});
 
 // A role note reaches an agent only through a row of roles.json, so each agent that a
 // workflow starts by its role has the row of that role.

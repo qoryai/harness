@@ -347,7 +347,8 @@ test('the stack declares implement-plan, and binds developer and debugger', () =
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes(
     '\n  implement-plan: {name: Implement plan, tier: balanced, access: write, plan: ' +
-    'build-plan,\n    judges: false}\n'));
+    'build-plan,\n    judges: false,\n    hook_points: {after-implementation-round: {at: end, ' +
+    'kinds: [check, review, enrich]}}}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-implement-plan)',
     'Skill(harness:changing-code)', 'Skill(harness:debugging-failures)',

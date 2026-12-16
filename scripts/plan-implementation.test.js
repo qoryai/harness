@@ -246,7 +246,8 @@ test('the stack declares analyze-feedback and plan-implementation with the tier 
   assert.ok(stack.includes('\n  analyze-feedback: {name: Analyze feedback, tier: thinking, ' +
     'access: write,\n    plan: build-plan}\n'));
   assert.ok(stack.includes('\n  plan-implementation: {name: Plan implementation, tier: thinking, ' +
-    'access: write,\n    plan: build-plan}\n'));
+    'access: write,\n    plan: build-plan,\n    hook_points: {after-plan: {at: end, kinds: ' +
+    '[check, review, enrich]}}}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-plan-implementation)',
     'Skill(harness:planning-builds)',
@@ -348,8 +349,8 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
     'write-requirements: {name: Write requirements, '),
     ['Set the tier of write-requirements to light, balanced or thinking: it is missing.']);
   assert.deepEqual(changed('write-acceptance-checks: {name: Write acceptance checks, tier: ' +
-    'balanced, access: write,\n    plan: build-plan}', 'write-acceptance-checks: {name: Write ' +
-    'acceptance checks, tier: balanced, access: write}'),
+    'balanced, access: write,\n    plan: build-plan,', 'write-acceptance-checks: {name: Write ' +
+    'acceptance checks, tier: balanced, access: write,'),
   ['Set the plan of write-acceptance-checks to build-plan or proposal: its access is write.']);
   // The review session is read only, and qory refuses a plan on a read workflow.
   assert.deepEqual(changed('review-implementation: {name: Review implementation, tier: ' +
@@ -369,8 +370,8 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
   assert.deepEqual(changed('verify-implementation: {name: Verify implementation, tier: thinking,',
     'verify-implementation: {name: Verify implementation, tier: fast,'),
     ['Set the tier of verify-implementation to light, balanced or thinking: it is fast.']);
-  assert.deepEqual(changed('      pushed_by: write-acceptance-checks}}\n  review-verification',
-    '      pushed_by: write-acceptance-checks}, plan: spec}\n  review-verification'),
+  assert.deepEqual(changed('      pushed_by: write-acceptance-checks},\n',
+    '      pushed_by: write-acceptance-checks}, plan: spec,\n'),
   ['Remove plan from verify-implementation: its access is write-no-push.']);
   // A blank line inside the key, and an entry after it.
   assert.deepEqual(
@@ -393,9 +394,10 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
   assert.deepEqual(changed('plan: proposal, ', 'plan: spec, '),
     ['Set the plan of implement-fast-track to build-plan or proposal: its access is write.']);
   // judges is true or false; implement-plan records no verdict, so it is false there.
-  assert.match(stack, /\n {2}implement-plan: \{[^}]*,\s+judges: false\}\n/);
-  assert.deepEqual(changed('judges: false}', 'judges: true}'), []);
-  assert.deepEqual(changed('judges: false}', 'judges: no}'),
+  assert.match(stack, /\n {2}implement-plan: \{[^}]*,\s+judges: false,\n {4}hook_points: /);
+  assert.deepEqual(changed('judges: false,\n    hook_points', 'judges: true,\n    hook_points'),
+    []);
+  assert.deepEqual(changed('judges: false,\n    hook_points', 'judges: no,\n    hook_points'),
     ['Set judges of implement-plan to true or false: it is no.']);
   assert.deepEqual(workflowProblems('name: sample\n'), ['Add the workflows key to the stack.']);
 });
