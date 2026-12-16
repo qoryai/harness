@@ -77,9 +77,9 @@ test('the skill starts the code explorer, the build planner and the plan reviewe
 test('the skill starts no code explorer when the run has its report', () => {
   const order = section(skill('workflow-plan-implementation'), 'The order of the run')
     .replace(/\s+/g, ' ');
-  const reuse = order.indexOf('When `<folder>/.reports/` holds a report of the code explorer, ' +
-    'run no `notes` for it and start no explorer: use the newest, `code-explorer-<n>.md` with ' +
-    'the largest `<n>`. Otherwise run `notes` for the explorer');
+  const reuse = order.indexOf('When `<folder>/.reports/` holds a report of the code explorer ' +
+    'from an earlier session of this run, start no explorer: use the newest, ' +
+    '`code-explorer-<n>.md` with the largest `<n>`. Otherwise run `notes` for the explorer');
   assert.ok(reuse > 0);
   assert.ok(reuse < order.indexOf('start ${qory:agents/explorer}'));
 });

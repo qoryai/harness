@@ -2669,10 +2669,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   ticket, the spec or an answer asks for it. The plan reviewer counts such a line as a
   finding. A fast-track proposal has no row, part or point on them either. Before, the rule
   covered rows only.
-- The plan reviewer's `Point:` says what goes wrong in the work item, and names no
-  deliverable, Files, Criteria or Check of the plan. A session that ends through "Points"
-  ends with the line that ended the run, else with the first point, and writes nothing more;
-  "changes-requested" joins the words it never writes. Before, a session added its own
+- The plan reviewer's `Point:` says what goes wrong in the work, in the words of the work
+  item, and names no deliverable, Files, Criteria or Check of the plan. A session that ends
+  through "Points" ends with the line that ended the run, else with the first point, and
+  writes nothing more; "changes-requested" joins the words it never writes. Before, a session added its own
   summary and list of findings.
 - `plan-implementation` starts no code explorer when `.reports/` holds a report of the code
   explorer from an earlier session of the run, and uses the newest one.

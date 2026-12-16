@@ -40,7 +40,7 @@ plan reviewer, the scenario writer and the questions writer.
 3. Copy the newest `build-plan`, and copy `acceptance-criteria` with `<T>` as its version.
    Run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module commands"
    lists, and do "Folders of the run". When `<folder>/.reports/` holds a report of the
-   code explorer, run no `notes` for it and start no explorer: use the newest,
+   code explorer from an earlier session of this run, start no explorer: use the newest,
    `code-explorer-<n>.md` with the largest `<n>`. Otherwise run `notes` for the explorer
    with `--tree`, and start ${qory:agents/explorer} with the input file's path, the
    artifact folder, the "Further repositories" line, the module lines, the lines of

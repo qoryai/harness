@@ -3670,8 +3670,8 @@ test('a build plan leaves internal work out of every deliverable, row and Summar
     'the spec or an answer asks for it, except the deliverable of "No full test suite" of ' +
     '`planning-builds`. A plan that leaves such work out is no finding.'));
   // A member reads each point: it names no part of the plan.
-  assert.ok(checking.includes('- Each `Point:` says what goes wrong in the work item, in its ' +
-    'words, and names no deliverable, Files, Criteria or Check of the plan.'));
+  assert.ok(checking.includes('- Each `Point:` says what goes wrong in the work, in the words ' +
+    'of the work item, and names no deliverable, Files, Criteria or Check of the plan.'));
   assert.ok(read('skills/writing-proposals/SKILL.md').includes('write no row, part or point ' +
     'on them, and no change to those commands, also when the ticket asks for it.'));
 });
