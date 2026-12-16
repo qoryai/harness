@@ -238,7 +238,8 @@ test('the session writes the text of the change after the last step, and not on 
     '5. Go back to the section that started this one.');
   // The skip list, and the two ends that "The submission" writes.
   contains(submission, 'Skip this section where another says so, at an end as "Failures" ' +
-    'lists, and when this session ran no `step end <id> done`.');
+    'lists, and when this session ran no `step end <id> done`, unless the build plan has no ' +
+    'deliverable.');
   contains(submission, 'With 0, go on with step 3.');
   contains(submission, 'with one `run_again` point: "The change is not ready, because the ' +
     'text of the change still breaks the rules for it."');
@@ -1423,7 +1424,7 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
   contains(facts, 'The file of each point is `<folder>/feedback/main/v<F>/feedback.json`');
   const step = section(WORKFLOW, 'A step');
   contains(step, 'the finding quoted: its `Fix first:` line or text');
-  contains(step, 'and the path of its file.');
+  contains(step, 'the path of its file, and the line of "The files of a change request".');
   // The end line counts the findings as before, and adds the points of feedback fixed when
   // the session built one.
   contains(section(WORKFLOW, 'The end'), 'A step `fix:p<N>` counts in neither `<m>` nor ' +
@@ -1437,7 +1438,7 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
 
 test('the session passes the replies of a finding and counts the fixed and disputed ones', () => {
   contains(section(WORKFLOW, 'A step'), 'its `Fix first:` line or text, the `replies` and ' +
-    '`disputed` of an open finding, and the path of its file.');
+    '`disputed` of an open finding, the path of its file');
   contains(section(WORKFLOW, 'The end'), 'end with "The change is ready for review: <k> planned ' +
     'changes built, <m> findings fixed, <d> disputed." `<k>` counts the steps `deliverable:` ' +
     'that this session ended done, and `<m>` and `<d>` the steps `fix:` that it ended done ' +
@@ -3193,4 +3194,155 @@ test('a finding in the folder of a change request of this run only goes to a mem
   fs.writeFileSync(points, JSON.stringify([{ text: reason, fix, action: 'run_again' }]));
   const checked = call('check', 'points', points);
   assert.equal(checked.status, 0, checked.out + checked.err);
+});
+
+// ---- A work item with no acceptance criteria ------------------------------------------------
+
+// described makes w a work item that was taken in from a change request and skipped Shape: the
+// index lists a change description, a feedback with a fix and the build plan, whose Criteria
+// cells are none. With criteria, it also keeps the criteria. With empty, the build plan has no
+// deliverable and the feedback no fix.
+function described(w, criteria = false, empty = false) {
+  const none = PLAN.replace(/AC-\d, "[^"]*"/g, 'none');
+  const plan = empty ? none.replace(/^\| d-.*\n/gm, '') : none;
+  const keep = ['build-plan', ...(criteria ? ['acceptance-criteria'] : [])];
+  const point = { id: 'p1', source: 'cm_0123456789abcdef', quote: 'End with an empty line.',
+    sort: 'fix', change: 'End the export with an empty line.' };
+  const feedback = JSON.stringify({ sources: [{ kind: 'comment', id: point.source, at: T,
+    by: 'Sam Example', text: point.quote }], points: empty ? [] : [point] });
+  for (const root of [w.artifacts, w.store]) {
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(read(file));
+    index.artifacts = index.artifacts.filter((one) => keep.includes(one.type));
+    index.artifacts.find((one) => one.type === 'build-plan').versions[0].files[0].sha256 =
+      crypto.createHash('sha256').update(plan).digest('hex');
+    index.artifacts.push(entry('change-description', 1), entry('feedback', 1));
+    index.artifacts.at(-2).versions[0].writer = { kind: 'apiary' };
+    fs.writeFileSync(file, JSON.stringify(index));
+    version(root, 'build-plan', 1, 'build-plan.md', plan);
+    version(root, 'change-description', 1, 'change-description.md', '# Export the orders\n');
+    version(root, 'feedback', 1, 'feedback.json', feedback);
+    for (const type of ['demo-scenarios', ...(criteria ? [] : ['acceptance-criteria'])]) {
+      fs.renameSync(path.join(root, type), path.join(fresh('off'), type));
+    }
+  }
+}
+
+// reported does "The submission" of the skill for a work item from a change request: no agent
+// writes a text, and report-build writes build-report.md alone, with no file in the outbox,
+// also not one of an earlier run. Its check, its push and the end check pass. It returns the
+// report.
+function reported(w, call) {
+  const handoff = path.join(call.outbox, 'pull-request', 'pull-request.json');
+  fs.mkdirSync(path.dirname(handoff), { recursive: true });
+  fs.writeFileSync(handoff, '{}');
+  const built = call('report-build', '--inputs', w.inputs);
+  assert.equal(built.status, 0, built.out + built.err);
+  assert.equal(fs.existsSync(handoff), false);
+  assert.equal(fs.existsSync(path.join(w.artifacts, '.reports', 'submission.md')), false);
+  const file = path.join(w.artifacts, 'build-report.md');
+  const checked = call('check', 'build-report', '--inputs', w.inputs, file);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  const pushed = qory(w, call, 'artifact', 'push', 'build-report', file);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
+  const ended = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  return read(file);
+}
+
+const NO_CHECKS = '## Checks\n\nNo acceptance checks: the work item has no acceptance ' +
+  'criteria.\n\nFull suite: ';
+
+test('a session on a work item with no acceptance criteria builds its steps and a fix point, ' +
+  'and its report says that it has no acceptance checks', () => {
+  const w = work();
+  described(w);
+  const call = session(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  const points = call('feedback', 'points');
+  assert.equal(points.status, 0, points.out);
+  assert.equal(points.lines[0], 'Fix first: p1: End the export with an empty line.');
+  // The steps of the two deliverables, then the point, whose files the plan lists.
+  const commits = [
+    doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []),
+    doneStep(w, call, 'deliverable:d-2', 'src/orders.cjs', HEADER,
+      [['tests/header.test.cjs', HEADER_TEST]], TARGETED_2),
+    doneStep(w, call, 'fix:p1', 'src/orders.cjs', `${HEADER}// The end.\n`, [], TARGETED_2,
+      'Reply: fixed: the export ends with an empty line.\n\nLeft out: none')];
+  assert.equal(new Set(commits).size, 3);
+  // Nothing covers a path that no Files cell lists, as for any work item.
+  assert.equal(call('step', 'begin', 'fix:f1', 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w)).status, 0);
+  writeFile(w, 'src/other.cjs', LINES);
+  assert.equal(call('scope', 'fix:f1', '--inputs', w.inputs).status, 1);
+  fs.rmSync(path.join(w.repo, 'src/other.cjs'));
+  assert.equal(call('step', 'end', 'fix:f1', 'failed', '--attempt', DEVELOPER).status, 0);
+  const text = reported(w, call);
+  assert.ok(text.includes(NO_CHECKS), text);
+});
+
+test('a session on a build plan with no deliverable writes its report, and the review finds ' +
+  'nothing that it did not build', () => {
+  const w = work();
+  described(w, false, true);
+  // The ledger has the step of plan-implementation.
+  const ledger = JSON.stringify({ steps: [{ id: 'plan', pass: 1, kind: 'plan',
+    workflow: 'plan-implementation', inputs: 'a'.repeat(64), state: 'done', base: w.start,
+    commit: w.start, attempts: [], replays: 0, started_at: T, ended_at: T }],
+  escalations: [] });
+  for (const root of [w.artifacts, w.store]) {
+    version(root, 'build-ledger', 1, 'build-ledger.json', ledger);
+    listVersion(path.join(root, 'index.json'), 'build-ledger', 1, 'run-0',
+      path.join(root, 'build-ledger/main/v1/build-ledger.json'));
+  }
+  const call = session(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  const points = call('feedback', 'points');
+  assert.ok(!points.out.includes('Fix first:'), points.out);
+  const demo = call('demo', 'check', '--inputs', w.inputs);
+  assert.equal(demo.status, 0, demo.out);
+  const text = reported(w, call);
+  assert.ok(text.includes(NO_CHECKS), text);
+  // The session of review-implementation after it reads a ledger with no step of this one.
+  const data = JSON.parse(read(w.inputs));
+  data.qory.review_session = { commit: w.start };
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const review = session(w, call, '2');
+  for (const verb of ['built', 'go-back']) {
+    const got = review(verb, '--inputs', w.inputs);
+    assert.equal(got.status, 0, got.out + got.err);
+  }
+  contains(section(WORKFLOW, 'The submission'), 'when this session ran no `step end <id> ' +
+    'done`, unless the build plan has no deliverable.');
+  contains(section(WORKFLOW, 'The end'), 'or, with no deliverable, "The change already does ' +
+    'what was asked."');
+});
+
+test('the report of a work item with criteria and no lock says None, also with a change ' +
+  'description', () => {
+  const w = work();
+  described(w, true);
+  const call = session(w);
+  assert.equal(call('resume').status, 0);
+  doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
+  const text = reported(w, call);
+  assert.ok(text.includes('## Checks\n\nNone.\n\nFull suite: '), text);
+});
+
+test('the skill starts no submission writer for a work item from a change request', () => {
+  contains(section(WORKFLOW, 'The submission'), 'With a `change-description` in `index.json`, ' +
+    'skip step 1: the change request is the record, and `report-build` writes ' +
+    '`build-report.md` alone.');
+});
+
+test('the session gives the writers the change description of a work item with no acceptance ' +
+  'criteria', () => {
+  contains(WORKFLOW, 'For "A work item with no acceptance criteria" of ' +
+    '`running-a-software-workflow`, give its lines to the developer, the debugger, the planner ' +
+    'and the plan reviewer.');
+  contains(section(skill('changing-code'), 'The step'), 'With `none` in Criteria, the ' +
+    'outcome is what the description and the `fix` points ask; keep the rest of the change ' +
+    'request\'s code.');
 });

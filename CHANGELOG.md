@@ -30,6 +30,26 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   track only in the verdict of `analyze-request`, because the gate of Shape offers none.
 - `end --offline` takes a version that Qory Apiary wrote, with a `writer` of the kind
   `apiary`.
+- Build runs on a work item taken in from a change request that has no acceptance criteria.
+  `plan-implementation` plans from the change description, the `fix` points of its feedback
+  and the code of the change request: each Criteria cell is `none`, and the plan has no
+  deliverable when the code already does what was asked. `write-acceptance-checks` writes
+  no check, no screen change needs a demo criterion, and the acceptance reviewer judges the
+  change against the description and the points. The build report says "No acceptance
+  checks: the work item has no acceptance criteria." Any other work item with no criteria
+  still stops.
+- On a work item taken in from a change request, Build writes no pull request and records no
+  criterion as already met. The scope of each step but `checks` also has the files of the
+  change request, up to where Build's first step started, also with no build plan; the
+  developer and the debugger of a fix get them as "Also in the Files:". The revert of a
+  fast-track attempt takes the working folder back to where the attempt began, not to the
+  branch cut.
+- In the folder of a named change request, `scope --plan --folder <name>` allows the files
+  of that change request and the conflicts of the merge of its base, the check of a fix of
+  `resolve-conflicts` and `fix-failed-checks` there.
+- With no build plan, `run lint`, `run types` and `run build` run the commands of
+  `qory.yaml`, and `run targeted` its `test` command, as on the fast track. So
+  `fix-failed-checks` and `resolve-conflicts` work on a work item with no build plan.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of
   their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks
   and Update from base. Each has one stage with one workflow, no loop, the gate `none` and

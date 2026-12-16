@@ -1,8 +1,8 @@
 // run: the targeted checks, with the commands that the newest pulled build plan lists, the
 // fast checks, lint, types and build, with the command that the repository's qory.yaml sets
 // (commands of lib/repository-settings.cjs), and the locked checks, with the commands of the
-// acceptance lock that counts. On the fast track, run targeted runs the test command of
-// qory.yaml. The build plan is the one of the folder of --artifacts, or
+// acceptance lock that counts. On the fast track, and in a run with no build plan, run targeted
+// runs the test command of qory.yaml. The build plan is the one of the folder of --artifacts, or
 // of qory.start_artifacts in inputs.json, else of the artifact folder of the session
 // (lib/start.cjs). In a run, whose inputs.json in the harness home has qory.run_id, every kind
 // but locked reads only qory.start_artifacts: with no --inputs, run exits 3 (startOnly), and an
@@ -161,13 +161,13 @@ module.exports = (lib) => {
     const section = `## ${lib.commandsTitle(place.name)}`;
     // fit returns a finding whose first line names section, cut as folderLines cuts it.
     const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
-    const plan = lib.readPlan(pinned, { folder: place.name });
+    const plan = lib.readPlan(pinned, { none: true, folder: place.name });
     const work = git.checkout(Missing, { ...io, cwd: place.cwd });
     // run targeted takes each targeted row of its paths, and a fast kind the command of
-    // qory.yaml. On the fast track, run targeted takes the test command of qory.yaml, with no
-    // path.
-    const full = kind === 'targeted' && plan.fast;
-    if (full && paths.length) {
+    // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
+    // targeted takes the test command of qory.yaml, which covers each path.
+    const full = kind === 'targeted' && plan.none;
+    if (full && paths.length && plan.fast) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
         [`${section} of the approved proposal has no targeted row.`]);
     }

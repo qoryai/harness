@@ -8535,6 +8535,27 @@ test('a criterion already met: the end check finds it in the done row checks wit
     assert.ok(forged.out.includes('Run `qory artifact pull build-ledger --version 1`, then ' +
       'end again.\n  The stored build-ledger.json of build-ledger version 1 differs from ' +
       'index.json.'), forged.out);
+    // A work item from a change request asks for none: its code was there before Build.
+    clean(endedWith([], (root) => {
+      ledger(done)(root);
+      store(root, 'change-description', 1, {}, { writer: { kind: 'apiary' } });
+    }));
+    // That fact comes from a fresh pull: a description that only index.json of the session
+    // lists, which an agent can write, leaves the record due.
+    const fresh = path.join(tmp, `fresh-${++folders}`);
+    fs.mkdirSync(fresh);
+    write(fresh, 'index.json', { artifacts: [] });
+    const own = answerRun({ report: null, ask: false, points: null });
+    ledger(done)(own);
+    store(own, 'change-description', 1, {}, { writer: { kind: 'apiary' } });
+    started(own, {});
+    const next = pulls(own);
+    const spawn = (command, args = [], options = {}) => (args.join(' ') ===
+      'artifact pull change-description' ? { status: 0, stdout: `${fresh}/\n`, stderr: '' }
+      : next(command, args, options));
+    const forgedIndex = call({ cwd: tmp, plugin: RUN_PLUGIN, spawn,
+      env: { ...stub().env, QORY_RUN_REPOSITORIES: 'example-org/shop' } }, ['end', own]);
+    assert.ok(forgedIndex.out.includes(MET_LINE), forgedIndex.out);
     // No report states the fact: the claim of a report with no such row asks for no record.
     const worded = endedWith([], (root) => write(root, '.reports/acceptance-check-writer-1.md',
       CLAIMED));

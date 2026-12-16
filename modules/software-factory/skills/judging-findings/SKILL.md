@@ -21,7 +21,8 @@ Load ${qory:skills/reviewing-changes} first.
   `previous_findings`, `build_report` and `outputs`.
   `report` is `<reports>/<your agent name>.json`, where `<reports>` is
   `qory.review_session.reports`. Read no value of the review from your prompt, except the
-  lines and paths that `checking-acceptance` and `checking-tests` list.
+  lines and paths that `checking-acceptance` and `checking-tests` list, and the lines of "No
+  acceptance criteria".
 
 The values:
 

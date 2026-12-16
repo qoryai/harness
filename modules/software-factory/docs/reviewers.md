@@ -40,7 +40,7 @@ a run that writes"). This section cites qory at commit `1ce3b162`.
   (`skills/workflow-review-implementation/SKILL.md:127-130`). It matches the surface rules
   by the path, judges it by the Files of that folder, and keeps the name in each line, so a
   `go-back` point shows `<name>: <path>`
-  (`skills/running-a-software-workflow/verbs/screens.cjs:193-226`, `:302-327`).
+  (`skills/running-a-software-workflow/verbs/screens.cjs:201-234`, `:310-335`).
 - `built` reads the base of the first row of each folder in the session's rows of the build
   ledger against the commit of that folder: `qory.review_session.commit` for the first
   folder, and the `commit` of its entry in `repositories` for another. A folder with no such

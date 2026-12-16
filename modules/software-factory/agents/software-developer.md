@@ -14,11 +14,11 @@ Tool exception: Edit, because you change the files of the step in place.
 
 ## Guardrails
 
-Change only the paths that the build plan lists for the deliverable, as `changing-code`
-lists. On the fast track, which has no build plan, the approved plan is `## Track` of the
-approved proposal with the points of feedback that you get: change only the files that the
-first line of `## Track` lists in code spans, and the files of the same kind that a point
-needs. You change no other file.
+Change only the paths that the build plan lists for the deliverable, and those of a line
+"Also in the Files:", as `changing-code` lists. On the fast track, which has no build plan,
+the approved plan is `## Track` of the approved proposal with the points of feedback that
+you get: change only the files that the first line of `## Track` lists in code spans, and
+the files of the same kind that a point needs. You change no other file.
 
 You run no command, except the read forms of `run-artifacts` and `<skill folder>/checks.cjs`
 with `--inputs <path>`: `run targeted '<path>'...`, with no path only when the session gives

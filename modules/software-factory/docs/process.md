@@ -190,6 +190,47 @@ the starts of an agent run out. `implement-fast-track` makes one attempt, and in
 `record-demos` escalates when no start of its reviewer is left, because its
 `changes-requested` would return the work item to Build.
 
+### A work item with no acceptance criteria
+
+A work item taken in from a change request can start at Build or Verify with a
+`change-description`, perhaps a `feedback`, and no proposal, spec or acceptance criteria
+(`changeDescription` in `skills/running-a-software-workflow/lib/build.cjs`). Build then
+differs so (`skills/running-a-software-workflow/SKILL.md`, "A work item with no acceptance
+criteria"):
+
+- `changes` ends with "Full run: the work item has no acceptance criteria"
+  (`skills/running-a-software-workflow/verbs/changes.cjs`).
+- `plan-implementation` plans from the change description, the `fix` points of the feedback
+  and the code of the change request. Each Criteria cell is `none`, and a plan may have no
+  deliverable when the code does what was asked
+  (`skills/running-a-software-workflow/types/build-plan.cjs`, `noCriteria`).
+- `write-acceptance-checks` writes no check and no lock, and ends `passed`.
+- No screen change needs a demo criterion
+  (`skills/running-a-software-workflow/verbs/screens.cjs`).
+- The acceptance reviewer judges the change against the description and the `fix` points,
+  and counts the person's earlier commits as part of the change.
+- The build report has "No acceptance checks: the work item has no acceptance criteria."
+
+On any work item taken in from a change request (`takenIn`), criteria or not:
+
+- Build writes no `pull-request`: the change request is the record
+  (`skills/running-a-software-workflow/verbs/report-build.cjs`).
+- No criterion is recorded as already met: the person's code was there before Build. The end
+  check reads the description from a fresh pull, since an agent can write the `index.json`
+  of the session (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`,
+  `claims`).
+- The scope of each step but `checks`, and of `--plan`, also has the files of the change
+  request, also with no build plan: those that differ between `qory.branch_base` and the
+  commit that Build's first step started on, else the start commit
+  (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf` and `builtOn`). A plan
+  with no deliverable adds each path that one targeted row matches. The developer and the
+  debugger of a fix get those files as "Also in the Files:".
+
+With no build plan, `run lint`, `run types` and `run build` run the commands of `qory.yaml`,
+and `run targeted` its `test` command, as on the fast track
+(`skills/running-a-software-workflow/verbs/run.cjs`). So `fix-failed-checks` and
+`resolve-conflicts` can fix a work item that started at Verify.
+
 ### Feedback
 
 New feedback starts Analyze feedback once the work item has reached Build. Feedback is a
@@ -464,7 +505,7 @@ is `{track: fast-track}`.
 A run can write in more than one folder. A folder is the checkout of a change request that
 `qory.change_requests` of `inputs.json` lists: the working folder, `.`, or
 `.qory/change-requests/<name>`, where `<name>` is the `name` of its entry
-(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:479-498`). A run with one
+(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:489-508`). A run with one
 folder works as if this section did not exist. This section cites qory at commit `a3104571`.
 
 ### Lasting and named folders, files and commands
@@ -480,14 +521,22 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:130-142`).
+  request." (`skills/workflow-implement-plan/SKILL.md:132-144`). In such a folder, `scope
+  --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
+  `fix-failed-checks`, allows the files of that change request and the conflicts of the
+  merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
+  `skills/running-a-software-workflow/lib/git.cjs`, `conflicts`).
+- The working folder, when it is the folder of the source, goes back at the revert of a
+  fast-track attempt to where the attempt began in it, not to `branch_base`, which would
+  take back the commits of the change request
+  (`skills/running-a-software-workflow/verbs/revert-attempt.cjs`, `ownBase`).
 - The form `<name>: <path>` is that of qory's file references
   (`skills/running-a-software-workflow/lib/plan.cjs:32-49`). A deliverable has the files of
   one folder (`skills/running-a-software-workflow/lib/plan.cjs:54-79`). In a run with one
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
-  (`skills/running-a-software-workflow/types/build-plan.cjs:383-411`,
+  (`skills/running-a-software-workflow/types/build-plan.cjs:401-429`,
   `skills/running-a-software-workflow/types/proposal.cjs:98-120`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
@@ -505,10 +554,10 @@ holds them.
   (`skills/workflow-analyze-request/SKILL.md:165-176`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:109-119`).
+  (`skills/workflow-plan-implementation/SKILL.md:110-120`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:132-152`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:136-156`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of
@@ -516,7 +565,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:105-128`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:107-130`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder
@@ -546,7 +595,7 @@ holds them.
 - qory also runs the full suite of each folder of the run that sets `commands.test` in its
   `qory.yaml`, after that of the working folder (qory `docs/run.md:5872-5883`). The review
   reads only `qory.review_session.suite_result`, of the working folder
-  (`skills/judging-findings/SKILL.md:41-43`).
+  (`skills/judging-findings/SKILL.md:42-44`).
 
 ### Limits that stay
 

@@ -82,7 +82,8 @@ test('the skill loads the shared skills and starts the explorer and the develope
 });
 
 test('the failed checks come from the event notes, and their commands from the repository', () => {
-  inOrder(section('The order of the run'), 'with no open note', 'With none, go to step 6.',
+  inOrder(section('The order of the run'), 'with no open note',
+    'With no build plan, the calls of step 4 run the commands of qory.yaml.',
     'start the explorer', 'the line of the open note, quoted', 'Which command of the ' +
     'repository runs each failed check of these lines', 'For each check of the note, take what ' +
     'runs it in the report', 'a kind of `commands` in `qory` of `<inputs>`, or a row of ' +
@@ -232,8 +233,8 @@ test('each text that a person reads is in the skill, and each point passes its c
 
 test('a check that stays failing gets the point of its case', () => {
   inOrder(section('A check that stays failing'),
-    'With no call, not in the report, at its time limit, or with no plan: "<Check> fails, but ' +
-      'the run could not run it."',
+    'With no call, not in the report, or at its time limit: "<Check> fails, but the run ' +
+      'could not run it."',
     'With 0 in step 5 of "The order of the run": "<Check> fails, but passed when the run ran ' +
       'it."',
     'For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later ' +
@@ -310,6 +311,64 @@ test('the commands of the skill keep a fix inside the plan and take one outside 
   assert.equal(sh('git rev-parse HEAD'), fixed);
   assert.equal(sh('git status --porcelain'), '');
   assert.equal(scope().status, 0);
+});
+
+// Catches a named change request's folder whose scope is empty: no build plan has rows there,
+// so the files of the change request are its scope.
+test('in a named change request\'s folder, a fix of its files passes scope and another file does not', () => {
+  const dir = fresh('checkout');
+  const sh = (cwd, command) => {
+    const ran = childProcess.spawnSync('/bin/sh', ['-c', command], { cwd, encoding: 'utf8' });
+    assert.equal(ran.status, 0, command + ran.stderr);
+    return ran.stdout.trim();
+  };
+  const commit = (cwd) => sh(cwd, COMMIT.replace('<what changed>', 'Fix the export'));
+  write(dir, 'src/export.txt', 'one\n');
+  write(dir, '.gitignore', '/.qory/\n');
+  sh(dir, 'git init -q');
+  commit(dir);
+  const folder = path.join(dir, '.qory/change-requests/r-2');
+  write(folder, 'lib/shared.txt', 'one\n');
+  sh(folder, 'git init -q');
+  commit(folder);
+  const cut = sh(folder, 'git rev-parse HEAD');
+  const tree = sh(folder, 'git rev-parse HEAD^{tree}');
+  // The person's change request changed lib/person.txt.
+  write(folder, 'lib/person.txt', 'one\n');
+  commit(folder);
+  const start = sh(folder, 'git rev-parse HEAD');
+  const root = fresh('start');
+  write(root, 'build-plan/main/v1/build-plan.md', PLAN);
+  write(root, 'index.json', { artifacts: [{ type: 'build-plan', name: 'main',
+    approved_version: null, newest_version: 1, versions: [{ id: 'av_1', number: 1 }] }] });
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { run_id: 'run_1', harness_extensions: {},
+    start_commits: [{ path: dir, commit: sh(dir, 'git rev-parse HEAD') },
+      { path: folder, commit: start }], start_artifacts: root,
+    change_requests: [{ name: 'r-2', folder: '.qory/change-requests/r-2', why: 'named',
+      collection: 'acme/shop', ref: '7', write_path: 'feature', branch_base: { commit: cut, tree } }] } }));
+  const scope = (step = '--plan', from = root) => call(dir, from, 'scope', step, '--inputs', inputs,
+    '--folder', 'r-2');
+
+  write(folder, 'lib/person.txt', 'two\n');
+  commit(folder);
+  const inside = scope();
+  assert.equal(inside.status, 0, inside.out);
+  // Only --plan, the check of a side workflow's fix, takes the files of a named change request.
+  assert.equal(scope('fix:f1').status, 1);
+  // A work item with no build plan keeps the same scope in the folder.
+  const none = fresh('start');
+  write(none, 'index.json', { artifacts: [] });
+  const raw = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { ...raw.qory, start_artifacts: none } }));
+  const bare = scope('--plan', none);
+  assert.equal(bare.status, 0, bare.out);
+  fs.writeFileSync(inputs, JSON.stringify(raw));
+  write(folder, 'lib/shared.txt', 'two\n');
+  commit(folder);
+  const outside = scope();
+  assert.equal(outside.status, 1, outside.out);
+  assert.match(outside.out, /"lib\/shared\.txt"[^\n]*outside[^\n]*\n(?:.*\n)*?\s*The scope is the files of the change request\./);
 });
 
 // git add fails on a pathspec that names an ignored path, so the exclusion must match the

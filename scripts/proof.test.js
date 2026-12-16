@@ -448,26 +448,38 @@ test('the scope check of proposal runs as qory runs it, with --inputs before --b
   assert.match(standard.stdout, NO_PLAN);
 });
 
-test('the scope check of a folder runs as qory runs it, with --folder before --base', () => {
+test('the scope check of a folder runs as qory runs it, with --folder before --base and the merge members of its entry', () => {
   // For a folder of a change request other than the working folder, qory runs the check in a
-  // clone of that folder, with --folder <name> after --inputs.
+  // clone of that folder, with --folder <name> after --inputs. The base moved under the draft:
+  // its head changes code, and qory's merge-start commit merges it with the draft.
   const manifest = fs.readFileSync(path.join(MODULES, 'software-factory/qory-module.yaml'), 'utf8');
   const entry = /\n {2}proposal: \[([^\]\n]*)\]\n/.exec(manifest.slice(manifest.indexOf('\nscope_checks:')));
   const [program, ...args] = entry[1].split(',').map((word) => word.trim());
   const run = scene(BASE);
-  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  sh(run.dir, 'checkout', '-q', '-b', 'tip');
+  const tip = commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' }, 'base');
+  sh(run.dir, 'checkout', '-q', 'main');
+  const draft = commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const tree = sh(run.dir, 'merge-tree', '--write-tree', draft, tip).split('\n')[0];
+  const start = sh(run.dir, 'commit-tree', tree, '-p', draft, '-p', tip, '-m', 'merge start');
+  sh(run.dir, 'reset', '-q', '--hard', sh(run.dir, 'commit-tree', tree, '-p', draft, '-p', tip, '-m', 'merge'));
+  // The members of the merge are in the entry of the folder alone, as in the session's file.
   const inputs = path.join(tmp, `folder-inputs-${count += 1}`, 'inputs.json');
   fs.mkdirSync(path.dirname(inputs), { recursive: true });
   composed.writeInputs(inputs, { track: FAST, qory: { harness_extensions: {},
     start_commits: [{ path: run.dir, commit: run.base }], start_artifacts: run.artifacts,
     change_requests: [{ name: 'r-1', folder: '.', why: 'source' }, { name: 'r-2',
-      folder: '.qory/change-requests/r-2', why: 'source' }] } });
+      folder: '.qory/change-requests/r-2', why: 'source', merge_start: start }] } });
   const check = (...folder) => childProcess.spawnSync(process.execPath, [
     path.join(MODULES, 'software-factory', program), ...args, '--inputs', inputs, ...folder,
     '--base', run.base, '--artifacts', run.artifacts], { cwd: run.dir, env: ENV, encoding: 'utf8' });
   const passed = check('--folder', 'r-2');
   assert.equal(passed.status, 0, passed.stdout + passed.stderr);
-  assert.match(passed.stdout, /^Passed: 1 changed path prove "a document"/m);
+  assert.match(passed.stdout, /^Passed: 1 changed path prove "a document", 2 commits with no key\.$/m);
+  // Without --folder, the merge counts from each parent: the code of the base is in the change.
+  const working = check();
+  assert.equal(working.status, 1, working.stdout + working.stderr);
+  assert.match(working.stdout, /"src\/app\.js".*it is not a document file/);
   commit(run.dir, { 'src/app.js': 'exports.a = 3;\n' });
   const refused = check('--folder', 'r-2');
   assert.equal(refused.status, 1, refused.stdout + refused.stderr);

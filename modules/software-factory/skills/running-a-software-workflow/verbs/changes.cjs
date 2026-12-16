@@ -5,7 +5,8 @@
 // .qory/build/changes.json in the working folder:
 //   { mode, lock, criteria, target, changed, added, removed, unchanged, caused, tests, leaves,
 //     paths, commands, feedback }
-// mode is `changes` or `none` when a lock and a build plan count, else `full`, with `reason`,
+// mode is `changes` or `none` when a lock and a build plan count, else `full`, as also for a
+// work item with no acceptance criteria (changeDescription of lib/build.cjs), with `reason`,
 // `target` when a criteria version counts, and, when a person's comment asks for other words
 // of a criterion, `feedback`; no other member. lock is the number of the lock, criteria
 // its criteria version and
@@ -57,8 +58,8 @@ module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const rewrites = require('../lib/rewrites.cjs')(lib);
   const {
-    Context, Missing, artifactFolder, commandsOf, countedOf, criteria, criteriaDiff,
-    criteriaFile, criteriaTarget, liveIn, lockReader, readFile, writeJson,
+    Context, Missing, artifactFolder, changeDescription, commandsOf, countedOf, criteria,
+    criteriaDiff, criteriaFile, criteriaTarget, liveIn, lockReader, readFile, writeJson,
   } = lib;
 
   // pathOf returns the path of a listed file of the lock below the working folder.
@@ -221,6 +222,11 @@ module.exports = (lib) => {
         asks.ids.length ? [`${FEEDBACK}: ${asks.ids.join(', ')}.`, ...asks.lines] : [],
         `Full run: ${reason}.`);
     };
+    const described = changeDescription(new Context(artifactFolder(io), 'check', io.home));
+    if (described !== null) {
+      return full('the work item has no acceptance criteria, so the build follows ' +
+        `change-description version ${described}`);
+    }
     // It pulls the lock, and writes it to the cache of the lock, so a cache that an agent's
     // process wrote cannot change the mode.
     const lock = readLock(io, def, null, 'run changes', { fresh: true });

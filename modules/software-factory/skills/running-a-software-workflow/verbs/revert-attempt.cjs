@@ -25,11 +25,11 @@
 // qory.change_requests of inputs.json, in its checkout below the working folder
 // (namedFolder of lib/start.cjs). Whether a revert is due reads the newest step of the fast
 // track in any folder, and the steps revert of that folder only: a row with no folder is of
-// the working folder. Such a folder goes back to the base of the first row of the attempt in
-// it (attemptBase of lib/feedback.cjs), not to branch_base, which would take back the commits
-// of the change request. A folder with no row of the attempt, or whose HEAD is that base,
-// stays as it is. The call refuses a base from the build ledger that is not an ancestor of
-// HEAD.
+// the working folder. Such a folder, and the working folder when it is the folder of the
+// source, goes back to the base of the first row of the attempt in it (attemptBase of
+// lib/feedback.cjs), not to branch_base, which would take back the commits of the change
+// request. A folder with no row of the attempt, or whose HEAD is that base, stays as it is. The
+// call refuses a base from the build ledger that is not an ancestor of HEAD.
 // shortcut: a revert across a submodule stops, replace it when a run needs submodules.
 // shortcut: a clean filter can hide a change from status, replace it when a run uses filters.
 'use strict';
@@ -68,9 +68,9 @@ module.exports = (lib) => {
       ? { inputs: rest[0], folder: named ? rest[2] : undefined, ask } : null;
   }
 
-  // ownBase reports whether the folder name goes back to where the attempt began in it: a
-  // folder other than the working folder.
-  const ownBase = (name) => name !== '.';
+  // ownBase reports whether the folder name of start goes back to where the attempt began in
+  // it: a folder other than the working folder, or the working folder as the source's folder.
+  const ownBase = (start, name) => name !== '.' || start.source === true;
 
   // notDue returns { reason } with why no attempt is due for a revert in the run of start, or
   // { base } when one is: the run is on a track other than that of short-path.json, the build
@@ -93,7 +93,7 @@ module.exports = (lib) => {
       return { reason: `the step ${STEP} is done after the newest step ${lib.TRACK_STEP} of ` +
         'the build ledger' };
     }
-    if (!ownBase(name)) return {};
+    if (!ownBase(start, name)) return {};
     const base = lib.attemptBase(steps, name, head, lib.TRACK_STEP);
     const where = name === '.' ? 'the working folder' : name;
     if (!base) return { reason: `the attempt has no step in ${where}` };

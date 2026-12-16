@@ -23,7 +23,9 @@ The developer is ${qory:agents/developer}, the debugger ${qory:agents/debugger},
 runtime.
 
 Give the line "Working folder: read" at each start of the developer, the debugger, the
-planner, the plan reviewer and the questions writer.
+planner, the plan reviewer and the questions writer. For "A work item with no acceptance
+criteria" of `running-a-software-workflow`, give its lines to the developer, the debugger,
+the planner and the plan reviewer.
 
 ## The order of the run
 
@@ -154,7 +156,7 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       folder: read", the path of the build plan, the run's number, the notes, the line
       "Further repositories: yes" or "no", the step's id, and the row of the deliverable, or
       the finding quoted: its `Fix first:` line or text, the `replies` and `disputed` of an
-      open finding, and the path of its file.
+      open finding, the path of its file, and the line of "The files of a change request".
       From the second attempt on, also pass the lines of each red call before, quoted, and
       the last report of each earlier attempt.
    3. Check its report, `<folder>/.reports/<agent>-<n>.md`. The line `Blocked: needs a
@@ -319,7 +321,9 @@ needs a change to the answer of <question id>: <what blocks it>`:
 ## The submission
 
 Skip this section where another says so, at an end as "Failures" lists, and when this
-session ran no `step end <id> done`.
+session ran no `step end <id> done`, unless the build plan has no deliverable. With a
+`change-description` in `index.json`, skip step 1: the change request is the record, and
+`report-build` writes `build-report.md` alone.
 <!-- shortcut: a session whose done steps froze no new commit still does "The submission";
 skip it by `qory.start_commits` once qory writes it. -->
 
@@ -365,7 +369,7 @@ planned change" and "1 finding" for one. A step `fix:p<N>` counts in neither `<m
 `<d>`. When this session ended such a step done, write ", and <p> points of feedback fixed"
 before the full stop, and "1 point of feedback fixed" for one. With no step of these kinds,
 end with "The change is ready for review: each planned change was built before this run, and
-no finding is open."
+no finding is open.", or, with no deliverable, "The change already does what was asked."
 
 `<f>` counts the steps `fix:f<N>` of a `non-blocking` finding that ended failed as step 2 of
 "A change to the build plan" lists. When `<f>` is 1 or more, add "<f> non-blocking findings

@@ -156,7 +156,7 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
     'and run `git reset`, `git stash` or `git merge` only to take a merge back');
   // One attempt: the developer starts once, and a red line takes the merge back.
   inOrder(section('A merge'), 'Start the developer once', 'With `blocked`, take the merge ' +
-    'back.', 'With no red line, the merge is resolved in another checkout than `.`.',
+    'back.', 'With no red line, the merge is resolved in another checkout than `.`;',
   '`run build --inputs <inputs>`',
   '`run targeted --inputs <inputs>`, with no path', '`scope --plan --inputs <inputs>`, then ' +
     '`lock --verify`', 'With a red line or a 1, take the merge back.');
@@ -383,6 +383,63 @@ test('the commands find each path that only the session changed, with no conflic
     write(dir, 'src/stray-é.txt', 'stray\n');
     assert.deepEqual(red().sort(), ['name.txt', 'new.txt', 'src/stray-é.txt']);
   }
+});
+
+// Catches a named change request's folder whose scope lacks the conflicts: no build plan has
+// rows there, and the entry has no branch_base, so the files of the merge's conflicts are all
+// that scope --plan allows.
+test('in a named change request\'s folder, scope --plan allows the resolved conflicts and no other file', () => {
+  const top = fresh('work');
+  write(top, '.gitignore', '/.qory/\n');
+  sh(top, 'git init -q');
+  const head = commit(top);
+  const checkout = '.qory/change-requests/shop-1';
+  const dir = path.join(top, checkout);
+  fs.mkdirSync(dir, { recursive: true });
+  const m = conflicted(dir);
+  const root = fresh('start');
+  write(root, 'build-plan/main/v1/build-plan.md', ['## Summary', '', 'The list.', '',
+    '## Deliverables', '', '| Id | Change | Criteria | Files | Check |', '|---|---|---|---|---|',
+    '| d-1 | Change the list. | AC-1 | `src/` | none |', '', '## Commands', '',
+    '| Kind | Command | Test files | Result file | Result format | Source |',
+    '|---|---|---|---|---|---|',
+    '| targeted | `true {path}` | `tests/**` | `out/junit.xml` | junit | repository: Makefile |',
+    '| full | `true` | none | `out/junit.xml` | junit | repository: Makefile |', ''].join('\n'));
+  write(root, 'index.json', { artifacts: [{ type: 'build-plan', name: 'main',
+    approved_version: null, newest_version: 1, versions: [{ id: 'av_1', number: 1 }] }] });
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  const entry = (why) => ({ name: 'shop-1', folder: checkout, collection: 'acme/shop', ref: '7',
+    why, write_path: 'work', merge_start: m.start });
+  const scope = (why) => {
+    write(path.dirname(inputs), 'inputs.json', { qory: { run_id: 'run_1', harness_extensions: {},
+      start_artifacts: root, start_commits: [{ path: top, commit: head },
+        { path: dir, commit: m.draft }], change_requests: [entry(why)] } });
+    return call(top, root, 'scope', '--plan', '--inputs', inputs, '--folder', 'shop-1');
+  };
+  for (const file of TEXTS) write(dir, file, 'both\n');
+  const resolved = scope('named');
+  assert.equal(resolved.status, 0, resolved.out);
+  // A lasting folder takes only the Files of its rows, which it has none of.
+  assert.equal(scope('source').status, 1);
+  write(dir, 'base.txt', 'session\n');
+  const outside = scope('named');
+  assert.equal(outside.status, 1, outside.out);
+  assert.match(outside.out, /Undo the change to "base\.txt"[^\n]*\n\s*The scope is the files of the change request\./);
+});
+
+// A work item that started at Verify has no plan, so the files of its change request count, and
+// a fix in a named change request's folder is checked by its scope.
+test('with no build plan, the conflict of a change request is resolved', () => {
+  const order = oneLine(section('The order of the run'));
+  assert.ok(order.includes('With none, take the merge of `.` back; on a change request, keep ' +
+    'it and, in step 5 of "A merge", run only the last item.'));
+  assert.ok(oneLine(section('A merge')).includes('in a named change request\'s folder, once ' +
+    '`scope --plan --inputs <inputs> --folder <name>` exits 0: it allows that change ' +
+    'request\'s files and the conflicts of its base.'));
+  const skill = oneLine(fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/SKILL.md'), 'utf8'));
+  assert.ok(skill.includes('Also in the Files: each path that git diff --name-only --no-renames ' +
+    '<base> <start> prints.'));
 });
 
 // ---- The end check ----------------------------------------------------------------------------
