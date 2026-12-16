@@ -2281,7 +2281,7 @@ test('ledger: step begin reads the notes past the cache, and a push drops the wo
   const lockCache = require(path.join(lib, 'lock-cache.cjs'));
   const { workItemShow } = require(path.join(lib, 'base.cjs'));
   const w = work();
-  // The step limit keeps its counts in .qory/build of the working folder, beside the cache.
+  // The guard makes .qory/build of the working folder at its first cache.
   fs.mkdirSync(path.join(w.repo, '.qory', 'build'), { recursive: true });
   const call = resumed(w);
   const io = { plugin: call.plugin, cwd: w.repo };

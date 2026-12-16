@@ -18,10 +18,11 @@ const lockCache = require(path.join(MODULES, 'core', 'skills', 'running-a-workfl
   'lock-cache.cjs'));
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const guardModule = require(path.join(HOOKS, 'tool-guard.cjs'));
+const { clearCache } = require(path.join(HOOKS, 'end-gate.cjs'));
 // The first line of each deny of reports-guard.cjs for a shell command that reaches .reports/.
 const reportsGuard = require(path.join(HOOKS, 'reports-guard.cjs'));
 const SHELL_START = reportsGuard.SHELL_REASON.split('\n')[0];
-const { lockedFiles, patchPaths, countsAsWrite, budget } = guardModule;
+const { lockedFiles, patchPaths, budget, writesOf } = guardModule;
 const { shSpawn } = require('./sh-fakes.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tool-guard-test-')));
@@ -60,8 +61,6 @@ function working() {
 
 const WORK = working();
 const LOCKED = path.join(WORK, CHECK_PATH);
-// The place of a call in WORK, for countsAsWrite.
-const PLACE = { cwd: WORK, root: WORK };
 // The lock as lockedFiles returns it: one listed file.
 const locked = () => ({ what: 'acceptance-lock version 1', files: [LOCKED] });
 const RUN = { QORY_RUN_ID: 'run-1', HOME: os.homedir() };
@@ -239,14 +238,14 @@ test('a write behind a prefix, in a group, of a folder above or by another path 
 
 test('a command name with quotes or backslashes is read as the shell reads it', () => {
   const locked = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
-  const built = 'Leave .qory/build/ as it is: the step limit keeps the step count of each';
+  const built = 'Leave .qory/build/ as it is: the tool guard keeps the cache of the lock there.';
   for (const command of [`\\cp /dev/null ${CHECK_PATH}`, `c\\p /dev/null ${CHECK_PATH}`,
     `"c"p /dev/null ${CHECK_PATH}`, `c''p /dev/null ${CHECK_PATH}`, `$'cp' /dev/null ${CHECK_PATH}`,
     `"rm" ${CHECK_PATH}`, `env \\rm ${CHECK_PATH}`, `\\sh -c 'rm ${CHECK_PATH}'`,
     `"ba"sh -c 'rm ${CHECK_PATH}'`]) {
     firstLine(guard(codex('Bash', { command }, 'implementer')), locked);
   }
-  for (const command of ['\\cp /tmp/z .qory/build/steps/s.json', '\\rm -rf .qory/build']) {
+  for (const command of ['\\cp /tmp/z .qory/build/lock-cache/cache.json', '\\rm -rf .qory/build']) {
     firstLine(guard(codex('Bash', { command }, 'implementer')), built);
   }
   firstLine(guard(codex('Bash', { command: '\\chmod -R a-w .qory/build' }, 'implementer')),
@@ -273,10 +272,6 @@ test('a path is read through its links before each .., as the system reads it', 
     firstLine(guard(codex('Bash', { command: 'mkdir -p checks/y && ln -s checks/y l5 && ' +
       'echo y > l5/../corrected-reply.check.ts' }, 'implementer')),
     'Write the path without a .. after a folder that does not exist yet');
-    const counts = (command) => countsAsWrite('Bash', { command }, PLACE);
-    assert.equal(counts('echo x > dirl4/../x'), false);
-    assert.equal(counts('echo x > dl4'), false);
-    assert.equal(counts('echo x > l4/y'), true);
   } finally {
     for (const one of made.slice(1)) fs.rmSync(one, { force: true });
     fs.rmSync(made[0], { recursive: true, force: true });
@@ -305,7 +300,7 @@ test('a command whose writes the guard does not read is denied when it reaches a
       assert.ok(typeof reason === 'string' && [opaque, 'Leave the locked file as it is']
         .some((one) => reason.startsWith(one)), `${command}: ${reason}`);
     }
-    firstLine(guard(codex('Bash', { command: "node -e \"fs.writeFileSync('.qory/build/steps/s." +
+    firstLine(guard(codex('Bash', { command: "node -e \"fs.writeFileSync('.qory/build/x." +
       "json', '{}')\"" }, 'implementer')), 'Leave .qory/build/ as it is');
     for (const command of ['node -e "console.log(1)"', 'npm test', 'npm run build',
       'python3 -c "print(1)"', 'curl -o /tmp/x https://example.com', `sed -n 1,20p ${file}`,
@@ -1571,23 +1566,22 @@ test('the guard denies a redirect to a brace list of more than one word, as zsh 
 });
 
 test('a write to .qory/build/ is denied, on Claude Code and on Codex', () => {
-  const ledger = path.join(WORK, '.qory', 'build', 'steps.json');
-  const start = 'Leave .qory/build/ as it is: the step limit keeps the step count of each ' +
-    'agent there.';
+  const ledger = path.join(WORK, '.qory', 'build', 'x.json');
+  const start = 'Leave .qory/build/ as it is: the tool guard keeps the cache of the lock there.';
   firstLine(guard(claude('Write', { file_path: ledger, content: '{}' }, 'implementer')), start);
-  firstLine(guard(codex('apply_patch', patch('.qory/build/steps.json'), 'default')), start);
-  firstLine(guard(claude('Bash', { command: 'echo {} > .qory/build/steps.json' })), start);
+  firstLine(guard(codex('apply_patch', patch('.qory/build/x.json'), 'default')), start);
+  firstLine(guard(claude('Bash', { command: 'echo {} > .qory/build/x.json' })), start);
   firstLine(guard(codex('Bash', { command: 'rm -rf .qory/build' })), start);
   for (const command of ['rm -rf .qory', 'mv .qory /tmp/old-qory', 'rm -rf ./x/../.qory/build',
-    'cp a .qory//build/steps.json', 'env rm -rf .qory', 'rm -rf .', `rm -rf ${WORK}`]) {
+    'cp a .qory//build/x.json', 'env rm -rf .qory', 'rm -rf .', `rm -rf ${WORK}`]) {
     firstLine(guard(codex('Bash', { command }, 'default')), start);
   }
   assert.equal(guard(codex('Bash', { command: 'rm -rf .qory/artifacts/a.md' }, 'default')),
     null);
   firstLine(guard(codex('Bash', { command: `rm -rf ${path.join(WORK, '.qory', 'build')}` })),
     start);
-  firstLine(guard(codex('Bash', { command: 'echo {}>.qory/build/steps.json' })), start);
-  assert.equal(guard(codex('Bash', { command: 'cat .qory/build/steps.json' })), null);
+  firstLine(guard(codex('Bash', { command: 'echo {}>.qory/build/x.json' })), start);
+  assert.equal(guard(codex('Bash', { command: 'cat .qory/build/x.json' })), null);
 });
 
 test('an agent in the background is denied on Claude Code; spawn_agent runs on Codex', () => {
@@ -1762,12 +1756,11 @@ const shellPatch = (file) => ({ command: `apply_patch <<'EOF'\n${patch(file).com
 test('a Codex patch through the shell is read as a write of its files', () => {
   const start = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
   firstLine(guard(codex('Bash', shellPatch(CHECK_PATH), 'default')), start);
-  firstLine(guard(codex('Bash', shellPatch('.qory/build/steps.json'), 'default')),
+  firstLine(guard(codex('Bash', shellPatch('.qory/build/x.json'), 'default')),
     'Leave .qory/build/ as it is');
   firstLine(guard(codex('Bash', shellPatch('src/reply.ts'))), 'Start an agent to change');
   assert.equal(guard(codex('Bash', shellPatch('src/reply.ts'), 'default')), null);
   assert.equal(guard(codex('Bash', shellPatch('.qory/artifacts/points.json'))), null);
-  assert.equal(countsAsWrite('Bash', shellPatch('src/reply.ts'), PLACE), true);
 });
 
 test('patchPaths reads each file of a Codex patch', () => {
@@ -1879,7 +1872,6 @@ test('a patch line with 250,000 spaces is read in under 1 second by each reader'
       assert.equal(first(reason), first(guard(make('Bash', { command: short }, agent))));
     }
   }
-  timed('countsAsWrite', () => countsAsWrite('Bash', { command }, PLACE));
   const text = `*** Begin Patch\n*** Add File: /a${spaces}x\n`;
   timed('apply_patch', () => guard(codex('apply_patch', { command: text })));
 });
@@ -1933,7 +1925,7 @@ const decoyShell = (path250k, file) => `cat > /dev/null <<'X'\n*** Begin Patch\n
 test('a decoy path of 250,000 characters does not hide a real write, in under 1 second', () => {
   const folder = '.reports/'.repeat(Math.ceil(250000 / 9)).slice(0, 250000);
   const decoys = [[`/a${folder}x`, '.reports/end.json', 'Write no file under .reports/'],
-    [`/a${' '.repeat(250000)}x`, '.qory/build/steps.json', 'Leave .qory/build/ as it is']];
+    [`/a${' '.repeat(250000)}x`, '.qory/build/x.json', 'Leave .qory/build/ as it is']];
   for (const [decoy, file, start] of decoys) {
     for (const make of [codex, claude]) {
       const begun = process.hrtime.bigint();
@@ -1965,7 +1957,7 @@ test('each hook entry decides a call of 250,000 characters in under 5 seconds', 
   };
   const folder = '.reports/'.repeat(Math.ceil(250000 / 9)).slice(0, 250000);
   const spaces = ' '.repeat(250000);
-  for (const [decoy, file, start] of [[`/a${spaces}x`, '.qory/build/steps.json',
+  for (const [decoy, file, start] of [[`/a${spaces}x`, '.qory/build/x.json',
     'Leave .qory/build/ as it is'], [`/a${folder}x`, '.reports/end.json',
     'Write no file under .reports/']]) {
     const command = decoyShell(decoy, file);
@@ -2236,15 +2228,11 @@ test('each adapter prints the deny of its runtime', () => {
   }
 });
 
-// The step limit of step-limit.cjs, with the hook inputs of Claude Code and Codex. Claude Code
-// ends a step with PostToolBatch, whose tool_calls list every call of the step; Codex starts
-// a step with PreModelRequest, and PreToolUse appends each call of the step.
-const steps = require(path.join(HOOKS, 'step-limit.cjs'));
-
-// stepRun returns a folder that stands for the working folder of a run, a harness home, and
+// hookRun returns a folder that stands for the working folder of a run, a harness home, and
 // hook(runtime, input), which runs the adapter of runtime on input and returns its deny
-// reason, or null.
-function stepRun(root = next('steps')) {
+// reason, or null. Claude Code ends a step with PostToolBatch, whose tool_calls list every
+// call of the step; Codex starts a step with PreModelRequest.
+function hookRun(root = next('hooks')) {
   fs.mkdirSync(root, { recursive: true });
   const home = harnessHome();
   // A write below the working folder pulls the lock: the fake qory has one that locks no file
@@ -2262,11 +2250,6 @@ function stepRun(root = next('steps')) {
   return { root, home, env, hook };
 }
 
-const READ = { tool_name: 'Read', tool_input: { file_path: 'src/a.ts' }, tool_use_id: 't1' };
-const WRITE = { tool_name: 'Write', tool_input: { file_path: 'src/a.ts', content: 'x' },
-  tool_use_id: 't2' };
-const LIMITED = 'Write your output now: 12 steps in a row wrote nothing.';
-
 // claudeAgent and codexAgent return the hook inputs of an agent of type type, or of the main
 // session when type is null.
 const claudeAgent = (type) => (type ? { session_id: 's-1', agent_id: 'a380cc41002eba5f8',
@@ -2274,16 +2257,6 @@ const claudeAgent = (type) => (type ? { session_id: 's-1', agent_id: 'a380cc4100
 const codexAgent = (type) => (type ? { session_id: '01a1df95-ebfe', turn_id: 'turn-1',
   agent_id: '01a1df95-0000', agent_type: type, model: 'gpt-5.5' }
   : { session_id: '01a1df95-ebfe', turn_id: 'turn-1', model: 'gpt-5.5' });
-
-// claudeStep runs one Claude Code step of the agent of who with the calls calls.
-function claudeStep(hook, who, calls) {
-  for (const call of calls) {
-    const reason = hook('claude', { ...who, hook_event_name: 'PreToolUse', ...call });
-    if (reason) return reason;
-  }
-  return hook('claude', { ...who, hook_event_name: 'PostToolBatch',
-    tool_calls: calls.map((call) => ({ ...call, tool_response: 'ok' })) });
-}
 
 // codexStep runs one Codex step of the agent of who: the model request, then the calls.
 function codexStep(hook, who, calls) {
@@ -2318,434 +2291,9 @@ test('the copy of destinations and the reads of their folders pass, unchanged', 
   assert.equal(guard(claude('Glob', { pattern: '*', path: folder }, 'code-explorer')), null);
 });
 
-test('the step limit reads the writes of a step with the rules of the guard', () => {
-  for (const name of ['Write', 'Edit', 'MultiEdit']) {
-    assert.equal(countsAsWrite(name, { file_path: 'a.ts' }, PLACE), true, name);
-  }
-  assert.equal(countsAsWrite('NotebookEdit', { notebook_path: 'a.ipynb' }, PLACE), true);
-  assert.equal(countsAsWrite('apply_patch', patch('a.ts'), PLACE), true);
-  for (const command of ['echo x > out.md', 'cat a | tee b', "sed -i 's/a/b/' f",
-    'git restore src/a.ts', 'git rm -q src/a.ts', "sh -c 'rm src/a.ts'",
-    'git -C . -c x=1 rm src/a.ts', 'git restore --staged --wor src/a.ts',
-    "sh -c 'cp a b'", 'bash -lc "tee b"', `sh -c "bash -c 'touch b'"`,
-    'rm -f a', '/qory/qory artifact push spec /tmp/qory-artifacts/spec.md']) {
-    assert.equal(countsAsWrite('Bash', { command }, PLACE), true, command);
-  }
-  for (const command of ['ls -la', 'grep -rn x src 2>&1', 'npm run check > /dev/null',
-    "sh -c 'ls'", 'git restore --staged src/a.ts',
-    'qory artifact pull spec']) {
-    assert.equal(countsAsWrite('Bash', { command }, PLACE), false, command);
-  }
-  for (const name of ['Read', 'Grep', 'Glob', 'Skill', 'spawn_agent']) {
-    assert.equal(countsAsWrite(name, {}, PLACE), false, name);
-  }
-});
-
-test('the step limit reads read-only agents from their files, by agent_type', () => {
-  const home = harnessHome();
-  // On Claude Code, only an agent of the harness's plugin: a bare name can be a project's.
-  assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'claude'), true);
-  assert.equal(steps.readOnly(home, 'spec-reviewer', 'claude'), false);
-  assert.equal(steps.readOnly(home, 'harness:spec-writer', 'claude'), false);
-  assert.equal(steps.readOnly(home, 'other:spec-reviewer', 'claude'), false);
-  assert.equal(steps.readOnly(home, 'harness:other:spec-reviewer', 'claude'), false);
-  assert.equal(steps.readOnly(home, 'harness:../spec-reviewer', 'claude'), false);
-  // On Codex, no agent is read-only: apply_patch writes in every role.
-  assert.equal(steps.readOnly(home, 'spec-reviewer', 'codex'), false);
-  assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'codex'), false);
-  // With no harness home, no agent is exempt.
-  assert.equal(steps.readOnly(undefined, 'harness:spec-reviewer', 'claude'), false);
-  // A `tools` key as a YAML list, and an empty one.
-  const agents = path.join(home, 'modules', 'extra', 'agents');
-  fs.mkdirSync(agents, { recursive: true });
-  const agent = (name, front) => fs.writeFileSync(path.join(agents, `${name}.md`),
-    `---\nname: ${name}\ndescription: An agent of the tests.\n${front}---\n\nText.\n`);
-  agent('list-reader', 'tools:\n  - Read\n  - Grep\nmodel: inherit\n');
-  agent('list-writer', 'tools:\n  - Read\n  - MultiEdit\n');
-  agent('empty-tools', 'tools:\nmodel: inherit\n');
-  agent('flow-reader', 'tools: [Read, Grep]\n');
-  agent('flow-empty', 'tools: []\n');
-  assert.equal(steps.readOnly(home, 'harness:list-reader', 'claude'), true);
-  assert.equal(steps.readOnly(home, 'harness:flow-reader', 'claude'), true);
-  for (const name of ['list-writer', 'empty-tools', 'flow-empty']) {
-    assert.equal(steps.readOnly(home, `harness:${name}`, 'claude'), false, name);
-  }
-});
-
-test('the step limit leaves out a reviewer of a step on Claude Code, with its one Write', () => {
-  const home = harnessHome();
-  const agents = path.join(home, 'modules', 'extra', 'agents');
-  fs.mkdirSync(agents, { recursive: true });
-  const write = (name, tools) => fs.writeFileSync(path.join(agents, `${name}.md`),
-    `---\nname: ${name}\ndescription: An agent of the tests.\ntools: ${tools}\n---\n\nText.\n`);
-  const root = next('step-root');
-  fs.mkdirSync(root);
-  const limited = (type, runtime) => {
-    const args = { input: { session_id: 's1', agent_id: 'a1', agent_type: type },
-      env: { QORY_RUN_ID: 'run_1', QORY_HARNESS_HOME: home }, root, runtime };
-    for (let at = 0; at <= steps.LIMIT; at += 1) steps.endStep(args, false);
-    const reason = steps.limited(args, false);
-    steps.clear(root, 's1');
-    return reason;
-  };
-  for (const name of ['check-reviewer', 'plan-reviewer']) {
-    write(name, 'Read, Grep, Glob, Skill, Write');
-    assert.equal(limited(`harness:${name}`, 'claude'), null, name);
-    // An agent of the working folder with that name, and every agent on Codex, count.
-    assert.equal(limited(name, 'claude'), steps.REASON);
-    assert.equal(limited(name, 'codex'), steps.REASON);
-    // So does the reviewer with another tool that writes.
-    for (const tool of ['Edit', 'Bash']) {
-      write(name, `Read, Write, ${tool}`);
-      assert.equal(limited(`harness:${name}`, 'claude'), steps.REASON, tool);
-    }
-    // The agent file of this repository.
-    write(name, /\ntools: (.*)\n/.exec(fs.readFileSync(path.join(MODULES, 'software-factory',
-      'agents', `${name}.md`), 'utf8'))[1]);
-    assert.equal(limited(`harness:${name}`, 'claude'), null, name);
-  }
-  // Write alone does not exempt another reviewer, such as one of a change.
-  write('code-reviewer', 'Read, Grep, Glob, Skill, Write');
-  assert.equal(limited('harness:code-reviewer', 'claude'), steps.REASON);
-  // The scope of the guard exempts it: a writes key that lists no file leaves the agent its
-  // report file only, and one that lists a file does not.
-  const scoped = (writes) => fs.writeFileSync(path.join(agents, 'code-explorer.md'),
-    '---\nname: code-explorer\ndescription: An agent of the tests.\n' +
-    `tools: Read, Grep, Glob, Skill, Write\n${writes}---\n\nText.\n`);
-  for (const writes of ['writes: []\n', 'writes:\n']) {
-    scoped(writes);
-    assert.equal(limited('harness:code-explorer', 'claude'), null, writes);
-    assert.equal(steps.reportOnly(home, 'code-explorer'), true, writes);
-  }
-  scoped('writes: notes.md\n');
-  assert.equal(limited('harness:code-explorer', 'claude'), steps.REASON);
-  assert.equal(steps.reportOnly(home, 'code-explorer'), false);
-  // Each read-only agent of this repository that lists Write.
-  let checked = 0;
-  for (const module of ['core', 'harness-authoring', 'software-factory']) {
-    for (const file of fs.readdirSync(path.join(MODULES, module, 'agents'))) {
-      const text = fs.readFileSync(path.join(MODULES, module, 'agents', file), 'utf8');
-      if (!/\nwrites: \[\]\n/.test(text)) continue;
-      const name = file.replace(/\.md$/, '');
-      fs.writeFileSync(path.join(agents, file), text);
-      assert.equal(limited(`harness:${name}`, 'claude'), null, name);
-      assert.match(text, /\ntools: .*\bWrite\b/, name);
-      checked += 1;
-    }
-  }
-  assert.equal(checked, 12);
-});
-
-test('on Claude Code, an agent that wrote nothing in 12 steps may only write', () => {
-  const { root, hook } = stepRun();
-  const who = claudeAgent('spec-writer');
-  for (let step = 1; step <= steps.LIMIT; step += 1) {
-    assert.equal(claudeStep(hook, who, [READ]), null, `step ${step}`);
-  }
-  const file = path.join(root, '.qory', 'build', 'steps', 's-1--a380cc41002eba5f8.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: steps.LIMIT });
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', tool_name: 'Bash',
-    tool_input: { command: 'ls' } }), LIMITED);
-  // A write runs, and its step resets the count.
-  assert.equal(claudeStep(hook, who, [WRITE]), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
-  assert.equal(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), null);
-});
-
-test('on Claude Code, the calls of one step count once, and a push resets the count', () => {
-  const { root, hook } = stepRun();
-  const who = claudeAgent('spec-writer');
-  for (let step = 1; step < steps.LIMIT; step += 1) {
-    assert.equal(claudeStep(hook, who, [READ, READ, READ, READ]), null);
-  }
-  const file = path.join(root, '.qory', 'build', 'steps', 's-1--a380cc41002eba5f8.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: steps.LIMIT - 1 });
-  const push = { tool_name: 'Bash', tool_input: { command: '/qory/qory artifact push spec ' +
-    '/tmp/qory-artifacts/spec.md' }, tool_use_id: 't3' };
-  assert.equal(claudeStep(hook, who, [READ, push]), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
-});
-
-// An agent that runs its checks between its writes is not idle: a run of the checks script
-// alone passes the limit and resets the count, and another verb of it does not.
-test('a run of a check passes the step limit and resets the count', () => {
-  const { root, home, hook } = stepRun();
-  const checks = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow', 'checks.cjs');
-  const call = (id, words) => ({ tool_name: 'Bash', tool_input: { command: `${checks} ${words}` },
-    tool_use_id: id });
-  const targeted = call('t4', 'run targeted tests/a.test.ts --inputs /tmp/in/inputs.json');
-  const notes = call('t6', 'notes acceptance-check-writer');
-  const who = claudeAgent('spec-writer');
-  const file = path.join(root, '.qory', 'build', 'steps', 's-1--a380cc41002eba5f8.json');
-  for (let step = 1; step <= steps.LIMIT; step += 1) {
-    assert.equal(claudeStep(hook, who, [READ, notes]), null, `step ${step}`);
-  }
-  firstLine(claudeStep(hook, who, [notes]), LIMITED);
-  assert.equal(claudeStep(hook, who, [targeted]), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
-});
-
-test('on Codex, an agent that wrote nothing in 12 steps may only write', () => {
-  const { root, home, hook } = stepRun();
-  // A name with no file of the harness has the limit of 12 steps.
-  const who = codexAgent('helper');
-  assert.equal(steps.limitOf(home, 'helper', 'codex', root), steps.LIMIT);
-  const read = { tool_name: 'Bash', tool_input: { command: 'cat src/a.ts' } };
-  const write = { tool_name: 'apply_patch', tool_input: patch('src/a.ts') };
-  for (let step = 1; step <= steps.LIMIT; step += 1) {
-    // Calls at once: three reads in one step.
-    assert.equal(codexStep(hook, who, [read, read, read]), null, `step ${step}`);
-  }
-  // The request after the 12th step ends it.
-  assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
-  const file = path.join(root, '.qory', 'build', 'steps',
-    '01a1df95-ebfe--01a1df95-0000.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: steps.LIMIT });
-  firstLine(hook('codex', { ...who, hook_event_name: 'PreToolUse', ...read }), LIMITED);
-  firstLine(hook('codex', { ...who, hook_event_name: 'PreToolUse', tool_name: 'spawn_agent',
-    tool_input: { message: 'say done' } }), LIMITED);
-  assert.equal(hook('codex', { ...who, hook_event_name: 'PreToolUse', ...write }), null);
-  assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
-  assert.equal(fs.existsSync(file.replace(/\.json$/, '.calls')), false);
-});
-
-test('on Codex, a write of the report file passes the limit and gives no new steps', () => {
-  const { root, home, hook } = stepRun();
-  // The role file of Codex names the agent, as reportName reads it.
-  fs.mkdirSync(path.join(home, 'codex', 'agents'), { recursive: true });
-  fs.writeFileSync(path.join(home, 'codex', 'agents', 'helper.toml'), 'name = "helper"\n');
-  const who = codexAgent('helper');
-  const read = { tool_name: 'Bash', tool_input: { command: 'cat src/a.ts' } };
-  const report = (n) => ({ tool_name: 'apply_patch',
-    tool_input: patch(path.join(root, '.qory', 'artifacts', '.reports', `helper-${n}.md`)) });
-  const file = path.join(root, '.qory', 'build', 'steps',
-    '01a1df95-ebfe--01a1df95-0000.json');
-  // A report before the limit counts as a step that writes nothing.
-  assert.equal(codexStep(hook, who, [read, report(1)]), null);
-  assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 1 });
-  // The request above began step 2, which the first request of codexStep ends with no call.
-  for (let step = 3; step <= steps.LIMIT; step += 1) {
-    assert.equal(codexStep(hook, who, [read]), null, `step ${step}`);
-  }
-  assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
-  // At the limit, each step may add the report file again, and a read is still denied.
-  for (let step = 1; step <= 2; step += 1) {
-    firstLine(hook('codex', { ...who, hook_event_name: 'PreToolUse', ...read }), LIMITED);
-    assert.equal(hook('codex', { ...who, hook_event_name: 'PreToolUse', ...report(1) }), null);
-    assert.equal(hook('codex', { ...who, hook_event_name: 'PreModelRequest' }), null);
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: steps.LIMIT + step });
-  }
-  firstLine(hook('codex', { ...who, hook_event_name: 'PreToolUse', ...read }), LIMITED);
-});
-
-test('the limit adds one step for each skill that the agent\'s file refers to', () => {
-  const home = harnessHome();
-  // The writer of the checks refers to 5 skills with ${qory:skills/<name>}, each once.
-  const text = fs.readFileSync(path.join(MODULES, 'software-factory', 'agents',
-    'acceptance-check-writer.md'), 'utf8');
-  const names = new Set([...text.matchAll(/\$\{qory:skills\/([a-z0-9-]+)\}/g)]
-    .map((one) => one[1]));
-  assert.equal(names.size, 5);
-  assert.equal(steps.limitOf(home, 'harness:acceptance-check-writer', 'claude'),
-    steps.LIMIT + 5);
-  assert.equal(steps.limitOf(home, 'acceptance-check-writer', 'codex'), steps.LIMIT + 5);
-  // On Claude Code, a bare name can be an agent of the project, and an agent with no file of
-  // the harness has no skill to load: both keep 12 steps.
-  assert.equal(steps.limitOf(home, 'acceptance-check-writer', 'claude'), steps.LIMIT);
-  assert.equal(steps.limitOf(home, 'harness:helper', 'claude'), steps.LIMIT);
-  assert.equal(steps.limitOf(home, 'harness:../spec-writer', 'claude'), steps.LIMIT);
-  assert.equal(steps.limitOf(undefined, 'harness:spec-writer', 'claude'), steps.LIMIT);
-  assert.equal(steps.limitOf(home, undefined, 'claude'), steps.LIMIT);
-  // A skill that the file refers to twice adds one step.
-  const twice = next('twice-home');
-  fs.mkdirSync(path.join(twice, 'modules', 'sample', 'agents'), { recursive: true });
-  fs.writeFileSync(path.join(twice, 'modules', 'sample', 'agents', 'sample-writer.md'),
-    '---\nname: sample-writer\ntools: Read, Write\n---\n\nLoad ${qory:skills/a-skill}, ' +
-    'then ${qory:skills/b-skill}; load ${qory:skills/a-skill} again before you report.\n');
-  assert.equal(steps.limitOf(twice, 'harness:sample-writer', 'claude'), steps.LIMIT + 2);
-});
-
-test('on Claude Code, an agent told to load skills reads for 12 steps after the loads', () => {
-  const { root, home, hook } = stepRun();
-  const who = { ...claudeAgent('harness:acceptance-check-writer'), agent_id: 'c1' };
-  const limit = steps.limitOf(home, 'harness:acceptance-check-writer', 'claude', root);
-  assert.equal(limit, steps.LIMIT + 5);
-  const load = (skill) => ({ tool_name: 'Skill', tool_input: { skill: `harness:${skill}` },
-    tool_use_id: `t-${skill}` });
-  for (const skill of ['run-artifacts', 'reading-the-work', 'writing-acceptance-checks',
-    'checking-acceptance-checks', 'exploring-code']) {
-    assert.equal(claudeStep(hook, who, [load(skill)]), null, skill);
-  }
-  for (let step = 1; step <= steps.LIMIT; step += 1) {
-    assert.equal(claudeStep(hook, who, [READ]), null, `step ${step}`);
-  }
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
-    `Write your output now: ${limit} steps in a row wrote nothing.`);
-  // A write resets the count. The skills are loaded, so after the agent's first write its
-  // limit is LIMIT, and a load again does not raise it.
-  assert.equal(claudeStep(hook, who, [WRITE]), null);
-  assert.equal(claudeStep(hook, who, [load('writing-acceptance-checks')]), null);
-  for (let step = 2; step <= steps.LIMIT; step += 1) {
-    assert.equal(claudeStep(hook, who, [READ]), null, `step ${step} after the write`);
-  }
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-  // A broken count file limits the agent at LIMIT, the limit with no skill steps.
-  assert.equal(claudeStep(hook, who, [WRITE]), null);
-  const file = path.join(root, '.qory', 'build', 'steps', 's-1--c1.json');
-  fs.writeFileSync(file, 'not json');
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-});
-
-test('on Codex, the steps of the skills count only until the agent\'s first write', () => {
-  const { root, home, hook } = stepRun();
-  const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
-  const write = { tool_name: 'apply_patch', tool_input: patch('src/a.ts') };
-  const who = codexAgent('acceptance-check-writer');
-  const limit = steps.limitOf(home, 'acceptance-check-writer', 'codex', root);
-  assert.ok(limit > steps.LIMIT);
-  for (let step = 1; step <= steps.LIMIT + 1; step += 1) {
-    assert.equal(codexStep(hook, who, [ls]), null, `step ${step}`);
-  }
-  assert.equal(codexStep(hook, who, [write]), null);
-  for (let step = 1; step <= steps.LIMIT; step += 1) {
-    assert.equal(codexStep(hook, who, [ls]), null, `step ${step} after the write`);
-  }
-  firstLine(codexStep(hook, who, [ls]), LIMITED);
-});
-
-test('a write of the report file keeps the steps of the skills, and a write ends them', () => {
-  const { root, home, hook } = stepRun();
-  // The role file of Codex names the agent, as reportName reads it.
-  fs.mkdirSync(path.join(home, 'codex', 'agents'), { recursive: true });
-  fs.writeFileSync(path.join(home, 'codex', 'agents', 'acceptance-check-writer.toml'),
-    'name = "acceptance-check-writer"\n');
-  const limit = steps.limitOf(home, 'acceptance-check-writer', 'codex', root);
-  assert.equal(limit, steps.LIMIT + 5);
-  const reportFile = path.join(root, '.qory', 'artifacts', '.reports',
-    'acceptance-check-writer-1.md');
-  const stepsDir = path.join(root, '.qory', 'build', 'steps');
-  const counted = (name) => JSON.parse(fs.readFileSync(path.join(stepsDir, name), 'utf8'));
-  // Claude Code: each step adds the report file, and the agent still reads for all its steps.
-  const claude = claudeAgent('harness:acceptance-check-writer');
-  const report = { tool_name: 'Write', tool_input: { file_path: reportFile, content: 'x' },
-    tool_use_id: 't-report' };
-  for (let step = 1; step <= limit; step += 1) {
-    assert.equal(claudeStep(hook, claude, [READ, report]), null, `step ${step}`);
-  }
-  assert.deepEqual(counted('s-1--a380cc41002eba5f8.json'), { steps: limit });
-  firstLine(hook('claude', { ...claude, hook_event_name: 'PreToolUse', ...READ }),
-    `Write your output now: ${limit} steps in a row wrote nothing.`);
-  // A write of another file is the first write: the limit is LIMIT from then on.
-  assert.equal(claudeStep(hook, claude, [WRITE]), null);
-  assert.deepEqual(counted('s-1--a380cc41002eba5f8.json'), { steps: 0, wrote: true });
-  for (let step = 1; step <= steps.LIMIT; step += 1) {
-    assert.equal(claudeStep(hook, claude, [READ, report]), null, `step ${step} after the write`);
-  }
-  firstLine(hook('claude', { ...claude, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-  // Codex: the same with apply_patch.
-  const codex = codexAgent('acceptance-check-writer');
-  const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
-  const patched = { tool_name: 'apply_patch', tool_input: patch(reportFile) };
-  for (let step = 1; step <= limit; step += 1) {
-    assert.equal(codexStep(hook, codex, [ls, patched]), null, `step ${step}`);
-  }
-  assert.equal(hook('codex', { ...codex, hook_event_name: 'PreModelRequest' }), null);
-  assert.deepEqual(counted('01a1df95-ebfe--01a1df95-0000.json'), { steps: limit });
-  firstLine(hook('codex', { ...codex, hook_event_name: 'PreToolUse', ...ls }),
-    `Write your output now: ${limit} steps in a row wrote nothing.`);
-  const write = { tool_name: 'apply_patch', tool_input: patch('src/a.ts') };
-  assert.equal(hook('codex', { ...codex, hook_event_name: 'PreToolUse', ...write }), null);
-  assert.equal(hook('codex', { ...codex, hook_event_name: 'PreModelRequest' }), null);
-  assert.deepEqual(counted('01a1df95-ebfe--01a1df95-0000.json'), { steps: 0, wrote: true });
-  // The request above began step 1, which the first request of codexStep ends with no call.
-  for (let step = 2; step <= steps.LIMIT; step += 1) {
-    assert.equal(codexStep(hook, codex, [ls, patched]), null, `step ${step} after the write`);
-  }
-  assert.equal(hook('codex', { ...codex, hook_event_name: 'PreModelRequest' }), null);
-  firstLine(hook('codex', { ...codex, hook_event_name: 'PreToolUse', ...ls }), LIMITED);
-});
-
-test('on Claude Code, a bare name of a read-only agent is limited', () => {
-  const { hook } = stepRun();
-  const who = claudeAgent('spec-reviewer');
-  for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, who, [READ]);
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-});
-
-test('the main session and a read-only reviewer are never limited', () => {
-  const { root, hook } = stepRun();
-  for (const who of [claudeAgent(null), claudeAgent('harness:spec-reviewer')]) {
-    for (let step = 1; step <= steps.LIMIT + 2; step += 1) {
-      assert.equal(claudeStep(hook, who, [READ]), null);
-    }
-  }
-  for (let step = 1; step <= steps.LIMIT + 2; step += 1) {
-    assert.equal(codexStep(hook, codexAgent(null), [{ tool_name: 'Bash',
-      tool_input: { command: 'ls' } }]), null);
-  }
-  assert.equal(fs.existsSync(path.join(root, '.qory', 'build', 'steps')), false);
-});
-
-test('a hook that ends while it reads the calls of a step still counts the step', () => {
-  const { root, home, env, hook } = stepRun();
-  // The preload ends the hook process, as running out of memory does, which no catch reads,
-  // when the guard reads a path that contains crash-here.
-  const preload = `${next('crash')}.js`;
-  fs.writeFileSync(preload, `const fs = require('node:fs');
-    const stop = (full) => { if (String(full).includes('crash-here')) process.exit(134); };
-    for (const name of ['lstatSync', 'statSync', 'existsSync', 'readlinkSync']) {
-      const old = fs[name];
-      fs[name] = function read(full, ...rest) { stop(full); return old.call(this, full, ...rest); };
-    }
-    const real = fs.realpathSync.native;
-    fs.realpathSync.native = (full, ...rest) => { stop(full); return real(full, ...rest); };\n`);
-  const crash = (runtime, input) => childProcess.spawnSync(process.execPath,
-    ['-r', preload, path.join(home, 'hooks', `tool-guard-${runtime}.cjs`)],
-    { input: JSON.stringify({ cwd: root, ...input }), env, cwd: root, encoding: 'utf8' });
-  const call = { tool_name: 'Write', tool_input: { file_path: 'crash-here/a.ts', content: 'x' },
-    tool_use_id: 't9' };
-  const countOf = (who) => JSON.parse(fs.readFileSync(path.join(steps.folderOf(root),
-    `${who.session_id}--${who.agent_id}.json`), 'utf8')).steps;
-  // On Claude Code, PostToolBatch saves the count before it reads the calls.
-  const who = claudeAgent('spec-writer');
-  for (let step = 1; step <= 3; step += 1) claudeStep(hook, who, [READ]);
-  assert.equal(countOf(who), 3);
-  assert.equal(crash('claude', { ...who, hook_event_name: 'PostToolBatch',
-    tool_calls: [{ ...call, tool_response: 'ok' }] }).status, 134);
-  assert.equal(countOf(who), 4);
-  assert.equal(claudeStep(hook, who, [WRITE]), null);
-  assert.equal(countOf(who), 0);
-  // On Codex, a PreToolUse that ends leaves no line, and the next request counts the step.
-  const agent = codexAgent('implementer');
-  codexStep(hook, agent, [READ]);
-  codexStep(hook, agent, []);
-  const before = countOf(agent);
-  assert.equal(crash('codex', { ...agent, hook_event_name: 'PreToolUse',
-    permission_mode: 'bypassPermissions', ...call }).status, 134);
-  codexStep(hook, agent, []);
-  assert.equal(countOf(agent), before + 1);
-});
-
-test('on Codex, an agent whose file lists only read tools is limited, as apply_patch writes',
+test('a harness home below the working folder cannot be written, and a link out of it is not read',
   () => {
-    const { root, home, hook } = stepRun();
-    const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
-    const who = codexAgent('spec-reviewer');
-    // The limit counts one more step for each skill that the reviewer's file refers to.
-    const limit = steps.limitOf(home, 'spec-reviewer', 'codex', root);
-    assert.ok(limit > steps.LIMIT);
-    for (let step = 1; step <= limit; step += 1) {
-      assert.equal(codexStep(hook, who, [ls]), null);
-    }
-    firstLine(codexStep(hook, who, [ls]), steps.reasonOf(limit).split('\n')[0]);
-  });
-
-test('a harness home below the working folder cannot be written, and its links exempt no one',
-  () => {
-    const { root, env, hook } = stepRun();
+    const { root, env } = hookRun();
     const home = path.join(root, '.qory', 'harness');
     fs.mkdirSync(path.join(home, 'modules'), { recursive: true });
     fs.cpSync(path.join(MODULES, 'software-factory', 'agents'),
@@ -2754,25 +2302,21 @@ test('a harness home below the working folder cannot be written, and its links e
     const run = { ...env, QORY_HARNESS_HOME: home };
     const write = (command) => decide({ input: { ...codex('Bash', { command }, 'implementer'),
       cwd: root }, env: run, root, locked: () => ({ files: [] }) });
-    const start = 'Leave the composed harness as it is: the step limit reads the tools of each ' +
-      'agent from it.';
+    const start = 'Leave the composed harness as it is: the tool guard and the agent files are ' +
+      'there.';
     firstLine(write(`sed -i s/Read/Write/ ${agentFile}`), start);
     firstLine(write('echo x >> .qory/harness/modules/sf/agents/spec-reviewer.md'), start);
     firstLine(write('rm -rf .qory/harness'), start);
     firstLine(decide({ input: { ...claude('Edit', { file_path: agentFile }, 'implementer'),
       cwd: root }, env: run, root, locked: () => ({ files: [] }) }), start);
     assert.equal(write('echo x > src/a.ts'), null);
-    // The home is denied, so its reviewer is exempt on Claude Code.
-    assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'claude', root), true);
-    // A module that links to a folder of the working folder outside the home exempts no one.
+    // The home is denied, so the writes key of its agent file holds.
+    assert.deepEqual(writesOf(home, 'walkthrough-writer', root), ['walkthrough.md']);
+    // A module that links to a folder of the working folder outside the home is not read.
     const moved = path.join(root, 'moved-sf');
     fs.renameSync(path.join(home, 'modules', 'sf'), moved);
     fs.symlinkSync(moved, path.join(home, 'modules', 'sf'));
-    assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'claude', root), false);
-    env.QORY_HARNESS_HOME = home;
-    const who = claudeAgent('harness:spec-reviewer');
-    for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, who, [READ]);
-    firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+    assert.equal(writesOf(home, 'walkthrough-writer', root), null);
   });
 
 // linkedHome makes the home of a linked compose at .qory/harness of root: qory links each
@@ -2803,7 +2347,7 @@ test('a wildcard follows at most LINKED_MOST links that it matches', () => {
 
 test('a file tool that writes through a link of a home below the working folder is denied',
   () => {
-    const { root, env } = stepRun();
+    const { root, env } = hookRun();
     const { home, source } = linkedHome(root);
     const run = { ...env, ...RUN, QORY_HARNESS_HOME: home };
     const decideAs = (input) => decide({ input: { ...input, cwd: root }, env: run, root,
@@ -2860,7 +2404,7 @@ test('a file tool that writes through a link of a home below the working folder 
   });
 
 // cacheRun returns a run whose qory pulls from the folder from, a copy of the testdata with no
-// lock, and logs each pull: hook(runtime, input) as stepRun has it, pulls() the number of pulls
+// lock, and logs each pull: hook(runtime, input) as hookRun has it, pulls() the number of pulls
 // so far, the write of the check by an agent, and lock(), which adds version 1 of the lock of
 // server to from, as a push of another session would.
 function cacheRun() {
@@ -2905,7 +2449,7 @@ test('the guard reads the lock once per run, and again while a push may run', ()
   assert.equal(pre({ session_id: 's-1' }, { tool_name: 'Bash', tool_input: { command: 'ls' } }),
     null);
   assert.equal(pulls(), 1);
-  // The cache lies in .qory/build/, outside the folder of the counts, with the run as its key.
+  // The cache lies in .qory/build/, with the run as its key.
   assert.equal(cache.cache, path.join(fs.realpathSync(root), '.qory', 'build', 'lock-cache',
     'cache.json'));
   const kept = JSON.parse(fs.readFileSync(cache.cache, 'utf8'));
@@ -2953,7 +2497,7 @@ test('the guard reads the lock once per run, and again while a push may run', ()
   // The end of a session removes the cache, and keeps a hold that an agent that still runs
   // may hold, as on Codex.
   lockCache.hold(root, { session: 's-1', agent: 'w1' });
-  steps.clear(root, 's-1', path.join(home, 'hooks', 'end-gate-claude.cjs'));
+  clearCache(root, path.join(home, 'hooks', 'end-gate-claude.cjs'));
   assert.equal(fs.existsSync(cache.cache), false);
   assert.equal(lockCache.held(cache, Date.now()), true);
 });
@@ -3033,129 +2577,34 @@ test('a call that may push holds the cache of the lock, on Codex too', () => {
   }
 });
 
-test('in a linked compose, the step limit and the writes key read the agent file of the source',
-  () => {
-    const { root, env, hook } = stepRun();
-    const { home } = linkedHome(root);
-    // A reviewer whose file lists only read tools is exempt from the step limit, as in a home
-    // that holds copies of its modules; an agent that writes counts its steps.
-    assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'claude', root), true);
-    assert.equal(steps.readOnly(home, 'harness:spec-writer', 'claude', root), false);
-    env.QORY_HARNESS_HOME = home;
-    const reviewer = claudeAgent('harness:spec-reviewer');
-    for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, reviewer, [READ]);
-    assert.equal(hook('claude', { ...reviewer, hook_event_name: 'PreToolUse', ...READ }), null);
-    const writer = { ...claudeAgent('harness:spec-writer'), agent_id: 'b1' };
-    const limit = steps.limitOf(home, 'harness:spec-writer', 'claude', root);
-    assert.ok(limit > steps.LIMIT);
-    for (let step = 1; step <= limit; step += 1) claudeStep(hook, writer, [READ]);
-    firstLine(hook('claude', { ...writer, hook_event_name: 'PreToolUse', ...READ }),
-      steps.reasonOf(limit).split('\n')[0]);
-    // walkthrough-writer writes only the file of its writes key.
-    assert.deepEqual(steps.writesOf(home, 'walkthrough-writer', root), ['walkthrough.md']);
-    const runFolder = next('linked-artifacts');
-    fs.mkdirSync(runFolder);
-    const write = (name) => decide({ input: { ...claude('Write', { file_path: path.join(
-      runFolder, name), content: 'x' }, WALKER), cwd: root }, env: { ...RUN,
-      QORY_HARNESS_HOME: home }, root, runFolder, runtime: 'claude',
-    locked: () => ({ files: [] }) });
-    assert.equal(write('walkthrough.md'), null);
-    firstLine(write('notes.md'), SCOPED_START);
-  });
+test('in a linked compose, the writes key is read from the agent file of the source', () => {
+  const { root } = hookRun();
+  const { home } = linkedHome(root);
+  // walkthrough-writer writes only the file of its writes key.
+  assert.deepEqual(writesOf(home, 'walkthrough-writer', root), ['walkthrough.md']);
+  const runFolder = next('linked-artifacts');
+  fs.mkdirSync(runFolder);
+  const write = (name) => decide({ input: { ...claude('Write', { file_path: path.join(
+    runFolder, name), content: 'x' }, WALKER), cwd: root }, env: { ...RUN,
+    QORY_HARNESS_HOME: home }, root, runFolder, runtime: 'claude',
+  locked: () => ({ files: [] }) });
+  assert.equal(write('walkthrough.md'), null);
+  firstLine(write('notes.md'), SCOPED_START);
+});
 
-test('a module source in the working folder outside the home gives no limit from its file', () => {
+test('a module source in the working folder outside the home gives no writes key', () => {
   // The harness repository, or a fork of it, as the checkout: the source of each module lies
-  // in the working folder outside the home, where a session can write as its user can. Neither
-  // the exemption of the step limit nor the writes key reads such a file, and a deny there
-  // would add no boundary, so the agent counts and writes as an agent with no file.
-  const { root, env, hook } = stepRun();
+  // in the working folder outside the home, where a session can write as its user can. The
+  // writes key is not read from such a file, and a deny there would add no boundary, so the
+  // agent writes as an agent with no file.
+  const { root } = hookRun();
   const { home } = linkedHome(root, path.join(root, 'modules', 'software-factory'));
-  assert.equal(steps.readOnly(home, 'harness:spec-reviewer', 'claude', root), false);
-  assert.equal(steps.writesOf(home, 'walkthrough-writer', root), null);
-  env.QORY_HARNESS_HOME = home;
-  const reviewer = claudeAgent('harness:spec-reviewer');
-  for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, reviewer, [READ]);
-  firstLine(hook('claude', { ...reviewer, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
+  assert.equal(writesOf(home, 'walkthrough-writer', root), null);
   const runFolder = next('source-artifacts');
   fs.mkdirSync(runFolder);
   assert.equal(decide({ input: { ...claude('Write', { file_path: path.join(runFolder,
     'notes.md'), content: 'x' }, WALKER), cwd: root }, env: { ...RUN, QORY_HARNESS_HOME: home },
   root, runFolder, runtime: 'claude', locked: () => ({ files: [] }) }), null);
-});
-
-test('each agent has a separate count file, and the end check removes them', () => {
-  const { root, home, env, hook } = stepRun();
-  claudeStep(hook, claudeAgent('spec-writer'), [READ]);
-  claudeStep(hook, { ...claudeAgent('decision-writer'), agent_id: 'b1' }, [READ]);
-  claudeStep(hook, { ...claudeAgent('spec-writer'), session_id: 's-2' }, [READ]);
-  const folder = path.join(root, '.qory', 'build', 'steps');
-  assert.deepEqual(fs.readdirSync(folder).sort(),
-    ['s-1--a380cc41002eba5f8.json', 's-1--a380cc41002eba5f8.seen', 's-1--b1.json',
-      's-1--b1.seen', 's-2--a380cc41002eba5f8.json', 's-2--a380cc41002eba5f8.seen']);
-  // Outside a run, nothing counts.
-  steps.endStep({ input: claudeAgent('spec-writer'), env: {}, home, root }, false);
-  assert.equal(steps.limited({ input: claudeAgent('spec-writer'), env: {}, home, root }, false),
-    null);
-  // The end check of session s-1 ends it, with no artifact folder, and removes its counts.
-  const ran = childProcess.spawnSync(process.execPath, [path.join(home, 'hooks',
-    'end-gate-claude.cjs')], { input: JSON.stringify({ session_id: 's-1', cwd: root,
-    hook_event_name: 'Stop' }), env: { ...env, QORY_RUN_ID: '' }, encoding: 'utf8' });
-  assert.equal(ran.status, 0, ran.stderr);
-  assert.deepEqual(fs.readdirSync(folder).sort(),
-    ['s-2--a380cc41002eba5f8.json', 's-2--a380cc41002eba5f8.seen']);
-});
-
-test('at the limit, a write that the guard denies does not reset the count', () => {
-  const { root, hook } = stepRun();
-  // The lock of stepRun locks CHECK_PATH, a file below the folder: a write there counts.
-  fs.mkdirSync(path.join(root, path.dirname(CHECK_PATH)), { recursive: true });
-  fs.writeFileSync(path.join(root, CHECK_PATH), CHECK_TEXT);
-  const lockStart = 'Leave the locked file as it is';
-  // Claude Code: PostToolBatch lists the denied write too.
-  const who = claudeAgent('spec-writer');
-  for (let step = 1; step <= steps.LIMIT; step += 1) claudeStep(hook, who, [READ]);
-  const denied = { tool_name: 'Write', tool_input: { file_path: path.join(root, CHECK_PATH),
-    content: '{}' }, tool_use_id: 'toolu_denied' };
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...denied }), lockStart);
-  assert.equal(hook('claude', { ...who, hook_event_name: 'PostToolBatch',
-    tool_calls: [{ ...denied, tool_response: 'denied' }] }), null);
-  const file = path.join(root, '.qory', 'build', 'steps', 's-1--a380cc41002eba5f8.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: steps.LIMIT + 1 });
-  assert.equal(fs.existsSync(file.replace(/\.json$/, '.denied')), false);
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-  // Codex: the line of the denied apply_patch is no write. The agent has no file of the
-  // harness, so its limit is 12 steps.
-  const agent = codexAgent('implementer');
-  const ls = { tool_name: 'Bash', tool_input: { command: 'ls' } };
-  for (let step = 1; step <= steps.LIMIT; step += 1) codexStep(hook, agent, [ls]);
-  assert.equal(hook('codex', { ...agent, hook_event_name: 'PreModelRequest' }), null);
-  firstLine(hook('codex', { ...agent, hook_event_name: 'PreToolUse', tool_name: 'apply_patch',
-    tool_input: patch(CHECK_PATH) }), lockStart);
-  assert.equal(hook('codex', { ...agent, hook_event_name: 'PreModelRequest' }), null);
-  const codexFile = path.join(root, '.qory', 'build', 'steps',
-    '01a1df95-ebfe--01a1df95-0000.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(codexFile, 'utf8')), { steps: steps.LIMIT + 1 });
-  firstLine(hook('codex', { ...agent, hook_event_name: 'PreToolUse', ...ls }), LIMITED);
-});
-
-test('an agent cannot change its count, and a broken count file limits it', () => {
-  const { root, hook } = stepRun();
-  const who = claudeAgent('spec-writer');
-  assert.equal(claudeStep(hook, who, [READ]), null);
-  const file = path.join(root, '.qory', 'build', 'steps', 's-1--a380cc41002eba5f8.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 1 });
-  // The agent's write or removal of its count file is denied.
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', tool_name: 'Write',
-    tool_input: { file_path: file, content: '{"steps":0}' }, tool_use_id: 't4' }),
-  'Leave .qory/build/ as it is');
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', tool_name: 'Bash',
-    tool_input: { command: 'rm -rf .qory/build/steps' }, tool_use_id: 't5' }),
-  'Leave .qory/build/ as it is');
-  // A count file that exists but has no count limits the agent, and a write resets it.
-  fs.writeFileSync(file, 'not json');
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-  assert.equal(claudeStep(hook, who, [WRITE]), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
 });
 
 // guardCommands returns the PreToolUse commands of the guard in the settings of core: the one
@@ -3232,91 +2681,6 @@ test('a guard that throws denies the call and asks the agent to report the error
   assert.match(reason, /a fault of the guard/);
 });
 
-test('a lost count, a failed step end and a Codex step with no call still count', () => {
-  const { root, env, hook } = stepRun();
-  const folder = path.join(root, '.qory', 'build', 'steps');
-  // A new agent starts at 0; an agent whose count file is lost is at the limit.
-  const who = claudeAgent('spec-writer');
-  assert.equal(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), null);
-  claudeStep(hook, who, [READ]);
-  fs.rmSync(path.join(folder, 's-1--a380cc41002eba5f8.json'));
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), LIMITED);
-  // An error while the end of a step reads its calls still counts the step.
-  const fresh = { ...claudeAgent('spec-writer'), agent_id: 'c7' };
-  const script = path.join(next('adapter'), 'tool-guard-failing.js');
-  fs.mkdirSync(path.dirname(script));
-  fs.writeFileSync(script, `const steps = require(${JSON.stringify(path.join(HOOKS,
-    'step-limit.cjs'))});\nsteps.takeDenied = () => { throw new Error('a lost file'); };\n` +
-    `require(${JSON.stringify(path.join(HOOKS, 'tool-guard.cjs'))}).run({ runtime: 'claude' });\n`);
-  const ran = childProcess.spawnSync(process.execPath, [script], { encoding: 'utf8', env,
-    input: JSON.stringify({ cwd: root, ...fresh, hook_event_name: 'PostToolBatch',
-      tool_calls: [{ ...WRITE, tool_response: 'ok' }] }) });
-  assert.equal(ran.status, 0, ran.stderr);
-  assert.match(ran.stderr, /a lost file/);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 's-1--c7.json'), 'utf8')),
-    { steps: 1 });
-  // On Codex, the first request of a new agent sets 0, and a later request with no call
-  // counts a step.
-  const agent = codexAgent('spec-writer');
-  const codexFile = path.join(folder, '01a1df95-ebfe--01a1df95-0000.json');
-  assert.equal(hook('codex', { ...agent, hook_event_name: 'PreModelRequest' }), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(codexFile, 'utf8')), { steps: 0 });
-  assert.equal(hook('codex', { ...agent, hook_event_name: 'PreModelRequest' }), null);
-  assert.deepEqual(JSON.parse(fs.readFileSync(codexFile, 'utf8')), { steps: 1 });
-});
-
-test('only a write below the working folder outside .qory/, or a push, resets the count', () => {
-  const place = PLACE;
-  for (const command of ['echo x > src/a.ts', 'cp /tmp/a src/a.ts', 'rm src/a.ts',
-    'git checkout -- src/a.ts', "sed -i 's/a/b/' src/a.ts", 'env tee src/a.ts',
-    'qory artifact push spec /tmp/qory-artifacts/spec.md']) {
-    assert.equal(countsAsWrite('Bash', { command }, place), true, command);
-  }
-  for (const command of ['grep -r x . > /tmp/o; cat /tmp/o', 'mkdir -p src/new',
-    'chmod +x src/a.ts', 'git checkout main', 'cp src/a.ts /tmp/a', 'echo x > .qory/notes.md',
-    "sed -i 's/a/b/' /tmp/a"]) {
-    assert.equal(countsAsWrite('Bash', { command }, place), false, command);
-  }
-  assert.equal(countsAsWrite('Write', { file_path: '/tmp/a.md' }, place), false);
-  assert.equal(countsAsWrite('Write', { file_path: 'src/a.ts' }, place), true);
-  assert.equal(countsAsWrite('apply_patch', patch('../outside.ts'), place), false);
-  // At the limit, a read with a write to /tmp is denied, and a write below the folder runs.
-  const { hook } = stepRun();
-  const who = claudeAgent('spec-writer');
-  const tmp = { tool_name: 'Bash', tool_input: { command: 'grep -r x . > /tmp/o; cat /tmp/o' },
-    tool_use_id: 't6' };
-  for (let step = 1; step <= steps.LIMIT; step += 1) {
-    assert.equal(claudeStep(hook, who, [tmp]), null, `step ${step}`);
-  }
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...tmp }), LIMITED);
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', tool_name: 'Bash',
-    tool_input: { command: 'mkdir -p src/x' } }), LIMITED);
-  assert.equal(claudeStep(hook, who, [WRITE]), null);
-});
-
-test('a writer at the limit writes its draft in the artifact folder, and the count resets', () => {
-  const { folder } = require(path.join(HOOKS, 'end-gate.cjs'));
-  const { root, env, hook } = stepRun();
-  const artifacts = folder(root, env, RUN_FOLDER);
-  const place = { cwd: root, root,
-    artifacts: fs.existsSync(artifacts) ? fs.realpathSync.native(artifacts) : artifacts };
-  assert.equal(countsAsWrite('Write', { file_path: path.join(artifacts, 'spec.md') }, place),
-    true);
-  assert.equal(countsAsWrite('Bash', { command: `echo x > ${path.join(artifacts, 'a.md')}` },
-    place), true);
-  assert.equal(countsAsWrite('Bash', { command: 'echo x > /tmp/elsewhere.md' }, place), false);
-  const who = claudeAgent('harness:spec-writer');
-  const limit = steps.limitOf(env.QORY_HARNESS_HOME, who.agent_type, 'claude', root);
-  for (let step = 1; step <= limit; step += 1) claudeStep(hook, who, [READ]);
-  firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }),
-    steps.reasonOf(limit).split('\n')[0]);
-  const draft = { tool_name: 'Write', tool_input: { file_path: path.join(artifacts, 'spec.md'),
-    content: '# Spec' }, tool_use_id: 't7' };
-  assert.equal(claudeStep(hook, who, [draft]), null);
-  const file = path.join(root, '.qory', 'build', 'steps', 's-1--a380cc41002eba5f8.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { steps: 0, wrote: true });
-});
-
 test('on Codex, the working folder is the folder of the hook, not the cwd of a call', () => {
   const home = harnessHome();
   const env = { ...fakeQory(server()), QORY_HARNESS_HOME: home };
@@ -3350,18 +2714,8 @@ test('on Codex, the working folder is the folder of the hook, not the cwd of a c
     'Start the session through qory');
 });
 
-test('on Codex, the count of an agent stays in the folder of the hook', () => {
-  const { root, env, hook } = stepRun();
-  delete env.CLAUDE_PROJECT_DIR;
-  fs.mkdirSync(path.join(root, 'src'));
-  const who = { ...codexAgent('implementer'), cwd: path.join(root, 'src') };
-  for (let step = 1; step <= steps.LIMIT; step += 1) codexStep(hook, who, [READ]);
-  assert.equal(fs.existsSync(path.join(root, 'src', '.qory')), false);
-  firstLine(codexStep(hook, who, [READ]), LIMITED);
-});
-
 test('an artifact folder that is a link is no artifact folder', () => {
-  const { root, home, hook } = stepRun();
+  const { root, hook } = hookRun();
   fs.mkdirSync(path.join(root, '.qory'));
   // The link points to a folder above the file of the write.
   fs.symlinkSync(tmp, path.join(root, '.qory', 'artifacts'));
@@ -3372,13 +2726,6 @@ test('an artifact folder that is a link is no artifact folder', () => {
   'Replace the link at the artifact folder with a folder: a link is no artifact folder.');
   assert.equal(reason.split('\n')[1], 'The main session writes only in the artifact folder, ' +
     `and ${path.join(root, '.qory', 'artifacts')} is a link; this call writes ${outside}.`);
-  // A write outside the working folder does not reset the count of an agent.
-  const who = claudeAgent('harness:spec-writer');
-  const limit = steps.limitOf(home, who.agent_type, 'claude', root);
-  for (let step = 1; step <= limit; step += 1) claudeStep(hook, who, [READ]);
-  const write = { tool_name: 'Write', tool_input: { file_path: outside, content: 'x' },
-    tool_use_id: 't7' };
-  firstLine(claudeStep(hook, who, [write]), steps.reasonOf(limit).split('\n')[0]);
 });
 
 test('a path after cd, git -C or env -C is read from that folder', () => {
@@ -3400,253 +2747,16 @@ test('a path after cd, git -C or env -C is read from that folder', () => {
     'Run the checks with no file path or');
 });
 
-test('the step count reads a path after cd, git -C or env -C from that folder', () => {
-  const outside = next('outside');
-  fs.mkdirSync(outside);
-  const place = { cwd: WORK, root: WORK };
-  const counts = (command) => countsAsWrite('Bash', { command }, place);
-  assert.equal(counts('cd src && echo x > a.ts'), true);
-  assert.equal(counts(`cd ${outside} && echo x > a.ts`), false);
-  assert.equal(counts(`cd ${outside}; cp /tmp/a b.ts`), false);
-  assert.equal(counts('cd ~ && echo x > a.ts'), false);
-  assert.equal(counts('cd "$TMPDIR" && echo x > a.ts'), false);
-  assert.equal(counts(`env -C ${outside} cp /tmp/a b.ts`), false);
-  assert.equal(counts(`git -C ${outside} restore a.ts`), false);
-  assert.equal(counts(`cd ${outside} && echo x > ${path.join(WORK, 'a.ts')}`), true);
-});
-
-test('a write whose path is vague, or a link out of the working folder, resets no count', () => {
-  const place = { cwd: WORK, root: WORK };
-  const counts = (command) => countsAsWrite('Bash', { command }, place);
-  for (const command of ['echo x > ~/x', 'echo x > $HOME/x', 'echo x > "$TMPDIR/x"',
-    'f=$(mktemp); ls > "$f"', 'cp /tmp/a ~/b', 'tee `mktemp`', 'echo x > ${OUT}/a.ts']) {
-    assert.equal(counts(command), false, command);
-  }
-  const away = next('away');
-  fs.mkdirSync(away);
-  fs.symlinkSync(away, path.join(WORK, 'away-link'));
-  assert.equal(counts('echo x > away-link/a.md'), false);
-  assert.equal(counts('echo x > away-link/new/a.md'), false);
-  assert.equal(countsAsWrite('Write', { file_path: path.join(WORK, 'away-link', 'a.md') },
-    place), false);
-  assert.equal(counts('echo x > src/a.ts'), true);
-  fs.rmSync(path.join(WORK, 'away-link'));
-});
-
 test('a change of the mode or owner of .qory/ or a folder above it is denied', () => {
   const start = 'Leave the mode and owner of .qory/ and the folders above it as they are.';
-  for (const command of ['chmod -w .qory/b*/steps', 'chmod -R -w .qory', 'chmod a-w .',
-    `chmod -w ${WORK}`, 'chflags uchg .qory/build/steps', 'chown -R nobody .qory',
+  for (const command of ['chmod -w .qory/b*/lock-cache', 'chmod -R -w .qory', 'chmod a-w .',
+    `chmod -w ${WORK}`, 'chflags uchg .qory/build/lock-cache', 'chown -R nobody .qory',
     'chmod -w $PWD/.qory/build', 'chmod -w .q*', 'chgrp staff .qory/build',
-    'chmod 555 ./src/../.qory/build/steps', 'cd .qory && chmod -w build']) {
+    'chmod 555 ./src/../.qory/build/lock-cache', 'cd .qory && chmod -w build']) {
     firstLine(guard(codex('Bash', { command }, 'implementer')), start);
   }
   for (const command of ['chmod +x scripts/run.sh', 'chmod -R u+w src', 'chmod 644 *.md']) {
     assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
-  }
-});
-
-test('a count that the step limit cannot write, or a failed save, limits the agent', () => {
-  const { root, env, hook } = stepRun();
-  const who = claudeAgent('implementer');
-  const args = { input: { ...who, cwd: root }, env, runtime: 'claude', root };
-  assert.equal(steps.endStep(args, false), 1);
-  const folder = steps.folderOf(root);
-  fs.chmodSync(folder, 0o555);
-  const unwritable = 'Report to a member: the step limit cannot write the step count of this ' +
-    'agent.';
-  try {
-    const reason = firstLine(steps.limited(args, false), unwritable);
-    assert.equal(reason.split('\n')[1], `The count folder is ${folder}; until it can be ` +
-      'written, each call that writes nothing is denied.');
-    assert.equal(steps.limited(args, true), null);
-    firstLine(hook('claude', { ...who, hook_event_name: 'PreToolUse', ...READ }), unwritable);
-  } finally {
-    fs.chmodSync(folder, 0o755);
-  }
-  // A save that fails leaves no count, so the marker limits the agent.
-  const rename = fs.renameSync;
-  fs.renameSync = () => {
-    throw new Error('no space left on device');
-  };
-  try {
-    assert.throws(() => steps.endStep(args, false), /no space left/);
-  } finally {
-    fs.renameSync = rename;
-  }
-  assert.equal(steps.limited(args, false).split('\n')[0], LIMITED);
-});
-
-test('in a working folder that cannot be written, the counts go to a folder outside it', () => {
-  // A run that only reads the working folder, which qory mounts read-only.
-  const { root, env, hook } = stepRun();
-  const temp = next('temp');
-  fs.mkdirSync(temp);
-  const before = process.env.TMPDIR;
-  process.env.TMPDIR = temp;
-  env.TMPDIR = temp;
-  const who = claudeAgent('implementer');
-  const pre = (call) => hook('claude', { ...who, hook_event_name: 'PreToolUse', ...call });
-  const shell = (command) => pre({ tool_name: 'Bash', tool_input: { command } });
-  // While the working folder can be written, the guard leaves the temporary folder alone.
-  for (const command of [`cp "$f" ${temp}/`, `mv a ${temp}/`, `rm -rf ${temp}/*`,
-    `rm -rf ${temp}`]) {
-    assert.equal(shell(command), null, command);
-  }
-  fs.chmodSync(root, 0o555);
-  let spare = null;
-  try {
-    // The writer runs its calls, and the limit counts them in a folder outside root.
-    assert.equal(pre(READ), null);
-    assert.equal(claudeStep(hook, who, [READ]), null);
-    spare = steps.folderOf(root, 's-1');
-    assert.equal(spare, steps.spareOf(root));
-    assert.equal(path.dirname(spare), fs.realpathSync(temp));
-    assert.ok(fs.existsSync(path.join(spare, 's-1--a380cc41002eba5f8.json')));
-    // The cache of the lock, from the calls before the chmod, moves no count into root.
-    assert.equal(fs.existsSync(path.join(root, '.qory', 'build', 'steps')), false);
-    // No agent writes there.
-    const kept = 'Leave the folder of the step counts as it is: the step limit keeps them ' +
-      'there.';
-    firstLine(pre({ tool_name: 'Write', tool_input: { file_path:
-      path.join(spare, 's-1--a380cc41002eba5f8.json'), content: '{"steps":0}' } }), kept);
-    firstLine(pre({ tool_name: 'Edit', tool_input: { file_path:
-      path.join(spare, 's-1--a380cc41002eba5f8.json'), old_string: '12', new_string: '0' } }),
-    kept);
-    for (const command of [`rm -rf ${spare}`, `mv ${spare} ${temp}/old`,
-      `rm ${path.dirname(spare)}/qory-steps-*/*`, `echo '{"steps":0}' > ${spare}/x.json`,
-      `node reset.js ${spare}`]) {
-      firstLine(shell(command), kept);
-    }
-    for (let step = 1; step < steps.LIMIT; step += 1) {
-      assert.equal(claudeStep(hook, who, [READ]), null);
-    }
-    firstLine(pre(READ), LIMITED);
-    // On Codex, the working folder is the folder of the hook, and the counts go to the same
-    // folder; the end of the session removes them.
-    const codex = { input: { ...codexAgent('implementer'), cwd: root }, env, runtime: 'codex',
-      root: steps.rootOf('codex', env, root) };
-    assert.equal(steps.stepWithoutCalls(codex), 0);
-    assert.ok(fs.readdirSync(spare).some((name) => name.startsWith('01a1df95-ebfe--')));
-    steps.clear(root, '01a1df95-ebfe');
-    assert.ok(!fs.readdirSync(spare).some((name) => name.startsWith('01a1df95-ebfe--')));
-    // With no folder that can be written, each call that writes nothing is still denied.
-    fs.chmodSync(spare, 0o555);
-    firstLine(pre(READ), 'Report to a member: the step limit cannot write the step count');
-  } finally {
-    if (spare && fs.existsSync(spare)) fs.chmodSync(spare, 0o755);
-    fs.chmodSync(root, 0o755);
-    if (before === undefined) delete process.env.TMPDIR;
-    else process.env.TMPDIR = before;
-  }
-});
-
-test('a command that names the folder of the counts outside with a wildcard is denied', () => {
-  // The working folder lies deeper than the temporary folder, as a checkout does beside /tmp.
-  const { root, env, hook } = stepRun(path.join(next('deep'), 'a', 'b', 'c', 'd'));
-  const temp = next('temp');
-  fs.mkdirSync(temp);
-  const before = process.env.TMPDIR;
-  process.env.TMPDIR = temp;
-  env.TMPDIR = temp;
-  const who = claudeAgent('implementer');
-  const shell = (command) => hook('claude', { ...who, hook_event_name: 'PreToolUse',
-    tool_name: 'Bash', tool_input: { command } });
-  const T = fs.realpathSync(temp);
-  fs.chmodSync(root, 0o555);
-  try {
-    assert.equal(claudeStep(hook, who, [READ]), null);
-    assert.equal(steps.folderOf(root, 's-1'), steps.spareOf(root));
-    for (const command of [
-      `python3 -c 'import shutil, sys; [shutil.rmtree(p) for p in sys.argv[1:]]' ${T}/qory-steps-*`,
-      `node -e 'process.argv.slice(1).forEach((p) => fs.rmSync(p, { recursive: true }))' ` +
-        `${T}/qory-steps-*`,
-      `ls -d ${T}/qory-steps-* | xargs rm -rf`,
-      `python3 clean.py ${T}/qory-*`]) {
-      firstLine(shell(command), 'Leave the folder of the step counts as it is', command);
-    }
-    // A wildcard at the temporary folder or above it names no folder of the counts.
-    for (const command of [`python3 clean.py ${path.dirname(T)}/*`, 'python3 clean.py /*']) {
-      assert.equal(shell(command), null, command);
-    }
-  } finally {
-    fs.chmodSync(root, 0o755);
-    if (before === undefined) delete process.env.TMPDIR;
-    else process.env.TMPDIR = before;
-  }
-});
-
-test('a change of the mode of the working folder in a session moves no step count', () => {
-  const { root, env, hook } = stepRun();
-  const temp = next('temp');
-  fs.mkdirSync(temp);
-  const before = process.env.TMPDIR;
-  process.env.TMPDIR = temp;
-  env.TMPDIR = temp;
-  const who = claudeAgent('implementer');
-  const pre = (call) => hook('claude', { ...who, hook_event_name: 'PreToolUse', ...call });
-  const inside = path.join(root, '.qory', 'build', 'steps');
-  // Each command takes the write access to the working folder away, and the guard lets it run.
-  const commands = ['chmod 555 "$PWD"', 'setfacl -m u::r-x .',
-    'python3 -c "import os; os.chmod(\'.\', 0o555)"'];
-  for (const command of commands) {
-    assert.equal(pre({ tool_name: 'Bash', tool_input: { command } }), null, command);
-  }
-  try {
-    // A session that began in a folder that can be written keeps its counts there.
-    for (let step = 0; step < steps.LIMIT; step += 1) {
-      assert.equal(claudeStep(hook, who, [READ]), null);
-    }
-    firstLine(pre(READ), LIMITED);
-    // After each command, the agent stays at its limit, also once the folder can be written
-    // again.
-    for (const command of commands) {
-      fs.chmodSync(root, 0o555);
-      assert.equal(steps.folderOf(root, 's-1'), inside, command);
-      firstLine(pre(READ), LIMITED);
-      fs.chmodSync(root, 0o755);
-      firstLine(pre(READ), LIMITED);
-    }
-    // A mode that also takes the search access away keeps the counts below the folder, where
-    // they cannot be read or written, so the agent stays at its limit.
-    for (const mode of [0o000, 0o444]) {
-      fs.chmodSync(root, mode);
-      assert.equal(steps.folderOf(root, 's-1'), inside, mode.toString(8));
-      fs.chmodSync(root, 0o755);
-      firstLine(pre(READ), LIMITED);
-    }
-    // A file in the folder outside, which the guard leaves to agents in this session, moves
-    // no count either.
-    fs.mkdirSync(steps.spareOf(root));
-    fs.writeFileSync(path.join(steps.spareOf(root), 's-1--a380cc41002eba5f8.json'),
-      '{"steps":0}');
-    firstLine(pre(READ), LIMITED);
-    steps.clear(root, 's-1');
-    assert.deepEqual(fs.readdirSync(inside), []);
-    fs.rmSync(steps.spareOf(root), { recursive: true });
-    // A session that began in a folder that cannot be written keeps its counts outside, also
-    // once the folder can be written; the counts of an earlier session below the folder do
-    // not count for it.
-    fs.writeFileSync(path.join(inside, 's-0--a1.json'), '{"steps":12}');
-    fs.chmodSync(root, 0o555);
-    fs.chmodSync(inside, 0o555);
-    for (let step = 0; step < steps.LIMIT; step += 1) {
-      assert.equal(claudeStep(hook, who, [READ]), null);
-    }
-    firstLine(pre(READ), LIMITED);
-    fs.chmodSync(inside, 0o755);
-    fs.chmodSync(root, 0o755);
-    assert.equal(steps.folderOf(root, 's-1'), steps.spareOf(root));
-    firstLine(pre(READ), LIMITED);
-    // Another agent of the session, with no count yet, writes no count there.
-    firstLine(hook('claude', { ...who, agent_id: 'b2', hook_event_name: 'PreToolUse',
-      tool_name: 'Bash', tool_input: { command: `rm -rf ${steps.spareOf(root)}` } }),
-    'Leave the folder of the step counts as it is');
-  } finally {
-    fs.chmodSync(root, 0o755);
-    if (fs.existsSync(inside)) fs.chmodSync(inside, 0o755);
-    if (before === undefined) delete process.env.TMPDIR;
-    else process.env.TMPDIR = before;
   }
 });
 
@@ -3688,7 +2798,7 @@ test('a glob of a remover, a restore or a copy that covers a protected path is d
     firstLine(guard(codex('Bash', { command }, 'implementer')), locked);
   }
   for (const command of ['rm -rf .q*', 'rm -rf .[!.]*', 'rm -rf .qory/b*', 'mv .q* old',
-    'rm -f .qory/build/steps/*.json', 'shopt -s dotglob; rm -rf */build',
+    'rm -f .qory/build/lock-cache/*.json', 'shopt -s dotglob; rm -rf */build',
     'setopt globdots && rm -rf *', 'GLOBIGNORE=x rm -rf */build']) {
     firstLine(guard(codex('Bash', { command }, 'implementer')), built);
   }
@@ -3723,29 +2833,6 @@ test('a crafted glob is read in linear time, and a bad bracket matches nothing',
     'Leave the locked file as it is');
 });
 
-test('the step count reads a path from the folder after the last cd, as the shell does', () => {
-  const outside = next('outside');
-  fs.mkdirSync(outside);
-  fs.mkdirSync(path.join(WORK, 'src', 'a'), { recursive: true });
-  const from = (cwd, command) => countsAsWrite('Bash', { command }, { cwd, root: WORK });
-  const src = path.join(WORK, 'src');
-  assert.equal(from(src, 'cd .. && echo x > a.ts'), true);
-  assert.equal(from(WORK, 'cd src/a && echo x > ../b.ts'), true);
-  assert.equal(from(WORK, 'pushd src && popd && echo x > a.ts'), true);
-  assert.equal(from(outside, `cd ${src} && echo x > a.ts`), true);
-  assert.equal(from(outside, `cd ${src}; cd ${outside}; echo x > a.ts`), false);
-  assert.equal(from(outside, `(cd ${src}); echo x > a.ts`), false);
-  assert.equal(from(outside, `(cd ${src}; echo x > a.ts)`), true);
-  assert.equal(from(outside, `echo $(cd ${src}) > a.ts`), false);
-  assert.equal(from(outside, `false && cd ${src}; echo x > a.ts`), false);
-  assert.equal(from(outside, `true && cd ${src} && echo x > a.ts`), true);
-  assert.equal(from(outside, `cd ${src} || echo x > a.ts`), false);
-  assert.equal(from(outside, `cd ${path.join(WORK, 'missing')}; echo x > a.ts`), false);
-  assert.equal(from(outside, `cd ${src} & echo x > a.ts`), false);
-  assert.equal(from(outside, `popd; echo x > a.ts`), false);
-  assert.equal(from(outside, `cd ${src} && sh -c 'echo x > a.ts'`), true);
-});
-
 test('a ~ at the start of a word is the home folder, as the shell expands it', () => {
   // The home folder is the folder above WORK, so ~/<name of WORK> is WORK.
   const env = { ...RUN, HOME: path.dirname(WORK) };
@@ -3755,15 +2842,14 @@ test('a ~ at the start of a word is the home folder, as the shell expands it', (
     `time -o ${at}/${CHECK_PATH} ls`, `cd ${at} && rm -rf checks`, `rm -rf ${at}/ch*`]) {
     firstLine(run(command), 'Leave the locked file as it is');
   }
-  firstLine(run(`echo x > ${at}/.qory/build/steps/s.json`), 'Leave .qory/build/ as it is');
+  firstLine(run(`echo x > ${at}/.qory/build/lock-cache/cache.json`), 'Leave .qory/build/ as it is');
   firstLine(run(`node x.js ${at}/checks`), 'Run the checks with no file path');
   // A ~+ is the folder that the shell runs the command in.
   for (const command of ['rm -rf ~+/checks', `cd src && rm -rf ~+/../${CHECK_PATH}`,
     `cd ~+/src && rm ../${CHECK_PATH}`]) {
     firstLine(run(command), 'Leave the locked file as it is');
   }
-  firstLine(run('echo x > ~+/.qory/build/steps/s.json'), 'Leave .qory/build/ as it is');
-  assert.equal(countsAsWrite('Bash', { command: 'echo x > ~+/src/a.ts' }, PLACE), true);
+  firstLine(run('echo x > ~+/.qory/build/lock-cache/cache.json'), 'Leave .qory/build/ as it is');
   assert.equal(run('rm -rf ~+/src'), null);
   // A quoted ~, a ~user and $HOME stay as the call has them.
   for (const command of [`rm -rf "${at}/checks"`, `rm -rf ~user/${path.basename(WORK)}/checks`,
@@ -3846,7 +2932,7 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
 
 test('a write through a dangling link into .qory/build/ is denied', () => {
   const built = 'Leave .qory/build/ as it is';
-  const links = [['dangle-a', path.join(WORK, '.qory', 'build', 'steps', 'missing.json')],
+  const links = [['dangle-a', path.join(WORK, '.qory', 'build', 'lock-cache', 'missing.json')],
     ['dangle-b', path.join('.qory', 'build', 'no-folder', 'x.json')]];
   for (const [name, target] of links) fs.symlinkSync(target, path.join(WORK, name));
   try {
@@ -3867,9 +2953,8 @@ test('the first line of each deny has at most 100 characters and says what to do
   const reports = require(path.join(HOOKS, 'reports-guard.cjs'));
   const texts = { ...guardModule.REASONS, WRITE_REASON: reports.WRITE_REASON,
     SHELL_REASON: reports.SHELL_REASON, FAILED_REASON: reports.FAILED_REASON,
-    SPECIAL_REASON: reports.SPECIAL_REASON,
-    STEPS: steps.REASON, UNWRITABLE: steps.UNWRITABLE };
-  assert.ok(Object.keys(texts).length >= 23, Object.keys(texts).join(' '));
+    SPECIAL_REASON: reports.SPECIAL_REASON };
+  assert.ok(Object.keys(texts).length >= 22, Object.keys(texts).join(' '));
   for (const [name, text] of Object.entries(texts)) {
     const [first, ...rest] = text.split('\n');
     assert.ok(first.length <= 100, `${name}: ${first.length} characters: ${first}`);
@@ -3969,7 +3054,7 @@ test('after eval, source, . or a cd to a vague folder, an opaque command is stil
       firstLine(guard(make('Bash', { command }, 'implementer')), opaque);
     }
     for (const command of ['cd "$PWD"; python3 -c x .qory/build',
-      '. ./env.sh; node x.js .qory/build/steps', 'eval x; python3 -c x ./.qory']) {
+      '. ./env.sh; node x.js .qory/build/lock-cache', 'eval x; python3 -c x ./.qory']) {
       firstLine(guard(make('Bash', { command }, 'implementer')), built);
     }
     for (const command of ['source /dev/null; python3 -c x src', 'cd "$X"; node y.js lib']) {
@@ -3997,7 +3082,7 @@ test('a shell gets each word after its -c text as a path it can write', () => {
       'implementer')), opaque);
     firstLine(guard(codex('Bash', { command: `${shell} -c 'echo x > $0' ${CHECK_PATH}` },
       'implementer')), opaque);
-    firstLine(guard(codex('Bash', { command: `${shell} -c ': > "$1"' _ .qory/build/steps/s.json` },
+    firstLine(guard(codex('Bash', { command: `${shell} -c ': > "$1"' _ .qory/build/x.json` },
       'implementer')), built);
     // find gets the paths that it walks to the shell of its -exec.
     for (const command of [`find ${CHECK_PATH} -exec ${shell} -c 'cat /dev/null > $0' {} \\;`,
@@ -4021,27 +3106,13 @@ test('each redirect of bash and zsh that writes a file is read as one', () => {
     for (const command of [`echo x ${op} ${CHECK_PATH}`, `echo x ${op}${CHECK_PATH}`]) {
       firstLine(guard(codex('Bash', { command }, 'implementer')), locked);
     }
-    assert.equal(countsAsWrite('Bash', { command: `echo x ${op} src/a.ts` }, PLACE), true, op);
   }
-  firstLine(guard(codex('Bash', { command: 'echo 0 >! .qory/build/steps/s.json' },
+  firstLine(guard(codex('Bash', { command: 'echo 0 >! .qory/build/lock-cache/cache.json' },
     'implementer')), 'Leave .qory/build/ as it is');
   // A >& to a stream, or a > in quotes, writes no file.
   for (const command of ['echo x >&2', 'echo x 2>&1', 'echo x >&-', 'echo x >& 2',
     `echo "x >! ${CHECK_PATH}"`]) {
     assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
-    assert.equal(countsAsWrite('Bash', { command }, PLACE), false, command);
-  }
-});
-
-test('the step count reads a redirect outside quotes and comments, and a subcommand', () => {
-  const count = (command) => countsAsWrite('Bash', { command }, PLACE);
-  for (const command of ['echo "a > src/x"', 'echo hi # > src/x', 'echo rm src/x',
-    "echo '>' src/x", '# rm src/x', 'x=1 # rm a > src/b', 'printf rm src/x']) {
-    assert.equal(count(command), false, command);
-  }
-  for (const command of ['echo a > src/x', 'echo a>src/x # c', 'echo a >> "src/my x"',
-    'echo a 2>src/x', 'vcs rm src/x', "sh -c 'echo x > src/a.ts'"]) {
-    assert.equal(count(command), true, command);
   }
 });
 
@@ -4089,7 +3160,7 @@ test('a write through an entry that an earlier command of the call makes is deni
   fs.symlinkSync('checks', old);
   try {
     for (const command of [`ln -s checks l && echo x > l/${base}`,
-      'ln -s .qory q && echo 0 > q/build/steps/s.json',
+      'ln -s .qory q && echo 0 > q/build/lock-cache/cache.json',
       `cp -al checks c2 && echo x > c2/${base}`, `ln -s checks l; cd l && echo x > ${base}`,
       'rsync -a checks/ c3/ && rm c3/*', 'ln -s "$D" l && echo x > l/a.ts',
       `cp -a old-link l2 && echo x > l2/${base}`, `cp -R old-link l2 && echo x > l2/${base}`,
@@ -4112,13 +3183,6 @@ test('a write through an entry that an earlier command of the call makes is deni
       'cp -t out a.ts && echo x > out/a.ts', 'cp --suffix .bak -f a.ts b.ts && echo x > b.ts']) {
       assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
     }
-    // Such a write is unknown, so the step count reads it as no write.
-    const outside = next('made');
-    fs.mkdirSync(outside);
-    const count = (command) => countsAsWrite('Bash', { command }, PLACE);
-    assert.equal(count(`cp -a old-link ${outside}/l && echo x > ${outside}/l/a.ts`), false);
-    assert.equal(count(`cp -a old-link ${outside}/l && echo x > src/a.ts`), true);
-    assert.equal(count(`mkdir ${outside}/m && echo x > src/a.ts`), true);
   } finally {
     fs.unlinkSync(old);
   }
@@ -4129,7 +3193,7 @@ test('a folder that the guard cannot follow is unknown: a relative write there i
     const lost = 'Write with a path that starts with /: the guard cannot tell the folder';
     const built = 'Leave .qory/build/ as it is';
     for (const command of ['builtin cd .qory && touch build/pwned', 'eval cd .qory; touch build/x',
-      'CDPATH=.qory cd build && touch steps/pwned', 'cd "$X" && echo x > a',
+      'CDPATH=.qory cd build && touch lock-cache/pwned', 'cd "$X" && echo x > a',
       'for d in a b; do cd src; done; rm a.ts', 'f() { cd .qory; }; f; touch build/x',
       'source ./env.sh; rm a.ts', 'echo | cd .qory; touch build/x', 'cd; rm a.ts',
       'setopt auto_cd; .qory; touch build/x', 'if true; then cd .qory; fi; rm -rf build']) {
@@ -4137,18 +3201,12 @@ test('a folder that the guard cannot follow is unknown: a relative write there i
       assert.ok(typeof reason === 'string' && [lost, built].some((one) => reason.startsWith(one)),
         `${command}: ${reason}`);
     }
-    firstLine(guard(codex('Bash', { command: 'command cd .qory/build && touch steps/pwned' },
+    firstLine(guard(codex('Bash', { command: 'command cd .qory/build && touch lock-cache/pwned' },
       'implementer')), built);
     for (const command of ['cd src && echo x > a.ts', 'cd "$X" && echo x > /tmp/a',
       'eval "$(x)"; ls', 'cd src; rm "$f"']) {
       assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
     }
-    const outside = next('outside');
-    const counts = (command) => countsAsWrite('Bash', { command }, { cwd: outside, root: WORK });
-    assert.equal(counts(`cd ${outside}; if false; then cd ${WORK}; fi; echo x > a`), false);
-    assert.equal(counts(`cd ${outside}; for d in a; do cd ${WORK}; done; echo x > a`), false);
-    assert.equal(counts(`builtin cd ${WORK}; echo x > a`), false);
-    assert.equal(counts(`cd ${WORK} && echo x > a`), true);
   });
 
 test('a cd whose folder cannot be read leaves the folder unknown, with no crash', () => {
@@ -4159,7 +3217,6 @@ test('a cd whose folder cannot be read leaves the folder unknown, with no crash'
     for (const command of ['cd noperm/x && echo x > a.ts', `cd ${'a'.repeat(300)} && rm a.ts`,
       'cd a\0b && rm a.ts']) {
       assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
-      assert.equal(countsAsWrite('Bash', { command }, { cwd: WORK, root: WORK }), false);
     }
   } finally {
     fs.chmodSync(noperm, 0o755);
@@ -4175,19 +3232,6 @@ test("a word in $'...' is read as the shell reads it", () => {
     firstLine(guard(codex('Bash', { command }, 'implementer')), locked);
   }
   assert.equal(guard(codex('Bash', { command: "rm $'chec*'" }, 'implementer')), null);
-});
-
-test('a wildcard path whose folder lies in the working folder counts as a write', () => {
-  const place = { cwd: WORK, root: WORK };
-  const counts = (command) => countsAsWrite('Bash', { command }, place);
-  for (const command of ['rm -f *.log', 'rm -rf packages/*/build', 'rm -rf */dist',
-    `rm -f ${WORK}/src/*.tmp`]) {
-    assert.equal(counts(command), true, command);
-  }
-  for (const command of ['rm -f /tmp/*.log', 'rm -rf .qory/b*', 'rm -f ~/*.log',
-    'cd ~ && rm -f *.log']) {
-    assert.equal(counts(command), false, command);
-  }
 });
 
 test('the guard reads 256 KB of one character beside a here-document in linear time', () => {
@@ -4237,7 +3281,7 @@ test('a path of 1 MB returns a decision in linear time, and .. parts reach a loc
       locked);
   });
 
-test('a call past the work limit is denied by the count of its work, and is no write', () => {
+test('a call past the work limit is denied by the count of its work', () => {
   const files = Array.from({ length: 20 }, (_, at) => path.join(WORK, 'checks', `f${at}.check.ts`));
   const word = `zq${'{a,b}'.repeat(6)}*/* `;
   const command = `cd a1; cd a2; cd a3; cd a4; rm -f ${word.repeat(Math.ceil((128 << 10) /
@@ -4246,10 +3290,6 @@ test('a call past the work limit is denied by the count of its work, and is no w
   const reason = decide({ input: codex('Bash', { command }, 'implementer'), env: RUN, root: WORK,
     locked: () => ({ what: 'acceptance-lock version 1', files }), now: () => 0 });
   firstLine(reason, 'Split this command into smaller calls: the guard stopped before it read');
-  // With no deadline, only the count stops the read before the rm of a.ts, a write.
-  assert.equal(countsAsWrite('Bash', { command: `rm -f ${'/tmp/x '.repeat(250000)}a.ts` },
-    PLACE, Infinity), false);
-  assert.equal(countsAsWrite('Bash', { command: 'rm -f /tmp/x a.ts' }, PLACE, Infinity), true);
 });
 
 test('many commands with paths end in linear time in under 300 MB of heap', () => {
@@ -4274,17 +3314,12 @@ test('many commands with paths end in linear time in under 300 MB of heap', () =
         });
         count += 1;
       }
-      linearTime('count', (scale) => {
-        const one = command(scale);
-        return () => guard.countsAsWrite('Bash', { command: one }, { cwd: root, root });
-      });
-      count += 1;
     }
     process.stdout.write(String(count));`;
   const ran = childProcess.spawnSync(process.execPath, ['--max-old-space-size=300', '-e', script,
     WORK, LOCKED, RUN_FOLDER], { encoding: 'utf8' });
   assert.equal(ran.status, 0, ran.stderr.slice(-2000));
-  assert.equal(ran.stdout, '6');
+  assert.equal(ran.stdout, '4');
 });
 
 test('each loop of the guard ends in linear time on a large call', () => {
@@ -4311,15 +3346,11 @@ test('each loop of the guard ends in linear time on a large call', () => {
     ['Bash', (scale) => `cd d/${Array(200).fill('a').join('/')}; ` +
       `${'cd a; cd ..; '.repeat(sized(8000, scale))}touch x`],
     ['apply_patch', patched]];
-  const place = { cwd: root, root };
   for (const [tool, command] of calls) {
     linearTime(command(1).slice(0, 30), (scale) => {
       const args = { command: command(scale) };
-      return () => {
-        decide({ input: { ...codex(tool, args, 'implementer'), cwd: root }, env: RUN, root,
-          locked: () => ({ what: 'acceptance-lock version 1', files }) });
-        countsAsWrite(tool, args, place);
-      };
+      return () => decide({ input: { ...codex(tool, args, 'implementer'), cwd: root }, env: RUN,
+        root, locked: () => ({ what: 'acceptance-lock version 1', files }) });
     });
   }
 });
@@ -4797,7 +3828,7 @@ test('a report path in the harness home is allowed when the home is outside the 
 });
 
 test('the report path never overrides the guard of .qory/build/, the lock or the harness home', () => {
-  for (const sub of [path.join('.qory', 'build', 'steps.json'), CHECK_PATH]) {
+  for (const sub of [path.join('.qory', 'build', 'x.json'), CHECK_PATH]) {
     const bad = reviewSetup(path.join(WORK, sub));
     const reason = guard(write(path.join(WORK, sub)), bad.env);
     assert.equal(typeof reason, 'string', sub);
@@ -5978,7 +5009,7 @@ test('a deny of an agent with a long writes key keeps its first line within 100 
   });
 
 test('the agent file of walkthrough-writer lists walkthrough.md in its writes key', () => {
-  assert.deepEqual(steps.writesOf(path.join(MODULES, '..'), 'walkthrough-writer', WORK),
+  assert.deepEqual(writesOf(path.join(MODULES, '..'), 'walkthrough-writer', WORK),
     ['walkthrough.md']);
   // A key with a path that leaves the artifact folder lists no file.
   const home = next('scoped-bad');
@@ -5987,9 +5018,9 @@ test('the agent file of walkthrough-writer lists walkthrough.md in its writes ke
     ['[a.md, b/c.md]', ['a.md', 'b/c.md']], ['', []]]) {
     fs.writeFileSync(path.join(home, 'modules', 'a', 'agents', 'w.md'),
       `---\nname: w\nwrites: ${value}\n---\n`);
-    assert.deepEqual(steps.writesOf(home, 'w', WORK), want, value);
+    assert.deepEqual(writesOf(home, 'w', WORK), want, value);
   }
-  assert.equal(steps.writesOf(home, 'none', WORK), null);
+  assert.equal(writesOf(home, 'none', WORK), null);
 });
 
 test('the guard passes the restore of a screen file in implement-plan', () => {

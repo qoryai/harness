@@ -3659,7 +3659,7 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   says(order, 'Before each review, run in the working folder, each in a separate Bash call, ' +
     '`git status --porcelain --untracked-files=all`, `git diff --name-only --no-renames <start ' +
     'commit>` and `<skill folder>/checks.cjs diff --from <start commit> --uncommitted`.');
-  // The step limit writes its counts under .qory/, which the writer never changes.
+  // The guard writes the cache of the lock under .qory/, which the writer never changes.
   says(order, 'Leave out of both git outputs each path under `.qory/`.');
   // step end checks the "Files:" of the writer's reports, so the reviewer gets none but the
   // newest report.

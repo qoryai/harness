@@ -5,12 +5,10 @@
 // the third failed check, or the text of a check that failed itself, as systemMessage.
 // Codex's stop_hook_active is not read: checks.cjs counts the failed checks and lets the
 // session end at the third, as on Claude Code. Each time the session ends, the adapter
-// removes the step counts of its agents, which step-limit.cjs keeps, and the cache of the
-// lock.
+// removes the cache of the lock.
 'use strict';
 
-const { readInput, check } = require('./end-gate.cjs');
-const steps = require('./step-limit.cjs');
+const { readInput, check, rootOf, clearCache } = require('./end-gate.cjs');
 
 function end(text) {
   process.stdout.write(`${JSON.stringify({ systemMessage: text })}\n`);
@@ -19,8 +17,8 @@ function end(text) {
 
 const input = readInput();
 const result = check({ cwd: typeof input.cwd === 'string' ? input.cwd : undefined });
-const root = steps.rootOf('codex', process.env);
-if (result.status !== 1 && root) steps.clear(root, input.session_id);
+const root = rootOf('codex', process.env);
+if (result.status !== 1 && root) clearCache(root);
 if (result.status === 1) {
   process.stderr.write(`${result.text}\n`);
   process.exitCode = 2;
