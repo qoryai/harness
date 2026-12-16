@@ -90,3 +90,29 @@ test('hooks at a point with no hook runs and records nothing', () => {
   assert.equal(none.out, 'Ran no hook: hooks.json lists none at after-plan.\n');
   assert.equal(fs.existsSync(path.join(s.root, '.reports')), false);
 });
+
+// ended writes to the ledger of s a done row of step id, of workflow, in session 1 of run_1,
+// and returns the output of the end check of session 1.
+function ended(s, id, workflow) {
+  fs.mkdirSync(path.join(s.root, '.reports'), { recursive: true });
+  fs.writeFileSync(path.join(s.root, '.reports', 'build-ledger.json'), JSON.stringify({
+    steps: [{ id, pass: 1, kind: id.split(':')[0], workflow, run: 'run_1', session: 1,
+      state: 'done' }], escalations: [] }));
+  let out = '';
+  const env = { ...process.env };
+  delete env.QORY_SESSION;
+  main(['end', s.root], { plugin: s.plugin, cwd: s.cwd, artifacts: [s.root], env,
+    out: { write: (text) => { out += text; } }, err: { write: () => {} } });
+  return out;
+}
+
+test('the end check fails a session that reached a point inside it with no record', () => {
+  const s = session();
+  const missing = /^Run checks\.cjs hooks after-deliverable, which the session reached with no record of its hooks\.$/m;
+  assert.match(ended(s, 'deliverable:d-1', 'implement-plan'), missing);
+  // A step that reaches no point, or a session with a record at the point, needs none.
+  assert.doesNotMatch(ended(s, 'fix:f1', 'implement-plan'), /checks\.cjs hooks/);
+  fs.writeFileSync(path.join(s.root, '.reports', 'hooks-1.json'), JSON.stringify({ session: 1,
+    hooks: [{ at: 'after-deliverable' }] }));
+  assert.doesNotMatch(ended(s, 'deliverable:d-1', 'implement-plan'), /checks\.cjs hooks/);
+});

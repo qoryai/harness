@@ -279,6 +279,40 @@ function endDrafts(root, home, types, {
   return drafts;
 }
 
+// The point of end on the hook points that the session reached with no record of their hooks.
+const HOOKS_NONE = (points) => `The run skipped the hooks at ${points.length < 2 ? points[0]
+  : `${points.slice(0, -1).join(', ')} and ${points.at(-1)}`}.`;
+
+// endHooks finds each point inside a session, of the hooks that home lists, that the session
+// reached with no record of its hooks. A point is reached when the ledger of steps under
+// root/.reports has a row of the run and the session, of the point's workflow, of the kind
+// that points of the ledger's rules gives for the point, and done. Each result is { line,
+// point, item }, as endList reads it, with the point's name as item.
+function endHooks(root, home, ledger, run, session) {
+  if (!ledger || !ledger.points) return [];
+  const inside = hooksIn(home).filter((hook) => hook.point_at === 'inside');
+  if (!inside.length) return [];
+  let rows = [];
+  try {
+    rows = JSON.parse(fs.readFileSync(path.join(root, '.reports', ledger.file), 'utf8')).steps;
+  } catch {
+    // No ledger, so no point is reached.
+  }
+  const file = recordsFile(root, session);
+  const recorded = new Set(fs.existsSync(file)
+    ? JSON.parse(fs.readFileSync(file, 'utf8')).hooks.map((record) => record.at) : []);
+  const reached = new Set(inside.filter((hook) => !recorded.has(hook.at) &&
+    rows.some((row) => row.run === run && row.session === session && row.state === 'done' &&
+      row.workflow === hook.workflow && row.kind === ledger.points[hook.at]))
+    .map((hook) => hook.at));
+  return [...reached].map((at) => ({
+    line: `Run checks.cjs hooks ${at}, which the session reached with no record of its hooks.\n` +
+      `The records of the session are in .reports/${path.basename(file)}.`,
+    point: HOOKS_NONE,
+    item: at,
+  }));
+}
+
 // leftLine returns the line of the output of end for the text of a point that endList left
 // out, which END_POINT counts.
 const leftLine = (text) => 'Fix the problem of the point on the next line, which points.json ' +
@@ -320,6 +354,6 @@ function endList(kept, found) {
 
 module.exports = {
   END_POINT, REPORT_NONE, REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP,
-  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, REPORT_FILE, VERDICT_UNREAD, unchanged,
-  endDrafts, endList, hooksIn, leftLine, recordsFile, verdictDrafts,
+  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, HOOKS_NONE, REPORT_FILE, VERDICT_UNREAD, unchanged,
+  endDrafts, endHooks, endList, hooksIn, leftLine, recordsFile, verdictDrafts,
 };
