@@ -837,6 +837,24 @@ test('each JSON Schema of schemas/ is the json_schema of its type in process.yam
   }
 });
 
+test('process.yaml requires full_suite, true or false, in the type settings of a session', () => {
+  // Qory Apiary checks each value it can send against this schema when it makes a workspace.
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const head = '\ntype_settings:\n  json_schema:\n';
+  const from = yaml.indexOf(head);
+  assert.ok(from >= 0);
+  const json = JSON.parse(decodeSchema(yaml.slice(from + head.length,
+    yaml.indexOf('\nprocess:\n'))));
+  const loaded = { file: 'process.yaml', schema: json,
+    patterns: schema.compile(json, 'process.yaml') };
+  for (const full of [true, false]) {
+    assert.deepEqual(schema.errors(loaded, { full_suite: full }, 'x.json'), [], String(full));
+  }
+  for (const bad of [{}, { full_suite: 'true' }, { full_suite: null }]) {
+    assert.notDeepEqual(schema.errors(loaded, bad, 'x.json'), [], JSON.stringify(bad));
+  }
+});
+
 // manifestDefs returns the definitions that the lock schema has for the step manifest of
 // manifest, the agreed schema: its root as step_manifest, and each of its definitions with
 // manifest_ before its name and in its references, so that no reference of the manifest

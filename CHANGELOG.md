@@ -8,6 +8,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The software factory's `process.yaml` has `type_settings`: the type settings of each
+  session need `full_suite`, true or false.
 - `checks.cjs notes` adds the notes of the enrich hooks of the run to an agent's start,
   after its role notes: the text of each file that `qory.hook_notes` of `inputs.json`
   lists. An empty file adds nothing.

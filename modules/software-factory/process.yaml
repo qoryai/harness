@@ -7,6 +7,16 @@ description: |-
   You connect: where work comes from, where changes go, and a model.
 type: qory.software
 stack: software
+type_settings:
+  json_schema:
+    {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "required": ["full_suite"],
+      "properties": {
+        "full_suite": {"description": "Whether the session runs the full test suite.", "type": "boolean"}
+      }
+    }
 process:
   schema: qory.process/v2
   machine: default
