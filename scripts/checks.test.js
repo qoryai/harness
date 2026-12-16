@@ -3362,7 +3362,7 @@ test('a word that asks for a screen the spec lacks: no second write-requirements
   // The session plans again after a follow of write-requirements that pushed no spec, or the case
   // never starts: no push, so no other case of step 3 does step 2.
   assert.match(read('skills/workflow-write-specification/SKILL.md'),
-    /After a push of the spec or the acceptance criteria, or after a follow of `write-requirements` that pushed no spec while a later workflow of the same pass is still listed or has a pending item, do step 2\. Other pending items stay pending\./);
+    /After a push of the proposal, the spec or the acceptance criteria, or after a follow of `write-requirements` that pushed no spec while a later workflow of the same pass is still listed or has a pending item, do step 2\. Other pending items stay pending\./);
   // The rule and its end agree: write-requirements runs for the word until that follow.
   assert.match(planning,
     /`write-requirements`: when no spec exists, and for a word on a screen \(rule \d of/);

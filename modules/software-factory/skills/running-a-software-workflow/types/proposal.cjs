@@ -328,7 +328,7 @@ module.exports = (lib) => {
   function leaves(context) {
     if (context.mode !== 'push') return false;
     const qory = runQory(context);
-    return qory !== null && isObject(qory.workflow) && qory.workflow.name === SHAPE &&
+    return isObject(qory) && isObject(qory.workflow) && qory.workflow.name === SHAPE &&
       shapeProposal(context) === 'leave';
   }
 
