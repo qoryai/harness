@@ -167,10 +167,11 @@ the starts of an agent run out. `implement-fast-track` makes one attempt, and in
 
 ### A work item with no acceptance criteria
 
-A work item taken in from a change request can start at Build with a `change-description`,
-perhaps a `feedback`, and no proposal, spec or acceptance criteria (`changeDescription` in
-`skills/running-a-software-workflow/lib/build.cjs`). Build then differs so
-(`skills/running-a-software-workflow/SKILL.md`, "A work item with no acceptance criteria"):
+A work item taken in from a change request can start at Build or Verify with a
+`change-description`, perhaps a `feedback`, and no proposal, spec or acceptance criteria
+(`changeDescription` in `skills/running-a-software-workflow/lib/build.cjs`). Build then
+differs so (`skills/running-a-software-workflow/SKILL.md`, "A work item with no acceptance
+criteria"):
 
 - `changes` ends with "Full run: the work item has no acceptance criteria"
   (`skills/running-a-software-workflow/verbs/changes.cjs`).
@@ -187,8 +188,8 @@ perhaps a `feedback`, and no proposal, spec or acceptance criteria (`changeDescr
 
 On any work item taken in from a change request (`takenIn`), criteria or not:
 
-- Build writes no `pull-request`: the change request is the record, and qory pushes Build's
-  commits to its branch (`skills/running-a-software-workflow/verbs/report-build.cjs`).
+- Build writes no `pull-request`: the change request is the record
+  (`skills/running-a-software-workflow/verbs/report-build.cjs`).
 - No criterion is recorded as already met: the person's code was there before Build. The end
   check reads the description from a fresh pull, since an agent can write the `index.json`
   of the session (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`,

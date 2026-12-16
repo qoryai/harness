@@ -156,7 +156,7 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
     'and run `git reset`, `git stash` or `git merge` only to take a merge back');
   // One attempt: the developer starts once, and a red line takes the merge back.
   inOrder(section('A merge'), 'Start the developer once', 'With `blocked`, take the merge ' +
-    'back.', 'With no red line, the merge is resolved in another checkout than `.`,',
+    'back.', 'With no red line, the merge is resolved in another checkout than `.`;',
   '`run build --inputs <inputs>`',
   '`run targeted --inputs <inputs>`, with no path', '`scope --plan --inputs <inputs>`, then ' +
     '`lock --verify`', 'With a red line or a 1, take the merge back.');
@@ -431,10 +431,11 @@ test('in a named change request\'s folder, scope --plan allows the resolved conf
 // a fix in a named change request's folder is checked by its scope.
 test('with no build plan, the conflict of a change request is resolved', () => {
   const order = oneLine(section('The order of the run'));
-  assert.ok(order.includes('With none, take the merge of `.` back; on a change request, run ' +
-    'only the last item of step 5 of "A merge" in `.` instead.'));
-  assert.ok(oneLine(section('A merge')).includes('after `scope --plan --inputs <inputs> ' +
-    '--folder <name>` in a named change request\'s folder'));
+  assert.ok(order.includes('With none, take the merge of `.` back; on a change request, keep ' +
+    'it and, in step 5 of "A merge", run only the last item.'));
+  assert.ok(oneLine(section('A merge')).includes('in a named change request\'s folder, once ' +
+    '`scope --plan --inputs <inputs> --folder <name>` exits 0: it allows that change ' +
+    'request\'s files and the conflicts of its base.'));
   const skill = oneLine(fs.readFileSync(path.join(MODULES,
     'software-factory/skills/running-a-software-workflow/SKILL.md'), 'utf8'));
   assert.ok(skill.includes('Also in the Files: each path that git diff --name-only --no-renames ' +

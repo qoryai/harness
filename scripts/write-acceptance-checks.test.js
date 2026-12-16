@@ -4027,7 +4027,7 @@ test('the writer and the skill write a check of another folder in that folder', 
   }
 });
 
-test('with no acceptance criteria, the skill writes no check, and only then', () => {
+test('with no acceptance criteria, the skill writes no check, before it reads the criteria', () => {
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
   // The line of `changes` comes in step 1, before step 2 reads the criteria.
   const at = order.indexOf('With "Full run: the work item has no acceptance criteria", do "No ' +

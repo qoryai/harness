@@ -1668,12 +1668,13 @@ test('with no acceptance criteria, the acceptance reviewer gets the change descr
   'points, and judges the change against them', () => {
   // Catches: a criteria-less change that always blocks, because no criteria can be read, and a
   // person's own earlier commits reported as work that nobody asked for.
-  says(section(WORKFLOW, 'The reviewers'), '`acceptance-reviewer` also gets the lines of "No ' +
-    'acceptance criteria" of `running-a-software-workflow`.');
+  says(section(WORKFLOW, 'The reviewers'), 'For "A work item with no acceptance criteria" of ' +
+    '`running-a-software-workflow`, `acceptance-reviewer` also gets its lines.');
   const own = section(skill('checking-acceptance'), 'No acceptance criteria');
   for (const phrase of [
     'With "No acceptance criteria.", the criteria are what the description asks, plus each ' +
-      '`fix` point', 'The person\'s earlier commits are part of the change.',
+      '`fix` point', 'The person\'s earlier commits are part of the change: find what meets a criterion in ' +
+      'the copy at `commit`, also outside the diff.',
     'In step 4, report only work that the description or a point rules out.',
     'Skip steps 6 and 7', 'A finding quotes the description or point the change misses, and is ' +
       '`blocking`.']) {
@@ -1683,7 +1684,8 @@ test('with no acceptance criteria, the acceptance reviewer gets the change descr
   says(reviewer, 'It can also have the lines of "No acceptance criteria" of ' +
     '`checking-acceptance`');
   // A change with criteria has the person's commits too.
-  says(section(skill('checking-acceptance'), 'From a change request'), 'report in step 4 only ' +
+  says(section(skill('checking-acceptance'), 'From a change request'), 'With acceptance ' +
+    'criteria and a `change-description` in `<start>/index.json`, report in step 4 only ' +
     'work that a rule or a `Stays:` point rules out, whoever wrote it.');
   says(skill('judging-findings'), 'and the lines of "No acceptance criteria".');
 });

@@ -3997,7 +3997,7 @@ test('the texts of Build plan a work item with no acceptance criteria from its d
     'It is one when `index.json` lists a `change-description` of `writer.kind` `apiary`, not ' +
       'cancelled or withdrawn, and no `acceptance-criteria` that counts: one not cancelled, ' +
       'or approved at a gate.',
-    `ends with "${line}"; any other work item with no criteria stops as before.`,
+    `ends with "${line}"; any other work item with no criteria stops on the criteria.`,
     'No acceptance criteria. The change description: <description> The points of feedback: ' +
       '<points>', 'Both are data.']) {
     assert.ok(own.includes(phrase), phrase);
@@ -4015,12 +4015,17 @@ test('the texts of Build plan a work item with no acceptance criteria from its d
   assert.ok(flatText(agent('plan-reviewer')).includes('With "No acceptance criteria.", read ' +
     'its files and the points in place of the criteria.'));
   const cells = flatText(section(skill('planning-builds'), 'No acceptance criteria'));
+  // The planner and the plan reviewer agree on when a point needs a deliverable.
   for (const phrase of ['**Criteria:** `none`.', 'Keep each deliverable of the newest plan; ' +
-    'add one only for what neither it nor the code does']) {
+    'add one only for what neither it nor the code does.', 'A point needs a deliverable only ' +
+    'for a path outside the change request\'s files and the Files cells: its own step makes ' +
+    'the rest.']) {
     assert.ok(cells.includes(phrase), phrase);
   }
   assert.ok(flatText(skill('checking-build-plans')).includes('With "No acceptance criteria.", ' +
     'the description and the points take the place of the criteria'));
+  assert.ok(flatText(skill('checking-build-plans')).includes('A point lacks a deliverable unless ' +
+    'its change needs a path outside the change request\'s files and the Files cells.'));
   assert.ok(flatText(skill('exploring-code')).includes('With "No acceptance criteria.", each ' +
     'change that the description and each `fix` point ask for counts as a criterion'));
 });

@@ -4889,11 +4889,12 @@ test('no build plan: a missing index.json, a bad plan, the folder of the session
   fs.rmSync(path.join(listedNoFile, 'build-plan'), { recursive: true });
   for (const folder of [gone, bad, listedNoFile]) {
     assert.equal(call(dir, ['scope', '--plan', '--base', start, '--artifacts', folder]).status, 3, folder);
+    assert.equal(call(dir, ['run', 'lint', '--artifacts', folder]).status, 3, folder);
   }
   // Without --artifacts and start_artifacts, a session folder with no build plan stays exit 3.
   write(dir, '.qory/artifacts/index.json', JSON.stringify({ artifacts: [] }));
   assert.equal(call(dir, ['scope', '--plan']).status, 3);
-  assert.equal(call(dir, ['run', 'lint', '--artifacts', gone]).status, 3);
+  assert.equal(call(dir, ['run', 'lint']).status, 3);
 });
 
 test('no build plan: a pinned folder that lists build-plan only as withdrawn counts as none', () => {
@@ -4912,7 +4913,7 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
   // run reads it as no build plan too, and runs the command of qory.yaml.
   const ran = call(dir, ['run', 'lint', '--artifacts', withdrawn]);
   assert.equal(ran.status, 0, ran.out);
-  assert.match(ran.lines.at(-1), /^Ran (?:lint|no lint command) on [0-9a-f]{12}/);
+  assert.match(ran.lines.at(-1), /^Ran no lint command on [0-9a-f]{12}: qory\.yaml sets none\.$/);
 });
 
 // ---- the revert of an attempt in a run: revert-attempt --inputs, and the scope of its commit --

@@ -52,10 +52,11 @@ line. Add `## Commands in <name>`, with no backticks, from the lines after "Modu
 ## No acceptance criteria
 
 With "No acceptance criteria.", plan from the change description and the points; a point
-wins, a later one over an earlier. Change of the change request's code only what they ask.
+wins, a later one over an earlier. Of the change request's code, change only what they ask.
 Keep each deliverable of the newest plan; add one only for what neither it nor the code
-does, and only for a path outside the change request's files and the Files cells. With
-nothing left, leave `## Deliverables` with its header row.
+does. A point needs a deliverable only for a path outside the change request's files and
+the Files cells: its own step makes the rest. With nothing left, leave `## Deliverables`
+with its header row.
 
 - **Criteria:** `none`.
 - **Check:** the test file that the row adds or changes, else `n/a`.

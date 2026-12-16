@@ -377,7 +377,7 @@ A work item taken in from a change request may start at Build or Verify with a
 a `change-description` of `writer.kind` `apiary`, not cancelled or withdrawn, and no
 `acceptance-criteria` that counts: one not cancelled, or approved at a gate. Then
 `checks.cjs changes` ends with "Full run: the work item has no acceptance criteria"; any
-other work item with no criteria stops as before.
+other work item with no criteria stops on the criteria.
 
 `<description>` is the `change-description.md` of the newest such version; pull it when it
 is missing. `<points>` is the newest `feedback.json` not cancelled: each of its `fix` points
@@ -390,8 +390,9 @@ No acceptance criteria. The change description: <description>
 The points of feedback: <points>
 ```
 
-In the question of "More than 7 deliverables", leave out the sentence on `<criteria>`, and
-take the second text of option 1 without its sentence on criteria.
+In the questions of "More than 7 deliverables" and "More than a member allowed", leave out
+the sentence on `<criteria>`, and take the second text of option 1 without "Both work items
+check the same criteria."
 
 ## The files of a change request
 

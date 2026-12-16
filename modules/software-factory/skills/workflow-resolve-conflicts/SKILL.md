@@ -41,7 +41,7 @@ qory commits each merge.
 3. When `.` has a merge in progress, read with `run-artifacts` the `## Commands` of the
    newest build plan in `<start>`, or on the Fast track the first two lines of `## Track`
    of the approved proposal. With none, take the merge of `.` back; on a change request,
-   run only the last item of step 5 of "A merge" in `.` instead.
+   keep it and, in step 5 of "A merge", run only the last item.
 4. Do "A merge" for each checkout with a merge in progress.
 5. Do "The end".
 
@@ -86,10 +86,10 @@ qory commits each merge.
    git -C '<checkout>' --literal-pathspecs grep -nE '^(<<<<<<<|>>>>>>>)( |$)' -- '<file>'...
    ```
 
-5. With no red line, the merge is resolved in another checkout than `.`, after `scope
-   --plan --inputs <inputs> --folder <name>` in a named change request's folder: it allows
-   that change request's files and the conflicts of its base. In `.`, run these calls of
-   `checks.cjs`:
+5. With no red line, the merge is resolved in another checkout than `.`; in a named change
+   request's folder, once `scope --plan --inputs <inputs> --folder <name>` exits 0: it
+   allows that change request's files and the conflicts of its base. In `.`, run these calls
+   of `checks.cjs`:
    - `run build --inputs <inputs>`
    - `run targeted --inputs <inputs>`, with no path, when `## Commands` has a `targeted`
      command, or on the Fast track

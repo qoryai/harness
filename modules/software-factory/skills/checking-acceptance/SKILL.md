@@ -84,14 +84,15 @@ folder, or the input file has no `qory.branch_base`, or the checkout lacks its t
 With "No acceptance criteria.", the criteria are what the description asks, plus each `fix`
 point; a point wins, a later one over an earlier. Read the build plan from `<start>` and the
 files of the lines; stop when one cannot be read. A finding quotes the description or point
-the change misses, and is `blocking`. The person's earlier commits are part of the change.
-In step 4, report only work that the description or a point rules out. Skip steps 6 and 7,
-and dismiss an earlier finding of step 7.
+the change misses, and is `blocking`. The person's earlier commits are part of the change:
+find what meets a criterion in the copy at `commit`, also outside the diff. In step 4,
+report only work that the description or a point rules out. Skip steps 6 and 7, and dismiss
+an earlier finding of step 7.
 
 ## From a change request
 
-With a `change-description` in `<start>/index.json`, report in step 4 only work that a rule
-or a `Stays:` point rules out, whoever wrote it.
+With acceptance criteria and a `change-description` in `<start>/index.json`, report in step
+4 only work that a rule or a `Stays:` point rules out, whoever wrote it.
 
 ## Blocking in this area
 
