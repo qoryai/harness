@@ -25,7 +25,7 @@ runtime.
 `<checkout>` is the folder of one merge that qory left in progress: `.` when
 `qory` of `<inputs>` has `merge_start`, and the `folder` of each entry of
 `qory.change_requests` that has `merge_start`, which is `<merge start>`. The merge is in
-progress when `git -C <checkout> rev-parse -q --verify MERGE_HEAD` prints a commit.
+progress when `git -C '<checkout>' rev-parse -q --verify MERGE_HEAD` prints a commit.
 
 Commit nothing, and run `git reset`, `git stash` or `git merge` only to take a merge back:
 qory commits each merge.
@@ -49,15 +49,15 @@ qory commits each merge.
 1. `<files>` are the paths after the first line of this command, which exits with 1:
 
    ```
-   git -C <checkout> -c core.quotePath=false -c attr.tree=<merge start>^1 merge-tree --write-tree --name-only --no-messages <merge start>^1 <merge start>^2
+   git -C '<checkout>' -c core.quotePath=false -c attr.tree=<merge start>^1 merge-tree --write-tree --name-only --no-messages <merge start>^1 <merge start>^2
    ```
 
    In another checkout than `.`, and on the Fast track, `<before>` are the paths that these
    two commands print:
 
    ```
-   git -C <checkout> -c core.quotePath=false diff --name-only --no-renames <merge start> -- ':/' ':!/.qory'
-   git -C <checkout> -c core.quotePath=false ls-files --others --exclude-standard -- ':/' ':!/.qory'
+   git -C '<checkout>' -c core.quotePath=false diff --name-only --no-renames <merge start> -- ':/' ':!/.qory'
+   git -C '<checkout>' -c core.quotePath=false ls-files --others --exclude-standard -- ':/' ':!/.qory'
    ```
 
 2. Run `notes <agent>` with `<files>`, as "Notes in a start" lists. Start the developer
@@ -82,7 +82,7 @@ qory commits each merge.
    commands now print that neither `<files>` nor `<before>` has:
 
    ```
-   git -C <checkout> --literal-pathspecs grep -nE '^(<<<<<<<|>>>>>>>)( |$)' -- <files>
+   git -C '<checkout>' --literal-pathspecs grep -nE '^(<<<<<<<|>>>>>>>)( |$)' -- '<file>'...
    ```
 
 5. With no red line, the merge is resolved in another checkout than `.`. In `.`, run these
@@ -100,8 +100,8 @@ qory commits each merge.
 Run these two commands, so that qory pushes nothing more of the merge:
 
 ```
-git -C <checkout> reset -q
-git -C <checkout> stash push --include-untracked -- ':/' ':!/[.]qory/build/*'
+git -C '<checkout>' reset -q
+git -C '<checkout>' stash push --include-untracked -- ':/' ':!/[.]qory/build/*'
 ```
 
 Keep one point, and go on with the next checkout:
@@ -109,7 +109,7 @@ Keep one point, and go on with the next checkout:
 - For `Blocked: a choice for a member: <path>: <question>`, the `answer` point "<File>
   conflicts with <base>: <question>?", with `<path>` as `<File>`, `<question>` with no
   question mark, and as `<base>` the branch in "Merge branch <base>, with conflict markers"
-  that `git -C <checkout> show -s --format=%s <merge start>` prints.
+  that `git -C '<checkout>' show -s --format=%s <merge start>` prints.
 - For a line `Blocked: needs a change to criterion` or `to the answer of`, take back each
   other merge, and end as "A blocked criterion" or "A blocked answer" of
   `running-a-software-workflow` lists, without its `step end`.

@@ -424,7 +424,7 @@ test('exploring-code lists one source folder at a time, never with a bare patter
   assert.doesNotMatch(text, /pattern `\*\*\/</);
   assert.doesNotMatch(text, /ls -A \.`/);
   const list = flat(section(text, 'List a folder'));
-  for (const rule of ['List the top of the folder only: with a shell, `ls -A <folder>`; else ' +
+  for (const rule of ['List the top of the folder only: with a shell, `ls -A \'<folder>\'`; else ' +
     'give the folder to a tool that lists one folder. Read the ignore files, such as ' +
     '`.gitignore`, and the build file,',
   'when you can list no folder, read each by name if it exists.',

@@ -21,7 +21,7 @@ first line of `## Track` lists in code spans, and the files of the same kind tha
 needs. You change no other file.
 
 You run no command, except the read forms of `run-artifacts` and `<skill folder>/checks.cjs`
-with `--inputs <path>`: `run targeted <path>...`, with no path only when the session gives
+with `--inputs <path>`: `run targeted '<path>'...`, with no path only when the session gives
 it, `run locked <criterion>`, `run lint`, `run types`, `run build` and
 `command <name> [<argument>...]`. You commit nothing, lock nothing and push nothing.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of another

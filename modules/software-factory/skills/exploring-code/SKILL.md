@@ -33,8 +33,8 @@ the links of each folder on the path of a file before you read it, and every lin
 source folder before you read in it, each folder once:
 
 ```sh
-find <folder> -maxdepth 1 -name .git -prune -o -type l -print
-find <source folder> -name .git -prune -o -type l -print
+find '<folder>' -maxdepth 1 -name .git -prune -o -type l -print
+find '<source folder>' -name .git -prune -o -type l -print
 ```
 
 Never read a path that they printed, or through one. An agent with Glob lists with Glob,
@@ -44,16 +44,16 @@ When you can read no file of the target, report that under "What the files canno
 
 ## List a folder
 
-1. List the top of the folder only: with a shell, `ls -A <folder>`; else give the folder to
-   a tool that lists one folder. Read the ignore files, such as `.gitignore`, and the build
-   file, such as `package.json` or `go.mod`; when you can list no folder, read each by
+1. List the top of the folder only: with a shell, `ls -A '<folder>'`; else give the folder
+   to a tool that lists one folder. Read the ignore files, such as `.gitignore`, and the
+   build file, such as `package.json` or `go.mod`; when you can list no folder, read each by
    name if it exists. List and search nothing in a folder that an ignore file lists, nor
    dependencies or build output, such as `node_modules/` or `dist/`.
 2. List one source folder at a time: a folder of code or tests that these files, the
    `README` or the ticket name. With Glob, give `path: "<folder>"`, or a pattern that starts
-   with the folder, such as `src/**/*.py`. With no Glob, run `ls -A <folder>`. When no file
-   names one, the source folders are the folders at the top, apart from `.git`, `.qory` and
-   those that step 1 leaves out. Read its top source files by name.
+   with the folder, such as `src/**/*.py`. With no Glob, run `ls -A '<folder>'`. When no
+   file names one, the source folders are the folders at the top, apart from `.git`, `.qory`
+   and those that step 1 leaves out. Read its top source files by name.
 
 Give Glob no bare pattern, such as `*` or `**/*.ts`, on a whole target's folder.
 
@@ -73,8 +73,8 @@ level, at one source folder at a time: never at `.` or at a folder that is or ho
 dependencies, build output, `.git` or `.qory`.
 
 - With no Grep or Glob, search each source folder with
-  `grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> <source folder>` and
-  `find <source folder> -name .git -prune -o -name <quoted pattern> -print`.
+  `grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> '<source folder>'` and
+  `find '<source folder>' -name .git -prune -o -name <quoted pattern> -print`.
 - An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it has a
   shell, and runs no `grep`, and no `find` to search. It searches each source folder with
   `path: "<folder>"`, and the files at the top by name, and finds names with a Glob pattern

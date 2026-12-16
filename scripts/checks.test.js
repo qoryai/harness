@@ -1424,7 +1424,7 @@ test('the questions agents search the copied folders of destinations, also with 
     '`target` or you got the line "Working folder: read", and the folder of each line "Also ' +
     'search: <folder>" that you got, also when the input file has no `target`',
     'with `path: "<folder>"` for each such line',
-    "`grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> <folder>`");
+    "`grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> '<folder>'`");
   for (const agent of ['questions-writer', 'questions-reviewer']) {
     has(read(`agents/${agent}.md`), 'any lines "Also search: <folder>"');
   }

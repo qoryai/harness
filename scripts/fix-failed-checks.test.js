@@ -209,7 +209,7 @@ test('the developer knows the workflow and its call with no path', () => {
   const agent = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
     'software-developer.md'), 'utf8'));
   assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
-  assert.ok(agent.includes('`run targeted <path>...`, with no path only when the session ' +
+  assert.ok(agent.includes('`run targeted \'<path>\'...`, with no path only when the session ' +
     'gives it'));
 });
 

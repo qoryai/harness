@@ -206,7 +206,7 @@ test('the developer may change the files of a merge in the folder of a change re
     'utf8'));
   const agent = file('agents/software-developer.md');
   assert.match(agent, /description: [^:]* Use in implement-plan[^:]* and resolve-conflicts\./);
-  inOrder(agent, 'as `changing-code` lists.', '`run targeted <path>...`, with no path only ' +
+  inOrder(agent, 'as `changing-code` lists.', '`run targeted \'<path>\'...`, with no path only ' +
     'when the session gives it');
   inOrder(file('skills/changing-code/SKILL.md'), 'nothing under `.qory/`',
     'In resolve-conflicts, change only the files of the line "Change only these files.", ' +
@@ -263,11 +263,11 @@ const of = (pattern) => {
   assert.ok(found, String(pattern));
   return found[1];
 };
-const FILES = of(/(git -C <checkout> [^\n]+ merge-tree [^\n]+)\n/);
-const CHANGED = of(/(git -C <checkout> \S+ \S+ diff --name-only --no-renames <merge start> -- ':[^\n]+\n *git -C <checkout> \S+ \S+ ls-files [^\n]+)\n/);
-const LEFT = of(/(git -C <checkout> --literal-pathspecs grep [^\n]+)\n/);
-const BASE = of(/`(git -C <checkout> show [^`]+)`/);
-const BACK = of(/(git -C <checkout> reset -q\ngit -C <checkout> stash push [^\n]+)\n/);
+const FILES = of(/(git -C '<checkout>' [^\n]+ merge-tree [^\n]+)\n/);
+const CHANGED = of(/(git -C '<checkout>' \S+ \S+ diff --name-only --no-renames <merge start> -- ':[^\n]+\n *git -C '<checkout>' \S+ \S+ ls-files [^\n]+)\n/);
+const LEFT = of(/(git -C '<checkout>' --literal-pathspecs grep [^\n]+)\n/);
+const BASE = of(/`(git -C '<checkout>' show [^`]+)`/);
+const BACK = of(/(git -C '<checkout>' reset -q\ngit -C '<checkout>' stash push [^\n]+)\n/);
 const at = (command, checkout, more = {}) => Object.entries({ '<checkout>': checkout, ...more })
   .reduce((text, [name, value]) => text.replaceAll(name, value), command);
 
@@ -284,7 +284,7 @@ test('the commands find the conflicts, find each marker, and take the merge back
       'Merge branch main, with conflict markers');
 
     write(m.dir, TEXTS[1], 'both\n');
-    const files = { '<files>': CONFLICTS.join(' ') };
+    const files = { "'<file>'...": CONFLICTS.join(' ') };
     assert.match(run(LEFT, files).out, /src\/list\.txt:1:<<<<<<< /);
     // One marker of a half-resolved conflict is red too.
     write(m.dir, 'src/list.txt', 'both\n>>>>>>> main\n');
