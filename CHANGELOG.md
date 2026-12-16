@@ -2658,6 +2658,26 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A review finding marked `writer` and `no break` that is left after the last review gets no
+  point, in every workflow, so the draft passes with it. Before, such findings sent
+  `plan-implementation` and `write-acceptance-checks` round and spent both rounds of the
+  loop, and Shape ran a stopped workflow again on them. A finding marked `break` still goes
+  round, and one marked `person` still goes to a member.
+- A build plan has no deliverable, Change, row or Summary line on lint, types, a build or
+  the whole suite, no Change that runs a whole test suite or changes the script that runs
+  it, and no change to a command of `qory.yaml` outside "No full test suite", also when the
+  ticket, the spec or an answer asks for it. The plan reviewer counts such a line as a
+  finding. A fast-track proposal has no row, part or point on them either, also when the
+  ticket or an answer asks for it. Before, the rule covered rows only.
+- The plan reviewer's `Point:` says what goes wrong in the work, in the words of the work
+  item, and names no deliverable id, Files, Criteria or Check of the plan. A session that
+  ends through "Points" ends with the line that a skill lists for the end, else with the
+  first point, and writes nothing more; "changes-requested" joins the words it never
+  writes. Before, a session added its own summary and list of findings.
+- `plan-implementation` starts no code explorer when `.reports/` holds a report of the code
+  explorer from an earlier session of the run, and uses the newest one.
+- The planner narrows the Test files of a module's `targeted` row to the files that the
+  tool's config runs, so the row draws no review finding.
 - Verify ends on the Run page with the line of `matrix`, which is now "3 met, 1 not met, 0
   not verified at 4e1c9b0a.": the counts and the commit's first 8 characters. Before, it was
   "Wrote verification.json for 4e1c9b0a21ff: 3 met, 1 not met, 0 not verified. The review of
@@ -4409,6 +4429,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A session reads the input file whole, in one read with no script. Before, a session read
+  its fields with a `python3` script, which the run's settings denied.
+- A session runs `checks.cjs` and `versions.cjs` with nothing after them, also no
+  `; echo $?`. The deny of a shell command that names `.reports/` says so. Before, it said
+  to name `.reports/` only in a checks.cjs command, which the denied command was.
 - `write-specification` pulls the newest verdict by its version, and the end check pulls the
   run's verdict by its version when the folder lacks it. A pull with no `--version` fetches
   the input's version, which can be older, so the planner blocked and the end check failed

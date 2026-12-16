@@ -75,13 +75,12 @@ The sequence (`process.yaml:86-115`):
    of an agent ran out, with only `run_again` points, ends `changes-requested`, which runs
    the entry again as the loop's next round; after the second round the stage ends with
    `round_limit`, for a member. A run with no verdict runs the entry again too.
-   `plan-implementation` also goes round after it pushed its plan with review findings left:
-   it records the step `plan` as failed, so the next round plans again from the pushed plan,
-   with the findings' points as its lines "Fix first:". `write-acceptance-checks` goes round
-   the same way after it locked checks with review findings left, or with a locked check
-   that still does not fail on the start commit: it records the step `checks` as failed, and
-   `changes` of the next round lists each check that the stored lock changed as a cause of
-   the run, with the points as its lines "Fix first:"
+   A review finding marked `writer` and `no break` that is left after the last review gets
+   no point (`running-a-workflow`, "Findings"), so the plan or the checks pass with it.
+   `write-acceptance-checks` records the step `checks` as failed after it locked checks with
+   a review finding marked `person` left, or with a locked check that still does not fail on
+   the start commit: `changes` of the next round lists each check that the
+   stored lock changed as a cause of the run, with the points as its lines "Fix first:"
    (`skills/running-a-software-workflow/lib/rewrites.cjs`, `unfinished`). A member's accept
    of the escalation of that step ends the cause: the run reads it from the work item's
    notes: the first escalation of the stage that a member resolved after the step ended
@@ -423,7 +422,7 @@ holds them.
   (`skills/workflow-analyze-request/SKILL.md:165-176`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:109-119`).
+  (`skills/workflow-plan-implementation/SKILL.md:111-121`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
   folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:132-152`). The

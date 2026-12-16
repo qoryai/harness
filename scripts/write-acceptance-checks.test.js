@@ -131,17 +131,18 @@ test('the skill starts the writer, then the reviewer', () => {
   says(section(WORKFLOW, 'The order of the run'), 'Before each start, run ' +
     '`<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 2`, ' +
     'where `<n>` is the pass that `step begin` printed in step 3.');
-  // The run goes round when the starts of an agent ran out.
+  // The run goes round when the starts of an agent ran out. A lock with findings left goes
+  // round no more: a finding that breaks nothing gets no point, as "Findings" of
+  // running-a-workflow lists, and one for a person escalates.
   // The checkout keeps no file of the failed step, which qory would commit after the session.
-  // The two verdict commands, each in the literal form that qory allows this session. After
-  // the lock, findings left are work of the agents; a finding for a person still escalates.
-  says(section(WORKFLOW, 'Failures'), 'When the starts of an agent ran out, or at the end ' +
-    '"The run pushed acceptance lock with review findings left." with no finding marked ' +
-    '`person`, run `git stash push --include-untracked -- \':/\' \':!/.qory\'` after `step end ' +
-    'checks failed`, and record the verdict with `<qory> run verdict changes-requested ' +
-    '--points <folder>/points.json`, as an end as "Back to the plan" does. Any other end ' +
-    'through "Points" records it with `<qory> run verdict escalate --points ' +
-    '<folder>/points.json`.');
+  // The two verdict commands, each in the literal form that qory allows this session.
+  says(section(WORKFLOW, 'Failures'), 'When the starts of an agent ran out, run `git stash ' +
+    'push --include-untracked -- \':/\' \':!/.qory\'` after `step end checks failed`, and ' +
+    'record the verdict with `<qory> run verdict changes-requested --points ' +
+    '<folder>/points.json`, as an end as "Back to the plan" ' +
+    'does. Any other end through "Points" records it with `<qory> run verdict escalate ' +
+    '--points <folder>/points.json`.');
+  assert.ok(!section(WORKFLOW, 'Failures').includes('review findings left'));
   says(section(WORKFLOW, 'The order of the run'), 'With a review finding left that gets a ' +
     'point, run `step end checks failed` instead, as "Failures" lists.');
   assert.ok(!WORKFLOW.includes('only a member opens'));
