@@ -85,6 +85,8 @@ const fixed = {
   rename: () => ['<testcase name="' + (alone ? 'renamed' : 'first') + '" file="tests/a.test.js">' + (alone ? '' : '<failure/>') + '</testcase>'],
   vitest: () => files.map((file) => '<testcase classname="' + file + '" name="adds">' + (alone ? '' : '<failure/>') + '</testcase>'),
   playwright: () => files.map((file) => '<testcase classname="' + file.slice('tests/'.length) + '" name="adds">' + (alone ? '' : '<failure/>') + '</testcase>'),
+  hook: () => ['<testcase classname="tests/a.test.js" name="tests/a.test.js"><failure message="setup broke&#10;detail"/></testcase>',
+    ...['adds', 'subtracts'].map((name) => '<testcase classname="tests/a.test.js" name="' + name + '"><skipped/></testcase>')],
 };
 if (mode === 'stuck' && alone) setInterval(() => {}, 1000);
 else if (fixed[mode] || mode === 'suite') {
@@ -655,6 +657,20 @@ test('run targeted: green with one test, and a record of the commit, limit and c
     ['green', 5, 'no harness report', { tests: 1, failed: 0, skipped: 0 }]);
   assert.equal(record.commit, sh(dir, 'rev-parse', 'HEAD'));
   assert.deepEqual(record.paths, ['tests/a.test.js']);
+});
+
+// vitest skips each test of a file whose beforeAll threw, and writes the failure as one more
+// testcase of that file: the skips did not run because of the failure.
+test('run targeted: the skips of a file whose setup failed ask to fix the failure', () => {
+  const dir = checkout();
+  const hook = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'hook' } });
+  assert.equal(hook.status, 1, hook.out);
+  assert.deepEqual(hook.lines.slice(0, 4), ['Fix the code or the test of each failed test, then ' +
+    'run targeted again.', '  1 of 3 tests failed.', 'Fix the failure in tests/a.test.js, then ' +
+    'run targeted again.', '  Its 2 skipped tests did not run after a failure in the file: setup ' +
+    'broke.']);
+  assert.ok(!hook.out.includes('Remove the skip'), hook.out);
+  assert.deepEqual(lastRecord(dir).counts, { tests: 3, failed: 1, skipped: 2 });
 });
 
 test('run targeted: a skipped test, a failed test and a missing result file are red', () => {
@@ -3356,6 +3372,10 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   const skip = call(dir, ['run', 'locked', 'ac-1'], { env: { FAKE_MODE: 'skip' } });
   assert.equal(skip.status, 1);
   assert.equal(skip.lines[0], 'Report to a member: the locked check of ac-1 skips a test, and a skipped test is red.');
+  const hook = call(dir, ['run', 'locked', 'ac-1'], { env: { FAKE_MODE: 'hook' } });
+  assert.equal(hook.status, 1);
+  assert.deepEqual(hook.lines.slice(2, 4), ['Fix the code until the locked check of ac-1 passes.',
+    '  2 of its tests did not run after a failure in tests/a.test.js: setup broke.']);
   const nowrite = call(dir, ['run', 'locked', 'ac-1'], { env: { FAKE_MODE: 'nowrite' } });
   assert.equal(nowrite.status, 1);
   assert.deepEqual(nowrite.lines.slice(0, 2), ['Report to a member: the locked check of ac-1 wrote no ' +
@@ -3970,10 +3990,18 @@ test('junit: one pass over a file of unclosed elements, and a > inside an attrib
   assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`);
   assert.deepEqual(junit.counts('<testsuite><testcase name="a>b" file="t/a.js"><failure/></testcase><testcase name="c"/></testsuite>'),
     { tests: 2, failed: 1, skipped: 0, failures: [{ name: 'a>b', file: 't/a.js', classname: null,
-      key: '\na>b' }],
-      cases: [{ key: '\na>b', state: 'failed', file: 't/a.js' },
-        { key: '\nc', state: 'passed', file: null }], mismatch: null });
+      key: '\na>b', message: '' }],
+      cases: [{ key: '\na>b', state: 'failed', file: 't/a.js', classname: null },
+        { key: '\nc', state: 'passed', file: null, classname: null }], mismatch: null });
+  // message is the first line of the message of the failure or error.
+  const messages = (body) => junit.counts(`<testsuite><testcase classname="t/a.js">${body}` +
+    '</testcase></testsuite>').failures[0].message;
+  assert.equal(messages('<failure message="setup broke&#10;detail"/>'), 'setup broke');
+  assert.equal(messages('<error type="E" message=" no &gt; line\nx">trace</error>'), 'no > line');
+  assert.equal(messages('<failure message="a&#xA;b"/>'), 'a');
+  assert.equal(messages('<failure>trace</failure>'), '');
 });
+
 
 // ---- the readers of result files, by format -------------------------------------------------
 
@@ -4070,6 +4098,29 @@ test('result readers: run locked judges a check by its format, and an unknown on
     'has no testsuite element, so no test counts.']]);
   assert.deepEqual(lockedOf(4, 'junit', MISMATCH).findings, [['Report to a member: the locked ' +
     'check of ac-3 wrote invalid JUnit XML.', MISMATCH_WHY]]);
+});
+
+// A test that vitest skips after a beforeAll of its file threw did not run because of that
+// failure: its line names the failure, and no line asks to remove a skip.
+test('judge: a skipped test of a file with a failed test did not run after the failure', () => {
+  const HOOK = '<testsuite><testcase classname="t/a.js" name="t/a.js"><failure ' +
+    'message="setup broke.&#10;at line 3"/></testcase><testcase classname="t/a.js" name="b">' +
+    '<skipped/></testcase><testcase classname="t/a.js" name="c"><skipped/></testcase>' +
+    '</testsuite>';
+  assert.deepEqual(judgeOf('junit', HOOK, 1).findings, [
+    ['Fix the code or the test of each failed test, then run targeted again.\n1 of 3 tests ' +
+      'failed.'],
+    ['Fix the failure in t/a.js, then run targeted again.\nIts 2 skipped tests did not run ' +
+      'after a failure in the file: setup broke.']]);
+  // A skip of another file is a skip, and one test that did not run has its own words.
+  const mixed = HOOK.replace('name="c"><skipped/>', 'name="c" file="t/b.js"><skipped/>');
+  assert.deepEqual(judgeOf('junit', mixed, 1).findings.map((one) => one[0].split('\n')[1]), [
+    'A skipped test is red.', '1 of 3 tests failed.',
+    'Its skipped test did not run after a failure in the file: setup broke.']);
+  // A key in the message is not shown.
+  const key = HOOK.replace('setup broke.', `token ${TOKEN}`);
+  assert.equal(judgeOf('junit', key, 1).findings[1][0].split('\n')[1],
+    'Its 2 skipped tests did not run after a failure in the file.');
 });
 
 test('result readers: the formats of check-commands.json and of a lock have readers', () => {
