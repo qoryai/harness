@@ -41,8 +41,9 @@ the planner and the plan reviewer.
    run pushes the build plan."
 3. Do "The facts of the steps", then "Removed demo scenarios".
 4. Do "A step" for each deliverable that is not built, in the order of the plan, as the
-   step `deliverable:<id>`, such as `deliverable:d-2`; then do "Demo scripts"; then each
-   feedback point, then the `blocking` open findings, the findings of Verify and the
+   step `deliverable:<id>`, such as `deliverable:d-2`, and after each one that ends done,
+   run `<skill folder>/checks.cjs hooks after-deliverable`; then do "Demo scripts"; then
+   each feedback point, then the `blocking` open findings, the findings of Verify and the
    `non-blocking` open findings, each in the order printed, as the step `fix:<id>`, such as
    `fix:p2` or `fix:f3`. A step that ends otherwise than done ends the steps, unless it
    fixes a `non-blocking` finding and needs a change to the build plan.
