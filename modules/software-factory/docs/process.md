@@ -221,8 +221,7 @@ Verify then differs so (`skills/workflow-verify-implementation/SKILL.md`):
 - The walkthrough has `## What was asked` in place of `## Criteria`, with the lines that
   show each part of the description and each `fix` point. The member decides at the gate.
 - `verification-reviewer` reads no criteria and no lock, and finds nothing;
-  `tamper-reviewer` looks only for skip marks and for changes to the commands of
-  `qory.yaml`.
+  `tamper-reviewer` looks only for skip marks.
 
 On any work item taken in from a change request (`takenIn`), criteria or not:
 
@@ -242,8 +241,7 @@ On any work item taken in from a change request (`takenIn`), criteria or not:
   meets its base branch, to HEAD (`skills/running-a-software-workflow/verbs/files.cjs`,
   `requested`).
 - A skip mark is a finding of `tamper-reviewer` only where a build plan or a build report
-  shows that a run added it, and the walkthrough lists each test that the change newly
-  skips under `## Not checked`.
+  shows that a run added it or changed that test.
 
 With no build plan, `run lint`, `run types` and `run build` run the commands of `qory.yaml`,
 and `run targeted` its `test` command, as on the fast track

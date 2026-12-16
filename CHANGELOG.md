@@ -51,7 +51,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   change description and each `fix` point, with the lines that show it. On any work item
   taken in from a change request, `files` takes the change from `qory.branch_base` to HEAD,
   as Build writes no pull request, and a skip mark of the person is no finding of
-  `tamper-reviewer`; the walkthrough lists each test that the change newly skips.
+  `tamper-reviewer`.
 - In the folder of a named change request, `scope --plan --folder <name>` allows the files
   of that change request and the conflicts of the merge of its base, the check of a fix of
   `resolve-conflicts` and `fix-failed-checks` there.

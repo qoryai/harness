@@ -286,7 +286,7 @@ module.exports = (lib) => {
     const call = begin(io);
     writeDraft(io, call, { lock: null, matrix: [], notVerified: [],
       demos: call.pulled('demo-evidence', true) });
-    io.print([], `Wrote ${FILE} for ${call.commit.slice(0, 12)}: no acceptance criteria.`);
+    io.print([], `No acceptance criteria at ${call.commit.slice(0, 12)}.`);
     return 0;
   }
 

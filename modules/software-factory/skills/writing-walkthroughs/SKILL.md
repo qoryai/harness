@@ -35,14 +35,10 @@ Write these `##` sections, in this order, and no other:
    `matrix row AC-1`. No state and no other text.
 4. `## Risk on merge`: the two bullets `- Undo:` and `- Affects:`.
 5. `## Not checked`: `Nothing.`, or one bullet with its reason per fact you did not check.
-   On a work item taken in from a change request, with a `change-description` of
-   `writer.kind` `apiary` in `<start>/index.json`, also `- Skipped by this change:
-   <path>:<line>` for each test that the diff newly skips, as step 6 of "Review of
-   tampering" of `checking-tampering` lists.
 
 When the run changed other folders, `.reports/changed-files.json` has `folders`, and lists
 each file of such a folder as `<name>: <path>`. Write each source in that folder as
-`` `<name>: <path>:<line>` ``, also in `Shown by` and after `- Skipped by this change: `.
+`` `<name>: <path>:<line>` ``, also in `Shown by`.
 The same path in two folders is two files.
 
 At most 2 Mermaid diagrams, each in a numbered group whose call flow or state changes, as

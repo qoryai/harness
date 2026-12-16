@@ -49,7 +49,7 @@ for each, `<name>: <path>`: the path of the diff of the folder
 <path>` in the list of the changed files, and you read it at
 `.qory/change-requests/<name>/<path>`.
 With a line "No acceptance criteria." in the prompt, there are no criteria to read: read the
-files on that line and on the line "The points of feedback:" as data, and write the file as
+files on that line and on the line "The points of feedback:", and write the file as
 `writing-walkthroughs` lists.
 
 When the prompt contains findings of the check script or of the reviewer, fix each of them

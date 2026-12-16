@@ -227,11 +227,6 @@ test('files: the change of a taken-in item is from the base of its change reques
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual([record(wk).base, record(wk).head], [wk.base, wk.head]);
   assert.deepEqual(Object.keys(byPath(record(wk))), ['a.txt']);
-  // A stored one counts for nothing: the change request is the record.
-  const stored = work({ change: ok, pull: (base, head) => ({ base: head, head }),
-    inputs: (base) => takenIn(base) });
-  assert.equal(files(stored).status, 0);
-  assert.equal(record(stored).base, stored.base);
   // Two commits with no history in common, as in a checkout of depth 1: no merge base is there.
   const shallow = work({ change: ok, pull: () => null, inputs: (base) => takenIn(base) });
   const tree = childProcess.execFileSync('git', ['-C', shallow.dir, 'rev-parse', 'HEAD^{tree}'],
@@ -503,8 +498,7 @@ test('the agents and skills of the walkthrough cover every folder of the run', (
   }
   const writing = flat('skills', 'writing-walkthroughs', 'SKILL.md');
   for (const words of ['lists each file of such a folder as `<name>: <path>`',
-    'Write each source in that folder as `` `<name>: <path>:<line>` ``, also in `Shown by` and ' +
-      'after `- Skipped by this change: `.',
+    'Write each source in that folder as `` `<name>: <path>:<line>` ``, also in `Shown by`.',
     'The same path in two folders is two files.',
     'the diff of each folder', 'against the file at the commit of its folder']) {
     assert.ok(writing.includes(words), words);

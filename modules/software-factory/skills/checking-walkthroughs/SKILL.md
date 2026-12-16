@@ -28,10 +28,7 @@ Check the facts:
 4. Each row of the table: the `Changes` cell names the groups that serve the criterion.
 5. `## Risk on merge`: the undo is possible as it says, and `Affects` names what the diff
    changes for members.
-6. `## Not checked`: it lists each fact that the walkthrough states without a check and, on
-   a work item taken in from a change request, with a `change-description` of `writer.kind`
-   `apiary` in `<start>/index.json`, each test that the diff newly skips, as step 6 of
-   "Review of tampering" of `checking-tampering` lists.
+6. `## Not checked`: it lists each fact that the walkthrough states without a check.
 
 With a line "No acceptance criteria." in the prompt, check `## What was asked` in place of
 step 4: a row in the person's words for each part of the description and each `fix` point,

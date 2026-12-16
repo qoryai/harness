@@ -51,12 +51,10 @@ because your session ended with no report.
 - `commit`, `diff` or `reports` is missing from `qory.review_session`.
 - The copy of the change or the file of the diff cannot be read, also of an entry of
   `repositories`, or `previous_findings` is set and its file cannot be read.
-- Without a line "No acceptance criteria.", `qory.start_artifacts` is missing from the
-  input file, or the version of the acceptance lock that `source.json` of
-  `qory.step_results` names cannot be read.
-- Without a line "No acceptance criteria.", `qory.step_results` is missing from the input
-  file, or `second/put-back.json` in its folder is missing or cannot be read while the step
-  manifest of the lock has `put_back`.
+- `qory.start_artifacts` is missing from the input file, or the version of the acceptance
+  lock that `source.json` of `qory.step_results` names cannot be read.
+- `qory.step_results` is missing from the input file, or `second/put-back.json` in its
+  folder is missing or cannot be read while the step manifest of the lock has `put_back`.
 - `put-back.json` has no entry for a repository of `put_back.base` of the step manifest of
   the lock, or the entry has no list `files`: the review then has no list of the files of
   that repository. An entry with an empty list `files` is no such case: no file beside the
@@ -72,8 +70,6 @@ These cases are no reason to stop:
 - With no `put_back` in the step manifest of the lock, qory wrote no `put-back.json`: go
   on, as `checking-tampering` lists.
 - With a line "No acceptance criteria.", there is no lock and no step result: go on, as
-  `checking-tampering` lists.
-- A person's skip mark on a work item taken in from a change request is no finding, as
   `checking-tampering` lists.
 
 ## Expected output
