@@ -82,7 +82,8 @@ test('the skill loads the shared skills and starts the explorer and the develope
 });
 
 test('the failed checks come from the event notes, and their commands from the repository', () => {
-  inOrder(section('The order of the run'), 'with no open note', 'With none, go to step 6.',
+  inOrder(section('The order of the run'), 'with no open note',
+    'With no build plan, the calls of step 4 run the commands of qory.yaml.',
     'start the explorer', 'the line of the open note, quoted', 'Which command of the ' +
     'repository runs each failed check of these lines', 'For each check of the note, take what ' +
     'runs it in the report', 'a kind of `commands` in `qory` of `<inputs>`, or a row of ' +
@@ -232,8 +233,8 @@ test('each text that a person reads is in the skill, and each point passes its c
 
 test('a check that stays failing gets the point of its case', () => {
   inOrder(section('A check that stays failing'),
-    'With no call, not in the report, at its time limit, or with no plan: "<Check> fails, but ' +
-      'the run could not run it."',
+    'With no call, not in the report, or at its time limit: "<Check> fails, but the run ' +
+      'could not run it."',
     'With 0 in step 5 of "The order of the run": "<Check> fails, but passed when the run ran ' +
       'it."',
     'For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later ' +

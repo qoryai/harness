@@ -156,7 +156,7 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
     'and run `git reset`, `git stash` or `git merge` only to take a merge back');
   // One attempt: the developer starts once, and a red line takes the merge back.
   inOrder(section('A merge'), 'Start the developer once', 'With `blocked`, take the merge ' +
-    'back.', 'With no red line, the merge is resolved in another checkout than `.`.',
+    'back.', 'With no red line, the merge is resolved in another checkout than `.`,',
   '`run build --inputs <inputs>`',
   '`run targeted --inputs <inputs>`, with no path', '`scope --plan --inputs <inputs>`, then ' +
     '`lock --verify`', 'With a red line or a 1, take the merge back.');
