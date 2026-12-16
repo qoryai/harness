@@ -83,12 +83,14 @@ class Context {
         .map((version) => version.number);
       for (const version of versions) {
         // Qory Apiary docs/contract/run-api.md, "GET artifacts": a version written by a run
-        // has {"kind": "run", "run_id": "..."}, and one by a person {"kind": "person", ...}.
+        // has {"kind": "run", "run_id": "..."}, one by a person {"kind": "person", ...}, and
+        // one by Qory Apiary, such as a change-description, {"kind": "apiary"}.
         const { writer } = version;
-        if (this.offline && !(isObject(writer) && (writer.kind === 'person' ||
+        if (this.offline && !(isObject(writer) && (['person', 'apiary'].includes(writer.kind) ||
           (writer.kind === 'run' && typeof writer.run_id === 'string' && writer.run_id)))) {
           throw new Missing(`Pull the artifacts again.\nVersion ${version.number} of ` +
-            `${artifact.type} in index.json has no writer of kind run, with a run_id, or person.`);
+            `${artifact.type} in index.json has no writer of kind run, with a run_id, person ` +
+            'or apiary.');
         }
         if (ids.has(version.id)) {
           throw new Missing(`Pull the artifacts again.\nindex.json has version ${version.id} ` +

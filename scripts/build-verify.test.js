@@ -1004,6 +1004,12 @@ test('qory-module.yaml has a push check per type, with the types that each check
   }
 });
 
+test('change-description: every push is refused', () => {
+  const pushed = push(withList(), 'change-description',
+    ['change-description.md', '# Export the orders\n\nMembers can export the orders.\n']);
+  fails(pushed, /^Push no change-description\.$/);
+});
+
 test('the schema check throws for a keyword it does not check, and checks uniqueItems', () => {
   assert.throws(() => schema.compile({ type: 'object', maxProperties: 2 }, 'x.json'),
     /Fix x\.json\.\nThe keyword maxProperties at # of x\.json is one that lib\/schema\.cjs does /);
@@ -1719,7 +1725,9 @@ test('Analyze feedback on a qory stub: its stage runs analyze-feedback, and Buil
     'software-factory/skills/workflow-analyze-feedback/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   assert.ok(skill.includes('The stage has this one workflow and no loop, so an end through ' +
     '"Points" records `escalate`.'));
-  assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`. 2.'));
+  assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`. When its `stage.id` ' +
+    'is null and `<skill folder>/checks.cjs stage-ids` prints a line "Stage:", do "The start ' +
+    'of the work" in place of steps 2 to 10. 2.'));
   assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more, and end as ' +
     '"Points" lists, with one `run_again` point. `<words>` is the text after "Words of <id>: " ' +
     'of the first source. From step 4, its text ' +

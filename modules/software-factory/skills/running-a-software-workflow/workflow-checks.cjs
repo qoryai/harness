@@ -48,7 +48,8 @@
 // The verb commands prints the check commands that the composed modules offer for the checkout,
 // which plan-implementation gives the code explorer and the build planner. The verb command runs a
 // change command that a module offers, such as the one that adds a package, for the developer
-// and the debugger (verbs/command.cjs).
+// and the debugger (verbs/command.cjs). The verb stage-ids prints the stages that
+// analyze-feedback picks the start of the work from (verbs/stage-ids.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With
@@ -175,6 +176,7 @@ function workflowChecks(core) {
     ...require('./verbs/feedback.cjs')(lib), ...require('./verbs/screens.cjs')(lib),
     ...require('./verbs/revert-attempt.cjs')(lib), ...require('./verbs/built.cjs')(lib),
     ...require('./verbs/commands.cjs')(lib), ...require('./verbs/command.cjs')(lib),
+    ...require('./verbs/stage-ids.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
   const trackedFiles = require('./lib/tracked-files.cjs')(lib);
@@ -195,6 +197,7 @@ function workflowChecks(core) {
       scenarios.type,
       ...BUILD_AND_VERIFY.map((type) => require(`./types/${type}.cjs`)(lib)),
       feedback.type,
+      require('./types/change-description.cjs')(),
     ].map(withContext),
     finding_kinds: FINDING_KINDS,
     // analyze-request runs in a loop: a draft or a report that still fails at the end is work

@@ -84,7 +84,7 @@ of its folder, else on the head of that folder that `resume` recorded, and a `re
 back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:141-195`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:142-196`,
 `skills/running-a-software-workflow/verbs/feedback.cjs:179`,
 `skills/running-a-software-workflow/lib/start.cjs:539-557`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
@@ -104,7 +104,7 @@ and not to `branch_base`, which would take back the commits of the change reques
 where the attempt has no row, or whose head is still that base, stays as it is, and a base
 that is no ancestor of the head is refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:238-249`,
-`skills/running-a-software-workflow/lib/feedback.cjs:144-171`). The scope check of the
+`skills/running-a-software-workflow/lib/feedback.cjs:145-172`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
 track (`skills/running-a-software-workflow/verbs/scope.cjs:192-205`, `:257-261`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
@@ -214,7 +214,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:232-235`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:235-238`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
@@ -226,7 +226,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:249-263`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:252-266`).
 
 The changes that count:
 
@@ -264,7 +264,7 @@ The finding and the point:
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:212-231`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:215-234`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
@@ -453,7 +453,7 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:280-282`, `:341`,
-`skills/running-a-software-workflow/lib/build.cjs:1099-1190`, `:1192-1216`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1129-1220`, `:1222-1246`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
 (`skills/running-a-software-workflow/verbs/matrix.cjs:344-347`). `check verification`

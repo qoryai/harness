@@ -113,6 +113,7 @@ const LIBRARY = Object.freeze({
   FINDINGS_FIX: require('./findings.cjs').FINDINGS_FIX,
   pointCheck: points.pointCheck, MAX_POINTS: points.MAX_POINTS,
   moduleFolders: require('./module-folders.cjs').moduleFolders,
+  startStages: require('./stages.cjs').startStages,
   globs: require('./globs.cjs'),
   hasTarget: require('./run-target.cjs').hasTarget,
   registryOf: points.registryOf,

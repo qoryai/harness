@@ -23,7 +23,9 @@ the scenario writer, the questions writer and the reply writer.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`.
+1. Pull, then run `<qory> work-item show`. When its `stage.id` is null and
+   `<skill folder>/checks.cjs stage-ids` prints a line "Stage:", do "The start of the work"
+   in place of steps 2 to 10.
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, each followed by lines such as "Words of <id>: <words>", and a last line that
    starts with "Open feedback:".
@@ -77,6 +79,21 @@ the scenario writer, the questions writer and the reply writer.
     as "Failures" lists. As the last command, run `<qory> run verdict changes-requested` for
     its line "Build: needed", which sends the work item back to Build, else `<qory> run
     verdict passed`. End with "The run sorted the feedback: <k> to fix in Build."
+
+## The start of the work
+
+1. Run `<skill folder>/checks.cjs feedback open`. With a `commit` in `qory.branch_base`,
+   `<diff>` is the path on the last line of
+   `<skill folder>/checks.cjs diff --from <commit>`, else `none`.
+2. Start the triager as step 3 of "The order of the run" lists, with those lines, "Pick the
+   start:", each "Stage:" line and "Diff: <diff>".
+3. Check, reply to and push any feedback as steps 4, 6 and 7 there list.
+4. With an `<id>` and `<reason>` under the triager's "Start:", run
+   `<skill folder>/checks.cjs verdict passed --stage <id> --stage-reason "<reason>"`, then
+   `<qory> run verdict passed` with the same flags; after a failure, fix the flags and run
+   it once more. End with "The work starts at <name>. <reason>", with the stage's name. With
+   none, end as "Points" lists, `escalate`, one `run_again` point: "The run could not pick
+   where the work starts."
 
 ## Criterion changes
 

@@ -34,7 +34,9 @@ This template has five processes:
 - **Analyze feedback** (`process.yaml:224-255`): it runs `analyze-feedback` on new feedback
   or from the menu, once the work item has reached Build. Its `changes-requested` moves
   Deliver back to Build. It has the output `build-ledger`, which it never writes, so that a
-  pull fetches the newest build ledger, where the open fixes are.
+  pull fetches the newest build ledger, where the open fixes are. It also picks the stage
+  where a work item taken in from a change request starts, as Deliver's
+  `start_stage.picked_by` names it ("The start of a change request" below).
 - **Fix failed checks** (`process.yaml:256-278`): it runs `fix-failed-checks` on the event
   `change.checks_failed` or from the menu.
 - **Update from base** (`process.yaml:279-288`): one stage with no workflow, on the event
@@ -45,6 +47,34 @@ workflow, no loop, the gate `none` and `shared_run: true`. Resolve conflicts and
 checks have no `then`, so they move no stage of Deliver. `fix-failed-checks` takes the
 newest `change.checks_failed` note of `<qory> work-item show`, and works on it only while
 its `event.key` is the head commit of `.` at the start of the session.
+
+### The start of a change request
+
+Deliver's `start_stage` (`process.yaml:31-34`) lets a work item taken in from a change
+request start at Shape, Build or Verify. `analyze-feedback` picks the stage ("The start of
+the work" in `skills/workflow-analyze-feedback/SKILL.md`):
+
+- The run is that start when `work-item show` has no `stage.id` and `index.json` lists a
+  `change-description` whose writer has the kind `apiary`: Qory Apiary writes it from the
+  title and the text of the change request (`takenIn` in
+  `skills/running-a-software-workflow/lib/build.cjs`). A version of a run counts for
+  nothing.
+- `checks.cjs stage-ids` then prints the id and name of each stage of `start_stage.from`,
+  and `checks.cjs verdict` takes only those
+  (`modules/core/skills/running-a-workflow/lib/stages.cjs`).
+- The triager reads the change description, the notes and the diff from
+  `qory.branch_base.commit`. Its pick and its reason go with the verdict `passed` as
+  `--stage` and `--stage-reason`. With no pick, the run ends with `escalate` and one
+  `run_again` point.
+- A note of a take in has the kind `comment` or `take_in` and no id, so its source has the
+  id of a comment (`commentKey` in `skills/running-a-software-workflow/lib/feedback.cjs`).
+  At the stage that makes the change, each change that a note asks for is a fix. Elsewhere
+  the note is a source with no point, so no later run sorts it again.
+- While the work item has that description and no acceptance criteria, every request is a
+  fix or a question, never a change of a criterion (`changeDescription` in
+  `skills/running-a-software-workflow/lib/build.cjs`). Criteria of a run that a member
+  cancelled count as none, unless a gate approved them. Withdrawn criteria count, since a
+  run may withdraw criteria. A push of `change-description` is refused.
 
 ## Conditions
 
@@ -85,7 +115,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:204-207`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:207-210`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -150,8 +180,8 @@ start. A run that stopped, escalated or gave no verdict handles nothing. In a st
 `shared_run: true`, each session counts from its start.
 
 `analyze-feedback` records `changes-requested` when `checks.cjs feedback build` prints
-"Build: needed", and `passed` otherwise (`skills/workflow-analyze-feedback/SKILL.md:35-38`,
-`:76-79`). Build has work when a fix has no done row in the build ledger, a criterion change
+"Build: needed", and `passed` otherwise (`skills/workflow-analyze-feedback/SKILL.md:37-40`,
+`:78-81`). Build has work when a fix has no done row in the build ledger, a criterion change
 has no version, or a version that a criterion change made has no `passed` of
 `review-implementation` after it (`skills/running-a-software-workflow/verbs/feedback.cjs`,
 `build`).

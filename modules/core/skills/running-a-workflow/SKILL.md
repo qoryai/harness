@@ -279,6 +279,7 @@ allow rule matches these forms:
 <skill folder>/checks.cjs fixes
 <skill folder>/checks.cjs keep-points <name> [--back]
 <skill folder>/checks.cjs end <folder> --inputs <input file>
+<skill folder>/checks.cjs verdict passed --stage <id> --stage-reason "<reason>"
 ```
 
 `<type>` is the files' type, or `points`, and `<file>` is as for `versions.cjs`. The script

@@ -17,8 +17,9 @@ module.exports = (lib) => {
   // answer (an_). A note with no id, or with an id of another form, is a comment (cm_).
   const NOTE_ID = /^(gd|es|an|rc)_[0-9a-z]{1,32}$/;
   const KINDS = { gd: 'note', es: 'note', rc: 'note', an: 'answer', cm: 'comment' };
-  // The kinds of a note of `work-item show` that a person wrote.
-  const WRITTEN = ['request_changes', 'move', 'escalation', 'answer'];
+  // The kinds of a note of `work-item show` that a person wrote. A comment and the instruction
+  // of a take in from a change request, comment and take_in, have no id.
+  const WRITTEN = ['request_changes', 'move', 'escalation', 'answer', 'comment', 'take_in'];
 
   // The most words of wordsOf.
   const MAX_WORDS = 20;
