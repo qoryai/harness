@@ -65,3 +65,9 @@ place of "Review of a spec", then the check list for the criteria of the group's
 2. A point on the writer's list "Already so:" that the newest version does not meet is a
    finding.
 3. Judge no other criterion, nor `spec.md` or the `summary`.
+
+## From a change request
+
+With a line "From a change request:", list in step 1 what the change description asks too. A
+rule that the change request's code changes, with no row and criterion, is a finding, as is
+a break of the lines after "From a change request:".

@@ -71,4 +71,17 @@ function trackIds(text = fs.readFileSync(PROCESS, 'utf8')) {
   return ids;
 }
 
-module.exports = { SCHEMAS, sizeLimit, trackIds };
+// startStages returns { id, name } of each stage in start_stage.from of process.yaml, in that
+// order: the stages where a work item taken in from a change request can start. It reads the
+// process.yaml of the composed module, as processText of lib finds it, and the name of each
+// stage from the stage lists. An id of no stage is left out.
+function startStages(lib) {
+  const text = processText(lib).replace(/\r\n?/g, '\n');
+  const from = /\n {6}start_stage:\n(?: {8}.*\n)*? {8}from: \[([^\]\n]*)\]/.exec(text);
+  const names = new Map([...text.matchAll(/\n {8}- id: (st_[0-9a-z]+)\n {10}name: (.+)/g)]
+    .map(([, id, name]) => [id, name]));
+  return (from ? from[1].split(',') : []).map((id) => id.trim()).filter((id) => names.has(id))
+    .map((id) => ({ id, name: names.get(id) }));
+}
+
+module.exports = { SCHEMAS, sizeLimit, startStages, trackIds };

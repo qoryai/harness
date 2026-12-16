@@ -9,8 +9,9 @@
 // an unchanged criterion that the newest lock of a run changed since the newest lock that has
 // an approval, which it reads from the lock versions of the artifact folder (relocked), and
 // each criterion whose check passed on the start commit, which the done row checks of the
-// build ledger has (claims), that no record of a change in the questions has. Neither rests on
-// a report or on a file that the session writes. A Blocked: line in any other form matches
+// build ledger has, unless a fresh pull lists the description of a change request (claims),
+// that no record of a change in the questions has. Neither rests on a report or on a file
+// that an agent of the session can write. A Blocked: line in any other form matches
 // neither line, and no check finds it.
 //
 // Where a later run of the plan can make the change, the run asks no member: the stage goes
@@ -193,13 +194,20 @@ module.exports = (lib) => {
   // startResults), after the clean check review that the step needs. at is the end of that
   // row. No report counts: the writer's line about such a check is for the check reviewer.
   // The row stays the newest done one in a later session and in the next round, so the
-  // record stays due until it exists.
+  // record stays due until it exists. A work item that was taken in from a change request has
+  // none: the person's code was there before Build. That is read from index.json of a fresh
+  // pull in a run, as newestDoc of lib/stored-locks.cjs reads a type, never from the one of
+  // the session, which an agent can write.
   const claims = (io) => faulted(() => {
     const row = ledgerRows(io).findLast((one) => one.id === 'checks' && one.state === 'done');
-    if (!row || !Array.isArray(row.already_met)) return [];
+    const met = row && Array.isArray(row.already_met)
+      ? row.already_met.filter((id) => typeof id === 'string') : [];
+    if (!met.length) return [];
+    const store = lib.runId(io, 'end')
+      ? lib.lockReader.pull(io, 'change-description', null, 'end') : lib.artifactFolder(io);
+    if (lib.takenIn(new lib.Context(store, 'check', null)) !== null) return [];
     const at = Date.parse(row.ended_at);
-    return row.already_met.filter((id) => typeof id === 'string')
-      .map((id) => ({ id: id.toLowerCase(), at, kind: 'already_met' }));
+    return met.map((id) => ({ id: id.toLowerCase(), at, kind: 'already_met' }));
   });
 
   // records returns the questions of root that are records of a change, in any state, as

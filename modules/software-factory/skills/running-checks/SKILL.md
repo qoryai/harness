@@ -79,7 +79,8 @@ the repository's `qory.yaml` sets for the kind, which qory passes in `inputs.jso
 `--folder <name>`, `run`, `scope`, `freeze`, `probe` and `diff` work in
 `.qory/change-requests/<name>`, with the rows of `## Commands in <name>`, the commands of that
 folder and the Files that start with `<name>: `. Run them from the working folder. On the
-fast track, `run targeted` exits 3.
+fast track and with no build plan, `run targeted` with no path runs the `test` command once,
+with no rerun: its exit status is the result.
 
 ## The locked checks
 
@@ -236,7 +237,8 @@ path in Files is a file, or a folder that ends with `/`. A path under `.qory` co
 unless it is in a commit. Committed paths are judged against the Files of the step and of
 each deliverable before it. `scope` changes no file: undo a change outside the scope, or end
 the step as failed. With no build plan, every changed path is outside: "Push a build plan
-before you change files".
+before you change files". From a change request, the scope of each step but `checks` also
+has its files, also with no build plan.
 
 A committed path outside gets the line "Take "<path>" out of the commits since the base".
 Run `git reset --soft <c>`, where `<c>` is the last commit before the path came in, then

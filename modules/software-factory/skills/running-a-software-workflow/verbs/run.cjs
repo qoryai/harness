@@ -1,7 +1,8 @@
 // run: the targeted checks, with the commands that the newest pulled build plan lists, the
 // fast checks, lint, types and build, with the command that the repository's qory.yaml sets
 // (commands of lib/repository-settings.cjs), and the locked checks, with the commands of the
-// acceptance lock that counts. The build plan is the one of the folder of --artifacts, or
+// acceptance lock that counts. On the fast track, and in a run with no build plan, run targeted
+// runs the test command of qory.yaml. The build plan is the one of the folder of --artifacts, or
 // of qory.start_artifacts in inputs.json, else of the artifact folder of the session
 // (lib/start.cjs). In a run, whose inputs.json in the harness home has qory.run_id, every kind
 // but locked reads only qory.start_artifacts: with no --inputs, run exits 3 (startOnly), and an
@@ -41,9 +42,10 @@ const secrets = require('../lib/secrets.cjs');
 const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
 
 // The kinds that run takes, each with its key of command_limits_minutes. Each locked check
-// gets the limit of the targeted checks.
+// gets the limit of the targeted checks, and the test command of the fast track that of FULL.
 const KINDS = { targeted: 'targeted_checks', lint: 'fast_checks', types: 'fast_checks',
   build: 'fast_checks', locked: 'targeted_checks' };
+const FULL = 'full_suite';
 
 // A criterion as the lock has it.
 const { CRITERION_ID: CRITERION } = require('../lib/criterion.cjs');
@@ -159,16 +161,19 @@ module.exports = (lib) => {
     const section = `## ${lib.commandsTitle(place.name)}`;
     // fit returns a finding whose first line names section, cut as folderLines cuts it.
     const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
-    const plan = lib.readPlan(pinned, { folder: place.name });
+    const plan = lib.readPlan(pinned, { none: true, folder: place.name });
     const work = git.checkout(Missing, { ...io, cwd: place.cwd });
     // run targeted takes each targeted row of its paths, and a fast kind the command of
-    // qory.yaml.
-    const rows = kind === 'targeted' ? plan.commands.targeted || [] : null;
-    const row = rows ? rows[0] : repositoryRow(io, kind, inputs, work.top, place.folder);
-    if (!row && plan.fast) {
-      throw new Missing(`Run lint or build: the fast track has no ${kind} command.`,
-        [`${section} of the approved proposal has no ${kind} row.`]);
+    // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
+    // targeted takes the test command of qory.yaml, which covers each path.
+    const full = kind === 'targeted' && plan.none;
+    if (full && paths.length && plan.fast) {
+      throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
+        [`${section} of the approved proposal has no targeted row.`]);
     }
+    const rows = kind === 'targeted' && !full ? plan.commands.targeted || [] : null;
+    const row = rows ? rows[0]
+      : repositoryRow(io, full ? 'test' : kind, inputs, work.top, place.folder);
     if (!row) {
       throw new Missing(fit(`Add the kind ${kind} to ${section} of the build plan, then push ` +
         `it: version ${plan.version} has none.`));
@@ -219,27 +224,29 @@ module.exports = (lib) => {
       return done('red', [work.excluded.split('\n')], `Ran no ${kind} command ${where}.`);
     }
     // A plan with no targeted command runs zero tests, and zero tests are red.
-    if (kind === 'targeted' && !(groups.length && groups.every((one) => one.command))) {
+    if (kind === 'targeted' && !full &&
+      !(groups.length && groups.every((one) => one.command))) {
       return done('red', [[...fit(`Set a targeted command in ${section} of the build plan, ` +
         'then push it.').split('\n'),
         'Without one no test runs, and a run with zero tests is red.']],
       `Ran no targeted command ${where}.`);
     }
-    if (kind !== 'targeted' && !row.command) {
-      return done('none', [], `Ran no ${kind} command ${where}: qory.yaml sets none.`);
+    if ((full || kind !== 'targeted') && !row.command) {
+      return done('none', [], `Ran no ${kind} command ${where}: qory.yaml sets ` +
+        `${full ? 'no test command' : 'none'}.`);
     }
     if (limit.problem) {
       return done('red', limitFindings(limit), `Ran no ${kind} command ` +
         `${where}: its time limit is unknown, so the check is red.`,
       { limit_source: limit.source });
     }
-    const minutes = limit.minutes[KINDS[kind]];
+    const minutes = limit.minutes[full ? FULL : KINDS[kind]];
     const extra = { limit_minutes: minutes, limit_source: limit.source };
     let result;
     // In the step checks, a run of one new check on the start commit must fail a test.
     let designed = false;
     let mustFail = false;
-    if (kind === 'targeted') {
+    if (kind === 'targeted' && !full) {
       const files = groups.map((one) => one.row.resultFile &&
         runner.relative(work.top, one.row.resultFile));
       if (!files.every(Boolean)) {
@@ -269,9 +276,12 @@ module.exports = (lib) => {
       mustFail = inStep && result.state === 'green';
       if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
-      result = runner.fast({ cwd: work.top, kind, command: row.command, minutes,
-        logOf: record.log, env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io),
-        proc: io.proc });
+      // On the fast track, run targeted runs the test command, with the limit of the full
+      // suite: its exit status is the result.
+      result = runner.fast({ cwd: work.top, kind: full ? 'test' : kind, verb: kind,
+        command: row.command, minutes, logOf: record.log, env: io.env,
+        words: full ? runner.planWords('test', { key: FULL }) : undefined,
+        minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     }
     const { counts } = result;
     const alone = result.reruns.filter((one) => one.state === 'green').map((one) => one.file);
@@ -303,10 +313,10 @@ module.exports = (lib) => {
     }, designed ? 0 : mustFail ? 1 : undefined);
   }
 
-  // repositoryRow returns { command } of kind, a fast kind, as the qory.yaml of the checkout whose
-  // top folder is top sets it, from inputs, or from the entry of folder, a folder of the run
-  // below the working folder (commands of lib/repository-settings.cjs). command is null for
-  // none. Inputs that cannot be read exit 3.
+  // repositoryRow returns { command } of kind, a fast kind or test, as the qory.yaml of the
+  // checkout whose top folder is top sets it, from inputs, or from the entry of folder, a
+  // folder of the run below the working folder (commands of lib/repository-settings.cjs).
+  // command is null for none. Inputs that cannot be read exit 3.
   function repositoryRow(io, kind, inputs, top, folder) {
     const got = repositorySettings.commands({ inputs: inputs && path.resolve(io.cwd, inputs),
       top, env: io.env, folder });

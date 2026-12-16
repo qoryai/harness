@@ -26,7 +26,9 @@ reviewer and the questions writer.
    `running-a-software-workflow`, then `<skill folder>/checks.cjs resume` once and
    `<skill folder>/checks.cjs changes` once. With the line "No criterion changed since", do
    "No criterion changed", or with a line "Commands to lock again:" too, "Commands to lock
-   again", and run no later step.
+   again", and run no later step. With "Full run: the work item has no acceptance
+   criteria", do "No check to write" with "No acceptance checks: the work item has no
+   acceptance criteria.", and run no later step.
 2. Read `<folder>/build-plan/main/v<N>/build-plan.md` and
    `<folder>/acceptance-criteria/main/v<M>/acceptance-criteria.json`, where `<N>` and `<M>`
    are the `newest_version` of each in `index.json`.
@@ -50,6 +52,8 @@ reviewer and the questions writer.
      has no acceptance criteria, so the run wrote no acceptance checks." and its `fix` is
      "Move the work item back to Shape, so that a run there writes the acceptance criteria."
    - With no live Tests criterion, do "No check to write".
+   - With no deliverable, skip the next case, and tell the writer and the reviewer at each
+     start that each Tests check is at a new path that one targeted row matches.
    - When a live Tests criterion is in the Criteria cell of no row with a check path, start
      no agent, push nothing, and end as "Points" lists, with one `run_again` point for each.
      Its text is "The build plan has no check path for <criterion>, a criterion planned as
@@ -163,7 +167,8 @@ Each locked check must fail on the start commit, unless the lock has it with
    passes.", or when it is green with the line "Keep the check of <criterion>: it passed,
    and it is locked as already met on the start commit." Every other result is wrong. For
    a check that is right and green, record its criterion before step 10, as "A change an
-   agent made" of `running-a-software-workflow` lists for the kind `already_met`.
+   agent made" of `running-a-software-workflow` lists for the kind `already_met`, none on a
+   change request.
    When `step end checks done` prints "Write the check of <criterion> again, then end the
    step again.", do "A locked check that does not fail" for that check.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs

@@ -32,7 +32,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/reviewing-drafts}, before you write a finding.
 - ${qory:skills/simple-communication}, before you write a finding.
 
-The prompt contains the path of the input file. Read `qory.review_session` and
+The prompt contains the path of the input file, and for a work item with no acceptance
+criteria, the lines of that item. Read `qory.review_session` and
 `qory.start_artifacts` in it. Where a skill lists a value of `qory.review`, read the member
 of the same name in `qory.review_session`. `suite_result`, when it exists, is the path of
 the file with the suite result. The working folder is empty; read the change in the
@@ -68,6 +69,8 @@ These cases are no reason to stop:
 - A finding outside the area of this review: leave it out.
 - With no `put_back` in the step manifest of the lock, qory wrote no `put-back.json`: go
   on, as `checking-tampering` lists.
+- With a line "No acceptance criteria.", there is no lock and no step result: go on, as
+  `checking-tampering` lists.
 
 ## Expected output
 

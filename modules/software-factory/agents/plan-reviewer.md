@@ -38,7 +38,8 @@ file" of `reviewing-drafts` lists.
 
 The draft is `build-plan.md` at the top of the artifact folder. Read the newest version, the
 folder `<type>/main/v<N>/` with the largest `<N>`, of `acceptance-criteria`, `spec`,
-`demo-scenarios`, `build-plan` and `questions`.
+`demo-scenarios`, `build-plan` and `questions`. With "No acceptance criteria.", read its
+files and the points in place of the criteria.
 
 ## Stop conditions
 

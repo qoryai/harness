@@ -160,26 +160,27 @@ const VERDICT_UNREAD = 'The run cannot read the verdict that it recorded.';
 // of root, a regular file of at most MAX_BYTES, against the recorded verdict that verdict
 // returns. With no such function, file or verdict, or the verdict escalate, it returns none.
 // verdict throws Missing with the fix when the lookup of the verdict fails: verdictFindings
-// throws it on.
-function verdictFindings(root, def, names, verdict) {
+// throws it on. workflow is the name of the workflow of the session, or null when it is
+// unknown: def.verdict gets it last.
+function verdictFindings(root, def, names, verdict, workflow) {
   if (!verdict || !def.verdict || !names.includes(def.main)) return [];
   const file = path.join(root, def.main);
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.size > MAX_BYTES) return [];
   const body = verdict();
   if (!isObject(body) || body.verdict === 'escalate') return [];
-  return def.verdict(fs.readFileSync(file, 'utf8'), body);
+  return def.verdict(fs.readFileSync(file, 'utf8'), body, workflow);
 }
 
 // compareDraft returns the results of found, the findings of the check of the draft of def
 // with the files names, plus the fixes of verdictFindings, as endDrafts lists them: the line
 // before the findings, which counts both kinds; then the findings of the check; then the fixes
 // of the verdict; then the line of a failed lookup of the verdict.
-function compareDraft(root, def, names, found, verdict) {
+function compareDraft(root, def, names, found, verdict, workflow) {
   let unread = [];
   let compared = [];
   try {
-    compared = verdictFindings(root, def, names, verdict);
+    compared = verdictFindings(root, def, names, verdict, workflow);
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     unread = [{ line: error.message, point: VERDICT_UNREAD }];
@@ -206,12 +207,12 @@ function topFiles(root, view) {
 // verdictDrafts returns the results of verdictFindings for each draft at the top of root of
 // types, as endDrafts lists them, and checks nothing else: end runs it for a run that has
 // ended with points.json and a recorded verdict.
-function verdictDrafts(root, types, verdict) {
+function verdictDrafts(root, types, verdict, workflow) {
   const top = topFiles(root, null);
   return types.flatMap((def) => {
     const names = top.filter((name) => allowed(def, name));
     if (!names.length || (def.draft && !def.draft(names))) return [];
-    return compareDraft(root, def, names, [], verdict);
+    return compareDraft(root, def, names, [], verdict, workflow);
   });
 }
 
@@ -230,10 +231,11 @@ function verdictDrafts(root, types, verdict) {
 // when given, returns the body of the verdict that the run recorded, or null, or throws
 // Missing with the fix when its lookup fails: for each type with verdict, such as proposal,
 // the fixes that def.verdict returns for its main file at the top are findings of its draft,
-// also when the draft is unchanged, and a failed lookup is a finding.
+// also when the draft is unchanged, and a failed lookup is a finding. workflow is that of
+// verdictFindings.
 function endDrafts(root, home, types, {
   store = root, view = null, base = null, checked = new Map(), place = {}, verdict = null,
-  plugin = null,
+  workflow = null, plugin = null,
 } = {}) {
   const offline = Boolean(view);
   const drafts = [];
@@ -261,7 +263,7 @@ function endDrafts(root, home, types, {
         else if (found.length) found = [[error.message, ...(error.more || [])].join('\n')];
       }
     }
-    drafts.push(...compareDraft(root, def, names, found, verdict));
+    drafts.push(...compareDraft(root, def, names, found, verdict, workflow));
   }
   return drafts;
 }

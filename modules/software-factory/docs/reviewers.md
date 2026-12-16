@@ -11,7 +11,7 @@ commit `b49421da`.
 
 An agent with no `paths` key reads every change
 (`qory contracts/harness/v1/README.md:1670-1677`), so the three reviewers have no `paths`
-key (`qory-module.yaml:87-88`). qory reads `paths` as one glob or a list of one glob or
+key (`qory-module.yaml:99-100`). qory reads `paths` as one glob or a list of one glob or
 more, so an empty list, `paths: []`, fails qory's read of the module, with this fix line
 (`qory internal/module/references.go:332-351`, `:389-410`,
 `qory internal/module/module.go:918`):
@@ -40,11 +40,11 @@ a run that writes"). This section cites qory at commit `1ce3b162`.
   (`skills/workflow-review-implementation/SKILL.md:127-130`). It matches the surface rules
   by the path, judges it by the Files of that folder, and keeps the name in each line, so a
   `go-back` point shows `<name>: <path>`
-  (`skills/running-a-software-workflow/verbs/screens.cjs:193-226`, `:302-327`).
+  (`skills/running-a-software-workflow/verbs/screens.cjs:201-234`, `:310-335`).
 - `built` reads the base of the first row of each folder in the session's rows of the build
   ledger against the commit of that folder: `qory.review_session.commit` for the first
   folder, and the `commit` of its entry in `repositories` for another. A folder with no such
-  entry starts the reviewers (`skills/running-a-software-workflow/verbs/built.cjs:135-162`,
+  entry starts the reviewers (`skills/running-a-software-workflow/verbs/built.cjs:134-161`,
   `:338`). Commits in a folder where the session has no row, such as those that qory commits
   after it, count for nothing: the next round reviews them. `go-back` reads the rows and the
   list that `screens` wrote, and `fixes` reads the newest verdict, so neither reads a

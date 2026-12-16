@@ -1,15 +1,16 @@
 apiVersion: qory.dev/v1alpha1
 name: Software factory
-summary: Agents change code in your repositories. Each ticket needs a repository.
+summary: Agents change code in your repositories. Each work item needs a repository.
 description: |-
-  Each ticket comes from a work source, such as an issue tracker. Agents take the ticket through the stages. A member approves the result of each stage before the next stage starts, except Build, whose approval Qory Apiary records with no member after a clean review, or with the member who accepts an escalation. Changes go to your repositories through the destination you connect.
+  Each work item starts from a ticket, or from a change request. Agents take it through the stages. A member approves the result of each stage before the next stage starts, except Build, whose approval Qory Apiary records with no member after a clean review, or with the member who accepts an escalation. Changes go to your repositories through the destination you connect.
 
   You connect: where work comes from, where changes go, and a model.
 type: qory.software
 stack: software
 process:
-  schema: qory.process/v1
+  schema: qory.process/v2
   machine: default
+  chain_limit: 5
   tracks:
     - id: standard
       name: Standard
@@ -23,176 +24,268 @@ process:
         borders, corner radius or shadows) that keeps what the product does. The work item
         skips Shape and Verify's run. One session makes the change, and one short review
         reads it.
-  stages:
-    - id: st_r79kph11eg
-      name: Explore
-      description: >-
-        Agents read the ticket and its comments, read the destinations that the ticket
-        concerns, and write questions for members about what the ticket leaves open. The
-        stage ends with a proposal: the general direction for solving the ticket and the
-        destinations it changes.
-      inputs: []
-      sequence:
-        - loop:
-            rounds: 2
-            body:
-              - workflow: analyze-request
-      outputs:
-        - type: proposal
-          required: true
-      gate: {kind: person, approvers: members, tracks: [standard, fast-track]}
-    - id: st_p9w5cvh311
-      name: Shape
-      description: >-
-        Agents turn the ticket and the proposal into a spec of the rules that change, and
-        into acceptance criteria: at most seven statements of when the work is done. Where
-        the change needs them, agents record technical decisions, draw mockups of changed
-        screens, and write demo scenarios for what a person sees. The stage ends with a spec
-        and acceptance criteria, plus any of those.
-      inputs:
-        - type: proposal
-          required: false
-      sequence:
-        - workflow: write-specification
-      outputs:
-        - type: spec
-          required: true
-        - type: acceptance-criteria
-          required: true
-        - type: decision-record
-          required: false
-        - type: mockup
-          required: false
-        - type: demo-scenarios
-          required: false
-      gate: {kind: person, approvers: members}
-      unless: {track: fast-track}
-    - id: st_6ns22c4pav
-      name: Build
-      description: >-
-        Agents plan, make and review the change. It is sent as work in progress.
-      shared_run: true
-      inputs:
-        - type: proposal
-          required: true
-        - type: spec
-          required: true
+  processes:
+    - id: pr_7whv0xsbsg
+      name: Deliver
+      start: {take_in: true}
+      start_stage:
+        picked_by: pr_sh3kxwa7kb
+        from: [st_p9w5cvh311, st_6ns22c4pav, st_m1mqbeywdg]
+        default: st_m1mqbeywdg
+      stages:
+        - id: st_r79kph11eg
+          name: Explore
+          description: >-
+            Agents read the ticket and its comments, read the destinations that the ticket
+            concerns, and write questions for members about what the ticket leaves open. The
+            stage ends with a proposal: the general direction for solving the ticket and the
+            destinations it changes.
+          inputs: []
+          sequence:
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: analyze-request
+          outputs:
+            - type: proposal
+              required: true
+          gate: {kind: person, approvers: members, tracks: [standard, fast-track]}
+        - id: st_p9w5cvh311
+          name: Shape
+          description: >-
+            Agents turn the ticket or the change request into a spec and at most seven
+            acceptance criteria. Where needed, they add a proposal, technical decisions,
+            mockups and demo scenarios.
+          inputs:
+            - type: proposal
+              required: false
+          sequence:
+            - workflow: write-specification
+          outputs:
+            - type: spec
+              required: true
+            - type: acceptance-criteria
+              required: true
+            - type: proposal
+              required: false
+            - type: decision-record
+              required: false
+            - type: mockup
+              required: false
+            - type: demo-scenarios
+              required: false
+          gate: {kind: person, approvers: members}
           unless: {track: fast-track}
-        - type: acceptance-criteria
-          required: true
-          unless: {track: fast-track}
-        - type: demo-scenarios
-          required: false
-      sequence:
-        - loop:
-            rounds: 2
-            body:
-              - workflow: analyze-feedback
-                when: {feedback: new}
-        - loop:
-            rounds: 2
-            body:
-              - workflow: plan-implementation
-          unless: {track: fast-track}
-        - loop:
-            rounds: 2
-            body:
-              - workflow: write-acceptance-checks
-                return: {stage: st_6ns22c4pav, limit: 2}
-          unless: {track: fast-track}
-        - loop:
-            rounds: 2
-            body:
-              - workflow: implement-plan
-              - workflow: review-implementation
-                return: {stage: st_6ns22c4pav, limit: 2}
-          unless: {track: fast-track}
-        - loop:
-            rounds: 2
-            body:
-              - workflow: implement-fast-track
-              - workflow: review-fast-track
-          when: {track: fast-track}
-      outputs:
-        - type: pull-request
-          required: true
-        - type: questions
-          required: false
-        - type: build-report
-          required: true
-        - type: build-plan
-          required: false
-        - type: acceptance-lock
-          required: false
-        - type: build-ledger
-          required: false
-        - type: demo-script
-          required: false
-        - type: screenshot
-          required: false
-        - type: feedback
-          required: false
-      gate: {kind: none}
-    - id: st_m1mqbeywdg
-      name: Verify
-      description: >-
-        Agents record each demo scenario as a demo video or pictures on the approved commit.
-        They run the acceptance checks from Build. Then they mark each acceptance criterion
-        Met or Not met. If a criterion is not met, or a demo fails in the app's setup, the
-        work item returns to Build, at most 2 times for each reason. The stage changes no
-        code. It ends with the verification and the recorded demos. On the Fast track, no
-        agent runs here: you check and approve the change.
-      shared_run: true
-      inputs:
-        - type: pull-request
-          required: true
-        - type: spec
-          required: true
-          unless: {track: fast-track}
-        - type: acceptance-criteria
-          required: true
-          unless: {track: fast-track}
-        - type: acceptance-lock
-          required: false
-        - type: build-ledger
-          required: false
-        - type: build-plan
-          required: false
-        - type: demo-scenarios
-          required: false
-        - type: demo-script
-          required: false
-      sequence:
-        - workflow: record-demos
-          return: {stage: st_6ns22c4pav, limit: 2}
-          when: {input: demo-scenarios}
-        - workflow: verify-implementation
-          unless: {track: fast-track}
-        - workflow: review-verification
-          return: {stage: st_6ns22c4pav, limit: 2}
-          unless: {track: fast-track}
-      outputs:
-        - type: verification
-          required: true
-          unless: {track: fast-track}
-        - type: demo-evidence
-          required: false
-        - type: demo-video
-          required: false
-        - type: screenshot
-          required: false
-        - type: walkthrough
-          required: false
-      gate: {kind: person, approvers: members}
-    - id: st_k9kpv17xmy
-      name: Release
-      description: >-
-        The change is handed over for review.
-      hands_over: true
-      inputs: []
-      sequence: []
-      outputs: []
-      gate: {kind: person, approvers: members}
+        - id: st_6ns22c4pav
+          name: Build
+          description: >-
+            Agents plan, make and review the change. A new change request is sent as work in
+            progress.
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: true
+            - type: spec
+              required: true
+              unless: {track: fast-track}
+            - type: acceptance-criteria
+              required: true
+              unless: {track: fast-track}
+            - type: demo-scenarios
+              required: false
+          sequence:
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: plan-implementation
+              unless: {track: fast-track}
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: write-acceptance-checks
+                    return: {stage: st_6ns22c4pav, limit: 2}
+              unless: {track: fast-track}
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: implement-plan
+                  - workflow: review-implementation
+                    return: {stage: st_6ns22c4pav, limit: 2}
+              unless: {track: fast-track}
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: implement-fast-track
+                  - workflow: review-fast-track
+              when: {track: fast-track}
+          outputs:
+            - type: pull-request
+              required: true
+            - type: questions
+              required: false
+            - type: build-report
+              required: true
+            - type: build-plan
+              required: false
+            - type: acceptance-lock
+              required: false
+            - type: build-ledger
+              required: false
+            - type: demo-script
+              required: false
+            - type: screenshot
+              required: false
+            - type: feedback
+              required: false
+          gate: {kind: none}
+        - id: st_m1mqbeywdg
+          name: Verify
+          description: >-
+            Agents record each demo scenario as a demo video or pictures, run the acceptance
+            checks from Build, and mark each acceptance criterion Met or Not met. When
+            Verify finds a failure, the work item returns to Build, at most 2 times for the
+            same failure. The stage changes no code. It ends with the verification and the
+            recorded demos. On the Fast track, no agent runs here: you check and approve the
+            change.
+          shared_run: true
+          inputs:
+            - type: pull-request
+              required: true
+            - type: spec
+              required: true
+              unless: {track: fast-track}
+            - type: acceptance-criteria
+              required: true
+              unless: {track: fast-track}
+            - type: acceptance-lock
+              required: false
+            - type: build-ledger
+              required: false
+            - type: build-plan
+              required: false
+            - type: demo-scenarios
+              required: false
+            - type: demo-script
+              required: false
+          sequence:
+            - workflow: record-demos
+              return: {stage: st_6ns22c4pav, limit: 2}
+              when: {input: demo-scenarios}
+            - workflow: verify-implementation
+              unless: {track: fast-track}
+            - workflow: review-verification
+              return: {stage: st_6ns22c4pav, limit: 2}
+              unless: {track: fast-track}
+          outputs:
+            - type: verification
+              required: true
+              unless: {track: fast-track}
+            - type: demo-evidence
+              required: false
+            - type: demo-video
+              required: false
+            - type: screenshot
+              required: false
+            - type: walkthrough
+              required: false
+          gate: {kind: person, approvers: members}
+        - id: st_k9kpv17xmy
+          name: Release
+          description: >-
+            The change is handed over for review.
+          hands_over: true
+          inputs: []
+          sequence: []
+          outputs: []
+          gate: {kind: person, approvers: members}
+    - id: pr_8htn51amwd
+      name: Resolve conflicts
+      start: {event: change.conflicted, member: true}
+      round_limit: 2
+      stages:
+        - id: st_7j81k6kkdz
+          name: Resolve conflicts
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: false
+            - type: acceptance-criteria
+              required: false
+            - type: build-plan
+              required: false
+            - type: acceptance-lock
+              required: false
+          sequence:
+            - workflow: resolve-conflicts
+          outputs:
+            - type: questions
+              required: false
+          gate: {kind: none}
+    - id: pr_sh3kxwa7kb
+      name: Analyze feedback
+      start:
+        feedback: new
+        member: true
+        when: {stage_reached: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}}
+      round_limit: 2
+      stages:
+        - id: st_zr4p98sye1
+          name: Analyze feedback
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: false
+            - type: spec
+              required: false
+            - type: acceptance-criteria
+              required: false
+            - type: demo-scenarios
+              required: false
+          sequence:
+            - workflow: analyze-feedback
+          outputs:
+            - type: feedback
+              required: false
+            - type: questions
+              required: false
+            - type: build-ledger
+              required: false
+          gate: {kind: none}
+      then:
+        changes-requested: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}
+    - id: pr_1s52kpm3y1
+      name: Fix failed checks
+      start: {event: change.checks_failed, member: true}
+      round_limit: 2
+      stages:
+        - id: st_dv07zvw92x
+          name: Fix failed checks
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: false
+            - type: acceptance-criteria
+              required: false
+            - type: build-plan
+              required: false
+            - type: acceptance-lock
+              required: false
+          sequence:
+            - workflow: fix-failed-checks
+          outputs:
+            - type: questions
+              required: false
+          gate: {kind: none}
+    - id: pr_mk63qn1fdz
+      name: Update from base
+      start: {event: change.out_of_date}
+      round_limit: 2
+      access: write
+      stages:
+        - id: st_2p9202s6j9
+          name: Update from base
+          sequence: []
+          gate: {kind: none}
 artifact_types:
   - name: acceptance-criteria
   - name: verification

@@ -8,6 +8,93 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `analyze-feedback` picks the stage where a work item taken in from a change request
+  starts, as `start_stage.picked_by` of Deliver sets. With no stage in `work-item show` and
+  a `change-description` of Qory Apiary in the artifacts, the triager reads that
+  description, the notes of the take in and the diff, and the run sends its pick and one
+  reason with `qory run verdict passed --stage <id> --stage-reason "<reason>"`. With no
+  pick, the run escalates with "The run could not pick where the work starts." The notes
+  count as sorted: each change that they ask for is a fix at the stage that makes the
+  change, and elsewhere they have no point. `checks.cjs stage-ids` prints the stages of
+  `start_stage.from`, and `feedback open` reads notes of the kinds `comment` and `take_in`.
+- While a work item from a change request has no acceptance criteria, no request in its
+  feedback is a change of a criterion. Criteria of a cancelled run count as none, unless a
+  gate approved them; withdrawn criteria count.
+- Shape runs on a work item taken in from a change request. With no proposal, it writes
+  one from the change description, the notes of the take in and the code of the change
+  request, always on the Standard track. A later run of Shape updates that proposal only
+  where feedback changes it. `checks.cjs shape-proposal` prints which. The proposal, the
+  spec and the criteria cover the whole change, and state no part of it as done. Shape may
+  output a `proposal`, the summary and the descriptions of the template, Shape and Build
+  cover such a work item, and Verify's description is shorter. The end check asks for a
+  track only in the verdict of `analyze-request`, because the gate of Shape offers none.
+- `end --offline` takes a version that Qory Apiary wrote, with a `writer` of the kind
+  `apiary`.
+- Build runs on a work item taken in from a change request that has no acceptance criteria.
+  `plan-implementation` plans from the change description, the `fix` points of its feedback
+  and the code of the change request: each Criteria cell is `none`, and the plan has no
+  deliverable when the code already does what was asked. `write-acceptance-checks` writes
+  no check, no screen change needs a demo criterion, and the acceptance reviewer judges the
+  change against the description and the points. The build report says "No acceptance
+  checks: the work item has no acceptance criteria." Any other work item with no criteria
+  still stops.
+- On a work item taken in from a change request, Build writes no pull request and records no
+  criterion as already met. The scope of each step but `checks` also has the files of the
+  change request, up to where Build's first step started, also with no build plan; the
+  developer and the debugger of a fix get them as "Also in the Files:". The revert of a
+  fast-track attempt takes the working folder back to where the attempt began, not to the
+  branch cut.
+- Verify runs on a work item taken in from a change request that has no acceptance criteria,
+  also as its first stage. `matrix --no-criteria` writes a verification with an empty matrix
+  and no `criteria_version`, and the reviewers of the verification read no criteria and no
+  lock. The walkthrough has `## What was asked` in place of `## Criteria`: each part of the
+  change description and each `fix` point, with the lines that show it. On any work item
+  taken in from a change request, `files` takes the change from `qory.branch_base` to HEAD,
+  as Build writes no pull request, and a skip mark of the person is no finding of
+  `tamper-reviewer`.
+- In the folder of a named change request, `scope --plan --folder <name>` allows the files
+  of that change request and the conflicts of the merge of its base, the check of a fix of
+  `resolve-conflicts` and `fix-failed-checks` there.
+- With no build plan, `run lint`, `run types` and `run build` run the commands of
+  `qory.yaml`, and `run targeted` its `test` command, as on the fast track. So
+  `fix-failed-checks` and `resolve-conflicts` work on a work item with no build plan.
+- The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of
+  their lanes (1240 (a)): Deliver, Resolve conflicts, Analyze feedback, Fix failed checks
+  and Update from base. Each has one stage with one workflow, no loop, the gate `none` and
+  `shared_run: true`, and starts at most 2 times before a member is asked. Resolve conflicts
+  starts on the event `change.conflicted` and Fix failed checks on `change.checks_failed`,
+  each also from the menu. Neither has a `then`: they move no stage of Deliver. The stack
+  `software` declares both workflows, and the settings allow their skills. The registry
+  lists both under the new member `writes_in_any_stage`, the workflows whose session writes
+  in any stage, which the end check of uncommitted changes reads.
+- The workflow `fix-failed-checks`, in the skill `workflow-fix-failed-checks`: when the
+  checks of an open change request fail, it fixes them in the change. It takes the failed
+  checks from the newest `change.checks_failed` note, while its `event.key` is the head
+  commit of the change, as checks of the working folder: no note names its change request
+  yet. A note of an older head is no work: the new head gets its own checks. It finds the
+  command of each in the repository, and runs it with the checks script. The developer
+  makes one fix of each, inside what the approved plan allows. A check that it cannot fix or
+  run ends with a point for a member, with its name, never with `passed`. A merge of the
+  base in progress, and a run with no open note, start no agent and end with a point.
+- The workflow `resolve-conflicts`, in the skill `workflow-resolve-conflicts`: when qory's
+  merge of the base has conflicts, the developer resolves them once, and the session runs
+  the build and the tests of the plan. qory commits the merge. A conflict
+  that hides a choice about the product ends with a question to a member, and a merge that
+  the run cannot resolve is taken back, so qory pushes nothing more of it. In the folder of
+  another change request, the developer may change the files that conflict, and no check
+  runs there yet. There and on the fast track, the session finds each other file that the
+  developer changed. With no merge of the base in progress and none that qory left, the run
+  passes with "The base merged with no conflict."
+  - `scope`, `freeze`, `prove` and the scan for keys read `qory.merge_start` and
+    `qory.unfinished_merge_commits`, and take only the resolution as the change while that
+    merge is in progress.
+  - `run targeted` with no path runs the `test` command of `qory.yaml` on the fast track,
+    with the limit `full_suite`, and its exit status is the result. The developer runs it
+    only when the session gives it that call, so the fast track of Deliver runs as before.
+- `checks.cjs feedback build` prints "Build: needed" when Build has work to do after
+  `analyze-feedback`, else "Build: not needed". Build has work for a fix with no done row in
+  the build ledger, a criterion change with no version, and a version that a criterion
+  change made with no `passed` of `review-implementation` after it.
 - `versions.cjs time <type> <N>` prints the time of a version, and `versions.cjs time` the
   largest `at` of `index.json`, of any type. A session takes the time from there, in place
   of a pattern on the one long line of `index.json`, which don't-ask mode can deny.
@@ -1276,12 +1363,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `pull-request`, its checkout is writable, and it has no `qory.review`,
   `qory.review_session` or `qory.hook_session`. A change is a tracked, staged or untracked
   file that git does not ignore, or a changed submodule, outside `.qory/`. The finding is
-  `Commit these changes, then end the session: the suite and the review read only committed
-  work.`, then `Not committed:` with at most 20 paths and their count. At the third failed
-  check, the point is "The Build session ended <n> times with changes it did not commit, so
-  the suite and the review could not check them.", where `<n>` counts the checks that found
-  a change. The check is the new registry member `end(io)`, which
-  `running-a-software-workflow` adds; other stacks are unchanged.
+  `Commit these changes, then end the session: qory pushes only committed work.`, then
+  `Not committed:` with at most 20 paths and their count. At the third failed check, the
+  point is "The run left changes uncommitted." A session of a workflow that the registry
+  lists under `writes_in_any_stage` counts in any stage, and a checkout with qory's merge of
+  the base in progress has no such change. The check is the new registry member `end(io)`,
+  which `running-a-software-workflow` adds; other stacks are unchanged.
 - After a step that fails in a session with a step done, the Build session commits the files
   that the failed step left, before it writes the text of the change. `git reset -q <base>`,
   with the `base` of the last row of the build ledger, keeps each file and takes the commits
@@ -2658,6 +2745,37 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `analyze-feedback` runs in its own process and records `changes-requested` when
+  `feedback build` prints "Build: needed", so `then` moves Deliver back to Build, and
+  `passed` otherwise, also when it finds no new feedback, so that fixes that an earlier run
+  sorted still reach Build. Its stage has no loop, so feedback that it cannot sort always
+  ends with `escalate` and the point "The feedback could not be sorted.", and the registry
+  no longer lists it under `ends_without_verdict`. The stage of Analyze feedback has the
+  optional output `build-ledger`, so that a pull fetches the newest build ledger, which the
+  open fixes come from.
+- `process.yaml` is a `qory.process/v2` document. One file lists every process of a
+  workspace, and a work item can be in several processes at once. Each process has a `pr_`
+  id, a name and its stages, and may have `start` (`take_in`, `event`, `feedback: new`,
+  `member: true`, and `when`), `then`, `round_limit`, `access` and `machine`. The process
+  that starts at take in may have `start_stage`, and the file may have `chain_limit`. A
+  `qory.process/v1` file still reads as one process that starts at take in. It needs a qory
+  and a Qory Apiary that read v2.
+  - `process.yaml` has five processes: Deliver, with today's five stages; Resolve
+    conflicts; Analyze feedback, whose `changes-requested` moves Deliver back to Build; Fix
+    failed checks; and Update from base, a stage with no workflow on the event
+    `change.out_of_date`. Each process but Deliver has `round_limit: 2`, so it starts at
+    most twice before a member is asked (1242 (a)).
+  - The copy of qory's `process.schema.json` gives `round_limit` the default 2, as qory's
+    does from `dc7435a0` (1242 (a)).
+  - Build has no loop of `analyze-feedback`: new feedback starts Analyze feedback, so one
+    feedback starts one run. Its stage reads Build's inputs, none of them required.
+  - Build, Verify and the stage of Analyze feedback have `shared_run: true`, since the run
+    contract no longer marks every stage from the work stage on.
+  - `schemas/process.schema.json` of `running-a-software-workflow` is the schema of the
+    file.
+  - `.github/workflows/check.yml` builds qory, and reads its contracts, at `f714a91c`, in
+    place of `8f103a38`: a qory that reads a `qory.process/v2` file. The copy of
+    `process.schema.json` is qory's at that commit.
 - A review finding marked `writer` and `no break` that is left after the last review gets no
   point, in every workflow, so the draft passes with it. Before, such findings sent
   `plan-implementation` and `write-acceptance-checks` round and spent both rounds of the
@@ -2691,8 +2809,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   id in a spec, and removes each one that the copy has. A reply with the outcome `changed`
   says in one sentence what changed.
 - `docs/process.md` says that a return of the work item to Build is not new feedback on its
-  own: `analyze-feedback` does not run first, and Build starts at its next entry. Before, it
-  named a run's return, a Move back on an escalation included, as feedback. (1255 (a))
+  own, so it starts no Analyze feedback, and Build starts again at its first entry. Before,
+  it named a run's return, a Move back on an escalation included, as feedback. (1255 (a))
 - A build plan and a fast-track proposal have no `lint`, `types`, `build` or `full` row,
   and a stored plan with those rows still passes its check, which ignores them. `run lint`,
   `run types` and `run build` run the command that `commands` of the repository's
@@ -4448,9 +4566,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `beforeAll` threw, now gets a line that names the failure, with its first line. `run
   targeted` prints "Fix the failure in <file>, then run targeted again." in place of "Remove
   the skip". `run locked` and Verify print "Fix the code until the locked check of <ac-N>
-  passes." with "<N> of its tests did not run after a failure in <file>", in place of "Report
-  to a member: the locked check of <ac-N> skips a test". When no other test failed, the line
-  of failed tests no longer prints.
+  passes." with "<N> of its tests did not run after a failure in <file>", in place of
+  "Report to a member: the locked check of <ac-N> skips a test". When no other test failed,
+  the line of failed tests no longer prints.
 - The shell forms that the skills and agents give quote each folder or path placeholder:
   `find`, `ls`, `grep`, `git add`, `git restore` and `run targeted`. A glob character in a
   name, such as `[locale]`, is then no glob.

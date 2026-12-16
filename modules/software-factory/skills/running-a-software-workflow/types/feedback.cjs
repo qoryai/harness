@@ -231,9 +231,18 @@ module.exports = (lib) => {
     const { context } = run;
     const track = added ? runTrack(context) : undefined;
     const fast = track === lib.TRACK_LISTS.track;
-    if (added && point.sort === 'fix' &&
-      (point.output !== undefined || point.item !== undefined ||
-        point.criterion !== undefined)) {
+    const words = ['output', 'item', 'criterion'].some((key) => point[key] !== undefined);
+    // Build reads only the fixes of a work item with no acceptance criteria.
+    if (added && !fast && lib.changeDescription(context) !== null &&
+      (point.sort === 'criterion-change' || words)) {
+      run.find(point.sort === 'criterion-change'
+        ? `Set the sort of ${which} to fix, with no output and no item.\nThe work item has no ` +
+          'acceptance criteria to change.'
+        : `Remove output, item and criterion from ${which}.\nThe work item has no ` +
+          'acceptance criteria.');
+      return;
+    }
+    if (added && point.sort === 'fix' && words) {
       wordsFix(run, point, which, source, fast, others);
     }
     if (added && point.sort === lib.OUTSIDE_SORT && track !== undefined && !fast) {

@@ -46,6 +46,9 @@ search the files of each folder on that line as those of the working folder, at
 With the lines "Changed:", "Added:" or "Removed:", the draft is a copy of the newest build
 plan: change only the deliverables that list one of those criteria.
 
+With "No acceptance criteria.", plan as `planning-builds` lists, and report no "Blocked:" on
+criteria, spec or demo.
+
 With a line "Feedback changes:", each "Fix first: p<N>: <change>" line under it is a point
 of `feedback.json`. For each criterion on the line whose check is
 `Tests`, change its `text` in `acceptance-criteria.json` at the top of the artifact folder

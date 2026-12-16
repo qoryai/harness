@@ -75,4 +75,5 @@ needs the time.
 Run `<qory> run verdict passed` once, after the last push, as the last command. A run that
 ends earlier or with another line runs no `passed`; its workflow's skill lists each end that
 runs `<qory> run verdict escalate`. After a command printed that the run has ended, or a
-verdict command failed, run no verdict, and end with its line.
+verdict command failed, unless your workflow resends it, run no verdict, and end with its
+line.

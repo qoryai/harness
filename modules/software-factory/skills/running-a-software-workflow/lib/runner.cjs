@@ -106,9 +106,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   }
 
   // The finding of each fault of a run, each a list of the entries of a record with its fix
-  // first: planWords for the command of a kind of the build plan, and lockedWords for the
-  // command of a locked check, which the session cannot change. An entry may have more lines:
-  // the fix on the first line, and the cause on the lines after it.
+  // first: planWords for the command of a kind, with key the key of its limit, and
+  // lockedWords for the command of a locked check, which the session cannot change. An entry
+  // may have more lines: the fix on the first line, and the cause on the lines after it.
   // A limit of MOST minutes cannot be raised, so the first line for it is another step.
   const raise = (key) => setting('command_limits_minutes', `/${key}`);
   // The reason when the command ran until the reserve before the cap of the Bash call.
@@ -119,9 +119,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     'command still ran after SIGKILL, so the check is red.';
   const ranPast = (minutes) => `It ran past its limit of ${minutes} minutes and was stopped` +
     `${minutes >= MOST ? ', the most that qory.yaml allows' : ''}.`;
-  const planWords = (name) => ({
+  const planWords = (name, { key = KEYS(name) } = {}) => ({
     timeout: (minutes) => [minutes < MOST
-      ? `Make the ${name} command faster, or raise ${raise(KEYS(name))}.`
+      ? `Make the ${name} command faster, or raise ${raise(key)}.`
       : `${name === 'targeted' ? 'Give run targeted fewer paths, or make' : 'Split'} the ` +
         `${name} command${name === 'targeted' ? ' faster' : ' into faster commands'}.`,
     ranPast(minutes)],
@@ -424,19 +424,21 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       'alone.']]);
   }
 
-  // fast runs the command of a fast check, lint, types or build, once: its exit status is the
-  // result. It returns { state, findings, reasons, result, logs }.
+  // fast runs the command of a fast check, lint, types or build, or the test command on the
+  // fast track, once: its exit status is the result. verb is the kind of run that runs it
+  // again. It returns { state, findings, reasons, result, logs }.
   function fast({
-    cwd, kind, command, minutes, logOf, env, minuteMs = 60000, cap = Infinity, proc,
+    cwd, kind, command, minutes, logOf, env, words = planWords(kind), verb = kind,
+    minuteMs = 60000, cap = Infinity, proc,
   }) {
     const log = logOf(0);
     const limitMs = minutes * minuteMs;
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
-    const reason = exitReason(planWords(kind), result, minutes, capped) ||
+    const reason = exitReason(words, result, minutes, capped) ||
       (result.exit === 0 ? null
-      : [`Fix what the ${kind} command reports, then run ${kind} again.\nIt exited ` +
+      : [`Fix what the ${kind} command reports, then run ${verb} again.\nIt exited ` +
         `${result.exit}.`]);
     return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result,
       logs: [log], reruns: [], counts: null };
@@ -674,9 +676,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
 
   // capOf returns the time, in milliseconds since the epoch, at which every command of the
   // call of io stops: RESERVE_MS before the cap of the Bash call, counted from the start of
-  // this process. io.callStart and io.capMs replace the start and the cap only in a test.
-  const capOf = (io) => (io.callStart === undefined ? performance.timeOrigin : io.callStart) +
-    (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
+  // this process. io.callStart and io.capMs replace the start and the cap only in a test. It
+  // is a whole number, as spawnSync takes no other timeout.
+  const capOf = (io) => Math.floor(io.callStart === undefined ? performance.timeOrigin
+    : io.callStart) + (io.capMs === undefined ? CAP_MS : io.capMs) - RESERVE_MS;
 
   // changeWords returns the findings of a fault of the run of command name of a module, which
   // the verb command runs, as planWords does for a kind of the build plan. takes is true when
@@ -721,7 +724,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result };
   }
 
-  return { targeted, fast, locked, readStep, change, judge, relative, capOf, RESERVE_MS };
+  return { targeted, fast, locked, readStep, change, judge, planWords, relative, capOf,
+    RESERVE_MS };
 };
 
 module.exports.MAX_STEP_BYTES = MAX_STEP_BYTES;

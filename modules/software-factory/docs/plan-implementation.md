@@ -13,8 +13,8 @@ answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs
 `skills/running-a-software-workflow/` read no such note.
 
 The answer still sets the limit for the next round: the session passes the notes to the
-planner (`skills/workflow-plan-implementation/SKILL.md:53-54`), and the planner and the
-check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:70-72`,
+planner (`skills/workflow-plan-implementation/SKILL.md:54-55`), and the planner and the
+check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:85-87`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
 The session ends the ledger step `plan` as `failed`
@@ -26,8 +26,8 @@ reason `plan-limit`, but no code writes it
 
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
-(`skills/workflow-plan-implementation/SKILL.md:57-58`,
-`skills/workflow-implement-plan/SKILL.md:235-238`). The planner follows each answer
+(`skills/workflow-plan-implementation/SKILL.md:58-59`,
+`skills/workflow-implement-plan/SKILL.md:237-240`). The planner follows each answer
 (`agents/build-planner.md:41-42`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:14-19`).
@@ -126,8 +126,9 @@ begin` gets the feedback as one more file, so a done plan does not replay.
 "Fix first:" line to the planner and the plan reviewer
 (`skills/workflow-plan-implementation/SKILL.md`, step 1). Those lines are the `run_again`
 points of the newest verdict when it is `changes-requested` of Build, such as the review
-findings that stopped the push of the plan. `analyze-feedback` ends `passed`, so a point of
-the feedback reaches the planner through `changes`, not through `fixes`.
+findings that stopped the push of the plan. The verdict of `analyze-feedback` is of its
+own stage and has no points, so a point of the feedback reaches the planner through
+`changes`, not through `fixes`.
 
 A member who picks "Undo this change" on such a record gets the approved words back. In the
 next run, `analyze-feedback` sorts the pick as a change of that criterion, when the run of
@@ -151,7 +152,8 @@ After the undo, no record opens that criterion again
 planner reports it as blocked when it still cannot be built, and the run asks. A member's
 tick or answer still opens it.
 
-The member's new answer reaches Build as feedback (`docs/process.md:103`). When no criterion
-changed since the acceptance lock, `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:238-242`), so the plan does not change for
+The member's new answer reaches Analyze feedback as feedback
+(`docs/process.md:252-257`). When no criterion changed since the acceptance lock,
+`plan-implementation` plans nothing
+(`skills/workflow-plan-implementation/SKILL.md:253-257`), so the plan does not change for
 the new answer.

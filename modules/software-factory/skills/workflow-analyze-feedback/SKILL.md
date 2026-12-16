@@ -1,6 +1,6 @@
 ---
 name: workflow-analyze-feedback
-description: "Orchestrate the first step of a Build run: sort a person's feedback."
+description: "Orchestrate the sort of a person's feedback, and send the work item back to Build when Build has work to do."
 ---
 
 # Analyze feedback
@@ -11,6 +11,7 @@ Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workfl
 ${qory:skills/running-a-software-workflow}. There, `<output>` is `feedback`, `<workflow>` is
 `analyze-feedback`, and in "Failures", `<output>` stands for "feedback". Without one, push
 nothing and end with "The run could not load the rules it needs, so it pushed no feedback."
+The stage has this one workflow and no loop, so an end through "Points" records `escalate`.
 
 `<folder>` is the artifact folder that the pull prints. `<skill folder>` is the folder of
 the skill `running-a-workflow`, not the folder of this skill.
@@ -22,7 +23,9 @@ the scenario writer, the questions writer and the reply writer.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. Also take its `stage.round` and `stage.rounds`.
+1. Pull, then run `<qory> work-item show`. When its `stage.id` is null and
+   `<skill folder>/checks.cjs stage-ids` prints a line "Stage:", do "The start of the work"
+   in place of steps 2 to 10.
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, each followed by lines such as "Words of <id>: <words>", and a last line that
    starts with "Open feedback:".
@@ -31,9 +34,10 @@ the scenario writer, the questions writer and the reply writer.
      "Questions with no answer".
    - With none of those three lines: when the `writer.run_id` of the newest `feedback` in
      `index.json` is the `run.id` of `work-item show`, start no agent, and go to step 9;
-     otherwise start no agent, push nothing, run
-     `<qory> run verdict passed`, and end with "The run found no new feedback, so it changed
-     nothing."
+     otherwise start no agent, push nothing, and run `feedback build` as step 10 lists: an
+     earlier run may have sorted fixes that Build has not built. End with "The run sent the
+     open fixes back to Build." for "Build: needed", else with "The run found no new
+     feedback, so it changed nothing."
    - With 2 or 3, end as "Failures" lists for the checks script.
 3. Start ${qory:agents/feedback-triager} with the input file's path, the artifact folder,
    the run's number, each line that step 2 printed, unchanged, and any finding to fix.
@@ -71,8 +75,24 @@ the scenario writer, the questions writer and the reply writer.
 10. Run `<skill folder>/checks.cjs feedback open` again. With a line "Not asked:", end as
     "Failures" lists for a step after the push. With a line "Waiting for an answer:", or an
     `answer` point that "Criterion changes" kept, do "Questions with no answer", with those
-    points too. Otherwise run `<qory> run verdict passed` as the last command, and end with
-    "The run sorted the feedback: <k> to fix in Build."
+    points too. Otherwise run `<skill folder>/checks.cjs feedback build`; with 2 or 3, end
+    as "Failures" lists. As the last command, run `<qory> run verdict changes-requested` for
+    its line "Build: needed", which sends the work item back to Build, else `<qory> run
+    verdict passed`. End with "The run sorted the feedback: <k> to fix in Build."
+
+## The start of the work
+
+1. Run `<skill folder>/checks.cjs feedback open`. With a `commit` in `qory.branch_base`,
+   `<diff>` is the path on the last line of
+   `<skill folder>/checks.cjs diff --from <commit>`, else `none`.
+2. Start the triager as step 3 of "The order of the run" lists, with those lines, "Pick the
+   start:", each "Stage:" line and "Diff: <diff>".
+3. Check, reply to and push any feedback as steps 4, 6 and 7 there list.
+4. With an `<id>` and `<reason>` under the triager's "Start:", run
+   `<qory> run verdict passed --stage <id> --stage-reason "<reason>"`; after a failure, fix
+   the flags and run it once more. End with "The work starts at <name>. <reason>", with the
+   stage's name. With none, end as "Points" lists, with one `run_again` point: "The run
+   could not pick where the work starts."
 
 ## Criterion changes
 
@@ -156,18 +176,11 @@ of these, by the words that follow in the context:
 
 ## Feedback that cannot be sorted
 
-Push nothing more. `<words>` is the text after "Words of <id>: " of the first source.
-
-In the last round of the loop, when `stage.round` of step 1 is `stage.rounds` or more, and
-also when either is null or step 1 got no work item, end as "Points" lists, with one
-`run_again` point. From step 4, its text is "The feedback could not be sorted." From step 5,
-its text is "The feedback could not be sorted: <why>." `<why>` is what in the feedback is
-unclear, in one clause, with the words of the feedback, such as "it does not say which of
-the two lists "<words>" means".
-
-In an earlier round, write no `points.json`, run no `<qory> run verdict` command, and end
-with "The run could not sort the feedback "<words>"." When the end check finds a draft that
-still fails its check, end again with no fix.
+Push nothing more, and end as "Points" lists, with one `run_again` point. `<words>` is the
+text after "Words of <id>: " of the first source. From step 4, its text is "The feedback
+could not be sorted." From step 5, its text is "The feedback could not be sorted: <why>."
+`<why>` is what in the feedback is unclear, in one clause, with the words of the feedback,
+such as "it does not say which of the two lists "<words>" means".
 
 ## A point outside the fast track
 

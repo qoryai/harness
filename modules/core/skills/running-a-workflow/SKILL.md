@@ -183,7 +183,7 @@ exists, else in `.qory/artifacts`. The file is a JSON list of 1 to 20 points, in
 of this skill's lines and findings. Each point has these members, and no other:
 
 - `text`: one sentence on one line of 1 to 500 characters, plain text with no Markdown, that
-  ends with a full stop.
+  ends with a full stop, or in an `answer` point with a question mark.
 - `action`: `answer` when the member answers a question, and `run_again` when another
   round can fix what is wrong. `go_back` only where the workflow you follow lists it, and
   only with `changes-requested`.

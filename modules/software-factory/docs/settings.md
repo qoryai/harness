@@ -28,19 +28,20 @@ for its report (`modules/core/skills/running-a-workflow/SKILL.md:27`).
 
 ## Files with secrets
 
-`settings/claude/settings.json:98-101` denies Read of `.env` and `.env.*`, at the top folder
-and in any folder, for the run and its agents. On Claude Code, this deny also keeps those
-files out of Grep and Glob. A rule on Read does not cover a shell `grep`, so the search
-forms keep their exclusion: `--exclude='.env*'` in `skills/exploring-code/SKILL.md:75-77`,
-`--exclude-from` with `modules/core/skills/run-artifacts/secret-files.txt`, which contains
-`.env*`, in the `grep` form of `agents/acceptance-check-writer.md`, and `glob: "!.env*"` in
-`modules/core/skills/run-artifacts/SKILL.md:22`. No test in
-`scripts/` checks these four deny rules.
+`settings/claude/settings.json:101-104` denies Read of `.env` and `.env.*`, at the top
+folder and in any folder, for the run and its agents. On Claude Code, this deny also keeps
+those files out of Grep and Glob. A rule on Read does not cover a shell `grep`, so the
+search forms keep their exclusion: `--exclude='.env*'` in
+`skills/exploring-code/SKILL.md:75-77`, `--exclude-from` with
+`modules/core/skills/run-artifacts/secret-files.txt`, which contains `.env*`, in the `grep`
+form of `agents/acceptance-check-writer.md`, and `glob: "!.env*"` in
+`modules/core/skills/run-artifacts/SKILL.md:22`. No test in `scripts/` checks these four
+deny rules.
 
 ## The mockup scripts of designer
 
 `designer` lists Bash for the two mockup scripts alone (`agents/designer.md:4`, `:9`).
-`settings/claude/settings.json:69-70` allows Bash for `pack-mockups.cjs` and
+`settings/claude/settings.json:72-73` allows Bash for `pack-mockups.cjs` and
 `render-mockups.cjs` by their whole path below `$QORY_HARNESS_HOME`. Each script is
 executable and lies in the folder of `designing-mockups`, which Claude Code states when the
 skill loads (`skills/designing-mockups/SKILL.md:82-85`).
@@ -56,7 +57,7 @@ skill loads (`skills/designing-mockups/SKILL.md:82-85`).
   and the settings of `core` allow the versions and checks scripts of `running-a-workflow`
   (`modules/core/settings/claude/settings.json:56-57`).
 
-`settings/claude/settings.json:102-103` denies `Edit` under `mockup-draft/` and under
+`settings/claude/settings.json:105-106` denies `Edit` under `mockup-draft/` and under
 `mockup-render/` of the artifact folder, so that only the mockup scripts write there. qory
 states that an Edit rule covers Write and that a deny wins over an allow
 (`qory cmd/settings_inline.go:186-196`).

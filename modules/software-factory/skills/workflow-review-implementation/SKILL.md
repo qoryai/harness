@@ -155,8 +155,9 @@ reviewer for that name.
 
 Pass each reviewer `<inputs>` and nothing else, except the lines of step 2, which
 `acceptance-reviewer` gets after it, and `<lock>` and `<criteria>`, which `test-reviewer`
-gets after it, in that order, when they exist. Read no report, start no reviewer again, and
-fix no report.
+gets after it, in that order, when they exist. For "A work item with no acceptance criteria"
+of `running-a-software-workflow`, `acceptance-reviewer` also gets its lines. Read no report,
+start no reviewer again, and fix no report.
 
 ## The round
 

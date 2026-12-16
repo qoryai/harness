@@ -48,7 +48,9 @@
 // The verb commands prints the check commands that the composed modules offer for the checkout,
 // which plan-implementation gives the code explorer and the build planner. The verb command runs a
 // change command that a module offers, such as the one that adds a package, for the developer
-// and the debugger (verbs/command.cjs).
+// and the debugger (verbs/command.cjs). The verb stage-ids prints the stages that
+// analyze-feedback picks the start of the work from (verbs/stage-ids.cjs), and the verb
+// shape-proposal prints what a run of Shape does with the proposal (verbs/shape-proposal.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With
@@ -175,6 +177,7 @@ function workflowChecks(core) {
     ...require('./verbs/feedback.cjs')(lib), ...require('./verbs/screens.cjs')(lib),
     ...require('./verbs/revert-attempt.cjs')(lib), ...require('./verbs/built.cjs')(lib),
     ...require('./verbs/commands.cjs')(lib), ...require('./verbs/command.cjs')(lib),
+    ...require('./verbs/stage-ids.cjs')(lib), ...require('./verbs/shape-proposal.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
   const trackedFiles = require('./lib/tracked-files.cjs')(lib);
@@ -197,20 +200,18 @@ function workflowChecks(core) {
       feedback.type,
     ].map(withContext),
     finding_kinds: FINDING_KINDS,
-    // analyze-feedback sorts the feedback in a loop whose entry has {feedback: new}. Its verdict
-    // changes-requested would count the feedback as handled, so Qory Apiary would pass the
-    // loop over with the feedback unsorted. When a draft still fails its check at the end, it
-    // ends with no verdict, and the loop runs it again. analyze-request runs in a loop too:
-    // a draft or a report that still fails at the end is work of the agents, which the next
-    // round does again, and a member sees it only after the last round.
-    ends_without_verdict: ['analyze-feedback', 'analyze-request'],
+    // analyze-request runs in a loop: a draft or a report that still fails at the end is work
+    // of the agents, which the next round does again, and a member sees it only after the last
+    // round. The stages of resolve-conflicts, analyze-feedback and fix-failed-checks have no
+    // loop, so their sessions escalate there with their line under unfinished.
+    ends_without_verdict: ['analyze-request'],
     // Qory Apiary leaves Explore's loop once the take in has a proposal, so no round follows
     // an Explore run of a work item that has one.
     loop_ends_with: { 'analyze-request': 'proposal' },
     // What each workflow could not finish, in one line for a member. When the third failed end
     // check has no point for a member, the session recorded no verdict, its workflow judges
     // and no round follows, the run escalates with this line as its one point. analyze-feedback
-    // writes the same line itself in its last round.
+    // writes the same line itself when its drafts still fail their checks.
     unfinished: {
       'analyze-request': 'The proposal could not be written.',
       'write-requirements': 'The spec could not be written.',
@@ -218,7 +219,9 @@ function workflowChecks(core) {
       'draw-mockups': 'The mockup could not be made.',
       'write-demo-scenarios': 'The demo scenarios could not be written.',
       'write-specification': 'The Shape stage could not be finished.',
+      'resolve-conflicts': 'The conflicts could not be resolved.',
       'analyze-feedback': 'The feedback could not be sorted.',
+      'fix-failed-checks': 'The failed checks could not be fixed.',
       'plan-implementation': 'The plan could not be finished.',
       'write-acceptance-checks': 'The acceptance checks could not be written.',
       'implement-plan': 'The change could not be built.',
@@ -229,6 +232,10 @@ function workflowChecks(core) {
       'review-verification': 'The verification could not be reviewed.',
       'record-demos': 'The demos could not be filmed.',
     },
+    // The workflows whose session commits in any stage, whatever outputs its stage has: the
+    // end check looks for changes outside a commit in each of their sessions
+    // (lib/uncommitted.cjs).
+    writes_in_any_stage: ['resolve-conflicts', 'fix-failed-checks'],
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows, and folder, which takes a name.
     ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check' &&
@@ -242,10 +249,10 @@ function workflowChecks(core) {
       bind(env, plugin);
       return trackedFiles(cwd, env, plugin);
     },
-    // The checks at the end of a Build session: no change outside a commit, no Blocked: line
-    // on a criterion or an answer without points.json, in a session of plan-implementation no demo
-    // scenario that is due (lib/demo-due.cjs) and no criterion that a point added with no
-    // record (lib/added-due.cjs), and in every session, no inputs.json or
+    // The checks at the end of a session that writes commits: no change outside a commit, no
+    // Blocked: line on a criterion or an answer without points.json, in a session of
+    // plan-implementation no demo scenario that is due (lib/demo-due.cjs) and no criterion that
+    // a point added with no record (lib/added-due.cjs), and in every session, no inputs.json or
     // qory.key_shapes that cannot be used, since then no scan for keys can run. With that
     // finding, the check of the changes outside a commit does not run: it shows their paths
     // only with the key shapes of the deployment.

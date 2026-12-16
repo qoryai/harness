@@ -336,13 +336,127 @@ function shownPattern(text, limit) {
 // EXCLUDED is the first line of the finding of excluded; the pattern is on the line after it.
 const EXCLUDED = 'Remove this line from .git/info/exclude, then run the verb again.';
 
+// baseMerge returns { start, draft, tip, fork, unfinished } of merge, qory's merge of the base
+// in the checkout cwd, as readStart of lib/start.cjs returns it: start is the merge-start
+// commit, draft and tip its two parents, the head of the work branch before the merge and the
+// head of the base, fork the merge base of those two, and unfinished the set of the commits that
+// qory made of a session that left conflict markers. It returns null for no merge, and for a
+// checkout that lacks one of the four commits: each commit then counts from each parent, and
+// the base's commits count.
+function baseMerge(cwd, env, merge) {
+  if (!merge || !resolve(cwd, env, merge.start)) return null;
+  const parents = parentsOf(cwd, env, merge.start);
+  if (parents.length !== 2 || !parents.every((one) => resolve(cwd, env, one))) return null;
+  const [draft, tip] = parents;
+  const found = git(cwd, ['merge-base', draft, tip], { env });
+  if (found.status !== 0) return null;
+  return { start: merge.start, draft, tip, fork: found.stdout.trim(),
+    unfinished: new Set(merge.unfinished) };
+}
+
+// inProgress reports whether merge, what baseMerge returns, is in progress in the checkout cwd:
+// MERGE_HEAD is the head of the base. qory commits that merge after the session.
+function inProgress(cwd, env, merge) {
+  if (!merge) return false;
+  const ran = git(cwd, ['rev-parse', '--verify', '-q', 'MERGE_HEAD'], { env });
+  return ran.status === 0 && ran.stdout.trim() === merge.tip;
+}
+
+// resolved returns each path, outside .qory, that the commit of merge, which is in progress in
+// the checkout work, will change, as countsFrom counts that commit: what the files differ in
+// from the commit that it counts from, and the untracked files.
+function resolved(Missing, work, env, merge) {
+  const from = countsFrom(merge, null, [work.commit, merge.tip]);
+  const paths = from.flatMap((one) => ok(Missing, work.top, ['diff', '--name-only', '-z',
+    '--no-renames', '--no-ext-diff', '--no-textconv', one, '--'],
+  'Run the verb in the checkout of the work', { env }).split('\0'));
+  return [...new Set([...paths, ...work.untracked])].filter((file) => file && !isQory(file));
+}
+
+// conflicts returns each path that conflicts in merge, what baseMerge returns: the paths that git
+// merge-tree lists for the draft and the tip of the base, as resolve-conflicts lists them. A
+// merge with no conflict, or one that git cannot redo, gives none.
+function conflicts(cwd, env, merge) {
+  if (!merge) return [];
+  const ran = git(cwd, ['-c', `attr.tree=${merge.draft}`, 'merge-tree', '--write-tree',
+    '--name-only', '--no-messages', '-z', merge.draft, merge.tip], { env });
+  return ran.status === 1 ? ran.stdout.split('\0').slice(1).filter(Boolean) : [];
+}
+
+// parentsOf returns the parents of commit, in their order.
+function parentsOf(cwd, env, commit) {
+  const ran = git(cwd, ['rev-parse', `${commit}^@`], { env });
+  return ran.status === 0 ? ran.stdout.split('\n').filter(Boolean) : [];
+}
+
+// countsFrom returns the commits that commit, with parents, counts from: its changes are its
+// differences from each of them. With merge, what baseMerge returns, as qory counts them
+// (qory docs/run.md, "The merge of the base"):
+// - a merge of the draft and the base, in that order, and an unfinished commit on the draft,
+//   from the merge-start commit;
+// - a merge of an unfinished commit and the base, in that order, from the unfinished commit,
+//   which has the changes of the base already.
+// Any other commit counts from each parent.
+function countsFrom(merge, commit, parents) {
+  if (!merge) return parents;
+  const [first, second] = parents;
+  const alone = parents.length === 1 && merge.unfinished.has(commit);
+  const merges = parents.length === 2 && second === merge.tip;
+  if (first === merge.draft && (alone || merges)) return [merge.start];
+  return merges && merge.unfinished.has(first) ? [first] : parents;
+}
+
+// qoryFrom returns the commit that the files under .qory of commit, with parents, count from,
+// when that is another one than countsFrom returns, else null. qory gives the two commits that
+// it makes of an unfinished merge the .qory of another commit (qory
+// internal/preparation/push.go, restoreLeftOut): an unfinished commit on the draft that of the
+// draft, and the merge of an unfinished commit and the base that of the merge-start commit.
+function qoryFrom(merge, commit, parents) {
+  if (!merge) return null;
+  const [first, second] = parents;
+  if (parents.length === 1) {
+    return first === merge.draft && merge.unfinished.has(commit) ? first : null;
+  }
+  return parents.length === 2 && second === merge.tip && merge.unfinished.has(first)
+    ? merge.start : null;
+}
+
+// commitsSince returns { commit, from, qory } for each commit of HEAD since base: from is what
+// countsFrom returns, and qory what qoryFrom returns. With merge, the commits of the base are
+// none of them.
+function commitsSince(Missing, cwd, env, base, merge, timeout) {
+  const out = ok(Missing, cwd, ['rev-list', '--parents', 'HEAD', '--not', base,
+    ...(merge ? [merge.tip] : []), '--'], 'Give --base a commit of this checkout',
+  { env, timeout });
+  return out.split('\n').filter(Boolean).map((line) => {
+    const [commit, ...parents] = line.split(' ');
+    return { commit, from: countsFrom(merge, commit, parents),
+      qory: qoryFrom(merge, commit, parents) };
+  });
+}
+
 // changedSince returns each path that a commit between base and HEAD changes, so that a
-// path that a later commit changes back counts too.
-function changedSince(Missing, cwd, env, base, timeout) {
-  const out = ok(Missing, cwd, ['log', '--no-show-signature', '--no-ext-diff', '--no-textconv',
-    '--format=', '--name-only', '-z', '--no-renames', '-m', `${base}..HEAD`, '--'],
-    'Give --base a commit of this checkout', { env, timeout });
-  return [...new Set(out.split('\0').filter(Boolean))];
+// path that a later commit changes back counts too. merge is what baseMerge returns. A path
+// under .qory of a commit with a qoryFrom counts from that one.
+function changedSince(Missing, cwd, env, base, timeout, merge = null) {
+  const fix = 'Give --base a commit of this checkout';
+  const split = (out) => out.split('\0').filter(Boolean);
+  if (!merge) {
+    return [...new Set(split(ok(Missing, cwd, ['log', '--no-show-signature', '--no-ext-diff',
+      '--no-textconv', '--format=', '--name-only', '-z', '--no-renames', '-m',
+      `${base}..HEAD`, '--'], fix, { env, timeout })))];
+  }
+  // git diff-tree compares the first commit of a line with each commit after it.
+  const paths = (lines) => split(ok(Missing, cwd, ['diff-tree', '--stdin', '--root', '-r', '-m',
+    '--no-commit-id', '--name-only', '-z', '--no-renames'], fix, { env, timeout,
+    input: lines.map((line) => `${line.join(' ')}\n`).join('') }));
+  const all = commitsSince(Missing, cwd, env, base, merge, timeout);
+  const made = all.filter((one) => one.qory);
+  return [...new Set([
+    ...paths(all.filter((one) => !one.qory).map(({ commit, from }) => [commit, ...from])),
+    ...paths(made.map(({ commit, from }) => [commit, ...from])).filter((file) => !isQory(file)),
+    ...paths(made.map(({ commit, qory }) => [commit, qory])).filter(isQory),
+  ])];
 }
 
 // unpushed returns the commits that qory pushes, oldest first, at most most + 1 of them:
@@ -350,10 +464,12 @@ function changedSince(Missing, cwd, env, base, timeout) {
 // remote-tracking branch has. With a base, no remote-tracking ref counts, so a ref that
 // an agent writes under .git/refs/remotes/ removes no commit from the list, and in a
 // clone of the checkout, whose remote-tracking branches are the checkout's branches, the
-// commits since base still count.
-function unpushed(Missing, cwd, env, base, most) {
+// commits since base still count. With merge, what baseMerge returns, the commits of the base
+// are none of them.
+function unpushed(Missing, cwd, env, base, most, merge = null) {
   const out = ok(Missing, cwd, ['rev-list', '--reverse', `--max-count=${most + 1}`, 'HEAD',
-    '--not', ...(base ? [base] : ['--remotes'])], 'Freeze the step again', { env });
+    '--not', ...(base ? [base] : ['--remotes']), ...(merge ? [merge.tip] : [])],
+  'Freeze the step again', { env });
   return out.split('\n').filter(Boolean);
 }
 
@@ -411,7 +527,7 @@ function checkout(Missing, io) {
 }
 
 module.exports = {
-  SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, changes, changedSince, unpushed,
-  emptyTree,
+  SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, changes, baseMerge, inProgress,
+  resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince, unpushed, emptyTree,
   emptyBlob, names, isQory, checkout, stagedTree,
 };

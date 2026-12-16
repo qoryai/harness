@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check right
 before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:387-393`, `:830-833`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:399-405`, `:843-846`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -24,7 +24,7 @@ during a check.
 
 A change that a check leaves on disk counts once a commit takes it in: `checks.cjs scope`
 exits 1 on a committed path outside the Files of the build plan
-(`skills/running-a-software-workflow/verbs/scope.cjs:407-430`).
+(`skills/running-a-software-workflow/verbs/scope.cjs:471-495`).
 
 ## What tamper-reviewer reads in Verify
 
@@ -32,9 +32,9 @@ After the lock, `tamper-reviewer` reads the diff of each folder of the run for a
 that the change edits and for a test that the change newly skips, and the copy of each
 folder for what a locked check runs or imports. It also reads `second/put-back.json` of the
 step results, each file that the list contains, and the log of each locked check
-(`skills/checking-tampering/SKILL.md:12-44`). A file of another folder of the run is in the
+(`skills/checking-tampering/SKILL.md:12-43`). A file of another folder of the run is in the
 `commit_folder` of that folder: its entry in the list has the folder's name as `repository`
-and no `review_copy` (`skills/checking-tampering/SKILL.md:38-40`). It reads no file as it
+and no `review_copy` (`skills/checking-tampering/SKILL.md:37-39`). It reads no file as it
 was during a check, so a file that a check changes and restores within one run does not show
 in what it reads.
 
@@ -52,7 +52,7 @@ In Build, `review-implementation` passes `test-reviewer` the paths of the newest
 lock that counts and of the criteria version that the lock proves, `criteria.version`. It
 pulls that version when the artifact folder lacks it, and ends the run as a failure when it
 cannot read either file (`skills/workflow-review-implementation/SKILL.md:94-106`,
-`:156-158`). The review takes each helper, fixture, setup file and config of the test runner
+`:156-160`). The review takes each helper, fixture, setup file and config of the test runner
 that the change adds, changes or deletes and that a locked check runs or reads. It judges
 whether the check still proves its criterion (`skills/checking-tests/SKILL.md:15-31`,
 `:54-60`). A dependency list or a lockfile is no test file there. The review covers every
@@ -76,7 +76,7 @@ and no check is no part of the put-back.
   lists.
 - `tamper-reviewer` reads the change of each file of a test tool, of each file in a folder
   beside a check folder, and of each file whose only use is the tests, in any folder,
-  whether an import links it or not (`skills/checking-tampering/SKILL.md:79-82`).
+  whether an import links it or not (`skills/checking-tampering/SKILL.md:82-85`).
   `put-back.json` lists only the files of a check folder and the files directly in a folder
   above (`qory internal/stepclone/putbacklist.go:17-18`), so the review finds the others in
   the diff.
@@ -102,9 +102,9 @@ another folder of the run is the head of that folder when the checks were locked
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
   temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:635`),
   and a step container of qory in Verify. Each check runs once, with no rerun
-  (`skills/running-a-software-workflow/lib/runner.cjs:445-450`), and a check whose state
+  (`skills/running-a-software-workflow/lib/runner.cjs:447-448`), and a check whose state
   differs from the first run is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:940-941`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:950-951`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."

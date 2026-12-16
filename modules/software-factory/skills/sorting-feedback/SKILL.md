@@ -50,6 +50,10 @@ code that the feedback is about. Then pick the first sort that fits:
 A `question` about one criterion has its `output` and `item`; any other has neither. With a
 pick, sort any other request in the note as above.
 
+With a `change-description` of Qory Apiary and no `acceptance-criteria`, read the
+description as criteria, and sort each request as a `fix` with no `output` and no `item`,
+or a `question`.
+
 ## A pick on a question of Build
 
 An answer that picks an option of a question of Build gets one point, with the title as its
@@ -159,3 +163,18 @@ file, and `<N>` the `number` of the version `approved_version` of the `proposal`
 
 A pick of "Change AC-N", "Withdraw AC-N" or "Add AC-N" is one `outside` point, with the
 request in plain words as its `change`.
+
+## The start of the work
+
+With "Pick the start:", read the newest `change-description`, the diff on "Diff:" and the
+files it changes. Pick the first "Stage:" line that fits:
+
+1. Nothing says what the change must do: the stage that settles it.
+2. A note or a `fix` that the change lacks asks for more, or the change misses its
+   description: the stage that makes it.
+3. Else: the stage that checks it.
+
+List under "Start:" the id and one short reason on what the change has or lacks, naming no
+stage. Only at the stage that makes it is each change that a note asks for a `fix`;
+elsewhere no note has a point. Write no `question`. List each other new source under "Left
+out:" with "read to pick the start".

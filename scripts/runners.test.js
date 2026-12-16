@@ -945,12 +945,93 @@ test('run: on the fast track, lint and build run the commands of qory.yaml', () 
     /^Ran no build command on [0-9a-f]{12}: qory\.yaml sets none\.$/);
 });
 
-test('run: on the fast track, targeted exits 3, and a proposal with no table too', () => {
-  const dir = checkout();
-  const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS));
+// TEST is the test command that the qory.yaml of a checkout sets: it exits 2 with FAKE_LINT.
+const TEST = { test: 'node tool/lint.js' };
+
+test('run targeted: on the fast track, it runs the test command of qory.yaml once, ' +
+  'with no path', () => {
+  const dir = checkout(null);
+  const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS), { commands: TEST });
   const got = call(dir, ['run', 'targeted', '--inputs', inputs]);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green\.$/);
+  const record = lastRecord(dir);
+  assert.deepEqual([record.kind, record.command, record.build_plan, record.paths,
+    record.limit_minutes, record.counts], ['targeted', 'node tool/lint.js', null, [], 60, null]);
+  // Its exit status is the result, and no line points at a plan.
+  const red = call(dir, ['run', 'targeted', '--inputs', inputs], { env: { FAKE_LINT: '1' } });
+  assert.equal(red.status, 1, red.out);
+  assert.equal(red.lines[0], 'Fix what the test command reports, then run targeted again.');
+  assert.doesNotMatch(red.out, /build plan|proposal/);
+  // A test that fails in the first run alone stays red: a rerun, with its path, would pass it.
+  const once = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
+    { commands: { test: 'node tool/runner.js' } });
+  const alone = call(dir, ['run', 'targeted', '--inputs', once],
+    { env: { FAKE_MODE: 'once', FAKE_COUNT: path.join(dir, 'out/once') } });
+  assert.equal(alone.status, 1, alone.out);
+  assert.deepEqual(lastRecord(dir).reruns, []);
+  const missing = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
+    { commands: { test: 'no-such-tool-of-the-test' } });
+  assert.equal(call(dir, ['run', 'targeted', '--inputs', missing]).lines[0],
+    'Install the tool that the test command needs.');
+  // With no test command in qory.yaml, it runs nothing.
+  const none = call(dir, ['run', 'targeted', '--inputs', proposed(dir,
+    proposalText(FAST_TRACK, COMMAND_ROWS))]);
+  assert.equal(none.status, 0, none.out);
+  assert.match(none.lines.at(-1),
+    /^Ran no targeted command on [0-9a-f]{12}: qory\.yaml sets no test command\.$/);
+});
+
+// Catches a fix of a failed check on a work item that started at Verify, with no build plan:
+// run must still run the commands of qory.yaml.
+test('run: with no build plan, targeted runs the test command of qory.yaml, and lint its ' +
+  'lint command', () => {
+  const dir = checkout(null);
+  const inputs = (commands) => inputsFile({ qory: { harness_extensions: {}, commands,
+    start_artifacts: planless() } });
+  const got = call(dir, ['run', 'targeted', '--inputs', inputs(TEST)]);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green\.$/);
+  const record = lastRecord(dir);
+  assert.deepEqual([record.command, record.build_plan, record.paths],
+    ['node tool/lint.js', null, []]);
+  const red = call(dir, ['run', 'targeted', '--inputs', inputs(TEST)],
+    { env: { FAKE_LINT: '1' } });
+  assert.equal(red.status, 1, red.out);
+  // A path changes nothing: the test command covers it.
+  const path = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs(TEST)]);
+  assert.equal(path.status, 0, path.out);
+  assert.equal(lastRecord(dir).command, 'node tool/lint.js');
+  const lint = call(dir, ['run', 'lint', '--inputs', inputs(LINT)]);
+  assert.equal(lint.status, 0, lint.out);
+  assert.match(lint.lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);
+  assert.equal(call(dir, ['run', 'lint', '--inputs', inputs(LINT)],
+    { env: { FAKE_LINT: '1' } }).status, 1);
+});
+
+test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
+  const dir = checkout(null);
+  const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
+    { commands: { test: 'node tool/runner.js' } });
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  data.qory.harness_extensions = ofInputs({ full_suite: 30, targeted_checks: 2 }).qory.harness_extensions;
+  fs.writeFileSync(inputs, JSON.stringify(data));
+  // A minute lasts 10 ms here, so the limit of 30 minutes lasts 300 ms.
+  const slow = call(dir, ['run', 'targeted', '--inputs', inputs], { env: { FAKE_MODE: 'sleep' }, minuteMs: 10 });
+  assert.equal(slow.status, 1, slow.out);
+  assert.deepEqual(slow.lines.slice(0, 2), ['Make the test command faster, or raise ' +
+    'command_limits_minutes.full_suite in qory.yaml.', '  It ran past its limit of 30 minutes and was stopped.']);
+  assert.equal(lastRecord(dir).limit_minutes, 30);
+});
+
+test('run: on the fast track, targeted with a path exits 3, and a proposal with no table ' +
+  'too', () => {
+  const dir = checkout();
+  const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS), { commands: TEST });
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs]);
   assert.equal(got.status, 3, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), ['Run lint or build: the fast track has no targeted command.',
+  assert.deepEqual(got.lines.slice(0, 2), [
+    'Give run targeted no path: the fast track runs only its full suite.',
     '  ## Commands of the approved proposal has no targeted row.']);
   const bare = proposed(dir, '## Track\n\n' + FAST_TRACK + '\n');
   const lint = call(dir, ['run', 'lint', '--inputs', bare]);
@@ -3534,7 +3615,8 @@ test('every kind of run in a run reads the build plan of qory.start_artifacts on
   }
 });
 
-test('a run reads the plan of its snapshot, and a snapshot with no plan stops', () => {
+test('a run reads the plan of its snapshot, and with a snapshot with no plan runs qory.yaml\'s ' +
+  'test command', () => {
   const dir = lockedCheckout();
   const env = { QORY_RUN_ID: 'run-1' };
   // The snapshot has the plan; the session's folder has another targeted command, which
@@ -3546,16 +3628,15 @@ test('a run reads the plan of its snapshot, and a snapshot with no plan stops', 
   const pinned = call(dir, ['run', 'targeted', '--inputs',
     inputsFile({ qory: { harness_extensions: {}, start_artifacts: snap } })], { env });
   assert.equal(pinned.status, 0, pinned.out);
-  // A snapshot whose index lists no artifact, as a dispatched run with no run API gets, has
-  // no build plan, and the run stops.
+  // A snapshot whose index lists no artifact has no build plan: run targeted runs the test
+  // command of qory.yaml, which sets none here.
   const bare = path.join(tmp, `start-bare-${++count}`);
   fs.mkdirSync(bare, { recursive: true });
   fs.writeFileSync(path.join(bare, 'index.json'), JSON.stringify({ version: 1, artifacts: [] }));
   const none = call(dir, ['run', 'targeted', '--inputs',
     inputsFile({ qory: { harness_extensions: {}, start_artifacts: bare } })], { env });
-  assert.equal(none.status, 3, none.out);
-  assert.equal(none.lines[0], 'Push the build plan, then pull the artifacts: index.json lists ' +
-    'no version of build-plan.');
+  assert.equal(none.status, 0, none.out);
+  assert.match(none.lines.at(-1), /: qory\.yaml sets no test command\.$/);
   // A file without the member start_artifacts is a fault.
   const missing = call(dir, ['run', 'targeted', '--inputs', inputsFile({ qory: {
     harness_extensions: {}, start_commits: [] } }, { bare: true })], { env });
@@ -4660,6 +4741,100 @@ function planless() {
   return folder;
 }
 
+// A plan whose targeted row runs the tests below tests/.
+const TESTS_PLAN = PLAN({ targeted: '| targeted | `node tool/runner.js {path}` | ' +
+  '`tests/**/*.test.js` | `out/junit.xml` | junit | repository: `package.json` |' });
+
+// Catches a fix on a person's change request that the scope refuses because no plan has its
+// files, and a scope that takes a file of Build for one of the change request.
+test('a change request: its files are in the scope of a fix, also with no build plan', () => {
+  const dir = checkout(TESTS_PLAN.replace(/^\| d-.*\n/gm, ''));
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  const start = commitFiles(dir, 'the person', { 'src/person.js': 'exports.p = 1;\n' });
+  const inputs = ({ why = 'source', artifacts, branch = tree } = {}) => inputsFile({ qory: {
+    harness_extensions: {}, start_commits: [{ path: dir, commit: start }],
+    branch_base: { commit: cut, tree: branch },
+    change_requests: [{ name: 'a-1', folder: '.', why }],
+    ...(artifacts ? { start_artifacts: artifacts } : {}) } });
+  const scope = (step, file, options) => {
+    write(dir, file, 'exports.q = 2;\n');
+    const got = call(dir, ['scope', step, '--inputs', inputs(options)]);
+    sh(dir, 'checkout', '-q', '.');
+    sh(dir, 'clean', '-qfd', '--', 'src', 'tests');
+    return got;
+  };
+  const none = { artifacts: planless() };
+  for (const step of ['fix:f1', 'fix:p1', '--plan']) {
+    for (const options of [{}, none]) {
+      const got = scope(step, 'src/person.js', options);
+      assert.equal(got.status, 0, `${step}: ${got.out}`);
+      assert.equal(scope(step, 'src/a.js', options).status, 1, step);
+    }
+  }
+  assert.deepEqual(scope('fix:f1', 'src/a.js', none).lines, ['Undo the change to "src/a.js", ' +
+    'or end the step as failed: it is outside the scope.',
+  '  The scope is the files of the change request.',
+  `Scanned 0 commits since ${start.slice(0, 12)} for keys: 0 findings.`,
+  'Checked 1 changed path against the files of the change request: 1 outside.']);
+  // Another change request, a base that the checkout lacks, and the step of the checks.
+  assert.equal(scope('fix:f1', 'src/person.js', { why: 'named' }).status, 1);
+  assert.equal(scope('fix:f1', 'src/person.js', { branch: 'c'.repeat(40) }).status, 1);
+  assert.equal(scope('checks', 'src/person.js').status, 1);
+});
+
+// Catches a later run of Build whose start commit has the commits of an earlier run: the
+// files that Build committed are not the change request's, but a file that both changed is.
+test('a change request: the files of an earlier run of Build are not its files', () => {
+  const dir = checkout(TESTS_PLAN.replace(/^\| d-.*\n/gm, ''));
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  const person = commitFiles(dir, 'the person', { 'src/person.js': 'exports.p = 1;\n' });
+  const built = commitFiles(dir, 'Build', { 'src/built.js': 'exports.b = 1;\n',
+    'src/person.js': 'exports.p = 2;\n' });
+  const artifacts = planless();
+  const ledger = (steps) => write(artifacts, '.reports/build-ledger.json', JSON.stringify({
+    steps, escalations: [] }));
+  const row = (base) => ({ id: 'fix:f1', pass: 1, kind: 'fix', workflow: 'implement-plan',
+    inputs: 'a'.repeat(64), state: 'done', base, commit: built, attempts: [], replays: 0,
+    started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' });
+  const scope = (file) => {
+    write(dir, file, 'exports.q = 3;\n');
+    const got = call(dir, ['scope', 'fix:f1', '--inputs', inputsFile({ qory: {
+      harness_extensions: {}, start_commits: [{ path: dir, commit: built }],
+      branch_base: { commit: cut, tree }, start_artifacts: artifacts,
+      change_requests: [{ name: 'a-1', folder: '.', why: 'source' }] } })]);
+    sh(dir, 'checkout', '-q', '.');
+    return got.status;
+  };
+  ledger([row(person)]);
+  assert.equal(scope('src/person.js'), 0);
+  assert.equal(scope('src/built.js'), 1);
+  // A row whose base is not on the branch, no row, and a ledger that cannot be read, leave
+  // the start commit: each file up to it is one of the change request.
+  for (const steps of [[row('e'.repeat(40))], [], 'none']) {
+    ledger(steps);
+    assert.equal(scope('src/built.js'), 0, JSON.stringify(steps));
+  }
+});
+
+// A plan with no deliverable has no path for the acceptance checks, which prove it.
+test('a change request: with no deliverable, a check is at any path of one targeted row', () => {
+  const bare = TESTS_PLAN.replace(/^\| d-.*\n/gm, '');
+  const scope = (text, why, step, file) => {
+    const dir = checkout(text);
+    write(dir, file, '// AC-1\n');
+    return call(dir, ['scope', step, '--inputs', inputsFile({ qory: { harness_extensions: {},
+      change_requests: [{ name: 'a-1', folder: '.', why }] } })]).status;
+  };
+  for (const step of ['checks', '--plan']) {
+    assert.equal(scope(bare, 'source', step, 'tests/new.test.js'), 0, step);
+    assert.equal(scope(bare, 'source', step, 'src/new.js'), 1, step);
+    assert.equal(scope(bare, 'named', step, 'tests/new.test.js'), 1, step);
+    assert.equal(scope(TESTS_PLAN, 'source', step, 'tests/new.test.js'), 1, step);
+  }
+});
+
 test('no build plan: an empty range passes, every changed path fails, and only a committed .qory path counts', () => {
   const dir = checkout();
   const none = planless();
@@ -4714,11 +4889,12 @@ test('no build plan: a missing index.json, a bad plan, the folder of the session
   fs.rmSync(path.join(listedNoFile, 'build-plan'), { recursive: true });
   for (const folder of [gone, bad, listedNoFile]) {
     assert.equal(call(dir, ['scope', '--plan', '--base', start, '--artifacts', folder]).status, 3, folder);
+    assert.equal(call(dir, ['run', 'lint', '--artifacts', folder]).status, 3, folder);
   }
   // Without --artifacts and start_artifacts, a session folder with no build plan stays exit 3.
   write(dir, '.qory/artifacts/index.json', JSON.stringify({ artifacts: [] }));
   assert.equal(call(dir, ['scope', '--plan']).status, 3);
-  assert.equal(call(dir, ['run', 'lint', '--artifacts', planless()]).status, 3);
+  assert.equal(call(dir, ['run', 'lint']).status, 3);
 });
 
 test('no build plan: a pinned folder that lists build-plan only as withdrawn counts as none', () => {
@@ -4734,11 +4910,10 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
   const got = call(clean(dir), ['scope', '--plan', '--base', start, '--artifacts', withdrawn]);
   assert.equal(got.status, 1, got.out);
   assert.equal(got.lines[4], 'Push a build plan before you change files: this session started with none, so its scope is empty.');
-  // run reads no build plan of the folder, as without --artifacts.
+  // run reads it as no build plan too, and runs the command of qory.yaml.
   const ran = call(dir, ['run', 'lint', '--artifacts', withdrawn]);
-  assert.equal(ran.status, 3, ran.out);
-  assert.equal(ran.lines[0], 'Push the build plan again, then pull the artifacts: index.json ' +
-    'lists build-plan as withdrawn.');
+  assert.equal(ran.status, 0, ran.out);
+  assert.match(ran.lines.at(-1), /^Ran no lint command on [0-9a-f]{12}: qory\.yaml sets none\.$/);
 });
 
 // ---- the revert of an attempt in a run: revert-attempt --inputs, and the scope of its commit --
@@ -5734,7 +5909,7 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
   }
   assert.equal(reads.length, 1);
   assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null, review: null,
-    track: null, branched: true, branchBase: null });
+    track: null, branched: true, branchBase: null, merge: null, source: false, named: false });
 });
 
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
@@ -10568,6 +10743,340 @@ test('in a run, the verbs that read the build plan stop without --inputs, but sc
   assert.equal(none.status, 0, none.out);
 });
 
+// ---- the commits around a merge of the base ------------------------------------------------
+
+// commitOn commits the tree of from with files, by path, null to delete, and with parents, in
+// that order, checks it out, and returns it.
+function commitOn(dir, parents, from, changed = {}) {
+  sh(dir, 'read-tree', '--reset', '-u', from);
+  for (const [file, text] of Object.entries(changed)) {
+    if (text === null) fs.rmSync(path.join(dir, file));
+    else write(dir, file, text);
+  }
+  sh(dir, 'add', '-A');
+  const made = sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit-tree',
+    sh(dir, 'write-tree'), ...parents.flatMap((parent) => ['-p', parent]), '-m', 'm');
+  sh(dir, 'reset', '-q', '--hard', made);
+  return made;
+}
+
+// conflicted makes a checkout as qory leaves it after a merge of the base with a conflict in
+// conflict.txt, as its tests do: root is the commit where the draft left the base, tip the
+// head of the base, which changes base.txt and a-base.txt too, with the files of more, draft
+// the head of the draft, which adds draft.txt, and start qory's merge-start commit, with the
+// conflict markers.
+function conflicted(more = {}) {
+  const dir = checkout();
+  const root = commitFiles(dir, 'root', { 'conflict.txt': 'same\n', 'base.txt': '0\n', 'a-base.txt': '0\n' });
+  const tip = commitFiles(dir, 'base', { 'conflict.txt': 'main\n', 'base.txt': '1\n', 'a-base.txt': '1\n', ...more });
+  const draft = commitOn(dir, [root], root, { 'draft.txt': '1\n', 'conflict.txt': 'draft\n' });
+  return { dir, root, tip, draft, start: mergeStart(dir, draft, tip) };
+}
+
+// mergeStart returns the merge-start commit of draft and tip, as qory makes it.
+function mergeStart(dir, draft, tip) {
+  const merged = childProcess.spawnSync('git', ['-C', dir, 'merge-tree', '--write-tree', draft, tip],
+    { encoding: 'utf8' });
+  assert.equal(merged.status, 1, merged.stderr);
+  const start = sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit-tree',
+    merged.stdout.split('\n')[0], '-p', draft, '-p', tip, '-m', 'merge start');
+  sh(dir, 'update-ref', 'refs/qory/merge-start', start);
+  return start;
+}
+
+// merging returns the inputs.json of a session that starts at commit from, after the merge of m,
+// with the commits of listed in qory.unfinished_merge_commits.
+const merging = (m, from, listed = [], more = {}) => inputsFile({ qory: {
+  harness_extensions: {}, start_commits: [{ path: m.dir, commit: from }], merge_start: m.start,
+  ...(listed.length ? { unfinished_merge_commits: listed } : {}), ...more } });
+
+// outsideOf returns the paths of the commits that scope finds outside the Files of the plan: no
+// file of conflicted is inside.
+function outsideOf(dir, inputs) {
+  const got = call(dir, ['scope', '--plan', '--inputs', inputs]);
+  const paths = got.lines.map((line) => /^Take "(.*)" out of the commits/.exec(line))
+    .filter(Boolean).map((found) => found[1]).sort();
+  assert.equal(got.status, paths.length ? 1 : 0, got.out + got.err);
+  return paths;
+}
+
+const BASE_PATHS = ['a-base.txt', 'base.txt', 'conflict.txt'];
+const ALL_PATHS = ['a-base.txt', 'base.txt', 'conflict.txt', 'draft.txt'];
+
+test('merge_start: the merge of the draft and the base counts from it, and a moved ref counts for nothing', () => {
+  const m = conflicted();
+  const merged = commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': 'both\n' });
+  sh(m.dir, 'update-ref', 'refs/qory/merge-start', merged);
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft)), ['conflict.txt']);
+  // A merge that keeps none of the base takes the changes of the base back out.
+  commitOn(m.dir, [m.draft, m.tip], m.draft);
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft)), BASE_PATHS);
+  // Without merge_start, the merge counts from each parent, and the base's commits count.
+  commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': 'both\n' });
+  assert.deepEqual(outsideOf(m.dir, started(m.dir, m.draft)), ALL_PATHS);
+});
+
+test('merge_start: a commit of an unfinished merge on the draft counts from it, and one that qory does not list from its parent', () => {
+  const m = conflicted();
+  const kept = commitOn(m.dir, [m.draft], m.start);
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft, [kept])), []);
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft)), BASE_PATHS);
+  const edited = commitOn(m.dir, [m.draft], m.start, { 'conflict.txt': 'edit\n' });
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft, [edited])), ['conflict.txt']);
+});
+
+test('merge_start: the merge after an unfinished one counts from the unfinished commit', () => {
+  const m = conflicted();
+  const kept = commitOn(m.dir, [m.draft], m.start, { 'z.txt': 'z\n' });
+  // The session resolves conflict.txt alone: not draft.txt, which the draft had before the run,
+  // nor z.txt of the session before it.
+  commitOn(m.dir, [kept, m.tip], kept, { 'conflict.txt': 'both\n' });
+  assert.deepEqual(outsideOf(m.dir, merging(m, kept, [kept])), ['conflict.txt']);
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft, [kept])), ['conflict.txt', 'z.txt']);
+  // The tree of the unfinished commit changes nothing, and the draft's tree takes the base out.
+  commitOn(m.dir, [kept, m.tip], kept);
+  assert.deepEqual(outsideOf(m.dir, merging(m, kept, [kept])), []);
+  commitOn(m.dir, [kept, m.tip], m.draft);
+  assert.deepEqual(outsideOf(m.dir, merging(m, kept, [kept])), [...BASE_PATHS, 'z.txt']);
+});
+
+test('merge_start: a file that one unfinished commit adds and the next deletes counts', () => {
+  const m = conflicted();
+  const first = commitOn(m.dir, [m.draft], m.start, { 'z.txt': 'z\n' });
+  const second = commitOn(m.dir, [first], m.start);
+  assert.deepEqual(outsideOf(m.dir, merging(m, first, [first, second])), ['z.txt']);
+  commitOn(m.dir, [second, m.tip], second, { 'conflict.txt': 'both\n' });
+  assert.deepEqual(outsideOf(m.dir, merging(m, second, [first, second])), ['conflict.txt']);
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft, [first, second])), ['conflict.txt', 'z.txt']);
+});
+
+test('merge_start: any other merge of the base counts from every parent', () => {
+  const m = conflicted();
+  // The base first, with a resolution, and with the draft's tree, which keeps none of the base.
+  commitOn(m.dir, [m.tip, m.draft], m.start, { 'conflict.txt': 'both\n' });
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft)), ALL_PATHS);
+  commitOn(m.dir, [m.tip, m.draft], m.draft);
+  assert.deepEqual(outsideOf(m.dir, merging(m, m.draft)), ALL_PATHS);
+  // The base first, on an unfinished commit, with the base's tree: a-z.txt goes.
+  const kept = commitOn(m.dir, [m.draft], m.start, { 'a-z.txt': 'z\n' });
+  commitOn(m.dir, [m.tip, kept], m.tip);
+  assert.deepEqual(outsideOf(m.dir, merging(m, kept, [kept])), ['a-z.txt', 'conflict.txt', 'draft.txt']);
+  // A third parent.
+  const side = commitOn(m.dir, [m.draft], m.draft);
+  commitOn(m.dir, [m.draft, m.tip, side], m.start);
+  assert.deepEqual(outsideOf(m.dir, merging(m, side)), ALL_PATHS);
+  // The session's commit on the draft, then its merge of the base.
+  const own = commitOn(m.dir, [m.draft], m.draft, { 'p.txt': 'p\n' });
+  commitOn(m.dir, [own, m.tip], m.start, { 'p.txt': 'p\n', 'conflict.txt': 'both\n' });
+  for (const from of [m.draft, own]) {
+    assert.deepEqual(outsideOf(m.dir, merging(m, from)), [...ALL_PATHS, 'p.txt']);
+  }
+});
+
+test('merge_start: the .qory files that qory gives the commits of an unfinished merge count nothing', () => {
+  // The base changes, adds and removes a file under .qory. qory gives the unfinished commit the
+  // .qory of the draft, and the merge that finishes it that of the merge-start commit.
+  const dir = checkout();
+  sh(dir, 'config', 'core.excludesFile', '/dev/null');
+  const add = (file) => sh(dir, 'add', '-f', file);
+  const root = commitFiles(dir, 'root', { 'conflict.txt': 'same\n' });
+  const QORY = ['.qory/a.md', '.qory/b.md', '.qory/c.md'];
+  // on makes a commit of the tree of from, with the .qory of qory and the files of changed.
+  const on = (parents, from, qory, changed = {}) => {
+    sh(dir, 'read-tree', '--reset', '-u', from);
+    for (const file of QORY) {
+      if (qory[file] === undefined) {
+        sh(dir, 'update-index', '--force-remove', file);
+        fs.rmSync(path.join(dir, file), { force: true });
+      } else {
+        write(dir, file, qory[file]);
+        add(file);
+      }
+    }
+    for (const [file, text] of Object.entries(changed)) {
+      write(dir, file, text);
+      add(file);
+    }
+    const made = sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit-tree',
+      sh(dir, 'write-tree'), ...parents.flatMap((one) => ['-p', one]), '-m', 'm');
+    sh(dir, 'reset', '-q', '--hard', made);
+    return made;
+  };
+  const ours = { '.qory/a.md': '0\n', '.qory/b.md': '0\n' };
+  const theirs = { '.qory/a.md': '1\n', '.qory/c.md': '1\n' };
+  const first = on([root], root, ours);
+  const tip = on([first], first, theirs, { 'conflict.txt': 'main\n' });
+  const draft = on([first], first, ours, { 'conflict.txt': 'draft\n' });
+  const m = { dir, draft, tip, start: mergeStart(dir, draft, tip) };
+  const kept = on([draft], m.start, ours);
+  assert.deepEqual(outsideOf(dir, merging(m, draft, [kept])), []);
+  const merged = on([kept, tip], kept, theirs, { 'conflict.txt': 'both\n' });
+  assert.deepEqual(outsideOf(dir, merging(m, kept, [kept])), ['conflict.txt']);
+  assert.deepEqual(outsideOf(dir, merging(m, draft, [kept])), ['conflict.txt']);
+  // A change of the run under .qory counts: in each of the two commits, and after them.
+  const changed = { ...theirs, '.qory/a.md': '2\n' };
+  on([kept, tip], kept, changed, { 'conflict.txt': 'both\n' });
+  assert.deepEqual(outsideOf(dir, merging(m, kept, [kept])), ['.qory/a.md', 'conflict.txt']);
+  on([merged], merged, changed);
+  assert.deepEqual(outsideOf(dir, merging(m, kept, [kept])), ['.qory/a.md', 'conflict.txt']);
+  const edited = on([draft], m.start, { ...ours, '.qory/c.md': '2\n' });
+  assert.deepEqual(outsideOf(dir, merging(m, draft, [edited])), ['.qory/c.md']);
+  // Another commit counts from its parent.
+  on([draft], m.start, theirs);
+  assert.deepEqual(outsideOf(dir, merging(m, draft)), [...QORY, 'conflict.txt']);
+});
+
+test('merge_start: the scan for keys reads the merge from it, and no commit of the base', () => {
+  const m = conflicted({ 'lib/key.js': `exports.k = '${TOKEN}';\n` });
+  const inputs = merging(m, m.draft);
+  const kept = commitOn(m.dir, [m.draft], m.start);
+  commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': 'draft\n' });
+  for (const at of [kept, sh(m.dir, 'rev-parse', 'HEAD')]) {
+    sh(m.dir, 'reset', '-q', '--hard', at);
+    const clear = call(m.dir, ['scope', '--plan', '--inputs', at === kept ? merging(m, m.draft, [kept]) : inputs]);
+    assert.doesNotMatch(clear.out, /a key/, clear.out);
+    assert.match(clear.out, /1 commit with no key|Scanned 1 commit since [0-9a-f]{12} for keys: 0 findings/, clear.out);
+  }
+  // A key that the resolution writes is a finding.
+  const merged = commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': `${TOKEN}\n` });
+  const found = call(m.dir, ['scope', '--plan', '--inputs', inputs]);
+  assert.ok(found.lines.some((line) => line === `Rewrite commit ${merged.slice(0, 12)} without a ` +
+    'key in "conflict.txt", line 1.'), found.out);
+});
+
+test('merge_start: the commits of the base count nothing toward the 500 of the scan for keys', () => {
+  const m = conflicted();
+  const stream = Array.from({ length: 501 }, (_, at) => 'commit refs/heads/long\n' +
+    `committer t <t@example.com> ${at} +0000\ndata 2\nc\n${at ? '' : `from ${m.tip}\n`}\n`).join('');
+  const imported = childProcess.spawnSync('git', ['-C', m.dir, 'fast-import', '--quiet'], { input: stream });
+  assert.equal(imported.status, 0, String(imported.stderr));
+  const long = { ...m, tip: sh(m.dir, 'rev-parse', 'refs/heads/long') };
+  long.start = mergeStart(m.dir, m.draft, long.tip);
+  commitOn(m.dir, [m.draft, long.tip], long.start, { 'conflict.txt': 'main\n', 'lib/x.js': 'x\n' });
+  const got = call(m.dir, ['scope', '--plan', '--inputs', merging(long, m.draft)]);
+  assert.ok(got.lines.some((line) => /^Scanned 1 commit since [0-9a-f]{12} for keys: 0 findings\.$/.test(line)), got.out);
+});
+
+test('merge_start: freeze checks the commits by the same rule', () => {
+  const m = conflicted({ 'lib/key.js': `exports.k = '${TOKEN}';\n` });
+  commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': null });
+  const inputs = merging(m, m.draft);
+  const got = call(m.dir, ['freeze', 'deliverable:d-1', '--inputs', inputs]);
+  assert.equal(got.status, 1, got.out);
+  assert.match(got.lines[0], /^Take "conflict\.txt" out of the commits since the base/);
+  assert.doesNotMatch(got.out, /base\.txt|a key/);
+});
+
+// changedOf returns the paths that scope finds changed, in no commit, and outside the Files of
+// the plan.
+function changedOf(dir, inputs, verb = 'scope') {
+  const got = call(dir, [verb, '--plan', '--inputs', inputs]);
+  const paths = got.lines.map((line) => /^Undo the change to "(.*)": it is/.exec(line))
+    .filter(Boolean).map((found) => found[1]).sort();
+  assert.equal(got.status, paths.length ? 1 : 0, got.out + got.err);
+  return paths;
+}
+
+// begun makes the checkout of m as qory leaves it for the session: the merge of the base in
+// progress on commit, with the file with conflicts as the merge-start commit has it.
+function begun(m, commit = m.draft) {
+  sh(m.dir, 'reset', '-q', '--hard', commit);
+  childProcess.spawnSync('git', ['-C', m.dir, '-c', 'user.name=t', '-c',
+    'user.email=t@example.com', 'merge', '-q', '--no-ff', m.tip]);
+  assert.equal(sh(m.dir, 'rev-parse', 'MERGE_HEAD'), m.tip);
+  write(m.dir, 'conflict.txt', `${sh(m.dir, 'show', `${m.start}:conflict.txt`)}\n`);
+}
+
+test('merge_start: while the merge is in progress, scope reads its resolution alone', () => {
+  const m = conflicted({ 'new-base.txt': 'n\n' });
+  begun(m);
+  const inputs = merging(m, m.draft);
+  assert.deepEqual(changedOf(m.dir, inputs), []);
+  // The resolution, a change of a file of the base and of no conflict, a file of the base put
+  // back, and a new file.
+  write(m.dir, 'conflict.txt', 'both\n');
+  assert.deepEqual(changedOf(m.dir, inputs), ['conflict.txt']);
+  write(m.dir, 'base.txt', '2\n');
+  write(m.dir, 'a-base.txt', '0\n');
+  write(m.dir, 'z.txt', 'z\n');
+  assert.deepEqual(changedOf(m.dir, inputs), ['a-base.txt', 'base.txt', 'conflict.txt', 'z.txt']);
+  // Each file of the base counts for freeze, with no merge_start, and with another commit in
+  // MERGE_HEAD.
+  assert.ok(changedOf(m.dir, inputs, 'freeze').includes('new-base.txt'));
+  assert.ok(changedOf(m.dir, merging({ ...m, start: undefined }, m.draft))
+    .includes('new-base.txt'));
+  fs.writeFileSync(path.join(m.dir, '.git/MERGE_HEAD'), `${m.root}\n`);
+  assert.ok(changedOf(m.dir, inputs).includes('new-base.txt'));
+});
+
+test('merge_start: a merge in progress on an unfinished commit counts from that commit', () => {
+  const m = conflicted();
+  const kept = commitOn(m.dir, [m.draft], m.start);
+  // As qory leaves it: the commit has the base's files, and the index no conflict.
+  fs.writeFileSync(path.join(m.dir, '.git/MERGE_HEAD'), `${m.tip}\n`);
+  const inputs = merging(m, kept, [kept]);
+  assert.deepEqual(changedOf(m.dir, inputs), []);
+  write(m.dir, 'conflict.txt', 'both\n');
+  assert.deepEqual(changedOf(m.dir, inputs), ['conflict.txt']);
+});
+
+test('merge_start: a bad member exits 3, and a checkout without the commit counts as with no merge_start', () => {
+  const m = conflicted();
+  commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': 'both\n' });
+  for (const [bad, member] of [[{ merge_start: 'main' }, 'merge_start'], [{ merge_start: 1 }, 'merge_start'],
+    [{ unfinished_merge_commits: m.start }, 'unfinished_merge_commits'],
+    [{ unfinished_merge_commits: [m.start.slice(0, 12)] }, 'unfinished_merge_commits']]) {
+    const got = call(m.dir, ['scope', '--plan', '--inputs', merging(m, m.draft, [], bad)]);
+    assert.equal(got.status, 3, got.out);
+    assert.equal(got.lines[0], 'Give --inputs the inputs.json that qory wrote for the run.');
+    assert.ok(got.lines[1].startsWith(`  qory.${member} in inputs.json `), got.lines[1]);
+  }
+  assert.deepEqual(outsideOf(m.dir, merging({ ...m, start: 'f'.repeat(40) }, m.draft)), ALL_PATHS);
+});
+
+test('merge_start: each folder of a run has the members of its entry of qory.change_requests', () => {
+  const git = require(path.join(SKILL, 'lib/git.cjs'));
+  const { readStart } = require(path.join(SKILL, 'lib/start.cjs'))({ ...CORE,
+    quote: JSON.stringify });
+  const env = bound({ ...ENV });
+  const top = conflicted();
+  const second = conflicted({ 'src/second.js': '1\n' });
+  const kept = commitOn(second.dir, [second.draft], second.start, { 'z.txt': 'z\n' });
+  commitOn(second.dir, [kept, second.tip], kept, { 'conflict.txt': 'both\n' });
+  commitOn(top.dir, [top.draft, top.tip], top.start, { 'conflict.txt': 'both\n', 'y.txt': 'y\n' });
+  assert.notEqual(top.start, second.start);
+  const base = { commit: second.tip, tree: sh(second.dir, 'rev-parse', `${second.tip}^{tree}`) };
+  const entry = (name, folder, more) => ({ name, folder, collection: 'acme/shop', ref: '1', why: 'w', write_path: 'x', ...more });
+  const inputs = merging(top, top.draft, [], { change_requests: [
+    entry('r-1', '.', { merge_start: top.start }),
+    entry('r-2', '.qory/change-requests/r-2', { merge_start: second.start,
+      unfinished_merge_commits: [kept], branch_base: base }),
+    entry('r-3', '.qory/change-requests/r-3', {})] });
+  const read = (folder) => readStart(top.dir, inputs, env, undefined, undefined, folder);
+  const paths = (m, from, start) => git.changedSince(CORE.Missing, m.dir, env, from, undefined,
+    git.baseMerge(m.dir, env, start.merge)).sort();
+  assert.deepEqual(paths(top, top.draft, read('.')), ['conflict.txt', 'y.txt']);
+  assert.deepEqual(readStart(top.dir, inputs, env), read('.'));
+  const other = read('.qory/change-requests/r-2');
+  assert.deepEqual(other.branchBase, base);
+  assert.deepEqual(paths(second, second.draft, other), ['conflict.txt', 'z.txt']);
+  assert.deepEqual(paths(second, kept, other), ['conflict.txt']);
+  // A folder whose entry lacks the members, or with no entry, takes none of the top-level ones.
+  for (const folder of ['.qory/change-requests/r-3', '.qory/change-requests/r-4']) {
+    assert.deepEqual([read(folder).merge, read(folder).branchBase], [null, null]);
+  }
+});
+
+// Catches the docs of the merge members that still give the working folder's for every verb.
+test('the docs say which verbs read the merge members of a folder\'s entry', () => {
+  const docs = fs.readFileSync(path.join(__dirname, '../modules/software-factory/docs/' +
+    'check-runners.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(docs.includes('With `--folder <name>`, `scope`, `freeze` and `revert-attempt` read ' +
+    'those of that folder\'s entry, and so does the proof of the fast track; without it, they ' +
+    'read those of the working folder.'));
+  assert.ok(!docs.includes('Known limit: each verb reads those of the working folder.'));
+});
+
 // ---- a folder of the run other than the working folder -------------------------------------
 
 // FOLDER_PLAN is PLAN of commands with d-2 in the folder r-2 of the run, and d-1 in the working
@@ -10634,6 +11143,42 @@ test('scope and freeze --folder: the Files of the folder judge its checkout, not
   const working = call(run.dir, ['scope', '--plan', '--inputs', inputs]);
   assert.equal(working.status, 0, working.out);
   assert.deepEqual(working.lines, ['Passed: 0 changed paths in the files of the build plan, 0 commits with no key.']);
+});
+
+test('scope --folder: the merge members of the folder\'s entry count, not those of the working folder', () => {
+  const m = conflicted();
+  commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': 'both\n' });
+  const run = inFolder(m.dir);
+  const outside = (inputs) => {
+    const got = call(run.dir, ['scope', '--plan', '--inputs', inputs, '--folder', 'r-2']);
+    return got.lines.map((line) => /^Take "(.*)" out of the commits/.exec(line))
+      .filter(Boolean).map((found) => found[1]).sort();
+  };
+  assert.deepEqual(outside(run.inputs({ merge_start: m.start }, m.draft)), ['conflict.txt']);
+  assert.deepEqual(outside(run.inputs({}, m.draft)), ALL_PATHS);
+});
+
+// Catches a folder that the source and a named change request both list, whose --plan scope
+// then takes the conflicts of the merge as the folder of a named change request does.
+test('scope --folder: a folder of the source that a named request lists too keeps its scope',
+  () => {
+  const m = conflicted();
+  commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': 'both\n' });
+  const run = inFolder(m.dir);
+  const outside = (whys) => {
+    const { qory } = JSON.parse(fs.readFileSync(run.inputs({ merge_start: m.start }, m.draft),
+      'utf8'));
+    const entry = qory.change_requests[1];
+    qory.change_requests = [qory.change_requests[0], ...whys.map((why) => ({ ...entry, why }))];
+    const got = call(run.dir, ['scope', '--plan', '--inputs', inputsFile({ qory }), '--folder',
+      'r-2']);
+    return got.lines.map((line) => /^Take "(.*)" out of the commits/.exec(line))
+      .filter(Boolean).map((found) => found[1]).sort();
+  };
+  assert.deepEqual(outside(['named']), []);
+  assert.deepEqual(outside(['source']), ['conflict.txt']);
+  assert.deepEqual(outside(['source', 'named']), ['conflict.txt']);
+  assert.deepEqual(outside(['named', 'source']), ['conflict.txt']);
 });
 
 test('scope --folder: wrong arguments exit 2, and a name or a checkout that the run lacks exits 3', () => {
@@ -10971,4 +11516,25 @@ test('run --folder: with a long folder name, a first line says the folder\'s sec
   // The lint command of the folder runs in the folder.
   assert.equal(inIt('lint').status, 0);
   assert.equal(calls(run.folder, 'lint2').length, 1);
+});
+
+test('run --folder: on the fast track, a path for run targeted names the folder\'s section', () => {
+  const run = argsFolder();
+  const index = JSON.parse(fs.readFileSync(path.join(run.snapshot, 'index.json'), 'utf8'));
+  index.artifacts.push({ type: 'proposal', name: 'main', approved_version: 'ver_p1',
+    newest_version: 1, versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' },
+      files: [] }] });
+  fs.writeFileSync(path.join(run.snapshot, 'index.json'), JSON.stringify(index));
+  const table = ['| Kind | Command | Test files | Result file | Result format | Source |',
+    '|---|---|---|---|---|---|', ...FOLDER_ROWS.slice(1)].join('\n');
+  write(run.snapshot, 'proposal/main/v1/proposal.md',
+    `${proposalText(FAST_TRACK, COMMAND_ROWS)}\n## Commands in r-2\n\n${table}\n`);
+  const inputs = run.inputs();
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  fs.writeFileSync(inputs, JSON.stringify({ ...data, track: 'fast-track' }));
+  const got = call(run.dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs,
+    '--folder', 'r-2']);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Give run targeted no path: the fast track runs ' +
+    'only its full suite.', '  ## Commands in r-2 of the approved proposal has no targeted row.']);
 });

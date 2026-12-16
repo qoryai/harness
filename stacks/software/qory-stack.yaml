@@ -21,7 +21,11 @@ workflows:
   draw-mockups: {name: Draw mockups, tier: balanced, access: read}
   write-demo-scenarios: {name: Write demo scenarios, tier: balanced, access: read}
   write-specification: {name: Write specification, tier: thinking, access: read}
+  resolve-conflicts: {name: Resolve conflicts, tier: thinking, access: write,
+    plan: build-plan}
   analyze-feedback: {name: Analyze feedback, tier: thinking, access: write,
+    plan: build-plan}
+  fix-failed-checks: {name: Fix failed checks, tier: balanced, access: write,
     plan: build-plan}
   plan-implementation: {name: Plan implementation, tier: thinking, access: write,
     plan: build-plan}

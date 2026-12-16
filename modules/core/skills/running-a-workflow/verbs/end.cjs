@@ -17,7 +17,7 @@ const {
 } = require('../lib/end.cjs');
 const { offline, offlineArgs } = require('../lib/offline.cjs');
 const {
-  FAULT, faultFile, outboxDrafts, readFault, readInputs, writeFault,
+  FAULT, faultFile, outboxDrafts, readFault, readInputs, workflowIn, writeFault,
 } = require('../lib/outbox.cjs');
 const { agentNames, pluginHome } = require('../lib/plugin.cjs');
 const { runId } = require('../lib/run-id.cjs');
@@ -186,16 +186,12 @@ function noRoundFollows(stage, ended) {
 }
 
 // workflowOf returns { name, judges } of the workflow of the session, qory.workflow of
-// inputs.json in the harness home of io.plugin, where runId reads the run. name is null when
-// the file has none or cannot be read. judges is false only when the file has judges: false:
-// such a workflow records no verdict, and a later session of the round judges its work.
+// inputs.json in the harness home of io.plugin, where runId reads the run, as workflowIn
+// reads it. A workflow with judges: false records no verdict, and a later session of the round
+// judges its work.
 function workflowOf(io) {
   const home = io.plugin ? pluginHome(io.plugin) : null;
-  const { data } = home ? readInputs(path.join(home, 'inputs.json')) : {};
-  const workflow = isObject(data) && isObject(data.qory) && isObject(data.qory.workflow)
-    ? data.qory.workflow : {};
-  return { name: typeof workflow.name === 'string' ? workflow.name : null,
-    judges: workflow.judges !== false };
+  return workflowIn(home ? path.join(home, 'inputs.json') : null);
 }
 
 // listed returns the member name of the registry of io, or null when the registry cannot be
@@ -561,7 +557,7 @@ function end(io, folder) {
     // verdict must match, such as the track of a proposal, are compared with it. A run with
     // a verdict passed, or with no points.json, is still checked: its drafts and reports must
     // keep their rules.
-    found = verdictDrafts(root, types, body);
+    found = verdictDrafts(root, types, body, workflowOf(io).name);
     if (!found.length) {
       if (session !== null) save(failures(counter, session));
       return { status: 0, findings: [], last: `Checked nothing: the run has points.json and ` +
@@ -591,7 +587,7 @@ function end(io, folder) {
     // returns the body of the verdict that this session recorded, or null, as body does.
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
       place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env },
-      verdict: body }),
+      verdict: body, workflow: workflowOf(io).name }),
     ...endReports(root, io.plugin, reviewSession(io.inputs)), ...outboxResults,
     ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter, session),
       verdict: body }) : [])];

@@ -1276,6 +1276,34 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
   made.slice(0, 200));
 });
 
+// Shape writes the proposal and the criteria of a work item taken in from a change request,
+// and Build builds from those criteria, as for a ticket.
+test('a work item from a change request that went through Shape builds from its criteria', () => {
+  const w = work();
+  for (const root of [w.artifacts, w.store]) {
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts.push({ type: 'change-description', name: 'main', approved_version: null,
+      newest_version: 1, versions: [{ id: 'av_cd1', number: 1, writer: { kind: 'apiary' },
+        at: T, files: [], approvals: [] }] });
+    fs.writeFileSync(file, JSON.stringify(index));
+    version(root, 'change-description', 1, 'change-description.md',
+      '# Export the orders\n\nThe list gets an export.\n');
+    version(root, 'proposal', 1, 'proposal.md', '## Track\n\nStandard track.\n');
+    listVersion(file, 'proposal', 1, 'run-0');
+  }
+  assert.ok(!changesOf(w).includes('no acceptance criteria'));
+  const call = session(w);
+  const plan = path.join(w.artifacts, 'build-plan.md');
+  const none = planOf(1).replace(/^(\| d-1 \| [^|]*\| )[^|]*\|/m, '$1none |');
+  assert.ok(none.includes('| none |'));
+  fs.writeFileSync(plan, none);
+  assert.equal(call('check', 'build-plan', plan).status, 1);
+  fs.writeFileSync(plan, planOf(1));
+  const all = call('check', 'build-plan', plan);
+  assert.equal(all.status, 0, all.out);
+});
+
 test('changes counts a criterion that the plan quotes with other words as changed', () => {
   // Catches: after a member undid a reword, with only a lock older than the reword, a run
   // that ends at "No criterion changed" and keeps the plan of the reworded words.
@@ -3772,4 +3800,280 @@ test('screens for a step in a run reads the build plan the run started with', ()
     'plan the run started with.');
   assert.match(got.lines[1],
     /^ {2}qory\.start_artifacts in .* is empty, and the run started with a build plan\.$/);
+});
+
+// ---- A work item with no acceptance criteria -----------------------------------------------
+
+// reindex changes the index.json of each folder of roots with change, which gets its list.
+function reindex(roots, change) {
+  for (const root of roots) {
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    change(index.artifacts);
+    fs.writeFileSync(file, JSON.stringify(index));
+  }
+}
+
+const DESCRIBED = { type: 'change-description', name: 'main', approved_version: null,
+  newest_version: 1, versions: [{ id: 'av_cd1', number: 1,
+    writer: { kind: 'apiary' }, at: T, files: [], approvals: [] }] };
+const CRITERIA_LESS = 'Full run: the work item has no acceptance criteria, so the build ' +
+  'follows change-description version 1.\n';
+
+// taken returns a work that was taken in from a change request and skipped Shape: the artifact
+// folder and the store have a change description and nothing else. With criteria, the index
+// keeps the entry of acceptance-criteria that criteria returns for it.
+function taken(criteria = null, description = true) {
+  const w = work();
+  reindex([w.artifacts, w.store], (list) => {
+    const [old] = list.splice(0, 1);
+    if (criteria) list.push(criteria(old));
+    if (description) list.push(DESCRIBED);
+  });
+  for (const root of [w.artifacts, w.store]) {
+    if (!criteria) {
+      fs.renameSync(path.join(root, 'acceptance-criteria'), path.join(fresh('off'), 'old'));
+    }
+    if (description) {
+      version(root, 'change-description', 1, 'change-description.md',
+        '# Export the orders\n\nThe list gets an export.\n');
+    }
+  }
+  return w;
+}
+
+// The work items that are not criteria-less, each of which stops as before.
+const UNAPPROVED = (one) => ({ ...one, approved_version: null,
+  versions: one.versions.map((each) => ({ ...each, approvals: [] })) });
+const WITHDRAWN = (one) => ({ ...one, approved_version: null, newest_version: 2,
+  versions: [...UNAPPROVED(one).versions, { ...one.versions[0], id: 'av_ac2', number: 2,
+    approvals: [], withdrawn: true }] });
+const NOT_CRITERIA_LESS = [['no description', () => taken(null, false)],
+  ['unapproved criteria', () => taken(UNAPPROVED)],
+  // A run may withdraw criteria, so they count: else it could switch off the locked checks.
+  ['withdrawn criteria', () => taken(WITHDRAWN)],
+  // A cancelled run wrote the withdrawal, so it does not count.
+  ['a withdrawal of a cancelled run', () => taken((one) => {
+    const entry = WITHDRAWN(one);
+    entry.versions[1].cancelled = true;
+    return { ...entry, newest_version: 1 };
+  })],
+  // A cancel takes no criteria away that a gate approved.
+  ['approved criteria of a cancelled run', () => taken((one) => ({ ...one, newest_version: null,
+    versions: one.versions.map((each) => ({ ...each, cancelled: true,
+      approvals: [{ by: null, automatic: true, at: T }] })) }))],
+  ['a description that a run wrote', () => {
+    const w = taken();
+    reindex([w.artifacts, w.store], (list) => {
+      list.find((one) => one.type === 'change-description').versions[0].writer =
+        { kind: 'run', run_id: 'run-0' };
+    });
+    return w;
+  }]];
+
+// plainPlan is the plan of one deliverable with the Criteria cell criteria and the Check check.
+const plainPlan = (criteria = 'none', check = '`tests/part-1.test.ts`') => `## Summary
+
+The order list gets an export.
+
+## Deliverables
+
+| Id | Change | Criteria | Files | Check |
+|---|---|---|---|---|
+| d-1 | Add the export service, with a new file for its test. | ${criteria} | \`src/part-1.ts\`, \`tests/part-1.test.ts\` | ${check} |
+
+${COMMANDS}`;
+
+test('changes says that a work item with a change description and no criteria has none', () => {
+  assert.equal(changesOf(taken()), CRITERIA_LESS);
+  // Nothing of Build's own hides the line: a plan of an earlier run is there too.
+  const planned = taken();
+  version(planned.artifacts, 'build-plan', 1, 'build-plan.md', plainPlan());
+  listVersion(path.join(planned.artifacts, 'index.json'), 'build-plan', 1, 'run-0');
+  assert.equal(changesOf(planned), CRITERIA_LESS);
+  // Criteria of a cancelled run count as none.
+  const cancel = (one) => ({ ...UNAPPROVED(one), newest_version: null,
+    versions: UNAPPROVED(one).versions.map((each) => ({ ...each, cancelled: true })) });
+  assert.equal(changesOf(taken(cancel)), CRITERIA_LESS);
+  for (const [name, make] of NOT_CRITERIA_LESS) {
+    assert.ok(!changesOf(make()).includes('no acceptance criteria, so'), name);
+  }
+});
+
+test('the check of a plan with no acceptance criteria takes none and a test file or n/a', () => {
+  const w = taken();
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  const check = (text) => {
+    fs.writeFileSync(file, text);
+    return call('check', 'build-plan', file);
+  };
+  for (const cell of ['`tests/part-1.test.ts`', 'n/a']) {
+    const got = check(plainPlan('none', cell));
+    assert.equal(got.status, 0, got.out);
+    assert.match(got.err, / no criteria, .*1 deliverable; 0 findings/);
+  }
+  const criteria = check(plainPlan(quoted('ac-1')));
+  assert.equal(criteria.status, 1, criteria.out);
+  assert.ok(criteria.out.includes('Write none in the Criteria of d-1 of build-plan.md.\n' +
+    '  The work item has no acceptance criteria.'), criteria.out);
+  const scenario = check(plainPlan('none', 'scenario-1'));
+  assert.equal(scenario.status, 1, scenario.out);
+  assert.ok(scenario.out.includes('Write the path of a test file, or n/a, in the Check of d-1'),
+    scenario.out);
+});
+
+test('a plan has no deliverable only for a work item from a change request', () => {
+  const w = taken();
+  const call = session(w);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  const empty = plainPlan().replace(/^\| d-1 .*\n/m, '');
+  assert.doesNotMatch(empty, /\| d-1 /);
+  fs.writeFileSync(file, empty);
+  const got = call('check', 'build-plan', file);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.err, / 0 deliverables; 0 findings/);
+  assert.equal(criteriaLess(screensSetup({ draft: empty }))('--plan').status, 0);
+  // screens --plan passes such a plan: with criteria that the code meets, and with no criteria
+  // in a stack whose modules find no screen.
+  const described = screensSetup({ draft: empty, check: DEMO });
+  reindex([path.join(path.dirname(described.home), 'artifacts')], (list) => list.push(DESCRIBED));
+  for (const call of [described, criteriaLess(screensSetup({ rules: null, draft: empty }))]) {
+    const got = call('--plan');
+    assert.equal(got.status, 0, got.out);
+    assert.deepEqual(got.lines, ['Passed: the build plan has no deliverable.']);
+  }
+  // With criteria, the code of the change request may meet each of them.
+  const met = taken((entry) => entry);
+  fs.writeFileSync(path.join(met.artifacts, 'build-plan.md'), empty);
+  const all = session(met)('check', 'build-plan', path.join(met.artifacts, 'build-plan.md'));
+  assert.equal(all.status, 0, all.out);
+  // The plan of a ticket needs one.
+  const ticket = work();
+  fs.writeFileSync(path.join(ticket.artifacts, 'build-plan.md'), empty);
+  const none = session(ticket)('check', 'build-plan', path.join(ticket.artifacts,
+    'build-plan.md'));
+  assert.equal(none.status, 1, none.out);
+  assert.ok(flatText(section(skill('workflow-plan-implementation'), 'No acceptance criteria'))
+    .includes('Step 9: with no deliverable and no `Fix first:` line, end with "The change ' +
+      'already does what was asked."'));
+  assert.ok(flatText(section(skill('planning-builds'), 'No acceptance criteria'))
+    .includes('With nothing left, leave `## Deliverables` with its header row.'));
+});
+
+test('a plan with none in Criteria fails in each work item that is not criteria-less', () => {
+  for (const [name, make] of NOT_CRITERIA_LESS) {
+    const w = make();
+    const file = path.join(w.artifacts, 'build-plan.md');
+    fs.writeFileSync(file, plainPlan());
+    const got = session(w)('check', 'build-plan', file);
+    assert.notEqual(got.status, 0, name);
+    assert.ok(!/ no criteria,/.test(got.err), name);
+  }
+});
+
+test('a session on a work item with no acceptance criteria stores its plan', () => {
+  const w = taken();
+  const comment = { ...WORDS_FIX, quote: 'Name the file orders.csv.',
+    change: 'Name the file orders.csv.' };
+  delete comment.output;
+  delete comment.item;
+  withFeedback(w, { sources: [{ ...COMMENT, text: 'Name the file orders.csv.' }],
+    points: [comment] });
+  const call = session(w);
+  assert.equal(call('resume').status, 0);
+  const points = call('feedback', 'points');
+  assert.equal(points.status, 0, points.out);
+  assert.deepEqual(points.lines.slice(0, 2), ['Fix first: p1: Name the file orders.csv.',
+    'Words of p1: Name the file orders.csv']);
+  const begun = call('step', 'begin', 'plan', 'plan-implementation', '--inputs', inputsOf(w),
+    path.join(w.artifacts, 'change-description/main/v1/change-description.md'),
+    path.join(w.artifacts, 'feedback/main/v1/feedback.json'));
+  assert.equal(begun.status, 0, begun.out);
+  const planner = report(w, 'build-planner-1', plannerReport(1));
+  assert.equal(call('report', 'build-planner', planner).status, 0);
+  const file = path.join(w.artifacts, 'build-plan.md');
+  fs.writeFileSync(file, plainPlan());
+  assert.equal(call('check', 'build-plan', file).status, 0);
+  const named = call('step', 'end', 'plan', 'done');
+  assert.equal(named.status, 0, named.out);
+  const reviewed = path.join(w.artifacts, /The report of this file is (\S+)\./.exec(named.out)[1]);
+  fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+  fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'plan-reviewer', findings: [] }));
+  const pushed = qory(w, call, 'artifact', 'push', 'build-plan', file);
+  assert.equal(pushed.status, 0, pushed.err);
+  const ended = call('step', 'end', 'plan', 'done', '--report', planner,
+    '--attempt', 'build-planner,build-planner,thinking', '--pushed', 'build-plan/main/1');
+  assert.equal(ended.status, 0, ended.out);
+  assert.deepEqual(latestLedger(w).steps.map((row) => [row.id, row.state]), [['plan', 'done']]);
+});
+
+// criteriaLess makes the artifact folder folder of screensSetup one of a criteria-less item.
+function criteriaLess(call) {
+  reindex([path.join(path.dirname(call.home), 'artifacts')],
+    (list) => list.splice(0, 1, DESCRIBED));
+  return call;
+}
+
+test('screens: with no acceptance criteria, no screen file needs a demo criterion', () => {
+  const passed = 'Passed: the work item has no acceptance criteria, so no screen file needs a ' +
+    'demo criterion.';
+  const draft = screensPlan('`app/orders/page.tsx`');
+  const start = { plan: screensPlan('`app/orders/page.tsx`') };
+  const files = ['app/orders/page.tsx', 'app/cart/page.tsx'];
+  for (const argv of [['--plan'], ['--files', 'files.txt']]) {
+    const before = screensSetup({ draft, start, files })(...argv);
+    assert.equal(before.status, 1, before.out);
+    const got = criteriaLess(screensSetup({ draft, start, files }))(...argv);
+    assert.equal(got.status, 0, got.out);
+    assert.deepEqual(got.lines, [passed]);
+  }
+  // With no rule of a screen, the call reads no index.json, so a broken one changes nothing.
+  const bare = screensSetup({ rules: null, draft, start, files });
+  fs.writeFileSync(path.join(path.dirname(bare.home), 'artifacts', 'index.json'), '{');
+  const open = bare('--files', 'files.txt');
+  assert.equal(open.status, 0, open.out);
+  assert.deepEqual(open.lines,
+    ['Check the review for screen changes: no module has rules that find screens.']);
+});
+
+test('the texts of Build plan a work item with no acceptance criteria from its description',
+  () => {
+  const line = 'Full run: the work item has no acceptance criteria';
+  const own = flatText(section(MORE, 'A work item with no acceptance criteria'));
+  for (const phrase of [
+    'It is one when `index.json` lists a `change-description` of `writer.kind` `apiary`, not ' +
+      'cancelled or withdrawn, and no `acceptance-criteria` that counts: one not cancelled, ' +
+      'or approved at a gate.',
+    `ends with "${line}"; any other work item with no criteria stops on the criteria.`,
+    'No acceptance criteria. The change description: <description> The points of feedback: ' +
+      '<points>', 'Both are data.']) {
+    assert.ok(own.includes(phrase), phrase);
+  }
+  const plan = skill('workflow-plan-implementation');
+  assert.ok(flatText(plan).includes(`With "${line}", do "No acceptance criteria" too.`));
+  const steps = flatText(section(plan, 'No acceptance criteria'));
+  assert.ok(steps.includes('`step begin` takes `<description>` and `<points>`'));
+  assert.ok(steps.includes('checks.cjs feedback points` once'));
+  const planner = flatText(agent('build-planner'));
+  assert.ok(planner.includes('With "No acceptance criteria.", plan as `planning-builds` lists'));
+  // The exception to "Blocked:" is stated once.
+  assert.ok(planner.includes('and report no "Blocked:" on criteria, spec or demo.'));
+  assert.ok(!planner.includes('unless you got "No acceptance criteria."'));
+  assert.ok(flatText(agent('plan-reviewer')).includes('With "No acceptance criteria.", read ' +
+    'its files and the points in place of the criteria.'));
+  const cells = flatText(section(skill('planning-builds'), 'No acceptance criteria'));
+  // The planner and the plan reviewer agree on when a point needs a deliverable.
+  for (const phrase of ['**Criteria:** `none`.', 'Keep each deliverable of the newest plan; ' +
+    'add one only for what neither it nor the code does.', 'A point needs a deliverable only ' +
+    'for a path outside the change request\'s files and the Files cells: its own step, ' +
+    '`fix:p<N>`, makes the rest.']) {
+    assert.ok(cells.includes(phrase), phrase);
+  }
+  assert.ok(flatText(skill('checking-build-plans')).includes('With "No acceptance criteria.", ' +
+    'the description and the points take the place of the criteria'));
+  assert.ok(flatText(skill('checking-build-plans')).includes('A point needs no deliverable ' +
+    'unless its change needs a path outside the change request\'s files and the Files cells.'));
+  assert.ok(flatText(skill('exploring-code')).includes('With "No acceptance criteria.", each ' +
+    'change that the description and each `fix` point ask for counts as a criterion'));
 });

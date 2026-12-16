@@ -267,10 +267,10 @@ test('a change that shows on a screen never stops the run, and the session takes
 
 test('the developer takes ## Track with the points of feedback as the approved plan, and ends with Left out:', () => {
   const text = agent('software-developer');
-  assert.match(text, /\ndescription: [^\n]*Use in implement-plan, for the first and the second change of a step, and in implement-fast-track, for the change of the fast track\.\n/);
-  // The approved plan is ## Track together with the points of feedback.
-  contains(section(text, 'Guardrails'), 'In implement-fast-track, which has no build plan, the ' +
-    'approved plan is `## Track` of the approved proposal together with the points of ' +
+  assert.match(text, /\ndescription: [^\n]*Use in implement-plan, for the first two changes of a step, and in implement-fast-track, /);
+  // The approved plan is ## Track with the points of feedback.
+  contains(section(text, 'Guardrails'), 'On the fast track, which has no build plan, the ' +
+    'approved plan is `## Track` of the approved proposal with the points of ' +
     'feedback that you get: change only the files that the first line of `## Track` lists in ' +
     'code spans, and the files of the same kind that a point needs.');
   contains(text, 'In the step `small-change`, that line is the whole change: make it as it ' +
@@ -817,7 +817,7 @@ test('a fast-track change in another folder of the run is made, proved and froze
   contains(WORKFLOW, 'with the exact change as the message, in the working folder and in ' +
     'each folder of the change.');
   contains(skill('changing-code'), 'In implement-fast-track, a file `<name>: <path>` of ' +
-    '`## Track` is `<path>` in the folder `.qory/change-requests/<name>`: change it there.');
+    '`## Track` is `<path>` in `.qory/change-requests/<name>`.');
   contains(agent('code-reviewer'), 'A file `<name>: <path>` in it is the file `<path>` of the ' +
     'entry of `repositories` with that `name`.');
   const name = 'web-12-1a2b3c4d';

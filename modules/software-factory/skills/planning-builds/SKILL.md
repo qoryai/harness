@@ -14,6 +14,8 @@ Plan from the `acceptance-criteria.json` whose path the run gives you, else the 
 approved `acceptance-criteria`, with the `spec`, the newest `demo-scenarios` and the code
 explorer's report. Plan only files and commands that the report, a file or a module line
 shows, and no code. Where the spec and a newer criterion differ, the criterion applies.
+With a `change-description` and every criterion met already, leave the table of
+`## Deliverables` with its header row.
 
 A deliverable that you change in its Change, Criteria, Files or Check gets the next unused
 id above the highest in the newest `build-plan`, and keeps its place. Other ids stay.
@@ -46,6 +48,19 @@ The line "Folders:" lists other folders as `<name> at <folder>`. Write their pat
 `<name>: <path>`. A change in two folders is two deliverables. Use only the names of that
 line. Add `## Commands in <name>`, with no backticks, from the lines after "Module lines of
 <name>:". Keep each row that the build ledger lists as built.
+
+## No acceptance criteria
+
+With "No acceptance criteria.", plan from the change description and the points; a point
+wins, a later one over an earlier. Of the change request's code, change only what they ask.
+Keep each deliverable of the newest plan; add one only for what neither it nor the code
+does. A point needs a deliverable only for a path outside the change request's files and
+the Files cells: its own step, `fix:p<N>`, makes the rest. With nothing left, leave
+`## Deliverables` with its header row.
+
+- **Criteria:** `none`.
+- **Check:** the test file that the row adds or changes, else `n/a`.
+- **Commands:** no `serve` row.
 
 ## The check files
 

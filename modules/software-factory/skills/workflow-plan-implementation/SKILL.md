@@ -30,7 +30,8 @@ plan reviewer, the scenario writer and the questions writer.
    criterion changed since", no line "Feedback changes:" and no line "Went back:" of
    `fixes`, do "No criterion changed" and stop here. With a line "Feedback changes:", also
    do "A person's comment on a criterion" in steps 2 to 4; with "Went back:", "After a
-   go-back".
+   go-back". With "Full run: the work item has no acceptance criteria", do "No acceptance
+   criteria" too.
 2. Run `step begin` for the step `plan` of `plan-implementation`, as "The build ledger"
    lists. Its files are `<folder>/acceptance-criteria/main/v<T>/acceptance-criteria.json`
    and, when the work item has one, the `spec.md` that the pull wrote. `<T>` is the
@@ -234,6 +235,20 @@ the verdict at `<path>`.
   and after "No criterion changed since", to change only the deliverables that they concern.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
   step 5.
+
+## No acceptance criteria
+
+- Step 1: run `<skill folder>/checks.cjs feedback points` once; keep each `Fix first:` line,
+  an open `fix` point, and its `Words of` line.
+- Step 2: `step begin` takes `<description>` and `<points>` of "A work item with no
+  acceptance criteria" of `running-a-software-workflow`.
+- Step 3: copy no criteria; ask the explorer what the description and every `fix` point of
+  `<points>` ask, and what the code does already.
+- Steps 4 and 6: give the planner and the plan reviewer every `fix` point of `<points>` in
+  place of the criteria, and the `Fix first:` lines of step 1 as the open ones; skip "A
+  criterion that the planner rewords".
+- Step 9: with no deliverable and no `Fix first:` line, end with "The change already does
+  what was asked."
 
 ## No criterion changed
 

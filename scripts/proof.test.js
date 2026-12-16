@@ -448,26 +448,38 @@ test('the scope check of proposal runs as qory runs it, with --inputs before --b
   assert.match(standard.stdout, NO_PLAN);
 });
 
-test('the scope check of a folder runs as qory runs it, with --folder before --base', () => {
+test('the scope check of a folder runs as qory runs it, with --folder before --base and the merge members of its entry', () => {
   // For a folder of a change request other than the working folder, qory runs the check in a
-  // clone of that folder, with --folder <name> after --inputs.
+  // clone of that folder, with --folder <name> after --inputs. The base moved under the draft:
+  // its head changes code, and qory's merge-start commit merges it with the draft.
   const manifest = fs.readFileSync(path.join(MODULES, 'software-factory/qory-module.yaml'), 'utf8');
   const entry = /\n {2}proposal: \[([^\]\n]*)\]\n/.exec(manifest.slice(manifest.indexOf('\nscope_checks:')));
   const [program, ...args] = entry[1].split(',').map((word) => word.trim());
   const run = scene(BASE);
-  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  sh(run.dir, 'checkout', '-q', '-b', 'tip');
+  const tip = commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' }, 'base');
+  sh(run.dir, 'checkout', '-q', 'main');
+  const draft = commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const tree = sh(run.dir, 'merge-tree', '--write-tree', draft, tip).split('\n')[0];
+  const start = sh(run.dir, 'commit-tree', tree, '-p', draft, '-p', tip, '-m', 'merge start');
+  sh(run.dir, 'reset', '-q', '--hard', sh(run.dir, 'commit-tree', tree, '-p', draft, '-p', tip, '-m', 'merge'));
+  // The members of the merge are in the entry of the folder alone, as in the session's file.
   const inputs = path.join(tmp, `folder-inputs-${count += 1}`, 'inputs.json');
   fs.mkdirSync(path.dirname(inputs), { recursive: true });
   composed.writeInputs(inputs, { track: FAST, qory: { harness_extensions: {},
     start_commits: [{ path: run.dir, commit: run.base }], start_artifacts: run.artifacts,
     change_requests: [{ name: 'r-1', folder: '.', why: 'source' }, { name: 'r-2',
-      folder: '.qory/change-requests/r-2', why: 'source' }] } });
+      folder: '.qory/change-requests/r-2', why: 'source', merge_start: start }] } });
   const check = (...folder) => childProcess.spawnSync(process.execPath, [
     path.join(MODULES, 'software-factory', program), ...args, '--inputs', inputs, ...folder,
     '--base', run.base, '--artifacts', run.artifacts], { cwd: run.dir, env: ENV, encoding: 'utf8' });
   const passed = check('--folder', 'r-2');
   assert.equal(passed.status, 0, passed.stdout + passed.stderr);
-  assert.match(passed.stdout, /^Passed: 1 changed path prove "a document"/m);
+  assert.match(passed.stdout, /^Passed: 1 changed path prove "a document", 2 commits with no key\.$/m);
+  // Without --folder, the merge counts from each parent: the code of the base is in the change.
+  const working = check();
+  assert.equal(working.status, 1, working.stdout + working.stderr);
+  assert.match(working.stdout, /"src\/app\.js".*it is not a document file/);
   commit(run.dir, { 'src/app.js': 'exports.a = 3;\n' });
   const refused = check('--folder', 'r-2');
   assert.equal(refused.status, 1, refused.stdout + refused.stderr);
@@ -1413,6 +1425,132 @@ test('the ignorable code points of the deny list are those of Unicode', () => {
     const unicode = /\p{Default_Ignorable_Code_Point}/u.test(String.fromCodePoint(code));
     const ours = deny.IGNORABLE.some(([from, to]) => code >= from && code <= to);
     if (unicode !== ours) assert.fail(`U+${code.toString(16)}: Unicode ${unicode}, list ${ours}`);
+  }
+});
+
+// ---- the merge of the base -------------------------------------------------------------------
+
+// merged makes a scene of the kind with the files of base, where the draft has the files of
+// ours, and the base those of theirs, which conflict, and returns it with draft, tip and
+// start, the merge-start commit as qory makes it. on(parents, files) commits its tree with
+// files, and returns the commit; scope runs the call of qory's push step from a start commit,
+// with qory.merge_start and the commits of listed in qory.unfinished_merge_commits.
+function merged(base, ours, theirs, kind) {
+  const run = scene(base, kind);
+  const { dir } = run;
+  const tip = commit(dir, theirs, 'base');
+  sh(dir, 'checkout', '-q', '-b', 'work', run.base);
+  const draft = commit(dir, ours, 'draft');
+  const tree = childProcess.spawnSync('git', ['-C', dir, 'merge-tree', '--write-tree', draft, tip],
+    { encoding: 'utf8' });
+  assert.equal(tree.status, 1, tree.stderr);
+  const start = sh(dir, 'commit-tree', tree.stdout.split('\n')[0], '-p', draft, '-p', tip, '-m', 'm');
+  const on = (parents, files = {}) => {
+    sh(dir, 'read-tree', '--reset', '-u', start);
+    const last = commit(dir, files);
+    const made = sh(dir, 'commit-tree', `${last}^{tree}`, ...parents.flatMap((one) => ['-p', one]), '-m', 'm');
+    sh(dir, 'reset', '-q', '--hard', made);
+    return made;
+  };
+  return { ...run, draft, tip, start, on, scope: (from, listed = []) => {
+    const inputs = run.inputs(from);
+    const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+    Object.assign(data.qory, { merge_start: start, unfinished_merge_commits: listed });
+    fs.writeFileSync(inputs, JSON.stringify(data));
+    return call(dir, ['scope', '--plan', '--inputs', inputs, '--base', from, '--artifacts', run.artifacts]);
+  } };
+}
+
+test('scope --plan: after a merge of the base, the proof counts no change of the base', () => {
+  const m = merged(BASE, { 'docs/hours.md': 'Open from 9 to 20.\n' },
+    { 'docs/hours.md': 'Open from 8 to 21.\n', 'src/app.js': 'exports.a = 2;\n' }, DOCUMENT);
+  m.on([m.draft, m.tip], { 'docs/hours.md': 'Open from 9 to 21.\n' });
+  const got = m.scope(m.draft);
+  passes(got);
+  assert.match(got.lines.at(-1), /^Passed: 1 changed path prove "a document", 1 commit with no key\.$/);
+  // A change of code in the resolution still fails, and so does a merge that drops the base.
+  m.on([m.draft, m.tip], { 'docs/hours.md': 'Open from 9 to 21.\n', 'src/app.js': 'exports.a = 3;\n' });
+  fails(m.scope(m.draft), /^Take "src\/app\.js" out of the commits since the base: it is not a document file\./);
+});
+
+test('scope --plan: a resolved text is proved against the version of the base', () => {
+  const ours = { 'locales/en.json': reword(EN, (d) => { d.save = 'Save it'; }) };
+  const theirs = { 'locales/en.json': reword(EN, (d) => { d.save = 'Keep'; d.extra = 'Extra'; }),
+    'locales/de.json': reword(DE, (d) => { d.extra = 'Zusatz'; }), 'src/app.js': 'exports.a = 2;\n' };
+  const m = merged(LOCALES, ours, theirs, TEXT);
+  const both = { 'locales/en.json': reword(EN, (d) => { d.save = 'Keep it'; d.extra = 'Extra'; }) };
+  m.on([m.draft, m.tip], both);
+  passes(m.scope(m.draft));
+  // The same from a commit of an unfinished merge, which has the conflict markers.
+  const kept = m.on([m.draft]);
+  passes(m.scope(m.draft, [kept]));
+  m.on([kept, m.tip], both);
+  passes(m.scope(kept, [kept]));
+  passes(m.scope(m.draft, [kept]));
+  // A resolution that takes the version of the base, and one that drops a key of the base.
+  m.on([m.draft, m.tip], { 'locales/en.json': theirs['locales/en.json'] });
+  passes(m.scope(m.draft));
+  m.on([m.draft, m.tip], ours);
+  fails(m.scope(m.draft), /^Restore the keys of "locales\/en\.json" to those of the start commit\./);
+});
+
+test('scope --plan: after a merge, taking a deletion of the base is no change, and a kept file is new', () => {
+  // The file of run.sh has a conflict, so the merge stays open; old.sh is deleted on the base and
+  // changed on the draft.
+  const m = merged({ 'run.sh': '# one\nrun\n', 'old.sh': '# one\nold\n' },
+    { 'run.sh': '# two\nrun\n', 'old.sh': '# two\nold\n' },
+    { 'run.sh': '# three\nrun\n', 'old.sh': null }, COMMENT);
+  const solved = { 'run.sh': '# four\nrun\n' };
+  const added = /^Take "old\.sh" out of the commits since the base: it is a new file\./;
+  m.on([m.draft, m.tip], { ...solved, 'old.sh': null });
+  passes(m.scope(m.draft));
+  m.on([m.draft, m.tip], solved);
+  fails(m.scope(m.draft), added);
+  // The same from a commit of an unfinished merge, which keeps the file.
+  const kept = m.on([m.draft]);
+  m.on([kept, m.tip], solved);
+  fails(m.scope(kept, [kept]), added);
+  m.on([kept, m.tip], { ...solved, 'old.sh': null });
+  passes(m.scope(kept, [kept]));
+});
+
+test('scope --plan: the .qory files that qory gives the commits of an unfinished merge prove nothing', () => {
+  const m = merged({ 'run.sh': '# one\nrun\n', '.qory/a.sh': 'run 0\n' }, { 'run.sh': '# two\nrun\n' },
+    { 'run.sh': '# three\nrun\n', '.qory/a.sh': 'run 1\n' }, COMMENT);
+  const solved = { 'run.sh': '# four\nrun\n' };
+  // The unfinished commit has the .qory of the draft, and the merge that of the base.
+  const kept = m.on([m.draft], { '.qory/a.sh': 'run 0\n' });
+  passes(m.scope(m.draft, [kept]));
+  m.on([kept, m.tip], solved);
+  passes(m.scope(kept, [kept]));
+  passes(m.scope(m.draft, [kept]));
+  // A change of the run under .qory.
+  m.on([kept, m.tip], { ...solved, '.qory/a.sh': 'run 2\n' });
+  for (const from of [kept, m.draft]) {
+    fails(m.scope(from, [kept]), /^Take the change to code out of "\.qory\/a\.sh"/);
+  }
+});
+
+test('scope --plan: after a merge, a file that the base renamed is proved against the base', () => {
+  const body = (one, last) => `# ${one}\na\nb\nc\nd\ne\n${last}\n`;
+  const m = merged({ 'a.sh': body('one', 'f') }, { 'a.sh': body('two', 'f') },
+    { 'a.sh': null, 'b.sh': body('three', 'g') }, COMMENT);
+  m.on([m.draft, m.tip], { 'b.sh': body('four', 'g') });
+  passes(m.scope(m.draft));
+  m.on([m.draft, m.tip], { 'b.sh': body('four', 'h') });
+  fails(m.scope(m.draft), /^Take the change to code out of "b\.sh": only comments may change\./);
+});
+
+test('scope --plan: a forged tree of a commit that the merge of the base reads fails', () => {
+  for (const side of ['start', 'tip', 'base']) {
+    const m = merged(BASE, { 'docs/hours.md': 'Open from 9 to 20.\n' },
+      { 'docs/hours.md': 'Open from 8 to 21.\n', 'src/app.js': 'exports.a = 2;\n' }, DOCUMENT);
+    m.on([m.draft, m.tip], { 'docs/hours.md': 'Open from 9 to 21.\n' });
+    passes(m.scope(m.draft));
+    const blob = sh(m.dir, 'rev-parse', `${m.tip}:src/app.js`);
+    forge(m.dir, sh(m.dir, 'rev-parse', `${m[side]}^{tree}`), 'tree',
+      Buffer.concat([Buffer.from('100644 a.md\0'), Buffer.from(blob, 'hex')]));
+    fails(m.scope(m.draft), /^Rewrite the history: an object of the repository does not match its id\./);
   }
 });
 

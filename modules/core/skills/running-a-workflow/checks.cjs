@@ -125,18 +125,18 @@
 // end. All these commands use /qory/qory, or qory from PATH when /qory/qory does not exist.
 // starts.json, local.json, results.json, end.json, points.json, points-<name>.json, the locks
 // starts.json.lock and results.json.lock with their .break files, the
-// draft that lock <file> fills, the files of the ledger, the count uncommitted.json of the
-// check at the end of the registry and `.reports/preflight/serve.log`, the output of the
-// command that the verb preflight of the registry starts, are the only files this script
-// writes, besides the browser profile of preflight in a new folder under $TMPDIR, which it
-// removes afterwards; the pull and the push of qory write to the artifact folder.
+// draft that lock <file> fills, the files of the ledger and `.reports/preflight/serve.log`,
+// the output of the command that the verb preflight of the registry starts, are the only
+// files this script writes, besides the browser profile of preflight in a new folder under
+// $TMPDIR, which it removes afterwards; the pull and the push of qory write to the artifact
+// folder.
 //
 // end --offline checks a run after its session, outside the agent's container. Besides the
 // agents and skills of the harness home and the checks of its modules, which may read a file
 // of that home such as roles.json, it reads only its arguments; give each argument once.
 // --artifacts is a copy of the artifact folder. --store is a folder in the layout of
 // `qory artifact pull`, with index.json, pulled at the end of the run; each version in it
-// has a writer of kind run, with a run_id, or person, else the script exits 3. --run is
+// has a writer of kind run, with a run_id, person or apiary, else the script exits 3. --run is
 // this run's id. --continues, which may be left out, is the ids of the paused runs that
 // this run continues, oldest first, separated by commas, as qory reads them from the run's
 // resume record; an id in both exits 2. A continuation that an older qory stored has no

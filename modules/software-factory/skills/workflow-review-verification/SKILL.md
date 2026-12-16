@@ -17,7 +17,8 @@ with "The run could not load the rules it needs, so the verification was not rev
 skill. `<inputs>` is the path of the input file. `<reports>` is
 `qory.review_session.reports`. `<previous>` is
 `--previous <qory.review_session.previous_findings>` when the input file has that member,
-else nothing.
+else nothing. `<lines>` is the lines of "A work item with no acceptance criteria" of
+`running-a-software-workflow` for such a work item, else nothing.
 
 Write `points.json` only for an end through "Points" of `running-a-workflow`, and no other
 file. Start no agent but the two reviewers.
@@ -38,13 +39,16 @@ missing, or that file's `target_version` is not `qory.review_session.commit` or 
 `criteria_version` is not `criteria.version` of the newest `acceptance-lock.json` in
 `qory.start_artifacts`. Go on.
 
+For a work item with no acceptance criteria, a missing `qory.step_results` is no reason to
+end in step 2, and no `criteria_version` is compared: the work item has no lock.
+
 ## The reviewers
 
 Start ${qory:agents/tamper-reviewer}, then ${qory:agents/verification-reviewer}, each in the
 foreground. Before each start, run `<skill folder>/checks.cjs notes <agent>` with no
 `--files`, and count the start with `review-verification-1-<agent>` as `<name>`. When
 `starts` exits with 1, start no reviewer for that name. Pass each reviewer `<inputs>` and
-nothing else. Read no report, start no reviewer again, and fix no report.
+`<lines>`, and nothing else. Read no report, start no reviewer again, and fix no report.
 
 ## The round
 

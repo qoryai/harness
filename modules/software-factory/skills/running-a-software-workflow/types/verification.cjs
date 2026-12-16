@@ -4,15 +4,17 @@
 // present and is the version of the acceptance criteria that the lock that qory ran locks,
 // each live criterion of that version is in matrix or in not_verified, once (criteriaVersion
 // of lib/build.cjs), and, in a check, no state is above the record that the verb matrix
-// wrote, and each failed scenario of that record is in failed_scenarios.
+// wrote, and each failed scenario of that record is in failed_scenarios. For a work item with no
+// acceptance criteria (changeDescription of lib/build.cjs), no criteria are read, and only the
+// record of matrix --no-criteria is compared.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { COMMIT, MATRIX_RECORD, characters, criteriaVersion, isObject, jsonFile, paths,
-    short } = lib;
+  const { COMMIT, MATRIX_RECORD, changeDescription, characters, criteriaVersion, isObject,
+    jsonFile, paths, short } = lib;
 
   const FILE = 'verification.json';
 
@@ -61,10 +63,11 @@ module.exports = (lib) => {
   // aboveRecord finds a state of the file above the record that the verb matrix wrote, in a
   // check, and a record that is missing or that matrix did not write: a verification typed by
   // hand has no record. A criterion that the record lacks counts as not verified. A failed
-  // scenario of the record that the file lacks is a finding too.
+  // scenario of the record that the file lacks is a finding too. form is the arguments of the
+  // matrix that writes the record.
   // shortcut: the push reads no record; the guard stops an edit after step 8. Replace if
   // qory's push check gets the checkout.
-  function aboveRecord(run, data) {
+  function aboveRecord(run, data, form = '--version <N>') {
     if (run.context.mode !== 'check') return;
     run.did('matrix record');
     const file = path.join(run.context.root, MATRIX_RECORD);
@@ -79,7 +82,7 @@ module.exports = (lib) => {
       }
     }
     if (!isObject(record) || typeof record.commit !== 'string' || !Array.isArray(record.matrix)) {
-      run.find(`Run matrix --version <N> to write ${MATRIX_RECORD}.\n${cause} A state in ` +
+      run.find(`Run matrix ${form} to write ${MATRIX_RECORD}.\n${cause} A state in ` +
         `${FILE} needs the record of matrix.`);
       return;
     }
@@ -111,10 +114,10 @@ module.exports = (lib) => {
   // the line for a member comes before any finding of the format.
   function verification(run, files) {
     const { context } = run;
-    const judged = criteriaVersion(run, 'the verification',
+    const described = changeDescription(context) !== null;
+    const judged = described ? null : criteriaVersion(run, 'the verification',
       { plugin: context.plugin, env: context.env || process.env }, 'check verification');
-    if (!judged) return;
-    const { live } = judged;
+    if (!described && !judged) return;
     const data = jsonFile(run, 'verification', FILE, files.get(FILE));
     if (!data) return;
     // The contract's grammar of target_version fits a version of any target; the target of a
@@ -125,6 +128,11 @@ module.exports = (lib) => {
         `${short(data.target_version, 80)}, and a full id is 40 or 64 lower-case hexadecimal ` +
         'digits.');
     }
+    if (described) {
+      aboveRecord(run, data, '--no-criteria');
+      return;
+    }
+    const { live } = judged;
     // The schema, qory's file byte for byte, has criteria_version optional for a work item
     // with no acceptance criteria; a work item with criteria needs it.
     if (data.criteria_version === undefined) {

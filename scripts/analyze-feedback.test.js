@@ -96,13 +96,15 @@ function call(deps, argv) {
 }
 
 // run calls the checks script on root with a qory first on PATH whose `work-item show` prints
-// notes, or fails with notes null. The script starts that qory through /bin/sh, and started
-// lists the arguments of each such start. With plugin, the script starts from that plugin
-// folder, such as one of a harness home in a run.
-function run(root, notes, argv, plugin, own) {
+// notes, or fails with notes null, and whose `artifact pull` prints root. The script starts
+// that qory through /bin/sh, and started lists the arguments of each such start. With plugin,
+// the script starts from that plugin folder, such as one of a harness home in a run. item has
+// the other members of `work-item show`.
+function run(root, notes, argv, plugin, own, { item } = {}) {
   const bin = fresh('bin');
-  write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "work-item show" ] || exit 9\n` +
-    (notes ? `cat <<'EOF'\n${JSON.stringify({ notes })}\nEOF\n` : 'exit 5\n'));
+  write(path.join(bin, 'qory'), `#!/bin/sh\n[ "$1 $2" = "artifact pull" ] && echo '${root}' && ` +
+    'exit 0\n[ "$1 $2" = "work-item show" ] || exit 9\n' +
+    (notes ? `cat <<'EOF'\n${JSON.stringify({ ...item, notes })}\nEOF\n` : 'exit 5\n'));
   fs.chmodSync(path.join(bin, 'qory'), 0o755);
   const before = process.env.PATH;
   process.env.PATH = `${bin}${path.delimiter}${before}`;
@@ -889,6 +891,134 @@ test('a fix ends with a done row of the build ledger', () => {
   assert.ok(!lines({ id: 'fix:p1', state: 'failed' }, { id: 'fix:p1', state: 'done' }).includes(FIX));
 });
 
+// feedback build gives the verdict of the run: changes-requested sends the work item back to
+// Build by the then of Analyze feedback, so Build is needed only while it has work to do.
+// build runs it on a store whose index.json has the SHA-256 of each stored file, as qory
+// writes it: in a run, the verb pulls each verdict that it reads and checks that hash. A
+// version with no file keeps the files that it is given.
+const sha = (bytes) => require('crypto').createHash('sha256').update(bytes).digest('hex');
+function build(types, plugin = homes.runHome(fresh('home'))) {
+  const root = store(types);
+  const file = path.join(root, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const artifact of index.artifacts) {
+    for (const version of artifact.versions) {
+      const stored = path.join(root, artifact.type, 'main', `v${version.number}`,
+        `${artifact.type}.json`);
+      if (!fs.existsSync(stored)) continue;
+      version.files = [{ filename: `${artifact.type}.json`,
+        sha256: sha(fs.readFileSync(stored)) }];
+    }
+  }
+  write(file, index);
+  return run(root, [], ['feedback', 'build'], plugin);
+}
+const NEEDED = [0, ['Build: needed']];
+const NOT_NEEDED = [0, ['Build: not needed']];
+const builds = (result) => [result.status, result.lines];
+const MADE_AT = '2026-11-25T10:00:00Z';
+const REVIEWED_AT = '2026-11-25T12:00:00Z';
+const DONE = ledger({ id: 'fix:p1', state: 'done' });
+// review is a verdict version of review-implementation at the time at.
+const review = (verdict, at) => ({ data: { verdict }, at,
+  writer: { kind: 'run', run_id: 'run_2', workflow: 'review-implementation' } });
+// The run wrote version 2 of the criteria for the group of gd_1, so no group is open, and the
+// fix p1 has a done row.
+const AMENDED = { feedback: [{ data: CASE }], 'build-ledger': DONE,
+  'acceptance-criteria': [{ data: CRITERIA },
+    { data: `${CRITERIA}\n`, decision: 'gd_1', at: MADE_AT }] };
+
+test('feedback build: Build is needed for an open fix, a group, or a version Build has not ' +
+  'built', () => {
+  // An open fix and a group of criterion changes.
+  assert.deepEqual(builds(build({ feedback: [{ data: CASE }] })), NEEDED);
+  // No point, or a fix with a done row and no criterion change.
+  assert.deepEqual(builds(build()), NOT_NEEDED);
+  const fixOnly = { sources: [S1], points: [P1] };
+  assert.deepEqual(builds(build({ feedback: [{ data: fixOnly }], 'build-ledger': DONE })),
+    NOT_NEEDED);
+  // Build has not built version 2 until a passed review of Build is newer than it.
+  assert.deepEqual(builds(build(AMENDED)), NEEDED);
+  assert.deepEqual(builds(build({ ...AMENDED, verdict: [review('passed', REVIEWED_AT)] })),
+    NOT_NEEDED);
+  // A review that requested changes built nothing.
+  assert.deepEqual(builds(build({ ...AMENDED,
+    verdict: [review('changes-requested', REVIEWED_AT)] })), NEEDED);
+  // A review of another workflow builds nothing either.
+  const other = { ...review('passed', REVIEWED_AT), writer: { kind: 'run', run_id: 'run_2',
+    workflow: 'verify-implementation' } };
+  assert.deepEqual(builds(build({ ...AMENDED, verdict: [other] })), NEEDED);
+});
+
+// A passed review older than the version builds nothing: only a newer one does.
+test('feedback build: a passed review before the version, then a newer one', () => {
+  const EARLIER = '2026-11-25T09:30:00Z';
+  assert.deepEqual(builds(build({ ...AMENDED, verdict: [review('passed', EARLIER)] })), NEEDED);
+  assert.deepEqual(builds(build({ ...AMENDED,
+    verdict: [review('passed', EARLIER), review('passed', REVIEWED_AT)] })), NOT_NEEDED);
+  // A newer review that requested changes after the passed one keeps the version built.
+  assert.deepEqual(builds(build({ ...AMENDED,
+    verdict: [review('passed', EARLIER), review('passed', REVIEWED_AT),
+      review('changes-requested', '2026-11-25T13:00:00Z')] })), NOT_NEEDED);
+});
+
+// A push that links the source with the bytes of the version before it, as a run does when the
+// newest criteria already meet the change, made nothing new: the version that counts is the
+// first of those bytes, here one that a person wrote before the review.
+test('feedback build: a version with the bytes of the one before it counts from that one', () => {
+  const EARLIER = '2026-11-25T09:30:00Z';
+  const person = { kind: 'person', name: 'Sam Example' };
+  const same = { feedback: [{ data: CASE }], 'build-ledger': DONE,
+    'acceptance-criteria': [{ data: CRITERIA, writer: person },
+      { data: CRITERIA, decision: 'gd_1', at: MADE_AT }],
+    verdict: [review('passed', EARLIER)] };
+  assert.deepEqual(builds(build(same)), NOT_NEEDED);
+  // With other bytes, version 2 is new, and the review is older than it.
+  const other = { ...same, 'acceptance-criteria': AMENDED['acceptance-criteria'] };
+  assert.deepEqual(builds(build(other)), NEEDED);
+});
+
+// A version of the demo scenarios that a criterion change made counts as one of the criteria
+// does.
+test('feedback build: a version of the demo scenarios that Build has not built', () => {
+  const scenarios = { ...AMENDED, 'demo-scenarios': [{ at: AT },
+    { decision: 'gd_1', at: '2026-11-25T13:00:00Z',
+      files: [{ filename: 'demo-scenarios.md', sha256: 'b'.repeat(64) }] }] };
+  assert.deepEqual(builds(build({ ...scenarios, verdict: [review('passed', REVIEWED_AT)] })),
+    NEEDED);
+  assert.deepEqual(builds(build({ ...scenarios,
+    verdict: [review('passed', '2026-11-25T14:00:00Z')] })), NOT_NEEDED);
+});
+
+// On the fast track no Build reviews a criterion change, so a version that one made is no work
+// of Build: only the open fixes count.
+test('feedback build: the fast track counts only the open fixes', () => {
+  assert.deepEqual(builds(build(AMENDED, trackHome('fast-track'))), NOT_NEEDED);
+  assert.deepEqual(builds(build({ ...AMENDED, 'build-ledger': [] }, trackHome('fast-track'))),
+    NEEDED);
+});
+
+// A run that pushed its feedback and then escalated, and a member's start while fixes are
+// open, find nothing open in feedback open: feedback build still sends the work item to Build,
+// as step 2 of the skill runs it there too.
+test('feedback build: with nothing open, the fixes that an earlier run sorted still need Build',
+  () => {
+    const sorted = { feedback: [{ data: { sources: [S1], points: [P1] } }] };
+    const open = run(store(sorted), [GD1], ['feedback', 'open']);
+    assert.equal(open.status, 0, open.out);
+    assert.ok(!open.lines.some((line) => line.startsWith('{')), open.out);
+    assert.deepEqual(builds(build(sorted)), NEEDED);
+    // A member's start with the fix still open: no new note, and Build is still needed.
+    const started = run(store(sorted), [], ['feedback', 'open']);
+    assert.ok(!started.lines.some((line) => line.startsWith('{')), started.out);
+    assert.deepEqual(builds(build(sorted)), NEEDED);
+    const step = flat(WORKFLOW);
+    assert.ok(step.includes('otherwise start no agent, push nothing, and run `feedback build` ' +
+      'as step 10 lists'));
+    assert.ok(step.includes('End with "The run sent the open fixes back to Build." for "Build: ' +
+      'needed", else with "The run found no new feedback, so it changed nothing."'));
+  });
+
 // On the fast track the work item has no acceptance criteria, so the check of feedback sorts no
 // criterion change, and feedback points prints no group: the run goes to its verdict.
 test('with no acceptance criteria, as on the fast track, feedback points prints no group', () => {
@@ -1072,7 +1202,8 @@ test('feedback takes open or points alone, or amended with an output and --decis
     ['feedback', 'amended', 'acceptance-criteria', '--decision', 'gd_1', '--all', 'p2']]) {
     const result = run(store(), [], argv);
     assert.equal(result.status, 2, argv.join(' '));
-    assert.match(result.err, /^Give feedback open, points, or amended <output> --decision <id> /);
+    assert.match(result.err,
+      /^Give feedback open, points, build, or amended <output> --decision <id> /);
   }
 });
 
@@ -2552,6 +2683,173 @@ const WORKFLOW = read('software-factory/skills/workflow-analyze-feedback/SKILL.m
 const SORTING = read('software-factory/skills/sorting-feedback/SKILL.md');
 const flat = (text) => text.replace(/\s+/g, ' ');
 
+// ---- The start of a work item from a change request: no stage, no ledger and no proposal ----
+
+// START is what `work-item show` prints of a work item in no stage, and takenIn its artifact
+// folder: Qory Apiary wrote the change-description, and no run wrote a version before.
+const START = { run: { id: 'run_1', number: 1, workflow: 'analyze-feedback', round: null },
+  stage: { id: null, name: null, slug: null, round: null, rounds: null, state: null,
+    criteria_locked: false }, inputs: [], outputs: [], verdict: null };
+const DESCRIBED = { 'change-description': [{ file: 'change-description.md',
+  data: '# Export the open list\n\nMembers can export the open list.\n',
+  writer: { kind: 'apiary' } }] };
+function takenIn(types = {}) {
+  const root = store({ ...DESCRIBED, ...types });
+  const file = path.join(root, 'index.json');
+  const { artifacts } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  write(file, { artifacts: artifacts.filter(({ type }) => type !== 'acceptance-criteria') });
+  return root;
+}
+const ASKS = [note(null, 'comment', '@qory Finish this: add a header row.'),
+  note(null, 'take_in', 'Keep the limit of 50 rows.', '2026-11-25T09:01:00Z')]
+  .map((one) => ({ ...one, stage_id: null }));
+const start = (root, notes, argv, plugin, item = START) =>
+  run(root, notes, argv, plugin, undefined, { item });
+
+test('the notes of a take in are sources, also with no stage', () => {
+  const open = start(takenIn(), ASKS, ['feedback', 'open']);
+  passes(open);
+  const found = sourcesIn(open);
+  assert.deepEqual(found, ASKS.map((one) => sourceOf(commentKey(one.at, one.note), 'comment',
+    one.note, one.at)));
+  // Where the work needs more, each thing that a note asks for is a fix.
+  const fixes = { sources: found, points: [{ ...P1, source: found[0].id,
+    quote: 'add a header row.' }] };
+  // Elsewhere a note has no point, and counts as sorted.
+  for (const data of [fixes, { sources: found, points: [] }]) {
+    const root = takenIn();
+    const file = path.join(root, 'feedback.json');
+    write(file, data);
+    passes(start(root, ASKS, ['check', 'feedback', file]));
+    passes(push(data, { notes: ASKS, types: { 'acceptance-criteria': [] } }));
+    const sorted = takenIn({ feedback: [{ data }] });
+    assert.deepEqual(sourcesIn(start(sorted, ASKS, ['feedback', 'open'])), []);
+    // No later run sorts it again: only a fix needs Build, and no criterion change is open.
+    const plugin = homes.compose(fresh('outside'));
+    passes(start(sorted, ASKS, ['feedback', 'points'], plugin));
+    const later = start(sorted, ASKS, ['feedback', 'build'], plugin);
+    passes(later);
+    assert.equal(later.lines.at(-1),
+      data.points.length ? 'Build: needed' : 'Build: not needed');
+  }
+});
+
+test('the verbs of feedback take a work item in no stage, with no ledger and no proposal', () => {
+  for (const plugin of [homes.compose(fresh('outside')), trackHome(undefined),
+    trackHome('standard')]) {
+    for (const [types, last] of [[{}, 'Build: not needed'],
+      [{ feedback: [{ data: { sources: [S1], points: [P1] } }] }, 'Build: needed']]) {
+      const root = takenIn(types);
+      passes(start(root, [], ['feedback', 'points'], plugin));
+      const build = start(root, [], ['feedback', 'build'], plugin);
+      passes(build);
+      assert.equal(build.lines.at(-1), last);
+      passes(start(root, [], ['feedback', 'open'], plugin));
+    }
+  }
+});
+
+test('with a change description and no criteria, no point changes a criterion', () => {
+  const BUILD = { ...START, stage: { ...START.stage, id: 'st_6ns22c4pav', name: 'Build' } };
+  const TO_FIX = 'Set the sort of point p2 to fix, with no output and no item.';
+  const CUT = 'Remove output, item and criterion from point p2.';
+  const request = { ...P1, id: 'p2', quote: 'Raise the row limit of AC-2 from 50 to 100.' };
+  const at = (second, types = {}, plugin = undefined) => {
+    const root = takenIn(types);
+    const file = path.join(root, 'feedback.json');
+    write(file, { sources: [S1], points: [P1, second] });
+    return start(root, [GD1], ['check', 'feedback', file], plugin, BUILD);
+  };
+  fails(at(P2), TO_FIX);
+  fails(at({ ...P2, output: 'demo-scenarios', item: 'scenario-1' }), TO_FIX);
+  fails(at({ ...request, output: 'acceptance-criteria', item: 'ac-1', criterion: 'add' }), CUT);
+  passes(at(request));
+  fails(push(changed(() => {}), { types: { ...DESCRIBED, 'acceptance-criteria': [] } }), TO_FIX);
+  // With a version of the criteria, as after Shape, a criterion change passes as before.
+  const shaped = store(DESCRIBED);
+  write(path.join(shaped, 'feedback.json'), CASE);
+  passes(start(shaped, [GD1], ['check', 'feedback', path.join(shaped, 'feedback.json')],
+    undefined, BUILD));
+  // Criteria of a cancelled run count as none, unless a gate approved them.
+  const cancelled = (members) => {
+    const root = store({ ...DESCRIBED, 'acceptance-criteria': [{ data: CRITERIA,
+      cancelled: true, ...members }] });
+    write(path.join(root, 'feedback.json'), CASE);
+    return start(root, [GD1], ['check', 'feedback', path.join(root, 'feedback.json')],
+      undefined, BUILD);
+  };
+  fails(cancelled({ approvals: [] }), TO_FIX);
+  // Approved at a gate, they count here, and the older check still refuses the change: no
+  // criteria version counts for a run.
+  fails(cancelled({}), 'Set the sort of point p2 to fix, question or outside.');
+});
+
+test('stage-ids prints the stages of start_stage.from only for a work item that needs its ' +
+  'start', () => {
+  const plugin = homes.compose(fresh('outside'));
+  const ids = (...parts) => start(...parts);
+  const got = ids(takenIn(), [], ['stage-ids'], plugin);
+  passes(got);
+  // Neither Explore, the first stage, nor Release.
+  assert.deepEqual(got.lines, ['Stage: st_p9w5cvh311 Shape', 'Stage: st_6ns22c4pav Build',
+    'Stage: st_m1mqbeywdg Verify', 'Pick the stage where the work starts.']);
+  // The process.yaml of the composed module counts, with its line ends, and an id of no
+  // stage is left out.
+  const { startStages } = require(path.join(SKILL, 'lib/template.cjs'));
+  const module = fresh('module');
+  write(path.join(module, 'process.yaml'), ['process:', '  processes:', '    - id: pr_1',
+    '      start_stage:', '        from: [st_0000000002, st_0000000009]', '      stages:',
+    '        - id: st_0000000001', '          name: Read the mail',
+    '        - id: st_0000000002', '          name: Draft the reply', ''].join('\r\n'));
+  assert.deepEqual(startStages({ moduleFolders: () => [{ name: 'software-factory', folder:
+    module }] }), [{ id: 'st_0000000002', name: 'Draft the reply' }]);
+  // Notes that an earlier session of the run sorted change nothing.
+  assert.equal(ids(takenIn({ feedback: [{ data: CASE }] }), [GD1], ['stage-ids'], plugin)
+    .lines.length, 4);
+  // In a stage, with no change-description, and with one that counts no more or that a run
+  // wrote, none is picked.
+  for (const [root, item] of [
+    [takenIn(), { ...START, stage: { ...START.stage, id: 'st_6ns22c4pav', name: 'Build' } }],
+    [store(), START],
+    [takenIn({ 'change-description': [{ ...DESCRIBED['change-description'][0],
+      withdrawn: true }] }), START],
+    [takenIn({ 'change-description': [{}] }), START]]) {
+    const none = ids(root, [], ['stage-ids'], plugin, item);
+    passes(none);
+    assert.deepEqual(none.lines, ['Pick no stage.']);
+  }
+  // A work item that cannot be read, and an argument.
+  assert.equal(ids(takenIn(), null, ['stage-ids'], plugin).status, 3);
+  assert.equal(ids(takenIn(), [], ['stage-ids', 'now'], plugin).status, 2);
+});
+
+test('the skill picks the start of a work item in no stage, and sends it with the verdict', () => {
+  const order = flat(WORKFLOW.slice(WORKFLOW.indexOf('## The order of the run'),
+    WORKFLOW.indexOf('## The start of the work')));
+  const text = flat(WORKFLOW.slice(WORKFLOW.indexOf('## The start of the work'),
+    WORKFLOW.indexOf('## Criterion changes')));
+  const at = ['<skill folder>/checks.cjs stage-ids', '2. Run'].map((one) => order.indexOf(one));
+  assert.ok(at[0] > 0 && at[0] < at[1], at.join(' '));
+  assert.ok(order.includes('do "The start of the work" in place of steps 2 to 10'));
+  for (const line of ['`<skill folder>/checks.cjs feedback open`',
+    '`<skill folder>/checks.cjs diff --from <commit>`', '"Pick the start:"',
+    '`<qory> run verdict passed --stage <id> --stage-reason "<reason>"`',
+    'End with "The work starts at <name>. <reason>"',
+    'with one `run_again` point: "The run could not pick where the work starts."']) {
+    assert.ok(text.includes(line), line);
+  }
+  // No text of the skills names a stage for the start: the process does.
+  const pick = flat(SORTING.slice(SORTING.indexOf('## The start of the work')));
+  for (const part of [text, pick]) assert.doesNotMatch(part, /\b(Explore|Shape|Build|Verify)\b/);
+  assert.doesNotMatch(WORKFLOW + SORTING, /st_[0-9a-z]{10}/);
+  assert.ok(flat(SORTING).includes('With a `change-description` of Qory Apiary and no ' +
+    '`acceptance-criteria`, read the description as criteria, and sort each request as a ' +
+    '`fix` with no `output` and no `item`, or a `question`.'));
+  const triager = read('software-factory/agents/feedback-triager.md');
+  assert.ok(triager.includes('\nStart:\n- <stage id>: <reason>\n'));
+  assert.ok(flat(triager).includes('no line "Not asked:" and no "Pick the start:"'));
+});
+
 test('the skill starts the triager, the questions writer and the reply writer in that order', () => {
   const at = ['feedback-triager', 'questions-writer', 'reply-writer']
     .map((name) => WORKFLOW.search(new RegExp(`start\\s+\\$\\{qory:agents/${name}\\}`, 'i')));
@@ -2591,7 +2889,6 @@ test('each text that the skill ends with passes the check of the text of a point
     'A member exports the open list').replace('<why>',
     `it does not say which of the two lists "${wordsOf(P2.quote)}" means`);
   const texts = [
-    ['The run could not sort the feedback "<words>".'],
     ['The feedback could not be sorted.'],
     ['The feedback could not be sorted: <why>.'],
     ['The feedback "<words>" can be read 2 ways, and a user sees a different result for each.'],
@@ -2605,6 +2902,7 @@ test('each text that the skill ends with passes the check of the text of a point
     ['The run could not write the change to the <words> that you asked for.'],
     ['The new criterion that the answer adds has an id that the acceptance criteria already ' +
       'use, so the run added no criterion.'],
+    ['The run could not pick where the work starts.'],
   ];
   for (const [text, fix] of texts) {
     for (const one of [text, fix].filter(Boolean)) {
@@ -2618,7 +2916,8 @@ test('each text that the skill ends with passes the check of the text of a point
   // No point tells the member to run Build or another round: the buttons are the steps.
   assert.doesNotMatch(flat(WORKFLOW), /Run Build again|run another round/i);
   for (const line of ['The run sorted the feedback: <k> to fix in Build.',
-    'The run found no new feedback, so it changed nothing.']) {
+    'The run found no new feedback, so it changed nothing.',
+    'The run sent the open fixes back to Build.']) {
     assert.ok(flat(WORKFLOW).includes(line), line);
   }
 });

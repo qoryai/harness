@@ -16,10 +16,15 @@ with "The run could not load the rules it needs, so the change was not verified.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
 `<folder>` when that is `""`. `<N>` is the number of the approved acceptance-lock version,
-as step 3 finds it.
+as step 3 finds it. `<lines>` is the lines of "A work item with no acceptance criteria" of
+`running-a-software-workflow` for such a work item, else nothing.
 
 Write nothing in the checkout. Push only `verification` and `walkthrough`. Start no agent
 but the two walkthrough agents.
+
+For a work item with no acceptance criteria, a missing `qory.step_results` is no reason to
+end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix
+--no-criteria`, which prints "No acceptance criteria at <commit>."
 
 ## The order of the run
 
@@ -91,8 +96,9 @@ end". Round 1 is the first write of `walkthrough.md`, and round 2 the write afte
 findings.
 
 1. Run `<skill folder>/checks.cjs files` once. With a status other than 0, keep the reason
-   "the list of changed files was not written". From the working folder, run
-   `<skill folder>/checks.cjs diff --from <base>` with `base` of
+   "the list of changed files was not written", or, when its first line starts with "Write
+   no walkthrough", "Qory could not find the change request's base". From the working
+   folder, run `<skill folder>/checks.cjs diff --from <base>` with `base` of
    `<folder>/.reports/changed-files.json`, and `diff --from <base> --folder <name>` with the
    `base` and `name` of each entry of its `folders`. `<diff>` is the path on the last line
    of the first, "Read <path>.", with a line `<name>: <path>` for each other. With a status
@@ -100,9 +106,9 @@ findings.
 2. Start the writer. Run `notes walkthrough-writer` with no `--files`, and count the start
    with `verify-implementation-1-walkthrough-writer`. When `notes` or `starts` exits with a
    status other than 0, keep the reason "an agent or the check script failed". Otherwise
-   start ${qory:agents/walkthrough-writer} with `<inputs>`, `<folder>` and `<diff>`, and
-   nothing else. When the start fails, or `<folder>/walkthrough.md` does not exist after it,
-   keep the same reason.
+   start ${qory:agents/walkthrough-writer} with `<inputs>`, `<folder>`, `<diff>` and
+   `<lines>`, and nothing else. When the start fails, or `<folder>/walkthrough.md` does not
+   exist after it, keep the same reason.
 3. Run `<skill folder>/checks.cjs check walkthrough <folder>/walkthrough.md`. With 0, go
    on to 4. With 1, its lines are the findings of the round: after round 1 go to 6a, and
    after round 2 go to 6b. With 2, 3 or 4, keep the reason "an agent or the check script
@@ -110,8 +116,8 @@ findings.
 4. Run `notes walkthrough-reviewer` with no `--files`, and count the start with
    `verify-implementation-1-walkthrough-reviewer`. When either exits with a
    status other than 0, keep the reason "the review of the walkthrough did not finish".
-   Otherwise start ${qory:agents/walkthrough-reviewer} with `<inputs>`, `<folder>` and
-   `<diff>`, and nothing else.
+   Otherwise start ${qory:agents/walkthrough-reviewer} with `<inputs>`, `<folder>`,
+   `<diff>` and `<lines>`, and nothing else.
 5. When the last line of the report is `clean`, go to 7. When it is `changes-needed`, its
    findings are the findings of the round: after round 1 go to 6a, and after round 2 go to
    6b. For any other result, keep the reason "the review of the walkthrough did not

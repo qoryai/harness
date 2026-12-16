@@ -29,14 +29,16 @@ function shSpawn(tmp) {
 }
 
 // pullsOf returns a replacement of spawnSync for an end check in a run with no Qory Apiary:
-// it answers each `artifact pull` of a lock, a verification or a build ledger with root, as
-// qory prints the folder of its store, and gives every other call to next. The end check of
-// software-factory reads those versions from a pull of its call, and the folder stays as the
-// test wrote it. As a pull does, it writes an index.json when the folder has none.
+// it answers each `artifact pull` of a lock, a verification, a build ledger or a change
+// description with root, as qory prints the folder of its store, and gives every other call
+// to next. The end check of software-factory reads those versions from a pull of its call,
+// and the folder stays as the test wrote it. As a pull does, it writes an index.json when the
+// folder has none.
 function pullsOf(root, next = childProcess.spawnSync) {
   return (command, args = [], options = {}) => {
     if (args[0] !== 'artifact' || args[1] !== 'pull' ||
-      !['acceptance-lock', 'verification', 'build-ledger'].includes(args[2])) {
+      !['acceptance-lock', 'verification', 'build-ledger', 'change-description']
+        .includes(args[2])) {
       return next(command, args, options);
     }
     const index = path.join(root, 'index.json');

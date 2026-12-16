@@ -652,7 +652,7 @@ module.exports = (lib) => {
     if (!own.length) return null;
     const runs = linkingRuns(context);
     if (runs === undefined) return undefined;
-    const served = (one) => (Array.isArray(one.approvals) && one.approvals.some(isObject)) ||
+    const served = (one) => gateApproved(one) ||
       linked(one) || (!byPerson(one) && isObject(one.writer) && runs.has(one.writer.run_id));
     const below = versions.filter((one) => one.number < Math.min(...own) && served(one))
       .map((one) => one.number);
@@ -916,6 +916,42 @@ module.exports = (lib) => {
     }
     return { number: target, text: readFile(file, `acceptance-criteria version ${target}`)
       .replace(/\r\n?/g, '\n') };
+  }
+
+  // takenIn returns the number of the newest change-description that counts, which Qory Apiary
+  // writes for a work item that a member took in from a change request, else null. A version
+  // of another writer counts for nothing: a run can push any type.
+  function takenIn(context) {
+    const numbers = context.counts('change-description')
+      .filter(({ writer }) => isObject(writer) && writer.kind === 'apiary')
+      .map((one) => one.number);
+    return numbers.length ? Math.max(...numbers) : null;
+  }
+
+  // shapeProposal returns what a run of Shape does with the proposal of a work item taken in
+  // from a change request: 'write' with no version that counts, else 'update'.
+  function shapeProposal(context) {
+    return context.counts('proposal').length === 0 ? 'write' : 'update';
+  }
+
+  // gateApproved reports whether a gate approved version, an entry of index.json, which lists
+  // each approval of it, also after a member cancelled its run.
+  const gateApproved = (version) => Array.isArray(version.approvals) &&
+    version.approvals.some(isObject);
+
+  // changeDescription returns the number of the newest change-description that counts, for a
+  // work item that was taken in from a change request and has no acceptance criteria. Criteria
+  // of a cancelled run count as none, unless a gate approved them: a cancel takes no approved
+  // locked check away. It returns null for any other work item: one with a version of the
+  // acceptance criteria, also one that is not approved or withdrawn, and one with no
+  // description. A withdrawn one counts: a run may withdraw criteria, and no locked check
+  // would run. It reads index.json alone, which also a push store has whole, whatever types a
+  // push check reads.
+  function changeDescription(context) {
+    const artifacts = context.index ? context.index.artifacts : [];
+    const criteria = artifacts.some((one) => one.type === 'acceptance-criteria' &&
+      one.versions.some((version) => version.cancelled !== true || gateApproved(version)));
+    return criteria ? null : takenIn(context);
   }
 
   // criteriaStop returns the target of criteriaTarget, or null after one finding. With no
@@ -1226,6 +1262,6 @@ module.exports = (lib) => {
     pullAgain, criteriaTarget, criteriaFile,
     noCriteria, linkProblem, lockDoc, lockCounts,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
-    liveCriteria, criteriaVersion, launchCriteria,
+    liveCriteria, changeDescription, takenIn, shapeProposal, criteriaVersion, launchCriteria,
   };
 };

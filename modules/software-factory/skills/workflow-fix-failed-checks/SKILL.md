@@ -1,0 +1,110 @@
+---
+name: workflow-fix-failed-checks
+description: "Orchestrate the fix of a change's failed checks, in a headless run of the workflow fix-failed-checks."
+---
+
+# Fix failed checks
+
+This workflow requires subagents.
+
+Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
+${qory:skills/running-a-software-workflow}, with `<workflow>` `fix-failed-checks` and
+`<output>` "fix". The stage has this one workflow and no loop, so an end through "Points"
+records `escalate`. Without a skill, end with "The run could not load the rules it needs, so
+it changed no code."
+
+`<inputs>` is the input file, and `<start>` its `qory.start_artifacts`, or the artifact
+folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.
+Give each Bash call of `run` the timeout 3600000 ms, alone in its call. Give the line
+"Working folder: read" at each start of the explorer, ${qory:agents/explorer}, the
+developer, ${qory:agents/developer}, and the questions writer. `<agent>` is the started
+agent's name, without the prefix of the runtime.
+
+## The open note
+
+The run takes the newest note of `work-item show` whose `kind` is `event` and whose
+`event.kind` is `change.checks_failed`. The note is open when its `event.key` is the commit
+that `git rev-parse HEAD` prints in `.` in step 1: with another key, the change has moved
+on. The `note` names the failed checks.
+
+## The order of the run
+
+1. Pull, then run `<qory> work-item show`. When `git rev-parse -q --verify MERGE_HEAD`
+   prints a commit, end as "Points" lists with the one point "The change has a conflict with
+   its base.", and with no open note with "No check failed on the change." Run the `find`
+   of "Further repositories" of `running-a-software-workflow`, and no `checks.cjs fixes`.
+2. Read with `run-artifacts` the Files cells and `## Commands` of the newest build plan in
+   `<start>`, or on the Fast track the first two lines of `## Track` of the approved
+   proposal. With no build plan, the calls of step 4 run the commands of qory.yaml.
+3. Run `notes <agent> --tree`, and start the explorer with `<inputs>`, `<folder>`, the line
+   "Further repositories", the line of the open note, quoted, and the question: "Which
+   command of the repository runs each failed check of these lines, by which file and
+   line?"
+4. For each check of the note, take what runs it in the report, or the same check: a kind
+   of `commands` in `qory` of `<inputs>`, or a row of `## Commands`. Its `checks.cjs` call,
+   with `--inputs <inputs>`, is `run <kind>` for `lint`, `types` or `build`, and `run
+   targeted` with no path for a `targeted` row or for `test`. Type no
+   command of the report.
+5. Run each call once. With 2 or 3, end as "Failures" lists. Do "A
+   check" for each check whose call exits with 1, in the order of the note.
+6. Do "A check that stays failing" for each other check, then do "The end".
+
+## A check
+
+1. When this session made a commit, run the call of the check again. With 0, go on with
+   the next check.
+2. Keep `<head>`, the commit that `git rev-parse HEAD` prints. Run `notes <agent>` with the
+   Files cells, or on the Fast track each path in a code span of the first line of
+   `## Track`, as "Notes in a start" lists.
+3. Start the developer once, with `<inputs>`, `<folder>`, the build plan, or on the Fast
+   track the proposal and the two lines of `## Track`, the run's number, the notes file, the
+   line "Further repositories", the check's name as the finding to fix, its call, and each
+   line that the call printed, quoted. In `.` on a change request, "The files of a change
+   request" adds its files.
+4. Check its report, as "Check each report" lists. For an item under "Changed:", do "A
+   change an agent made".
+5. Run the call of the check, of each check that passed in step 5 of "The order of the run",
+   and of each that a commit of this session fixed, each once.
+6. With 0 from each, commit with the two commands of "The end", then run `checks.cjs scope
+   --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. For a fix
+   in a named change request's folder, add `--folder <name>` to `scope`: it allows that
+   change request's files and the conflicts of its base. With 0 from each, the check is
+   fixed. When one exits with 1, run `git reset -q <head>`, never
+   with `--hard`.
+
+With `blocked`, 1 from a call, or no change to commit, do "A check that stays failing". With
+2 or 3 from a call, end as "Failures" lists.
+
+## A check that stays failing
+
+When the checkout has a change, run
+`git stash push --include-untracked -- ':/' ':!/[.]qory/*'`. A commit of an earlier fix
+stays. Keep one point, with the check's name as `<Check>`:
+
+- With no call, not in the report, or at its time limit: "<Check> fails, but the run could
+  not run it."
+- With 0 in step 5 of "The order of the run": "<Check> fails, but passed when the run ran
+  it."
+- For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later
+  check, and end as "A blocked criterion" or "A blocked answer" of
+  `running-a-software-workflow` lists, without its `step end`.
+- After the developer: "<Check> could not be fixed."
+- In any other case, once: "The failed checks could not be fixed."
+
+## The end
+
+When this session made a commit and left no check failing, run `<qory> run verdict passed`
+as the last command, and end with "The run fixed <check>.", with the checks' names joined as
+"The end" joins types. Otherwise end as "Points" lists, with the points that you kept, each
+`run_again` with no `fix`, never with `passed`.
+
+Commit a fix with these two commands:
+
+```
+git add -A -- ':/' ':!/[.]qory' ':!/[.]qory/*'
+git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
+  -c commit.gpgSign=false commit -m "<what changed>" -- ':/' ':!/[.]qory' ':!/[.]qory/*'
+```
+
+A failure ends the run as "Failures" lists, after the `git stash` of "A check that stays
+failing", with "The failed checks could not be fixed." for "Any other case".

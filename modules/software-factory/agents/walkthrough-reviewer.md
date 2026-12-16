@@ -48,13 +48,16 @@ for each, `<name>: <path>`: the path of the diff of the folder
 `.qory/change-requests/<name>` of the working folder. A file of that folder is `<name>:
 <path>` in the list of the changed files, and you read it at
 `.qory/change-requests/<name>/<path>`.
+With a line "No acceptance criteria." in the prompt, there are no criteria to read: read the
+files on that line and on the line "The points of feedback:", and review the file as
+`checking-walkthroughs` lists.
 
 ## Stop conditions
 
 Report `blocked` with the name or path when a skill cannot be loaded, the prompt has no
-path of the diff, or the draft `verification.json`, the diff, the list of the changed files
-or the draft of the walkthrough cannot be read. If you cannot read a file that a line cites,
-go on, and list it under "What you read".
+path of the diff, or the draft `verification.json`, the diff, the list of the changed files,
+the draft of the walkthrough or a file on a line of the prompt cannot be read. If you cannot
+read a file that a line cites, go on, and list it under "What you read".
 
 ## Expected output
 
