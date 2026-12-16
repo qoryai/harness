@@ -321,7 +321,7 @@ test('a later session of a merge finds every conflict', () => {
   }
 });
 
-test('a merge taken back leaves the files of HEAD and the counts of the step limits', () => {
+test('a merge taken back leaves the files of HEAD', () => {
   assert.ok(section('A merge taken back')
     .includes('so that qory pushes nothing more of the merge:'));
   for (const exclude of ['/.qory/outbox/', '/.qory']) {
