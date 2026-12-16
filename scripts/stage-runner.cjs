@@ -14,7 +14,8 @@
 // counts them. In a loop, an entry may have a return key to its own stage: its run returns the
 // work item to the first entry of the stage, as a new run, only when its verdict
 // changes-requested has a point go_back, and any other verdict goes round as before. The
-// return is feedback for the stage, so an entry with {feedback: new} runs first.
+// return is not feedback: the stage starts again at its next entry, and an entry with
+// {feedback: new} runs first only when a member's note came with the return.
 // requestChanges returns the stage that Request changes at a gate enters. A
 // condition {track: <id>} is met when the track of the work item is that id, so a work item
 // with no track meets none. A condition {feedback: new} on a workflow entry is met while the
@@ -179,8 +180,8 @@ function store(item, type, size = 1, stage = null) {
 }
 
 // note adds feedback to the work item at the next time of its clock: a member's note, answer
-// or comment, or a run's return of the work item to the stage, also to the stage of its own
-// entry, a Move back on an escalation included. With shown, an entry of the notes of
+// or comment. A run's return of the work item to the stage adds none, a Move back on an
+// escalation included. With shown, an entry of the notes of
 // `work-item show`, item.notes keeps it for the runs that read them.
 function note(item, shown = null) {
   item.clock += 1;
@@ -325,7 +326,6 @@ function runStage(stage, item, qory) {
           const returns = item.returns[counted] || 0;
           if (returns >= (one.return.limit || 2)) return 'return_limit';
           item.returns[counted] = returns + 1;
-          note(item);
           return RETURNS;
         }
         if (verdict === 'passed') return null;

@@ -1565,17 +1565,24 @@ test('Build on a qory stub: a go_back point of the checks or the review starts B
     ['review-implementation', [...PLANS(1), 'implement-plan 1']]]) {
     const item = shaped();
     const stub = goes(workflow, 2);
-    // The run ends, and the stage starts again at its first entry: the return is feedback,
-    // so analyze-feedback runs first, then the plan, each loop at round 1.
+    // The run ends, and the stage starts again at its first entry: the return is not
+    // feedback, so analyze-feedback does not run, and the plan comes first, each loop at
+    // round 1.
     const first = runStage(build, item, stub);
     assert.deepEqual([runsOf(first), first.end, first.stage],
       [[...before, `${workflow} 1`], 'returned', build.id]);
     const second = runStage(build, item, stub);
     assert.deepEqual([runsOf(second), second.end],
-      [['analyze-feedback 1', ...before, `${workflow} 1`], 'returned']);
+      [[...before, `${workflow} 1`], 'returned']);
     const third = runStage(build, item, stub);
     assert.deepEqual([runsOf(third), third.end],
-      [['analyze-feedback 1', ...PLANS(1), ...ROUND(1)], 'approved']);
+      [[...PLANS(1), ...ROUND(1)], 'approved']);
+    // A member's note that comes with the return is feedback: analyze-feedback runs first.
+    const noted = shaped();
+    runStage(build, noted, goes(workflow, 1));
+    note(noted);
+    assert.deepEqual(runsOf(runStage(build, noted, buildStub())),
+      ['analyze-feedback 1', ...PLANS(1), ...ROUND(1)]);
     // Past the limit of 2 returns of the entry, the stage escalates.
     const many = shaped();
     const always = goes(workflow, 9);
@@ -1644,8 +1651,8 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
 });
 
 // The loop of analyze-feedback, as Qory Apiary runs a loop of 2 rounds whose one entry has
-// when: {feedback: new}. Feedback is a member's note, answer or comment, or a run's return of
-// the work item to the stage, such as one of Verify, a Move back on an escalation included.
+// when: {feedback: new}. Feedback is a member's note, answer or comment. A run's return of
+// the work item to the stage, such as one of Verify, is not feedback on its own.
 test('Build on a qory stub: analyze-feedback runs first, and only on new feedback', () => {
   const build = stageOf('Build');
   const names = (result) => result.runs.map((run) => run.workflow);
