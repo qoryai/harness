@@ -410,15 +410,15 @@ function fixture() {
 const RECORDED = { kind: 'run', run_id: 'run_7c3k1', workflow: 'record-demos' };
 
 // demoed adds to root version 1 of the demo evidence of scenario-1, EVIDENCE_DOC, and of its
-// demo video, each pushed by writer, so that a met row of ac-1 or ac-2 of VERIFICATION counts
-// in a push. It returns root.
-function demoed(root, writer = RECORDED) {
+// demo video, each pushed by Record demos, so that a met row of ac-1 or ac-2 of VERIFICATION
+// counts in a push. It returns root.
+function demoed(root) {
   version(root, 'demo-evidence', 'scenario-1', 1, 'scenario-1.json', EVIDENCE_DOC);
   indexed(root, (index) => {
     for (const [type, id] of [['demo-evidence', 'av_de1'], ['demo-video', 'av_dv1']]) {
       index.artifacts.push({ type, name: 'scenario-1', stage_id: 'st_6ns22c4pav',
         approved_version: null, newest_version: 1, changed_after_approval: false,
-        versions: [{ id, number: 1, writer, cancelled: false, stage_id: 'st_6ns22c4pav',
+        versions: [{ id, number: 1, writer: RECORDED, cancelled: false, stage_id: 'st_6ns22c4pav',
           note: null, at: T, files: [], approvals: [] }] });
     }
   });
