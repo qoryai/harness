@@ -108,3 +108,10 @@ When the proposal, its sources and the target do not settle a value, search the 
   you found in the target.
 - A rule rests on a page of the proposal's `sources.json`, or on a page that you read in
   this run and list under `## Sources` with its https address.
+
+## From a change request
+
+With a line "From a change request:", the spec and the criteria cover the whole change, also
+each rule that its code changes already. With `none` on the line "The change so far:", the
+change description shows the change. List neither the change description nor the file of the
+change so far under `## Sources`.

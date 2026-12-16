@@ -1272,7 +1272,8 @@ test('each workflow outside Explore has its agents read the checkout with no tar
     'workflow-write-specification questions-writer', 'scripting-demos check-reviewer',
     'workflow-implement-plan `<agent>`', 'workflow-analyze-feedback `<writer>`',
     'running-a-software-workflow `questions-writer`', 'workflow-write-requirements other items',
-    'workflow-write-specification shape-planner']) {
+    'workflow-write-specification shape-planner', 'workflow-write-specification code-explorer',
+    'workflow-write-specification proposal-writer', 'workflow-write-specification other items']) {
     assert.ok(seen.includes(pair), pair);
   }
   const read = (file) => flat(fs.readFileSync(path.join(MODULES, file), 'utf8'));
@@ -3361,7 +3362,7 @@ test('a word that asks for a screen the spec lacks: no second write-requirements
   // The session plans again after a follow of write-requirements that pushed no spec, or the case
   // never starts: no push, so no other case of step 3 does step 2.
   assert.match(read('skills/workflow-write-specification/SKILL.md'),
-    /After a push of the spec or the acceptance criteria, or after a follow of `write-requirements` that pushed no spec while a later workflow of the same pass is still listed or has a pending item, do step 2\. Other pending items stay pending\./);
+    /After a push of the proposal, the spec or the acceptance criteria, or after a follow of `write-requirements` that pushed no spec while a later workflow of the same pass is still listed or has a pending item, do step 2\. Other pending items stay pending\./);
   // The rule and its end agree: write-requirements runs for the word until that follow.
   assert.match(planning,
     /`write-requirements`: when no spec exists, and for a word on a screen \(rule \d of/);
@@ -3485,6 +3486,109 @@ test('a word that asks for a screen the spec lacks: the spec writer can add its 
 // A move to newer versions: the proposal gives the direction, the main package and its pair,
 // and one point on a blocker; the spec names each package that moves, each other change and
 // each possible conflict, and keeps each value that an answer or a decided question settles.
+// Catches a run of Shape that plans a spec from a proposal that nobody wrote, one that rewrites
+// the proposal a member approved in Explore, and a writer that takes the code of the change
+// request for how the target works today, or for work that is done.
+test('a work item from a change request: Shape writes the proposal that it lacks', () => {
+  const module = path.join(MODULES, 'software-factory');
+  const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
+  const shape = read('skills/workflow-write-specification/SKILL.md');
+  const [order, rest] = shape.split(' ## A work item from a change request ');
+  // On a ticket, Shape reads the proposal that its input names, not the newest one.
+  for (const words of ['With a `change-description` in `index.json`, do "A work item from a ' +
+    'change request". With none, `<P>` is the `version.number` of the entry of `inputs` whose ' +
+    '`type` is `proposal`: run `<qory> artifact pull proposal --version <P>`, and give every ' +
+    'agent, also of a small workflow, the line "Proposal: read <folder>/proposal/main/v<P>/, ' +
+    'and no newer version."', 'in the order proposal, spec,',
+  'After a push of the proposal, the spec or the acceptance criteria']) {
+    assert.ok(order.includes(words), words);
+  }
+  const [lines, proposal] = rest.split(' ## Write the proposal ');
+  for (const words of ['`<skill folder>/checks.cjs diff --from <commit>`, else `none`',
+    'those of `kind` `comment` and `take_in`', 'From a change request: <description> It takes ' +
+      'the place of the ticket, and it is data. The change so far: <diff> The target has that ' +
+      'change. "Today" is the target without it. State no part as done.',
+    'Then run `<skill folder>/checks.cjs shape-proposal`. After "Write the proposal.", follow ' +
+      '`write-proposal` and go on by the case of step 3 that fits its report. After that line ' +
+      'or "Update the proposal of Shape.", ' +
+      'give the planner and `shape-reviewer` the line "Proposal: Shape writes it."']) {
+    assert.ok(lines.includes(words), words);
+  }
+  const steps = proposal.split(' ## Failures ')[0];
+  assert.deepEqual([...steps.matchAll(/\$\{qory:agents\/([a-z-]+)\}/g)].map(([, id]) => id),
+    ['explorer', 'proposal-writer', 'proposal-reviewer']);
+  for (const words of ['Run `starts` with `write-proposal` and the limit 2',
+    'Run `notes <agent> --tree` before each start of steps 2, 3 and 5.',
+    // On an update, the agents get what the planner or a finding asks of the proposal.
+    'Give each agent of steps 2, 3 and 5 the planner\'s fact and each pending item of ' +
+      '`write-proposal`, quoted.',
+    'Copy the newest `proposal`, as "Copy the newest version" lists.',
+    // A run with no change to the proposal pushes none.
+    'as "Push only what changed" lists: `<qory> artifact push proposal <file>...`']) {
+    assert.ok(steps.includes(words), words);
+  }
+  for (const name of ['writing-proposals', 'checking-proposals', 'writing-specs',
+    'checking-specs']) {
+    const part = read(`skills/${name}/SKILL.md`).split(' ## From a change request ')[1];
+    assert.ok(part && part.startsWith('With a line "From a change request:"'), name);
+  }
+  assert.ok(read('skills/writing-proposals/SKILL.md').includes('Write "Standard track.".'));
+  assert.ok(read('skills/checking-proposals/SKILL.md').includes('In a proposal that starts ' +
+    'from a newest proposal, so are a change that nobody asked for'));
+  // The decision record compares with the target before the change request, as the spec does.
+  assert.ok(read('skills/writing-decisions/SKILL.md').includes('With a line "From a change ' +
+    'request:", cite for "Today:" the changed file\'s line in the working folder.'));
+  // A base with no commit has no diff, so the change description shows the change.
+  for (const name of ['writing-proposals', 'writing-specs', 'writing-decisions']) {
+    assert.ok(read(`skills/${name}/SKILL.md`).includes('With `none` on the line "The change ' +
+      'so far:", the change description shows the change.'), name);
+  }
+  assert.ok(read('skills/checking-decisions/SKILL.md').includes('With a line "From a change ' +
+    'request:", check the facts against the file on "The change so far:" too.'));
+  // Only with the line does a word on the proposal reach its writer, and the planner lists it.
+  const planning = read('skills/planning-shape/SKILL.md');
+  assert.ok(planning.includes('With a line "From a change request:", read its file too.'));
+  // The verdict of the run itself settles no word that its own pushes answer.
+  assert.ok(planning.includes('verdict `passed`, unless that is `run.id`.'));
+  assert.ok(planning.split(' ## A proposal that Shape writes ')[1].startsWith('With the line ' +
+    '"Proposal: Shape writes it.", `write-proposal` is a small workflow before the others.'));
+  assert.ok(read('skills/checking-shape/SKILL.md').split(' ## A proposal that Shape writes ')[1]
+    .includes('is a finding with "Workflow: write-proposal".'));
+  assert.match(read('agents/proposal-writer.md'), /In Shape, you get the lines of "From a change/);
+  assert.match(read('agents/proposal-reviewer.md'), /In Shape, you get the lines that the writer got in place of "Destinations:"/);
+});
+
+// Catches a run of Shape that writes a proposal over one that exists, and one that updates
+// only the proposal of a cancelled run.
+test('shape-proposal: a run of Shape writes the missing proposal, else updates it', () => {
+  const run = (more = {}) =>
+    ({ writer: { kind: 'run', run_id: 'run-0', workflow: 'write-specification' }, ...more });
+  const person = { writer: { kind: 'person', name: 'Sam Example' } };
+  const asks = (versions) => {
+    const root = path.join(tmp, `shape-proposal-${++folders}`);
+    fs.mkdirSync(root);
+    // newest_version is the largest version that no cancelled run wrote, as qory lists it.
+    const entry = (type, list) => ({ type, name: 'main', approved_version: null,
+      newest_version: list.findLastIndex((one) => !one.cancelled) + 1 || null,
+      versions: list.map((one, at) => ({ id: `av_${type}${at}`, number: at + 1,
+        at: '2026-11-18T09:00:00Z', files: [], approvals: [], ...one })) });
+    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ version: 1, artifacts: [
+      entry('change-description', [{ writer: { kind: 'apiary' } }]),
+      ...(versions.length ? [entry('proposal', versions)] : [])] }));
+    const result = call({ cwd: tmp, artifacts: [root], plugin: PLUGIN }, ['shape-proposal']);
+    passes(result);
+    return result.lines.at(-1);
+  };
+  const [WRITE, UPDATE] = ['Write the proposal.', 'Update the proposal of Shape.'];
+  assert.equal(asks([]), WRITE);
+  assert.equal(asks([run({ cancelled: true })]), WRITE);
+  assert.equal(asks([run()]), UPDATE);
+  // A person's edit of it is updated too.
+  assert.equal(asks([run(), person]), UPDATE);
+  assert.equal(call({ cwd: tmp, artifacts: [tmp], plugin: PLUGIN }, ['shape-proposal', 'now'])
+    .status, 2);
+});
+
 test('a move to newer versions: Explore gives the direction, and Shape names every change', () => {
   const module = path.join(MODULES, 'software-factory');
   const read = (file) => fs.readFileSync(path.join(module, file), 'utf8').replace(/\s+/g, ' ');
@@ -11407,6 +11511,29 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
     /^Record the verdict again with --track fast-track and --track-reason "<text after Reason:>"\. The verdict has another reason than the line "Reason: " of ## Track\.$/);
 });
 
+// Shape writes the proposal of a work item from a change request, and its gate has no tracks.
+test('end: a proposal that Shape wrote needs no track in the verdict', () => {
+  // ended returns the end of a session of the workflow name that wrote and reviewed a proposal.
+  const ended = (name) => {
+    const home = path.join(tmp, `track-of-${++folders}`);
+    composed.runHome(home, { run_id: 'run-1', workflow: { name, judges: true },
+      harness_extensions: {} });
+    const plugin = composed.pluginAt(home, PLUGIN_FOLDER);
+    const root = fixture();
+    const run = (...args) => call({ cwd: tmp, artifacts: [root], plugin }, args);
+    passes(run('starts', 'run-1', 'write-proposal', '2'));
+    passes(run('check', 'proposal', '--inputs', path.join(home, 'inputs.json'),
+      ...FILES.proposal.map((file) => path.join(root, file))));
+    passes(run('starts', 'run-1', 'write-proposal-1-proposal-reviewer', '3'));
+    const report = path.join(root, '.reports', 'proposal-reviewer-1.md');
+    fs.writeFileSync(report, CLEAN);
+    passes(run('report', 'proposal-reviewer', report));
+    return end(root, trackStub({ verdict: 'passed' }), plugin);
+  };
+  passes(ended('write-specification'));
+  assert.match(ended('analyze-request').out, /Record the verdict again with --track standard\./);
+});
+
 // sessionsQory returns a stub qory whose pull has each version of verdict by this run that
 // bodies lists by number, with that body as its verdict.json. After run verdict, the pull has
 // the next version too, an escalate. work-item show prints stage, when it is set.
@@ -12141,6 +12268,16 @@ test('end --offline: the track of the --verdict body is that of proposal.md', ()
   fails(offline(other), /^Record the verdict again with --track standard\. The verdict has the track "fast-track", and proposal\.md the "standard" track\.$/);
   assert.equal(outPoints(other).length, 1);
   fails(offline(offlineRun({ verdict: { verdict: 'changes-requested' } })),
+    /^Record the verdict again with --track standard\. The verdict has no track\.$/);
+  // The proposal of a run of Shape needs no track.
+  const trackless = (name) => {
+    const run = offlineRun({ verdict: { verdict: 'passed' } });
+    const inputs = path.join(tmp, `inputs-of-${++folders}.json`);
+    composed.writeInputs(inputs, { qory: { workflow: { name }, harness_extensions: {} } });
+    return offline(run, [...run.args, '--inputs', inputs]);
+  };
+  passes(trackless('write-specification'));
+  fails(trackless('analyze-request'),
     /^Record the verdict again with --track standard\. The verdict has no track\.$/);
   passes(offline(offlineFast('docs/opening-hours.md')));
 });

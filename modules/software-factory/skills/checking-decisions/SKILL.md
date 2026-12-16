@@ -25,7 +25,9 @@ record", then the check list. Load ${qory:skills/visuals} when the record has a 
    ticket has no target." is true only when the input file has no `target` and you got no
    line "Working folder: read". "The run has no files of the target." is true only when the
    input file has `target` or you got that line, and the working folder has no file outside
-   `.git` and `.qory`, nor `.qory/repositories` with "Further repositories: yes".
+   `.git` and `.qory`, nor `.qory/repositories` with "Further repositories: yes". With a
+   line "From a change request:", check the facts against the file on "The change so far:"
+   too.
 4. A decision that a question with a recommended option covers follows that option. A
    decision whose decided question a person answered follows the answer.
 5. An open review comment on the record is applied, asked by this run's questions or listed

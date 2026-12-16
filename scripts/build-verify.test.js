@@ -771,6 +771,8 @@ test('process.yaml: the stage Shape has unless on the fast track, and its entry 
     ['          unless: {track: fast-track}'], 'the one condition is a key of the stage Shape');
   assert.deepEqual(lines.filter((line) => /^ {12}- workflow: /.test(line)),
     ['            - workflow: write-specification']);
+  // A work item that starts at Shape has no proposal yet, so Shape makes one.
+  assert.ok(stageOf('Shape').outputs.some((one) => one.type === 'proposal' && !one.required));
 });
 
 // The draft check of build-ledger refuses what the push refuses, by the size_limit that
@@ -939,13 +941,13 @@ const deeper = (text) => text.replace(/^(?=.)/gm, '    ');
 test('Verify runs its three workflows in one run, on outputs of the stages before it', () => {
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
-    'Agents record each demo scenario as a demo video or pictures on the approved',
-    'commit. They run the acceptance checks from Build. Then they mark each',
-    'acceptance criterion Met or Not met. If a criterion is not met, or a demo fails',
-    'in the app\'s setup, the work item returns to Build, at most 2 times for each',
-    'reason. The stage changes no code. It ends with the verification and the',
+    'Agents record each demo scenario as a demo video or pictures, run the acceptance',
+    'checks from Build, and mark each acceptance criterion Met or Not met. When',
+    'Verify finds a failure, the work item returns to Build, at most 2 times for the',
+    'same failure. The stage changes no code. It ends with the verification and the',
     'recorded demos. On the Fast track, no agent runs here: you check and approve the',
-    'change.'].map((line) => `        ${line}\n`).join('');
+    'change.']
+    .map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
   const item = (required) => (type) => `        - type: ${type}\n          required: ${required}\n`;
@@ -5996,14 +5998,25 @@ test('process.yaml describes Build and its approval as approved', () => {
   const approval = 'with no member after a clean review, or with the member who accepts an ' +
     'escalation';
   assert.deepEqual([template, stageOf('Build').description, stageOf('Release').description], [
-    'Each ticket comes from a work source, such as an issue tracker. Agents take the ticket ' +
-      'through the stages. A member approves the result of each stage before the next stage ' +
-      'starts, except Build, whose approval Qory Apiary records ' + approval +
+    'Each work item starts from a ticket, or from a change request. Agents ' +
+      'take it through the stages. A member approves the result of each stage before the next ' +
+      'stage starts, except Build, whose approval Qory Apiary records ' + approval +
       '. Changes go to your repositories through the destination you connect.\n\n' +
       'You connect: where work comes from, where changes go, and a model.',
-    'Agents plan, make and review the change. It is sent as work in progress.',
+    'Agents plan, make and review the change. A new change request is sent as work in progress.',
     'The change is handed over for review.',
   ]);
+  // The summary and Shape's description, as the review of the texts accepted them.
+  assert.ok(yaml.includes('\nsummary: Agents change code in your repositories. Each work item ' +
+    'needs a repository.\n'));
+  assert.equal(stageOf('Shape').description, 'Agents turn the ticket or the change request ' +
+    'into a spec and at most seven acceptance criteria. Where needed, they add a proposal, ' +
+    'technical decisions, mockups and demo scenarios.');
+  // Qory Apiary takes at most 500 characters for a stage, and 80 words for the template.
+  for (const { name, description } of processesOf(processOf()).flatMap((one) => one.stages)) {
+    assert.ok([...description || ''].length <= 500, name);
+  }
+  assert.ok(template.split(/\s+/).length <= 80);
   // The maintainers' doc of the process and the CHANGELOG say the same of Build's approval as
   // the template, and send the change after that approval, as Build's description has it.
   for (const file of ['modules/software-factory/docs/process.md', 'CHANGELOG.md']) {

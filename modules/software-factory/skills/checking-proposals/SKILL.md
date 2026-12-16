@@ -183,3 +183,11 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
 - Each open question that a part rests on exists, except in a run with no number, with the
   recommended option that the part follows: for a writer, in its report; for a reviewer, in
   this run's `questions.json`, else in the newest questions.
+
+## From a change request
+
+With a line "From a change request:", list in step 1 what the change description and the
+notes ask. A part of the change left out, also one that the target has already, a break of
+the lines after "From a change request:", and a track other than "Standard track." are
+findings. In a proposal that starts from a newest proposal, so are a change that nobody
+asked for and an asked change left out.

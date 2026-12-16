@@ -27,6 +27,9 @@ module.exports = (lib) => {
   const FOLDER_TITLE = /^Commands in ([a-z0-9]+(?:-[a-z0-9]+)*)$/;
   const COMMAND_KINDS = ['serve'];
 
+  // The one workflow whose verdict proposes the track: no other stage has a gate with tracks.
+  const PROPOSES_TRACK = 'analyze-request';
+
   const WIREFRAME = /^[a-z0-9-]+\.svg$/;
 
   // The most targets of targets.json, and the most characters of the why of one target.
@@ -616,10 +619,12 @@ module.exports = (lib) => {
   // run recorded, against ## Track of text, the proposal.md at the top of the artifact folder:
   // the same id, fast-track or the lower-case word before " track", and on the fast track the
   // text after "Reason: " as the reason, compared exactly. A proposal with no ## Track, or one
-  // whose first line starts with no track, gives none: the check of the draft reports it.
-  function verdictTrack(text, verdict) {
+  // whose first line starts with no track, gives none: the check of the draft reports it. So
+  // does a workflow other than PROPOSES_TRACK, such as `write-specification`; null is an
+  // unknown one.
+  function verdictTrack(text, verdict, workflow = null) {
     const found = trackLine(text);
-    if (!found) return [];
+    if (!found || (workflow !== null && workflow !== PROPOSES_TRACK)) return [];
     const { id, body } = found;
     const reason = id === TRACK_LISTS.track && /^Reason: (\S.*)$/.exec(body[1] || '');
     // The id of a track is one word of ## Track; a long one goes on the line of the cause.

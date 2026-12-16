@@ -81,6 +81,17 @@ function readInputs(inputs) {
   return isObject(data) ? { data } : { setup: `It is ${jsonKind(data)}, not an object.` };
 }
 
+// workflowIn returns { name, judges } of qory.workflow of the inputs file at inputs, a path or
+// null. name is null when the file has none or cannot be read. judges is false only when the
+// file has judges: false.
+function workflowIn(inputs) {
+  const { data } = inputs ? readInputs(inputs) : {};
+  const workflow = isObject(data) && isObject(data.qory) && isObject(data.qory.workflow)
+    ? data.qory.workflow : {};
+  return { name: typeof workflow.name === 'string' ? workflow.name : null,
+    judges: workflow.judges !== false };
+}
+
 // outboxCause returns why value, qory.outbox of the inputs file, is no outbox folder, or null.
 const outboxCause = (value) => (typeof value === 'string' && path.isAbsolute(value) ? null
   : 'qory.outbox of the inputs file is not an absolute path.');
@@ -380,5 +391,5 @@ function writeFault(file, reason) {
 
 module.exports = {
   FAULT, FILL, OUTBOX_FIX, faultFile, limit, linked, outboxDrafts, outboxFolder, readFault,
-  readInputs, readOutputs, writeFault,
+  readInputs, readOutputs, workflowIn, writeFault,
 };

@@ -20,6 +20,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - While a work item from a change request has no acceptance criteria, no request in its
   feedback is a change of a criterion. Criteria of a cancelled run count as none, unless a
   gate approved them; withdrawn criteria count.
+- Shape runs on a work item taken in from a change request. With no proposal, it writes
+  one from the change description, the notes of the take in and the code of the change
+  request, always on the Standard track. A later run of Shape updates that proposal only
+  where feedback changes it. `checks.cjs shape-proposal` prints which. The proposal, the
+  spec and the criteria cover the whole change, and state no part of it as done. Shape may
+  output a `proposal`, the summary and the descriptions of the template, Shape and Build
+  cover such a work item, and Verify's description is shorter. The end check asks for a
+  track only in the verdict of `analyze-request`, because the gate of Shape offers none.
 - `end --offline` takes a version that Qory Apiary wrote, with a `writer` of the kind
   `apiary`.
 - The processes Resolve conflicts and Fix failed checks in `process.yaml`, in the order of

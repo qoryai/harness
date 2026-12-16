@@ -928,6 +928,12 @@ module.exports = (lib) => {
     return numbers.length ? Math.max(...numbers) : null;
   }
 
+  // shapeProposal returns what a run of Shape does with the proposal of a work item taken in
+  // from a change request: 'write' with no version that counts, else 'update'.
+  function shapeProposal(context) {
+    return context.counts('proposal').length === 0 ? 'write' : 'update';
+  }
+
   // gateApproved reports whether a gate approved version, an entry of index.json, which lists
   // each approval of it, also after a member cancelled its run.
   const gateApproved = (version) => Array.isArray(version.approvals) &&
@@ -1256,6 +1262,6 @@ module.exports = (lib) => {
     pullAgain, criteriaTarget, criteriaFile,
     noCriteria, linkProblem, lockDoc, lockCounts,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
-    liveCriteria, changeDescription, takenIn, criteriaVersion, launchCriteria,
+    liveCriteria, changeDescription, takenIn, shapeProposal, criteriaVersion, launchCriteria,
   };
 };

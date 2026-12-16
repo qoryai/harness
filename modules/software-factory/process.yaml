@@ -1,8 +1,8 @@
 apiVersion: qory.dev/v1alpha1
 name: Software factory
-summary: Agents change code in your repositories. Each ticket needs a repository.
+summary: Agents change code in your repositories. Each work item needs a repository.
 description: |-
-  Each ticket comes from a work source, such as an issue tracker. Agents take the ticket through the stages. A member approves the result of each stage before the next stage starts, except Build, whose approval Qory Apiary records with no member after a clean review, or with the member who accepts an escalation. Changes go to your repositories through the destination you connect.
+  Each work item starts from a ticket, or from a change request. Agents take it through the stages. A member approves the result of each stage before the next stage starts, except Build, whose approval Qory Apiary records with no member after a clean review, or with the member who accepts an escalation. Changes go to your repositories through the destination you connect.
 
   You connect: where work comes from, where changes go, and a model.
 type: qory.software
@@ -53,11 +53,9 @@ process:
         - id: st_p9w5cvh311
           name: Shape
           description: >-
-            Agents turn the ticket and the proposal into a spec of the rules that change,
-            and into acceptance criteria: at most seven statements of when the work is done.
-            Where the change needs them, agents record technical decisions, draw mockups of
-            changed screens, and write demo scenarios for what a person sees. The stage ends
-            with a spec and acceptance criteria, plus any of those.
+            Agents turn the ticket or the change request into a spec and at most seven
+            acceptance criteria. Where needed, they add a proposal, technical decisions,
+            mockups and demo scenarios.
           inputs:
             - type: proposal
               required: false
@@ -68,6 +66,8 @@ process:
               required: true
             - type: acceptance-criteria
               required: true
+            - type: proposal
+              required: false
             - type: decision-record
               required: false
             - type: mockup
@@ -79,7 +79,8 @@ process:
         - id: st_6ns22c4pav
           name: Build
           description: >-
-            Agents plan, make and review the change. It is sent as work in progress.
+            Agents plan, make and review the change. A new change request is sent as work in
+            progress.
           shared_run: true
           inputs:
             - type: proposal
@@ -140,11 +141,10 @@ process:
         - id: st_m1mqbeywdg
           name: Verify
           description: >-
-            Agents record each demo scenario as a demo video or pictures on the approved
-            commit. They run the acceptance checks from Build. Then they mark each
-            acceptance criterion Met or Not met. If a criterion is not met, or a demo fails
-            in the app's setup, the work item returns to Build, at most 2 times for each
-            reason. The stage changes no code. It ends with the verification and the
+            Agents record each demo scenario as a demo video or pictures, run the acceptance
+            checks from Build, and mark each acceptance criterion Met or Not met. When
+            Verify finds a failure, the work item returns to Build, at most 2 times for the
+            same failure. The stage changes no code. It ends with the verification and the
             recorded demos. On the Fast track, no agent runs here: you check and approve the
             change.
           shared_run: true

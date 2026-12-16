@@ -115,7 +115,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:206-209`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:207-210`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -123,19 +123,44 @@ not escalate.
   with a "Blocked:" line, and a finding that only a person can settle. Open questions wait
   for answers as before.
 
+## Shape
+
+Shape has `proposal` as an optional input and an optional output (`process.yaml:59-61`,
+`:69-70`). The output is for a work item taken in from a change request that starts at Shape
+with no proposal of Explore. Because `proposal` is an output, `qory artifact pull` with no
+`--version` fetches its newest version in Shape. On a ticket, the session pulls the version
+that the work item's `inputs` list, and its agents read that one.
+
+On a work item from a change request (`skills/workflow-write-specification/SKILL.md`, "A
+work item from a change request"):
+
+- Every agent gets the change description, which takes the place of the ticket, and the
+  diff since `qory.branch_base`. "Today" is the target without that diff. The notes of the
+  take in, of the kinds `comment` and `take_in`, are notes too.
+- `checks.cjs shape-proposal` prints what the run does with the proposal (`shapeProposal` in
+  `skills/running-a-software-workflow/lib/build.cjs`): it writes one when none counts, else
+  it updates it.
+- The session writes or updates the proposal as the small workflow `write-proposal`, with
+  the code explorer, the proposal writer and the proposal reviewer of Explore. The proposal
+  takes the Standard track. The end check compares the track of a proposal with the verdict
+  only in `analyze-request`, because Shape's gate offers no track (`verdictTrack` in
+  `skills/running-a-software-workflow/types/proposal.cjs`).
+- The proposal, the spec and the criteria cover the whole change, also what the code has
+  already. Build and Verify then run as for a ticket on the Standard track.
+
 ## Build
 
-Build has `shared_run: true` (`process.yaml:83`): its workflows run as sessions of one run,
+Build has `shared_run: true` (`process.yaml:84`): its workflows run as sessions of one run,
 on one machine, and every entry has the same machine type. After each session, qory sends
 the next-session request, and the answer starts the next session or ends the run
 (`qory docs/run.md:3296-3305`).
 
 Build needs `proposal`, `spec` and `acceptance-criteria`, and reads `demo-scenarios` when
-they exist (`process.yaml:84-94`). `demo-scenarios` is an input because `implement-plan`
+they exist (`process.yaml:85-95`). `demo-scenarios` is an input because `implement-plan`
 reads the approved scenarios, and Qory Apiary reads the inputs of a stage from its `inputs`
 list (see "Gates and approvals").
 
-The sequence (`process.yaml:95-119`):
+The sequence (`process.yaml:96-120`):
 
 1. `plan-implementation`, then `write-acceptance-checks`, each the one entry of a loop of at
    most 2 rounds, with `unless: {track: fast-track}` on the loop and no `when`. On the
@@ -291,7 +316,7 @@ are locked, the push check of the criteria reads the same answers
 ### Going back to the plan
 
 `write-acceptance-checks` and `review-implementation` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's own id (`process.yaml:105`, `:112`). Both are
+`{stage: st_6ns22c4pav, limit: 2}`, Build's own id (`process.yaml:106`, `:113`). Both are
 entries of a loop. There, Qory Apiary returns the work item only when the run's verdict
 `changes-requested` has a point with the action `go_back`: the run ends, and Build starts
 again at its first entry, as a new run with a new checkout and each loop at round 1. Any
@@ -356,9 +381,9 @@ plan can list the file: the run asks no member.
 
 Build's outputs are `pull-request` and `build-report`, both required, and `questions`,
 `build-plan`, `acceptance-lock`, `build-ledger`, `demo-script`, `screenshot` and
-`feedback`, which are optional (`process.yaml:120-138`).
+`feedback`, which are optional (`process.yaml:121-139`).
 
-Build's gate has the kind `none` (`process.yaml:139`). Qory Apiary records the stage's
+Build's gate has the kind `none` (`process.yaml:140`). Qory Apiary records the stage's
 approval with no member after a clean review, or with the member who accepts an
 escalation (`process.yaml:5`). A stage with an open blocking finding stays at its gate,
 a gate `none` too.
@@ -405,19 +430,19 @@ A work item is on the fast track when a member picks that track at Explore's gat
 `unless: {track: fast-track}` and is passed over (`process.yaml:78`). Each condition below
 is `{track: fast-track}`.
 
-- Build's inputs `spec` and `acceptance-criteria` have `unless` (`process.yaml:87-92`).
+- Build's inputs `spec` and `acceptance-criteria` have `unless` (`process.yaml:88-93`).
   Qory Apiary does not wait for a skipped input, so Build starts on a work item with a
   proposal alone.
 - Build's loop of `implement-plan` and `review-implementation` has `unless`. A second loop
   has `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`
-  (`process.yaml:107-119`). The condition of a loop is a key of its entry, beside `loop`. A
+  (`process.yaml:108-120`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
   `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:61-63`), and the
   stage ends with `round_limit`, for a member.
 - A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
   lists.
 - The loops of `plan-implementation` and `write-acceptance-checks` have `unless`
-  (`process.yaml:96-106`). A fast-track Build runs neither, also when the work item has
+  (`process.yaml:97-107`). A fast-track Build runs neither, also when the work item has
   acceptance criteria, and also after Request changes at Verify's gate. Analyze feedback
   has no track condition: on the fast track, it sorts a member's note into points before
   `implement-fast-track` reads them.
@@ -463,7 +488,7 @@ holds them.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
   (`skills/running-a-software-workflow/types/build-plan.cjs:383-411`,
-  `skills/running-a-software-workflow/types/proposal.cjs:117-139`).
+  `skills/running-a-software-workflow/types/proposal.cjs:98-120`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
   `step begin`, `step end`, `command`, `checks.cjs commands`, `diff --from` and, on the fast
