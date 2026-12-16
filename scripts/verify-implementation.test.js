@@ -1222,7 +1222,7 @@ const green = () => [{ checks: [check('ac-4', 'green')] }];
 const VERIFY = { kind: 'run', run_id: 'run_1', workflow: 'verify-implementation' };
 
 test('matrix: demo evidence counts only when Record demos pushed it, newest first', () => {
-  const foreign = (scenario) => `The demo evidence of ${scenario} is not from Record demos.`;
+  const foreign = (scenario) => `The demo of ${scenario} is not from Record demos.`;
   // Catches: evidence of any writer read as a demo, so that a Verify session or a person makes
   // a demo criterion met.
   const others = work({ records: green(), evidence: DEMO_1, served: reindexed((index, entry) => {
@@ -1306,7 +1306,7 @@ test('matrix: a failed demo that Record demos did not push is no failed scenario
     entry('demo-evidence', 'scenario-9').versions[0].writer = VERIFY;
   }) });
   assert.deepEqual(reasons(wk),
-    [['ac-3', 'The demo evidence of scenario-2 is not from Record demos.']]);
+    [['ac-3', 'The demo of scenario-2 is not from Record demos.']]);
   assert.deepEqual(verification(wk).failed_scenarios, []);
   assert.deepEqual(recordOf(wk).failed_scenarios, []);
 });

@@ -5086,7 +5086,7 @@ test('verification: a push judges each met demo row again from the demo evidence
   // Catches: a met demo row that a Verify agent raised by hand, which no record in the push
   // store can lower.
   exactly(push(byVerify(), 'verification', file),
-    refused('The demo evidence of scenario-1 is not from Record demos.'));
+    refused('The demo of scenario-1 is not from Record demos.'));
   exactly(push(bare(), 'verification', file),
     refused('The run has no demo evidence of its scenario.'));
   exactly(push(fixture(), 'verification', verificationFile(oneDemo((doc) => {

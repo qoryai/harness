@@ -96,7 +96,7 @@ module.exports = (lib) => {
     if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
     const foreign = found.find((one) => !recorded(one.version));
     if (foreign) {
-      return { reason: `The demo evidence of ${foreign.scenario} is not from Record demos.` };
+      return { reason: `The demo of ${foreign.scenario} is not from Record demos.` };
     }
     const bad = found.find((one) => one.data.commit !== commit);
     if (bad) {
