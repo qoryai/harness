@@ -2631,7 +2631,9 @@ test('the texts of Verify take a work item with no acceptance criteria, and no o
   }
   const checking = oneLine(read('skills', 'checking-walkthroughs', 'SKILL.md'));
   for (const phrase of ['check `## What was asked` in place of step 4', 'each `fix` point, ' +
-    'none made up', 'each test that the diff newly skips']) {
+    'none made up', 'background is no part', 'With no part, the title of the description is ' +
+    'the one row.', 'or the cell is `none`', 'with a `change-description` of `writer.kind` ' +
+    '`apiary` in `<start>/index.json`, each test that the diff newly skips']) {
     assert.ok(checking.includes(phrase), phrase);
   }
 });
