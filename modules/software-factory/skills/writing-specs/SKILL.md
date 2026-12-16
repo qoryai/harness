@@ -13,12 +13,12 @@ the form of both drafts, before you write.
 Write `spec.md` and `acceptance-criteria.json` at the top of the artifact folder. Follow the
 direction of the newest `proposal/main/v<N>/` and each value that an answer or a decided
 question settles. Edit the copy of the newest `spec` or `acceptance-criteria` that the run
-made.
+made. Write no commit id, and remove each one that the copy has.
 
 ## The spec
 
 `spec.md` follows "Markdown documents" of `artifact-text`, with the sections `## Summary`,
-`## Background`, `## Changes` and `## Sources`, in this order. Write no commit id.
+`## Background`, `## Changes` and `## Sources`, in this order.
 
 - **Background:** its first sentence names the approved proposal version, else the newest.
 - **Changes:** one `###` part per piece of the work, opened by a table with the columns
@@ -63,8 +63,8 @@ Withdraw a decided question on internal work.
 ## Review comments and notes
 
 Decide on each open review comment by ${qory:skills/replying-to-comments}, and apply
-comments and notes as steps 1 and 7 of `checking-specs` list; the latest word wins, and a
-change that it asks for needs no record. Write each comment that you decline to
+comments and notes as steps 1 and 7 of `checking-specs` list; the latest word wins, and
+record no change that it asks for. Write each comment that you decline to
 `declines.md` at the top of the artifact folder: its id, the fact that rules it out, and a
 source file that the reviewer can read.
 

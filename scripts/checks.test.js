@@ -11243,6 +11243,7 @@ test('end: a stored verdict of this run: end checks nothing', () => {
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, '.reports', 'end.json'), 'utf8')),
     { failures: 2 });
   assert.deepEqual(verdicts(mine.args), []);
+  assert.ok(!fs.readFileSync(mine.args, 'utf8').includes('--version'));
 });
 
 test('end: points.json beside a stored verdict passed ends nothing and keeps no point', () => {
@@ -11314,16 +11315,24 @@ test('end: in a run, a failed lookup of the verdict is a finding when a draft ne
     started(root, {});
     return root;
   };
+  // A stub whose pull of version 2 of verdict by --version fails as well.
+  const failedPull = stub(0, { index: verdictIndex('run_9f4n2') });
+  const script = path.join(failedPull.bin, 'qory');
+  fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replace("'run verdict'*)",
+    "'artifact pull verdict --version 2') exit 1;;\n'run verdict'*)"));
   for (const [qory, why] of [
     [stub(0, { runId: null }), 'qory work-item show exited 1'],
     [stub(0, { index: null }), 'qory artifact pull verdict exited 1'],
     // A version whose verdict.json cannot be read.
     [stub(0, { index: verdictIndex('run_9f4n2') }), '.*/verdict/main/v2/verdict\\.json cannot be read'],
+    [failedPull, '.*/verdict/main/v2/verdict\\.json cannot be read'],
   ]) {
     const result = end(draft(), qory.env);
     fails(result, new RegExp(`^Run end again: the lookup of the run's verdict failed\\. ${why}\\.$`));
     assert.match(result.lines.at(-1), /: 1 finding; check 1 of 3\. /);
   }
+  assert.ok(fs.readFileSync(failedPull.args, 'utf8').split('\n')
+    .includes('artifact pull verdict --version 2'));
   // The third failed check ends the run with its point.
   const root = draft();
   fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));

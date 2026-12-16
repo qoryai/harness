@@ -93,8 +93,8 @@
 // records a verdict of the session. An inputs file that is no JSON object, or a qory.outbox
 // that is no such folder, is a finding as any other: the run still escalates. With points.json,
 // and in every call when QORY_SESSION is set, it runs `work-item show` for the run's id and
-// `artifact pull verdict`, then `artifact pull verdict --version <N>` for the verdict of the
-// session when that pull did not fetch it. The verdict of the session is the newest version in the pulled
+// `artifact pull verdict`, then `artifact pull verdict --version <N>` when that pull did not fetch
+// the verdict of the session. The verdict of the session is the newest version in the pulled
 // index.json that this run wrote. With QORY_SESSION, end records in `.reports/end.json`, under
 // verdicts, the newest version of the run that it found for the session, also after it runs
 // escalate, with one more pull and no second work-item show, and counts no version at or below

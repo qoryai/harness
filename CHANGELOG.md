@@ -2663,8 +2663,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   decided question on internal work; before, the rule covered criteria only. The spec
   reviewer counts such an item as a finding when the drafts keep it, and as none when they
   drop it.
-- The spec writer records no change that a person's newer word asks for, and writes no
-  commit id in a spec. A reply with the outcome `changed` says in one sentence what changed.
+- The spec writer records no change that a person's newer word asks for. It writes no commit
+  id in a spec, and removes each one that the copy has. A reply with the outcome `changed`
+  says in one sentence what changed.
 - `docs/process.md` says that a return of the work item to Build is not new feedback on its
   own: `analyze-feedback` does not run first, and Build starts at its next entry. Before, it
   named a run's return, a Move back on an escalation included, as feedback. (1255 (a))
@@ -4412,8 +4413,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   folder: the core settings add `$QORY_HARNESS_HOME/claude/plugin` to
   `permissions.additionalDirectories`. Before, a read run denied those reads. It still
   denies edits there.
-- `analyze-request` takes the time of the proposal from `versions.cjs time`, in place of the
-  `at` in `index.json`.
 - The check writer runs and changes a check no more after a run of it, or a step it starts,
   timed out, and reports the Blocked: line of a check over the limit.
 - A skipped test in a file with a failed test, as vitest writes the tests of a file whose

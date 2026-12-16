@@ -325,7 +325,7 @@ function storedVerdict(io, qory, hidden, known = null) {
   try {
     return { id, stage, seen, number, body: JSON.parse(fs.readFileSync(read, 'utf8')) };
   } catch {
-    return { failed: `${file} cannot be read`, id, stage, seen };
+    return { failed: `${read} cannot be read`, id, stage, seen };
   }
 }
 

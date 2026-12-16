@@ -82,7 +82,7 @@ function returned(io, qory, item, stage) {
       'verdict.json');
     let file = inStore(folder);
     if (!fs.existsSync(file)) {
-      // A pull with no --version fetches one version of each type, which can be another one,
+      // A pull with no --version fetches one version of each artifact, which can be another one,
       // so fixes pulls this version, and reads it in the directory that the pull prints.
       const pull = (io.spawn || childProcess.spawnSync)(qory,
         ['artifact', 'pull', 'verdict', '--version', String(version.number)],
