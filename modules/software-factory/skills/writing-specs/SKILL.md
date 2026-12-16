@@ -37,10 +37,10 @@ made.
 a list of at least one criterion with only `id`, `text`, `check` and, when it no longer
 applies, `removed`.
 
-- Write a criterion only on what the product does for its users, never on internal work,
-  such as lint, type checks, a build, passing tests, no regressions, code structure,
-  refactoring, updated docs or CI. Write no such criterion; mark a stored one removed, as
-  Ids lists.
+- Write no question, rule, point or criterion on internal work, such as lint, type checks,
+  a build, passing tests, no regressions, code structure, refactoring, updated docs or CI,
+  also when the ticket asks for it. Write a criterion only on what the product does for its
+  users, and mark a stored criterion on internal work removed, as Ids lists.
 - **Check:** `Demo: <title>` for each criterion that a person can see on a screen, at least
   one when the ticket changes a screen, else `Tests`. The demo scenario with that title
   shows the criterion, and criteria that one scenario shows share a title.

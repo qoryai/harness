@@ -45,6 +45,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `analyze-feedback`, else "Build: not needed". Build has work for a fix with no done row in
   the build ledger, a criterion change with no version, and a version that a criterion
   change made with no `passed` of `review-implementation` after it.
+- `versions.cjs time <type> <N>` prints the time of a version, and `versions.cjs time` the
+  largest `at` of `index.json`, of any type. A session takes the time from there, in place
+  of a pattern on the one long line of `index.json`, which don't-ask mode can deny.
 - `simple-communication` asks three questions before a sentence stays: does it need saying,
   is it said elsewhere, would the reader understand it anyway. Its length table gets a row
   for skill and agent instructions (1256 (a)).
@@ -2723,6 +2726,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - `.github/workflows/check.yml` builds qory, and reads its contracts, at `f714a91c`, in
     place of `8f103a38`: a qory that reads a `qory.process/v2` file. The copy of
     `process.schema.json` is qory's at that commit.
+- The spec writer writes no question, rule, point or criterion on internal work, such as
+  lint, a build or passing tests, also when the ticket asks for it; before, the rule covered
+  criteria only. The spec reviewer counts such an item as a finding when the drafts keep it,
+  and as none when they drop it.
 - `docs/process.md` says that a return of the work item to Build is not new feedback on its
   own, so it starts no Analyze feedback, and Build starts again at its first entry. Before,
   it named a run's return, a Move back on an escalation included, as feedback. (1255 (a))
