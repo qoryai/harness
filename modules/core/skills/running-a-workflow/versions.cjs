@@ -4,19 +4,20 @@
 //
 //   versions.cjs copy <type> <N>
 //   versions.cjs compare <type> <N> <file>...
-//   versions.cjs time <type> [<N>]
+//   versions.cjs time <type> <N>
+//   versions.cjs time
 //
 // <file> is each file that the push would send. compare compares every file byte for byte,
 // also each page of a mockup. It prints one line per changed, added or dropped file, such as
 // `changed: proposal.md`, or the one line `Same as <type> version <N>.` when every file is the
 // same.
 //
-// time prints the `at` that index.json has for version <N> of <type>. With no <N>, it prints
-// the largest `at` of index.json, of any type, approvals included, as newestAt of
+// time <type> <N> prints the `at` that index.json has for version <N> of <type>. time alone
+// prints the largest `at` of index.json, of any type, approvals included, as newestAt of
 // types/questions.cjs finds it: the time that a run takes when it pushes no version.
 //
-// Exit status: 0 when copy copied, compare compared, also when it found a change, or time
-// printed a time. 1 when a path is missing, outside the artifact folder, or a link, or when
+// Exit status: 0 when copy copied, time printed a time, or compare compared, also when it
+// found a change. 1 when a path is missing, outside the artifact folder, or a link, or when
 // index.json has no such time. 2 for wrong arguments.
 'use strict';
 
@@ -30,7 +31,7 @@ const { newestAt } = require('./types/questions.cjs');
 const TYPE = /^[a-z-]+$/;
 const NUMBER = /^[0-9]+$/;
 const USAGE = 'Usage: versions.cjs copy <type> <N> | compare <type> <N> <file>... | ' +
-  'time <type> [<N>]';
+  'time <type> <N> | time';
 
 class Refusal extends Error {}
 
@@ -86,7 +87,7 @@ function copy(root, type, number) {
 }
 
 // time returns the `at` of version number of type in index.json, or the largest `at` of
-// index.json with no number.
+// index.json with no type.
 function time(root, type, number) {
   const file = path.join(root, 'index.json');
   let real;
@@ -106,7 +107,7 @@ function time(root, type, number) {
   }
   const list = (value) => (Array.isArray(value) ? value.filter(
     (one) => one !== null && typeof one === 'object') : []);
-  if (number === undefined) {
+  if (type === undefined) {
     const newest = newestAt(index);
     if (!newest || newest.at === null) {
       throw new Refusal('Push a version first.\nindex.json has no time.');
@@ -173,10 +174,12 @@ function main(argv, deps = {
     return wrong('Start with copy, compare or time.');
   }
   const given = (value) => (value === undefined ? 'missing' : value);
-  if (!TYPE.test(type || '')) {
+  // time alone prints the largest `at`, and takes no type.
+  const alone = verb === 'time' && type === undefined;
+  if (!alone && !TYPE.test(type || '')) {
     return wrong(`Give a type of lower-case letters and hyphens.\nThe argument is ${given(type)}.`);
   }
-  if (!(verb === 'time' && number === undefined) && !NUMBER.test(number || '')) {
+  if (!alone && !NUMBER.test(number || '')) {
     return wrong(`Give a version number of digits.\nThe argument is ${given(number)}.`);
   }
   if (verb === 'copy' && files.length) return wrong('Give copy only a type and a number.');

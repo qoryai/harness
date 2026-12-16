@@ -8,9 +8,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `versions.cjs time <type> <N>` prints the time of a version, and `versions.cjs time
-  <type>` the largest `at` of `index.json`. A session takes the time from there, in place of
-  a pattern on the one long line of `index.json`, which don't-ask mode can deny.
+- `versions.cjs time <type> <N>` prints the time of a version, and `versions.cjs time` the
+  largest `at` of `index.json`, of any type. A session takes the time from there, in place
+  of a pattern on the one long line of `index.json`, which don't-ask mode can deny.
 - `.github/workflows/check.yml` runs the check writer tests of qory's main against the
   pull request, so a skill that types a checks script command that qory's rules deny
   fails the check before it merges.
@@ -2654,9 +2654,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The spec writer writes no question, rule or point on internal work, such as lint, a build
-  or passing tests, also when the ticket asks for it, as before no criterion. The spec
-  reviewer counts such an item that the drafts drop as no finding.
+- The spec writer writes no question, rule, point or criterion on internal work, such as
+  lint, a build or passing tests, also when the ticket asks for it; before, the rule covered
+  criteria only. The spec reviewer counts such an item as a finding when the drafts keep it,
+  and as none when they drop it.
 - `docs/process.md` says that a return of the work item to Build is not new feedback on its
   own: `analyze-feedback` does not run first, and Build starts at its next entry. Before, it
   named a run's return, a Move back on an escalation included, as feedback. (1255 (a))

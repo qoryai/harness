@@ -55,7 +55,7 @@
 // version, with no approval of its own (docs/contract/run-api.md of Qory Apiary, "GET
 // artifacts"): for such a version, the answers and the records count from the time that it
 // was stored. A run takes the time of a record with no push of its own as the largest `at`
-// of index.json (run-artifacts, "The time of a version"), so the record that the version
+// of index.json (running-a-workflow, "The versions script"), so the record that the version
 // links is earlier than it and opens no second change, and a later record of the session can
 // have its time, to the second: that one counts. The run writes that time, so check
 // questions of core refuses a new decision that is later than the largest `at`, and a record

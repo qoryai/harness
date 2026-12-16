@@ -270,9 +270,9 @@ with `stage.round` below `stage.rounds`. Every other end of this section records
 `escalate`.
 
 For an `answer` point, push the questions before the verdict, as step 7 lists, with the
-largest `at` in `index.json` as the time. When the run has no number, `index.json` has no
-`at`, "Added:" lists no id for the finding, or the push of the questions fails, write that
-point with `run_again` and no `question`.
+line that `<script folder>/versions.cjs time` prints as the time. When the run has no
+number, `time` fails, "Added:" lists no id for the finding, or the push of the questions
+fails, write that point with `run_again` and no `question`.
 
 Write `points.json` as "Points" of `running-a-workflow` lists, and run `check points` on it.
 With 1, copy the `Point:` line or the fixed line again, at most twice, then keep the first
@@ -309,7 +309,7 @@ it fails, tell the proposal writer at each start that the copy failed.
 
 Before you push the proposal, run `compare` with each file that the push would send. Push
 the proposal unless it printed the one line "Same as proposal version <N>.". After that
-line, push nothing for it, and the time is the largest `at` in `index.json`.
+line, push nothing for it, and the time is the line that `time` prints.
 
 ## Checks
 

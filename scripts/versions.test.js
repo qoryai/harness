@@ -138,11 +138,11 @@ test('time prints the at of a version', () => {
   assert.equal(run(root, 'time', 'proposal', '2').out, '2026-10-17T10:20:00Z\n');
 });
 
-// With no number, time prints the time that a run takes when it pushes no version: the
-// largest `at` of index.json, of any type, an approval included.
-test('time with no number prints the largest at of index.json', () => {
+// time alone prints the time that a run takes when it pushes no version: the largest `at`
+// of index.json, of any type, an approval included.
+test('time alone prints the largest at of index.json', () => {
   const root = index(setup('newest'));
-  const result = run(root, 'time', 'spec');
+  const result = run(root, 'time');
   assert.equal(result.status, 0, result.err);
   assert.equal(result.out, '2026-10-18T08:00:00Z\n');
 });
@@ -159,11 +159,14 @@ test('time exits 1 for a missing version or index.json, and 2 for wrong argument
   assert.match(none.err,
     /^Pull the work item's artifacts first\.\n {2}\S*index\.json does not exist\.\n$/);
   fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [] }));
-  assert.equal(run(root, 'time', 'proposal').err,
-    'Push a version first.\n  index.json has no time.\n');
+  const empty = run(root, 'time');
+  assert.equal(empty.status, 1);
+  assert.equal(empty.err, 'Push a version first.\n  index.json has no time.\n');
+  assert.equal(run(setup('no-index-alone'), 'time').status, 1);
+  // A type needs a number.
+  assert.equal(run(root, 'time', 'proposal').status, 2);
   assert.equal(run(root, 'time', 'proposal', '2a').status, 2);
   assert.equal(run(root, 'time', 'proposal', '2', 'more').status, 2);
-  assert.equal(run(root, 'time').status, 2);
 });
 
 test('copy writes over no link', () => {
