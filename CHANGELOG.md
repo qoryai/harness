@@ -2603,10 +2603,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   line, or a value that is no http or https URL whose host has only letters, digits, `.`
   and `-`, starts and ends with a letter or digit and has no `..`, or is an IPv6 address
   in brackets.
-- A limit on the size of an agent's report: at most 8,000 bytes, set once as
-  `REPORT_BYTES` in `verbs/ledger.cjs` of `running-a-workflow` for every agent. A longer
-  report is a finding of `checks.cjs report` and `end --offline`, and the finding states
-  the limit in bytes, so that the agent can count its text. The list "Files:" of a
+- A limit on the size of an agent's report, set once in `verbs/ledger.cjs` of
+  `running-a-workflow` for every agent: at most 8,192 characters (`REPORT_LENGTH`) and
+  8,192 bytes as written in the ledger's file (`REPORT_BYTES`). A longer report is a
+  finding of `checks.cjs report` and `end --offline`, and the finding states the limit in
+  bytes, so that the agent can count its text. The list "Files:" of a
   writer, the files it wrote, does not count. The 256 KB limit stays. The session passes
   the limit to each agent at each start. The last line of `report`, on what it checked,
   lists "size" first.
@@ -4549,14 +4550,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     public pages, and in `running-a-workflow` the writer of the output.
   - In `checking-proposals`, a step that a source settles widens nothing, and in
     `checking-questions`, a public page that a draft cites settles a question too.
-- Each agent whose text report `checks.cjs report` checks states the size limit in its
-  section "Expected output": at most 8,000 bytes, and for an agent whose report has the
-  list "Files:", that list does not count. A test in `scripts/checks.test.js` reads every
-  agent of the modules and checks that sentence. The reviewers of `reviewing-changes`
-  write a JSON file, which no size check reads, and have no such sentence. Before, only
-  the main session passed the limit at each start, and in a run it passed it at 2 of 15
-  starts, so the code explorer wrote 12,934 bytes, then 8,381, and passed the check only
-  at its third start.
+- The session passes the limit of a report to each agent at each start: at most 8,000
+  bytes, and for an agent whose report has the list "Files:", that list does not count.
+  The section "Expected output" of an agent states no size limit. Before, only the main
+  session passed the limit at each start, and in a run it passed it at 2 of 15 starts, so
+  the code explorer wrote 12,934 bytes, then 8,381, and passed the check only at its third
+  start.
 - The Explore session names `<folder>/targets.json` in `check proposal` and in the push of
   the proposal only when the proposal writer's report lists that file, which the writer
   writes only when the input file has `destinations`. Before, a run with no destinations
