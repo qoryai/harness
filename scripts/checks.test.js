@@ -3636,6 +3636,53 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   passes(push(root, 'spec'));
 });
 
+// A spec states no internal work, such as lint or a build, in any form, also when the ticket
+// asks for it, and the spec reviewer counts such an item that the drafts keep.
+test('a spec leaves internal work out of every question, rule, point and criterion', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  const writing = read('skills/writing-specs/SKILL.md');
+  assert.ok(writing.includes('Write no question, rule, point or criterion on internal work, ' +
+    'such as lint, type checks, a build, passing tests, no regressions, code structure, ' +
+    'refactoring, updated docs or CI, also when the ticket asks for it.'));
+  assert.ok(writing.includes('Write a criterion only on what the product does for its users, ' +
+    'and mark a stored criterion on internal work removed, as Ids lists.'));
+  const checking = read('skills/checking-specs/SKILL.md');
+  assert.ok(checking.includes('unless the writer\'s questions or a `Stays:` point cover it, or ' +
+    'it is internal work.'));
+  assert.ok(checking.includes('No question, rule, point or criterion is on internal work, such ' +
+    'as lint, type checks, a build, passing tests or CI, also when the ticket asks for it.'));
+});
+
+// A session reads the time of a version with versions.cjs, so it writes no pattern on the
+// one long line of index.json.
+test('a session takes the time of a version from versions.cjs time', () => {
+  const read = (module, file) => fs.readFileSync(path.join(MODULES, module, 'skills', file),
+    'utf8').replace(/\s+/g, ' ');
+  assert.ok(read('core', 'run-artifacts/SKILL.md').includes('run `<qory> artifact pull ' +
+    '<type>`, then `versions.cjs time <type> <N>` as `running-a-workflow` lists, with the ' +
+    'version that the push printed as `<N>`. Pass the line that it prints, as it is.'));
+  const workflow = read('core', 'running-a-workflow/SKILL.md');
+  assert.ok(workflow.includes('also when you push no <output>: the time is then the line that ' +
+    '`<skill folder>/versions.cjs time` prints.'));
+  assert.ok(workflow.includes('<skill folder>/versions.cjs time <type> <N> ' +
+    '<skill folder>/versions.cjs time ```'));
+  assert.ok(workflow.includes('the push of `<output>` is then done, and the time is the line ' +
+    'that `time` prints.'));
+  const feedback = read('software-factory', 'workflow-analyze-feedback/SKILL.md');
+  assert.ok(feedback.includes('With no source, the time is the line that ' +
+    '`<skill folder>/versions.cjs time` prints.'));
+  const request = read('software-factory', 'workflow-analyze-request/SKILL.md');
+  assert.ok(request.includes('with the line that `<script folder>/versions.cjs time` prints ' +
+    'as the time. When the run has no number, `time` fails,'));
+  assert.ok(request.includes('push nothing for it, and the time is the line that `time` ' +
+    'prints.'));
+  for (const [name, text] of [['running-a-workflow', workflow], ['analyze-feedback', feedback],
+    ['analyze-request', request]]) {
+    assert.ok(!text.includes('largest `at` in `index.json`'), name);
+  }
+});
+
 test('review comments: a reply cites a question that exists and, when asked, is not withdrawn', () => {
   fails(push(fixture(['review-comments.json', '"question": "q4"', '"question": "q8"']), 'review-comments'),
     /^Set the question of reply 1 of c2 to an id of this run's questions\. The question of reply 1 of c2 is "q8", which is not there\.$/);

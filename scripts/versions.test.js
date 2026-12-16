@@ -115,6 +115,60 @@ test('a file outside the artifact folder, or a missing version, is refused', () 
   assert.match(run(root, 'copy', 'proposal', '9').err, /Pull proposal version 9 first/);
 });
 
+// index writes index.json with proposal versions 1 and 2, an approval of version 2 later than
+// every version, and spec version 1, and returns the root.
+function index(root) {
+  const version = (number, at, approvals = []) => ({ number, at, approvals });
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [
+    { type: 'proposal', name: 'main', newest_version: 2, versions: [
+      version(2, '2026-10-17T10:20:00Z', [{ at: '2026-10-18T08:00:00Z' }]),
+      version(1, '2026-10-17T09:40:00Z')] },
+    { type: 'spec', name: 'main', newest_version: 1, versions: [
+      version(1, '2026-10-17T11:00:00Z')] },
+  ] }));
+  return root;
+}
+
+test('time prints the at of a version', () => {
+  const root = index(setup('time'));
+  const result = run(root, 'time', 'proposal', '1');
+  assert.equal(result.status, 0, result.err);
+  assert.equal(result.out, '2026-10-17T09:40:00Z\n');
+  // The approval of version 2 is later, and it is not the time of the version.
+  assert.equal(run(root, 'time', 'proposal', '2').out, '2026-10-17T10:20:00Z\n');
+});
+
+// time alone prints the time that a run takes when it pushes no version: the largest `at`
+// of index.json, of any type, an approval included.
+test('time alone prints the largest at of index.json', () => {
+  const root = index(setup('newest'));
+  const result = run(root, 'time');
+  assert.equal(result.status, 0, result.err);
+  assert.equal(result.out, '2026-10-18T08:00:00Z\n');
+});
+
+test('time exits 1 for a missing version or index.json, and 2 for wrong arguments', () => {
+  const root = index(setup('no-time'));
+  const missing = run(root, 'time', 'proposal', '9');
+  assert.equal(missing.status, 1);
+  assert.equal(missing.err,
+    'Pull proposal again.\n  index.json has no time of proposal version 9.\n');
+  assert.equal(run(root, 'time', 'mockup', '1').status, 1);
+  const none = run(setup('no-index'), 'time', 'proposal', '2');
+  assert.equal(none.status, 1);
+  assert.match(none.err,
+    /^Pull the work item's artifacts first\.\n {2}\S*index\.json does not exist\.\n$/);
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [] }));
+  const empty = run(root, 'time');
+  assert.equal(empty.status, 1);
+  assert.equal(empty.err, 'Push a version first.\n  index.json has no time.\n');
+  assert.equal(run(setup('no-index-alone'), 'time').status, 1);
+  // A type needs a number.
+  assert.equal(run(root, 'time', 'proposal').status, 2);
+  assert.equal(run(root, 'time', 'proposal', '2a').status, 2);
+  assert.equal(run(root, 'time', 'proposal', '2', 'more').status, 2);
+});
+
 test('copy writes over no link', () => {
   const root = setup('link');
   fs.symlinkSync(path.join(tmp, 'elsewhere.md'), path.join(root, 'proposal.md'));

@@ -64,7 +64,7 @@ the scenario writer, the questions writer and the reply writer.
    the reply writer again with their ids.
 7. With sources, push the feedback:
    `<qory> artifact push feedback <folder>/feedback.json`, and take the time. With no
-   source, the time is the largest `at` in `index.json`.
+   source, the time is the line that `<skill folder>/versions.cjs time` prints.
 8. When step 5 wrote questions, start the questions writer with the artifact folder, the
    time and its newest lists, then run
    `<qory> artifact push questions <folder>/questions.json`.
