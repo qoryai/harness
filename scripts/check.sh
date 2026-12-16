@@ -383,7 +383,7 @@ EOF
 # plan-reviewer.
 REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one report file of a review round.'
 # The line of the front matter of an agent that writes only its report file: the tool guard
-# denies it every other write, and the step limit counts none of its steps.
+# denies it every other write.
 REPORT_ONLY='writes: []'
 
 # rule_tools DIR: rule 2, an agent has a tools key, because an agent with none gets every
@@ -1890,13 +1890,13 @@ expect_entry "a stack with browser-screens: $SCREENS lists skills/workflow-imple
 
 # A compose for Codex writes the modules' Codex settings into config.toml of the Codex home: the
 # Stop hook of core that runs the end check, the PreToolUse and PreModelRequest hooks of core that
-# run the tool guard and its step limit. No module sets web_search: qory writes
+# run the tool guard. No module sets web_search: qory writes
 # web_search = "disabled" into every config.toml it composes, so both stacks have it.
 CODEX_CONFIG="$TMP/software/.qory/harness/codex/config.toml"
 expect "checkout extending software by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/software" "$QORY" harness compose --runtime codex
 for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.cjs' \
-	'[[hooks.PreToolUse]]' 'matcher = "*"' 'hooks/tool-guard-codex.cjs' \
+	'[[hooks.PreToolUse]]' 'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
 	'[[hooks.PreModelRequest]]'; do
 	if grep -Fq -- "$line" "$CODEX_CONFIG" 2>/dev/null; then
 		pass "harness compose --runtime codex writes $line into config.toml"
@@ -1908,7 +1908,7 @@ CORE_CODEX="$TMP/consumer/.qory/harness/codex/config.toml"
 expect "checkout extending core by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/consumer" "$QORY" harness compose --runtime codex
 for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.cjs' \
-	'[[hooks.PreToolUse]]' 'matcher = "*"' 'hooks/tool-guard-codex.cjs' \
+	'[[hooks.PreToolUse]]' 'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
 	'[[hooks.PreModelRequest]]'; do
 	grep -Fq -- "$line" "$CORE_CODEX" 2>/dev/null ||
 		fail "core: harness compose --runtime codex writes $line into $CORE_CODEX"
@@ -3578,9 +3578,9 @@ process.exit(settings.disableAllHooks === false ? 0 : 1);
 	fail "the settings composed for the software stack on claude set disableAllHooks to false"
 pass "the settings composed for the software stack on claude set disableAllHooks to false"
 # core_claude_settings FILE: the composed Claude settings FILE have what the settings of core
-# add: the Stop hook, the PreToolUse hook of the tool guard for every tool, with onFailure
-# "block" on each PreToolUse command hook, its PostToolBatch
-# hook of the step limit, the 3 deny rules of .reports/*.json and the 3 of the locks and their
+# add: the Stop hook, the PreToolUse hook of the tool guard for the tools it reads, with
+# onFailure "block" on each PreToolUse command hook, its PostToolBatch
+# hook of the end of a step, the 3 deny rules of .reports/*.json and the 3 of the locks and their
 # files, .reports/*.json.lock*, and the allow rules of the skill running-a-workflow and of its
 # versions and checks scripts.
 core_claude_settings() {
@@ -3592,7 +3592,7 @@ const pre = (settings.hooks || {}).PreToolUse || [];
 const blocks = pre.every((group) => (group.hooks || []).every((hook) =>
 	hook.type !== "command" || hook.onFailure === "block"));
 const guard = blocks && pre.some((group) =>
-	group.matcher === "*" &&
+	group.matcher === "Write|Edit|MultiEdit|NotebookEdit|Bash|Agent|Task" &&
 	JSON.stringify(group.hooks || []).includes("hooks/tool-guard-claude.cjs")) &&
 	JSON.stringify((settings.hooks || {}).PostToolBatch || []).includes("hooks/tool-guard-claude.cjs");
 const deny = (settings.permissions || {}).deny || [];

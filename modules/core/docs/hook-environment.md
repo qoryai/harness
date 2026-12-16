@@ -23,7 +23,7 @@ then loads no preload, no library from another folder and no cached code into `n
   `/opt/homebrew/bin/bash`.
 
 On a Linux host where `node` needs `LD_LIBRARY_PATH` to start, the hooks stop. On Claude
-Code and Codex, every tool call in a run is then blocked.
+Code and Codex, every file write, shell command and agent start in a run is then blocked.
 
 ## The variables that the shell reads
 

@@ -4,17 +4,15 @@
 // at the third failed check, the adapter prints them as systemMessage, which Claude Code
 // shows to the user. When the check itself fails, crashes included, the adapter exits 1:
 // Claude Code shows stderr, and the session ends. Each time the session ends, the adapter
-// removes the step counts of its agents, which step-limit.cjs keeps, and the cache of the
-// lock.
+// removes the cache of the lock.
 'use strict';
 
-const { readInput, check } = require('./end-gate.cjs');
-const steps = require('./step-limit.cjs');
+const { readInput, check, rootOf, clearCache } = require('./end-gate.cjs');
 
 const input = readInput();
 const result = check({ cwd: typeof input.cwd === 'string' ? input.cwd : undefined });
-const root = steps.rootOf('claude', process.env);
-if (result.status !== 1 && root) steps.clear(root, input.session_id);
+const root = rootOf('claude', process.env);
+if (result.status !== 1 && root) clearCache(root);
 if (result.status === 0) {
   // Only an end with findings prints more than its last line.
   if (result.text.includes('\n')) {

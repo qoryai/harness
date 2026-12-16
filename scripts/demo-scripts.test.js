@@ -1427,9 +1427,8 @@ test('a composed harness keeps the writes key, and the tool guard reads it there
     const front = /^---\n([\s\S]*?)\n---\n/.exec(text);
     assert.ok(front && front[1].split('\n').includes('writes: walkthrough.md'), folder);
   }
-  const steps = require(path.join(harness, 'hooks', 'step-limit.cjs'));
-  assert.deepEqual(steps.writesOf(harness, 'walkthrough-writer', checkout), ['walkthrough.md']);
-  const { decide } = require(path.join(harness, 'hooks', 'tool-guard.cjs'));
+  const { decide, writesOf } = require(path.join(harness, 'hooks', 'tool-guard.cjs'));
+  assert.deepEqual(writesOf(harness, 'walkthrough-writer', checkout), ['walkthrough.md']);
   const runFolder = path.join(fresh(), 'artifacts');
   fs.mkdirSync(runFolder);
   const write = (file) => decide({ input: { session_id: 's-1', transcript_path: '/t.jsonl',
