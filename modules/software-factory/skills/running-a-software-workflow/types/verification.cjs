@@ -127,8 +127,8 @@ module.exports = (lib) => {
       const got = byDemo(run.context, demo[1].trim(), data.target_version);
       if (got.state === 'met') continue;
       run.find(got.state === 'not_met'
-        ? `Set the state of ${row.criterion} in ${FILE} to not_met, or run matrix again.\n` +
-          `${got.text}`
+        ? `Run matrix again, or set ${row.criterion} to not_met in ${FILE} with the line below ` +
+          `as its evidence.\n${got.text}`
         : `Put ${row.criterion} in not_verified of ${FILE}, or run matrix again.\n` +
           `${got.reason}`);
     }

@@ -14,20 +14,20 @@
 // lib/second-run.cjs). A record counts only when each result that it judged is in the step
 // results of qory.step_results, with the SHA-256 that it records (unproven), so a record that
 // the session wrote before the results counts for nothing; a check with no result in the step
-// results is not verified. A record of a second run is never a first record. A criterion
-// with a demo check reads the newest demo-evidence of the scenario with that title, which
-// counts only when a Record demos session pushed it and, for a film or pictures, its media
-// version (lib/demo-evidence.cjs). failed_scenarios has each scenario whose newest
-// demo-evidence that counts on that commit did not pass, with the cause, also one that no
-// criterion rests on. The rows are judged against the version of the acceptance criteria that
-// the lock that qory ran locks, which must be the approved version of the run's launch
-// snapshot, with its text from that snapshot, and criteria_version is its number: the version that qory compares (launchCriteria of
-// lib/build.cjs). A run with no launch snapshot, or one whose version is unknown, exits 3.
-// The criteria, the demo-evidence and the build ledger are pulled from the run API, as lock
-// --verify pulls the lock, because an agent can change the local store: the criteria for
-// their target, which the rows are checked against. A pull of the criteria or
-// of the demo-evidence that fails stops matrix, so that no failed scenario is left out; a
-// ledger that cannot be pulled gives the family unknown. The records of `run
+// results is not verified. A record of a second run is never a first record. A criterion with a
+// demo check reads the newest demo-evidence of the scenario with that title, which counts only when
+// a Record demos session pushed it and, for a film or pictures, its media version
+// (lib/demo-evidence.cjs). failed_scenarios has each scenario whose newest demo-evidence that
+// counts on that commit did not pass, with the cause, also one that no criterion rests on. The rows
+// are judged against the version of the acceptance criteria that the lock that qory ran locks,
+// which must be the approved version of the run's launch snapshot, with its text from that
+// snapshot, and criteria_version is its number: the version that qory compares (launchCriteria of
+// lib/build.cjs). A run with no launch snapshot, or one whose version is unknown, exits 3. The
+// criteria, the demo-evidence and the build ledger are pulled from the run API, as lock --verify
+// pulls the lock, because an agent can change the local store: the criteria for their target, which
+// the rows are checked against. A pull of the criteria or of the demo-evidence that fails stops
+// matrix, so that no failed scenario is left out; a ledger that cannot be pulled gives the family
+// unknown. The records of `run
 // locked` are read from the artifact folder, where the guard denies an agent's write. The
 // model families are those of the models in Build's ledger, and of the Verify reviewers: the
 // model: line of their agent files, else the model of the settings.json in the plugin folder

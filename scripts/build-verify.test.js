@@ -5097,8 +5097,8 @@ test('verification: a push judges each met demo row again from the demo evidence
   version(failed, 'demo-evidence', 'scenario-1', 1, 'scenario-1.json', { ...EVIDENCE_DOC,
     verdict: 'failed', class: 'product', steps: EVIDENCE_DOC.steps.map((step, place) =>
       (place ? { ...step, verdict: 'failed', finding: 'The hours are missing.' } : step)) });
-  exactly(push(failed, 'verification', file), 'Set the state of ac-1 in verification.json to ' +
-    'not_met, or run matrix again.\nThe demo of scenario-1 failed in step 2 (product): The ' +
+  exactly(push(failed, 'verification', file), 'Run matrix again, or set ac-1 to not_met in ' +
+    'verification.json with the line below as its evidence.\nThe demo of scenario-1 failed in step 2 (product): The ' +
     'hours are missing.');
   // Catches: the judgment skipped with the criteria, when criteria_version is not the version
   // of the push store. The file is text, so that atNewest keeps its version.
