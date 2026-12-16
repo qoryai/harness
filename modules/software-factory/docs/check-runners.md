@@ -209,7 +209,7 @@ The finding and the count:
   with the verdict escalate, or with no verdict in `analyze-feedback` before the last round
   of its loop, as the registry lists it under `ends_without_verdict`. A third failed end
   check whose findings have no point sends no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:661-712`). It escalates with
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:29`, `:613-675`). It escalates with
   one point in place of no verdict, the line of the workflow under `unfinished` of the
   registry, such as "The plan could not be finished." for `plan-implementation`, only when
   the session recorded no verdict, the workflow judges and no round follows. Each workflow

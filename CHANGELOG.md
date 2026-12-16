@@ -4410,8 +4410,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   its lookup.
 - A Claude Code run reads `change-records.json` and `change-kinds.json` in the plugin
   folder: the core settings add `$QORY_HARNESS_HOME/claude/plugin` to
-  `permissions.additionalDirectories`. Before, a read run denied those reads. Edits there
-  stay denied.
+  `permissions.additionalDirectories`. Before, a read run denied those reads. It still
+  denies edits there.
 - `analyze-request` takes the time of the proposal from `versions.cjs time`, in place of the
   `at` in `index.json`.
 - The check writer runs and changes a check no more after a run of it, or a step it starts,
