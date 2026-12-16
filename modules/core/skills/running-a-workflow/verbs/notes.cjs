@@ -198,11 +198,25 @@ function fenced(body) {
   return [`${fence}text`, body, fence].join('\n');
 }
 
-// notesFile returns the text of the file that the session passes to the agent.
-function notesFile(agent, attached, left, bodies) {
-  const out = [`# Role notes for ${agent}`, '',
+// hookNotes returns the notes of the enrich hooks of the run, each { point, hook, text }: the
+// entries of qory.hook_notes of inputs.json in the harness home, as runQory reads it, whose
+// file, relative to the folder of that inputs.json, has text. Outside a run it is empty.
+function hookNotes(io) {
+  const qory = runQory(io, 'notes');
+  if (!qory || !Array.isArray(qory.hook_notes)) return [];
+  const folder = pluginHome(io.plugin);
+  return qory.hook_notes.map((one) => {
+    const file = path.join(folder, one.file);
+    return { point: one.point, hook: one.hook, text: readFile(file, file).trim() };
+  }).filter((one) => one.text !== '');
+}
+
+// notesFile returns the text of the file that the session passes to the agent: its role notes,
+// then the notes of hooks.
+function notesFile(agent, attached, left, bodies, hooks) {
+  const out = attached.length > 0 ? [`# Role notes for ${agent}`, '',
     'Read each role note below before you start. Each applies to the files of your work.',
-    ''];
+    ''] : [`# Notes for ${agent}`, ''];
   attached.forEach((note, at) => {
     out.push(`## Role note: ${note.name}`, '', fenced(bodies[at]), '');
   });
@@ -212,22 +226,32 @@ function notesFile(agent, attached, left, bodies) {
       'role notes, so they are not here:', '', ...left.map((note) => `- ${shown(note, true)}`),
       '');
   }
+  if (hooks.length > 0) {
+    out.push('## Hook notes', '',
+      'Read each note below before you start. A hook of the repository wrote it earlier in ' +
+      'the run.', '');
+    hooks.forEach((one) => {
+      out.push(`### ${short(String(one.hook))} at ${short(String(one.point))}`, '',
+        fenced(one.text), '');
+    });
+  }
   return out.join('\n');
 }
 
 // notes writes the notes file for the start of agent and records the start, then prints a
-// line for each role note and the result. A start with no role note has no notes file, and is
-// recorded with no name, so that its report is never compared with the role notes of an
-// earlier start. A start with no file, whose work has no files, gets no role note. With file,
-// the files of the work are the paths of that file, as entryMatch matches them. With tree
-// set, they are those that the listers of the registry list in the working folder, and in the
-// other folders of the run as a lister finds them. With inputs too, only when the inputs.json
-// at inputs has a target: a run with none reads nothing there, and reads the harness home
-// only for the run of the record, as runKey does. inputs is read for target alone, so with no
-// inputs the call reads the working folder. The listers run in the order of the registry,
-// and only when a role note lists a role of agent; the first that returns a list sets the
-// files, and a lister that returns no list passes the files on to the next. With ranked set,
-// the notes are in the order of the paths of file, as choose reads it.
+// line for each role note and hook note and the result. A start with no role note and no hook
+// note has no notes file. A start with no role note is recorded with no name, so that its
+// report is never compared with the role notes of an earlier start. A start with no file,
+// whose work has no files, gets no role note. With file, the files of the work are the paths
+// of that file, as entryMatch matches them. With tree set, they are those that the listers of
+// the registry list in the working folder, and in the other folders of the run as a lister
+// finds them. With inputs too, only when the inputs.json at inputs has a target: a run with
+// none reads nothing there, and reads the harness home only for the run of the record, as
+// runKey does. inputs is read for target alone, so with no inputs the call reads the working
+// folder. The listers run in the order of the registry, and only when a role note lists a
+// role of agent; the first that returns a list sets the files, and a lister that returns no
+// list passes the files on to the next. With ranked set, the notes are in the order of the
+// paths of file, as choose reads it.
 function notes(io, agent, { file, ranked = false, tree = false, inputs } = {}) {
   let target = null;
   if (tree) target = inputs === undefined || hasTarget(path.resolve(io.cwd, inputs));
@@ -258,6 +282,7 @@ function notes(io, agent, { file, ranked = false, tree = false, inputs } = {}) {
   }
   const { attached, left } = choose(index, roles, paths, ranked, matches);
   const bodies = attached.map((note) => noteBody(home, note.name));
+  const hooks = hookNotes(io);
   const root = artifactFolder(io);
   const run = runKey(io, root, 'notes');
   const store = recordPath(root);
@@ -275,11 +300,11 @@ function notes(io, agent, { file, ranked = false, tree = false, inputs } = {}) {
     let target = null;
     let sum = null;
     let relative = null;
-    if (attached.length > 0) {
+    if (attached.length > 0 || hooks.length > 0) {
       const number = starts.filter((one) => one.passed === undefined).length + 1;
       relative = `${NOTES_FOLDER}/${agent}-${number}.md`;
       target = path.join(root, relative);
-      const text = notesFile(agent, attached, left, bodies);
+      const text = notesFile(agent, attached, left, bodies, hooks);
       sum = crypto.createHash('sha256').update(text).digest('hex');
       writeText(target, text);
     }
@@ -292,6 +317,7 @@ function notes(io, agent, { file, ranked = false, tree = false, inputs } = {}) {
   const lines = [
     ...attached.map((note) => `Role note: ${shown(note)}, layer ${note.layer}.`),
     ...left.map((note) => `Left out: ${shown(note)}, layer ${note.layer}.`),
+    ...hooks.map((one) => `Hook note: ${short(String(one.hook))} at ${short(String(one.point))}.`),
   ];
   if (written === null) {
     let why = `no role note matches the files of ${agent}`;

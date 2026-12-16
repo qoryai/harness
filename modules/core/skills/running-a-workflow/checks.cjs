@@ -216,19 +216,20 @@
 // notes are in the order of their layer, 0 the nearest and 1 more for each step outward,
 // then of the file. The first 3 attach, a limit that the harness fixes, and the others that
 // apply are left out. notes prints a "Role note:" line for each role note that attaches and
-// a "Left out:" line for each one that does not, and last the path of the notes file,
-// `.notes/<agent>-<k>.md` of the artifact folder, the first folder that exists, where <k>
-// is 1 more than the starts of <agent> that notes recorded in the run. The file has the
-// text of each attached role note after its front matter, in a code fence. A role note of
-// more than 256 KB, or with a refused or control character, exits 3. A start for which no
-// role note applies has no notes file. notes records each start in
-// .reports/note-starts.json, under the run that the harness home or begin gives, else local:
-// the names that attached and were left out and, with a role note, the notes file and its
-// SHA-256, under the lock .reports/note-starts.json.lock. note-starts.json, its lock with the
-// .break file, and the files under .notes/ are the only files that notes writes for this.
-// notes exits 3 for a role-notes.json or roles.json in another form, with the fix "Compose
-// the harness with qory again", and for a role note whose SKILL.md is a link or has no front
-// matter.
+// a "Left out:" line for each one that does not, a "Hook note:" line for each note of an
+// enrich hook, and last the path of the notes file, `.notes/<agent>-<k>.md` of the artifact
+// folder, the first folder that exists, where <k> is 1 more than the starts of <agent> that
+// notes recorded in the run. The file has the text of each attached role note after its
+// front matter, in a code fence, then the text of each file of qory.hook_notes of
+// inputs.json, the notes of the enrich hooks of the run. A role note of more than 256 KB, or
+// with a refused or control character, exits 3. A start with no role note and no hook note has
+// no notes file. notes records each start in .reports/note-starts.json, under the run that the
+// harness home or begin gives, else local: the names that attached and were left out and, with
+// a notes file, that file and its SHA-256, under the lock .reports/note-starts.json.lock.
+// note-starts.json, its lock with the .break file, and the files under .notes/ are the only
+// files that notes writes for this. notes exits 3 for a role-notes.json or roles.json in
+// another form, with the fix "Compose the harness with qory again", and for a role note whose
+// SKILL.md is a link or has no front matter.
 //
 // surfaces reads the surface rules of the modules, surface-rules.json at the top of each folder
 // in <home>/modules, where home is the harness home that pluginHome of lib/plugin.cjs finds

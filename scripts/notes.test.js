@@ -405,6 +405,41 @@ test('notes --files: a folder matches the role notes of the files below it', () 
   assert.match(order.lines[1], /^Role note: python-/);
 });
 
+// HOOK_NOTES lists the notes of two enrich hooks, as qory lists them in qory.hook_notes: the
+// second file is empty.
+const HOOK_NOTES = [
+  { point: 'after-plan', hook: 'api-dates', file: 'hook-notes/write-plan-1.md' },
+  { point: 'after-plan', hook: 'empty', file: 'hook-notes/write-plan-2.md' },
+];
+
+// withHookNotes puts the fixture hook notes in the home of run and lists them in inputs.json.
+function withHookNotes(run) {
+  fs.cpSync(path.join(__dirname, 'testdata', 'notes', 'hook-notes'),
+    path.join(run.home, 'hook-notes'), { recursive: true });
+  inRun(run, { hook_notes: HOOK_NOTES });
+}
+
+test('notes: the notes of enrich hooks follow the role notes, and an empty file adds none', () => {
+  const run = setup({ files: ['src/app.ts'] });
+  withHookNotes(run);
+  const result = notes(run);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines.slice(0, 2), [
+    'Role note: typescript-naming (module typescript), layer 0.',
+    'Hook note: api-dates at after-plan.']);
+  const text = notesFile(result);
+  assert.match(text, /## Role note: typescript-naming[\s\S]*\n### api-dates at after-plan\n\n```text\nThe API returns dates in UTC\. Convert them at the edge\.\n```\n/);
+  assert.doesNotMatch(text, /empty/);
+  // A start with no role note gets the hook notes alone.
+  const alone = setup({ files: ['README'] });
+  withHookNotes(alone);
+  const only = notes(alone);
+  assert.equal(only.status, 0, only.out);
+  assert.match(notesFile(only), /^# Notes for software-developer\n\n## Hook notes\n[\s\S]*UTC/);
+  assert.deepEqual(record(alone, DEVELOPER, 'run_1'), [{ notes: [], left_out: [],
+    file: `.notes/${DEVELOPER}-1.md`, sha256: sha(notesPath(alone, DEVELOPER, 1)) }]);
+});
+
 test('notes: a role-notes.json or roles.json in another form exits 3 with the fix to compose again', () => {
   const write = (text) => setup({ edit: (home) => fs.writeFileSync(path.join(home,
     'role-notes.json'), text) });
