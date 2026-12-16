@@ -25,6 +25,8 @@ const HOOKS = [
   { workflow: 'implement-plan', at: 'after-deliverable', point_at: 'inside', kind: 'check',
     name: 'lint.sh', run: ['scripts/lint.sh', 'all'], required: true, timeout_seconds: 600,
     index: 1 },
+  { workflow: 'plan-implementation', at: 'after-plan', point_at: 'end', kind: 'check',
+    name: 'plan.sh', run: ['scripts/plan.sh'], required: true, timeout_seconds: 600, index: 2 },
 ];
 
 // session returns a session in a run: a composed home with HOOKS in its hooks.json, a working
@@ -83,36 +85,65 @@ test('hooks runs the hook at each point inside a session and records it', () => 
   assert.equal(records(s).hooks.length, 2);
 });
 
-test('hooks at a point with no hook runs and records nothing', () => {
+test('hooks at a point with no hook inside the session runs and records nothing', () => {
   const s = session();
+  // hooks.json lists a hook at after-plan, at the end of the session, which qory runs.
   const none = call(s, ['hooks', 'after-plan']);
   assert.equal(none.status, 0);
-  assert.equal(none.out, 'Ran no hook: hooks.json lists none at after-plan.\n');
+  assert.equal(none.out, 'Ran no hook: hooks.json lists none inside the session at after-plan.\n');
   assert.equal(fs.existsSync(path.join(s.root, '.reports')), false);
 });
 
-// ended writes to the ledger of s a done row of step id, of workflow, in session 1 of run_1,
-// and returns the output of the end check of session 1.
-function ended(s, id, workflow) {
+test('hooks records a hook that ran past its limit as qory does, with no exit status', () => {
+  const s = session();
+  fs.writeFileSync(path.join(s.cwd, 'scripts', 'map.sh'), '#!/bin/sh\nsleep 5\n');
+  fs.writeFileSync(path.join(s.plugin, '..', '..', 'hooks.json'), JSON.stringify({ hooks: [
+    { ...HOOKS[0], timeout_seconds: 1 }] }));
+  assert.equal(call(s, ['hooks', 'after-code-map']).status, 1);
+  assert.deepEqual(records(s).hooks[0], { name: 'map.sh', index: 0, at: 'after-code-map',
+    kind: 'check', required: true, verdict: 'red', cause: 'it ran past its limit of 1 seconds',
+    exit_code: -1, reviewer: 'hook-0', findings: [{ id: 'f1', severity: 'blocking',
+      quote: 'scripts/map.sh', problem: 'it ran past its limit of 1 seconds',
+      fix: 'Change the work so that the hook map.sh passes.',
+      proof: 'failing check: hook map.sh ran past its limit of 1 seconds',
+      point: 'The hook map.sh failed: it ran past its limit of 1 seconds.' }] });
+});
+
+// ended writes to the ledger of a new session a done row of step id, of workflow, in session 1
+// of run_1, and with record a record of the hooks at the point, and returns the status and the
+// output of its end check. The output has one finding that the module of the stack adds, as the
+// session has no acceptance lock.
+function ended(id, workflow, record) {
+  const s = session();
   fs.mkdirSync(path.join(s.root, '.reports'), { recursive: true });
   fs.writeFileSync(path.join(s.root, '.reports', 'build-ledger.json'), JSON.stringify({
     steps: [{ id, pass: 1, kind: id.split(':')[0], workflow, run: 'run_1', session: 1,
       state: 'done' }], escalations: [] }));
+  if (record) {
+    fs.writeFileSync(path.join(s.root, '.reports', 'hooks-1.json'), JSON.stringify({
+      session: 1, hooks: [{ at: record }] }));
+  }
   let out = '';
   const env = { ...process.env };
   delete env.QORY_SESSION;
-  main(['end', s.root], { plugin: s.plugin, cwd: s.cwd, artifacts: [s.root], env,
-    out: { write: (text) => { out += text; } }, err: { write: () => {} } });
-  return out;
+  const status = main(['end', s.root], { plugin: s.plugin, cwd: s.cwd, artifacts: [s.root], env,
+    out: { write: (text) => { out += text; } }, err: { write: (text) => { out += text; } } });
+  return { status, out };
 }
 
 test('the end check fails a session that reached a point inside it with no record', () => {
-  const s = session();
-  const missing = /^Run checks\.cjs hooks after-deliverable, which the session reached with no record of its hooks\.$/m;
-  assert.match(ended(s, 'deliverable:d-1', 'implement-plan'), missing);
-  // A step that reaches no point, or a session with a record at the point, needs none.
-  assert.doesNotMatch(ended(s, 'fix:f1', 'implement-plan'), /checks\.cjs hooks/);
-  fs.writeFileSync(path.join(s.root, '.reports', 'hooks-1.json'), JSON.stringify({ session: 1,
-    hooks: [{ at: 'after-deliverable' }] }));
-  assert.doesNotMatch(ended(s, 'deliverable:d-1', 'implement-plan'), /checks\.cjs hooks/);
+  for (const [id, workflow, point] of [['deliverable:d-1', 'implement-plan', 'after-deliverable'],
+    ['plan', 'plan-implementation', 'after-code-map']]) {
+    const missing = ended(id, workflow, null);
+    assert.equal(missing.status, 1, missing.out);
+    assert.match(missing.out, new RegExp(`^Run checks\\.cjs hooks ${point}, which the session ` +
+      'reached with no record of its hooks\\.$', 'm'));
+    assert.match(missing.out, /: 2 findings; check 1 of 3\./);
+    // A session with a record at the point needs no more.
+    const recorded = ended(id, workflow, point);
+    assert.doesNotMatch(recorded.out, /checks\.cjs hooks/);
+    assert.match(recorded.out, /: 1 finding; check 1 of 3\./);
+  }
+  // A step that reaches no point needs no record.
+  assert.match(ended('fix:f1', 'implement-plan', null).out, /: 1 finding; check 1 of 3\./);
 });
