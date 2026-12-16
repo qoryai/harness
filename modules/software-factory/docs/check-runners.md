@@ -216,7 +216,7 @@ The sessions it checks:
 
 - The workflow of the session, `qory.workflow.name` of `inputs.json`, is one that the
   registry lists under `writes_in_any_stage`, `resolve-conflicts` and `fix-failed-checks`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:235-238`), or `outputs.json`,
+  (`skills/running-a-software-workflow/workflow-checks.cjs:236-239`), or `outputs.json`,
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
@@ -228,7 +228,7 @@ The sessions it checks:
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:252-266`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:253-267`).
 
 The changes that count:
 
@@ -266,7 +266,7 @@ The finding and the point:
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
   workflow of the stack has one line
-  (`skills/running-a-software-workflow/workflow-checks.cjs:215-234`).
+  (`skills/running-a-software-workflow/workflow-checks.cjs:216-235`).
   - `implement-plan`, `implement-fast-track` and `verify-implementation` have
     `judges: false` in the stack, so the end check never sends their lines: the review
     session that follows them judges.
@@ -480,26 +480,36 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 `source.json`. That version must be the approved version of the snapshot, whose file it
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:315-317`, `:375`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:248-250`, `:308`,
 `skills/running-a-software-workflow/lib/build.cjs:1135-1226`, `:1228-1252`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state of each matrix
 row, the criteria not verified and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:278-281`). `check verification`
+(`skills/running-a-software-workflow/verbs/matrix.cjs:211-214`). `check verification`
 reads that record: the commit must equal `target_version`, and no state may be above the
-state in the record (`skills/running-a-software-workflow/types/verification.cjs:84-110`).
+state in the record (`skills/running-a-software-workflow/types/verification.cjs:85-111`).
 It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
 item with no acceptance criteria, and one other than that version, which qory refuses. A
 push and `end --offline` compare none, as their containers have no launch snapshot, and
 check the criteria of the rows only when `criteria_version` is the version that their store
-has (`skills/running-a-software-workflow/types/verification.cjs:136-162`).
+has (`skills/running-a-software-workflow/types/verification.cjs:156-182`).
 The evidence of a criterion is plain text that `matrix` builds from the records, such as
 ``Locked check `<path>` passed: exit 0, 3 tests.``, and quotes no criterion
-(`skills/running-a-software-workflow/verbs/matrix.cjs:122-135`, `:202-203`).
+(`skills/running-a-software-workflow/verbs/matrix.cjs:123-136`,
+`skills/running-a-software-workflow/lib/demo-evidence.cjs:120-121`).
+A criterion with the check `Demo: <title>` reads the newest `demo-evidence` version of the
+scenario with that title. It counts only when a Record demos session pushed it, as
+`writer.workflow` of `index.json` records it, and `matrix` never reads an older version. A
+film or pictures count only when the evidence's `media` version is in `index.json`, neither
+withdrawn nor cancelled, and a Record demos session pushed it too
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:21-55`, `:80-122`). The push
+check of `verification` reads `demo-evidence` and judges each met row of such a criterion
+again, so that a met row that the evidence does not show is refused outside the session
+(`skills/running-a-software-workflow/types/verification.cjs:114-131`).
 
 `matrix --no-criteria` is for a work item with no acceptance criteria
 (`changeDescription` of `skills/running-a-software-workflow/lib/build.cjs`), which has no
 lock. It writes the verification with an empty `matrix` and `not_verified`, the failed
 scenarios, and no `criteria_version`, and the record with the lock `null`
-(`skills/running-a-software-workflow/verbs/matrix.cjs:284-291`). `check verification` of
+(`skills/running-a-software-workflow/verbs/matrix.cjs:217-224`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
-(`skills/running-a-software-workflow/types/verification.cjs:115-134`).
+(`skills/running-a-software-workflow/types/verification.cjs:135-154`).

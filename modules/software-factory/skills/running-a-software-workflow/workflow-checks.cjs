@@ -105,6 +105,7 @@ function workflowChecks(core) {
     mockupScreens: scenarios.mockupScreens });
   Object.assign(lib, require('./lib/check-commands.cjs')(lib));
   Object.assign(lib, require('./lib/build.cjs')(lib));
+  Object.assign(lib, require('./lib/demo-evidence.cjs')(lib));
   Object.assign(lib, require('./lib/criteria-limit.cjs')(lib));
   Object.assign(lib, require('./lib/plan.cjs')(lib));
   Object.assign(lib, require('./lib/demo-script.cjs')(lib));

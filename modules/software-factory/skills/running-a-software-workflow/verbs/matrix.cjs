@@ -14,13 +14,14 @@
 // lib/second-run.cjs). A record counts only when each result that it judged is in the step
 // results of qory.step_results, with the SHA-256 that it records (unproven), so a record that
 // the session wrote before the results counts for nothing; a check with no result in the step
-// results is not verified. A record of a second run is never a first record. A
-// criterion with a demo check reads the newest demo-evidence of the scenario with that
-// title. failed_scenarios has each scenario whose newest demo-evidence on that commit did not
-// pass, with the cause, also one that no criterion rests on. The rows are judged against the
-// version of the acceptance criteria that the lock that qory ran locks, which must be the
-// approved version of the run's launch snapshot, with its text from that snapshot, and
-// criteria_version is its number: the version that qory compares (launchCriteria of
+// results is not verified. A record of a second run is never a first record. A criterion
+// with a demo check reads the newest demo-evidence of the scenario with that title, which
+// counts only when a Record demos session pushed it and, for a film or pictures, its media
+// version (lib/demo-evidence.cjs). failed_scenarios has each scenario whose newest
+// demo-evidence that counts on that commit did not pass, with the cause, also one that no
+// criterion rests on. The rows are judged against the version of the acceptance criteria that
+// the lock that qory ran locks, which must be the approved version of the run's launch
+// snapshot, with its text from that snapshot, and criteria_version is its number: the version that qory compares (launchCriteria of
 // lib/build.cjs). A run with no launch snapshot, or one whose version is unknown, exits 3.
 // The criteria, the demo-evidence and the build ledger are pulled from the run API, as lock
 // --verify pulls the lock, because an agent can change the local store: the criteria for
@@ -38,7 +39,6 @@
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
 
-const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('../lib/git.cjs');
@@ -62,8 +62,9 @@ function familyOf(id) {
 
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
-  const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, cut,
-    criteriaVersion, isObject, liveLocks, lockDoc, parseJson, plainLine, plural, writeJson } = lib;
+  const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, byDemo,
+    cut, criteriaVersion, failedScenarios, isObject, liveLocks, lockDoc, parseJson, plural,
+    writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
   // version of build-ledger of context, and of the agents of Verify, once each. With no
@@ -133,74 +134,6 @@ module.exports = (lib) => {
     };
     return { state: own.every((check) => check.state === 'green') ? 'met' : 'not_met',
       text: cut(own.map(sentence).join(' '), 2000) };
-  }
-
-  // demosOf returns the newest demo-evidence of each scenario in the store, as { scenario,
-  // data }, in the order of the scenario names. A withdrawn scenario has none. A pull gives a
-  // type with no version no folder, so only a store with no such folder has no evidence; a
-  // folder that cannot be read stops matrix.
-  function demosOf(context) {
-    let names = [];
-    try {
-      names = fs.readdirSync(path.join(context.store, 'demo-evidence'));
-    } catch (error) {
-      if (error.code === 'ENOENT') return [];
-      throw new Missing('Run `qory artifact pull demo-evidence`, then matrix again.\nThe ' +
-        `folder demo-evidence of the pulled artifacts cannot be read: ${error.code}.`);
-    }
-    return names.filter((name) => /^scenario-[1-9][0-9]?$/.test(name)).sort().flatMap((name) => {
-      const found = lib.newestNamed(context, 'demo-evidence', name, `${name}.json`);
-      const data = found ? parseJson(found.text, `demo-evidence ${name}`) : null;
-      return isObject(data) ? [{ scenario: name, data }] : [];
-    });
-  }
-
-  // demoNamed returns the entries of demosOf for the title that title names.
-  const demoNamed = (context, title) => demosOf(context)
-    .filter((one) => one.data.title === title);
-
-  // failedScenarios returns failed_scenarios of the verification: { scenario, cause } of each
-  // scenario whose newest demo-evidence is of commit and has a verdict other than passed, also
-  // one that no criterion rests on. The cause is the sentence of failedText.
-  const failedScenarios = (context, commit) => demosOf(context)
-    .filter((one) => one.data.commit === commit && one.data.verdict !== 'passed')
-    .map((one) => ({ scenario: one.scenario, cause: failedText(one) }));
-
-  // failedText returns the sentence for a demo that failed, such as "The demo of scenario-1
-  // failed in step 2 (setup): The app did not start." Build reads it in the row of the matrix.
-  // It has the scenario, the step, the class and the finding of that step, as one plain line,
-  // so that the text keeps the bound of the schema.
-  function failedText({ scenario, data }) {
-    const step = (Array.isArray(data.steps) ? data.steps : [])
-      .find((one) => isObject(one) && one.verdict === 'failed');
-    const finding = step && typeof step.finding === 'string'
-      ? plainLine(step.finding).replace(/[\s.]+$/, '') : '';
-    return cut(`The demo of ${scenario} failed${step ? ` in step ${step.step}` : ''}` +
-      `${data.class ? ` (${data.class})` : ''}${finding ? `: ${finding}` : ''}.`, 2000);
-  }
-
-  // byDemo returns { state, text } of a criterion with the check `Demo: <title>` from the
-  // demo-evidence of the scenario with that title on commit, or { reason }.
-  function byDemo(context, title, commit) {
-    const found = demoNamed(context, title);
-    if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
-    const bad = found.find((one) => one.data.commit !== commit);
-    if (bad) {
-      return { reason: `The demo evidence of ${bad.scenario} is of another commit than the ` +
-        'verified one.' };
-    }
-    const failed = found.find((one) => one.data.verdict !== 'passed');
-    if (failed) {
-      return { state: 'not_met', text: failedText(failed) };
-    }
-    const shown = found.find((one) => one.data.evidence === 'film' ||
-      one.data.evidence === 'pictures');
-    if (!shown) {
-      return { reason: `The demo of ${found[0].scenario} passed with no film and no pictures.` };
-    }
-    // Qory Apiary links "scenario <N>", with a space, to the evidence of scenario-<N>.
-    return { state: 'met', text: `${shown.data.evidence === 'film' ? 'Demo video' : 'Pictures'}: ` +
-      `${shown.scenario.replace(/^scenario-/, 'scenario ')}` };
   }
 
   // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the
