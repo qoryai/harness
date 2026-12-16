@@ -13,8 +13,8 @@ answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs
 `skills/running-a-software-workflow/` read no such note.
 
 The answer still sets the limit for the next round: the session passes the notes to the
-planner (`skills/workflow-plan-implementation/SKILL.md:51-52`), and the planner and the
-check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:70-72`,
+planner (`skills/workflow-plan-implementation/SKILL.md:52-53`), and the planner and the
+check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:84-86`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
 The session ends the ledger step `plan` as `failed`
@@ -26,8 +26,8 @@ reason `plan-limit`, but no code writes it
 
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
-(`skills/workflow-plan-implementation/SKILL.md:55-56`,
-`skills/workflow-implement-plan/SKILL.md:235-238`). The planner follows each answer
+(`skills/workflow-plan-implementation/SKILL.md:56-57`,
+`skills/workflow-implement-plan/SKILL.md:237-240`). The planner follows each answer
 (`agents/build-planner.md:41-42`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:14-19`).
@@ -153,7 +153,7 @@ planner reports it as blocked when it still cannot be built, and the run asks. A
 tick or answer still opens it.
 
 The member's new answer reaches Analyze feedback as feedback
-(`docs/process.md:170-175`). When no criterion changed since the acceptance lock,
+(`docs/process.md:210-215`). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
-(`skills/workflow-plan-implementation/SKILL.md:236-240`), so the plan does not change for
+(`skills/workflow-plan-implementation/SKILL.md:250-254`), so the plan does not change for
 the new answer.

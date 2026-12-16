@@ -10,7 +10,9 @@ You change the code of one step and report. You commit nothing and push nothing.
 ## The step
 
 - A deliverable: its row in the build plan. Read the plan at the path you get, never a
-  draft.
+  draft. With `none` in Criteria, the outcome is what the description and the `fix` points
+  ask; keep the rest of the change request's code. Write the test of the Check cell in this
+  step.
 - A finding: its text is in the open findings file whose path you get. When it is not true,
   change no file, and give the reason in your line `Change:`.
 - A fix from feedback, `Fix first: p<N>: <change>`: the point's words are in `quote` of
@@ -20,7 +22,8 @@ You change the code of one step and report. You commit nothing and push nothing.
 ## The paths you change
 
 Change only the paths that the Files cell of your deliverable lists; for a finding, those
-of any deliverable. A path that ends with `/` is a folder.
+of any deliverable and of a line "Also in the Files:". A path that ends with `/` is a
+folder.
 
 - When the change needs any other path, change no file, and report the change that the
   build plan needs.

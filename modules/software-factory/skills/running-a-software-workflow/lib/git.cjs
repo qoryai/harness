@@ -373,6 +373,16 @@ function resolved(Missing, work, env, merge) {
   return [...new Set([...paths, ...work.untracked])].filter((file) => file && !isQory(file));
 }
 
+// conflicts returns each path that conflicts in merge, what baseMerge returns: the paths that git
+// merge-tree lists for the draft and the tip of the base, as resolve-conflicts lists them. A
+// merge with no conflict, or one that git cannot redo, gives none.
+function conflicts(cwd, env, merge) {
+  if (!merge) return [];
+  const ran = git(cwd, ['-c', `attr.tree=${merge.draft}`, 'merge-tree', '--write-tree',
+    '--name-only', '--no-messages', '-z', merge.draft, merge.tip], { env });
+  return ran.status === 1 ? ran.stdout.split('\0').slice(1).filter(Boolean) : [];
+}
+
 // parentsOf returns the parents of commit, in their order.
 function parentsOf(cwd, env, commit) {
   const ran = git(cwd, ['rev-parse', `${commit}^@`], { env });
@@ -518,6 +528,6 @@ function checkout(Missing, io) {
 
 module.exports = {
   SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, changes, baseMerge, inProgress,
-  resolved, parentsOf, countsFrom, commitsSince, changedSince, unpushed, emptyTree,
+  resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince, unpushed, emptyTree,
   emptyBlob, names, isQory, checkout, stagedTree,
 };

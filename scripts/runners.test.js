@@ -982,6 +982,33 @@ test('run targeted: on the fast track, it runs the test command of qory.yaml onc
     /^Ran no targeted command on [0-9a-f]{12}: qory\.yaml sets no test command\.$/);
 });
 
+// Catches a fix of a failed check on a work item that started at Verify, with no build plan:
+// run must still run the commands of qory.yaml.
+test('run: with no build plan, targeted runs the test command of qory.yaml, and lint its ' +
+  'lint command', () => {
+  const dir = checkout(null);
+  const inputs = (commands) => inputsFile({ qory: { harness_extensions: {}, commands,
+    start_artifacts: planless() } });
+  const got = call(dir, ['run', 'targeted', '--inputs', inputs(TEST)]);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green\.$/);
+  const record = lastRecord(dir);
+  assert.deepEqual([record.command, record.build_plan, record.paths],
+    ['node tool/lint.js', null, []]);
+  const red = call(dir, ['run', 'targeted', '--inputs', inputs(TEST)],
+    { env: { FAKE_LINT: '1' } });
+  assert.equal(red.status, 1, red.out);
+  const path = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs(TEST)]);
+  assert.equal(path.status, 3, path.out);
+  assert.equal(path.lines[0],
+    'Give run targeted no path: with no build plan, it runs only the full suite.');
+  const lint = call(dir, ['run', 'lint', '--inputs', inputs(LINT)]);
+  assert.equal(lint.status, 0, lint.out);
+  assert.match(lint.lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);
+  assert.equal(call(dir, ['run', 'lint', '--inputs', inputs(LINT)],
+    { env: { FAKE_LINT: '1' } }).status, 1);
+});
+
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
   const dir = checkout(null);
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
@@ -3588,7 +3615,8 @@ test('every kind of run in a run reads the build plan of qory.start_artifacts on
   }
 });
 
-test('a run reads the plan of its snapshot, and a snapshot with no plan stops', () => {
+test('a run reads the plan of its snapshot, and with a snapshot with no plan runs qory.yaml\'s ' +
+  'test command', () => {
   const dir = lockedCheckout();
   const env = { QORY_RUN_ID: 'run-1' };
   // The snapshot has the plan; the session's folder has another targeted command, which
@@ -3600,16 +3628,15 @@ test('a run reads the plan of its snapshot, and a snapshot with no plan stops', 
   const pinned = call(dir, ['run', 'targeted', '--inputs',
     inputsFile({ qory: { harness_extensions: {}, start_artifacts: snap } })], { env });
   assert.equal(pinned.status, 0, pinned.out);
-  // A snapshot whose index lists no artifact, as a dispatched run with no run API gets, has
-  // no build plan, and the run stops.
+  // A snapshot whose index lists no artifact has no build plan: run targeted runs the test
+  // command of qory.yaml, which sets none here.
   const bare = path.join(tmp, `start-bare-${++count}`);
   fs.mkdirSync(bare, { recursive: true });
   fs.writeFileSync(path.join(bare, 'index.json'), JSON.stringify({ version: 1, artifacts: [] }));
   const none = call(dir, ['run', 'targeted', '--inputs',
     inputsFile({ qory: { harness_extensions: {}, start_artifacts: bare } })], { env });
-  assert.equal(none.status, 3, none.out);
-  assert.equal(none.lines[0], 'Push the build plan, then pull the artifacts: index.json lists ' +
-    'no version of build-plan.');
+  assert.equal(none.status, 0, none.out);
+  assert.match(none.lines.at(-1), /: qory\.yaml sets no test command\.$/);
   // A file without the member start_artifacts is a fault.
   const missing = call(dir, ['run', 'targeted', '--inputs', inputsFile({ qory: {
     harness_extensions: {}, start_commits: [] } }, { bare: true })], { env });
@@ -4714,6 +4741,100 @@ function planless() {
   return folder;
 }
 
+// A plan whose targeted row runs the tests below tests/.
+const TESTS_PLAN = PLAN({ targeted: '| targeted | `node tool/runner.js {path}` | ' +
+  '`tests/**/*.test.js` | `out/junit.xml` | junit | repository: `package.json` |' });
+
+// Catches a fix on a person's change request that the scope refuses because no plan has its
+// files, and a scope that takes a file of Build for one of the change request.
+test('a change request: its files are in the scope of a fix, also with no build plan', () => {
+  const dir = checkout(TESTS_PLAN.replace(/^\| d-.*\n/gm, ''));
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  const start = commitFiles(dir, 'the person', { 'src/person.js': 'exports.p = 1;\n' });
+  const inputs = ({ why = 'source', artifacts, branch = tree } = {}) => inputsFile({ qory: {
+    harness_extensions: {}, start_commits: [{ path: dir, commit: start }],
+    branch_base: { commit: cut, tree: branch },
+    change_requests: [{ name: 'a-1', folder: '.', why }],
+    ...(artifacts ? { start_artifacts: artifacts } : {}) } });
+  const scope = (step, file, options) => {
+    write(dir, file, 'exports.q = 2;\n');
+    const got = call(dir, ['scope', step, '--inputs', inputs(options)]);
+    sh(dir, 'checkout', '-q', '.');
+    sh(dir, 'clean', '-qfd', '--', 'src', 'tests');
+    return got;
+  };
+  const none = { artifacts: planless() };
+  for (const step of ['fix:f1', 'fix:p1', '--plan']) {
+    for (const options of [{}, none]) {
+      const got = scope(step, 'src/person.js', options);
+      assert.equal(got.status, 0, `${step}: ${got.out}`);
+      assert.equal(scope(step, 'src/a.js', options).status, 1, step);
+    }
+  }
+  assert.deepEqual(scope('fix:f1', 'src/a.js', none).lines, ['Undo the change to "src/a.js", ' +
+    'or end the step as failed: it is outside the scope.',
+  '  The scope is the files of the change request.',
+  `Scanned 0 commits since ${start.slice(0, 12)} for keys: 0 findings.`,
+  'Checked 1 changed path against the files of the change request: 1 outside.']);
+  // Another change request, a base that the checkout lacks, and the step of the checks.
+  assert.equal(scope('fix:f1', 'src/person.js', { why: 'named' }).status, 1);
+  assert.equal(scope('fix:f1', 'src/person.js', { branch: 'c'.repeat(40) }).status, 1);
+  assert.equal(scope('checks', 'src/person.js').status, 1);
+});
+
+// Catches a later run of Build whose start commit has the commits of an earlier run: the
+// files that Build committed are not the change request's, but a file that both changed is.
+test('a change request: the files of an earlier run of Build are not its files', () => {
+  const dir = checkout(TESTS_PLAN.replace(/^\| d-.*\n/gm, ''));
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  const person = commitFiles(dir, 'the person', { 'src/person.js': 'exports.p = 1;\n' });
+  const built = commitFiles(dir, 'Build', { 'src/built.js': 'exports.b = 1;\n',
+    'src/person.js': 'exports.p = 2;\n' });
+  const artifacts = planless();
+  const ledger = (steps) => write(artifacts, '.reports/build-ledger.json', JSON.stringify({
+    steps, escalations: [] }));
+  const row = (base) => ({ id: 'fix:f1', pass: 1, kind: 'fix', workflow: 'implement-plan',
+    inputs: 'a'.repeat(64), state: 'done', base, commit: built, attempts: [], replays: 0,
+    started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' });
+  const scope = (file) => {
+    write(dir, file, 'exports.q = 3;\n');
+    const got = call(dir, ['scope', 'fix:f1', '--inputs', inputsFile({ qory: {
+      harness_extensions: {}, start_commits: [{ path: dir, commit: built }],
+      branch_base: { commit: cut, tree }, start_artifacts: artifacts,
+      change_requests: [{ name: 'a-1', folder: '.', why: 'source' }] } })]);
+    sh(dir, 'checkout', '-q', '.');
+    return got.status;
+  };
+  ledger([row(person)]);
+  assert.equal(scope('src/person.js'), 0);
+  assert.equal(scope('src/built.js'), 1);
+  // A row whose base is not on the branch, no row, and a ledger that cannot be read, leave
+  // the start commit: each file up to it is one of the change request.
+  for (const steps of [[row('e'.repeat(40))], [], 'none']) {
+    ledger(steps);
+    assert.equal(scope('src/built.js'), 0, JSON.stringify(steps));
+  }
+});
+
+// A plan with no deliverable has no path for the acceptance checks, which prove it.
+test('a change request: with no deliverable, a check is at any path of one targeted row', () => {
+  const bare = TESTS_PLAN.replace(/^\| d-.*\n/gm, '');
+  const scope = (text, why, step, file) => {
+    const dir = checkout(text);
+    write(dir, file, '// AC-1\n');
+    return call(dir, ['scope', step, '--inputs', inputsFile({ qory: { harness_extensions: {},
+      change_requests: [{ name: 'a-1', folder: '.', why }] } })]).status;
+  };
+  for (const step of ['checks', '--plan']) {
+    assert.equal(scope(bare, 'source', step, 'tests/new.test.js'), 0, step);
+    assert.equal(scope(bare, 'source', step, 'src/new.js'), 1, step);
+    assert.equal(scope(bare, 'named', step, 'tests/new.test.js'), 1, step);
+    assert.equal(scope(TESTS_PLAN, 'source', step, 'tests/new.test.js'), 1, step);
+  }
+});
+
 test('no build plan: an empty range passes, every changed path fails, and only a committed .qory path counts', () => {
   const dir = checkout();
   const none = planless();
@@ -4772,7 +4893,7 @@ test('no build plan: a missing index.json, a bad plan, the folder of the session
   // Without --artifacts and start_artifacts, a session folder with no build plan stays exit 3.
   write(dir, '.qory/artifacts/index.json', JSON.stringify({ artifacts: [] }));
   assert.equal(call(dir, ['scope', '--plan']).status, 3);
-  assert.equal(call(dir, ['run', 'lint', '--artifacts', planless()]).status, 3);
+  assert.equal(call(dir, ['run', 'lint', '--artifacts', gone]).status, 3);
 });
 
 test('no build plan: a pinned folder that lists build-plan only as withdrawn counts as none', () => {
@@ -4788,11 +4909,10 @@ test('no build plan: a pinned folder that lists build-plan only as withdrawn cou
   const got = call(clean(dir), ['scope', '--plan', '--base', start, '--artifacts', withdrawn]);
   assert.equal(got.status, 1, got.out);
   assert.equal(got.lines[4], 'Push a build plan before you change files: this session started with none, so its scope is empty.');
-  // run reads no build plan of the folder, as without --artifacts.
+  // run reads it as no build plan too, and runs the command of qory.yaml.
   const ran = call(dir, ['run', 'lint', '--artifacts', withdrawn]);
-  assert.equal(ran.status, 3, ran.out);
-  assert.equal(ran.lines[0], 'Push the build plan again, then pull the artifacts: index.json ' +
-    'lists build-plan as withdrawn.');
+  assert.equal(ran.status, 0, ran.out);
+  assert.match(ran.lines.at(-1), /^Ran (?:lint|no lint command) on [0-9a-f]{12}/);
 });
 
 // ---- the revert of an attempt in a run: revert-attempt --inputs, and the scope of its commit --
@@ -5788,7 +5908,7 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
   }
   assert.equal(reads.length, 1);
   assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null, review: null,
-    track: null, branched: true, branchBase: null, merge: null });
+    track: null, branched: true, branchBase: null, merge: null, source: false, named: false });
 });
 
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
@@ -10946,6 +11066,16 @@ test('merge_start: each folder of a run has the members of its entry of qory.cha
   }
 });
 
+// Catches the docs of the merge members that still give the working folder's for every verb.
+test('the docs say which verbs read the merge members of a folder\'s entry', () => {
+  const docs = fs.readFileSync(path.join(__dirname, '../modules/software-factory/docs/' +
+    'check-runners.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(docs.includes('With `--folder <name>`, `scope`, `freeze` and `revert-attempt` read ' +
+    'those of that folder\'s entry, and so does the proof of the fast track; without it, they ' +
+    'read those of the working folder.'));
+  assert.ok(!docs.includes('Known limit: each verb reads those of the working folder.'));
+});
+
 // ---- a folder of the run other than the working folder -------------------------------------
 
 // FOLDER_PLAN is PLAN of commands with d-2 in the folder r-2 of the run, and d-1 in the working
@@ -11012,6 +11142,42 @@ test('scope and freeze --folder: the Files of the folder judge its checkout, not
   const working = call(run.dir, ['scope', '--plan', '--inputs', inputs]);
   assert.equal(working.status, 0, working.out);
   assert.deepEqual(working.lines, ['Passed: 0 changed paths in the files of the build plan, 0 commits with no key.']);
+});
+
+test('scope --folder: the merge members of the folder\'s entry count, not those of the working folder', () => {
+  const m = conflicted();
+  commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': 'both\n' });
+  const run = inFolder(m.dir);
+  const outside = (inputs) => {
+    const got = call(run.dir, ['scope', '--plan', '--inputs', inputs, '--folder', 'r-2']);
+    return got.lines.map((line) => /^Take "(.*)" out of the commits/.exec(line))
+      .filter(Boolean).map((found) => found[1]).sort();
+  };
+  assert.deepEqual(outside(run.inputs({ merge_start: m.start }, m.draft)), ['conflict.txt']);
+  assert.deepEqual(outside(run.inputs({}, m.draft)), ALL_PATHS);
+});
+
+// Catches a folder that the source and a named change request both list, whose --plan scope
+// then takes the conflicts of the merge as the folder of a named change request does.
+test('scope --folder: a folder of the source that a named request lists too keeps its scope',
+  () => {
+  const m = conflicted();
+  commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': 'both\n' });
+  const run = inFolder(m.dir);
+  const outside = (whys) => {
+    const { qory } = JSON.parse(fs.readFileSync(run.inputs({ merge_start: m.start }, m.draft),
+      'utf8'));
+    const entry = qory.change_requests[1];
+    qory.change_requests = [qory.change_requests[0], ...whys.map((why) => ({ ...entry, why }))];
+    const got = call(run.dir, ['scope', '--plan', '--inputs', inputsFile({ qory }), '--folder',
+      'r-2']);
+    return got.lines.map((line) => /^Take "(.*)" out of the commits/.exec(line))
+      .filter(Boolean).map((found) => found[1]).sort();
+  };
+  assert.deepEqual(outside(['named']), []);
+  assert.deepEqual(outside(['source']), ['conflict.txt']);
+  assert.deepEqual(outside(['source', 'named']), ['conflict.txt']);
+  assert.deepEqual(outside(['named', 'source']), ['conflict.txt']);
 });
 
 test('scope --folder: wrong arguments exit 2, and a name or a checkout that the run lacks exits 3', () => {

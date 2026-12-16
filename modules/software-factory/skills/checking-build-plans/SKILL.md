@@ -17,6 +17,10 @@ A writer works through the check list before it reports. A reviewer does the sec
    source is a finding. Where the spec and a newer criterion differ, the criterion applies.
    A plan that does not follow an answer is a finding marked `writer`, `no direction` and
    `break`: the planner follows the answer, or reports that the answer needs a change.
+   With "No acceptance criteria.", the description and the points take the place of the
+   criteria, and the checkout has the change request's code: an asked change that neither
+   the code nor a deliverable makes is a finding, and so is an unasked deliverable. Each
+   Criteria cell is `none`; each Check a test path or `n/a`.
 2. A deliverable that joins unrelated changes, splits one behaviour so that no part works
    alone, or needs a later one is a finding.
 3. Compare the Files with the code explorer's report, or with the report of the developer

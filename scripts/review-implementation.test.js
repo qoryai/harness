@@ -187,7 +187,8 @@ test('the session runs screens and passes the line of the files that the script 
     'finding of step 7 that stays open as that step lists.');
   const judging = skill('judging-findings');
   says(judging, 'Read no value of the review from your prompt, except the lines and paths that ' +
-    '`checking-acceptance` and `checking-tests` list.');
+    '`checking-acceptance` and `checking-tests` list, and the lines of "No acceptance ' +
+    'criteria".');
   assert.doesNotMatch(judging, /The one exception is the `failing check` of step 7/);
   says(blocking, 'The proof is a `failing input`: the path');
   says(blocking, 'The `point` is "The change alters a screen that the acceptance criteria plan ' +
@@ -228,7 +229,8 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-(lock|criteria)/);
   // judging-findings names the two more values of the prompt.
   says(skill('judging-findings'), 'Read no value of the review from your prompt, except the ' +
-    'lines and paths that `checking-acceptance` and `checking-tests` list.');
+    'lines and paths that `checking-acceptance` and `checking-tests` list, and the lines of ' +
+    '"No acceptance criteria".');
   // The reviewer reads both files from its prompt, never the criteria of the launch snapshot;
   // a file that it cannot read is no report, so a blocking finding of the round.
   const checking = skill('checking-tests');
@@ -1660,4 +1662,28 @@ test('built leaves out a reason with a key', () => {
   assert.deepEqual(result.lines, ['Nothing was built: the run could not build the fix of a ' +
     'finding.', RECORDED]);
   assert.ok(!read(w.artifacts, '.reports', 'nothing-built.json').includes(key));
+});
+
+test('with no acceptance criteria, the acceptance reviewer gets the change description and the ' +
+  'points, and judges the change against them', () => {
+  // Catches: a criteria-less change that always blocks, because no criteria can be read, and a
+  // person's own earlier commits reported as work that nobody asked for.
+  says(section(WORKFLOW, 'The reviewers'), '`acceptance-reviewer` also gets the lines of "No ' +
+    'acceptance criteria" of `running-a-software-workflow`.');
+  const own = section(skill('checking-acceptance'), 'No acceptance criteria');
+  for (const phrase of [
+    'With "No acceptance criteria.", the criteria are what the description asks, plus each ' +
+      '`fix` point', 'The person\'s earlier commits are part of the change.',
+    'In step 4, report only work that the description or a point rules out.',
+    'Skip steps 6 and 7', 'A finding quotes the description or point the change misses, and is ' +
+      '`blocking`.']) {
+    says(own, phrase);
+  }
+  const reviewer = agent('acceptance-reviewer');
+  says(reviewer, 'It can also have the lines of "No acceptance criteria" of ' +
+    '`checking-acceptance`');
+  // A change with criteria has the person's commits too.
+  says(section(skill('checking-acceptance'), 'From a change request'), 'report in step 4 only ' +
+    'work that a rule or a `Stays:` point rules out, whoever wrote it.');
+  says(skill('judging-findings'), 'and the lines of "No acceptance criteria".');
 });

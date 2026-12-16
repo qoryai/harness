@@ -85,8 +85,10 @@ Never repeat a line that a search prints from a file whose name marks it as secr
 
 ## For a build plan
 
-Read the newest approved acceptance criteria. For each criterion, in each folder of
-"Folders:" too, report under "Facts:", with path and line:
+Read the newest approved acceptance criteria. With "No acceptance criteria.", each change
+that the description and each `fix` point ask for counts as a criterion, and what of it the
+code does is a fact. For each criterion, in each folder of "Folders:" too, report under
+"Facts:", with path and line:
 
 - The files that the change touches, and those that depend on them; for new behaviour, the
   folder where code of its kind lives, with one file there.

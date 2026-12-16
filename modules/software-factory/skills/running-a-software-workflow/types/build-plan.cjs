@@ -1,5 +1,7 @@
 // The check of the type build-plan: build-plan.md, with the sections Summary, Deliverables and
 // Commands, checked against the criteria version that criteriaTarget of lib/build.cjs returns.
+// For a work item with no acceptance criteria (changeDescription of lib/build.cjs), each
+// Criteria cell is none, and each Check the path of a test file or n/a.
 // A plan with a serve row has the line "App address: <url>" in Summary (lib/plan.cjs). A plan of
 // implement-plan keeps the version before it, and may only add to it (keptPlan).
 'use strict';
@@ -18,11 +20,11 @@ const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
 module.exports = (lib) => {
   const {
-    Missing, appAddress, brief, checkCell, commandsTable, criteriaTarget,
+    Missing, appAddress, brief, changeDescription, checkCell, commandsTable, criteriaTarget,
     criterionList, filesCell, folderWords, full, inOrder, isObject, isPath, lastingFolders,
     lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, oneFolder,
     parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections, short,
-    shown, wrongWords,
+    shown, takenIn, wrongWords,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -195,6 +197,22 @@ module.exports = (lib) => {
           whole(id));
       }
     }
+  }
+
+  // noCriteria checks the Criteria and Check cells of a work item with no acceptance criteria.
+  function noCriteria(run, rows) {
+    run.did('no criteria');
+    rows.forEach((row, place) => {
+      const { name, more } = nameOf(row.id, place);
+      if (plainCell(row.cells[2]) !== 'none') {
+        run.find(`Write none in the Criteria of ${name} of ${FILE}.\nThe work item has no ` +
+          `acceptance criteria.${more}`);
+      }
+      if (row.check !== 'n/a' && !isPath(row.check)) {
+        run.find(`Write the path of a test file, or n/a, in the Check of ${name} of ${FILE}.` +
+          `\nThe work item has no acceptance criteria.${more}`);
+      }
+    });
   }
 
   // shownBy finds a row of own, the rows that written returns, whose Check is a scenario id
@@ -552,7 +570,8 @@ module.exports = (lib) => {
     const mode = writer(run);
     if (mode === 'stop') return;
     const md = files.get(FILE);
-    const live = liveCriteria(run, WORDS);
+    const described = changeDescription(run.context) !== null;
+    const live = described ? [] : liveCriteria(run, WORDS);
     if (!live) return;
     const parts = sectionTitles(run, FILE, md);
     // A section ## Commands in <name> follows SECTIONS, each once.
@@ -562,7 +581,9 @@ module.exports = (lib) => {
       const { folders, names: inFolders } = runFolders(run);
       const rows = deliverables(run, parts[1], folders, inFolders);
       if (rows) {
-        criteria(run, rows, live);
+        // The code of a change request may meet every criterion, so its plan may have no row.
+        if (described) noCriteria(run, rows);
+        else if (rows.length || takenIn(run.context) === null) criteria(run, rows, live);
         const before = earlier(run, mode);
         const own = written(rows, before, mode);
         shownBy(run, rows, own, live);

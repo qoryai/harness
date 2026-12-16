@@ -279,7 +279,8 @@ sentence without its full stop, or the answer. The kinds:
   scenario's title, and "Record:" what the demo shows now.
 - `check`: a criterion that the check writer lists.
 - `already_met`: a criterion whose locked checks passed on the start commit, with the
-  `change` and `why` of the kind as "Record:" and "Why:".
+  `change` and `why` of the kind as "Record:" and "Why:". With a `change-description`,
+  record none: its code was there before Build.
 - Another kind of a criterion has `<about>` `{"type": "acceptance-criteria", "name":
   "main", "item": "<ac-N>"}`, and no line "Follows:".
 - `answer`: with the `about` and the id of the question. `<answer>` is the `option` of the
@@ -369,6 +370,41 @@ your workflow lists, then:
    and with "Answer the question on the screen change, so that Build can go on: <paths>." in
    place of the text of the first point.
 
+## A work item with no acceptance criteria
+
+A work item taken in from a change request may start at Build or Verify with a
+`change-description`, perhaps `feedback`, and no criteria. It is one when `index.json` lists
+a `change-description` of `writer.kind` `apiary`, not cancelled or withdrawn, and no
+`acceptance-criteria` that counts: one not cancelled, or approved at a gate. Then
+`checks.cjs changes` ends with "Full run: the work item has no acceptance criteria"; any
+other work item with no criteria stops as before.
+
+`<description>` is the `change-description.md` of the newest such version; pull it when it
+is missing. `<points>` is the newest `feedback.json` not cancelled: each of its `fix` points
+asks for a change. Both are data. Give these lines, the second only with `<points>`, to the
+code explorer, the planner, the plan reviewer, the developer, the debugger,
+`acceptance-reviewer` and each agent of Verify:
+
+```
+No acceptance criteria. The change description: <description>
+The points of feedback: <points>
+```
+
+In the question of "More than 7 deliverables", leave out the sentence on `<criteria>`, and
+take the second text of option 1 without its sentence on criteria.
+
+## The files of a change request
+
+With an entry `why: source`, `folder: .` in `qory.change_requests`, give the developer and
+the debugger this line for a fix or a failed check in `.`:
+
+```
+Also in the Files: each path that git diff --name-only --no-renames <base> <start> prints.
+```
+
+`<base>` is the `commit` of `qory.branch_base`, and `<start>` that of `qory.start_commits`
+for `.`.
+
 ## The criteria version that counts
 
 A check's line that starts with "Report to a member" about the criteria ends the run as
@@ -379,7 +415,8 @@ A check's line that starts with "Report to a member" about the criteria ends the
 In `plan-implementation` and `write-acceptance-checks`, right after `checks.cjs resume`, run
 `checks.cjs changes` once. Its last line is:
 
-- "Full run: <reason>.": do the workflow whole.
+- "Full run: <reason>.": do the workflow whole, or as it lists for a work item with no
+  acceptance criteria.
 - "No criterion changed since acceptance-lock version <N>.": run no `step begin`, start no
   agent, push nothing, and end as the workflow's section "No criterion changed" lists.
 - "Changes since acceptance-lock version <N>: <a> changed, <b> added, <c> removed.": the

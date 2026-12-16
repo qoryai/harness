@@ -46,6 +46,9 @@ search the files of each folder on that line as those of the working folder, at
 With the lines "Changed:", "Added:" or "Removed:", the draft is a copy of the newest build
 plan: change only the deliverables that list one of those criteria.
 
+With "No acceptance criteria.", plan as `planning-builds` lists, and report no "Blocked:" on
+criteria, spec or demo.
+
 With a line "Feedback changes:", each "Fix first: p<N>: <change>" line under it is a point
 of `feedback.json`. For each criterion on the line whose check is
 `Tests`, change its `text` in `acceptance-criteria.json` at the top of the artifact folder
@@ -62,7 +65,7 @@ When you start again, fix the findings, and repeat your newest list, changed.
 
 - If a skill cannot be loaded, report `blocked` with its name and the files you wrote.
 - If the work item has no acceptance criteria, or `index.json` lists no approved version of
-  them, report its "Blocked:" line.
+  them, report its "Blocked:" line, unless you got "No acceptance criteria.".
 - If a criterion cannot be built as it is written, plan a way that does what it asks. When
   no way does what its words ask, change its words in `acceptance-criteria.json` at the top
   of the artifact folder to words that the build can meet and that keep what the member

@@ -37,7 +37,9 @@ Load each skill when its step comes, and no other:
   finding also breaks a criterion.
 
 The prompt contains the path of the input file and, in a review session, the lines of
-`checks.cjs screens` that step 7 of `checking-acceptance` lists.
+`checks.cjs screens` that step 7 of `checking-acceptance` lists. It can also have the lines
+of "No acceptance criteria" of `checking-acceptance`, which then sets what you check the
+change against and what you read.
 
 ## Stop conditions
 
@@ -50,7 +52,7 @@ Stop and write no file when a skill cannot be loaded, the write is denied, or:
 - `previous_findings` is given, and the file at its path cannot be read.
 - `qory.start_artifacts` is missing from the input file, or the newest version of the
   acceptance criteria, the spec or the build plan in its folder cannot be read, as "What the
-  review reads" of `checking-acceptance` lists.
+  review reads" or "No acceptance criteria" of `checking-acceptance` lists.
 
 With no `previous_findings`, the stage has no earlier finding of a reviewer: go on. Go on
 with no `build_report` or readable `suite_result`. With no `outputs`, check no text of a

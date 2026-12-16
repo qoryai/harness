@@ -14,6 +14,9 @@
 // lines for points outside the fast track than the newest version of build-report.md has
 // (newOutside of lib/report-build.cjs): then the verb writes build-report.md alone, reads no
 // submission.md, and removes an earlier output file, because qory has no new commit to send.
+// For a work item taken in from a change request (takenIn of lib/build.cjs), the change request
+// is there already: the verb writes build-report.md alone, reads no submission.md and no
+// qory.outbox, and removes an earlier output file.
 // report-build --fast --escalate writes the report of a session of the fast track that goes to
 // a member, with ## Escalation at its end, and points.json with the one point of the
 // escalation, both in the artifact folder. It finds the cause itself (lib/report-build.cjs,
@@ -309,36 +312,43 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // alone writes build-report.md of the fast track and no output file, for a session that made
-  // no commit while the report has a request outside the fast track that the newest version
+  // alone writes report, the file build-report.md, and no output file, for the cause why: a
+  // work item taken in from a change request, or a session of the fast track that made no
+  // commit while the report has a request outside the fast track that the newest version
   // lacks: qory has no new commit to send, and the member sees the request as not built.
-  function alone(io, inputs, root, data, kind) {
+  function alone(io, inputs, report, why) {
     if (dropOutput(io, inputs) === 'failed') return 3;
-    writeAll([{ target: path.join(root, lib.BUILD_REPORT_FILE),
-      body: lib.renderFast(data, kind, null, lib.picturedPages(root)) }]);
-    io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and no output file: the session made no commit.`);
+    writeAll([report]);
+    io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and no output file: ${why}.`);
     return 0;
   }
 
   // build writes the two files. On the fast track the proof comes before the text, so that a
   // session with no commit reads no submission.md.
   function build(io, inputs, fast) {
-    const outbox = outboxFolder(inputs && path.resolve(io.cwd, inputs));
-    if (!outbox) throw new Missing(`${OUTBOX_FIX}\nThe inputs file has no qory.outbox.`);
     const { root, top, data } = gathered(io, inputs);
-    const written = path.join(root, lib.BUILD_REPORT_FILE);
+    const outbox = data.taken ? null : outboxFolder(inputs && path.resolve(io.cwd, inputs));
+    if (!data.taken && !outbox) {
+      throw new Missing(`${OUTBOX_FIX}\nThe inputs file has no qory.outbox.`);
+    }
     let kind;
+    const rendered = () => ({ target: path.join(root, lib.BUILD_REPORT_FILE),
+      body: fast ? lib.renderFast(data, kind, null, lib.picturedPages(root))
+        : lib.renderReport(data) });
     if (fast) {
       const proof = proved(io, inputs, top);
+      kind = proof.kind;
       if (proof.empty === true && lib.newOutside(data)) {
-        return alone(io, inputs, root, data, proof.kind);
+        return alone(io, inputs, rendered(), 'the session made no commit');
       }
       if (proof.findings.length) {
         io.print(proof.findings, `Wrote no file: the proof of the kind has ` +
           `${plural(proof.findings.length, 'finding')}.`);
         return 1;
       }
-      kind = proof.kind;
+    }
+    if (data.taken) {
+      return alone(io, inputs, rendered(), 'the work item is a change request');
     }
     const got = readText(root, io.env);
     if (got.findings) {
@@ -356,10 +366,7 @@ module.exports = (lib) => {
         `${limit} bytes, and no step of the session can shorten the list of commits.`);
     }
     const target = makeFolder(outbox);
-    const report = { target: written,
-      body: fast ? lib.renderFast(data, kind, null, lib.picturedPages(root))
-        : lib.renderReport(data) };
-    writeAll([{ target, body }, report]);
+    writeAll([{ target, body }, rendered()]);
     io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and ${SHOWN}.`);
     return 0;
   }

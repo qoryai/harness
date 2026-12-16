@@ -35,7 +35,7 @@ on. The `note` names the failed checks.
    of "Further repositories" of `running-a-software-workflow`, and no `checks.cjs fixes`.
 2. Read with `run-artifacts` the Files cells and `## Commands` of the newest build plan in
    `<start>`, or on the Fast track the first two lines of `## Track` of the approved
-   proposal. With none, go to step 6.
+   proposal. With no build plan, the calls of step 4 run the commands of qory.yaml.
 3. Run `notes <agent> --tree`, and start the explorer with `<inputs>`, `<folder>`, the line
    "Further repositories", the line of the open note, quoted, and the question: "Which
    command of the repository runs each failed check of these lines, by which file and
@@ -59,14 +59,17 @@ on. The `note` names the failed checks.
 3. Start the developer once, with `<inputs>`, `<folder>`, the build plan, or on the Fast
    track the proposal and the two lines of `## Track`, the run's number, the notes file, the
    line "Further repositories", the check's name as the finding to fix, its call, and each
-   line that the call printed, quoted.
+   line that the call printed, quoted. In `.` on a change request, "The files of a change
+   request" adds its files.
 4. Check its report, as "Check each report" lists. For an item under "Changed:", do "A
    change an agent made".
 5. Run the call of the check, of each check that passed in step 5 of "The order of the run",
    and of each that a commit of this session fixed, each once.
 6. With 0 from each, commit with the two commands of "The end", then run `checks.cjs scope
-   --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. With 0
-   from each, the check is fixed. When one exits with 1, run `git reset -q <head>`, never
+   --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. For a fix
+   in a named change request's folder, add `--folder <name>` to `scope`: it allows that
+   change request's files and the conflicts of its base. With 0 from each, the check is
+   fixed. When one exits with 1, run `git reset -q <head>`, never
    with `--hard`.
 
 With `blocked`, 1 from a call, or no change to commit, do "A check that stays failing". With
@@ -78,8 +81,8 @@ When the checkout has a change, run
 `git stash push --include-untracked -- ':/' ':!/[.]qory/*'`. A commit of an earlier fix
 stays. Keep one point, with the check's name as `<Check>`:
 
-- With no call, not in the report, at its time limit, or with no plan: "<Check> fails, but
-  the run could not run it."
+- With no call, not in the report, or at its time limit: "<Check> fails, but the run could
+  not run it."
 - With 0 in step 5 of "The order of the run": "<Check> fails, but passed when the run ran
   it."
 - For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later

@@ -47,14 +47,17 @@
 // list only the versions that a gate approved, not a version that an answer added. A finding
 // on the criteria has the words of the check of build-plan, which reads the same version.
 //
-// Exit 0 when every screen file is covered; also, with one line, when no module lists a
-// screen, or when no rule matches any path. Exit 1 prints a line "needs a demo criterion for
-// a screen change: <path>" for each screen file that is not covered, at most MOST, then one
-// line with the count of the rest. The path has no control, refused or hidden character, so it
-// can differ from the path of the file. When a rule matches some paths and no rule matches
-// others, a line before the last line counts those others and lists at most MOST of them, at
-// exit 0 or 1, so that the acceptance review judges them from the diff. Exit 3 when an input
-// cannot be read, or when the Deliverables table of the draft has no row.
+// Exit 0 when every screen file is covered; also, with one line, when the work item has no
+// acceptance criteria (changeDescription of lib/build.cjs), so that no criterion can plan a
+// demo, when no module lists a screen, or when no rule matches any path. With no criteria,
+// scope alone judges a screen file outside the Files of a step. Exit 1 prints a line "needs a
+// demo criterion for a screen change: <path>" for each screen file that is not covered, at
+// most MOST, then one line with the count of the rest. The path has no control, refused or
+// hidden character, so it can differ from the path of the file. When a rule matches some
+// paths and no rule matches others, a line before the last line counts those others and
+// lists at most MOST of them, at exit 0 or 1, so that the acceptance review judges them from
+// the diff. Exit 3 when an input cannot be read, or when the Deliverables table of the draft
+// has no row.
 //
 // With a step, screens also writes .reports/outside-files.md of the artifact folder when a
 // screen file of the step is below no folder cell of its Files: one line "Blocked: needs a
@@ -137,9 +140,9 @@ function options(args, STEP) {
 
 module.exports = (lib) => {
   const {
-    Context, Missing, STEP, artifactFolder, brief, covers, filesCell, folderEntry, folderTest,
-    isObject, listedPaths, liveCriteria, plainText, plural, reach, readFile, readPlan, readRules,
-    sectionRows, workingTop, writeScope,
+    Context, Missing, STEP, artifactFolder, brief, changeDescription, covers, filesCell,
+    folderEntry, folderTest, isObject, listedPaths, liveCriteria, plainText, plural, reach,
+    readFile, readPlan, readRules, sectionRows, workingTop, writeScope,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
@@ -374,6 +377,15 @@ module.exports = (lib) => {
     // (startOnly of lib/start.cjs), as scope does.
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     if (!given.plan) starts.startOnly(io, given.inputs, 'screens');
+    const rules = readRules(io.plugin);
+    const finds = rules.some((one) => one.screens.length);
+    // The index of the artifacts is read only when a rule can find a screen.
+    if (finds && changeDescription(new Context(artifactFolder(io), 'check', io.home)) !== null) {
+      writeList(io, given, [], []);
+      io.print([], 'Passed: the work item has no acceptance criteria, so no screen file needs ' +
+        'a demo criterion.');
+      return 0;
+    }
     // A path of --files is a folder as panel finds it: given with / at the end, or a folder of
     // the checkout of its folder.
     const listed = given.plan ? null : listedPaths(path.resolve(io.cwd, given.files));
@@ -388,8 +400,7 @@ module.exports = (lib) => {
     const isFolder = given.plan ? () => false : (one) => listed.folders.has(one.shown) ||
       folderTest(new Set(), one.name === '.' ? top : path.join(top, folders.get(one.name)))(
         one.inside);
-    const rules = readRules(io.plugin);
-    if (!rules.some((one) => one.screens.length)) {
+    if (!finds) {
       writeList(io, given, [], []);
       io.print([], `${REVIEW}no module has rules that find screens.`);
       return 0;

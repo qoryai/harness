@@ -79,6 +79,20 @@ folder, or the input file has no `qory.branch_base`, or the checkout lacks its t
 8. A change that meets every criterion and builds every deliverable, with no finding of
    step 7, gets an empty `findings` list.
 
+## No acceptance criteria
+
+With "No acceptance criteria.", the criteria are what the description asks, plus each `fix`
+point; a point wins, a later one over an earlier. Read the build plan from `<start>` and the
+files of the lines; stop when one cannot be read. A finding quotes the description or point
+the change misses, and is `blocking`. The person's earlier commits are part of the change.
+In step 4, report only work that the description or a point rules out. Skip steps 6 and 7,
+and dismiss an earlier finding of step 7.
+
+## From a change request
+
+With a `change-description` in `<start>/index.json`, report in step 4 only work that a rule
+or a `Stays:` point rules out, whoever wrote it.
+
 ## Blocking in this area
 
 - `blocking`: a criterion that the change does not meet, or meets for only part of its
@@ -97,8 +111,8 @@ folder, or the input file has no `qory.branch_base`, or the checkout lacks its t
   `quote` is one of those lines of the diff.
 - `non-blocking`: a deliverable of step 3 that the change does not build as its Change cell
   states, while its criteria are met; work of step 4, with a `broken rule` proof that quotes
-  the spec, unless it also breaks a criterion; and a claim of step 5, unless step 2 covers
-  it.
+  the spec, the description or a point, unless it also breaks a criterion; and a claim of
+  step 5, unless step 2 covers it.
 
 ## Check list
 

@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check right
 before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:399-405`, `:843-846`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:403-409`, `:847-850`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -24,7 +24,7 @@ during a check.
 
 A change that a check leaves on disk counts once a commit takes it in: `checks.cjs scope`
 exits 1 on a committed path outside the Files of the build plan
-(`skills/running-a-software-workflow/verbs/scope.cjs:414-438`).
+(`skills/running-a-software-workflow/verbs/scope.cjs:471-495`).
 
 ## What tamper-reviewer reads in Verify
 
@@ -52,7 +52,7 @@ In Build, `review-implementation` passes `test-reviewer` the paths of the newest
 lock that counts and of the criteria version that the lock proves, `criteria.version`. It
 pulls that version when the artifact folder lacks it, and ends the run as a failure when it
 cannot read either file (`skills/workflow-review-implementation/SKILL.md:94-106`,
-`:156-158`). The review takes each helper, fixture, setup file and config of the test runner
+`:156-160`). The review takes each helper, fixture, setup file and config of the test runner
 that the change adds, changes or deletes and that a locked check runs or reads. It judges
 whether the check still proves its criterion (`skills/checking-tests/SKILL.md:15-31`,
 `:54-60`). A dependency list or a lockfile is no test file there. The review covers every
@@ -104,7 +104,7 @@ another folder of the run is the head of that folder when the checks were locked
   and a step container of qory in Verify. Each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:447-448`), and a check whose state
   differs from the first run is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:950-951`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:954-955`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."

@@ -21,6 +21,9 @@ const { SCHEMAS } = require('./template.cjs');
 const FILE = 'build-report.md';
 // The last line of ## Review rounds.
 const CLOSING = 'The result of the last round is in the review in Qory Apiary, not in this report.';
+// The line of ## Checks for a work item with no acceptance criteria (changeDescription of
+// lib/build.cjs).
+const NO_CRITERIA = 'No acceptance checks: the work item has no acceptance criteria.';
 // The text of an item of ## Left out that the check of the report refuses.
 const REPLACED = "an item that the report cannot contain; see the row's report in the ledger";
 // The item of ## Left out for a row with a list `Left out:` that leftOut cannot read.
@@ -268,6 +271,8 @@ module.exports = (lib) => {
       round: readRound(inputs, kinds), previous: previous ? previous.text : null,
       machine: context.machine, points: pointRows(context, ledger.steps, heads),
       outside: outsidePoints(context, ledger.steps, heads),
+      described: lib.changeDescription(context) !== null,
+      taken: lib.takenIn(context) !== null,
     };
   }
 
@@ -443,7 +448,8 @@ module.exports = (lib) => {
         `${check.criterion}: ${check.path}`,
         check.already_met === true || met.has(check.criterion) ? 'green'
           : check.failed_with > 0 ? 'red' : 'unknown',
-        stateAt(records, head, check)])), ''] : ['None.', '']),
+        stateAt(records, head, check)])), '']
+        : [data.described ? NO_CRITERIA : 'None.', '']),
       'Full suite: unknown.']]);
     out.push(['Counts', table(['Count', 'Value'], [
       ['Replayed steps', rows.reduce((sum, row) => sum + row.replays, 0)],
