@@ -33,8 +33,8 @@ the links of each folder on the path of a file before you read it, and every lin
 source folder before you read in it, each folder once:
 
 ```sh
-find <folder> -maxdepth 1 -name .git -prune -o -type l -print
-find <source folder> -name .git -prune -o -type l -print
+find '<folder>' -maxdepth 1 -name .git -prune -o -type l -print
+find '<source folder>' -name .git -prune -o -type l -print
 ```
 
 Never read a path that they printed, or through one. An agent with Glob lists with Glob,
@@ -74,7 +74,7 @@ dependencies, build output, `.git` or `.qory`.
 
 - With no Grep or Glob, search each source folder with
   `grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> <source folder>` and
-  `find <source folder> -name .git -prune -o -name <quoted pattern> -print`.
+  `find '<source folder>' -name .git -prune -o -name <quoted pattern> -print`.
 - An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it has a
   shell, and runs no `grep`, and no `find` to search. It searches each source folder with
   `path: "<folder>"`, and the files at the top by name, and finds names with a Glob pattern

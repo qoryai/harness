@@ -215,7 +215,7 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   // no Glob or Grep. It reads with Read and lists and searches with three shell forms, which
   // the allow list of qory for the check-writer session matches byte for byte.
   assert.match(writer, /\ntools: Read, Skill, Write, Edit, Bash\n/);
-  const forms = ['ls -a <folder>', "find <folder> -name '<pattern>'",
+  const forms = ['ls -a <folder>', "find '<folder>' -name '<pattern>'",
     'grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/' +
       "secret-files.txt -- '<word>' <folder>"];
   assert.deepEqual(fenced(section(writer, 'Guardrails')).split('\n'), forms);
@@ -272,8 +272,8 @@ test('each new agent has guardrails, stop conditions, expected output and tier t
   // and end as the find rule of qory's allow list for the session that writes the checks,
   // `find * -name .git -prune -o -type l -print`.
   assert.deepEqual(fenced(section(explore, "The target's files")).split('\n'), [
-    'find <folder> -maxdepth 1 -name .git -prune -o -type l -print',
-    'find <source folder> -name .git -prune -o -type l -print']);
+    "find '<folder>' -maxdepth 1 -name .git -prune -o -type l -print",
+    "find '<source folder>' -name .git -prune -o -type l -print"]);
   says(section(explore, "The target's files"), 'List the links of each folder on the path of ' +
     'a file before you read it, and every link in a source folder before you read in it');
   assert.doesNotMatch(explore, /search the whole folder/);

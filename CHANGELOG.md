@@ -4407,6 +4407,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A skipped test in a file with a failed test, as vitest writes the tests of a file whose
   `beforeAll` threw, gets "Fix the failure in <file>, then run targeted again." with the
   first line of the failure, in place of "Remove the skip".
+- The `find` forms of the check writer and of `exploring-code` quote the folder, so a folder
+  name with a glob character, such as `[locale]`, is no glob and needs no approval.
 - A session that wrote `fault.json` ends with no `points.json` and no verdict, also when its
   `checks.cjs end` call is refused or fails. On a runtime with an end hook, the end check at
   the session's end then takes the fault to the outbox, and the run stops as a fault instead

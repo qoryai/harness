@@ -30,7 +30,7 @@ command in each call, with a folder of the target as `<folder>`:
 
 ```
 ls -a <folder>
-find <folder> -name '<pattern>'
+find '<folder>' -name '<pattern>'
 grep -r -n -I --exclude-from=<harness home>/modules/core/skills/run-artifacts/secret-files.txt -- '<word>' <folder>
 ```
 
