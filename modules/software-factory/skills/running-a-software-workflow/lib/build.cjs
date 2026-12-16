@@ -929,17 +929,9 @@ module.exports = (lib) => {
   }
 
   // shapeProposal returns what a run of Shape does with the proposal of a work item taken in
-  // from a change request: 'write' with no version that counts, 'update' when the newest one
-  // that a run wrote is of Shape, else 'leave': a member approved the one of Explore. A
-  // person's edit of a version changes nothing of this. Any other work item gives 'leave'.
+  // from a change request: 'write' with no version that counts, else 'update'.
   function shapeProposal(context) {
-    if (takenIn(context) === null) return 'leave';
-    const versions = context.counts('proposal');
-    if (versions.length === 0) return 'write';
-    const runs = versions.filter(({ writer }) => isObject(writer) && writer.kind === 'run')
-      .sort((one, other) => other.number - one.number);
-    return runs.length > 0 && runs[0].writer.workflow === 'write-specification' ? 'update'
-      : 'leave';
+    return context.counts('proposal').length === 0 ? 'write' : 'update';
   }
 
   // gateApproved reports whether a gate approved version, an entry of index.json, which lists

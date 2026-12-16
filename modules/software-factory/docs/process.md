@@ -138,10 +138,8 @@ work item from a change request"):
   diff since `qory.branch_base`. "Today" is the target without that diff. The notes of the
   take in, of the kinds `comment` and `take_in`, are notes too.
 - `checks.cjs shape-proposal` prints what the run does with the proposal (`shapeProposal` in
-  `skills/running-a-software-workflow/lib/build.cjs`): it writes one when none counts, and
-  updates it when the newest version that a run wrote is of `write-specification`. Else it
-  leaves the proposal of Explore as a member approved it. A person's edit changes nothing of
-  this.
+  `skills/running-a-software-workflow/lib/build.cjs`): it writes one when none counts, else
+  it updates it.
 - The session writes or updates the proposal as the small workflow `write-proposal`, with
   the code explorer, the proposal writer and the proposal reviewer of Explore. The proposal
   takes the Standard track. The end check compares the track of a proposal with the verdict

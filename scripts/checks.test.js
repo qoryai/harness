@@ -3558,14 +3558,13 @@ test('a work item from a change request: Shape writes the proposal that it lacks
   assert.match(read('agents/proposal-reviewer.md'), /In Shape, you get the lines that the writer got in place of "Destinations:"/);
 });
 
-// Catches a later run of Shape that rewrites the proposal a member approved in Explore, and one
-// that leaves the proposal of Shape as it is whatever the feedback asks.
-test('shape-proposal: a run of Shape updates only the proposal that Shape wrote', () => {
-  const run = (workflow, more = {}) =>
-    ({ writer: { kind: 'run', run_id: 'run-0', workflow }, ...more });
+// Catches a run of Shape that writes a proposal over one that exists, and one that updates
+// only the proposal of a cancelled run.
+test('shape-proposal: a run of Shape writes the missing proposal, else updates it', () => {
+  const run = (more = {}) =>
+    ({ writer: { kind: 'run', run_id: 'run-0', workflow: 'write-specification' }, ...more });
   const person = { writer: { kind: 'person', name: 'Sam Example' } };
-  const [SHAPE, EXPLORE] = ['write-specification', 'analyze-request'];
-  const asks = (versions, taken = true) => {
+  const asks = (versions) => {
     const root = path.join(tmp, `shape-proposal-${++folders}`);
     fs.mkdirSync(root);
     // newest_version is the largest version that no cancelled run wrote, as qory lists it.
@@ -3574,28 +3573,18 @@ test('shape-proposal: a run of Shape updates only the proposal that Shape wrote'
       versions: list.map((one, at) => ({ id: `av_${type}${at}`, number: at + 1,
         at: '2026-11-18T09:00:00Z', files: [], approvals: [], ...one })) });
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ version: 1, artifacts: [
-      ...(taken ? [entry('change-description', [{ writer: { kind: 'apiary' } }])] : []),
+      entry('change-description', [{ writer: { kind: 'apiary' } }]),
       ...(versions.length ? [entry('proposal', versions)] : [])] }));
     const result = call({ cwd: tmp, artifacts: [root], plugin: PLUGIN }, ['shape-proposal']);
     passes(result);
     return result.lines.at(-1);
   };
-  const [WRITE, UPDATE, LEAVE] = ['Write the proposal.', 'Update the proposal of Shape.',
-    'Leave the proposal.'];
+  const [WRITE, UPDATE] = ['Write the proposal.', 'Update the proposal of Shape.'];
   assert.equal(asks([]), WRITE);
-  assert.equal(asks([run(SHAPE, { cancelled: true })]), WRITE);
-  assert.equal(asks([run(SHAPE)]), UPDATE);
-  // A person's edit of it stays a proposal of Shape.
-  assert.equal(asks([run(SHAPE), person]), UPDATE);
-  assert.equal(asks([run(EXPLORE), run(SHAPE)]), UPDATE);
-  assert.equal(asks([run(EXPLORE)]), LEAVE);
-  assert.equal(asks([run(SHAPE), run(EXPLORE)]), LEAVE);
-  assert.equal(asks([run(EXPLORE), run(SHAPE, { cancelled: true })]), LEAVE);
-  assert.equal(asks([run(null)]), LEAVE);
-  assert.equal(asks([person]), LEAVE);
-  // A work item from a ticket, whatever wrote its proposal.
-  assert.equal(asks([], false), LEAVE);
-  assert.equal(asks([run(SHAPE)], false), LEAVE);
+  assert.equal(asks([run({ cancelled: true })]), WRITE);
+  assert.equal(asks([run()]), UPDATE);
+  // A person's edit of it is updated too.
+  assert.equal(asks([run(), person]), UPDATE);
   assert.equal(call({ cwd: tmp, artifacts: [tmp], plugin: PLUGIN }, ['shape-proposal', 'now'])
     .status, 2);
 });

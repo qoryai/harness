@@ -2,8 +2,7 @@
 // lib/build.cjs finds it in index.json of the artifact folder. It exits 0 and changes nothing.
 'use strict';
 
-const LINES = { write: 'Write the proposal.', update: 'Update the proposal of Shape.',
-  leave: 'Leave the proposal.' };
+const LINES = { write: 'Write the proposal.', update: 'Update the proposal of Shape.' };
 
 module.exports = (lib) => {
   const { Context, artifactFolder, shapeProposal } = lib;
