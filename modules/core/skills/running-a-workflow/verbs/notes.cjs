@@ -247,7 +247,7 @@ function notesFile(agent, attached, left, bodies, hooks) {
 // the registry list in the working folder, and in the other folders of the run as a lister
 // finds them. With inputs too, only when the inputs.json at inputs has a target: a run with
 // none reads nothing there, and reads the harness home only for the run of the record, as
-// runKey does, and for the hook notes. inputs is read for target alone, so with no inputs the call reads the working
+// runKey does. inputs is read for target alone, so with no inputs the call reads the working
 // folder. The listers run in the order of the registry, and only when a role note lists a
 // role of agent; the first that returns a list sets the files, and a lister that returns no
 // list passes the files on to the next. With ranked set, the notes are in the order of the
