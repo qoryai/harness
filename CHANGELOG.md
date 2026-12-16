@@ -2658,6 +2658,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Verify ends on the Run page with the line of `matrix`, which is now "3 met, 1 not met, 0
+  not verified at 4e1c9b0a.": the counts and the commit's first 8 characters. Before, it was
+  "Wrote verification.json for 4e1c9b0a21ff: 3 met, 1 not met, 0 not verified. The review of
+  the verification runs next.", which named an internal file and the next step.
 - The spec writer writes no summary, question, rule, point or criterion on internal work,
   such as lint, a build or passing tests, also when the ticket asks for it, and withdraws a
   decided question on internal work; before, the rule covered criteria only. The spec

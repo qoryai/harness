@@ -68,8 +68,8 @@ but the two walkthrough agents.
    from the working folder. With 0 or 1, go on; with 2, 3 or 4, end as "Failures" lists for
    the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <V>` once. It writes
-   `<folder>/verification.json` and prints one last line, "Wrote verification.json for
-   <commit>: <m> met, <n> not met, <k> not verified." With 1, end as "Points" lists, with
+   `<folder>/verification.json` and prints one last line, "<m> met, <n> not met, <k> not
+   verified at <commit>." With 1, end as "Points" lists, with
    "The run stopped at the matrix of the verification, because its format checks could not
    load." With another status, end as "Failures" lists for the checks script.
 7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. With 1
@@ -131,6 +131,5 @@ findings.
 ## The end
 
 Run no verdict command. End with one line, and a second line when "The walkthrough" kept a
-reason: "The walkthrough was not stored: <reason>." The first line is the line of `matrix`
-and "The review of the verification runs next.", such as "Wrote verification.json for
-4e1c9b0a21ff: 3 met, 1 not met, 0 not verified. The review of the verification runs next."
+reason: "The walkthrough was not stored: <reason>." The first line is the line of `matrix`,
+such as "3 met, 1 not met, 0 not verified at 4e1c9b0a."
