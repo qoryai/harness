@@ -2864,8 +2864,10 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
   // The text sends an agent's .md report to the file write tool, by no runtime's name for it,
   // and keeps the shell for checks.cjs, which makes the folder.
   const text = reportsGuard.SHELL_REASON;
-  // The first line allows the checks.cjs command that a skill gives with a .reports/ path.
-  assert.match(text, /^Name \.reports\/ only in a checks\.cjs command[;,] /);
+  // The first line allows the checks.cjs command that a skill gives with a .reports/ path, with
+  // nothing after it, such as "; echo $?".
+  assert.ok(text.startsWith('When a command names .reports/, run checks.cjs alone, with ' +
+    'nothing after it.\n'), text);
   assert.ok(text.split('\n')[0].length <= 100, text);
   assert.match(text, /an agent writes its \.md report (?:in \.reports\/ )?with a file write/i);
   assert.match(text, /in a shell, only checks\.cjs reaches \.reports\//i);
@@ -4086,7 +4088,7 @@ test('each agent writes its own report file, and the session copies one', () => 
     codex('apply_patch', { command: add(target) })];
   for (const input of session(file)) assert.equal(call(input), null);
   // A shell command reaches .reports/ only as the checks script.
-  firstLine(call(bashAs(`echo clean > ${file}`, 'harness:spec-reviewer')), 'Name .reports/');
+  firstLine(call(bashAs(`echo clean > ${file}`, 'harness:spec-reviewer')), SHELL_START);
 });
 
 test('no agent writes the report file of another agent', () => {

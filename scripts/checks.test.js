@@ -3653,6 +3653,29 @@ test('a spec leaves internal work out of every summary, question, rule, point an
     'for it.'));
 });
 
+// A build plan states no internal work, such as lint or the whole suite, also when the ticket
+// asks for it, and changes no command of qory.yaml but the one that "No full test suite"
+// lists; the plan reviewer, which loads checking-build-plans, counts such a line. The
+// fast-track proposal states none either.
+test('a build plan leaves internal work out of every deliverable, row and Summary line', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
+    .replace(/\s+/g, ' ');
+  assert.ok(read('skills/planning-builds/SKILL.md').includes('Write no deliverable, Change, ' +
+    'row or Summary line on them, and no Change that runs a whole test suite or changes what ' +
+    'it runs, also when the ticket, the spec or an answer asks for it. Change no command of ' +
+    '`qory.yaml`, except as "No full test suite" lists.'));
+  const checking = read('skills/checking-build-plans/SKILL.md');
+  assert.ok(checking.includes('- No deliverable, Change, row or Summary line is on internal ' +
+    'work, such as lint, type checks, a build, a whole test suite or CI, also when the ticket, ' +
+    'the spec or an answer asks for it, except the deliverable of "No full test suite" of ' +
+    '`planning-builds`. A plan that leaves such work out is no finding.'));
+  // A member reads each point: it names no part of the plan.
+  assert.ok(checking.includes('- Each `Point:` says what goes wrong in the work item, in its ' +
+    'words, and names no deliverable, Files, Criteria or Check of the plan.'));
+  assert.ok(read('skills/writing-proposals/SKILL.md').includes('write no row, part or point ' +
+    'on them, and no change to those commands, also when the ticket asks for it.'));
+});
+
 // A session reads the time of a version with versions.cjs, so it writes no pattern on the
 // one long line of index.json.
 test('a session takes the time of a version from versions.cjs time', () => {
@@ -12683,8 +12706,8 @@ test('The end: the result on the Run page claims only what the records show', ()
   // A line of a case can have a cause that the output shows, such as "<reason>".
   assert.ok(!end.includes('and no cause'));
   assert.ok(end.includes('In a part that you write, write no word that the member cannot act ' +
-    'on, such as "the writer", "the reviewer", "a start", "the lock", "escalate", the version ' +
-    'of a verdict'));
+    'on, such as "the writer", "the reviewer", "a start", "the lock", "escalate", ' +
+    '"changes-requested", the version of a verdict'));
   assert.ok(end.includes('Write no claim about what people, a later round or a change needs ' +
     'or will do.'));
   const points = text.slice(text.indexOf('\n## Points\n'), text.indexOf('\n## The versions'))
@@ -12887,10 +12910,11 @@ test('Points: changes-requested only for a run that goes round, after its starts
     'An end with a line of the checks script that starts with "Ask a member" is none of these.',
     '- `escalate` in every other case.',
     // qory allows each of the two commands in the form of its literal line, the session of
-    // write-acceptance-checks included.
+    // write-acceptance-checks included. The session ends with the line that ended the run and
+    // adds no summary of its own.
     'Run `<qory> run verdict changes-requested --points <folder>/points.json` or ' +
-      '`<qory> run verdict escalate --points <folder>/points.json`. End with the text of the ' +
-      'first point',
+      '`<qory> run verdict escalate --points <folder>/points.json`. End with the line that ' +
+      'ended the run, else with the text of the first point, and write nothing more.',
     // The end after a push goes round only where the workflow's skill names it; else the
     // pushed <output> stands for a member.
     'The first of these ends can go round, as "Points" lists. The second goes round only when ' +

@@ -17,10 +17,10 @@ and checks scripts and the read forms of `run-artifacts`. Agents do every other 
 write only the copies of the versions script, `points.json`, `fault.json`, the paths file of
 "Notes in a start", and a report that its agent did not write ("Check each report").
 
-Read only the agents' reports, what you need from `index.json`, and your commands' output.
-From
-`<qory> work-item show`, take only `run.number`, `run.id`, `run.workflow`, `stage.id`,
-`notes` and the members that your workflow's skill names.
+Read only the agents' reports, the input file, whole, with your file read tool, what you
+need from `index.json`, and your commands' output. From `<qory> work-item show`, take only
+`run.number`, `run.id`, `run.workflow`, `stage.id`, `notes` and the members that your
+workflow's skill names.
 
 ## Starting agents
 
@@ -215,15 +215,16 @@ When the run is alone, record one of these verdicts:
 - `escalate` in every other case.
 
 Run `<qory> run verdict changes-requested --points <folder>/points.json` or
-`<qory> run verdict escalate --points <folder>/points.json`. End with the text of the first
-point, or with the line that "Findings" lists. Under a higher workflow, return that line and
-the path of `points.json` in the report, and that workflow records the verdict.
+`<qory> run verdict escalate --points <folder>/points.json`. End with the line that ended
+the run, else with the text of the first point, and write nothing more. Under a higher
+workflow, return that line and the path of `points.json` in the report, and that workflow
+records the verdict.
 
 ## The versions script
 
 `versions.cjs` is in the folder of this skill. Run it with that folder's whole path in place
-of `<skill folder>`, with no variable, no `node` before it and nothing after it. The allow
-rule matches only:
+of `<skill folder>`, with no variable, no `node` before it and nothing after it, such as
+`; echo $?`: your shell tool shows each exit code other than 0. The allow rule matches only:
 
 ```
 <skill folder>/versions.cjs copy <type> <N>
@@ -363,9 +364,9 @@ can be, and add no sentence of your own: no summary of the run and no list of fi
 State only what the output of your commands and the agents' reports show: count no
 file and name no cause that they do not show. In a part that you write, write no word that
 the member cannot act on, such as "the writer", "the reviewer", "a start", "the lock",
-"escalate", the version of a verdict, or the name or state of a step as a record of the run
-lists it: name a step in plain words, as "Points" lists. Write no claim about what people, a
-later round or a change needs or will do.
+"escalate", "changes-requested", the version of a verdict, or the name or state of a step as
+a record of the run lists it: name a step in plain words, as "Points" lists. Write no claim
+about what people, a later round or a change needs or will do.
 
 Under a higher workflow, record no verdict. Return a report of at most 150 words: what you
 pushed, what changed, and any line that ended the run. Report an

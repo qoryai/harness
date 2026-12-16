@@ -39,14 +39,16 @@ plan reviewer, the scenario writer and the questions writer.
    set to `true`. With "Replay plan", start no agent and push nothing: go to "The end".
 3. Copy the newest `build-plan`, and copy `acceptance-criteria` with `<T>` as its version.
    Run `<skill folder>/checks.cjs commands --inputs <input file>` once, as "Module commands"
-   lists, and do "Folders of the run". Run `notes` for the explorer with `--tree`, and
-   start ${qory:agents/explorer} with the input file's path, the artifact folder, the
-   "Further repositories" line, the module lines, the lines of "Folders of the run", and
-   what to settle: for each criterion of the `acceptance-criteria.json` of step 2, whose
-   path you give it, the files that its change touches, the tests of that area, and the
-   commands that run one test file and the app. In change
-   mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, for those criteria
-   only.
+   lists, and do "Folders of the run". When `<folder>/.reports/` holds a report of the
+   code explorer, run no `notes` for it and start no explorer: use the newest,
+   `code-explorer-<n>.md` with the largest `<n>`. Otherwise run `notes` for the explorer
+   with `--tree`, and start ${qory:agents/explorer} with the input file's path, the
+   artifact folder, the "Further repositories" line, the module lines, the lines of
+   "Folders of the run", and what to settle: for each criterion of the
+   `acceptance-criteria.json` of step 2, whose path you give it, the files that its change
+   touches, the tests of that area, and the commands that run one test file and the app. In
+   change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, for those
+   criteria only.
 4. Run `notes` for the planner with `--files` and the paths under the explorer's "Facts:".
    Start ${qory:agents/planner} with the input file's path, the artifact
    folder, the run's number, the notes, the "Further repositories" line, the lines of
@@ -251,6 +253,7 @@ you end the run on a failure. When the planner's newest report lists a change un
 made" of `running-a-software-workflow` before `step end plan done`.
 
 The run goes round, as "Points" of `running-a-workflow` lists. The end of "The build ledger"
-when no start of the plan reviewer is left is an end where the starts of an agent ran out,
-and so is "The run pushed build plan with review findings left." Before such an end, run
-`step end plan failed`, with the version that the push stored.
+when no start of the plan reviewer is left is an end where the starts of an agent ran out.
+Before such an end, run `step end plan failed`, with the version that the push stored. A
+finding marked `writer` and `no break` that is left after the plan reviewer's last start
+gets no point, also one marked `direction`.
