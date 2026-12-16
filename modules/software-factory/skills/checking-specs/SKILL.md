@@ -68,6 +68,6 @@ place of "Review of a spec", then the check list for the criteria of the group's
 
 ## From a change request
 
-With a line "From a change request:", list in step 1 what the change description asks too.
-A rule that its code changes with no row and criterion is a finding, as is a break of the
-lines after "From a change request:".
+With a line "From a change request:", list in step 1 what the change description asks too. A
+rule that the change request's code changes, with no row and criterion, is a finding, as is
+a break of the lines after "From a change request:".

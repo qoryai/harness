@@ -127,11 +127,9 @@ not escalate.
 
 Shape has `proposal` as an optional input and an optional output (`process.yaml:59-61`,
 `:69-70`). The output is for a work item taken in from a change request that starts at Shape
-with no proposal of Explore. The push check of `proposal` refuses every other push of a run
-of Shape (`leaves` in `skills/running-a-software-workflow/types/proposal.cjs`). Because
-`proposal` is an output, `qory artifact pull` with no `--version` fetches its newest version
-in Shape. On a ticket, the session pulls the version that the work item's `inputs` list, and
-its agents read that one.
+with no proposal of Explore. Because `proposal` is an output, `qory artifact pull` with no
+`--version` fetches its newest version in Shape. On a ticket, the session pulls the version
+that the work item's `inputs` list, and its agents read that one.
 
 On a work item from a change request (`skills/workflow-write-specification/SKILL.md`, "A
 work item from a change request"):
@@ -492,7 +490,7 @@ holds them.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
   (`skills/running-a-software-workflow/types/build-plan.cjs:383-411`,
-  `skills/running-a-software-workflow/types/proposal.cjs:123-145`).
+  `skills/running-a-software-workflow/types/proposal.cjs:98-120`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
   `step begin`, `step end`, `command`, `checks.cjs commands`, `diff --from` and, on the fast

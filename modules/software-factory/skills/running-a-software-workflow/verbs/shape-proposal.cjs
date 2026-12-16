@@ -6,14 +6,10 @@ const LINES = { write: 'Write the proposal.', update: 'Update the proposal of Sh
   leave: 'Leave the proposal.' };
 
 module.exports = (lib) => {
-  const { Context, Missing, artifactFolder, shapeProposal } = lib;
+  const { Context, artifactFolder, shapeProposal } = lib;
 
   function run(io) {
     const context = new Context(artifactFolder(io), 'check', io.home);
-    if (!context.index) {
-      throw new Missing('Pull the artifacts, then run shape-proposal again.\nThe artifact ' +
-        'folder has no index.json.');
-    }
     io.print([], LINES[shapeProposal(context)]);
     return 0;
   }

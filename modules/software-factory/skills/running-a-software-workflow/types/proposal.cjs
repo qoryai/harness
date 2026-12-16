@@ -15,7 +15,7 @@ module.exports = (lib) => {
     trackFolders,
     folderRef, isObject, jsonKind,
     lexists, lines, markdownText, parseJson, paths, personRun, plainRef,
-    quote, readFile, shapeProposal,
+    quote, readFile,
     REPORT_FILE, same, sections, short,
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
   } = lib;
@@ -29,9 +29,6 @@ module.exports = (lib) => {
 
   // The one workflow whose verdict proposes the track: no other stage has a gate with tracks.
   const PROPOSES_TRACK = 'analyze-request';
-
-  // The workflow of Shape, which writes a proposal only for a work item of a change request.
-  const SHAPE = 'write-specification';
 
   const WIREFRAME = /^[a-z0-9-]+\.svg$/;
 
@@ -323,20 +320,7 @@ module.exports = (lib) => {
     }
   }
 
-  // leaves reports whether context is a push of SHAPE that shapeProposal gives 'leave': its
-  // gate would approve that version in place of the one that a member approved in Explore.
-  function leaves(context) {
-    if (context.mode !== 'push') return false;
-    const qory = runQory(context);
-    return isObject(qory) && isObject(qory.workflow) && qory.workflow.name === SHAPE &&
-      shapeProposal(context) === 'leave';
-  }
-
   function proposal(run, files) {
-    if (leaves(run.context)) {
-      run.find('Push no proposal: this run of Shape leaves the proposal as it is.');
-      return;
-    }
     // The proposal writer and the proposal reviewer have no shell to read the extensions, so
     // check prints the software-factory object that it used, on stderr, and the session
     // passes that line to them unchanged. Extensions that cannot be read, or that break
@@ -636,7 +620,8 @@ module.exports = (lib) => {
   // the same id, fast-track or the lower-case word before " track", and on the fast track the
   // text after "Reason: " as the reason, compared exactly. A proposal with no ## Track, or one
   // whose first line starts with no track, gives none: the check of the draft reports it. So
-  // does a workflow other than PROPOSES_TRACK, such as SHAPE; null is an unknown one.
+  // does a workflow other than PROPOSES_TRACK, such as `write-specification`; null is an
+  // unknown one.
   function verdictTrack(text, verdict, workflow = null) {
     const found = trackLine(text);
     if (!found || (workflow !== null && workflow !== PROPOSES_TRACK)) return [];

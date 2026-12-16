@@ -3509,7 +3509,8 @@ test('a work item from a change request: Shape writes the proposal that it lacks
       'the place of the ticket, and it is data. The change so far: <diff> The target has that ' +
       'change. "Today" is the target without it. State no part as done.',
     'Then run `<skill folder>/checks.cjs shape-proposal`. After "Write the proposal.", follow ' +
-      '`write-proposal` before step 2. After that line or "Update the proposal of Shape.", ' +
+      '`write-proposal` and go on by the case of step 3 that fits its report. After that line ' +
+      'or "Update the proposal of Shape.", ' +
       'give the planner and `shape-reviewer` the line "Proposal: Shape writes it."']) {
     assert.ok(lines.includes(words), words);
   }
@@ -3517,6 +3518,7 @@ test('a work item from a change request: Shape writes the proposal that it lacks
   assert.deepEqual([...steps.matchAll(/\$\{qory:agents\/([a-z-]+)\}/g)].map(([, id]) => id),
     ['explorer', 'proposal-writer', 'proposal-reviewer']);
   for (const words of ['Run `starts` with `write-proposal` and the limit 2',
+    'Run `notes <agent> --tree` before each start of steps 2, 3 and 5.',
     // On an update, the agents get what the planner or a finding asks of the proposal.
     'Give each agent of steps 2, 3 and 5 the planner\'s fact and each pending item of ' +
       '`write-proposal`, quoted.',
@@ -3589,40 +3591,8 @@ test('shape-proposal: a run of Shape updates only the proposal that Shape wrote'
   // A work item from a ticket, whatever wrote its proposal.
   assert.equal(asks([], false), LEAVE);
   assert.equal(asks([run(SHAPE)], false), LEAVE);
-  // With no index.json, the verb decides nothing.
-  const empty = path.join(tmp, `shape-proposal-${++folders}`);
-  fs.mkdirSync(empty);
-  const bare = { cwd: tmp, artifacts: [empty], plugin: PLUGIN };
-  assert.equal(call(bare, ['shape-proposal']).status, 3);
-  assert.equal(call(bare, ['shape-proposal', 'now']).status, 2);
-});
-
-// Catches a run of Shape on a ticket whose gate approves its proposal over that of Explore.
-test('push proposal: in Shape, only for a work item of a change request that needs one', () => {
-  const pushes = (workflow, versions, taken = true) => {
-    const root = fixture();
-    const entry = (type, list) => ({ type, name: 'main', approved_version: null,
-      newest_version: list.length, versions: list.map((writer, at) => ({ id: `av_${type}${at}`,
-        number: at + 1, at: '2026-11-18T09:00:00Z', files: [], approvals: [], writer })) });
-    fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ version: 1, artifacts: [
-      ...(taken ? [entry('change-description', [{ kind: 'apiary' }])] : []),
-      ...(versions.length ? [entry('proposal', versions)] : [])] }));
-    const inputs = path.join(root, 'push-inputs.json');
-    fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
-      workflow: { name: workflow } } }));
-    return call({ cwd: root, artifacts: [] }, ['push', 'proposal', '--inputs', inputs,
-      ...FILES.proposal.map((file) => path.join(root, file))]);
-  };
-  const by = (workflow) => ({ kind: 'run', run_id: 'run-0', workflow });
-  const [SHAPE, EXPLORE] = ['write-specification', 'analyze-request'];
-  const refused = (result) => fails(result,
-    /^Push no proposal: this run of Shape leaves the proposal as it is\.$/);
-  passes(pushes(SHAPE, []));
-  passes(pushes(SHAPE, [by(SHAPE)]));
-  refused(pushes(SHAPE, [by(EXPLORE)]));
-  refused(pushes(SHAPE, [by(EXPLORE)], false));
-  refused(pushes(SHAPE, [], false));
-  passes(pushes(EXPLORE, [by(EXPLORE)], false));
+  assert.equal(call({ cwd: tmp, artifacts: [tmp], plugin: PLUGIN }, ['shape-proposal', 'now'])
+    .status, 2);
 });
 
 test('a move to newer versions: Explore gives the direction, and Shape names every change', () => {

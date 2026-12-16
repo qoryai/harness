@@ -42,5 +42,6 @@ checks script checks is no finding.
 
 ## A proposal that Shape writes
 
-With the line "Proposal: Shape writes it.", read the newest `proposal` too: a word on it
-that it does not cover is a finding with "Workflow: write-proposal".
+With the line "Proposal: Shape writes it.", read the newest `proposal` too. In step 1, a
+comment only on `proposal` counts, and a word on the proposal that it does not cover is a
+finding with "Workflow: write-proposal".

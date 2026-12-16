@@ -96,8 +96,9 @@ The target has that change. "Today" is the target without it. State no part as d
 ```
 
 Then run `<skill folder>/checks.cjs shape-proposal`. After "Write the proposal.", follow
-`write-proposal` before step 2. After that line or "Update the proposal of Shape.", give the
-planner and `shape-reviewer` the line "Proposal: Shape writes it." at each start.
+`write-proposal` and go on by the case of step 3 that fits its report. After that line or
+"Update the proposal of Shape.", give the planner and `shape-reviewer` the line "Proposal:
+Shape writes it." at each start.
 
 ## Write the proposal
 
@@ -107,9 +108,10 @@ of steps 2, 3 and 5 the planner's fact and each pending item of `write-proposal`
 Keep in the log what it pushed, as its report.
 
 1. Run `starts` with `write-proposal` and the limit 2, as "Limits" lists.
-2. Start ${qory:agents/explorer} with the input file's path, the artifact folder, the notes,
-   and what to settle: what the change description and the notes ask, and what of it the
-   code does already.
+2. Run `notes <agent> --tree` before each start of steps 2, 3 and 5. Start
+   ${qory:agents/explorer} with the input file's path, the artifact folder, the notes, and
+   what to settle: what the change description and the notes ask, and what of it the code
+   does already.
 3. Copy the newest `proposal`, as "Copy the newest version" lists. Start
    ${qory:agents/proposal-writer} with the input file's path, the artifact folder, the run's
    number, the notes, the explorer's report and, after the first `check proposal`, its

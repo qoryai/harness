@@ -79,4 +79,5 @@ Write each other stop after "Stop:", and list no workflow.
 
 With the line "Proposal: Shape writes it.", `write-proposal` is a small workflow before the
 others. It runs only for an output comment on `proposal`, an answer about it, or a word that
-asks for what the proposal does not state. After it pushes, list `write-requirements` again.
+asks for what the proposal does not state. After it pushes, list `write-requirements` until
+a follow of it after that push.
