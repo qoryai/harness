@@ -418,7 +418,8 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `git grep -n x -- checks`, `git status && cat ${file}`, `git status; cat ${file}`,
       `printf '%s\\n' ${file} > .notes/developer-files.txt && ${checks} notes ` +
       'software-developer --files .notes/developer-files.txt',
-      `cat ${file} > .notes/copy.txt; node x.js`]) {
+      `cat ${file} > .notes/copy.txt; node x.js`, `git log -1 -- ${file}`,
+      `git diff --no-index ${file} .notes/copy.txt`]) {
       assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
     }
     // Any other option of git, a variable setting, and a read whose output another command
@@ -431,7 +432,26 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `echo "rm ${file} && true" | sh`,
       `printf 'rm ${file}' | bash`, 'echo checks | xargs rm -rf', 'node x.js $(echo checks)',
       `node x.js \`cat ${file}\``, `xargs rm -rf <<'EOF'\nls checks\nEOF`,
-      `python3 <<'EOF'\nopen('${file}', 'w')\nEOF`, 'node x.js {c..c}hecks']) {
+      `python3 <<'EOF'\nopen('${file}', 'w')\nEOF`, 'node x.js {c..c}hecks',
+      // A word that the shell expands before git reads it can be any option.
+      `git log -1 \${X:---output=${file}}`, `git diff \${X:---ext-diff} -- ${file}`,
+      `set -- --output=${file}; git log -1 "$@"`, `export X=--output=${file}; git log -1 $X`,
+      `git log -1 [-]*/* -- ${file}`,
+      // A pipe after a group or a loop takes the output of each command in it.
+      `{ echo rm ${file}; } | sh`, `if true; then echo rm ${file}; fi | sh`,
+      `for f in x; do echo rm ${file}; done | sh`, `while false; do :; done; echo ${file} | sh`,
+      `while true; do echo rm ${file}; break; done | sh`, `{ :; cat ${file}; } | node x.js`,
+      "echo 'x; ls checks; y' | xargs rm -rf",
+      // A separator inside quotes splits no word.
+      `node x.js "x; cat ${file}; y"`, `echo "x;ls ${file};node x.js $_" | sh`,
+      `node x.js $'a\\'; cat ${file}; b'`,
+      // A command that sets variables or the arguments of the shell, and $_, pass words on.
+      `export F=${file}; node -e "require('fs').rmSync(process.env.F)"`,
+      `set -- ${file}; node x.js "$1"`, `ls ${file}; node x.js "$_"`,
+      `ls ${file}; node x.js "\${_}"`,
+      `export GIT_EXTERNAL_DIFF='rm ${file}'; git diff HEAD`,
+      `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0='rm ${file}'; ` +
+      'git status']) {
       const reason = guard(codex('Bash', { command }, 'implementer'));
       assert.ok(typeof reason === 'string' && [opaque, 'Leave the locked file as it is']
         .some((one) => reason.startsWith(one)), `${command}: ${reason}`);
