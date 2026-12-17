@@ -2120,6 +2120,46 @@ test('film: a step that fails keeps the film up to it for the review, with the s
   assert.equal(JSON.parse(fs.readFileSync(path.join(kept, 'failed.json'), 'utf8')).step, 2);
 });
 
+test('film steps: films the demo scripts of the inputs against the running app, into the output folder', { skip: NO_FILM }, async () => {
+  // Catches: a step film that starts the app again, which fails as another process answers at
+  // the address, or that leaves the frames of the capture in the output folder that qory copies.
+  const here = await filming([]);
+  const app = childProcess.spawn(process.execPath, ['app/server.cjs'],
+    { cwd: here.dir, env: here.deps.env, stdio: 'ignore' });
+  const address = `http://127.0.0.1:${here.deps.env.APP_PORT}/`;
+  try {
+    for (let tries = 0; tries < 50; tries += 1) {
+      const up = await new Promise((resolve) => http.get(address, (response) => {
+        response.resume();
+        resolve(true);
+      }).on('error', () => resolve(false)));
+      if (up) break;
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+    }
+    const inputs = path.join(tmp, `inputs-${++folders}`);
+    const one = scenario('scenario-1', 'film', ...CLOCK);
+    const file = path.join(inputs, 'demo-script', 'scenario-1', 'v1', 'scenario-1.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(one));
+    const output = path.join(tmp, `output-${++folders}`);
+    fs.mkdirSync(output);
+    const done = call(['film', 'steps'], { ...here.deps, env: { ...here.deps.env,
+      QORY_APP_ADDRESS: address, QORY_STEP_INPUTS: inputs, QORY_STEP_OUTPUT: output } });
+    assert.equal(done.status, 0, done.out + done.err);
+    const result = JSON.parse(fs.readFileSync(path.join(here.dir, '.qory', 'film-steps.json'),
+      'utf8'));
+    assert.equal(result.scenarios.length, 1);
+    assert.equal(result.scenarios[0].status, 0, result.scenarios[0].output);
+    assert.match(result.scenarios[0].output, /^Filmed scenario-1: 2 steps in /);
+    const film = path.join(output, 'scenario-1');
+    assert.deepEqual(fs.readdirSync(film).sort(), ['frames', 'scenario-1.mp4', 'scenario-1.vtt']);
+    assert.deepEqual(fs.readdirSync(path.join(film, 'frames')).sort(), ['step-1-reached.png',
+      'step-1-start.png', 'step-2-reached.png', 'step-2-start.png']);
+  } finally {
+    app.kill();
+  }
+});
+
 test('film pages: a picture of each page at each width, after the sign-in of the first script', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
   const done = call(['film', 'pages', '/orders', '/clock', '--artifacts', here.plan], here.deps);
@@ -2352,9 +2392,9 @@ test('film: the pictures have the names that screenshot reads, and running-check
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/running-checks/SKILL.md'), 'utf8');
   assert.ok(skill.includes('<qory> artifact push screenshot --name <id> ' +
-    '<folder>/.film/<id>/<id>-step-*.png'), 'the push of the pictures');
-  assert.ok(skill.includes('<qory> artifact push demo-video --name <id> \\\n  ' +
-    '<folder>/.film/<id>/<id>.mp4 <folder>/.film/<id>/<id>.vtt'), 'the push of the film');
+    '<film>/<id>-step-*.png'), 'the push of the pictures');
+  assert.ok(skill.includes('<qory> artifact push demo-video --name <id> ' +
+    '<film>/<id>.mp4 <film>/<id>.vtt'), 'the push of the film');
 });
 
 test('replay: an open of a step outside the App address fails, and an open under it passes', async () => {

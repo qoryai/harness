@@ -40,11 +40,12 @@ in what it reads.
 
 In Verify, qory hashes the `read_only` places of each step before and after the step, and
 binds them read-only in the step container (`qory cmd/steprun.go:186-194`,
-`qory internal/stepclone/stepclone.go:1-7`). The step manifest of the lock lists every
-locked file as a `read_only` place
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1457-1467`). A file beside
-the checks that is not locked has neither a hash nor a read-only bind: a check can change
-it and restore it, and no hash or review shows the change.
+`qory internal/stepclone/stepclone.go:1-7`). The step of each check in the step manifest
+of the lock lists every locked file as a `read_only` place
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1476-1484`). The step `film`
+lists none: it reads no locked file. A file beside the checks that is not locked has
+neither a hash nor a read-only bind: a check can change it and restore it, and no hash or
+review shows the change.
 
 ## What test-reviewer reads in Build
 

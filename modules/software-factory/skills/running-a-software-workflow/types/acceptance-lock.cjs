@@ -15,6 +15,7 @@ const git = require('../lib/git.cjs');
 const { DEFAULTS, KEY: LIMITS, MOST, limits } = require('../lib/limits.cjs');
 const repositorySettings = require('../lib/repository-settings.cjs');
 const { FULL, FOLDERS, FOLDER_NAME } = require('../lib/start.cjs');
+const { FILM_STEP } = require('../verbs/film.cjs');
 
 // The role whose agent writes the checks of a lock in change mode, and the agent of
 // software-factory that fills it.
@@ -490,8 +491,8 @@ module.exports = (lib) => {
   // a change request in the inputs of context (folderSettings); for inputs or settings that
   // cannot be read it returns that Missing, whose fix the check gives. In a push check and end
   // --offline, install is the one of data when acceptedInstall accepts it. start is the app of
-  // the plan's serve row (startOf). env is the environment of the call, and top the working
-  // folder.
+  // the plan's serve row (startOf), and with it a manifest with a step film gets filmed. env is
+  // the environment of the call, and top the working folder.
   function sameManifest(data, doc, plan, context) {
     const { env } = context;
     const top = context.workingFolder || process.cwd();
@@ -528,7 +529,10 @@ module.exports = (lib) => {
       if (error instanceof Missing) return error;
       throw error;
     }
-    const withStart = (manifest) => (app ? { ...manifest, start: app } : manifest);
+    const film = filmStep(has);
+    const withStart = (manifest) => (!app ? manifest : film
+      ? { ...manifest, start: app, ...filmed(manifest, film.minutes) }
+      : { ...manifest, start: app });
     if (context.mode !== 'check' || context.offline) {
       const accepted = acceptedInstall(has.install, wanted.put_back.base, context,
         isObject(doc.step_manifest) ? doc.step_manifest.install : undefined, homes);
@@ -1510,6 +1514,16 @@ module.exports = (lib) => {
     return { steps, put_back: { base, folders, keep, steps: steps.map((step) => step.id) } };
   }
 
+  // filmed returns { steps, inputs } of manifest, a step manifest with start, with the step film
+  // after its steps: FILM_STEP of verbs/film.cjs, with minutes, and the demo scripts as its
+  // inputs. The step is in no put_back.steps.
+  const filmed = (manifest, minutes) => ({ steps: [...manifest.steps, { ...FILM_STEP,
+    read_only: [], minutes }], inputs: ['demo-script'] });
+
+  // filmStep returns the step of manifest with the id of the step film, or undefined.
+  const filmStep = (manifest) => (isObject(manifest) && Array.isArray(manifest.steps)
+    ? manifest.steps.find((step) => isObject(step) && step.id === FILM_STEP.id) : undefined);
+
   // installsOf returns the member install of a step manifest whose put_back.base is base: one
   // entry { repository?, command, minutes } for each repository of base with an install
   // command, in the order of base, with minutes the full-suite limit. The run's repository
@@ -1837,8 +1851,9 @@ module.exports = (lib) => {
   // its check's folder. install is the one of installsOf, with the full-suite limit and the
   // install command of inputs, and those of the entry of each folder of a change request. start
   // is the app of the plan's serve row (startOf), with the targeted-check limit of the run's
-  // repository. A plan whose bytes have another SHA-256, and a manifest with a fault, exit 3
-  // with its fix.
+  // repository. With start and a counted version of the demo scenarios in store, the manifest
+  // has the step film (filmed), with the full-suite limit. A plan whose bytes have another
+  // SHA-256, and a manifest with a fault, exit 3 with its fix.
   function writeManifest(data, io, store, number, sha256, start, inputs) {
     const top = fs.realpathSync(io.cwd);
     // recordPlan took number from newestPulled, which read this version's file in store.
@@ -1893,6 +1908,11 @@ module.exports = (lib) => {
     const app = startOf(plan.commands, plan.address, limit.minutes.targeted_checks,
       resolverOf(io.plugin, top, data.commit, io.env));
     if (app) manifest.start = app;
+    // With demo scenarios in Build, the step film films them against the app, with the
+    // full-suite limit, as each install has.
+    if (app && new Context(store, 'check', io.home).counted('demo-scenarios') !== null) {
+      Object.assign(manifest, filmed(manifest, limit.minutes.full_suite));
+    }
     const problem = manifestProblem(manifest, top, homes);
     if (problem) throw new Missing(problem[0], problem.slice(1));
     return manifest;
@@ -1986,9 +2006,10 @@ module.exports = (lib) => {
   // results names. install is the one of installsOf, with commands.install of qory.commands
   // in the inputs.json of the run, or of the entry of a folder, and none outside a run, and the
   // full-suite limit as its minutes (settingsOf). start is the app of the plan's serve row
-  // (startOf), and without the plan the start of the manifest. Inputs that cannot be read give
-  // their finding ahead of those on put_back.keep, on a manifest that differs from the lock,
-  // and on the history of a repository.
+  // (startOf), and without the plan the start of the manifest. With start, a manifest with a
+  // step film gets filmed with its minutes: only that step may have harness. Inputs that
+  // cannot be read give their finding ahead of those on put_back.keep, on a manifest that
+  // differs from the lock, and on the history of a repository.
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
@@ -2001,7 +2022,7 @@ module.exports = (lib) => {
         : [`${AGAIN}the step manifest breaks a rule that qory checks.`, ...problem]];
     }
     const minutes = stepMinutes(data, stored.steps, names);
-    const most = minutes.find((one) => one > MOST);
+    const most = [...minutes, (filmStep(stored) || {}).minutes].find((one) => one > MOST);
     if (most !== undefined) {
       return [[`${AGAIN}the steps of the step manifest have ${most} minutes.`,
         `A step runs for 1 to ${MOST} minutes.`]];
@@ -2064,6 +2085,8 @@ module.exports = (lib) => {
         app = withResolve(rest, resolve);
       }
       if (app) wanted.start = app;
+      const film = filmStep(stored);
+      if (app && film) Object.assign(wanted, filmed(wanted, film.minutes));
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       return [[error.message, ...error.more]];

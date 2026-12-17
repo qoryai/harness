@@ -5770,7 +5770,8 @@ test('lock writes the app start of the serve row, with the port of the App addre
   };
   const manifest = manifestOf('http://localhost:3000/orders');
   assert.deepEqual(manifest.start, { command: 'npm start', port: 3000, minutes: 5 });
-  assert.deepEqual(Object.keys(manifest), ['steps', 'put_back', 'start']);
+  // The testdata has demo scenarios, so the manifest also has the inputs of the step film.
+  assert.deepEqual(Object.keys(manifest), ['steps', 'put_back', 'start', 'inputs']);
   assert.equal(manifestOf('http://localhost/').start.port, 80);
   assert.equal(manifestOf('https://shop.example.com/').start.port, 443);
 });
@@ -5810,6 +5811,56 @@ test('lock --verify finds a changed app start, and takes it as written without t
   doc.step_manifest.start.command = 'npm run dev';
   stored(root, 1, doc);
   exitsWith(verify(root, work, [], verifyOf(root, work).qory), 0);
+});
+
+test('lock writes the step film with demo scenarios and an app, and only film has harness', () => {
+  // Catches: a lock of Build with demo scenarios that films nothing in Verify, a step film with
+  // no app to film, and a check of the lock that gets the harness home.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  // The testdata has version 1 of the demo scenarios.
+  const without = (root) => {
+    indexed(root, (index) => {
+      index.artifacts = index.artifacts.filter((one) => one.type !== 'demo-scenarios');
+    });
+    return root;
+  };
+  const manifestOf = (root) => {
+    const result = lock(root, work, draft);
+    exitsWith(result, 0);
+    return readJson(result.file);
+  };
+  const written = manifestOf(servedRoot());
+  const manifest = written.step_manifest;
+  // The step film has the full-suite limit, 60 minutes by default.
+  assert.deepEqual(manifest.steps.at(-1), { id: 'film', command: 'node /opt/qory/harness/' +
+    'modules/core/skills/running-a-workflow/checks.cjs film steps',
+  result_file: '.qory/film-steps.json', read_only: [], harness: true, minutes: 60 });
+  assert.deepEqual(manifest.inputs, ['demo-script']);
+  assert.equal(manifest.put_back.steps.includes('film'), false);
+  // No demo scenarios, or no app: no step film.
+  for (const root of [without(servedRoot()), artifacts()]) {
+    const other = manifestOf(root).step_manifest;
+    assert.equal(other.steps.some((one) => one.id === 'film'), false);
+    assert.equal('inputs' in other, false);
+  }
+  // lock --verify takes the step film, with the plan and in Verify, and refuses harness on a
+  // check.
+  for (const qory of [undefined, 'verify']) {
+    const verifyWith = (edit) => {
+      const doc = clone(written);
+      edit(doc.step_manifest);
+      const root = servedRoot();
+      stored(root, 1, doc);
+      return qory ? verify(root, work, [], verifyOf(root, work).qory) : verify(root, work);
+    };
+    exitsWith(verifyWith(() => {}), 0);
+    const result = verifyWith((one) => { one.steps[0].harness = true; });
+    exitsWith(result, 1);
+    assert.equal(result.lines[1], '  /steps/0/harness is true, and the lock ' +
+      `${qory ? '' : 'and build-plan version 1 '}give${qory ? 's' : ''} null.`);
+  }
 });
 
 // The image resolver of the plugin docker-compose, which its app-images.json names.

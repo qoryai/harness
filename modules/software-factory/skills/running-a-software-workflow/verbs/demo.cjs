@@ -22,9 +22,10 @@
 //                         the actions in <folder>/.demo/<scenario>.actions.json, which the
 //                         demo author writes: the title, the expected result of each step, the
 //                         evidence and the version of the scenarios are the script's, so no
-//                         agent types them. It checks the result against the schema of
-//                         demo-script, and prints a finding for each fault, with the last line
-//                         "Wrote no demo script.".
+//                         agent types them, and variables lists AGENT_ and the name of each
+//                         variable that a type action types. It checks the result against the
+//                         schema of demo-script, and prints a finding for each fault, with the
+//                         last line "Wrote no demo script.".
 //   demo run <scenario> [--inputs <path>] [--artifacts <folder>]
 //                         runs <folder>/.demo/<scenario>.json once in a browser with video off:
 //                         the serve command of the build plan starts the app, the setup signs
@@ -56,8 +57,8 @@ const USAGE = 'Give demo check, or demo write or demo run with a scenario id.';
 module.exports = (lib) => {
   const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, acceptedScenarios,
     artifactFolder, boundedText, cut, doneRows, draftScript, evidenceOf, isObject, newestNamed,
-    plural, readLedger, schema, scenarios, scriptFindings, sha256, short, stepRows, within,
-    writeJson } = lib;
+    plural, readLedger, runVariables, schema, scenarios, scriptFindings, sha256, short, stepRows,
+    within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
   // readScenarios returns { root, number, live } of the demo scenarios that a person
@@ -368,6 +369,7 @@ module.exports = (lib) => {
       steps: rows.map((row, place) => ({ step: place + 1, title: row.action, expected: row.sees,
         actions: read.actions.steps[place] })),
     };
+    script.variables = runVariables(script);
     const found = schema.errors(schema.load(SCHEMAS, 'demo-script'), script, `${id}.json`);
     if (found.length) {
       // A finding of the scenario's text (title, step title, expected result) is no fault of the

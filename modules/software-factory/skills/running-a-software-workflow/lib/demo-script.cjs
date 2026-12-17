@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { START_MS, WAITS_MS } = require('./budget.cjs');
-const { ACTION_MS, within } = require('./replay.cjs');
+const { ACTION_MS, variablesOf, within } = require('./replay.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 // The folder of the artifact folder with the actions of the demo author and the demo script
@@ -32,7 +32,8 @@ module.exports = (lib) => {
   // scriptFindings returns the findings of data, the demo script called name, against scenario,
   // the approved scenario of data.scenario: a title, an evidence, a step count, a step number,
   // a step title or an expected result that differs from the scenario, compared by exact
-  // string. The push check of demo-script and demo check print them.
+  // string, and a list of variables that differs from runVariables, in any order. The push
+  // check of demo-script and demo check print them.
   function scriptFindings(scenario, data, name) {
     const found = [];
     if (data.title !== scenario.title) {
@@ -66,8 +67,20 @@ module.exports = (lib) => {
           `the viewer sees is ${short(row.sees, 80)}.`);
       }
     });
+    const wanted = runVariables(data);
+    const given = Array.isArray(data.variables) ? data.variables : [];
+    if ([...given].sort().join() !== [...wanted].sort().join()) {
+      found.push(`Set /variables of ${name} to the variables that its type actions type.\n` +
+        `They are ${wanted.length ? wanted.join(', ') : 'none'}. /variables is ` +
+        `${given.length ? short(given.join(', '), 200) : 'empty'}.`);
+    }
     return [...found, ...waitFindings(data, name)];
   }
+
+  // runVariables returns the run variables that the type actions of data, a demo script, type:
+  // AGENT_ and the name of each variable, in the order of the actions, each once.
+  const runVariables = (data) => variablesOf([...(data.setup || []),
+    ...(data.steps || []).flatMap((step) => step.actions || [])]).map((one) => `AGENT_${one}`);
 
   // waitFindings returns the findings of the waits of data, the demo script called name, which
   // need no scenario: the waits of the setup, and all the waits.
@@ -219,5 +232,5 @@ module.exports = (lib) => {
   }
 
   return { DEMO_FOLDER: FOLDER, MOST_ROWS, acceptedScenarios, boundedText, doneRows, draftScript,
-    draftScripts, evidenceOf, ledgerOf, scriptFindings, within };
+    draftScripts, evidenceOf, ledgerOf, runVariables, scriptFindings, within };
 };

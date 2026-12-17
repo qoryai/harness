@@ -11,9 +11,8 @@ You compare what the frames show with what each step of the demo script expects.
 
 - The demo script, a JSON file: each of its `steps` has `step`, `title`, `expected` and
   `actions`; its `evidence` is `film` or `pictures`.
-- With `film`, two frames for each step in `.film/<id>/frames/`: `step-<N>-start.png` and
-  `step-<N>-reached.png`.
-- With `pictures`, one picture for each step in `.film/<id>/`: `<id>-step-<N>.png`.
+- With `film`, two frames for each step: `step-<N>-start.png` and `step-<N>-reached.png`.
+- With `pictures`, one picture for each step: `<id>-step-<N>.png`.
 
 When the run failed in a step N, the session tells you N and the reason. Step N is `failed`,
 each later step is `not-reached`, and the class sorts why the action failed.

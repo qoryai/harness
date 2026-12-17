@@ -8,7 +8,8 @@
 //   stderr in the file log, and sends a GET to url every
 //   250 ms until a response with a status below 500 comes back, the command exits with
 //   other than 0, or startMs passes. A command that starts the app in the background and
-//   exits 0 still counts once the address returns a response.
+//   exits 0 still counts once the address returns a response. With no command, as in the step
+//   film, where qory started the app, it only sends the GETs, and starts and stops nothing.
 // - typed are the names of the variables that the demo scripts type, in a setup or a step,
 //   which the serve command does not get. credentials are the names of the variables of the
 //   run's credentials, as credentialNames of lib/run-lists.cjs returns them, which the serve
@@ -180,6 +181,7 @@ function serveEnv(value, typed, credentials) {
 // that the demo scripts type, and credentials the credential list, the names with which
 // serveEnv removes variables.
 async function start(serve, startMs, proc, typed, credentials, until) {
+  if (!serve.command) return answered(serve.url, startMs, until);
   if (await statusOf(serve.url) !== null) {
     return { started: false, ran: false, why: `another process already returns a response at ` +
       `${serve.url}, so the run did not start the serve command` };
@@ -208,11 +210,24 @@ async function start(serve, startMs, proc, typed, credentials, until) {
       return { started: false, ran: true,
         why: `the command ${how} before the address of the app returned a response` };
     }
-    if (Date.now() > until) {
-      return { started: false, ran: true, why: status === null
-        ? `the address returned no response within ${startMs / 1000} s`
-        : `the address returned status ${status} for ${startMs / 1000} s` };
-    }
+    if (Date.now() > until) return { started: false, ran: true, why: noAnswer(status, startMs) };
+    await sleep(POLL_MS);
+  }
+}
+
+// noAnswer returns why an address whose last status was status, or null for no response, did not
+// answer within startMs.
+const noAnswer = (status, startMs) => (status === null
+  ? `the address returned no response within ${startMs / 1000} s`
+  : `the address returned status ${status} for ${startMs / 1000} s`);
+
+// answered sends a GET to url every POLL_MS until a response with a status below 500 comes back,
+// and resolves to { started, ran: false, why }: started is false when none came by until.
+async function answered(url, startMs, until) {
+  for (;;) {
+    const status = await statusOf(url);
+    if (status !== null && status < 500) return { started: true, ran: false, why: null };
+    if (Date.now() > until) return { started: false, ran: false, why: noAnswer(status, startMs) };
     await sleep(POLL_MS);
   }
 }

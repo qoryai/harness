@@ -916,6 +916,25 @@ test('film frames: two pictures for each step, at the start of the step and a fr
   }
 });
 
+test('film frames: a film that ends on its last whole frame before the last cue still has its pictures', { skip: NO_FFMPEG }, () => {
+  // Catches: a picture time after the last frame of the film, where ffmpeg writes no picture
+  // and exits 0, so the run ends with no frames.
+  const here = checkout([script('scenario-1')]);
+  const dir = path.join(here.root, '.film', 'scenario-1');
+  fs.mkdirSync(dir, { recursive: true });
+  // A film of 63 frames, 2.52 s, and the cues of two steps that end at 2533 ms.
+  assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
+    'testsrc2=size=320x180:rate=25', '-frames:v', '63', '-pix_fmt', 'yuv420p',
+    path.join(dir, 'scenario-1.mp4')]).status, 0);
+  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
+    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0, 1000], end: 2533 }));
+  const done = call(['film', 'frames', 'scenario-1'],
+    { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.equal(done.out.split('\n')[1], 'Step 2: step-2-start.png at 1000 ms, ' +
+    'step-2-reached.png at 2480 ms.');
+});
+
 test('film frames: the first line says which step the run failed in', { skip: NO_FFMPEG }, () => {
   const here = checkout([two('scenario-1')]);
   const dir = path.join(here.root, '.film', 'scenario-1');
@@ -1161,6 +1180,40 @@ test('film record: a film whose steps passed is a passed evidence with two frame
     [{ at: 'start', time_ms: 0 }, { at: 'reached', time_ms: 1960 }],
     [{ at: 'start', time_ms: 2000 }, { at: 'reached', time_ms: 3960 }]]);
   assert.equal(here.pushed().status, 0, here.pushed().out);
+});
+
+test('film result and film record read the film of the step film in qory.step_results', () => {
+  // Catches: a session that films again, or reads a .film folder that no call of it wrote.
+  const here = filmed('pictures');
+  const steps = next('steps');
+  const step = path.join(steps, 'first', 'film');
+  fs.mkdirSync(path.join(step, 'output'), { recursive: true });
+  fs.renameSync(path.join(here.root, '.film', 'scenario-1'), path.join(step, 'output',
+    'scenario-1'));
+  fs.writeFileSync(path.join(step, 'result.json'), '{}');
+  const printed = 'Took 2 pictures of scenario-1 in .film/scenario-1/, one for each step.\n';
+  fs.writeFileSync(path.join(step, 'result'), JSON.stringify({ scenarios: [
+    { scenario: 'scenario-1', status: 0, output: printed }] }));
+  const deps = { ...here.deps, plugin: composed.runHome(next('home'), { step_results: steps }) };
+  const shown = call(['film', 'result', 'scenario-1'], deps);
+  assert.equal(shown.status, 0, shown.out + shown.err);
+  assert.equal(shown.out, printed);
+  const done = call(['film', 'record', 'scenario-1', '--review',
+    here.review('Step 1: passed', 'Step 2: passed'), '--media', '1'], deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.equal(here.written().evidence, 'pictures');
+  // An app that did not start is a setup fault, with qory's line first.
+  fs.writeFileSync(path.join(steps, 'first', 'start.json'), JSON.stringify({ pass: 'first',
+    result: 'failed', cause: 'Fix the start command: it exited with 1.' }));
+  const failed = call(['film', 'result', 'scenario-1'], deps);
+  assert.equal(failed.status, 3, failed.out + failed.err);
+  assert.match(failed.out, /^Fix the start command: it exited with 1\.\n(.*\n)*\s*Kind: setup\n/);
+  fs.rmSync(path.join(steps, 'first', 'start.json'));
+  // A lock with no step film, as for a build plan with no serve command, keeps that line.
+  fs.rmSync(step, { recursive: true });
+  const none = call(['film', 'result', 'scenario-1'], deps);
+  assert.equal(none.status, 3, none.out + none.err);
+  assert.match(none.out, /^Add a serve row with a command to ## Commands of the build plan/);
 });
 
 test('film record: a review of a film that did not fail needs --media', () => {
@@ -1665,13 +1718,16 @@ function section(name) {
 
 test('the skill: a setup fault ends changes-requested with points, and no other end returns the work item', () => {
   // Verify's entry record-demos has a return key to Build, so changes-requested returns the
-  // work item. Only a setup fault, which a change to the repository repairs, records it, and
-  // with the points that Build reads.
+  // work item. Only a setup fault, which a change to the repository repairs, and a scenario
+  // that needs a film record it, with the points that Build reads.
   const POINTS = '--points <folder>/points.json';
   const setup = section('A setup fault');
   assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
   assert.ok(setup.includes('after `check points`'));
-  assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
+  assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 2);
+  // A picture that cannot show a step returns the work item too, with its point.
+  assert.ok(section('A needed film')
+    .includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
   assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
   // A cause that no change to the repository repairs goes to a member, not to Build.
   const outside = section('An outside cause');
@@ -1766,7 +1822,7 @@ test('the skill: the point of an outside cause for film passes the check of poin
     'Add AGENT_<name> in Workspace settings > Secrets and variables > Variables.'];
   const filmPoint = section('The film point');
   for (const words of [TEXT, FIXES[0]]) assert.ok(filmPoint.includes(`"${words}"`), words);
-  assert.ok(outside.includes('write the film point'));
+  assert.ok(outside.includes('Write the film point.'));
   assert.doesNotMatch(outside, /<ids>/);
   // The point as the skill states it: the id of the scenario and the title of its demo script.
   const one = script('scenario-1');

@@ -343,15 +343,15 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:468-471`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:651-652`, `:974-975`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:694-695`, `:1147-1148`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:403-405`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:410-412`,
 `skills/running-a-software-workflow/lib/preflight.cjs:552-554`).
 
 ## The size of a film
 
 Pass 1 caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:121-146`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:171-181`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:154-160` asserts 300 at 535 s and 274 at
