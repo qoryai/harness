@@ -271,7 +271,7 @@ test('a tamper review with no list of the files writes no report, never an empty
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   reviewed(wk, 'verification-reviewer', []);
   const got = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH]);
-  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.status, 0, got.out + got.err);
   assert.equal(got.lines[0], 'Blocking finding of tamper-reviewer: Reviewer tamper-reviewer ' +
     'wrote no report.');
   assert.match(got.lines.at(-1), /: 1 blocking, 0 non-blocking open findings; 0 closed\.$/);
@@ -820,7 +820,8 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   write(path.join(wk.store, 'verification.json'),
     { ...doc, failed_scenarios: doc.failed_scenarios.slice(0, 1) });
   const cut = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
-  assert.equal(cut.status, 1, cut.out + cut.err);
+  assert.equal(cut.status, 0, cut.out + cut.err);
+  assert.match(cut.err, /; 1 finding\.$/m);
   assert.match(cut.out + cut.err,
     /^Put "scenario-9" back in failed_scenarios of verification\.json, or run matrix again\.$/m);
 });
@@ -1627,7 +1628,7 @@ test('matrix: it writes the approved version of the launch snapshot, not a newer
   // A criteria_version of the newest version is refused.
   write(file, { ...doc, criteria_version: 2 });
   const newest = call(wk, ['check', 'verification', file]);
-  assert.equal(newest.status, 1, newest.out + newest.err);
+  assert.equal(newest.status, 0, newest.out + newest.err);
   assert.ok(newest.out.includes('Run matrix again, or set criteria_version of ' +
     'verification.json to 1.'), newest.out);
   assert.ok(newest.out.includes('It is 2, and the run reads version 1 of the acceptance ' +
@@ -1977,7 +1978,8 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`',
     '`<skill folder>/checks.cjs run locked --second-run --inputs <inputs>`',
     '6. Run `<skill folder>/checks.cjs matrix --version <V>`',
-    '7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`',
+    '7. Run `<skill folder>/checks.cjs check verification --inputs <inputs> ' +
+      '<folder>/verification.json`',
     '8. Push with', '9. Do "The walkthrough", then "The end".');
   // The only command that runs lock --verify has --version <V>: the version that source.json
   // of the step results names, which the checks script reads in Verify. The gates of
@@ -2138,11 +2140,11 @@ test('review-verification: the two reviewers in turn, then one findings round', 
   assert.ok(oneLine(REVIEW).includes('`<previous>` is `--previous ' +
     '<qory.review_session.previous_findings>` when the input file has that member, else ' +
     'nothing.'));
-  assert.ok(round.includes('- With 0, run no verdict, and end with "The review of the ' +
-    'verification found no blocking finding." When the stage has no verification of the ' +
-    'commit, end with "No verification to review." instead.'));
-  assert.ok(round.includes('- With 1, run no verdict, and end with the last line of ' +
-    '`findings round`.'));
+  assert.ok(round.includes('- With 0 and ": 0 blocking," in its last line, run no verdict, and ' +
+    'end with "The review of the verification found no blocking finding." When the stage has ' +
+    'no verification of the commit, end with "No verification to review." instead.'));
+  assert.ok(round.includes('- With 0 and another count of blocking findings, run no verdict, ' +
+    'and end with the last line of `findings round`.'));
   assert.ok(round.includes('- With 2 or 3, end as "Failures" lists for the checks script.'));
 });
 
@@ -2235,7 +2237,8 @@ test('the skill makes the walkthrough after the push of the verification', () =>
     '2. Start the writer.', '`notes walkthrough-writer`',
     '`verify-implementation-1-walkthrough-writer`', '${qory:agents/walkthrough-writer}',
     'with `<inputs>`, `<folder>`, `<diff>` and `<lines>`, and nothing else.',
-    '3. Run `<skill folder>/checks.cjs check walkthrough <folder>/walkthrough.md`.',
+    '3. Run `<skill folder>/checks.cjs check walkthrough --inputs <inputs> ' +
+      '<folder>/walkthrough.md`.',
     '4. Run `notes walkthrough-reviewer`', '`verify-implementation-1-walkthrough-reviewer`',
     '${qory:agents/walkthrough-reviewer}',
     '5. When the last line of the report is `clean`, go to 7.',
@@ -2252,8 +2255,8 @@ test('the skill makes the walkthrough after the push of the verification', () =>
   assert.ok(steps.includes('For any other result, keep the reason "the review of the ' +
     'walkthrough did not finish".'));
   assert.ok(steps.includes('after round 1 go to 6a, and after round 2 go to 6b.'));
-  assert.ok(steps.includes('With another status, keep the reason "the check still failed ' +
-    'after the removal".'));
+  assert.ok(steps.includes('With findings or another status, keep the reason "the check still ' +
+    'failed after the removal".'));
   for (const reason of ['the list of changed files was not written',
     'an agent or the check script failed', 'the review of the walkthrough did not finish',
     'the check still failed after the removal', 'the push was refused 3 times']) {
@@ -2331,7 +2334,7 @@ test('a session of a later take: an earlier finding of a Verify reviewer stays o
   reviewed(wk, 'tamper-reviewer', []);
   reviewed(wk, 'verification-reviewer', []);
   const open = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH, '--previous', previous]);
-  assert.equal(open.status, 1, open.out + open.err);
+  assert.equal(open.status, 0, open.out + open.err);
   assert.equal(open.lines[0], 'Blocking finding f7 of tamper-reviewer, tests/ac4.test.js:3, ' +
     'open and not in its report: The test of AC-4 is skipped.');
   fs.writeFileSync(path.join(wk.reports, 'tamper-reviewer.json'), JSON.stringify({
@@ -2349,7 +2352,7 @@ test('a session: a lowered state is one blocking finding with its proof, and exi
   reviewed(wk, 'tamper-reviewer', []);
   reviewed(wk, 'verification-reviewer', [LOWERED]);
   const got = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH]);
-  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.status, 0, got.out + got.err);
   assert.equal(got.lines[0], `Blocking finding of verification-reviewer: ${LOWERED.point}`);
   assert.equal(got.lines[1], `  Proof: ${LOWERED.proof}`);
   // The reviewers lower a state in a finding. The matrix and its record stay as they were.
@@ -2361,7 +2364,7 @@ test('a session: a reviewer with no report is one blocking finding of that revie
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   reviewed(wk, 'tamper-reviewer', []);
   const got = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH]);
-  assert.equal(got.status, 1);
+  assert.equal(got.status, 0);
   assert.equal(got.lines[0], 'Blocking finding of verification-reviewer: Reviewer ' +
     'verification-reviewer wrote no report.');
 });
@@ -2458,7 +2461,12 @@ const fake = (wk, ...argv) => childProcess.spawnSync('/bin/sh', [path.join(wk.bi
   ...argv]);
 const logged = (wk) => (fs.existsSync(wk.log)
   ? fs.readFileSync(wk.log, 'utf8').trim().split('\n') : []);
-const walkCheck = (wk) => call(wk, ['check', 'walkthrough', wk.file]);
+// walkCheck runs check walkthrough, which exits 0 also with findings, and returns its result
+// with red set when its line that starts with "Checked" counts a finding.
+const walkCheck = (wk) => {
+  const got = call(wk, ['check', 'walkthrough', wk.file]);
+  return { ...got, red: !/; 0 findings\.$/m.test(got.err) };
+};
 const startOf = (wk, agent) => call(wk, ['starts', 'run_1', `verify-implementation-1-${agent}`,
   '3']);
 
@@ -2481,7 +2489,7 @@ test('a walkthrough session: a clean walkthrough is pushed before the verdict', 
   assert.equal(call(wk, ['notes', 'walkthrough-writer']).status, 0);
   assert.equal(startOf(wk, 'walkthrough-writer').status, 0);
   write(wk.file, GOOD_WALKTHROUGH(wk.head));
-  assert.equal(walkCheck(wk).status, 0);
+  assert.equal(walkCheck(wk).red, false);
   assert.equal(call(wk, ['notes', 'walkthrough-reviewer']).status, 0);
   assert.equal(startOf(wk, 'walkthrough-reviewer').status, 0);
   assert.equal(fake(wk, 'artifact', 'push', 'walkthrough', wk.file).status, 0);
@@ -2498,7 +2506,8 @@ test('a walkthrough session: a check that stays red through the removal pushes n
     assert.equal(startOf(wk, 'walkthrough-writer').status, 0);
     write(wk.file, RED_WALKTHROUGH(wk.head));
     const got = walkCheck(wk);
-    assert.equal(got.status, 1);
+    assert.equal(got.status, 0);
+    assert.ok(got.red, got.err);
     assert.match(got.out,
       /^Make the Mermaid diagram of ### 1\. The file one that Qory Apiary draws\./);
   }
@@ -2512,7 +2521,8 @@ test('a walkthrough session: the removal start can make a red check green, then 
   for (const draft of [RED_WALKTHROUGH, RED_WALKTHROUGH, GOOD_WALKTHROUGH]) {
     assert.equal(startOf(wk, 'walkthrough-writer').status, 0);
     write(wk.file, draft(wk.head));
-    assert.equal(walkCheck(wk).status, draft === GOOD_WALKTHROUGH ? 0 : 1);
+    const got = walkCheck(wk);
+    assert.deepEqual([got.status, got.red], [0, draft !== GOOD_WALKTHROUGH]);
   }
   assert.equal(fake(wk, 'artifact', 'push', 'walkthrough', wk.file).status, 0);
   assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
@@ -2523,7 +2533,7 @@ test('a walkthrough session: a refused push of the walkthrough still lets the ve
   const wk = walking({ pushFails: true });
   assert.equal(call(wk, ['files']).status, 0);
   write(wk.file, GOOD_WALKTHROUGH(wk.head));
-  assert.equal(walkCheck(wk).status, 0);
+  assert.equal(walkCheck(wk).red, false);
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     assert.equal(fake(wk, 'artifact', 'push', 'walkthrough', wk.file).status, 1);
   }
@@ -2640,7 +2650,7 @@ test('a walkthrough session: a reviewer that is blocked stops the section with n
   assert.equal(call(wk, ['files']).status, 0);
   assert.equal(startOf(wk, 'walkthrough-writer').status, 0);
   write(wk.file, GOOD_WALKTHROUGH(wk.head));
-  assert.equal(walkCheck(wk).status, 0);
+  assert.equal(walkCheck(wk).red, false);
   assert.equal(startOf(wk, 'walkthrough-reviewer').status, 0);
   // The reviewer reports `blocked`: the skill keeps the reason, so no push comes before the verdict.
   assert.ok(oneLine(section(WORKFLOW, 'The walkthrough')).includes('For any other result, ' +

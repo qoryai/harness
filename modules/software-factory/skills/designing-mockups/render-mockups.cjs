@@ -5,7 +5,9 @@
 //   render-mockups.cjs --check
 //   render-mockups.cjs --pages=<dir>/mockup-draft --out=<dir>/mockup-render
 //
-// Exit status: 0 done, 1 a page fails, 2 wrong arguments, 3 no browser.
+// Exit status: 0 done, also when a page fails, with the lines of the failure on stderr and the
+// last line "Rendered nothing." on stdout; 1 when the browser did not start, the render took
+// too long or the script crashed; 2 wrong arguments; 3 no browser.
 'use strict';
 
 const { spawn } = require('node:child_process');
@@ -69,7 +71,7 @@ const LABEL_CHARS = 80;
 const SCREEN_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
 // A Refusal has lines, each written as one line: a failure that quotes a label stays on its
-// line.
+// line. noResult, when set, marks one that gave no result, such as a time-out.
 class Refusal extends Error {
   constructor(message, lines = [message]) {
     super(message);
@@ -184,7 +186,8 @@ class Browser {
       this.send('Browser.getVersion'),
       this.exited.then((e) => {
         const tail = plain(this.output).slice(-300);
-        throw new Refusal(`The browser exited before it started: ${JSON.stringify(e)} ${tail}`);
+        throw Object.assign(new Refusal('The browser exited before it started: '
+          + `${JSON.stringify(e)} ${tail}`), { noResult: true });
       }),
     ]);
   }
@@ -544,7 +547,7 @@ async function render(options, deps) {
   let timer;
   const late = new Promise((resolve, reject) => {
     const why = `The render failed: it took more than ${limit / 1000} s.`;
-    timer = setTimeout(() => reject(new Refusal(why)), limit);
+    timer = setTimeout(() => reject(Object.assign(new Refusal(why), { noResult: true })), limit);
   });
   let finished = false;
   try {
@@ -623,6 +626,12 @@ async function main(argv, deps = { browser: BROWSER, artifacts: ARTIFACTS }) {
   } catch (error) {
     const lines = error instanceof Refusal ? error.lines : String(error.stack).split('\n');
     for (const line of lines) errors(line);
+    // A refusal states what the designer fixes, so it is a result. A browser that did not
+    // start, a render past its time limit and a crash give none.
+    if (error instanceof Refusal && !error.noResult) {
+      results('Rendered nothing.');
+      return 0;
+    }
     return 1;
   }
 }

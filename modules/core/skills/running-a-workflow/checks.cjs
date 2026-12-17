@@ -259,7 +259,8 @@
 // destinations of the inputs.json at --inputs: each id is tg_ and 16 characters, listed there
 // and given once, and the call has at most 100 ids. With no finding, it prints each id on a
 // line of stdout, in the order given, and the line of what it checked on stderr, and exits 0.
-// Each finding exits 1, and an inputs.json with no list destinations exits 3. It writes nothing.
+// With findings, it prints them on stdout in place of the ids, and the line on stderr counts
+// them; it exits 0 too. An inputs.json with no list destinations exits 3. It writes nothing.
 //
 // findings open and findings round read the findings of a review, as the head comment of
 // verbs/findings.cjs lists. They write no file.
@@ -294,18 +295,21 @@
 // quotes a draft for at most 80 characters. A point of fixes keeps
 // its text of up to 500 characters, so its line has at most 511.
 //
-// Exit status: 0 with no finding, 1 with findings, 2 for wrong arguments (usage on stderr),
-// 3 when an input is missing or unreadable, such as a file that is not valid JSON. starts
-// exits 1 when the next start would pass the limit. panel exits 1 when no member fits on
-// the disk. end exits 1 while the session must go on, and 0 when it may end. fixes exits 0
-// also when it prints a point. lock exits 1 when it locks nothing, and lock --verify when a
-// listed file changed. step end with no flag exits 0 when it only answers, such as with the
-// report file to review: it records nothing, and its last line is "Recorded nothing.". With a
-// fault, such as a change that no step kept, it exits 1. step and resume exit 4 when they
-// crash, a fault of the registry included, with the fix and the error on stderr, as
-// `end --offline` does. Only end, fixes,
-// lock, step and resume reach the network, through qory: lock pushes the lock, and lock
-// --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
+// Exit status: 0 with no finding, 1 with findings, 2 for wrong arguments (usage on stderr), 3
+// when an input is missing or unreadable, such as a file that is not valid JSON. A verb whose
+// findings the session acts on exits 0 with them, and its last line says what it found, so that
+// the runtime records no failed call: check, whose line of what it checked counts the findings,
+// destinations, fixes, and lock, whose last line then starts with "Locked nothing". push exits
+// 1 with findings, because qory reads that exit. starts exits 1 when the next start would pass
+// the limit. panel exits 1 when no member fits on the disk. end exits 1 while the session must
+// go on, and 0 when it may end. lock exits 1 when qory could not start, and lock --verify when
+// a listed file changed. step begin exits 0 when its line is a command for the session to run,
+// and step end when it only answers, such as with the report file to review or a reviewer to
+// start: it records nothing, and its last line is "Recorded nothing.". With a fault, such as a
+// change that no step kept, step exits 1. step and resume exit 4 when they crash, a fault of
+// the registry included, with the fix and the error on stderr, as `end --offline` does. Only
+// end, fixes, lock, step and resume reach the network, through qory: lock pushes the lock, and
+// lock --verify pulls it in a run. Of the environment, the script passes PATH and the rest to
 // qory, step and resume read QORY_SESSION as the number of the session, lock and lock --verify
 // pass the environment to lock.files and lock.folder of the type, which may read more of it,
 // and the script reads HOME, the home folder, which the check of machine paths reports as a

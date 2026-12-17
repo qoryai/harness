@@ -47,27 +47,28 @@
 // list only the versions that a gate approved, not a version that an answer added. A finding
 // on the criteria has the words of the check of build-plan, which reads the same version.
 //
-// Exit 0 when every screen file is covered; also, with one line, when the work item has no
-// acceptance criteria (changeDescription of lib/build.cjs), so that no criterion can plan a
-// demo, when the draft of --plan of a work item from a change request (takenIn) has no
-// deliverable, when no module lists a screen, or when no rule matches any path. With no criteria,
-// scope alone judges a screen file outside the Files of a step. Exit 1 prints a line "needs a
-// demo criterion for a screen change: <path>" for each screen file that is not covered, at
-// most MOST, then one line with the count of the rest. The path has no control, refused or
-// hidden character, so it can differ from the path of the file. When a rule matches some
-// paths and no rule matches others, a line before the last line counts those others and
-// lists at most MOST of them, at exit 0 or 1, so that the acceptance review judges them from
-// the diff. Exit 3 when an input cannot be read, or when the Deliverables table of the draft
-// has no row.
+// Exit 0 with a result, also when a screen file is not covered, because the session acts on
+// the lines. Each screen file that is not covered gets a line "needs a demo criterion for a
+// screen change: <path>", at most MOST, then one line with the count of the rest, and the
+// last line ends with "with no demo criterion.". The path has no control, refused or hidden
+// character, so it can differ from the path of the file. It passes with one line when the
+// work item has no acceptance criteria (changeDescription of lib/build.cjs), so that no
+// criterion can plan a demo, when the draft of --plan of a work item from a change request
+// (takenIn) has no deliverable, when no module lists a screen, or when no rule matches any
+// path. With no criteria, scope alone judges a screen file outside
+// the Files of a step. When a rule matches some paths and no rule matches others, a line
+// before the last line counts those others and lists at most MOST of them, so that the
+// acceptance review judges them from the diff. Exit 3 when an input cannot be read, or when
+// the Deliverables table of the draft has no row.
 //
 // With a step, screens also writes .reports/outside-files.md of the artifact folder when a
 // screen file of the step is below no folder cell of its Files: one line "Blocked: needs a
 // file that the plan does not list: <path>" for each, as writeOutside lists.
 //
-// Besides that, screens writes only the file of --list, when it is given: one line per screen file that is
-// not covered, as the line of exit 1, then one line "no screen rule matches: <path>" per path
-// that no rule matches, each list whole, so that a reader gets the paths after the first MOST.
-// It writes the file at each exit 0 or 1, empty when there is no such path.
+// Besides that, screens writes only the file of --list, when it is given: one line per screen
+// file that is not covered, as screens prints it, then one line "no screen rule matches:
+// <path>" per path that no rule matches, each list whole, so that a reader gets the paths
+// after the first MOST. It writes the file at each exit 0, empty when there is no such path.
 'use strict';
 
 const fs = require('node:fs');
@@ -455,7 +456,7 @@ module.exports = (lib) => {
     io.out.write(`${[...lines, ...others].join('\n')}\n`);
     io.print([], `Checked ${plural(screens.length, 'screen file')} against ${words}: ` +
       `${missing.length} with no demo criterion.`);
-    return 1;
+    return 0;
   }
 
   return {

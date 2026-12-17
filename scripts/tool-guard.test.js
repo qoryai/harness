@@ -503,7 +503,7 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
   const lock = { criteria: { version: locked, ...(recorded ? { sha256: Object.fromEntries(
     of.map((one) => [one.id, chash(one)])) } : {}) },
     start_commit: '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e',
-    commit: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', checks: checks.map(entry) };
+    commit: LOCK_COMMIT, checks: checks.map(entry) };
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', stage_id: 'st_6ns22c4pav',
     approved_version: null, newest_version: 1, changed_after_approval: false,
     versions: [{ id: 'av_lock1', number: 1, writer: { kind: 'run', run_id: 'run_7c3k1' },
@@ -535,13 +535,38 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
   return root;
 }
 
+// LOCK_COMMIT, the commit of the lock of liftStore, is the commit that withLockCommit makes.
+const LOCK_COMMIT = 'f0dd3d49487e82733743f688c9094f12e56f0eeb';
+
+// headCommit makes a commit with no files, with the message message and the parent parent
+// unless it is null, the HEAD of the repository at dir, and returns its id.
+function headCommit(dir, message, parent = null) {
+  const at = '2026-11-15T09:00:00Z';
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL:
+    'sam@example.com', GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com',
+    GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+  const made = childProcess.execFileSync('git', ['-C', dir, '-c', 'commit.gpgSign=false',
+    'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', message,
+    ...(parent === null ? [] : ['-p', parent])], { env, encoding: 'utf8' }).trim();
+  childProcess.execFileSync('git', ['-C', dir, 'update-ref', 'HEAD', made]);
+  return made;
+}
+
+// withLockCommit makes LOCK_COMMIT the HEAD of the repository at dir.
+function withLockCommit(dir) {
+  assert.equal(headCommit(dir, 'The commit of the lock'), LOCK_COMMIT);
+}
+
 // liftCase returns { dir, a, b, helper, call, home } for a new working folder, with the files of
 // the checks and the store of liftStore, which qory pulls into .qory/artifacts, as qory does;
 // that folder has a copy of the whole store first, as earlier pulls and an agent can leave it.
 // call(input, runtime, env) runs the guard with the lock read from that store, as in a run, from
-// home, a harness home of a run, and no file of change mode exists.
+// home, a harness home of a run, and no file of change mode exists. The HEAD of the working
+// folder is the commit of the lock, or another commit with options.lost.
 function liftCase(options = {}, pulls = {}) {
   const dir = working();
+  if (options.lost) headCommit(dir, 'A commit that the lock does not know');
+  else withLockCommit(dir);
   for (const file of [OTHER_PATH, HELPER_PATH]) {
     fs.writeFileSync(path.join(dir, file), CHECK_TEXT);
   }
@@ -608,6 +633,22 @@ test('the guard lifts the check of a changed criterion for the writer, from the 
   firstLine(one.call(writeOf(one.a, 'harness:check-reviewer')), LOCKED_START);
   firstLine(one.call(writeOf(one.a, 'acceptance-check-writer')), LOCKED_START);
   firstLine(one.call(writeOf(one.a, null)), LOCKED_START);
+});
+
+test('the guard lifts every check for the writer when the checkout lacks the commit of the lock', () => {
+  // Catches: a lock that a run stored before its push failed, which changes counts as no lock,
+  // while the guard keeps its files locked, so the writer of a full run cannot write them.
+  const lost = liftCase({ lost: true, v2: [AC1, AC4] });
+  assert.equal(lost.call(writeOf(lost.a)), null);
+  assert.equal(lost.call(writeOf(lost.b)), null);
+  // The lift is for the writer only.
+  firstLine(lost.call(writeOf(lost.a, 'harness:implementer')), LOCKED_START);
+  firstLine(lost.call(writeOf(lost.a, null)), LOCKED_START);
+  // A HEAD that descends from the commit of the lock keeps the check of an unchanged
+  // criterion locked.
+  const later = liftCase({ v2: [AC1, AC4] });
+  headCommit(later.dir, 'A commit after the lock', LOCK_COMMIT);
+  firstLine(later.call(writeOf(later.a)), LOCKED_START);
 });
 
 test('the guard lifts the check of a criterion that the criteria no longer have', () => {
@@ -2137,9 +2178,11 @@ test('lockedFiles reads the files of the lock with the reader of checks.cjs', ()
   const home = harnessHome();
   const script = path.join(home, 'hooks', 'tool-guard-claude.cjs');
   const env = fakeQory(server());
-  assert.deepEqual(lockedFiles({ root: WORK, env, script, spawn: viaSh }),
-    { what: 'acceptance-lock version 1', files: [LOCKED], number: 1,
-      checks: [{ file: LOCKED, criterion: 'ac-4', hash: undefined, version: 1 }] });
+  // It passes the data of the lock on, whose commit the lift reads.
+  const { data, ...read } = lockedFiles({ root: WORK, env, script, spawn: viaSh });
+  assert.match(data.commit, /^[0-9a-f]{40}$/);
+  assert.deepEqual(read, { what: 'acceptance-lock version 1', files: [LOCKED], number: 1,
+    checks: [{ file: LOCKED, criterion: 'ac-4', hash: undefined, version: 1 }] });
   // No version of the lock: nothing is locked. The run keeps the lock it read in its cache,
   // so a read of the same run takes it from there until the cache goes.
   const empty = next('server');
@@ -5177,7 +5220,7 @@ test('the agent file of walkthrough-writer lists walkthrough.md in its writes ke
   assert.equal(writesOf(home, 'none', WORK), null);
 });
 
-test('the guard passes the restore of a screen file in implement-plan', () => {
+test('the guard passes the git commands of a step of implement-plan, and each call of paths', () => {
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-implement-plan/SKILL.md'), 'utf8');
   // The two commands that list the paths of a step, with .qory left out in brackets, as the
@@ -5192,16 +5235,22 @@ test('the guard passes the restore of a screen file in implement-plan', () => {
       assert.equal(guard(claude('Bash', { command }, agent)), null, `${command} ${agent}`);
     }
   }
+  // The restore of a screen file is a call of the checks script, with no git command.
   const screen = skill.slice(skill.indexOf('## A screen file with no demo'));
   const block = /```\n([\s\S]*?)\n *```/.exec(screen);
   assert.ok(block, 'no block');
-  const commands = block[1].split('\n').map((one) => one.trim().replace('<base>', 'a'.repeat(40))
-    .replace("'<path>'...", "'app/[id]/page.tsx' app/i/page.tsx"));
-  assert.equal(commands.length, 2);
-  for (const command of commands) {
-    assert.match(command, /^git --literal-pathspecs (add|restore) /);
-    for (const agent of [undefined, 'software-developer', 'software-debugger']) {
-      assert.equal(guard(claude('Bash', { command }, agent)), null, `${command} ${agent}`);
+  assert.equal(block[1].trim(),
+    "<skill folder>/checks.cjs paths restore '<checkout>' <base> '<path>'...");
+  // The guard passes each form of paths for the session, in the working folder and in the
+  // folder of a change request, which is under .qory.
+  const checks = '$QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs';
+  const commit = 'a'.repeat(40);
+  for (const checkout of ['.', '.qory/change-requests/web-12-1a2b3c4d']) {
+    for (const form of [`conflicts '${checkout}' ${commit}`,
+      `markers '${checkout}' 'src/list.txt' 'app/[id]/page.tsx'`,
+      `restore '${checkout}' ${commit} 'app/[id]/page.tsx' app/i/page.tsx`]) {
+      const command = `${checks} paths ${form}`;
+      assert.equal(guard(claude('Bash', { command })), null, command);
     }
   }
 });
@@ -5216,15 +5265,10 @@ test('the guard passes the git commands of a step of implement-plan in another f
   const step = skill.slice(skill.indexOf('## A step '), skill.indexOf('## A step that fails'));
   const lists = [...step.matchAll(/`(git -c core\.quotePath=false [^`]+)`/g)]
     .map((one) => inFolder(one[1].replace('<base>', 'a'.repeat(40))));
-  const screen = skill.slice(skill.indexOf('## A screen file with no demo'));
-  const restores = [...screen.matchAll(/(git --literal-pathspecs (?:add|restore) [^\n]*?'<path>'\.\.\.)/g)]
-    .slice(0, 2).map((one) => inFolder(one[1].replace('<base>', 'a'.repeat(40))
-      .replace("'<path>'...", 'app/orders/page.tsx')));
   const stash = /`(git -C \.qory\/change-requests\/<name> stash push [^`]+)`/.exec(skill);
   assert.ok(stash, 'no stash in a folder');
-  const commands = [...lists, ...restores,
-    stash[1].replace('<name>', 'web-12-1a2b3c4d')];
-  assert.equal(commands.length, 5, commands.join('\n'));
+  const commands = [...lists, stash[1].replace('<name>', 'web-12-1a2b3c4d')];
+  assert.equal(commands.length, 3, commands.join('\n'));
   for (const command of commands) {
     assert.match(command, new RegExp(`^git -C ${folder} `));
     assert.equal(guard(claude('Bash', { command })), null, command);

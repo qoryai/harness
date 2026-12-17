@@ -191,13 +191,13 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
    files, and `--folder <name>` for another folder, also on its `step end`.
    - "Replay <id>": push nothing, read the report above, and go on.
    - "Run <id> as pass <N>": start the step's agent.
-   - Exit 1 with a git command, or "Run the git command below" over a `git -C` line: run
-     it, then `step begin` again. Any other exit 1: end as "Failures" lists.
+   - A git command, or "Run the git command below" over a `git -C` line: run it, then
+     `step begin` again.
+   - Exit 1: end as "Failures" lists.
 3. `plan`, `checks` and each demo-script step end `done` only with a valid report of their
    reviewer on the file as it is, with no blocking finding. Before each start of that
    reviewer, and after each review before you push, lock or run the file, run
-   `checks.cjs step end <id> done` with no flag. It records nothing. Act on these lines,
-   with exit 0 or 1:
+   `checks.cjs step end <id> done` with no flag. It records nothing. Act on these lines:
    - "The report of this file is <path>.": give the reviewer `<folder>/<path>` as its report
      file. With no such line before a start, end as "Failures" lists.
    - A line that starts with "Start" and the reviewer's name: when the reviewed content did
@@ -212,11 +212,11 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
    the agent's last report; one `--attempt <agent>,<role>,<tier>` per start of the step's
    writer, with `<agent>` without the prefix of the runtime; one
    `--pushed <type>/<name>/<version>` per stored version; and, for a `script:` step,
-   `--script-sha256 <sha256>`. When it exits 1:
+   `--script-sha256 <sha256>`. When its last line is "Recorded nothing." or it exits 1:
    - With "Start check-reviewer", "Start plan-reviewer" or "Fix the blocking findings",
      redo your workflow from that reviewer, or from the writer, and run it again once. With
-     no start left, or exit 1 again, run `step end <id> failed`, and end as "Failures"
-     lists.
+     no start left, or no row recorded again, run `step end <id> failed`, and end as
+     "Failures" lists.
    - Else end as "Failures" lists.
 
    After `step end failed`, go on to the next step.

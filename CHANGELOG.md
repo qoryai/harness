@@ -4577,6 +4577,51 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `matrix` judges it.
 - The push check of `demo-evidence` refuses a push from a session whose workflow, in
   `QORY_SESSION_WORKFLOW`, is not Record demos. A push with no such variable passes.
+- `checks.cjs paths` runs the git commands whose exit other than 0 is a result, and exits 0
+  with it: `paths conflicts` lists the conflicting files of a merge, `paths markers` the
+  lines with a conflict marker, and `paths restore` restores paths from a commit and leaves a
+  path that the checkout does not have. `resolve-conflicts` and `implement-plan` use it in
+  place of `git merge-tree`, `git grep` and `git add`, whose exit 1 or 128 showed as a failed
+  call.
+- `write-acceptance-checks` sets `full_suite: false` in `process.yaml`, so no full suite runs
+  after it. Its new checks fail by design, so the suite was always red, and it took time.
+- `changes` makes a full run when HEAD does not descend from the commit of the acceptance
+  lock, such as a commit that a run stored before its push failed. Before, the run compared
+  with that lock and kept locked checks that no checkout had.
+- After its push, a run whose questions or replies are not pushed ends with "The run pushed
+  the <output>, but not its questions or replies." Before, it said that the run stopped
+  after the push, though the run went on to the verdict.
+- `writing-acceptance-checks` names the file of a run's record, `.reports/runs/<id>.json`,
+  and its output file. Before, it gave only the record's id, so the writer searched for it.
+- A session reads each file, `index.json` too, whole, in one read, with no script. Before,
+  the skill said to read what it needs from `index.json`, so a session pulled out fields
+  with `node -e`, which the run denied.
+- `run` and `probe` exit 0 when their checks gave a result, red or green, and their last
+  line says which. They exit 1 only when a check gave no result, such as a missing tool, a
+  time-out, zero or skipped tests, no result file or a changed locked file. Before, every
+  red check exited 1, so the runtime showed an expected red, such as a new check that fails
+  before the build, as a failed call.
+- In `write-acceptance-checks`, `run locked` on the start commit prints no line for a check
+  that failed a test, prints "Write the check of <id> again: it did not fail on the start
+  commit." for a green one, and its last line counts the checks that failed a test. In
+  Verify, a failed test prints "The locked check of <id> failed: …". Before, both printed
+  "Fix the code until …", for sessions that change no code.
+- `check`, `destinations`, `scope <step>`, `freeze <step>`, `lock`, `prove`, `report-build`,
+  `screens`, `step begin`, `step end`, `pack-mockups` and `render-mockups` exit 0 when they
+  give the session an answer, also with findings, and their last line says what they found.
+  They exit 1 only when they gave no answer. `push` and `scope --plan`, which qory reads, and
+  `freeze --plan` still exit 1 with findings. Before, a finding exited 1, so the runtime
+  showed it as a failed call. The skills now say to give `--inputs` to each `check`.
+- `demo check`, `demo write`, `demo run`, `feedback amended` and `commands` exit 0 with their
+  findings too, and their last line says what they found. `demo run` says "it failed in"
+  when the script failed. Before, those findings exited 1 and showed as failed calls.
+- `findings round`, `go-back` and `built` exit 0 with their result: blocking findings, or a
+  verdict that sends the work back, whose line starts with "Start no reviewer". `go-back` and
+  `built` exit 1 only when qory recorded no verdict. Before, each such result exited 1.
+- A `run` with skipped tests beside a failed one is red. Before, it gave no result.
+- The guard lets the check writer write every locked check when HEAD does not descend from
+  the commit of the acceptance lock, as `changes` then makes a full run. Before, the full
+  run could not rewrite those checks.
 - A session reads the input file whole, in one read with no script. Before, a session read
   its fields with a `python3` script, which the run's settings denied.
 - A session runs `checks.cjs` and `versions.cjs` with nothing after them, also no

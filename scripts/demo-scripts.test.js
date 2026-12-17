@@ -649,14 +649,16 @@ test('demo write reads a scenarios file with CRLF line ends, and records its ver
     // No reader takes a hash of the scenarios file, so the format has no member for one.
     script.source.sha256 = 'a'.repeat(64);
     fs.writeFileSync(file, JSON.stringify(script));
-    assert.equal(call(root, ['check', 'demo-script', file]).status, 1);
+    const checked = call(root, ['check', 'demo-script', file]);
+    assert.equal(checked.status, 0);
+    assert.match(checked.err, /; 1 finding\.$/m);
   });
 
 test('demo write types no title: a title in the actions file is a fault', () => {
   const root = artifacts();
   actions(root, 'scenario-2', { ...TWO, title: 'Another title' });
   const got = call(root, ['demo', 'write', 'scenario-2']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0],
     new RegExp(`^Give ${ACTIONS_2} the list setup and the list steps, and no other key\\.$`));
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
@@ -688,7 +690,7 @@ test('demo write refuses an actions file with a wrong form and writes no script'
     const root = artifacts();
     if (value !== undefined) actions(root, 'scenario-2', value);
     const got = call(root, ['demo', 'write', 'scenario-2']);
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     assert.match(got.out, new RegExp(pattern.source, `${pattern.flags}m`));
     assert.equal(got.lines.at(-1), 'Wrote no demo script.');
     assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
@@ -700,7 +702,7 @@ test('demo write reports a title that the schema refuses against the scenario, f
     `### scenario-2: ${'Read the closed day '.repeat(30)}`));
   actions(root, 'scenario-2', { setup: SIGN_IN, steps: [[{ do: 'eval' }]] });
   const got = call(root, ['demo', 'write', 'scenario-2']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], FIX_SCENARIO_2);
   assert.match(got.lines[1], /^ {2}\S.*500/);
   assert.match(got.lines[2], /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json /);
@@ -711,7 +713,7 @@ test('demo write refuses an actions file of more than 262144 bytes', () => {
   const root = artifacts();
   actions(root, 'scenario-2', { setup: [], steps: [[{ do: 'wait', text: 'x'.repeat(262144) }]] });
   const got = call(root, ['demo', 'write', 'scenario-2']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Write .demo/scenario-2.actions.json in at most 262144 bytes.');
   assert.equal(got.lines.at(-1), 'Wrote no demo script.');
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
@@ -724,7 +726,7 @@ test('demo write refuses an actions file that is a link', () => {
   fs.mkdirSync(path.join(root, '.demo'));
   fs.symlinkSync(target, path.join(root, '.demo/scenario-2.actions.json'));
   const got = call(root, ['demo', 'write', 'scenario-2']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Write .demo/scenario-2.actions.json with the actions of the scenario, then run demo ' +
     'write again.');
@@ -742,7 +744,7 @@ test('demo write refuses a scenario with no Evidence line or no table of steps',
     const root = artifacts(text);
     actions(root, 'scenario-2', TWO);
     const got = call(root, ['demo', 'write', 'scenario-2']);
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     assert.equal(got.lines[0], FIX_SCENARIO_2);
     assert.equal(got.lines[1], `  scenario-2 has ${what} that demo write can read.`);
     assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
@@ -921,7 +923,7 @@ test('demo check refuses a script with a changed expected result, title or evide
   ];
   for (const [what, change, line] of faults) {
     const got = call(drafted(['scenario-1'], change), ['demo', 'check']);
-    assert.equal(got.status, 1, `${what}: ${got.out}`);
+    assert.equal(got.status, 0, `${what}: ${got.out}`);
     assert.equal(got.lines[0], line, what);
   }
   const good = call(drafted(), ['demo', 'check']);
@@ -935,7 +937,7 @@ test('demo check refuses a pushed script after the approved scenario changed', (
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
     .replace('The reply lists the support hours as 8:00 to 20:00.', 'The reply lists hours.'));
   const got = call(root, ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Set the expected of step 1 of scenario-1.json to What the viewer sees of the scenario.');
 });
@@ -944,7 +946,7 @@ test('demo check refuses a script with an action that is not listed', () => {
   const got = call(drafted(['scenario-1'], (id, script) => {
     script.steps[0].actions.push({ do: 'hover', target: '#hours' });
   }), ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0],
     /^Use only open, click, type, press and wait in scenario-1, then run demo write scenario-1\.$/);
 });
@@ -965,7 +967,7 @@ test('demo check: waits that add up to the share of a film pass, and one second 
   const at = call(drafted(['scenario-1'], waits(...six, 50000)), ['demo', 'check']);
   assert.equal(at.status, 0, at.out);
   const over = call(drafted(['scenario-1'], waits(...six, 51000)), ['demo', 'check']);
-  assert.equal(over.status, 1, over.out);
+  assert.equal(over.status, 0, over.out);
   assert.deepEqual(over.lines.slice(0, 2), SHORTEN(416));
   // A wait with no timeout_ms counts for the 5 s of the replay.
   const bare = call(drafted(['scenario-1'], (id, script) => {
@@ -982,7 +984,7 @@ test('demo check counts the waits of the setup too', () => {
     script.setup = [...script.setup, ...Array.from({ length: 2 }, () => WAIT(50000))];
     script.steps[0].actions = Array.from({ length: 6 }, () => WAIT(60000));
   }), ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), SHORTEN(465));
 });
 
@@ -995,7 +997,7 @@ test('demo check: setup waits of exactly 120 s pass, and 121 s are refused', () 
   const at = setup(55000);
   assert.equal(at.status, 0, at.out);
   const over = setup(56000);
-  assert.equal(over.status, 1, over.out);
+  assert.equal(over.status, 0, over.out);
   assert.deepEqual(over.lines.slice(0, 2), [
     'Shorten the setup waits in scenario-1.json to at most 120 s in total.',
     '  They add up to 121 s (a wait with no timeout_ms counts 5 s), and the app start, the ' +
@@ -1008,7 +1010,7 @@ test('demo check refuses the longest script that the schema allows: 8 steps of 1
     script.steps = Array.from({ length: 8 }, (_, at) => ({ ...step, step: at + 1,
       actions: Array.from({ length: 10 }, () => WAIT(60000)) }));
   }), ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.ok(got.out.includes(SHORTEN(4805).join('\n')), got.out);
 });
 
@@ -1017,14 +1019,14 @@ test('demo check <scenario> reads that scenario alone', () => {
     if (id === 'scenario-2') script.title = 'Other';
   });
   assert.equal(call(root, ['demo', 'check', 'scenario-1']).status, 0);
-  assert.equal(call(root, ['demo', 'check', 'scenario-2']).status, 1);
+  assert.equal(call(root, ['demo', 'check', 'scenario-2']).status, 0);
   assert.equal(call(root, ['demo', 'check', 'scenario-3']).status, 1);
 });
 
 test('the push check of demo-script refuses an evidence that differs from the scenario', () => {
   const root = drafted(['scenario-1'], (id, script) => { script.evidence = 'film'; });
   const got = call(root, ['check', 'demo-script', path.join(root, DRAFT('scenario-1'))]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Set /evidence of scenario-1.json to the Evidence line of scenario-1.');
   assert.equal(got.lines[1], '  That line is "Evidence: pictures". /evidence is "film".');
@@ -1059,7 +1061,7 @@ test('a change to a frozen script starts check-reviewer, and a third correction 
     [first, second, text(root, 'scenario-1')]);
   changed(root, 'scenario-1', '.hours-3');
   const refused = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(refused.status, 1, refused.out);
+  assert.equal(refused.status, 0, refused.out);
   assert.equal(refused.lines[0], 'Keep the script of scenario-1 as it is: it has had 2 ' +
     'corrections, and a third is refused.');
   // A pushed script that differs from the newest row names the way out.
@@ -1067,7 +1069,7 @@ test('a change to a frozen script starts check-reviewer, and a third correction 
   ledger(pushed, ['script:scenario-1', 'script:scenario-1#2', 'script:scenario-1#3'],
     ['a', 'b', 'c']);
   const stuck = call(pushed, ['demo', 'check', 'scenario-1']);
-  assert.equal(stuck.status, 1, stuck.out);
+  assert.equal(stuck.status, 0, stuck.out);
   assert.equal(stuck.lines[0], 'Keep the script of scenario-1 as it is: it has had 2 ' +
     'corrections, and a third is refused.');
   assert.equal(stuck.lines[2], '  Push the frozen script of scenario-1 again, the file that the ' +
@@ -1078,7 +1080,7 @@ test('a faulty script after one pass asks for the correction step', () => {
   const root = drafted(['scenario-1'], (id, script) => { script.title = 'Other'; });
   ledger(root, ['script:scenario-1'], ['x']);
   const got = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines.at(-2), 'Write scenario-1 again as the step ' +
     'script:scenario-1#2, then run demo check scenario-1.');
 });
@@ -1093,7 +1095,7 @@ test('demo check refuses a step that opens an address outside the App address', 
   };
   for (const url of ['https://other.example/x', '//other.example/x', 'http://localhost:3001/x']) {
     const got = opens(url);
-    assert.equal(got.status, 1, `${url}: ${got.out}`);
+    assert.equal(got.status, 0, `${url}: ${got.out}`);
     assert.equal(got.lines[0], 'Open only pages under http://localhost:3000/ in step 1 of ' +
       'scenario-1.json.', url);
     assert.equal(got.lines[1], `  The step opens ${url}.`);
@@ -1110,7 +1112,7 @@ test('demo check refuses a sign-in step that opens an address outside the App ad
     const root = outside(url);
     plan(root, 'http://localhost:3000');
     const got = call(root, ['demo', 'check']);
-    assert.equal(got.status, 1, `${url}: ${got.out}`);
+    assert.equal(got.status, 0, `${url}: ${got.out}`);
     assert.equal(got.lines[0], 'Open only pages under http://localhost:3000/ in the sign-in ' +
       'steps of scenario-1.json.', url);
     assert.equal(got.lines[1], `  The step opens ${url}.`);
@@ -1137,7 +1139,7 @@ test('demo check refuses a sign-in step outside the path of the App address', ()
     'http://user:pass@localhost:3000/app/sign-in', 'http://localhost:3000/',
     'https://localhost:3000/app']) {
     const got = opens(url);
-    assert.equal(got.status, 1, `${url}: ${got.out}`);
+    assert.equal(got.status, 0, `${url}: ${got.out}`);
     assert.equal(got.lines[0], `Open only pages under ${address} in the sign-in steps of ` +
       'scenario-1.json.', url);
   }
@@ -1170,7 +1172,7 @@ test('a copy of the pushed script as the draft is a correction of the frozen scr
   ledger(root, ['script:scenario-1'], ['frozen']);
   // With no draft, the pushed script that differs from the done row is a fault.
   const fault = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(fault.status, 1, fault.out);
+  assert.equal(fault.status, 0, fault.out);
   assert.equal(fault.lines[0], 'Push the frozen script of scenario-1 again, or run the step ' +
     'script:scenario-1#2 for the pushed one.');
   // The copy as the draft is a correction: check-reviewer starts, and the fault is gone.
@@ -1223,7 +1225,7 @@ test('a stale draft that equals the done row does not hide a changed pushed scri
   other.steps[0].actions.push({ do: 'wait', text: 'Order' });
   fs.writeFileSync(file, JSON.stringify(other));
   const got = call(root, ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Push the frozen script of scenario-1 again, or run the step ' +
     'script:scenario-1#2 for the pushed one.');
   assert.ok(!got.out.includes('No demo script to write'), got.out);
@@ -1291,7 +1293,7 @@ test('demo check: a script that is no JSON, no regular file, or of another scena
   const file = path.join(root, DRAFT('scenario-1'));
   fs.writeFileSync(file, '{');
   let got = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Run demo write scenario-1 again.');
   assert.equal(got.lines[1], '  .demo/scenario-1.json does not parse.');
   const other = JSON.parse(text(drafted(), 'scenario-1'));
@@ -1317,7 +1319,7 @@ test('demo check: a pushed version that cannot be read is pulled again', () => {
   const root = artifacts(SCENARIOS, ['scenario-1']);
   fs.rmSync(path.join(root, 'demo-script/scenario-1/v1/scenario-1.json'));
   const got = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Pull the artifacts again, then run demo check again.');
   assert.equal(got.lines[1], '  demo-script/scenario-1/v1/scenario-1.json cannot be read.');
 });
@@ -1331,7 +1333,7 @@ test('demo check: a pushed script that differs from its done row is a fault with
   assert.equal(same.status, 0, same.out);
   ledger(root, ['script:scenario-1'], ['frozen']);
   const got = call(root, ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Push the frozen script of scenario-1 again, or run the step ' +
     'script:scenario-1#2 for the pushed one.');
   assert.equal(got.lines.at(-1),
@@ -1394,10 +1396,10 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     '8. Run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`',
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more',
     '10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>`');
-  inText(SCRIPTING, 'With 1 and a first line that starts with "Keep the script of"',
+  inText(SCRIPTING, 'With a fault line that starts with "Keep the script of"',
     'when a line starts with "Push the frozen script"', 'Otherwise run', 'a script has 2',
-    'With 0, run `<skill folder>/checks.cjs step end <step> done` for the path of the ' +
-      'report file');
+    'With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the path ' +
+      'of the report file');
   inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +
     '"Start check-reviewer", do step 1, then go on from step 5.',
     'When it starts with "Push the frozen script", copy the pushed file',

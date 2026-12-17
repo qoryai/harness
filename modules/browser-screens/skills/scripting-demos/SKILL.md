@@ -17,6 +17,8 @@ scenarios with no script, in order, and the version `<S>` of the demo scenarios.
 `<scenarios>` is `<folder>/demo-scenarios/main/v<S>/demo-scenarios.md`. Do "For each
 scenario" for each scenario of that list, then for each other scenario that a fault line or
 a line "Start check-reviewer" is about.
+A fault line of `demo check` is a line before its last line that starts at column 0 and
+does not start with "Start check-reviewer".
 
 ## For each scenario
 
@@ -43,19 +45,22 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
    fails, end the step with `step end <step> failed`, then end the run as "Failures" of
    `running-a-workflow` lists, with "The demo script of <id>, <the title>" as the work and
    "demo script" as `<output>`.
-4. Run `<skill folder>/checks.cjs demo write <id>`. With 0, `.demo/<id>.json` is built.
-   With 1 and a first line "Fix the scenario", run `step end <step> failed`, and end as
-   "Failures" lists, with that line's cause. With another 1, do "Start the author again".
+4. Run `<skill folder>/checks.cjs demo write <id>`. When its last line starts with "Wrote
+   .demo", `.demo/<id>.json` is built. With the last line "Wrote no demo script." and a
+   first line "Fix the scenario", run `step end <step> failed`, and end as "Failures"
+   lists, with that line's cause. With that last line and another first line, do "Start
+   the author again". With 1, run `step end <step> failed`, and end as "Failures" lists.
 5. Run `<skill folder>/checks.cjs demo check <id> --inputs <inputs>`, and take only the
    lines about `<id>`.
-   - With 1 and a first line that starts with "Keep the script of": when a line starts
-     with "Push the frozen script", push the file of the frozen script again, then do this
-     step again. Otherwise run `step end <step> failed`, and end as "Failures" lists, with
-     the cause "its script needs a third correction, and a script has 2".
-   - With another 1, the first line of each fault is the fix: do "Start the author again",
-     with those lines.
-   - With 0, run `<skill folder>/checks.cjs step end <step> done` for the path of the
-     report file, and count the start: for the first review of `script:<id>`,
+   - With a fault line that starts with "Keep the script of": when a line starts with
+     "Push the frozen script", push the file of the frozen script again, then do this step
+     again. Otherwise run `step end <step> failed`, and end as "Failures" lists, with the
+     cause "its script needs a third correction, and a script has 2".
+   - With another fault line, the first line of each fault is the fix: do "Start the author
+     again", with those lines.
+   - With 1, run `step end <step> failed`, and end as "Failures" lists.
+   - With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the
+     path of the report file, and count the start: for the first review of `script:<id>`,
      `starts <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other
      review, `starts <run> implement-plan-<n>-check-reviewer 2`. When a `starts` but the
      first exits with 1, run `step end <step> failed`, and end as "Failures" lists. Start
@@ -72,8 +77,8 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
      `changes-needed`, do "Start the author again", with each finding quoted. Review a
      script that changes after its review again.
 6. Run `<skill folder>/checks.cjs check demo-script --inputs <inputs>
-   <folder>/.demo/<id>.json`. With 1, run `step end <step> failed`, and end as "Failures"
-   lists, with the first line that `check` printed as the cause.
+   <folder>/.demo/<id>.json`. With findings, run `step end <step> failed`, and end as
+   "Failures" lists, with the first line that `check` printed as the cause.
 7. Before the first run of a script in this session, run
    `<skill folder>/checks.cjs preflight --inputs <inputs>` once, until it exits with 0.
    - With 1, run `step end <step> failed`, run
@@ -81,10 +86,10 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
      as "Points" of `running-a-workflow` lists.
    - With 3, run `step end <step> failed`, and end as "Points" lists, with "The run stopped
      at the app check, because <cause>.", with the cause from the line `Cause:`.
-8. Run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`. With 0, keep the
-   sha256 on its last line. With 1, do "Start the author again", with the first line
-   quoted. With 3, run `step end <step> failed`, and end as "Failures" lists for the checks
-   script.
+8. Run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`. When its last line
+   ends with the sha256 of the script, keep it. When its last line says "it failed in", do
+   "Start the author again", with the first line quoted. With 3, run `step end <step>
+   failed`, and end as "Failures" lists for the checks script.
 9. Run `<skill folder>/checks.cjs step end <step> done` once more. With a line that starts
    with "Start check-reviewer" or "Fix the blocking findings", go back to step 5.
    Otherwise push the script:

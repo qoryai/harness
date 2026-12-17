@@ -195,7 +195,7 @@ test('a page name with a line break, an ESC or a mark is written on one line', a
   write(path.join(pagesDir, bad), 'x');
   try {
     const { status, err } = await run(args(), browser);
-    assert.equal(status, 1);
+    assert.equal(status, 0);
     assert.equal(err, 'Name each page with at most 32 lower-case letters, digits and hyphens: '
       + 'x   INJECTED [31m.html\n');
   } finally {
@@ -208,8 +208,27 @@ test('a refusal leaves no picture of an earlier render', async () => {
   const browser = process.execPath;
   fs.mkdirSync(renderDir, { recursive: true });
   write(path.join(renderDir, 'old.png'), 'x');
-  assert.equal((await run(args(), browser)).status, 1);
+  // A refusal is a result that the designer fixes: exit 0, with its line and no pictures.
+  const refused = await run(args(), browser);
+  assert.equal(refused.status, 0);
+  assert.match(refused.err, /^Run pack-mockups\.cjs first/);
+  assert.equal(refused.out, 'Rendered nothing.\n');
   assert.deepEqual(fs.readdirSync(renderDir), []);
+});
+
+test('a browser that exits before it starts gives no result: exit 1', async () => {
+  // Catches: a browser that did not start read as a refusal of a page, with exit 0.
+  const stand = path.join(tmp, 'gone.sh');
+  write(stand, '#!/bin/sh\nexit 1\n');
+  fs.chmodSync(stand, 0o755);
+  write(path.join(pagesDir, 'a.html'), 'x');
+  try {
+    const result = await run(args(), stand);
+    assert.equal(result.status, 1, result.err);
+    assert.match(result.err, /^The browser exited before it started/);
+  } finally {
+    fs.rmSync(path.join(pagesDir, 'a.html'));
+  }
 });
 
 // until resolves with the first value of check that is not null. It rejects with the error that

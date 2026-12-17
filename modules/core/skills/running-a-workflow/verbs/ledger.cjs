@@ -15,11 +15,12 @@
 //   get as folder; without it, --folder is a wrong argument;
 // - origin(io): at resume, where the session starts, as JSON, which the mark keeps;
 // - start(io, { ledger, mine, origin, crashed, id, workflow, run, inputs, folder }): before a
-//   new row, { findings, members }, where mine is the rows that this session started, origin
-//   is what origin returned at resume, crashed is the rows that a session of the same run
-//   started and left running, which resume of this session marked failed, id, workflow and
-//   run are those of the new row, inputs is the argument --inputs, or undefined, and folder
-//   the argument --folder, or undefined;
+//   new row, { findings, members, answer }, where answer is true when the findings only answer
+//   the call, such as with a command for the session to run, mine is the rows that this session
+//   started, origin is what origin returned at resume, crashed is the rows that a session of
+//   the same run started and left running, which resume of this session marked failed, id,
+//   workflow and run are those of the new row, inputs is the argument --inputs, or undefined,
+//   and folder the argument --folder, or undefined;
 // - replay(io, row, steps, folder): whether a done row with the same inputs replays, where
 //   steps is the rows of the ledger and folder the argument --folder, or undefined;
 // - files(io, { id, workflow }): the files of the harness that rule the step id of workflow,
@@ -380,10 +381,11 @@ const highest = (rows, id) => rows.steps.filter((row) => row.id === id)
 
 // ---- step begin -----------------------------------------------------------------------------
 
-// begin returns { status, findings, last, report }: 0 to run the step or to replay it, 1 when
-// no step may start. A replay prints the stored report before its last line. options has the
-// arguments --inputs and --artifacts, for pin of the hook, and --notes, which adds the notes of
-// the work item to the inputs.
+// begin returns { status, findings, last, report }: 0 to run the step or to replay it, and when
+// no step may start because the hook's start marks its findings as an answer, such as a command
+// for the session to run; else 1 when no step may start. A replay prints the stored report
+// before its last line. options has the arguments --inputs and --artifacts, for pin of the
+// hook, and --notes, which adds the notes of the work item to the inputs.
 function begin(io, id, workflow, files, options) {
   const ledger = hook(io);
   if (ledger.pin) ledger.pin(io, options);
@@ -438,8 +440,8 @@ function beginLocked(io, root, ledger, { id, workflow, files, notes, given, fold
   const start = ledger.start(io, { ledger: rows, mine, origin: mark.origin, crashed, id,
     workflow, run: mark.run, inputs: given, folder });
   if (start.findings.length) {
-    return { status: 1, findings: start.findings, last: `Started no row of ${id}: the ledger ` +
-      'is unchanged.' };
+    return { status: start.answer === true ? 0 : 1, findings: start.findings,
+      last: `Started no row of ${id}: the ledger is unchanged.` };
   }
   const pass = top ? top.pass + 1 : 1;
   // The run and the session of the mark, which readMark compared with sessionOf. With
@@ -558,9 +560,9 @@ function failedReport(io, root, file, notes) {
 }
 
 // end returns { status, findings, last }: 0 when it recorded the row, 1 with findings. A call
-// with no flag whose findings finish marks as an answer records nothing and exits 0, with the
-// last line "Recorded nothing.". A failed step is always recorded: a report that cannot be read
-// or is too long is left out, with a line.
+// whose findings finish marks as an answer, such as a reviewer to start, records nothing and
+// exits 0, with the last line "Recorded nothing.". A failed step is always recorded: a report
+// that cannot be read or is too long is left out, with a line.
 function end(io, id, state, options) {
   const ledger = hook(io);
   const root = artifactFolder(io);
@@ -593,9 +595,7 @@ function endLocked(io, root, ledger, { id, state, options }) {
     reported: options.report !== undefined, root, values: options.values,
     folder: options.folder, origin: mark.origin });
   const findings = [...finish.findings, ...(state === 'failed' ? [] : notes)];
-  const flagged = options.report !== undefined || options.attempts.length ||
-    options.pushed.length || Object.keys(options.values).length;
-  if (findings.length && finish.answer === true && !flagged) {
+  if (findings.length && finish.answer === true && findings.length === finish.findings.length) {
     return { status: 0, findings, last: 'Recorded nothing.' };
   }
   if (findings.length) {

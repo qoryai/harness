@@ -114,6 +114,7 @@ process:
                 body:
                   - workflow: write-acceptance-checks
                     return: {stage: st_6ns22c4pav, limit: 2}
+                    full_suite: false
               unless: {track: fast-track}
             - loop:
                 rounds: 2

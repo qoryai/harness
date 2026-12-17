@@ -744,7 +744,7 @@ test('findings round: a blocking finding exits 1, prints its proof and writes no
     'code-reviewer': { reviewer: 'code-reviewer', findings: [LATER, REVIEWED] },
     'test-reviewer': { reviewer: 'test-reviewer', findings: [] } });
   const got = round(dir, suite, ['code-reviewer', 'test-reviewer']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [
     'Blocking finding of code-reviewer, src/export.js:42: The export drops the last row that ' +
       'the limit allows.',
@@ -788,7 +788,7 @@ test('findings round: a missing or invalid report is one blocking finding', () =
   for (const [report, point] of cases) {
     const { dir, suite } = sessionFolder(report === undefined ? {} : { [name]: report });
     const got = round(dir, suite, [name]);
-    assert.equal(got.status, 1, point);
+    assert.equal(got.status, 0, point);
     assert.equal(got.lines[0], `Blocking finding of code-reviewer: ${point}`);
     // qory's schema refuses each such report of the reviewer; a point of hidden characters
     // only, which qory refuses in its code, passes the schema.
@@ -822,7 +822,7 @@ test('findings round: a suite that failed or has no result is blocking', () => {
     const { dir, suite } = sessionFolder({
       'code-reviewer': { reviewer: 'code-reviewer', findings: [] } }, given);
     const got = round(dir, suite, ['code-reviewer']);
-    assert.equal(got.status, 1, JSON.stringify(given));
+    assert.equal(got.status, 0, JSON.stringify(given));
     assert.equal(got.lines[0], `Blocking finding of full-suite: ${point}`);
   }
 });
@@ -834,7 +834,7 @@ test('findings round: with no rule of the suite in the registry, the suite has n
   const status = main(['findings', 'round', dir, '--reviewers', 'code-reviewer', '--suite',
     suite], { cwd: tmp, artifacts: [tmp], plugin: path.join(tmp, 'no-plugin'),
     out: { write: (text) => { out += text; } }, err: { write: () => {} } });
-  assert.equal(status, 1, out);
+  assert.equal(status, 0, out);
   assert.equal(out.split('\n')[0], 'Blocking finding of full-suite: The full suite has no ' +
     'result for the reviewed change.');
 });
@@ -847,7 +847,7 @@ test('findings round: more than 100 blocking findings print 100 and count the re
     'code-reviewer': { reviewer: 'code-reviewer', findings: many(0, 100) },
     'test-reviewer': { reviewer: 'test-reviewer', findings: many(100, 5) } });
   const got = round(dir, suite, ['code-reviewer', 'test-reviewer']);
-  assert.equal(got.status, 1);
+  assert.equal(got.status, 0);
   const shown = got.lines.filter((line) => line.startsWith('Blocking finding of '));
   assert.deepEqual(shown.map((line) => /: (Row \d+ is lost\.)$/.exec(line)[1]),
     Array.from({ length: 100 }, (_, at) => `Row ${at} is lost.`));
@@ -867,7 +867,7 @@ test('findings round: with no --suite the round has no suite finding', () => {
     '  Proof: broken rule: the name is unclear.',
     'Checked 1 report: 0 blocking, 1 non-blocking open findings; 0 closed.']);
   const missing = call(['findings', 'round', dir, '--reviewers', 'test-reviewer']);
-  assert.equal(missing.status, 1);
+  assert.equal(missing.status, 0);
   assert.equal(missing.lines[0], 'Blocking finding of test-reviewer: Reviewer test-reviewer ' +
     'wrote no report.');
 });
@@ -878,7 +878,7 @@ test('findings round: --reviewers takes the names of the Start: lines, with the 
       'code-reviewer': { reviewer: 'code-reviewer', findings: [LATER] } }, null);
     const got = call(['findings', 'round', dir, '--reviewers',
       'harness:code-reviewer,harness:test-reviewer']);
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     assert.deepEqual(got.lines, [
       'Blocking finding of test-reviewer: Reviewer test-reviewer wrote no report.',
       'Non-blocking finding of code-reviewer, src/export.js:42: The name of the helper is ' +
@@ -898,7 +898,7 @@ test('findings round: a --suite file that is missing is still a blocking finding
   const { dir, suite } = sessionFolder({
     'code-reviewer': { reviewer: 'code-reviewer', findings: [] } }, null);
   const got = round(dir, suite, ['code-reviewer']);
-  assert.equal(got.status, 1);
+  assert.equal(got.status, 0);
   assert.equal(got.lines[0], 'Blocking finding of full-suite: The full suite has no result ' +
     'for the reviewed change.');
 });
@@ -947,7 +947,7 @@ test('findings round --previous: a repeat, a close and a finding left out keep t
     ['f2', 'code-reviewer', 'open'], ['f3', 'code-reviewer', 'open', LATER]]);
   const { dir, suite } = sessionFolder({ 'code-reviewer': report });
   const got = withPrevious(dir, suite, ['code-reviewer'], previous);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.filter((line) => !line.startsWith('  Proof')), [
     'Blocking finding f1 of code-reviewer, src/export.js:42: Point f1, again.',
     'Non-blocking finding f3 of code-reviewer, src/export.js:42, open and not in its report: ' +
@@ -974,7 +974,7 @@ test('findings round --previous: a dismissal of an undisputed finding and a reop
   assert.deepEqual(problems(report), []);
   const { dir, suite } = sessionFolder({ 'code-reviewer': report });
   const got = withPrevious(dir, suite, ['code-reviewer'], previous);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   // The closed f6 is not open, so it is not printed as left out.
   assert.deepEqual(got.lines.filter((line) => !line.startsWith('  Proof')), [
     `Blocking finding f5 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
@@ -993,7 +993,7 @@ test('findings round --previous: a repeat of a finding that a person closed leav
   assert.deepEqual(problems(report), []);
   const { dir, suite } = sessionFolder({ 'code-reviewer': report });
   const got = withPrevious(dir, suite, ['code-reviewer'], previous);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.filter((line) => !line.startsWith('  Proof')), [
     `Blocking finding f9 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
     'Checked 1 report and the suite result: 1 blocking, 0 non-blocking open findings; 0 closed.',
@@ -1032,7 +1032,7 @@ test('findings round --previous: an id of another reviewer or repeated and close
     const { dir, suite } = sessionFolder({ 'code-reviewer': { reviewer: 'code-reviewer',
       ...report } });
     const got = withPrevious(dir, suite, ['code-reviewer'], previous);
-    assert.equal(got.status, 1, point);
+    assert.equal(got.status, 0, point);
     assert.equal(got.lines[0], `Blocking finding of code-reviewer: ${point}`);
     // The report closes nothing, so f1 stays open, and test-reviewer's f2 is not counted.
     assert.ok(got.lines.some((line) => line.startsWith('Blocking finding f1 of code-reviewer, ' +
@@ -1058,7 +1058,7 @@ test('findings round --previous: a repeat keeps the stored severity, and a close
   assert.deepEqual(problems(report), []);
   const { dir, suite } = sessionFolder({ 'code-reviewer': report });
   const got = withPrevious(dir, suite, ['code-reviewer'], previous);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.filter((line) => !line.startsWith('  Proof')), [
     `Blocking finding f7 of code-reviewer, src/export.js:42: ${LATER.point}`,
     `Non-blocking finding f8 of code-reviewer, src/export.js:42: ${REVIEWED.point}`,
@@ -1097,7 +1097,7 @@ test('findings round: a point or a file off one line, or a file over 300, is inv
     point: 'The flag \u{1F3F3}\u200D\u{1F308} shows.' }] };
   assert.deepEqual(problems(fine), []);
   const { dir, suite } = sessionFolder({ [name]: fine });
-  assert.equal(round(dir, suite, [name]).status, 1);
+  assert.equal(round(dir, suite, [name]).status, 0);
   assert.doesNotMatch(round(dir, suite, [name]).out, /does not match/);
 });
 
@@ -1252,7 +1252,7 @@ test('findings round --previous: a file that is missing, broken or of two stages
   fs.writeFileSync(large, JSON.stringify(data));
   assert.ok(fs.statSync(large).size > 256 * 1024);
   const read = withPrevious(dir, suite, ['code-reviewer'], large);
-  assert.equal(read.status, 1, read.out);
+  assert.equal(read.status, 0, read.out);
   assert.match(read.lines.at(-1), /: 100 blocking, 0 non-blocking open findings; 0 closed\.$/);
 });
 

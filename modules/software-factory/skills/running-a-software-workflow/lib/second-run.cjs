@@ -237,10 +237,6 @@ module.exports = (lib) => {
     return { version: data.version, sha256: data.sha256 };
   }
 
-  // descends reports whether the checkout at top has commit and HEAD descends from it.
-  const descends = (top, env, commit, head) => Boolean(git.resolve(top, env, commit) && head) &&
-    git.git(top, ['merge-base', '--is-ancestor', commit, head], { env }).status === 0;
-
   // real returns the real path of file, or null when it does not exist.
   const real = (file) => {
     try {
@@ -267,7 +263,7 @@ module.exports = (lib) => {
         return { problem: [`Restore commit ${shown} of the lock in the checkout, ${again}.`,
           `The checkout has no commit ${shown} of the lock, so no check ran a second time.`] };
       }
-      if (!descends(repo.top, io.env, commit, head)) {
+      if (!git.descends(repo.top, io.env, commit, head)) {
         return { problem: [`Restore the history of the lock's commit on HEAD, ${again}.`,
           `HEAD does not descend from ${short(commit)}, the lock's commit, so no check ran a ` +
           'second time.'] };
@@ -300,7 +296,7 @@ module.exports = (lib) => {
           `${one}.`, name), 'put_back.base of the step manifest has no commit of ' +
           `${printable(name)}, so no check ran a second time.`] };
       }
-      if (!descends(repo.top, io.env, commit, head)) {
+      if (!git.descends(repo.top, io.env, commit, head)) {
         return { problem: [fit((one) => `Restore the history of ${one} on its HEAD, ${again}.`,
           name),
           `HEAD of ${printable(name)} does not descend from ${short(commit)}, its base ` +
@@ -316,7 +312,7 @@ module.exports = (lib) => {
         `${printable(repo.folder)}, so no check ran a second time.`] };
     }
     const { commit } = entries[0];
-    if (!descends(repo.top, io.env, commit, head)) {
+    if (!git.descends(repo.top, io.env, commit, head)) {
       return { problem: [fit((one) => `Restore the history of ${one} on its HEAD, ${again}.`,
         name),
         `HEAD of ${printable(name)} does not descend from ${short(commit)}, its start ` +
