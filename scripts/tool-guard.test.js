@@ -426,6 +426,9 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
     for (const command of [`X=1 git -c a=b log ${file}`, `git diff --output=${file}`,
       `git diff --ext-diff ${file}`, `git show --textconv HEAD:${file}`, 'git grep -O x checks',
       `GIT_EXTERNAL_DIFF=x git diff ${file}`, `git --no-pager log ${file}`,
+      `git diff -M --output=${file}`, `git log -C --output=${file}`,
+      `git diff -B --ext-diff ${file}`, `printf 'rm ${file};' | bash`,
+      `echo "rm ${file} && true" | sh`,
       `printf 'rm ${file}' | bash`, 'echo checks | xargs rm -rf', 'node x.js $(echo checks)',
       `node x.js \`cat ${file}\``, `xargs rm -rf <<'EOF'\nls checks\nEOF`,
       `python3 <<'EOF'\nopen('${file}', 'w')\nEOF`, 'node x.js {c..c}hecks']) {

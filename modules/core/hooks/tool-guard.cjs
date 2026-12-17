@@ -316,7 +316,7 @@ const PREFIXES = { env: ['-u', '--unset', '-C', '--chdir', '-S', '--split-string
 // The subcommands of git that read files and write none, each with the options that keep it
 // so, as READ_ONLY lists them. git reads only after an optional -C <folder>. Any other option
 // keeps git opaque: -c, --output, --ext-diff, --textconv and grep -O run a command or write
-// a file.
+// a file. The value of -M, -C, -B and -U is attached, so they take no next word.
 const GIT_REVS = ['oneline', 'format', 'pretty', 'stat', 'numstat', 'shortstat', 'name-only',
   'name-status', 'patch', 'no-patch', 'graph', 'decorate', 'no-decorate', 'all', 'tags',
   'max-count', 'skip', 'since', 'after', 'until', 'before', 'author', 'committer', 'grep',
@@ -338,10 +338,10 @@ const GIT_READS = new Map(Object.entries({
   status: { short: 'sbuvz', valued: 'u', long: ['short', 'porcelain', 'long', 'verbose',
     'untracked-files', 'ignored', 'ignore-submodules', 'ahead-behind', 'no-ahead-behind',
     'renames', 'no-renames', 'find-renames', 'null', 'show-stash'] },
-  log: { short: 'pnsSGLUiEFPMCz0123456789', valued: 'nSGLUMC', long: GIT_REVS },
-  show: { short: 'pnsSGLUiEFPMCz0123456789', valued: 'nSGLUMC',
+  log: { short: 'pnsSGLUiEFPMCz0123456789', valued: 'nSGL', long: GIT_REVS },
+  show: { short: 'pnsSGLUiEFPMCz0123456789', valued: 'nSGL',
     long: [...new Set([...GIT_REVS, ...GIT_DIFF])] },
-  diff: { short: 'pusUzMCBDRabw0123', valued: 'UMCB', long: GIT_DIFF },
+  diff: { short: 'pusUzMCBDRabw0123456789', long: GIT_DIFF },
   'ls-files': { short: 'cdmoiskuvftzxX', valued: 'xX', long: ['cached', 'deleted', 'modified',
     'others', 'ignored', 'stage', 'killed', 'unmerged', 'directory', 'no-empty-directory',
     'eol', 'deduplicate', 'exclude', 'exclude-from', 'exclude-per-directory',
@@ -351,7 +351,7 @@ const GIT_READS = new Map(Object.entries({
     'show-prefix', 'show-cdup', 'git-dir', 'git-common-dir', 'absolute-git-dir',
     'is-inside-work-tree', 'is-inside-git-dir', 'symbolic', 'symbolic-full-name', 'all', 'tags', 'sq',
     'revs-only', 'no-revs', 'flags', 'no-flags', 'path-format', 'git-path'] },
-  blame: { short: 'bclLsSetfnMCwp', valued: 'LSMC', long: ['root', 'show-stats', 'porcelain',
+  blame: { short: 'bclLsSetfnMCwp0123456789', valued: 'LS', long: ['root', 'show-stats', 'porcelain',
     'line-porcelain', 'incremental', 'show-name', 'show-number', 'show-email', 'abbrev',
     'date', 'reverse', 'first-parent', 'contents', 'ignore-rev', 'ignore-revs-file',
     'minimal', 'encoding'] },
@@ -2606,7 +2606,7 @@ function gitReads(words) {
 // output to the terminal or to a redirect, which the guard reads as a write: no pipe, group
 // or command substitution takes it.
 function readsQuietly(one) {
-  if (one.feeds || one.blind || one.vars) return false;
+  if (one.feeds || one.blind || one.vars || !quotesClose(one.text)) return false;
   const words = plainWords(one.words);
   let at = 0;
   while (at < words.length && CONDITIONS.has(words[at])) at += 1;
@@ -2615,6 +2615,26 @@ function readsQuietly(one) {
   // The command without its text has no redirect, so that opaque reads its options.
   const bare = { ...one, text: '', outputs: [] };
   return READ_ONLY.has(name) && !segmentWrites(bare) && !opaque(bare);
+}
+
+// quotesClose reports whether each quote of text, a simple command of a call, ends in it.
+// segments splits a call also at a ; | & or line break inside quotes, so a command whose
+// quote stays open is part of a longer command, such as one that a pipe feeds.
+function quotesClose(text) {
+  let quote = null;
+  for (let at = 0; at < text.length; at += 1) {
+    const ch = text[at];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+    } else if (ch === '\\') {
+      at += 1;
+    } else if (ch === quote) {
+      quote = null;
+    } else if (quote === null && (ch === "'" || ch === '"')) {
+      quote = ch;
+    }
+  }
+  return quote === null;
 }
 
 // reaches returns the first word of the texts of parts that reaches one of files or a folder
