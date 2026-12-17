@@ -1182,10 +1182,10 @@ test('each JSON type fails each invalid sample in its push', () => {
       const root = fixture();
       const result = push(root, type, [name, sample.doc]);
       assert.equal(result.status, 1, `${type}: ${sample.why}\n${result.out}`);
-      // The lock checks the approval of the criteria before the schema, and the verification
-      // reads the criteria first.
-      const before = { 'acceptance-lock': 'approval, ', verification: 'criteria, ' }[type] ||
-        '(compact JSON, )?';
+      // The lock checks the approval of the criteria before the schema, the verification reads
+      // the criteria first, and a push of demo evidence checks the workflow of the session first.
+      const before = { 'acceptance-lock': 'approval, ', verification: 'criteria, ',
+        'demo-evidence': 'workflow, ' }[type] || '(compact JSON, )?';
       assert.match(result.lines.at(-1),
         new RegExp(`^Checked ${type} \\(${name}\\): ${before}schema; `));
     }
