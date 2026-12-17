@@ -516,11 +516,13 @@ module.exports = (lib) => {
       one.repository !== undefined).map((one) => [one.repository, one.commit]));
     const wanted = manifestOf(data, { ...inputs, minutes: stepMinutes(data, has.steps, names),
       homes, bases, names });
-    // start keeps the minutes of the manifest, as each step does.
+    // start keeps the minutes of the manifest, as each step does; a manifest with no start
+    // gets the targeted-check limit that lock writes.
     let app;
     try {
       app = startOf(lib.commandsOf(plan.text), lib.planAddress(plan.text).url,
-        isObject(has.start) ? has.start.minutes : undefined,
+        isObject(has.start) ? has.start.minutes
+          : targetedLimit(context.inputs || undefined, top, env),
         resolverOf(context.plugin, top, data.commit, env));
     } catch (error) {
       if (error instanceof Missing) return error;
@@ -2044,17 +2046,19 @@ module.exports = (lib) => {
       return findings;
     };
     try {
-      const { minutes: full, inputs } = settingsOf(io, top);
+      const { minutes: full, targeted, inputs } = settingsOf(io, top);
       const install = installsOf(wanted.put_back.base, { homes, minutes: full,
         install: installOf(inputs, top, io.env), folders: folderSettings(inputs, top, io.env) });
       if (install.length) wanted.install = install;
-      // start keeps the minutes of the manifest, as each step does, and without the plan, as
-      // in Verify, its command and port as written.
+      // start keeps the minutes of the manifest, as each step does, or with no start the
+      // targeted-check limit that lock writes, and without the plan, as in Verify, its command
+      // and port as written.
       const resolve = resolverOf(io.plugin, top, data.commit, io.env);
       const written = isObject(stored.start) ? stored.start : undefined;
       let app;
       if (plan) {
-        app = startOf(plan.commands, plan.address, written && written.minutes, resolve);
+        app = startOf(plan.commands, plan.address, written ? written.minutes : targeted,
+          resolve);
       } else if (written) {
         const { resolve: _, ...rest } = written;
         app = withResolve(rest, resolve);
@@ -2113,16 +2117,27 @@ module.exports = (lib) => {
     return [];
   }
 
-  // settingsOf returns { minutes, inputs } of the install that lock --verify computes: the
-  // full-suite limit of the settings of the inputs.json of the run (homeStart of lib/start.cjs),
-  // or of the harness report of top outside a run, as lock writes them, and inputs, the path of
-  // that inputs.json, or undefined outside a run. Limits of another form exit 3 with the fix.
+  // settingsOf returns { minutes, targeted, inputs } of what lock --verify computes: the
+  // full-suite limit of the install and the targeted-check limit of start, of the settings of
+  // the inputs.json of the run (homeStart of lib/start.cjs), or of the harness report of top
+  // outside a run, as lock writes them, and inputs, the path of that inputs.json, or undefined
+  // outside a run. Limits of another form exit 3 with the fix.
   function settingsOf(io, top) {
     const inputs = starts.runId(io, 'lock --verify')
       ? starts.homeStart(io, undefined, undefined, 'lock --verify').inputs : undefined;
     const limit = limits({ inputs, top, env: io.env });
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
-    return { minutes: limit.minutes.full_suite, inputs };
+    return { minutes: limit.minutes.full_suite, targeted: limit.minutes.targeted_checks,
+      inputs };
+  }
+
+  // targetedLimit returns the targeted-check limit of the run's repository at top, with
+  // inputs, the path of the run's inputs.json or none, as writeManifest takes it for start.
+  // Inputs that cannot be read throw a Missing with the fix.
+  function targetedLimit(inputs, top, env) {
+    const limit = limits({ inputs, top, env });
+    if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
+    return limit.minutes.targeted_checks;
   }
 
   // verifyPlan returns the findings of lock --verify on build_plan and step_manifest of data,

@@ -5799,8 +5799,9 @@ test('lock --verify finds a changed app start, and takes it as written without t
     '"npm run dev", and the lock and build-plan version 1 give "npm start".');
   assert.equal(differs((one) => { one.start.port = 8080; }), '  /start/port is 8080, and the ' +
     'lock and build-plan version 1 give 3000.');
+  // With no start, the lock's limit of the targeted checks stands for its minutes.
   assert.equal(differs((one) => { delete one.start; }), '  /start is null, and the lock and ' +
-    'build-plan version 1 give {"command":"npm start","port":3000}.');
+    'build-plan version 1 give {"command":"npm start","port":3000,"minutes":5}.');
   // The minutes stay as written, as those of each step.
   exitsWith(verifyWith((one) => { one.start.minutes = 9; }), 0);
   // In Verify the start is the one of the manifest.
