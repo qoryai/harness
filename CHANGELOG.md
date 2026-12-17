@@ -4564,6 +4564,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `reviewing-changes` reads the earlier findings of a hook from
+  `qory.hook_session.previous_findings`, so a hook's next red run repeats or closes them
+  by `id` and raises none twice.
 - `matrix` counts demo evidence only from a Record demos session: the newest `demo-evidence`
   version of a scenario, never an older one, and for a film or pictures only a `media`
   version that a Record demos session pushed and that is neither withdrawn nor cancelled.
