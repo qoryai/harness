@@ -321,7 +321,7 @@ test('the stack names the step manifest that qory runs before the session of Ver
     return found[1].replace(/\n +/g, ' ');
   };
   const entry = entryOf('verify-implementation');
-  assert.ok(entry.endsWith(', before_session: {artifact: acceptance-lock, member: ' +
+  assert.ok(entry.includes(', before_session: {artifact: acceptance-lock, member: ' +
     'step_manifest, pinned_by: {artifact: acceptance-criteria, member: criteria.version}, ' +
     'pushed_by: write-acceptance-checks}'), entry);
   // record-demos, the first session of the Verify run when the work item has demo
@@ -329,7 +329,8 @@ test('the stack names the step manifest that qory runs before the session of Ver
   // starts a later session only when its workflow has the same declaration.
   const declared = (name) => {
     const line = entryOf(name);
-    return line.slice(line.indexOf(', before_session: '));
+    const start = line.indexOf(', before_session: ');
+    return line.slice(start, line.indexOf('}', line.indexOf('pushed_by: ', start)) + 1);
   };
   assert.equal(declared('record-demos'), declared('verify-implementation'));
   // No other workflow runs steps before its session.
@@ -340,7 +341,8 @@ test('the stack declares write-acceptance-checks with tier balanced, access writ
   'plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes('\n  write-acceptance-checks: {name: Write acceptance checks, tier: ' +
-    'balanced, access: write,\n    plan: build-plan}\n'));
+    'balanced, access: write,\n    plan: build-plan,\n    hook_points: {after-checks-locked: ' +
+    '{at: end, kinds: [check, review, enrich]}}}\n'));
   const settings = JSON.parse(read(SOFTWARE, 'settings/claude/settings.json'));
   for (const rule of ['Skill(harness:workflow-write-acceptance-checks)',
     'Skill(harness:writing-acceptance-checks)', 'Skill(harness:checking-acceptance-checks)',

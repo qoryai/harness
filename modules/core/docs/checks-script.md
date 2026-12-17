@@ -31,12 +31,13 @@ questions of an `answer` point.
 
 ## Role notes
 
-`notes` writes the text of the role notes of an agent's start to `.notes/<agent>-<k>.md` of
-the artifact folder (`verbs/notes.cjs:281-285`). The file is outside `.reports`, because
-the guard of `.reports` denies a shell command that reads a file there on some runtimes.
+`notes` writes the text of the role notes of an agent's start, and the notes of enrich hooks,
+to `.notes/<agent>-<k>.md` of the artifact folder (`verbs/notes.cjs:306-310`). The file is
+outside `.reports`, because the guard of `.reports` denies a shell command that reads a file
+there on some runtimes.
 
 The record `.reports/note-starts.json` keeps the SHA-256 of each notes file
-(`verbs/notes.cjs:284-288`). The guard of `.reports` keeps agents from writing the record,
+(`verbs/notes.cjs:309-313`). The guard of `.reports` keeps agents from writing the record,
 but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes file.
 
 ## Versions of an artifact

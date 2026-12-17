@@ -51,6 +51,10 @@ const reviewComments = require('../types/review-comments.cjs');
 //   adds them;
 // - suite: the state of the result of the full suite, which findings round reads. One skill at
 //   most adds it;
+// - hook_program(io, hook, folder): writes the program of a workflow hook, as hooks.json lists
+//   it, into folder from the place that the run pinned before the session, and returns
+//   { file }, or { cause } when it cannot, which the verb hooks runs. One skill at most adds
+//   it;
 // - tree(cwd, env, plugin): the paths of the files of the working folder cwd, each from cwd, or
 //   null when it lists none there, which notes --tree reads, with plugin the plugin folder of
 //   the verb, from which a lister finds the harness home. A lister may add the files of the
@@ -311,7 +315,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], verbs: {}, items: [],
     questionRules: [], changeKinds: [], points: [], ledger: null, suite: null, trees: [],
-    end: null, inputs: null, finding_kinds: null, ends_without_verdict: [],
+    end: null, inputs: null, hook_program: null, finding_kinds: null, ends_without_verdict: [],
     unfinished: {}, loop_ends_with: {}, writes_in_any_stage: [],
   };
   const kinds = [];
@@ -394,6 +398,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
         'skill adds a second reader or no function.');
     }
     if (added.inputs) registry.inputs = added.inputs;
+    if (added.hook_program) registry.hook_program = added.hook_program;
   }
   registry.finding_kinds = findingKinds(kinds);
   registry.types.push(...CORE_TYPES);

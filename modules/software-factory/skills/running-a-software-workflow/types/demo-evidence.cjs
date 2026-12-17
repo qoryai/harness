@@ -1,14 +1,23 @@
 // The check of the type demo-evidence: scenario-<N>.json, one artifact per demo scenario,
-// against schemas/demo-evidence.schema.json and the newest demo script of the scenario.
+// against schemas/demo-evidence.schema.json and the newest demo script of the scenario. A push
+// from a session whose QORY_SESSION_WORKFLOW is not Record demos is refused; a push with no
+// such variable is not.
 'use strict';
 
 module.exports = (lib) => {
-  const { jsonFile, newestNamed, parseJson, plural, scenarioFile, short, SCENARIO_JSON } = lib;
-
-  // The type of the media version by the evidence that was stored.
-  const MEDIA = { film: 'demo-video', pictures: 'screenshot' };
+  const { MEDIA, RECORD_DEMOS, jsonFile, newestNamed, parseJson, plural, scenarioFile, short,
+    SCENARIO_JSON } = lib;
 
   function demoEvidence(run, files) {
+    if (run.context.mode === 'push') {
+      run.did('workflow');
+      const workflow = (run.context.env || process.env).QORY_SESSION_WORKFLOW;
+      if (workflow && workflow !== RECORD_DEMOS) {
+        run.find('Push no demo evidence from this session: only Record demos pushes it.\n' +
+          `This session runs the workflow ${workflow}.`);
+        return;
+      }
+    }
     const one = scenarioFile(run, 'demo-evidence', files);
     if (!one) return;
     const data = jsonFile(run, 'demo-evidence', one.name, files.get(one.name));

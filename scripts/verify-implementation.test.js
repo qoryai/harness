@@ -540,6 +540,23 @@ const check = (criterion, state, extra = {}) => ({ criterion, path: `tests/${cri
 const LOCKED_SHA = 'c'.repeat(64);
 const REPOSITORIES = 'example-org/shop,example-org/web';
 
+// The writer of a version that a Record demos session pushed, and the media type of each
+// evidence that has media.
+const RECORDED = { kind: 'run', run_id: 'run_1', workflow: 'record-demos' };
+const MEDIA = { film: 'demo-video', pictures: 'screenshot' };
+
+// stored returns the entry of index.json of version number, with id, pushed by RECORDED, with
+// the members of fields in place of those.
+const stored = (id, number, fields = {}) => ({ id, number, writer: RECORDED, cancelled: false,
+  stage_id: 'st_6ns22c4pav', note: null, at: '2026-11-21T10:00:00Z', files: [], approvals: [],
+  ...fields });
+
+// listing returns the entry of index.json of name of type with versions, newest first.
+const listing = (type, name, versions) => ({ type, name, stage_id: 'st_6ns22c4pav',
+  approved_version: null, changed_after_approval: false, versions,
+  newest_version: versions.filter((one) => !one.cancelled).reduce((top, one) =>
+    (top === null || one.number > top ? one.number : top), null) });
+
 // work returns { dir, store, server, bin, commit, plugin, home, steps, launched }: a checkout
 // with one commit,
 // the local store of the run with the approved criteria of the testdata, a copy of it that
@@ -547,8 +564,10 @@ const REPOSITORIES = 'example-org/shop,example-org/web';
 // qory whose pull prints that copy, a plugin folder, and a harness home whose inputs.json has
 // the commit as the start of the checkout and, as qory.start_artifacts, the launch snapshot:
 // another copy of that store, which launch changes when given. Each option adds one part:
-// records, ledger, evidence, and the layout of the plugin folder. forge changes the local
-// store after the copy, as an agent can, and down lists the types that the fake qory cannot
+// records, ledger, evidence, and the layout of the plugin folder. Each evidence is version 1 of
+// its scenario, and with a film or pictures names version 1 of its demo-video or screenshot as
+// media; index.json lists both as pushed by a Record demos session (RECORDED). forge changes
+// the local store after the copy, as an agent can, and down lists the types that the fake qory cannot
 // pull. lock changes the fields of the lock, and start the members of qory in inputs.json;
 // home false writes no inputs.json. second is the record of the second run after the
 // records: by default one that ran no check again, for the newest record of this run, lock 1
@@ -587,6 +606,14 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
       files: [{ filename: 'acceptance-lock.json',
         sha256: crypto.createHash('sha256').update(lockText).digest('hex') }],
       approvals: [] }] });
+  for (const [scenario, doc] of Object.entries(evidence)) {
+    const type = MEDIA[doc.evidence || 'film'];
+    write(path.join(store, 'demo-evidence', scenario, 'v1', `${scenario}.json`), {
+      scenario, commit, planned: 'film', evidence: 'film', verdict: 'passed', steps: [],
+      ...(type ? { media: { type, name: scenario, version: 1 } } : {}), ...doc });
+    index.artifacts.push(listing('demo-evidence', scenario, [stored(`av_de_${scenario}`, 1)]));
+    if (type) index.artifacts.push(listing(type, scenario, [stored(`av_m_${scenario}`, 1)]));
+  }
   write(path.join(store, 'index.json'), index);
   // The harness home is the home of the plugin folder, which the checks find from it.
   const harness = pluginHome(plugin) || next('harness');
@@ -599,10 +626,6 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
       sha256: crypto.createHash('sha256').update(lockText).digest('hex'), ...source });
   }
   if (ledger) write(path.join(store, 'build-ledger', 'main', 'v1', 'build-ledger.json'), ledger);
-  for (const [scenario, doc] of Object.entries(evidence)) {
-    write(path.join(store, 'demo-evidence', scenario, 'v1', `${scenario}.json`), {
-      scenario, commit, planned: 'film', evidence: 'film', verdict: 'passed', steps: [], ...doc });
-  }
   if (served) served(store);
   const launched = next('start');
   fs.cpSync(store, launched, { recursive: true });
@@ -1175,6 +1198,118 @@ test('matrix: demo evidence of another commit, with no media or for another titl
     ['ac-1', 'The demo evidence of scenario-1 is of another commit than the verified one.'],
     ['ac-2', 'The demo evidence of scenario-1 is of another commit than the verified one.'],
     ['ac-3', 'The demo of scenario-2 passed with no film and no pictures.']]);
+});
+
+// reindexed returns a served function of work that changes the index.json of the store by
+// change, a function of the parsed index and of entry, which returns the artifact of type and
+// name.
+const reindexed = (change) => (store) => {
+  const file = path.join(store, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  change(index, (type, name) => index.artifacts.find((one) => one.type === type &&
+    one.name === name));
+  write(file, index);
+};
+
+// reasons returns [criterion, reason] of each row of not_verified that matrix writes for wk.
+const reasons = (wk) => {
+  const got = matrix(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  return verification(wk).not_verified.map((one) => [one.criterion, one.reason]);
+};
+
+// green returns the records of a green locked check of ac-4.
+const green = () => [{ checks: [check('ac-4', 'green')] }];
+const VERIFY = { kind: 'run', run_id: 'run_1', workflow: 'verify-implementation' };
+
+test('matrix: demo evidence counts only when Record demos pushed it, newest first', () => {
+  const foreign = (scenario) => `The demo of ${scenario} is not from Record demos.`;
+  // Catches: evidence of any writer read as a demo, so that a Verify session or a person makes
+  // a demo criterion met.
+  const others = work({ records: green(), evidence: DEMO_1, served: reindexed((index, entry) => {
+    entry('demo-evidence', 'scenario-1').versions[0].writer = VERIFY;
+    entry('demo-evidence', 'scenario-2').versions[0].writer =
+      { kind: 'person', name: 'Sam Example' };
+  }) });
+  assert.deepEqual(reasons(others), [['ac-1', foreign('scenario-1')],
+    ['ac-2', foreign('scenario-1')], ['ac-3', foreign('scenario-2')]]);
+  // Catches: a fallback to the older version of Record demos under a newer one from Verify.
+  const newer = work({ records: green(), evidence: DEMO_1, served: (store) => {
+    const folder = path.join(store, 'demo-evidence', 'scenario-1');
+    fs.cpSync(path.join(folder, 'v1'), path.join(folder, 'v2'), { recursive: true });
+    reindexed((index, entry) => {
+      const artifact = entry('demo-evidence', 'scenario-1');
+      artifact.versions.unshift(stored('av_de_scenario-1_2', 2, { writer: VERIFY }));
+      artifact.newest_version = 2;
+    })(store);
+  } });
+  assert.deepEqual(reasons(newer), [['ac-1', foreign('scenario-1')],
+    ['ac-2', foreign('scenario-1')]]);
+  // Evidence that is withdrawn, or that a cancelled run pushed, is no evidence.
+  const none = 'The run has no demo evidence of its scenario.';
+  const withdrawn = work({ records: green(), evidence: DEMO_1, served: reindexed((index, entry) => {
+    const artifact = entry('demo-evidence', 'scenario-2');
+    artifact.versions.unshift(stored('av_de_scenario-2_2', 2, { withdrawn: true }));
+    artifact.newest_version = 2;
+  }) });
+  assert.deepEqual(reasons(withdrawn), [['ac-3', none]]);
+  const cancelled = work({ records: green(), evidence: DEMO_1, served: reindexed((index, entry) => {
+    const artifact = entry('demo-evidence', 'scenario-2');
+    artifact.versions[0].cancelled = true;
+    artifact.newest_version = null;
+  }) });
+  assert.deepEqual(reasons(cancelled), [['ac-3', none]]);
+});
+
+test('matrix: a film or pictures count only as a version from Record demos that counts', () => {
+  const film = 'The demo of scenario-1 has no film from Record demos.';
+  const pictures = 'The demo of scenario-2 has no pictures from Record demos.';
+  // media changes the media entry of index.json of each scenario of DEMO_1 by change.
+  const media = (change) => work({ records: green(), evidence: DEMO_1,
+    served: reindexed((index, entry) => {
+      change(index, entry('demo-video', 'scenario-1'));
+      change(index, entry('screenshot', 'scenario-2'));
+    }) });
+  const both = [['ac-1', film], ['ac-2', film], ['ac-3', pictures]];
+  // Catches: a film read as shown with no check that it exists, or by its writer.
+  assert.deepEqual(reasons(media((index, artifact) => {
+    index.artifacts.splice(index.artifacts.indexOf(artifact), 1);
+  })), both);
+  assert.deepEqual(reasons(media((index, artifact) => {
+    artifact.versions[0].writer = VERIFY;
+  })), both);
+  assert.deepEqual(reasons(media((index, artifact) => {
+    artifact.versions[0].cancelled = true;
+    artifact.newest_version = null;
+  })), both);
+  assert.deepEqual(reasons(media((index, artifact) => {
+    artifact.versions.unshift(stored(`${artifact.versions[0].id}_2`, 2, { withdrawn: true }));
+    artifact.newest_version = 2;
+  })), both);
+  // media that names a version of another type, or another version, shows nothing.
+  const other = work({ records: green(), evidence: { ...DEMO_1,
+    'scenario-1': { ...DEMO_1['scenario-1'],
+      media: { type: 'screenshot', name: 'scenario-1', version: 1 } },
+    'scenario-2': { ...DEMO_1['scenario-2'],
+      media: { type: 'screenshot', name: 'scenario-2', version: 2 } } } });
+  assert.deepEqual(reasons(other), both);
+});
+
+test('matrix: a failed demo that Record demos did not push is no failed scenario', () => {
+  // Catches: a failed scenario, or a not met criterion, from evidence of another workflow.
+  const failed = { verdict: 'failed', class: 'product',
+    steps: [{ step: 1, verdict: 'failed', finding: 'The page is empty.' }] };
+  const wk = work({ records: green(), evidence: { ...DEMO_1,
+    'scenario-2': { ...DEMO_1['scenario-2'], ...failed },
+    'scenario-9': { title: 'Print the reply', ...failed } },
+  served: reindexed((index, entry) => {
+    entry('demo-evidence', 'scenario-2').versions[0].writer = VERIFY;
+    entry('demo-evidence', 'scenario-9').versions[0].writer = VERIFY;
+  }) });
+  assert.deepEqual(reasons(wk),
+    [['ac-3', 'The demo of scenario-2 is not from Record demos.']]);
+  assert.deepEqual(verification(wk).failed_scenarios, []);
+  assert.deepEqual(recordOf(wk).failed_scenarios, []);
 });
 
 test('matrix: two families, and unknown for no model', () => {
@@ -2024,7 +2159,9 @@ test('the stack lists verify-implementation with write-no-push and the review wi
   assert.ok(stack.includes('\n  verify-implementation: {name: Verify implementation, tier: ' +
     'thinking,\n    access: write-no-push, judges: false,\n    before_session: {artifact: ' +
     'acceptance-lock, member: step_manifest,\n      pinned_by: {artifact: acceptance-criteria, ' +
-    'member: criteria.version},\n      pushed_by: write-acceptance-checks}}\n'));
+    'member: criteria.version},\n      pushed_by: write-acceptance-checks},\n    hook_points: ' +
+    '{before-matrix: {at: start, kinds: [check, enrich]},\n      after-verify: {at: end, kinds: ' +
+    '[check, review, enrich]}}}\n'));
   // No line of the stack is over 100 characters.
   assert.deepEqual(stack.split('\n').filter((line) => line.length > 100), []);
   // The entry sets no plan: Verify pushes the matrix and the walkthrough, and no code.

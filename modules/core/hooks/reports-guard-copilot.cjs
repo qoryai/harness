@@ -4,6 +4,9 @@
 // permissionDecisionReason. With no decision, the call runs.
 'use strict';
 
+const failed = require('./hook-env.cjs').load();
+// The hook runs as outside a run; stderr shows why.
+if (failed) process.stderr.write(`${failed.stack || failed}\n`);
 const { readGuardInput, safeDecide } = require('./reports-guard.cjs');
 
 const KINDS = {

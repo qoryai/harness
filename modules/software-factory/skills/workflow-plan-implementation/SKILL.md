@@ -49,7 +49,8 @@ plan reviewer, the scenario writer and the questions writer.
    `acceptance-criteria.json` of step 2, whose path you give it, the files that its change
    touches, the tests of that area, and the commands that run one test file and the app. In
    change mode, give it the lines "Changed:" and "Added:" of `changes`, quoted, for those
-   criteria only.
+   criteria only. With the explorer's report, run `<skill folder>/checks.cjs hooks
+   after-code-map`.
 4. Run `notes` for the planner with `--files` and the paths under the explorer's "Facts:".
    Start ${qory:agents/planner} with the input file's path, the artifact
    folder, the run's number, the notes, the "Further repositories" line, the lines of

@@ -7,6 +7,10 @@
 // removes the cache of the lock.
 'use strict';
 
+// Claude Code gives the project folder as the hook's argument.
+const failed = require('./hook-env.cjs').load({ CLAUDE_PROJECT_DIR: process.argv[2] });
+// The hook runs as outside a run; stderr shows why.
+if (failed) process.stderr.write(`${failed.stack || failed}\n`);
 const { readInput, check, rootOf, clearCache } = require('./end-gate.cjs');
 
 const input = readInput();

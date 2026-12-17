@@ -1,6 +1,7 @@
 // The hook commands that the fragments of modules/core/settings/ register, and the checks of
-// scripts/check.sh on them: each command parses with sh and bash, passes shellcheck, and runs
-// a file of modules/core/hooks/ that passes `node --check`.
+// scripts/check.sh on them: each shell command parses with sh and bash and passes shellcheck,
+// each command with args names its program by an absolute path, and each command runs a file
+// of modules/core/hooks/ that passes `node --check`.
 //
 // Usage: node scripts/hook-commands.js [CORE_DIR]
 // CORE_DIR is a folder with settings/ and hooks/; the default is modules/core. The script
@@ -15,21 +16,21 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// The fragments, relative to settings/. Gemini CLI starts a hook through `bash -c`; the other
-// runtimes start it through the shell of the system, so those commands must also run in sh.
-const FRAGMENTS = ['claude/settings.json', 'codex/config.toml', 'copilot/hooks.json',
-  'cursor/hooks.json', 'gemini/settings.json'];
-const BASH_ONLY = new Set(['gemini/settings.json']);
-
-// hookCommands returns each command that a fragment under dir (a settings/ folder) registers as
-// a hook, as { file, command }, where file is the path of the fragment below dir. Copilot CLI
-// names a command `bash`; the other JSON fragments name it `command`. Codex registers it as a
-// line `command = "..."` of its TOML, and a TOML basic string reads as a JSON string.
+// hookCommands returns each command that a fragment under dir (a settings/ folder, with one
+// folder per runtime) registers as a hook, as { file, command }, or { file, command, args } for
+// a command that the runtime starts with no shell, where file is the path of the fragment below
+// dir. Copilot CLI names a shell command `bash`; the other JSON fragments name it `command`.
+// Codex registers it as a line `command = "..."` of its TOML, and a TOML basic string reads as
+// a JSON string.
 function hookCommands(dir) {
   const found = [];
   const walk = (file, value) => {
     if (Array.isArray(value)) value.forEach((one) => walk(file, one));
     else if (value !== null && typeof value === 'object') {
+      if (typeof value.command === 'string' && Array.isArray(value.args)) {
+        found.push({ file, command: value.command, args: value.args });
+        return;
+      }
       for (const [key, one] of Object.entries(value)) {
         if (typeof one === 'string' && (key === 'command' || key === 'bash')) {
           found.push({ file, command: one });
@@ -37,12 +38,17 @@ function hookCommands(dir) {
       }
     }
   };
-  for (const file of FRAGMENTS.filter((one) => one.endsWith('.json'))) {
-    walk(file, JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).hooks);
-  }
-  const toml = fs.readFileSync(path.join(dir, 'codex/config.toml'), 'utf8');
-  for (const [, quoted] of toml.matchAll(/^command = (".*")$/gm)) {
-    found.push({ file: 'codex/config.toml', command: JSON.parse(quoted) });
+  for (const runtime of fs.readdirSync(dir).sort()) {
+    for (const name of fs.readdirSync(path.join(dir, runtime)).sort()) {
+      const file = `${runtime}/${name}`;
+      const text = fs.readFileSync(path.join(dir, file), 'utf8');
+      if (name.endsWith('.json')) walk(file, JSON.parse(text).hooks);
+      else if (name.endsWith('.toml')) {
+        for (const [, quoted] of text.matchAll(/^command = (".*")$/gm)) {
+          found.push({ file, command: JSON.parse(quoted) });
+        }
+      }
+    }
   }
   return found;
 }
@@ -61,9 +67,9 @@ function hasShellcheck() {
   return run('shellcheck', ['--version']).status === 0;
 }
 
-// checkCommands returns one finding string for each failed check of the commands: sh -n and
-// bash -n on each, shellcheck -s sh on each, and shellcheck -s bash on the commands that only
-// run in bash. Each command goes to a file of a scratch folder that this function removes.
+// checkCommands returns one finding string for each failed check of the shell commands: sh -n,
+// bash -n, shellcheck -s sh and shellcheck -s bash on each. Each command goes to a file of a
+// scratch folder that this function removes.
 function checkCommands(commands, { shellcheck }) {
   const findings = [];
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'hook-commands-'));
@@ -74,8 +80,7 @@ function checkCommands(commands, { shellcheck }) {
       fs.writeFileSync(script, `${command}\n`);
       const checks = [['sh', ['-n', script]], ['bash', ['-n', script]]];
       if (shellcheck) {
-        checks.push(['shellcheck', ['-s', 'sh', script]]);
-        if (BASH_ONLY.has(file)) checks.push(['shellcheck', ['-s', 'bash', script]]);
+        checks.push(['shellcheck', ['-s', 'sh', script]], ['shellcheck', ['-s', 'bash', script]]);
       }
       for (const [program, args] of checks) {
         const ran = run(program, args);
@@ -97,8 +102,11 @@ function checkCommands(commands, { shellcheck }) {
 function checkHookFiles(hooksDir, commands) {
   const findings = [];
   const files = new Set(fs.readdirSync(hooksDir).filter((one) => one.endsWith('.cjs')));
-  for (const { file, command } of commands) {
-    for (const [, name] of command.matchAll(/\/hooks\/([A-Za-z0-9._-]+)"/g)) {
+  for (const { file, command, args } of commands) {
+    const names = args
+      ? args.map((arg) => /\/hooks\/([A-Za-z0-9._-]+)$/.exec(arg)).filter(Boolean)
+      : [...command.matchAll(/\/hooks\/([A-Za-z0-9._-]+)"/g)];
+    for (const [, name] of names) {
       if (!files.has(name)) findings.push(`${file}: the command runs hooks/${name}, which is missing.`);
     }
   }
@@ -141,6 +149,21 @@ function checkCommandNames(commands) {
   return findings;
 }
 
+// checkExec returns one finding string for each command with args, which the runtime starts
+// with no shell, whose program is no absolute path or whose args are not all strings.
+function checkExec(commands) {
+  const findings = [];
+  for (const { file, command, args } of commands) {
+    if (!path.isAbsolute(command)) {
+      findings.push(`${file}: name the program ${command} by its absolute path.`);
+    }
+    if (!args.every((arg) => typeof arg === 'string')) {
+      findings.push(`${file}: make each element of args of ${command} a string.`);
+    }
+  }
+  return findings;
+}
+
 // check runs every check on the core folder and returns { findings, skipped }, where skipped
 // is the text of a check that did not run, or ''. A missing shellcheck is a finding when
 // required is true.
@@ -154,9 +177,11 @@ function check(core, { required }) {
     if (required) findings.push(text);
     else skipped = `${text} The shellcheck checks did not run.`;
   }
-  findings.push(...checkCommands(commands, { shellcheck }));
+  const shell = commands.filter((one) => !one.args);
+  findings.push(...checkCommands(shell, { shellcheck }));
+  findings.push(...checkExec(commands.filter((one) => one.args)));
   findings.push(...checkHookFiles(path.join(core, 'hooks'), commands));
-  findings.push(...checkCommandNames(commands));
+  findings.push(...checkCommandNames(shell));
   return { commands, findings, skipped };
 }
 
@@ -172,5 +197,5 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { hookCommands, checkCommands, checkHookFiles, checkCommandNames, check,
-  hasShellcheck };
+module.exports = { hookCommands, checkCommands, checkHookFiles, checkCommandNames, checkExec,
+  check, hasShellcheck };

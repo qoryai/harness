@@ -8,6 +8,9 @@
 // removes the cache of the lock.
 'use strict';
 
+const failed = require('./hook-env.cjs').load();
+// The hook runs as outside a run; stderr shows why.
+if (failed) process.stderr.write(`${failed.stack || failed}\n`);
 const { readInput, check, rootOf, clearCache } = require('./end-gate.cjs');
 
 function end(text) {

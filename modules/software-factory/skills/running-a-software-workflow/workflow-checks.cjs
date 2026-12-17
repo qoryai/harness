@@ -107,6 +107,7 @@ function workflowChecks(core) {
     mockupScreens: scenarios.mockupScreens });
   Object.assign(lib, require('./lib/check-commands.cjs')(lib));
   Object.assign(lib, require('./lib/build.cjs')(lib));
+  Object.assign(lib, require('./lib/demo-evidence.cjs')(lib));
   Object.assign(lib, require('./lib/criteria-limit.cjs')(lib));
   Object.assign(lib, require('./lib/plan.cjs')(lib));
   Object.assign(lib, require('./lib/demo-script.cjs')(lib));
@@ -245,6 +246,8 @@ function workflowChecks(core) {
       name !== 'folder'), withIo),
     // The state of the result of the full suite, which findings round reads.
     suite: require('./lib/suite.cjs'),
+    // The reader of a workflow hook's program, which the verb hooks runs.
+    hook_program: withIo(require('./lib/hook-program.cjs')(lib)),
     // The files that git tracks in the working folder and in each other folder of the run,
     // which notes --tree reads. It binds env to the home of plugin, the plugin folder of the
     // verb, since a git call that fails shows its error line with the key shapes of the run.

@@ -8,6 +8,21 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The software factory's `process.yaml` has `type_settings`: the type settings of each
+  session need `full_suite`, true or false.
+- `checks.cjs notes` adds the notes of the enrich hooks of the run to an agent's start,
+  after its role notes: the text of each file that `qory.hook_notes` of `inputs.json`
+  lists. An empty file adds nothing.
+- The `software` stack declares hook points: `after-plan`, `after-checks-locked`,
+  `after-implementation-round`, `after-review-round`, `after-small-change` and
+  `after-verify` for `check`, `review` and `enrich` hooks, and `before-matrix` for `check`
+  and `enrich` hooks. `extending.hooks` sets 3 hooks per point, 10 per workflow and 10
+  minutes each.
+- The `software` stack declares two hook points inside a session for `check` and `enrich`
+  hooks: `after-code-map` in `plan-implementation` and `after-deliverable` in
+  `implement-plan`. `checks.cjs hooks <point>` runs the hooks of a point and records each in
+  `.reports/hooks-<session>.json`. The end check fails a session that reached such a point
+  with no record of its hooks.
 - `analyze-feedback` picks the stage where a work item taken in from a change request
   starts, as `start_stage.picked_by` of Deliver sets. With no stage in `work-item show` and
   a `change-description` of Qory Apiary in the artifacts, the triager reads that
@@ -2745,6 +2760,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each runtime hook starts `node` with an empty environment and takes the session's
+  environment from the file in `qory.session_env` of `inputs.json`, so no variable that the
+  agent sets later reaches a hook; Claude Code starts its hooks with no shell.
+
 - `analyze-feedback` runs in its own process and records `changes-requested` when
   `feedback build` prints "Build: needed", so `then` moves Deliver back to Build, and
   `passed` otherwise, also when it finds no new feedback, so that fixes that an earlier run
@@ -4297,10 +4316,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `disableAllHooks` to `false`, so a user's settings file cannot switch off the hook. On
   Gemini CLI, Cursor and Copilot CLI, a hook before each tool call denies a write of
   `.reports/*.json` and a shell command on `.reports` other than `checks.cjs`, also as text
-  that Copilot CLI's `write_bash` types into a running shell. On Gemini CLI, the settings
-  keep `QORY_RUN_ID`, `QORY_RUN_API`, `QORY_HARNESS_HOME` and the proxy variables in the
-  hooks' environment, which Gemini CLI otherwise clears when `GITHUB_SHA` is set. `report`
-  run again on unchanged bytes adds no result, so it counts no fix.
+  that Copilot CLI's `write_bash` types into a running shell. `report` run again on unchanged
+  bytes adds no result, so it counts no fix.
 - An answer settles what it states. An answer that states limits and gives the choice back,
   such as "Keep the current PostgreSQL. What do you recommend for the report tables?",
   settles only those limits. Before, the run read every answer as a full choice: a writer
@@ -4547,6 +4564,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `reviewing-changes` reads the earlier findings of an agent hook from
+  `qory.hook_session.previous_findings`, so a hook's next red run repeats or closes them
+  by `id` and raises none twice.
+- `matrix` counts demo evidence only from a Record demos session: the newest `demo-evidence`
+  version of a scenario, never an older one, and for a film or pictures only a `media`
+  version that a Record demos session pushed and that is neither withdrawn nor cancelled.
+  Evidence from another session leaves its criterion not verified, with a reason, and is no
+  failed scenario.
+- The push check of `verification` reads `demo-evidence`, and refuses a met row of a
+  criterion with a demo check that the evidence does not show met on `target_version`, as
+  `matrix` judges it.
+- The push check of `demo-evidence` refuses a push from a session whose workflow, in
+  `QORY_SESSION_WORKFLOW`, is not Record demos. A push with no such variable passes.
 - `checks.cjs paths` runs the git commands whose exit other than 0 is a result, and exits 0
   with it: `paths conflicts` lists the conflicting files of a merge, `paths markers` the
   lines with a conflict marker, and `paths restore` restores paths from a commit and leaves a

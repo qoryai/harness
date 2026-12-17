@@ -122,7 +122,8 @@ test('the skill prints the round once with the earlier findings, and qory sends 
 test('the stack lists review-implementation read only, with its review group and no plan', () => {
   const stack = read(ROOT, 'stacks/software/qory-stack.yaml');
   assert.ok(stack.includes('\n  review-implementation: {name: Review implementation, tier: ' +
-    'thinking, access: read,\n    review_group: reviewers}\n'));
+    'thinking, access: read,\n    review_group: reviewers,\n    hook_points: ' +
+    '{after-review-round: {at: end, kinds: [check, review, enrich]}}}\n'));
   const manifest = read(SOFTWARE, 'qory-module.yaml');
   assert.match(manifest, /\n {2}agents:\n {4}reviewers: many\n/);
   assert.ok(manifest.includes('\n    reviewers: [code-reviewer, test-reviewer, ' +

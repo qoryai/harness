@@ -1668,14 +1668,16 @@ $OUT"
 	pass "$1"
 }
 
-# The hook commands that the settings of core register. Each command passes sh -n, bash -n and
-# shellcheck, and each file of modules/core/hooks passes node --check. This step needs no qory,
+# The hook commands that the settings of core register. Each shell command passes sh -n, bash -n
+# and shellcheck, each command with args names its program by an absolute path, and each file of
+# modules/core/hooks passes node --check. This step needs no qory,
 # so it runs before the first qory call. Without shellcheck on the PATH, it skips the shellcheck
 # checks and prints the line SKIP, unless the variable CI is set: there, a missing shellcheck
 # fails the step. scripts/hook-commands.test.js tests the step on a bad command and a bad file.
 expect "the hook commands pass shellcheck, node --check and sh -n/bash -n" 0 "$ROOT" node scripts/hook-commands.js
 printf '%s\n' "$OUT" | grep '^SKIP' >&2
 expect "the tests of the hook command checks pass" 0 "$ROOT" node --test scripts/hook-commands.test.js
+expect "the tests of the hooks' environment pass" 0 "$ROOT" node --test scripts/hook-env.test.js
 
 run "$ROOT" "$QORY" version
 [ "$RC" -eq 0 ] || fail "qory version exits 0 (exit status $RC)"
@@ -3227,6 +3229,8 @@ expect "the outbox tests pass" 0 "$ROOT" node --test scripts/outbox.test.js
 # The tests of the notes in an agent's start: the notes verb, and the report check of the list
 # "Notes read:".
 expect "the notes tests pass" 0 "$ROOT" node --test scripts/notes.test.js
+# The tests of the workflow hooks at a point inside a session: the hooks verb.
+expect "the hooks tests pass" 0 "$ROOT" node --test scripts/hooks.test.js
 # rule_check_commands DIR: the check-commands.json of each module of DIR/modules, as
 # scripts/module-dirs.cjs finds them, passes schemas/check-commands.schema.json of
 # running-a-software-workflow, the schema that the verb commands reads it with. Each finding
@@ -3399,7 +3403,7 @@ questions:core:
 review-comments:core:questions
 screenshot:software-factory:demo-script
 spec:software-factory:
-verification:software-factory:acceptance-criteria,acceptance-lock,questions
+verification:software-factory:acceptance-criteria,acceptance-lock,questions,demo-evidence
 walkthrough:software-factory:'
 # The composes of the core stack, earlier, and of the software stack wrote push-checks.json.
 [ "$(push_types "$TMP/consumer/.qory/harness/push-checks.json")" = "$CORE_CHECKS" ] ||

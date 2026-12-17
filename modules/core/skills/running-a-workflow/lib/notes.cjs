@@ -51,8 +51,8 @@ const unreadable = (file) => new Missing('Make .reports/note-starts.json readabl
 // readRecord returns the record under root as { runs }, where runs maps a run key to an
 // object that maps an agent to its list, oldest first. An entry of a list is a start,
 // { notes, left_out, file, sha256 }: the names of the role notes that the start got and the
-// names that matched and did not fit, and, for a start with a role note, the path of its
-// notes file from root and the SHA-256 of that file; both are null otherwise. A record of an
+// names that matched and did not fit, and, for a start with a notes file, the path of that
+// file from root and the SHA-256 of that file; both are null otherwise. A record of an
 // earlier harness may also have the mark of a report, { passed, sha256 }, which counts as no
 // start.
 // With no record, runs is empty. A record that cannot be read is a Missing.

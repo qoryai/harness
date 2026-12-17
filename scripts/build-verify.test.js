@@ -403,6 +403,25 @@ function fixture() {
   const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
   index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = 'av_ac1';
   write(root, 'index.json', index);
+  return demoed(root);
+}
+
+// RECORDED is the writer of a version that a Record demos session pushed.
+const RECORDED = { kind: 'run', run_id: 'run_7c3k1', workflow: 'record-demos' };
+
+// demoed adds to root version 1 of the demo evidence of scenario-1, EVIDENCE_DOC, and of its
+// demo video, each pushed by Record demos, so that a met row of ac-1 or ac-2 of VERIFICATION
+// counts in a push. It returns root.
+function demoed(root) {
+  version(root, 'demo-evidence', 'scenario-1', 1, 'scenario-1.json', EVIDENCE_DOC);
+  indexed(root, (index) => {
+    for (const [type, id] of [['demo-evidence', 'av_de1'], ['demo-video', 'av_dv1']]) {
+      index.artifacts.push({ type, name: 'scenario-1', stage_id: 'st_6ns22c4pav',
+        approved_version: null, newest_version: 1, changed_after_approval: false,
+        versions: [{ id, number: 1, writer: RECORDED, cancelled: false, stage_id: 'st_6ns22c4pav',
+          note: null, at: T, files: [], approvals: [] }] });
+    }
+  });
   return root;
 }
 
@@ -839,6 +858,24 @@ test('each JSON Schema of schemas/ is the json_schema of its type in process.yam
   }
 });
 
+test('process.yaml requires full_suite, true or false, in the type settings of a session', () => {
+  // Qory Apiary checks each value it can send against this schema when it makes a workspace.
+  const yaml = fs.readFileSync(PROCESS, 'utf8');
+  const head = '\ntype_settings:\n  json_schema:\n';
+  const from = yaml.indexOf(head);
+  assert.ok(from >= 0);
+  const json = JSON.parse(decodeSchema(yaml.slice(from + head.length,
+    yaml.indexOf('\nprocess:\n'))));
+  const loaded = { file: 'process.yaml', schema: json,
+    patterns: schema.compile(json, 'process.yaml') };
+  for (const full of [true, false]) {
+    assert.deepEqual(schema.errors(loaded, { full_suite: full }, 'x.json'), [], String(full));
+  }
+  for (const bad of [{}, { full_suite: 'true' }, { full_suite: null }]) {
+    assert.notDeepEqual(schema.errors(loaded, bad, 'x.json'), [], JSON.stringify(bad));
+  }
+});
+
 // manifestDefs returns the definitions that the lock schema has for the step manifest of
 // manifest, the agreed schema: its root as step_manifest, and each of its definitions with
 // manifest_ before its name and in its references, so that no reference of the manifest
@@ -996,7 +1033,7 @@ test('qory-module.yaml has a push check per type, with the types that each check
     'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
-    verification: 'acceptance-criteria, acceptance-lock, questions',
+    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence',
     walkthrough: null,
     feedback: 'acceptance-criteria, questions',
   };
@@ -1147,10 +1184,10 @@ test('each JSON type fails each invalid sample in its push', () => {
       const root = fixture();
       const result = push(root, type, [name, sample.doc]);
       assert.equal(result.status, 1, `${type}: ${sample.why}\n${result.out}`);
-      // The lock checks the approval of the criteria before the schema, and the verification
-      // reads the criteria first.
-      const before = { 'acceptance-lock': 'approval, ', verification: 'criteria, ' }[type] ||
-        '(compact JSON, )?';
+      // The lock checks the approval of the criteria before the schema, the verification reads
+      // the criteria first, and a push of demo evidence checks the workflow of the session first.
+      const before = { 'acceptance-lock': 'approval, ', verification: 'criteria, ',
+        'demo-evidence': 'workflow, ' }[type] || '(compact JSON, )?';
       assert.match(result.lines.at(-1),
         new RegExp(`^Checked ${type} \\(${name}\\): ${before}schema; `));
     }
@@ -4665,6 +4702,33 @@ test('demo-evidence: a passed film passes check and push', () => {
   passes(check(withScript(), 'demo-evidence', ['scenario-1.json', EVIDENCE_DOC]), 'demo-evidence');
 });
 
+test('demo-evidence: a push only from Record demos, or from no session', () => {
+  const evidence = ['scenario-1.json', EVIDENCE_DOC];
+  // session returns the environment of a session of workflow, and with none one with no
+  // QORY_SESSION_WORKFLOW.
+  const session = (workflow) => {
+    const env = { ...process.env, QORY_SESSION_WORKFLOW: workflow };
+    if (!workflow) delete env.QORY_SESSION_WORKFLOW;
+    return env;
+  };
+  const pushed = (env) => {
+    const folder = path.join(tmp, `files-${++folders}`);
+    fs.mkdirSync(folder);
+    write(folder, ...evidence);
+    return call({ cwd: pushStore(withScript(), 'demo-evidence'), artifacts: [], env },
+      ['push', 'demo-evidence', path.join(folder, evidence[0])]);
+  };
+  exactly(pushed(session('verify-implementation')), 'Push no demo evidence from this session: ' +
+    'only Record demos pushes it.\nThis session runs the workflow verify-implementation.');
+  passes(pushed(session('record-demos')), 'demo-evidence');
+  passes(pushed(session()), 'demo-evidence');
+  // The check in the session reads no workflow.
+  const root = withScript();
+  write(root, ...evidence);
+  passes(call({ cwd: tmp, artifacts: [root], env: session('verify-implementation') },
+    ['check', 'demo-evidence', path.join(root, evidence[0])]), 'demo-evidence');
+});
+
 test('demo-evidence: a scenario with a demo script', () => {
   fails(push(fixture(), 'demo-evidence', ['scenario-1.json', EVIDENCE_DOC]),
     /^Push the demo script of scenario-1 before its evidence\. The artifacts have no demo-script version named scenario-1\.$/);
@@ -4820,8 +4884,15 @@ test('verification: the matrix of the approved criteria passes check and push', 
       evidence: 'The demo of scenario-2 failed, so the criterion is not shown.' });
     doc.not_verified = [];
   });
+  // The demo evidence of the push store is of that commit.
+  const atH = () => {
+    const root = fixture();
+    version(root, 'demo-evidence', 'scenario-1', 1, 'scenario-1.json',
+      { ...EVIDENCE_DOC, commit: H });
+    return root;
+  };
   for (const mode of [push, check]) {
-    passes(mode(fixture(), 'verification', verificationFile(all)), 'verification');
+    passes(mode(atH(), 'verification', verificationFile(all)), 'verification');
   }
 });
 
@@ -5031,6 +5102,72 @@ test('verification: in a check, no state is above the record of matrix', () => {
   passes(push(recorded(fixture(), (record) => { record.matrix[2].state = 'not_met'; }),
     'verification', file), 'verification');
   passes(push(fixture(), 'verification', file), 'verification');
+});
+
+// oneDemo returns VERIFICATION with ac-1 the one met row of a demo, ac-2 not verified, after
+// change.
+const oneDemo = (change = () => {}) => verified((doc) => {
+  doc.matrix.splice(1, 1);
+  doc.not_verified.push({ criterion: 'ac-2',
+    reason: 'The run has no demo evidence of its scenario.' });
+  change(doc);
+});
+
+test('verification: a push judges each met demo row again from the demo evidence', () => {
+  const refused = (cause) => 'Put ac-1 in not_verified of verification.json, or run matrix ' +
+    `again.\n${cause}`;
+  // byVerify is a fixture whose demo evidence a Verify session pushed, and bare one with none.
+  const byVerify = () => {
+    const root = fixture();
+    indexed(root, (index) => {
+      index.artifacts.find((one) => one.type === 'demo-evidence').versions[0].writer =
+        { ...RECORDED, workflow: 'verify-implementation' };
+    });
+    return root;
+  };
+  const bare = () => {
+    const root = fixture();
+    indexed(root, (index) => {
+      index.artifacts = index.artifacts.filter((one) =>
+        !['demo-evidence', 'demo-video'].includes(one.type));
+    });
+    fs.rmSync(path.join(root, 'demo-evidence'), { recursive: true });
+    return root;
+  };
+  const file = verificationFile(oneDemo());
+  passes(push(fixture(), 'verification', file), 'verification');
+  // Catches: a met demo row that a Verify agent raised by hand, which no record in the push
+  // store can lower.
+  exactly(push(byVerify(), 'verification', file),
+    refused('The demo of scenario-1 is not from Record demos.'));
+  exactly(push(bare(), 'verification', file),
+    refused('The run has no demo evidence of its scenario.'));
+  exactly(push(fixture(), 'verification', verificationFile(oneDemo((doc) => {
+    doc.target_version = C1;
+  }))), refused('The demo evidence of scenario-1 is of another commit than the verified one.'));
+  // A met row over a demo of Record demos that failed is not met.
+  const failed = fixture();
+  version(failed, 'demo-evidence', 'scenario-1', 1, 'scenario-1.json', { ...EVIDENCE_DOC,
+    verdict: 'failed', class: 'product', steps: EVIDENCE_DOC.steps.map((step, place) =>
+      (place ? { ...step, verdict: 'failed', finding: 'The hours are missing.' } : step)) });
+  exactly(push(failed, 'verification', file), 'Run matrix again, or set ac-1 to not_met in ' +
+    'verification.json with the line below as its evidence.\nThe demo of scenario-1 failed in step 2 (product): The ' +
+    'hours are missing.');
+  // Catches: the judgment skipped with the criteria, when criteria_version is not the version
+  // of the push store. The file is text, so that atNewest keeps its version.
+  exactly(push(bare(), 'verification', verificationFile(JSON.stringify(oneDemo((doc) => {
+    doc.criteria_version = 2;
+  })))), refused('The run has no demo evidence of its scenario.'));
+  // A demo row that is not met, or not verified, needs no evidence.
+  passes(push(bare(), 'verification', verificationFile(oneDemo((doc) => {
+    doc.matrix[0].state = 'not_met';
+  }))), 'verification');
+  passes(push(bare(), 'verification', verificationFile(verified((doc) => {
+    doc.not_verified.push(...doc.matrix.splice(0, 2).map(({ criterion }) =>
+      ({ criterion, reason: 'The run has no demo evidence of its scenario.' })));
+  }))), 'verification');
+  // The check in the session compares the record of matrix, and reads no evidence.
+  passes(check(bare(), 'verification', file), 'verification');
 });
 
 test('verification: a check with no record of matrix, or an unreadable one, is a finding', () => {
