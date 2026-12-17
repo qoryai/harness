@@ -21,7 +21,7 @@
 //   A run with capture, { kind, dir, name, widths }, stores a film, pictures or page pictures
 //   in dir, as lib/capture.cjs lists, and its result has capture.
 // Then it stops the browser, the process group of the command and each process with its
-// mark: SIGTERM, then SIGKILL 10 seconds later. proc is the folder of the process table, as
+// mark: SIGTERM, then SIGKILL 12 seconds later. proc is the folder of the process table, as
 // lib/supervise.cjs reads it; only a test sets it. It stops them also on SIGTERM, SIGINT and
 // SIGHUP, on an error that nothing catches, and within PARENT_MS of the end of its parent. A
 // watcher in the process group of the command kills the process group of the browser and
@@ -49,8 +49,9 @@ const { commandEnv, marker } = require('./supervise.cjs');
 
 const POLL_MS = 250;
 const REQUEST_MS = 2000;
-// Docker's own stop timeout, so docker compose up stops its containers.
-const GRACE_MS = 10000;
+// Docker's own stop timeout of 10 s and a margin, so docker compose up stops its containers,
+// also those whose main process ignores SIGTERM.
+const GRACE_MS = 12000;
 const PARENT_MS = 500;
 // The limit of the sign-ins with no limitMs in the spec, as the most of lib/preflight.cjs.
 const LIMIT_MS = 570000;
