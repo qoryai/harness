@@ -130,6 +130,7 @@ const LOCK_DOC = {
       read_only: [{ path: 'tests/corrected-reply.test.ts' }] }],
     put_back: { base: [{ commit: C2 }], folders: [{ path: 'tests' }], keep: [],
       steps: ['ac-4-1'] },
+    start: { command: 'npm run dev', port: 3000, minutes: 5 },
   },
 };
 
@@ -6157,7 +6158,7 @@ test('no schema decodes to a control character, but tab, line feed and carriage 
   };
   const files = [...fs.readdirSync(path.join(SKILL, 'schemas')).map((name) => `schemas/${name}`),
     'extensions.schema.json'].filter((name) => name.endsWith('.json'));
-  assert.equal(files.length, 14, files.join(' '));
+  assert.equal(files.length, 15, files.join(' '));
   for (const name of files) {
     const doc = JSON.parse(fs.readFileSync(path.join(SKILL, name), 'utf8'));
     assert.deepEqual(hold(doc), [], name);

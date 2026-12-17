@@ -5760,8 +5760,11 @@ function servedRoot(address = 'http://localhost:3000/') {
 test('lock writes the app start of the serve row, with the port of the App address', () => {
   // Catches: a step manifest with no start, whose checks find no app in Verify, and a port
   // other than the App address's, or than its scheme's when it names none.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
   const manifestOf = (address) => {
-    const result = lock(servedRoot(address), working(), DRAFT);
+    const result = lock(servedRoot(address), work, draft);
     exitsWith(result, 0);
     return readJson(result.file).step_manifest;
   };
