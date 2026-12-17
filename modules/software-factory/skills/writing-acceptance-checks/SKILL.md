@@ -38,8 +38,7 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 - Stub each outside host that the code calls, in the files of the check.
 - A check that opens the running app takes its address from `QORY_APP_ADDRESS`, such as
   `new URL('/login', process.env.QORY_APP_ADDRESS)`, and never writes one. `run` starts the
-  app of the build plan's `serve` row for it; when the app does not start, `run targeted`
-  exits with 3, and no check is at fault.
+  app of the build plan's `serve` row for it.
 
 ## The command
 
