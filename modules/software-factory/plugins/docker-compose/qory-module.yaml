@@ -1,0 +1,6 @@
+apiVersion: qory.dev/v1alpha1
+name: docker-compose
+description: >-
+  The plugin of the software factory for Docker Compose: the image resolver, which lists the
+  images that the app pulls before it starts.
+egress: []
