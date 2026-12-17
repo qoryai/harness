@@ -403,9 +403,8 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 ## Failures
 
 A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
-"Failures" of `running-a-workflow` lists. For a deliverable, the line is `Change <id>, "<its
-title>", did not finish: <the cause>.`, with its Id and Change cells, such as `Change d-2,
-"Send the refund", did not finish: <the cause>.`. For a fix, the work is `<the step>` of "A
-step that fails", with a capital first letter, and outside a step it is "The change". The
-step of `report-build` is "the build report". After `step begin` and before `step end`, run
-`step end <id> failed` first.
+"Failures" of `running-a-workflow` lists. For a deliverable, the work is `Change <id>, "<its
+title>",`, with its Id and Change cells, such as `Change d-2, "Send the refund",`. For a
+fix, the work is `<the step>` of "A step that fails", with a capital first letter, and
+outside a step it is "The change". The step of `report-build` is "the build report". After
+`step begin` and before `step end`, run `step end <id> failed` first.

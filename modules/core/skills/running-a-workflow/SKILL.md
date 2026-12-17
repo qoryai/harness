@@ -149,7 +149,7 @@ Before the first push, push nothing and use one of these lines:
 - The first pull fails: "The run could not pull the artifacts of the work item."
 - Any other case: "<The work> did not finish: <the cause>." The work is what the person
   asked for, in their words, such as "The review of the proposal" or `Change d-12, "<its
-  title>"`. The cause is what it means for the person, in at most 15 words they know. It
+  title>",`. The cause is what it means for the person, in at most 15 words they know. It
   names no file, folder, lock, store, step or agent. When running the work again cannot
   help, put the person's next step in `fix`, such as "Tell the person who runs Qory."
 
