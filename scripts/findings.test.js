@@ -842,13 +842,14 @@ test('findings round: a blocking finding exits 1, prints its proof and writes no
   assert.deepEqual(fs.readdirSync(dir).sort(), ['code-reviewer.json', 'test-reviewer.json']);
 });
 
-test('findings round: a blocking finding with a broken rule proof exits 1', () => {
+test('findings round: a blocking finding with a broken rule proof stays blocking', () => {
   const proof = 'broken rule: a security hole, "Severity" of reviewing-changes; line 3 reads ' +
     'any row.';
   const { dir, suite } = sessionFolder({
     'code-reviewer': { reviewer: 'code-reviewer', findings: [{ ...REVIEWED, proof }] } });
   const got = round(dir, suite, ['code-reviewer']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines[0], /^Blocking finding of code-reviewer/);
   assert.equal(got.lines[1], `  Proof: ${proof}`);
 });
 
