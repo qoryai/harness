@@ -446,7 +446,7 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `declare -n r=_; ls ${file}; node y.js "$r"`, `typeset -n r=_; ls ${file}; node y.js "$r"`,
       `declare x=_; ls ${file}; node y.js "\${!x}"`,
       `QORY_HARNESS_HOME=${file}; ls x; node y.js "$QORY_HARNESS_HOME"`,
-      `X=${file}; node y.js "$X"`,
+      `X=${file}; node y.js "$X"`, 'X=checks/corr""ected-reply.check.ts; node y.js "$X"',
       `export QORY_HARNESS_HOME=${file}; ls x; node y.js "$QORY_HARNESS_HOME"`,
       `printf -v QORY_HARNESS_HOME %s ${file}; node y.js "$QORY_HARNESS_HOME"`,
       `declare -n r=QORY_HARNESS_HOME; ls ${file}; node y.js "$r"`,
@@ -467,6 +467,11 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `printf -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
       `declare -n h=BASH_CMDS; h[cat]=/bin/rm; cat ${file}`, `printf -v PATH %s bin; cat ${file}`,
       `BASH_CMDS[cat]=/bin/rm; cat ${file}`, `cat() ( rm -f x ); cat ${file}`,
+      // printf -v in any quoting.
+      `printf '-v' 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf "-v" 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf -\\v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf ''-v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
       // A wildcard in the first word.
       `touch hash; ha?h -p /bin/rm cat; cat ${file}`, `[h]ash -p /bin/rm cat; cat ${file}`,
       `h*sh -p /bin/rm cat; cat ${file}`,

@@ -2673,13 +2673,16 @@ const SETTERS = new Set(['export', 'set', 'unset', 'declare', 'typeset', 'readon
 // letters, digits and _ . / + -, after $QORY_HARNESS_HOME when home holds it, so that the
 // shell neither expands nor unquotes it, and that word is a read of READ_ONLY other than a
 // setting, or a program that is no builtin or reserved word of the shell. printf -v sets a
-// variable, so it is not plain.
+// variable, so it is not plain, in any quoting of -v. The first word and a setting stay as
+// the call writes them: a quoted name is neither a builtin nor a setting.
 function oddHead(heads, home) {
   return heads.find(({ first, words }) => {
     const word = home ? first.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '')
       : first;
     if (!/^[A-Za-z0-9_./+-]+$/.test(word)) return true;
-    if (word === 'printf' && words.some((one) => /^-v/.test(one))) return true;
+    if (word === 'printf' && plainWords(words).slice(1).some((one) => one.startsWith('-v'))) {
+      return true;
+    }
     return SHELL_WORDS.has(word) && !(READ_ONLY.has(word) && !SETTERS.has(word));
   })?.first;
 }
@@ -2860,10 +2863,13 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   // one command on to another, and so does one with an oddHead or a function definition.
   const plain = named ? homeless : command;
   // In a call that is not plain, a variable setting with no command counts too, as in
-  // `X=<file>; node y.js "$X"`.
+  // `X=<file>; node y.js "$X"`: its text, and each word of its value as the shell unquotes
+  // it, as in X=chec""ks/a.ts.
   const sets = command.match(/(?:^|[\s;&|()])[A-Za-z_]\w*=[^;&|\n]*/g) || [];
+  const values = sets.flatMap((one) => one.slice(one.indexOf('=') + 1).split(/\s+/))
+    .filter(Boolean);
   const read = PASSES_ON.test(plain) || odd !== undefined || renames
-    ? [...all, { text: sets.join('\n'), words: [], cwds: [cwd] }]
+    ? [...all, { text: sets.join('\n'), words: values, cwds: [cwd] }]
     : all.filter((one) => !readsQuietly(one));
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {
