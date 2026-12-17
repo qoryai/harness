@@ -14,6 +14,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `resolve-images.cjs`. It lists the images of a compose file or a top-level `Dockerfile` in
   `images.json`, and the names it cannot resolve in `skipped.json`. Its `app-images.json`
   gives the resolver's command and the files it reads.
+- Locked checks reach the app at `QORY_APP_ADDRESS`. When the build plan has a `serve` row,
+  the lock writes `start` to the step manifest: the serve command, the port of the App
+  address and the targeted-check limit, so qory starts the app before the checks in Verify.
+  In Build, `run targeted` and `run locked` start the app, or use the one that answers at
+  the App address, set `QORY_APP_ADDRESS` to `http://<host>:<port>/` and stop the app
+  after. An app that does not start runs no check, and `run` exits 3 with the cause.
+- In Verify, a pass whose app did not start shows each locked check red with the start's
+  cause, and `matrix` gives that cause as the reason a criterion is not verified.
+- The build plan has a `serve` row when a check opens the running app, and a check reads
+  the app's address from `QORY_APP_ADDRESS`. The Playwright and Vitest notes say where.
 - The lock writes `start.resolve` to the step manifest: the image resolver of the one
   module whose `app-images.json` names a file at the top folder of the lock's commit, when
   the build plan has a `serve` row. Two such modules stop the lock. `lock --verify` checks

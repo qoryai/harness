@@ -123,9 +123,8 @@ stop the lock. `docker-compose` has one for Docker Compose. Another tool's resol
 another module with this file.
 
 The schemas are `check-commands.schema.json`, `change-commands.schema.json` and
-`app-images.schema.json` in
-`schemas/` of `running-a-software-workflow`, and `surface-rules.schema.json` in `schemas/`
-of `running-a-workflow`.
+`app-images.schema.json` in `schemas/` of `running-a-software-workflow`, and
+`surface-rules.schema.json` in `schemas/` of `running-a-workflow`.
 
 A plugin of the software factory lists generic rows, such as the add of its package
 manager. The module of a repository adds rows, or replaces a row, such as with an add with

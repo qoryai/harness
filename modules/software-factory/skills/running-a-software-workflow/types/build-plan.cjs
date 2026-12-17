@@ -35,7 +35,8 @@ module.exports = (lib) => {
   const FOLDER_TITLE = /^Commands in ([a-z0-9]+(?:-[a-z0-9]+)*)$/;
   const DELIVERABLE_COLUMNS = ['Id', 'Change', 'Criteria', 'Files', 'Check'];
   const KINDS = ['targeted', 'serve'];
-  // The kinds that each plan has. serve is needed only for a criterion planned as Demo.
+  // The kinds that each plan has. serve is needed for a criterion planned as Demo; the planner
+  // also writes it when a check opens the running app (planning-builds).
   const REQUIRED = ['targeted'];
 
   const plainCell = (cell) => cell.replace(/`/g, '').trim();
