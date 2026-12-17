@@ -137,6 +137,10 @@ function withCriteria(change) {
   return criteriaText(data);
 }
 
+// ANSWERS are the verbs that exit 0 with findings, because a session acts on them; lock
+// --verify and push exit 1 with findings.
+const ANSWERS = ['check', 'destinations', 'lock', 'commands'];
+
 function call(deps, argv) {
   let out = '';
   let err = '';
@@ -151,7 +155,8 @@ function call(deps, argv) {
       ? pulls(argv[1]) : viaSh,
     ...deps,
   });
-  first.check(status, err);
+  const answers = ANSWERS.includes(argv[0]) && argv[1] !== '--verify';
+  first.check(status, err, status !== 0 || answers);
   // check, push, end and destinations print the line of what they checked first on stderr and
   // nothing else on stdout but the findings or the ids. out has both, the summary last, as a
   // session reads them; stdout has the stdout alone, and err the rest of stderr.
@@ -162,7 +167,7 @@ function call(deps, argv) {
     err = err.slice(at);
   }
   const lines = out.split('\n').filter(Boolean);
-  return { status, out, stdout, err, lines, findings: findingsOf(lines) };
+  return { status, out, stdout, err, lines, findings: findingsOf(lines), verb: argv[0], answers };
 }
 
 // findingsOf joins each line that starts with two spaces, the cause and the values of a
@@ -190,17 +195,25 @@ function check(root, ...argv) {
   return call({ cwd: tmp, artifacts: [root], plugin: checkPlugin }, ['check', ...argv]);
 }
 
-// fails asserts exit 1 and a finding that matches pattern.
+// fails asserts the exit of findings, 0 for a verb of ANSWERS and else 1, and a finding that
+// matches pattern.
 function fails(result, pattern) {
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, result.answers ? 0 : 1, result.out);
   assert.ok(result.findings.slice(0, -1).some((line) => pattern.test(line)), result.out);
 }
 
-const passes = (result) => assert.equal(result.status, 0, result.out);
+// passes asserts exit 0, and for check and destinations a line that counts 0 findings.
+const passes = (result) => {
+  assert.equal(result.status, 0, result.out);
+  if (['check', 'destinations'].includes(result.verb)) {
+    assert.match(result.lines.at(-1), /; 0 findings\.$/, result.out);
+  }
+};
 
-// exactly asserts exit 1 and line as the one finding, with its later lines indented.
+// exactly asserts the exit of findings, as fails does, and line as the one finding, with its
+// later lines indented.
 function exactly(result, line) {
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, result.answers ? 0 : 1, result.out);
   assert.equal(result.lines.slice(0, -1).join('\n'), line, result.out);
 }
 const many = (count, word = 'word') => Array(count).fill(word).join(' ');
@@ -587,7 +600,7 @@ test('proposal: a fast-track file of another folder names a folder of the run', 
     'of its section\\.$'));
   const targeted = checked(run, section(`${COMMANDS}\n| targeted | \`npm test\` | \`**\` | ` +
     'none | none | repository: x |'));
-  assert.equal(targeted.status, 1, targeted.out);
+  assert.equal(targeted.status, 0, targeted.out);
   assert.ok(targeted.findings.some((line) => line.includes('targeted') &&
     line.includes(`## Commands in ${name} of proposal.md`)), targeted.out);
   // The path of a further repository, where qory clones it under .qory/repositories, is no
@@ -1367,7 +1380,8 @@ function refusalLines() {
   return [[inputs, 'tg_8k2m4n6p8q0r2s4t'], [inputs, destinationId(0), destinationId(0)],
     [inputs, 'tg_IIII'], [inputs, ...many], [bare, destinationId(0)]].map(([file, ...ids]) => {
     const result = call({ cwd: tmp }, ['destinations', '--inputs', file, ...ids]);
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, 0, result.out);
+    assert.match(result.lines.at(-1), /; [1-9][0-9]* findings?\.$/, result.out);
     return result.stdout.split('\n')[0];
   });
 }
@@ -1402,8 +1416,10 @@ test('end: ids refused twice end Explore with escalate and the first line of the
 
 test('destinations: one refusal, then a list that passes; end runs no verdict', () => {
   const inputs = destinationsInputs(2);
-  assert.equal(call({ cwd: tmp }, ['destinations', '--inputs', inputs,
-    'tg_8k2m4n6p8q0r2s4t']).status, 1);
+  // A refusal is an answer: exit 0, and the line on stderr counts the findings.
+  const first = call({ cwd: tmp }, ['destinations', '--inputs', inputs, 'tg_8k2m4n6p8q0r2s4t']);
+  assert.equal(first.status, 0, first.out);
+  assert.equal(first.lines.at(-1), 'Checked 1 id against destinations in the inputs; 1 finding.');
   const second = call({ cwd: tmp }, ['destinations', '--inputs', inputs, destinationId(1)]);
   passes(second);
   assert.equal(second.stdout, `${destinationId(1)}\n`);
@@ -5618,7 +5634,7 @@ test('each module file that uses <skill folder>/ says once that it is running-a-
     assert.doesNotMatch(flat, /is the checks script of `running-a-workflow`/,
       path.relative(MODULES, file));
   }
-  assert.equal(users, 18);
+  assert.equal(users, 19);
 });
 
 // Grep prints no text for a match on a line that is too long: in runs, an agent searched a
@@ -6023,12 +6039,13 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
     vitest: COMMAND_ROWS.vitest, webpack: serveRows('npx webpack serve') });
   const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.test.ts']);
   const got = commands(plugin, checkout);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
     '  jest and vitest offer targeted commands for the same files, such as src/a.test.ts.',
     'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to vite or webpack.',
     '  vite and webpack offer serve check commands.',
+    'Checked the module picks of qory.yaml: 2 findings.',
   ]);
   // Three modules: the line after the fix names each, with no count.
   const three = commandModules({ ava: [{ kind: 'targeted', when: ['package.json'],
@@ -6071,18 +6088,19 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   // module offers.
   report({ targeted: 'vite', serve: 'webpack' });
   const wrong = commands(plugin, checkout);
-  assert.equal(wrong.status, 1, wrong.out);
+  assert.equal(wrong.status, 0, wrong.out);
   assert.deepEqual(wrong.findings, [
     'serve | npx webpack serve | none | none | none | module: webpack',
     'App address: http://localhost:3000/',
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. vite offers no targeted check command for this checkout.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   const bare = commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.test.ts']);
   fs.mkdirSync(path.join(bare, '.qory'));
   fs.writeFileSync(path.join(bare, '.qory/harness-report.json'), JSON.stringify({
     extensions: { 'software-factory': { check_commands: { targeted: 'jest', serve: 'vite' } } } }));
-  assert.deepEqual(commands(commandModules({ jest: COMMAND_ROWS.jest }), bare).findings.slice(-1),
-    ['Remove harness.extensions.software-factory.check_commands.serve from qory.yaml. No module offers serve check commands for this checkout.']);
+  assert.deepEqual(commands(commandModules({ jest: COMMAND_ROWS.jest }), bare).findings
+    .slice(-2, -1), ['Remove harness.extensions.software-factory.check_commands.serve from qory.yaml. No module offers serve check commands for this checkout.']);
   // A pick in another form, and of another kind, exits 3.
   report({ targeted: 3 });
   assert.equal(commands(plugin, checkout).status, 3);
@@ -6095,6 +6113,7 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   assert.deepEqual(commands(long, longCheckout).lines, [
     'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to one module.',
     '  vite-dev-server and webpack-dev-server-strict offer serve check commands.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   fs.mkdirSync(path.join(longCheckout, '.qory'));
   fs.writeFileSync(path.join(longCheckout, '.qory/harness-report.json'), JSON.stringify({
@@ -6102,12 +6121,14 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   assert.deepEqual(commands(long, longCheckout).lines, [
     'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to one module.',
     '  vite offers no serve check command for this checkout. vite-dev-server and webpack-dev-server-strict offer one.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   // One module with a long name: the line after the fix names it.
   const one = commandModules({ 'webpack-dev-server-for-monorepos': serveRows('npx webpack serve') });
   assert.deepEqual(commands(one, longCheckout).lines, [
     'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to one module.',
     '  vite offers no serve check command for this checkout. webpack-dev-server-for-monorepos offers one.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
 });
 
@@ -6218,10 +6239,10 @@ test('the check before a push runs as core writes it, --inputs right after the t
 test('a draft that still fails its check after two writer starts starts no reviewer', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const running = read('core/skills/running-a-workflow/SKILL.md');
-  assert.ok(running.includes('When it exits with 0, start the reviewer, and pass it no line of ' +
-    'the script. When it still exits with 1, start no reviewer, and end as "Check before ' +
+  assert.ok(running.includes('When it has no finding, start the reviewer, and pass it no line ' +
+    'of the script. When it still has findings, start no reviewer, and end as "Check before ' +
     'each push" lists for that case.'));
-  assert.ok(running.includes('Push only when `check` exits with 0. Otherwise push nothing ' +
+  assert.ok(running.includes('Push only when `check` has no finding. Otherwise push nothing ' +
     'more, and end as "Failures" lists for a later step, or, before the push of `<output>`, ' +
     'with "The draft of the <output> still breaks its format rules, so the run pushed no ' +
     '<output>."'));
@@ -6379,10 +6400,11 @@ test('commands --folder prints the lines of a folder, with the picks of its qory
     [`targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`]);
   // With no pick in the folder's qory.yaml, the finding names that file.
   const open = commands(plugin, checkout, '--inputs', inputsWith({}), '--folder', name);
-  assert.equal(open.status, 1, open.out);
+  assert.equal(open.status, 0, open.out);
   assert.deepEqual(open.findings, ['Set harness.extensions.software-factory.check_commands.' +
     'targeted in qory.yaml to jest or vitest. jest and vitest offer targeted commands for the ' +
-    `same files, such as src/a.test.ts. The file is ${folder}/qory.yaml.`]);
+    `same files, such as src/a.test.ts. The file is ${folder}/qory.yaml.`,
+    'Checked the module picks of qory.yaml: 1 finding.']);
   // An entry with no harness_extensions is a fault of the inputs.
   const fault = commands(plugin, checkout, '--inputs', inputsWith(undefined), '--folder', name);
   assert.equal(fault.status, 3, fault.out);
@@ -6438,10 +6460,11 @@ test('commands: with a kind to settle, the verb still prints the lines of the ot
     vitest: COMMAND_ROWS.vitest });
   const got = commands(plugin, commandCheckout(['pnpm-lock.yaml', 'package.json',
     'next.config.js', 'a.test.tsx']));
-  assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(-2), [
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(-3), [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
     '  jest and vitest offer targeted commands for the same files, such as a.test.tsx.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   assert.match(got.lines[0], /^serve \| .* \| module: nextjs$/);
 });
@@ -6451,28 +6474,30 @@ test('commands: Explore goes on with a pick to settle, and ends on a broken modu
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
   const explore = read('workflow-analyze-request');
-  has(explore, 'With 1, the run goes on, and adds no `run_again` point for it.',
+  has(explore, 'When its last line starts with "Checked the module picks", the run goes on, ' +
+    'and adds no `run_again` point for it',
     'Each finding is a module point, which only a person can settle.',
     'With 2 or 3, end the run as the section "Failures" lists for the checks script.',
     'the module lines, any module points, the lines');
-  has(explore, 'It prints the module lines of the other kinds first, or none, then the findings');
+  has(explore, 'it prints the module lines of the other kinds first, or none, then the findings');
   has(read('writing-proposals'), 'Only a person can settle a module point. List each under ' +
     '"What only a person can settle" as an `Add:` item');
   // In a run with no number, a module point never stops the push.
   has(explore, 'A module point never decides the direction, so it never stops the push');
   has(read('writing-proposals'), 'A module point needs no question to go on, and it never ' +
     'decides the direction: list it as "The commands" says, and the run still pushes the proposal.');
-  // The verb that Explore runs: 1 with the fix first for a pick to settle, 3 for a broken file.
+  // The verb that Explore runs: 0 with the fix first for a pick to settle, 3 for a broken file.
   const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.test.ts']);
   const inputs = path.join(tmp, `explore-inputs-${++folders}.json`);
   fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} },
     target: { kind: 'repository' } }));
   const open = commands(commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest }),
     checkout, '--inputs', inputs, '--only-with-target');
-  assert.equal(open.status, 1, open.out);
+  assert.equal(open.status, 0, open.out);
   assert.deepEqual(open.lines, [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
-    '  jest and vitest offer targeted commands for the same files, such as src/a.test.ts.']);
+    '  jest and vitest offer targeted commands for the same files, such as src/a.test.ts.',
+    'Checked the module picks of qory.yaml: 1 finding.']);
   const broken = commands(commandModules({ jest: '[' }), checkout, '--inputs', inputs,
     '--only-with-target');
   assert.equal(broken.status, 3, broken.out);
@@ -6517,10 +6542,11 @@ test('commands: targeted gets a line per module while no tracked file is of two'
   fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
     extensions: { 'software-factory': { check_commands: { targeted: 'jest' } } } }));
   const none = commands(plugin, checkout);
-  assert.equal(none.status, 1, none.out);
+  assert.equal(none.status, 0, none.out);
   assert.deepEqual(none.lines, [
     'Remove harness.extensions.software-factory.check_commands.targeted from qory.yaml.',
     '  jest offers no targeted check command for this checkout.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   // A pick still keeps one module for targeted.
   fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
@@ -6537,9 +6563,10 @@ test('commands: a tracked file of two targeted modules needs a pick, also with o
   const plugin = commandModules({ playwright: rows(['e2e/**']), tsx: rows(['**/*.ts']) });
   const checkout = commandCheckout(['package.json', 'src/a.ts', 'e2e/a.ts']);
   const got = commands(plugin, checkout);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [`${TARGETED_PICK} playwright or tsx.`,
-    '  playwright and tsx offer targeted commands for the same files, such as e2e/a.ts.']);
+    '  playwright and tsx offer targeted commands for the same files, such as e2e/a.ts.',
+    'Checked the module picks of qory.yaml: 1 finding.']);
   // With no such file, each module has its line.
   const apart = commands(plugin, commandCheckout(['package.json', 'src/a.ts', 'e2e/a.js']));
   assert.equal(apart.status, 0, apart.out);
@@ -6549,7 +6576,8 @@ test('commands: a tracked file of two targeted modules needs a pick, also with o
     tsx: rows(['**/*.ts']) });
   assert.deepEqual(commands(three, commandCheckout(['package.json', 'unit/a.js', 'e2e/a.ts']))
     .lines, [`${TARGETED_PICK} playwright or tsx.`,
-    '  playwright and tsx offer targeted commands for the same files, such as e2e/a.ts.']);
+    '  playwright and tsx offer targeted commands for the same files, such as e2e/a.ts.',
+    'Checked the module picks of qory.yaml: 1 finding.']);
   // The pick keeps one module, and its line is the one targeted line.
   fs.mkdirSync(path.join(checkout, '.qory'));
   fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
@@ -6565,8 +6593,8 @@ test('commands: a tracked file of two targeted modules needs a pick, also with o
     `${long.slice(0, 39)}...${long.slice(-38)}.`);
   // A file name with a line break stays on the one line of the cause.
   const broken = commands(plugin, commandCheckout(['package.json', 'e2e/a\nb.ts']));
-  assert.equal(broken.status, 1, broken.out);
-  assert.equal(broken.lines.length, 2, broken.out);
+  assert.equal(broken.status, 0, broken.out);
+  assert.equal(broken.lines.length, 3, broken.out);
   assert.match(broken.lines[1], /such as e2e\/a b\.ts\.$/);
 });
 
@@ -10141,6 +10169,19 @@ test('workflow-checks.cjs push runs the push of checks.cjs from the harness home
   assert.equal(other.status, 2, other.stderr);
 });
 
+test('check exits 0 with findings and counts them, and push exits 1 with the same findings', () => {
+  // Catches: a check with findings that exits 1, which the runtime records as a failed call,
+  // and a push check that exits 0 with findings, which qory would take as passed.
+  const root = fixture();
+  write(root, 'notes.md', 'x');
+  const checked = check(root, 'spec', path.join(root, 'notes.md'));
+  assert.equal(checked.status, 0, checked.out);
+  assert.equal(checked.lines.at(-1), 'Checked spec (no file): nothing; 2 findings.');
+  const pushed = push(root, 'spec', ['notes.md']);
+  assert.equal(pushed.status, 1, pushed.out);
+  assert.equal(pushed.lines.at(-1), 'Checked spec (no file): nothing; 2 findings.');
+});
+
 test('check, push, end and end --offline print only the findings on stdout, and what they checked on stderr', () => {
   // qory reads each non-empty line of the stdout of a push check as a finding.
   const { spawnSync } = require('node:child_process');
@@ -10175,7 +10216,7 @@ test('check, push, end and end --offline print only the findings on stdout, and 
   const checks = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow', 'checks.cjs');
   const checked = spawnSync(process.execPath, [checks, 'check', 'spec', path.join(work, '.qory', 'artifacts', 'notes.md')],
     { cwd: work, encoding: 'utf8', env: { PATH: process.env.PATH } });
-  assert.equal(checked.status, 1, checked.stdout + checked.stderr);
+  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
   assert.match(checked.stdout, /^Remove notes.md from the files/);
   assert.doesNotMatch(checked.stdout, /^Checked /m);
   assert.match(checked.stderr, /^Checked .*\n$/);
@@ -13050,11 +13091,6 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
     ['workflow-verify-implementation', 'With 1, end as "Points" lists, with "The run stopped at ' +
       'the matrix of the verification, because its format checks could not load." With another ' +
       'status, end as "Failures" lists for the checks script.'],
-    ['workflow-verify-implementation', 'With any other 1, end as "Points" lists, with "The run ' +
-      'stopped at the check of the verification before its push, because the verification ' +
-      'that the run wrote breaks its format rules."'],
-    ['workflow-verify-implementation', 'With 1 and a first line that starts with "Pull version", ' +
-      'run `<qory> artifact pull acceptance-criteria` and the check once more.'],
   ]) {
     assert.ok(skill(name).includes(text), `${name}: ${text}`);
   }
@@ -15439,7 +15475,7 @@ test('first lines: a long agent name and long paths keep each first line to 100 
   for (const [given, argv, status] of [
     [deps, ['starts', 'r1', agent, '1'], 1],
     [deps, ['findings', 'open', file], 3],
-    [deps, ['check', 'spec', path.join(root, 'spec.md')], 1],
+    [deps, ['check', 'spec', path.join(root, 'spec.md')], 0],
     [deps, ['lock', path.join(root, 'acceptance-lock.json')], 3],
     [panel, ['panel', '--names', agent, '--files', path.join(panel.cwd, 'files.txt')], 1],
   ]) {
@@ -15451,7 +15487,7 @@ test('first lines: a long agent name and long paths keep each first line to 100 
       seen.firstLine(line);
     };
     const result = call({ ...given, firstLine }, argv);
-    seen.check(result.status, result.err);
+    seen.check(result.status, result.err, true);
     const verb = argv.slice(0, 2).join(' ');
     assert.equal(result.status, status, `${verb}: ${result.out}`);
     // starts at its limit cuts the name on line 1 and prints the whole name indented below.

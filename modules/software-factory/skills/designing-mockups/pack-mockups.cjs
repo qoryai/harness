@@ -25,8 +25,9 @@
 // or folder, and a file that cannot be read, go to stderr.
 //
 // Exit status: 0 done, also for an unpack into a pages folder with pages, which prints the line
-// "The pages are already unpacked."; 1 findings, 2 a wrong argument or folder, 3 a file or
-// folder that exists cannot be read.
+// "The pages are already unpacked.", and with findings, whose result line then is such as
+// `Packed nothing: 2 findings.`, because the designer fixes the pages by them; 1 a crash, 2 a
+// wrong argument or folder, 3 a file or folder that exists cannot be read.
 'use strict';
 
 const fs = require('node:fs');
@@ -81,7 +82,7 @@ const QUOTE = 80;
 // as null, so that thousands of findings cost no time to write.
 const MAX_FINDINGS = 50;
 
-// A finding that stops the pack or unpack: exit status 1.
+// A finding that stops the pack or unpack: exit status 0, with the result line of 1 finding.
 class Refusal extends Error {}
 // The sheets, pictures and fonts of a page pass a limit of a page. at and value, when set,
 // place the finding.
@@ -3190,13 +3191,13 @@ function main(argv, deps = { artifacts: ARTIFACTS }) {
       writeFindings(results, findings);
       results(`Checked ${dir}: ${amount(folder.count, 'file')}, `
         + `${amount(findings.length, 'finding')}.`);
-      return findings.length ? 1 : 0;
+      return 0;
     }
     const { findings, result } = pack(options, { ...deps, errors });
     if (findings) {
       writeFindings(results, findings);
       results(`${nothing}: ${amount(findings.length, 'finding')}.`);
-      return 1;
+      return 0;
     }
     results(result);
     return 0;
@@ -3213,7 +3214,7 @@ function main(argv, deps = { artifacts: ARTIFACTS }) {
     if (error instanceof Refusal) {
       results(error.message);
       results(`${nothing}: 1 finding.`);
-      return 1;
+      return 0;
     }
     for (const line of String(error.stack).split('\n')) errors(line);
     return 1;

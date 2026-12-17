@@ -189,7 +189,7 @@ test('the developer starts once, and the fix stays inside the plan', () => {
     'and of each that a commit of this session fixed, each once.',
   'commit with the two commands of "The end"', 'scope --plan --inputs <inputs>',
   'off the Fast track, `checks.cjs lock --verify`', '`git reset -q <head>`, never with `--hard`',
-  'With `blocked`, 1 from a call, or no change to commit, do "A check that stays failing".');
+  'With `blocked`, a red call, or no change to commit, do "A check that stays failing".');
   assert.doesNotMatch(FLAT, /debugger|attempts?\b|second start/);
   // scope takes the id of no step here, and no build ledger is written.
   assert.doesNotMatch(FLAT, /scope (?:fix|deliverable):|step begin|checks\.cjs freeze/);
@@ -235,7 +235,7 @@ test('a check that stays failing gets the point of its case', () => {
   inOrder(section('A check that stays failing'),
     'With no call, not in the report, or at its time limit: "<Check> fails, but the run ' +
       'could not run it."',
-    'With 0 in step 5 of "The order of the run": "<Check> fails, but passed when the run ran ' +
+    'Green in step 5 of "The order of the run": "<Check> fails, but passed when the run ran ' +
       'it."',
     'For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later ' +
       'check, and end as "A blocked criterion" or "A blocked answer"',
@@ -355,7 +355,9 @@ test('in a named change request\'s folder, a fix of its files passes scope and a
   const inside = scope();
   assert.equal(inside.status, 0, inside.out);
   // Only --plan, the check of a side workflow's fix, takes the files of a named change request.
-  assert.equal(scope('fix:f1').status, 1);
+  const fix = scope('fix:f1');
+  assert.equal(fix.status, 0);
+  assert.match(fix.out + fix.err, /^Checked .* [1-9]\d* outside\.$/m);
   // A work item with no build plan keeps the same scope in the folder.
   const none = fresh('start');
   write(none, 'index.json', { artifacts: [] });

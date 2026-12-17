@@ -17,11 +17,12 @@
 // reviewers start. Commits in a folder where the session has no row count for nothing, such
 // as those that qory commits after the session: the next round reviews them. Then built writes
 // one point run_again to .reports/nothing-built.json, checks it as check points checks a point,
-// runs `<qory> run verdict changes-requested --points` with that file, prints the point and the
-// line of the verdict, and exits 1. Its text starts "Nothing was built:" with the cause, from
-// the report of the last failed row: a line "Blocked: needs a change to the build plan:" with
-// the plan row of the session done, or with none done, or the reason of another report. It
-// exits 0 in every other case, 2 for wrong arguments, and 3 for an input that it cannot read.
+// runs `<qory> run verdict changes-requested --points` with that file, and prints the point and
+// the line of the verdict, which starts "Start no reviewer:". Its text starts "Nothing was
+// built:" with the cause, from the report of the last failed row: a line "Blocked: needs a
+// change to the build plan:" with the plan row of the session done, or with none done, or the
+// reason of another report. It exits 0, also with the verdict, 1 when qory run verdict failed,
+// 2 for wrong arguments, and 3 for an input that it cannot read.
 //
 // The ledger is a copy that only the checks script writes: the guard denies agents its path.
 // A row whose base an agent forged skips the reviewers of one round only, and built never
@@ -44,10 +45,11 @@
 // folder of the run. For each criterion, each answer, the screen files together, the files that the
 // plan does not list together and each step at the limit it writes one point go_back to
 // .reports/go-back.json, checks it as check points checks a point, runs `<qory> run verdict
-// changes-requested --points` with that file, prints each point and the line of the verdict, and
-// exits 1. Qory Apiary starts the stage again only where the process gives the workflow a return;
-// elsewhere the point counts as run_again. It exits 0 with no such line, 2 for wrong arguments, and
-// 3 for an input that it cannot read: a ledger that is missing or cannot be read, a QORY_SESSION
+// changes-requested --points` with that file, and prints each point and the line of the
+// verdict, which starts "Start no reviewer:". Qory Apiary starts the stage again only where the
+// process gives the workflow a return; elsewhere the point counts as run_again. It exits 0, also
+// with the verdict, 1 when qory run verdict failed, 2 for wrong arguments, and 3 for an input
+// that it cannot read: a ledger that is missing or cannot be read, a QORY_SESSION
 // that is no number, or a file of --screens that cannot be read never counts as no line. It reads
 // no qory.review_session: the rows of the session before it are the facts, whatever commit the
 // review has.
@@ -302,6 +304,7 @@ const make = (lib) => {
   // points when that fails, and returns the last line of the verb: a session that records no
   // verdict here ends as qory decides, which may be passed, so a verdict that qory refuses with
   // the points still makes the loop go round. count is the number of the points.
+  // verdict returns { line, sent }: the line of the verdict, and whether qory recorded one.
   function verdict(io, file, count) {
     const send = (more) => {
       const ran = childProcess.spawnSync(io.qory || qoryPath(),
@@ -310,13 +313,14 @@ const make = (lib) => {
       return !ran.error && ran.status === 0;
     };
     if (send(['--points', file])) {
-      return `Start no reviewer: the run recorded changes-requested with ${count === 1
-        ? 'that point' : 'those points'}.`;
+      return { sent: true, line: `Start no reviewer: the run recorded changes-requested with ${
+        count === 1 ? 'that point' : 'those points'}.` };
     }
     return send([])
-      ? 'Start no reviewer: qory refused the points, so the run recorded changes-requested ' +
-        'with no point.'
-      : 'Start no reviewer: qory run verdict failed, so the run ends with no verdict.';
+      ? { sent: true, line: 'Start no reviewer: qory refused the points, so the run recorded ' +
+        'changes-requested with no point.' }
+      : { sent: false,
+        line: 'Start no reviewer: qory run verdict failed, so the run ends with no verdict.' };
   }
 
   function run(io, inputs) {
@@ -361,19 +365,20 @@ const make = (lib) => {
     }
     const file = path.join(root, POINTS);
     writeJson(file, [point]);
-    io.out.write(`${point.text}\n${verdict(io, file, 1)}\n`);
-    return 1;
+    const sent = verdict(io, file, 1);
+    io.out.write(`${point.text}\n${sent.line}\n`);
+    return sent.sent ? 0 : 1;
   }
 
   // record writes points to file of root, runs the verdict with it, prints the text of each
-  // point and the line of the verdict, and returns 1.
+  // point and the line of the verdict, and returns 0, or 1 when qory recorded no verdict.
   function record(io, root, name, points) {
     const file = path.join(root, name);
     writeJson(file, points);
     mark(io, file);
-    io.out.write(`${points.map((point) => point.text).join('\n')}\n` +
-      `${verdict(io, file, points.length)}\n`);
-    return 1;
+    const sent = verdict(io, file, points.length);
+    io.out.write(`${points.map((point) => point.text).join('\n')}\n${sent.line}\n`);
+    return sent.sent ? 0 : 1;
   }
 
   // pointOf returns the first of texts, each the text of a point with the action action, that

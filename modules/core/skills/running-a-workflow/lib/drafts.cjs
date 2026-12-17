@@ -4,7 +4,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { MAX_BYTES, Missing, Run, cut, inside, plural, readFile, short } = require('./base.cjs');
+const {
+  LINE, MAX_BYTES, Missing, Run, cut, inside, plural, readFile, short,
+} = require('./base.cjs');
 const { Context } = require('./context.cjs');
 
 // allowed reports whether a file of that base name belongs to a version of def, a type of
@@ -104,8 +106,11 @@ function checkFiles(mode, root, def, given, home, plugin = null, store = root, v
   }
   const names = [...files.keys()].join(', ') || 'no file';
   const note = run.note ? `; ${run.note}` : '';
-  const last = `Checked ${type} (${names}): ${run.checked.join(', ') || 'nothing'}${note}; ` +
-    `${plural(run.findings.length, 'finding')}.`;
+  // The count of the findings ends the line, and a cut of a long line keeps it: check exits 0
+  // with findings, so the session reads them from this count.
+  const count = `; ${plural(run.findings.length, 'finding')}.`;
+  const last = `${cut(`Checked ${type} (${names}): ${run.checked.join(', ') || 'nothing'}${note}`,
+    LINE - count.length)}${count}`;
   return { findings: run.findings, last, told: run.told };
 }
 

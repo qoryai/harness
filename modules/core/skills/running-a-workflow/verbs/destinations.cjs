@@ -56,9 +56,11 @@ module.exports = {
         const [file, ...ids] = rest;
         const findings = destinations(path.resolve(io.cwd, file), ids);
         const checked = `Checked ${plural(ids.length, 'id')} against destinations in the inputs`;
+        // Findings take the place of the ids on stdout, and the line on stderr counts them:
+        // the session acts on them, so the call exits 0.
         if (findings.length) {
           io.print(findings, `${checked}; ${plural(findings.length, 'finding')}.`);
-          return 1;
+          return 0;
         }
         // The ids alone on stdout, so that the session passes them on unchanged.
         io.out.write(`${ids.join('\n')}\n`);

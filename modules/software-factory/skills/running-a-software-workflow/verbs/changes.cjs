@@ -46,6 +46,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { FILE } = require('../lib/change-record.cjs');
+const git = require('../lib/git.cjs');
 // The kinds of a record of a change of this module, for a run with no registry.
 const OWN_KINDS = require('../change-kinds.json');
 
@@ -238,6 +239,12 @@ module.exports = (lib) => {
     const context = new Context(artifactFolder(io), 'check', io.home);
     if (!countedOf(context, 'build-plan').length) {
       return full('the work item has no build plan, so every criterion is new');
+    }
+    // A lock whose commit HEAD does not descend from, such as the commit of a session whose
+    // push failed, counts as none, as a row of the build ledger does (lib/ledger.cjs).
+    if (!git.descends(io.cwd, io.env, lock.data.commit, git.head(io.cwd, io.env))) {
+      return full(`HEAD does not descend from the commit of ${lock.what}, so every criterion ` +
+        'is new');
     }
     // shortcut: in a run, criteriaTarget reads the index.json of the artifact folder as it
     // is, not a pulled copy, so a file that an agent wrote there can move the target. changedRows of build-plan runs only in a session check,

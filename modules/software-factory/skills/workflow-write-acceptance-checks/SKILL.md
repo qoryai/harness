@@ -80,9 +80,10 @@ reviewer and the questions writer.
    with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted. Write
    to `acceptance-check-writer-files.txt` only the check paths, then the Files, of the rows
    that list a criterion of "Checks to write:".
-5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When it exits with 1,
-   start the writer with every line that it printed, quoted, at most twice, and run `scope`
-   again. When it still exits with 1, end as "Failures" lists.
+5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When its last line
+   starts with "Checked", start the writer with every line that it printed, quoted, at most
+   twice, and run `scope` again. When its last line still starts with "Checked", end as
+   "Failures" lists.
 6. The review. Before each review, run in the working folder, each in a separate Bash call,
    `git status --porcelain --untracked-files=all`, `git diff --name-only --no-renames <start
    commit>` and `<skill folder>/checks.cjs diff --from <start commit> --uncommitted`.
@@ -108,14 +109,16 @@ reviewer and the questions writer.
 7. Run `<skill folder>/checks.cjs freeze checks --inputs <inputs>`. Set `commit` in
    `<folder>/acceptance-lock.json` to the `<commit>` of its line "Froze checks as commit
    <commit>:", and change nothing else in the file. After "Froze no new commit for checks",
-   keep `commit` as it is. When `freeze` exits with 1, end as "Failures" lists.
+   keep `commit` as it is. When its last line starts with "Froze nothing", end as
+   "Failures" lists.
 8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs <inputs>` from
    the working folder, as "Locked files" of `running-a-workflow` lists. A line that starts
    with "Start check-reviewer" or "Fix the blocking findings" sends the run to step 6, and
-   starts no writer. When it exits with 1 otherwise, give the writer every line that does
-   not start with "Ask a member", "Report to a member", "Push again", "Fix the setup" or
-   "Keep acceptance-lock version", at most twice, then do steps 5 to 8 again. With no start
-   of the reviewer left, end as "Failures" lists.
+   starts no writer. With exit 1, end as "Failures" lists. When its last line starts with
+   "Locked nothing" otherwise, give the writer every line that does not start with "Ask a
+   member", "Report to a member", "Push again", "Fix the setup" or "Keep acceptance-lock
+   version", at most twice, then do steps 5 to 8 again. With no start of the reviewer left,
+   end as "Failures" lists.
    - A line that starts with "Report to a member" or "Fix the setup": start no writer, and
      end as "Failures" lists.
    - A line that starts with "Push again": start no writer, and end as "Points" lists, with
@@ -163,12 +166,13 @@ Each locked check must fail on the start commit, unless the lock has it with
 1. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`. In change mode, run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` with the criteria
    of "Checks to write:" instead, and with no such line, go to step 10. A check is right
-   when its finding starts with "Fix the code until the locked check of <criterion>
-   passes.", or when it is green with the line "Keep the check of <criterion>: it passed,
-   and it is locked as already met on the start commit." Every other result is wrong. For
-   a check that is right and green, record its criterion before step 10, as "A change an
-   agent made" of `running-a-software-workflow` lists for the kind `already_met`, none on a
-   change request.
+   when no line names its criterion, or when it is green with the line "Keep the check of
+   <criterion>: it passed, and it is locked as already met on the start commit." Every
+   other result is wrong. When the call exits with 1 and a line other than the last two
+   names no criterion, each check of the call is wrong. For a check that is right and green,
+   record its criterion before step 10, as "A change an agent made" of
+   `running-a-software-workflow` lists for the kind `already_met`, none on a change
+   request.
    When `step end checks done` prints "Write the check of <criterion> again, then end the
    step again.", do "A locked check that does not fail" for that check.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
@@ -185,10 +189,10 @@ Each locked check must fail on the start commit, unless the lock has it with
 
 1. Start the writer with each such check: its path, the lines that both runs printed for it,
    quoted, and one line. For a check that did not fail, the line is "Write the check of
-   <id> again: it did not fail on the start commit." For a check locked as already met,
-   it is the line that `run locked` printed: "Write the check of <id> again: it is locked
-   as already met and did not pass on the start commit." Start the writer for a check at
-   most twice in this section.
+   <id> again: it did not fail on the start commit.", as `run locked` prints it. For a
+   check locked as already met, it is the line that `run locked` printed: "Write the check
+   of <id> again: it is locked as already met and did not pass on the start commit." Start
+   the writer for a check at most twice in this section.
 2. For a check that the writer's report lists as `- <id>: kept: the start commit already
    meets <id>: <what it checked>`, do step 6 of "The order of the run". A finding sends the
    check back to the writer, as step 1 lists; with no start left, end as "Failures" lists.
@@ -211,10 +215,10 @@ higher workflow, return that line as the report.
 Start no agent and run no `step begin`. Copy
 `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json` to `<folder>/acceptance-lock.json`
 with Read and Write, with `criteria.version` set to `target` of `.qory/build/changes.json`
-in the working folder, and nothing else changed. Run `lock` as step 8 lists. When it exits
-with 1, push nothing more. A line that starts with "Write the check of <criterion> again"
-sends the run to step 2 of "The order of the run": do steps 2 to 10 in change mode, with
-those criteria as the criteria of "Checks to write:".
+in the working folder, and nothing else changed. Run `lock` as step 8 lists. When its last
+line starts with "Locked nothing", push nothing more. A line that starts with "Write the
+check of <criterion> again" sends the run to step 2 of "The order of the run": do steps 2 to
+10 in change mode, with those criteria as the criteria of "Checks to write:".
 Otherwise start no writer, and end: for "Ask a member", as "Locked files" of
 `running-a-workflow` lists; for "Report to a member", "Fix the setup" or "Push again", as
 step 8 lists; for "Keep acceptance-lock version", as "No criterion changed" lists; for any

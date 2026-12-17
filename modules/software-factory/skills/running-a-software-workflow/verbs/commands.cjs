@@ -5,14 +5,15 @@
 //       prints one line per kind that a module offers a command for, and for targeted one
 //       per module, `<kind> | <command> | <test files> | <result file> | <format> | module:
 //       <name>`, with `App address: <url>` after the line of serve. With no line, it prints
-//       "No module offers check commands.". It exits 1 when qory.yaml leaves the module of a
-//       kind open: two modules offer the kind and qory.yaml picks neither, it picks a module
-//       that offers no command for the kind, or it picks one for a kind that no module
+//       "No module offers check commands.". It prints a finding when qory.yaml leaves the
+//       module of a kind open: two modules offer the kind and qory.yaml picks neither, it picks
+//       a module that offers no command for the kind, or it picks one for a kind that no module
 //       offers. For targeted, two modules leave it open only when a tracked file matches the
-//       tests of both. It then prints the lines of the other kinds first, and the findings
-//       after them. With --only-with-target, a run whose inputs.json has no target reads no
-//       checkout, and the verb prints "No module offers check commands: the run has no
-//       target.". Without it, the verb reads the checkout in every run.
+//       tests of both. It then prints the lines of the other kinds first, the findings after
+//       them, and the last line "Checked the module picks of qory.yaml: <n> findings.". It
+//       exits 0, also with findings. With --only-with-target, a run whose inputs.json has no
+//       target reads no checkout, and the verb prints "No module offers check commands: the
+//       run has no target.". Without it, the verb reads the checkout in every run.
 //   commands --inputs <path> --folder <name> [--only-with-target]
 //       prints the same lines for the checkout of the folder <name> of the run: the folder of
 //       the change request of that name in qory.change_requests of inputs.json, with why
@@ -85,8 +86,9 @@ module.exports = (lib) => {
       top: got.top || working, settings: got.settings, folder: got.folder || '.' });
     if (findings.length) {
       if (lines.length) io.out.write(`${lines.map(lineText).join('\n')}\n`);
-      io.print(findings, null);
-      return 1;
+      io.print(findings, `Checked the module picks of qory.yaml: ${findings.length} ` +
+        `finding${findings.length === 1 ? '' : 's'}.`);
+      return 0;
     }
     if (!lines.length) {
       io.print([], 'No module offers check commands.');

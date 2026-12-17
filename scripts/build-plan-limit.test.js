@@ -121,14 +121,15 @@ function call(deps, argv) {
     firstLine: first.firstLine,
     ...deps,
   });
-  first.check(status, err);
+  // check exits 0 also with findings; push exits 1 with them.
+  first.check(status, err, status !== 0 || argv[0] === 'check');
   // The first line of the findings, joined with their later lines.
   const found = out.split('\n').filter(Boolean).reduce((all, line) => {
     if (line.startsWith('  ') && all.length) all[all.length - 1] += `\n${line.slice(2)}`;
     else all.push(line);
     return all;
   }, []);
-  return { status, out, err, found };
+  return { status, out, err, found, verb: argv[0] };
 }
 
 // session runs `check build-plan` as a session does, with a fake qory first on PATH whose
@@ -186,7 +187,7 @@ const passes = (result) => {
   assert.match(result.err, /; 0 findings\./);
 };
 const limit = (result, m, n) => {
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, result.verb === 'push' ? 1 : 0, result.out);
   assert.equal(result.found.filter((line) => line.startsWith('Plan at most')).length, 1,
     result.out);
   assert.equal(result.found.find((line) => line.startsWith('Plan at most')).split('\n')[0],

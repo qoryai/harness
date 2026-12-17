@@ -62,12 +62,12 @@ plan reviewer, the scenario writer and the questions writer.
    planner, do "A criterion that the planner rewords" before step 5.
 5. Run `check build-plan --inputs <input file> <folder>/build-plan.md`, as "Check before
    each review" lists. When a line starts with "Plan at most", do "More than 7
-   deliverables" of `running-a-software-workflow`, and stop here. When `check` exits with
-   0, run `<skill folder>/checks.cjs screens --inputs <input file> --plan`. With 1, run
+   deliverables" of `running-a-software-workflow`, and stop here. When `check` has no
+   finding, run `<skill folder>/checks.cjs screens --inputs <input file> --plan`. When it
+   prints a line that starts with `needs a demo criterion for a screen change: `, run
    `step end plan failed`, push nothing, and end as "Stops on the spec" of
-   `running-a-software-workflow` lists for each line that starts with `needs a demo
-   criterion for a screen change: `. With 2 or 3, end as "Failures" lists for the checks
-   script.
+   `running-a-software-workflow` lists for each such line. With 2 or 3, end as "Failures"
+   lists for the checks script.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file. Count
    each start of the plan reviewer with `plan-implementation-<n>-plan-reviewer` as `<name>`,
    where `<n>` is the pass that `step begin` printed in step 2, such as 2 for "Run plan as
@@ -126,11 +126,11 @@ start:
 The lines that `checks.cjs commands` prints, or the one line "No module offers check
 commands.", are the module lines: give them unchanged.
 
-When it exits with 1, each line after the module lines that starts with `Set ` or `Remove `
-is a finding. Run `step end plan failed`, start no agent, push nothing, and end the run as
-"Points" lists, with one `run_again` point per finding: its text is the indented line after
-it, without the indent, and its `fix` is the finding's line. With 2 or 3, end as "Failures"
-lists for the checks script.
+When its last line starts with "Checked the module picks", each line after the module lines
+that starts with `Set ` or `Remove ` is a finding. Run `step end plan failed`, start no
+agent, push nothing, and end the run as "Points" lists, with one `run_again` point per
+finding: its text is the indented line after it, without the indent, and its `fix` is the
+finding's line. With 2 or 3, end as "Failures" lists for the checks script.
 
 ## A person's comment on a criterion
 
@@ -201,8 +201,8 @@ failed` and end as "Failures" lists.
 
    One point per such criterion: `before` is its row in version `<T>` of step 2, and `after`
    its row in the version that the run pushed.
-3. Run `check demo-scenarios <folder>/demo-scenarios.md` as "Check before each review"
-   lists. Count the start of ${qory:agents/scenario-reviewer}
+3. Run `check demo-scenarios --inputs <input file> <folder>/demo-scenarios.md` as "Check
+   before each review" lists. Count the start of ${qory:agents/scenario-reviewer}
    with `plan-implementation-<n>-scenario-reviewer` as `<name>`, and start it with the input
    file's path, the artifact folder, the run's number, and the same line and JSON line.
    With a finding, start the writer with it quoted, and do this step again.

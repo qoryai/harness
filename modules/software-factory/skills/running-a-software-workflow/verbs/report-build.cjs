@@ -36,7 +36,9 @@
 // later row. Each folder of the run with a row has its own list, from its
 // rows in its checkout, and its entries have folder, its name: the working folder first.
 // The session writes no target and no member that qory fills. With a text that breaks a rule
-// the verb writes no file and exits 1. With an output of more than the size limit of the type,
+// the verb writes no file, removes an earlier output file, and exits 0 with the last line
+// "Wrote no file: <N> findings on submission.md.", because the session starts the submission
+// writer with them. With an output of more than the size limit of the type,
 // which only the list of steps can cause and no step of the session can shorten, it exits 3.
 // A ledger report whose list Left out: it cannot read adds one line to ## Left out and stops
 // nothing. On every non-zero exit, it removes a regular file at the
@@ -350,11 +352,14 @@ module.exports = (lib) => {
     if (data.taken) {
       return alone(io, inputs, rendered(), 'the work item is a change request');
     }
+    // The findings on the text are for the submission writer, so the call exits 0, and still
+    // removes an earlier output file.
     const got = readText(root, io.env);
     if (got.findings) {
+      dropOutput(io, inputs, true);
       io.print(got.findings, `Wrote no file: ${plural(got.findings.length, 'finding')} ` +
         `on ${TEXT}.`);
-      return 1;
+      return 0;
     }
     const steps = stepsOf(io, top, data.ledger);
     const body = `${JSON.stringify({ title: got.value.title, text: got.value.text, steps })}\n`;

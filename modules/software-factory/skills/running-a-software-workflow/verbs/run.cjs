@@ -88,7 +88,7 @@ module.exports = (lib) => {
   const { Missing, cut, isObject, plural, quote, quoteBoth } = lib;
   const brief = lib.short;
   const runner = require('../lib/runner.cjs')(lib);
-  const { newRecord } = require('../lib/records.cjs')(lib);
+  const { newRecord, finish } = require('../lib/records.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
@@ -96,10 +96,6 @@ module.exports = (lib) => {
 
   // short returns the first 12 digits of a commit, or the words for none.
   const short = (commit) => (commit ? commit.slice(0, 12) : 'a checkout with no commit');
-
-  // whole returns a finding that is an entry, or a list of entries, as one text: its first
-  // line has the fix, and checks.cjs prints the lines after it indented.
-  const whole = (finding) => [].concat(finding).join('\n');
 
   // limitFindings returns the findings of a limit with a problem: each finding of the schema
   // alone, or the problem with its cause.
@@ -212,16 +208,11 @@ module.exports = (lib) => {
       clean: changed.length === 0 && !work.excluded, build_plan: plan.version,
       at: new Date().toISOString(),
     };
-    // done writes the record with the entries of findings in one list, and prints each
-    // finding as one text. It returns exit: 1 for a red state, unless the caller gives 0.
-    const done = (state, findings, last, extra = {}, exit = state === 'red' ? 1 : 0) => {
-      record.write({ ...base, ...extra, state, reasons: findings.flat() });
-      io.print([...findings.map(whole), record.line], last);
-      return exit;
-    };
+    const done = finish(io, record, base);
     const where = `on ${short(work.commit)}${changed.length ? ' with uncommitted changes' : ''}`;
     if (work.excluded) {
-      return done('red', [work.excluded.split('\n')], `Ran no ${kind} command ${where}.`);
+      return done('red', [work.excluded.split('\n')], `Ran no ${kind} command ${where}.`, {},
+        true);
     }
     // A plan with no targeted command runs zero tests, and zero tests are red.
     if (kind === 'targeted' && !full &&
@@ -229,7 +220,7 @@ module.exports = (lib) => {
       return done('red', [[...fit(`Set a targeted command in ${section} of the build plan, ` +
         'then push it.').split('\n'),
         'Without one no test runs, and a run with zero tests is red.']],
-      `Ran no targeted command ${where}.`);
+      `Ran no targeted command ${where}.`, {}, true);
     }
     if ((full || kind !== 'targeted') && !row.command) {
       return done('none', [], `Ran no ${kind} command ${where}: qory.yaml sets ` +
@@ -238,7 +229,7 @@ module.exports = (lib) => {
     if (limit.problem) {
       return done('red', limitFindings(limit), `Ran no ${kind} command ` +
         `${where}: its time limit is unknown, so the check is red.`,
-      { limit_source: limit.source });
+      { limit_source: limit.source }, true);
     }
     const minutes = limit.minutes[full ? FULL : KINDS[kind]];
     const extra = { limit_minutes: minutes, limit_source: limit.source };
@@ -252,7 +243,7 @@ module.exports = (lib) => {
       if (!files.every(Boolean)) {
         return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
           'checkout, then push it.', 'Without it no test counts, so the check is red.']],
-        `Ran no targeted command ${where}.`, extra);
+        `Ran no targeted command ${where}.`, extra, true);
       }
       // A failed test runs alone only from a path of the run, or with no path, from a file
       // that git tracks.
@@ -295,9 +286,8 @@ module.exports = (lib) => {
       counts ? `, ${plural(counts.tests, 'test')}` : '',
       flaky.length ? `, ${plural(alone.length, 'file')} green only alone` : '',
     ].join('');
-    // A red run that the checks step needs exits 0, so that the runtime records no failed call,
-    // and a green one there exits 1. Its failed test is the result that the step needs, so it
-    // prints no finding.
+    // A red run that the checks step needs prints no finding: its failed test is the result
+    // that the step needs.
     const as = designed ? ' The check failed a test, as a new check must before the build.'
       : mustFail ? ' A new check must fail a test before the build.' : '';
     return done(result.state, designed ? [] : [...result.findings, ...flaky],
@@ -310,7 +300,7 @@ module.exports = (lib) => {
       counts: counts && { tests: counts.tests, failed: counts.failed, skipped: counts.skipped },
       reruns: result.reruns,
       logs: result.logs.map((log) => log.split('/').pop()),
-    }, designed ? 0 : mustFail ? 1 : undefined);
+    }, Boolean(result.unknown));
   }
 
   // repositoryRow returns { command } of kind, a fast kind or test, as the qory.yaml of the
@@ -327,9 +317,8 @@ module.exports = (lib) => {
   // checksRunning reports whether the build ledger of the session of io has a running row of
   // the step checks, in which the acceptance check writer runs each new check on the start
   // commit, where it must fail. A ledger that cannot be read has none.
-  // shortcut: a session can edit .reports/build-ledger.json, so a forged row changes the exit
-  // of a red run; the record and the output stay red. Replace it when run reads the stored
-  // ledger.
+  // shortcut: a session can edit .reports/build-ledger.json, so a forged row changes the last
+  // line of a red run; the record stays red. Replace it when run reads the stored ledger.
   function checksRunning(io) {
     try {
       const ledger = lib.readLedger(lib.artifactFolder(io));
@@ -379,7 +368,8 @@ module.exports = (lib) => {
   // together returns the result of a run of two targeted rows or more from ran, the result of
   // each row as runner.targeted returns it: green only when each row is green, with the
   // findings, the reruns and the logs of every row, the sum of the counts of the rows that
-  // have counts, and the exit and the signal of the first row that is not green.
+  // have counts, the exit and the signal of the first row that is not green, and unknown when
+  // a row has no result.
   function together(ran) {
     const red = ran.find((one) => one.state !== 'green');
     const counted = ran.filter((one) => one.counts);
@@ -393,6 +383,7 @@ module.exports = (lib) => {
       result: { exit: (red || ran[0]).result.exit, signal: (red || ran[0]).result.signal,
         timedOut: ran.some((one) => one.result.timedOut),
         ms: ran.reduce((all, one) => all + (one.result.ms || 0), 0) },
+      unknown: ran.some((one) => one.unknown),
     };
   }
 
@@ -493,25 +484,20 @@ module.exports = (lib) => {
           lock.data.build_plan.version) || null,
       at: new Date().toISOString(), ...(again ? { second_run: true } : {}),
     };
-    // done writes the record with the entries of findings in one list, and prints each
-    // finding as one text.
-    const done = (state, findings, last, extra = {}) => {
-      record.write({ ...base, ...extra, state, reasons: findings.flat() });
-      io.print([...findings.map(whole), record.line], last);
-      return state === 'red' ? 1 : 0;
-    };
+    // Every red before the checks run, and each red of a check with no result, exits 1.
+    const done = finish(io, record, base);
     const where = `on ${short(work.commit)}${changed.length || dirty.length
       ? ' with uncommitted changes' : ''}`;
     const none = `Ran no ${again ? 'locked check again' : 'locked check'} ${where}.`;
-    if (work.excluded) return done('red', [work.excluded.split('\n')], none);
+    if (work.excluded) return done('red', [work.excluded.split('\n')], none, {}, true);
     if (lock.differs) {
       return done('red', [`Pull ${lock.what} again: the stored ${def.main} differs from ` +
-        'index.json.'], none);
+        'index.json.'], none, {}, true);
     }
     const problems = changedFiles(io, def, lock, 'run locked again', 'run locked');
     if (problems.length) {
       return done('red', problems, `Ran no locked check ${where}: ` +
-        `${plural(problems.length, 'finding')} on the files of ${lock.what}.`);
+        `${plural(problems.length, 'finding')} on the files of ${lock.what}.`, {}, true);
     }
     // The Result files of the checks by the folder of their repository, which the second run
     // leaves out of the files of the change and of its copy.
@@ -533,12 +519,12 @@ module.exports = (lib) => {
     if (!steps && [...places.values()].some((one) => one.command && !one.file)) {
       return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
         'checkout, then push it.', 'Without it no test of a locked check counts, so the ' +
-        'check is red.']], none);
+        'check is red.']], none, {}, true);
     }
     if (limit.problem) {
       return done('red', limitFindings(limit), `Ran no locked check ` +
         `${where}: its time limit is unknown, so the check is red.`,
-      { limit_source: limit.source });
+      { limit_source: limit.source }, true);
     }
     const minutes = limit.minutes[KINDS.locked];
     const checks = lock.data.checks.filter((check) => !criteria.length ||
@@ -546,7 +532,7 @@ module.exports = (lib) => {
     const ran = { io, def, lock, record, places, outputs, minutes, values, steps, work,
       limited: limitOf(lock, steps, minutes, limit) };
     if (again) return runAgain({ ...ran, work, where, folders, done });
-    const { results, byCheck, swapped } = steps ? readChecks(ran, 'first', checks)
+    const { results, byCheck, swapped, lost } = steps ? readChecks(ran, 'first', checks)
       : runChecks(ran, work.top, checks);
     const red = results.filter((one) => one.state !== 'green');
     const notRun = (reason) => red.filter((one) => one.reasons[0] === reason)
@@ -555,35 +541,56 @@ module.exports = (lib) => {
     const unsafe = notRun(UNSAFE);
     // In a session of the step checks, a check that the lock has as already met must pass on
     // the start commit: its line says so when it passes, and when it does not, the writer
-    // writes it again. In Build and in Verify it is a check as any other.
+    // writes it again. Every other check must fail a test there: such a check prints no line,
+    // and a green one prints the line to write it again. In Build and in Verify it is a check
+    // as any other.
     const checking = !steps && rewrites.checking(lib.artifactFolder(io), io.env);
     const met = (at) => checking && checks[at].already_met === true;
     const ranAt = (one) => ![NOT_RUN, UNSAFE].includes(one.reasons[0]);
-    const failed = results.flatMap((one, at) => (one.state === 'green' || !ranAt(one) ? []
-      : met(at) ? [[`Write the check of ${one.criterion} again: it is locked as already ` +
-        'met and did not pass on the start commit.', ...byCheck[at].flat().slice(1)]]
-        : byCheck[at]));
-    const metHeld = results.flatMap((one, at) => (one.state === 'green' && met(at)
-      ? [`Keep the check of ${one.criterion}: it passed, and it is locked as already met on ` +
-        'the start commit.'] : []));
+    const failedTest = (one) => one.state !== 'green' &&
+      String(one.reasons[0]).startsWith(FAILED_TEST);
+    const lines = results.flatMap((one, at) => {
+      if (one.state === 'green') {
+        if (met(at)) {
+          return [`Keep the check of ${one.criterion}: it passed, and it is locked as already ` +
+            'met on the start commit.'];
+        }
+        return checking ? [`Write the check of ${one.criterion} again: it did not fail on the ` +
+          'start commit.'] : [];
+      }
+      if (!ranAt(one)) return [];
+      if (met(at)) {
+        return [[`Write the check of ${one.criterion} again: it is locked as already met and ` +
+          'did not pass on the start commit.', ...byCheck[at].flat().slice(1)]];
+      }
+      return checking && failedTest(one) ? [] : byCheck[at];
+    });
     // Each check that ran and did not fail with a failed test is a cause of the run: the writer
     // of the checks may write it again (lib/rewrites.cjs), in a session of the step checks
     // only. In Verify, qory ran the checks. A check that the lock has as already met is a
     // cause when it did not pass.
     if (checking) {
       rewrites.recordCall(lib.artifactFolder(io), io.env, results
-        .filter((one, at) => ranAt(one) && (met(at) ? one.state !== 'green'
-          : one.state === 'green' || !String(one.reasons[0]).startsWith(FAILED_TEST)))
+        .filter((one, at) => ranAt(one) && (met(at) ? one.state !== 'green' : !failedTest(one)))
         .map((one) => one.criterion));
     }
+    // With a check locked as already met, its line says how it went, and the last line counts
+    // green and red as in Build.
+    const failing = results.filter(failedTest).length;
+    let told = `${results.length - red.length} green, ${red.length} red`;
+    if (checking && !checks.some((one, at) => met(at))) {
+      told = failing === results.length
+        ? 'each failed a test, as a new check must before the build'
+        : `${failing} failed a test, as a new check must, and ${results.length - failing} did not`;
+    }
     return done(red.length || swapped.length ? 'red' : 'green',
-      [...swapped, ...failed, ...metHeld, ...notRunLines(skipped, unsafe)],
-      `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ` +
-      `${results.length - red.length} green, ${red.length} red` +
+      [...swapped, ...lines, ...notRunLines(skipped, unsafe)],
+      `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ${told}` +
       `${swapped.length ? `, and ${plural(swapped.length, 'finding')} on the files of ` +
       `${lock.what}` : ''}.`,
       { ...ran.limited, checks: results,
-        ...(swapped.length ? { changed: swapped.flat() } : {}) });
+        ...(swapped.length ? { changed: swapped.flat() } : {}) },
+      swapped.length > 0 || lost.some(Boolean));
   }
 
   // placesOf returns a Map from each check of lock to { folder, file, command, problem }:
@@ -643,8 +650,8 @@ module.exports = (lib) => {
   }
 
   // readChecks judges checks, entries of the lock, from the results of pass, first or second,
-  // in steps, the folder of the step results, and returns { results, byCheck, swapped }, as
-  // runChecks does. The result of checks[i] is in <steps>/<pass>/<id>/, with the id of
+  // in steps, the folder of the step results, and returns { results, byCheck, swapped, lost },
+  // as runChecks does. The result of checks[i] is in <steps>/<pass>/<id>/, with the id of
   // secondRuns.stepIds. Each entry of results has the id as step and the SHA-256 of the
   // result.json that it judged as result_sha256, which matrix compares with the step
   // results. The hashes of the locked files come from read_only of each result.json: the file
@@ -665,6 +672,7 @@ module.exports = (lib) => {
     const installs = install.map((one) => ({ ...one, command: shown(String(one.command)) }));
     const swapped = [];
     const byCheck = [];
+    const lost = [];
     // A first line has the path of a file shortened, as lock --verify has it.
     const locked = lock.files.map((file) => {
       const full = shown(file.folder ? `${file.folder}/${file.path}` : file.path);
@@ -692,6 +700,7 @@ module.exports = (lib) => {
         log: record.log(place), installs, installLog: record.log(`${place}-install`),
         secretsOf: () => values });
       byCheck[place] = got.findings;
+      lost[place] = Boolean(got.unknown);
       swapped.push(...got.changed);
       return {
         criterion: check.criterion, path: shown(check.path), command: check.command,
@@ -708,7 +717,7 @@ module.exports = (lib) => {
         ...(got.log ? { log: got.log.split('/').pop() } : {}),
       };
     });
-    return { results, byCheck, swapped };
+    return { results, byCheck, swapped, lost };
   }
 
   // committedOf returns true when the commit under review of work has file, a Result file
@@ -779,9 +788,10 @@ module.exports = (lib) => {
   }
 
   // runChecks runs checks, entries of the lock, in the folder cwd, a checkout whose locked
-  // files it hashes, and returns { results, byCheck, swapped }: the entry of each check for
-  // the record, the findings of each check that ran by its place in results, and the findings
-  // on the locked files of a change during the call. All checks of the call share the time
+  // files it hashes, and returns { results, byCheck, swapped, lost }: the entry of each check
+  // for the record, the findings of each check that ran by its place in results, the findings
+  // on the locked files of a change during the call, and by place, whether a check has no
+  // result. All checks of the call share the time
   // before the cap of the Bash call: a check that the call has no time left for does not run,
   // and is red. places has the place of each check, as placesOf returns it: each check runs
   // in the folder of its repository below cwd, with the command of its targeted row, and is
@@ -811,6 +821,9 @@ module.exports = (lib) => {
     };
     let swapped = [];
     const byCheck = [];
+    // lost[place] is true for a check with no result: one that did not run, or whose run
+    // gave none.
+    const lost = checks.map(() => true);
     const results = checks.map((check, place) => {
       const notRun = (reason) => ({ criterion: check.criterion,
         path: secrets.shown(check.path, values), command: check.command, state: 'red',
@@ -829,6 +842,7 @@ module.exports = (lib) => {
         command: where.command, resultFile: where.file, format: check.format, minutes,
         log: record.log(place), env: io.env, minuteMs: io.minuteMs, cap, proc: io.proc });
       byCheck[place] = got.findings;
+      lost[place] = Boolean(got.unknown);
       return {
         criterion: check.criterion, path: secrets.shown(check.path, values),
         command: check.command, state: got.state, reasons: got.reasons,
@@ -844,7 +858,7 @@ module.exports = (lib) => {
     if (!swapped.length) {
       swapped = changedFiles(at, def, lock, 'run locked again', 'run locked');
     }
-    return { results, byCheck, swapped };
+    return { results, byCheck, swapped, lost };
   }
 
   // runAgain runs the second run, after the checks of the call passed the tests of runLocked: it
@@ -868,8 +882,10 @@ module.exports = (lib) => {
     const first = secondRuns.firstRun(lib.artifactFolder(io), lock.number, work.commit, runId);
     const extra = { ...ran.limited, ...(first ? { first: first.id } : {}) };
     // stop ends the call with no check run: each Tests criterion is not verified, for reason.
+    // A call with no result exits 1: a stop, a check with no state, a file of binaryLines,
+    // which the copy cannot have as on its base, or a changed locked file.
     const stop = (finding, last) => done('red', [finding], last,
-      { ...extra, not_run: [].concat(finding).at(-1) });
+      { ...extra, not_run: [].concat(finding).at(-1) }, true);
     if (!first) {
       return stop(['Run run locked with no criterion first, then run locked --second-run again.',
         `The newest record of run locked of ${lock.what} ${where} is no clean run of every ` +
@@ -928,7 +944,8 @@ module.exports = (lib) => {
         binary: beside(check, binary).map((one) => one.path), ...configOf(check) }));
       return done(binaryLines.length ? 'red' : 'green', binaryLines,
         `Ran no locked check again ${where}: no file beside the checks differs from ` +
-        `${folders.length > 1 ? 'its base commit' : short(base)}.`, { ...extra, checks: results });
+        `${folders.length > 1 ? 'its base commit' : short(base)}.`, { ...extra, checks: results },
+      binaryLines.length > 0);
     }
     const got = ran.steps ? readAgain({ io, lock, record, work, ...ran }, checks)
       : copyAndRun({ io, lock, record, folders, ...ran }, checks);
@@ -972,7 +989,8 @@ module.exports = (lib) => {
       `${plural(back.length, 'file')} put back: ${same} same, ${differs.length} different` +
       `${noState.length ? `, ${noState.length} with no result` : ''}.`,
     { ...extra, put_back: back.map((one) => one.path), checks: results,
-      ...(got.swapped.length ? { changed: got.swapped.flat() } : {}) });
+      ...(got.swapped.length ? { changed: got.swapped.flat() } : {}) },
+    noState.length > 0 || binaryLines.length > 0 || got.swapped.length > 0);
   }
 
   // copyAndRun runs checks again in a copy of the checkout with each file of folders that the

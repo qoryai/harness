@@ -43,18 +43,19 @@ the scenario writer, the questions writer and the reply writer.
    the run's number, each line that step 2 printed, unchanged, and any finding to fix.
    Before each start, run
    `<skill folder>/checks.cjs starts <run> analyze-feedback-1-feedback-triager 2`.
-4. With sources, run `<skill folder>/checks.cjs check feedback <folder>/feedback.json`. With
-   1, start the triager again with every line quoted, then check again. Before a start for
-   a finding "Add the source <id> to feedback.json.", run `<qory> artifact pull questions`
-   and `feedback open`, and give the triager its lines too. At the third check that exits
-   with 1, or when `starts` exits with 1, push nothing and do "Feedback that cannot be
-   sorted".
+4. With sources, run `<skill folder>/checks.cjs check feedback --inputs <input file>
+   <folder>/feedback.json`. With findings, start the triager again with every line quoted,
+   then check again. Before a start for a finding "Add the source <id> to feedback.json.",
+   run `<qory> artifact pull questions` and `feedback open`, and give the triager its lines
+   too. At the third check with findings, or when `starts` exits with 1, push nothing and do
+   "Feedback that cannot be sorted".
 5. When the triager's list "What only a person can settle" has an item, start
    ${qory:agents/questions-writer} with the input file's path, the artifact folder, the
    run's number and the triager's two lists. Then run
-   `<skill folder>/checks.cjs check questions <folder>/questions.json`, and fix its findings
-   as "Check before each push" lists. When `check` still exits with 1 after the writer's
-   second start, push nothing and do "Feedback that cannot be sorted".
+   `<skill folder>/checks.cjs check questions --inputs <input file>
+   <folder>/questions.json`, and fix its findings as "Check before each push" lists. When
+   `check` still has findings after the writer's second start, push nothing and do
+   "Feedback that cannot be sorted".
 6. With sources, start ${qory:agents/reply-writer} with the input file's path, the artifact
    folder, the run's number, the path `<folder>/feedback.json`, the ids of its new points,
    and the ids of the questions. For each new point with the sort `outside`, also give it
@@ -106,8 +107,8 @@ is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
 
 1. Skip a group with `waiting`.
 2. When the group has `adds`, run `<skill folder>/checks.cjs feedback amended <output>
-   --decision <decision>` before the writer starts. With 1 and a first line that starts
-   with `Push version <N> again with --decision <decision>`, start no writer, and run
+   --decision <decision>` before the writer starts. With a first line that starts with
+   `Push version <N> again with --decision <decision>`, start no writer, and run
    `<qory> artifact push acceptance-criteria
    <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision <decision>`,
    also when nothing changed. Then end as "Points" lists, with each `answer` point of this
@@ -117,10 +118,11 @@ is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
    line "A change from a person's feedback:" and the group's JSON line after it, unchanged,
    and no other source or note.
 4. Run `<skill folder>/checks.cjs feedback amended <output> --decision <decision>`, with
-   `--same <id>` for each point on the writer's list "Already so:". With 1, start the
-   writer again with each finding quoted, at most twice, then run `feedback amended` again.
-   When it still exits with 1, do "A change that the run could not write". With 2 or 3, end
-   as "Failures" lists for the checks script.
+   `--same <id>` for each point on the writer's list "Already so:". Each line before its
+   last line that starts at column 0 is a finding. With a finding, start the writer again
+   with each finding quoted, at most twice, then run `feedback amended` again. When it still
+   prints a finding, do "A change that the run could not write". With 2 or 3, end as
+   "Failures" lists for the checks script.
 5. Run `check <output>` as "Check before each review" lists; after each start of the writer
    for it, do step 4 again. Count the start of `<reviewer>` with
    `analyze-feedback-<n>-<reviewer>-<decision>` as `<name>`, and start it with the input

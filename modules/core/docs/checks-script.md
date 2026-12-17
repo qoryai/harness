@@ -18,11 +18,14 @@ The Claude Code settings of `core` allow each script with one rule
 - `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/versions.cjs *)`
 - `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs *)`
 
-A session under `dontAsk` is denied each command that no rule allows. No run is known to
-have matched either rule. When `versions.cjs compare` cannot run, the session pushes, and
-when `versions.cjs copy` fails, the writer copies the files, so a failure of the rule costs
-time, not a result. The Explore session finds the folder of `versions.cjs` from the
-folder of its workflow skill, with `running-a-workflow` in place of the last name.
+A session under `dontAsk` is denied each command that no rule allows. In a session of
+write-acceptance-checks, qory removes these two rules and allows only the forms of its list
+`checkWriterForms`. A form that a skill adds needs a rule there:
+`TestTheSkillsCommandsAreCheckWriterCommands` of qory compares that list with harness main.
+When `versions.cjs compare` cannot run, the session pushes, and when `versions.cjs copy`
+fails, the writer copies the files, so a failure of the rule costs time, not a result. The
+Explore session finds the folder of `versions.cjs` from the folder of its workflow skill,
+with `running-a-workflow` in place of the last name.
 When `versions.cjs time` fails, the session pushes nothing that needs the time, such as the
 questions of an `answer` point.
 
