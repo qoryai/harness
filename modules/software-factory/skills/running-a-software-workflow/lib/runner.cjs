@@ -88,7 +88,8 @@ function appStart(steps, pass) {
   }
   if (data && data.result === 'started') return null;
   return data && typeof data.cause === 'string' && data.cause.trim() ? qoryLine(data.cause)
-    : 'Report to a member: the app did not start, and qory wrote no cause.';
+    : 'Report a qory bug at github.com/qoryai/qory/issues: the app did not start, and qory ' +
+      'gave no cause.';
 }
 
 // readers is the table of lib/result-readers.cjs, which only a test replaces.

@@ -387,8 +387,8 @@ module.exports = (lib) => {
     const result = read(file, limitMs + STOP_MS);
     if (!result || !isObject(result.app)) {
       end('SIGTERM');
-      throw new Missing('Report to a member: the start of the app did not finish.',
-        [`Its runner wrote no result within ${Math.ceil((limitMs + STOP_MS) / 1000)} s.`]);
+      throw new Missing('Report a qory bug at github.com/qoryai/qory/issues: the app\'s start ' +
+        `gave no result within ${Math.ceil((limitMs + STOP_MS) / 1000)} s.`);
     }
     if (!result.app.started && result.app.ran) {
       end('SIGUSR2');
