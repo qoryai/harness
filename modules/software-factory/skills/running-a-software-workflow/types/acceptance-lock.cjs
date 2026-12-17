@@ -1571,15 +1571,13 @@ module.exports = (lib) => {
 
   // startOf returns the member start of a step manifest: the app that qory starts for the
   // steps, with the command of the serve row of commands, the port of address, the App
-  // address of the plan, or 80 for http and 443 for https when it names none, minutes, and
-  // the image resolver that resolve returns, when it returns one. It returns undefined for a
-  // plan with no serve command: the check of a build plan requires the App address with one.
+  // address of the plan (appPort of lib/plan.cjs), minutes, and the image resolver that
+  // resolve returns, when it returns one. It returns undefined for a plan with no serve
+  // command: the check of a build plan requires the App address with one.
   function startOf(commands, address, minutes, resolve) {
     const row = lib.oneRow(commands, 'serve');
     if (!row || !row.command || !address) return undefined;
-    const url = new URL(address);
-    const port = url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80;
-    return withResolve({ command: row.command, port, minutes }, resolve);
+    return withResolve({ command: row.command, port: lib.appPort(address), minutes }, resolve);
   }
 
   // withResolve returns app, a start without resolve, with the image resolver that resolve

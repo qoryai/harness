@@ -171,6 +171,13 @@ module.exports = (lib) => {
     return { value, url, badHost };
   }
 
+  // appPort returns the port of address, an App address: the one it names, else 80 for http and
+  // 443 for https.
+  const appPort = (address) => {
+    const url = new URL(address);
+    return url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80;
+  };
+
   // planAddress returns appAddress of ## Summary of text, the text of a build plan.
   const planAddress = (text) => {
     const summary = sections(lines(text), 2).find((one) => one.title === 'Summary');
@@ -631,7 +638,7 @@ module.exports = (lib) => {
 
   return {
     filesCell, checkCell, folderWords, lastingFolders, oneFolder, trackFiles, trackFolders, covers,
-    plainCell, isPath, appAddress, planAddress,
+    plainCell, isPath, appAddress, appPort, planAddress,
     readPlan, writeScope, changesOf, STEP,
     planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
     commandsTitle, deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill,

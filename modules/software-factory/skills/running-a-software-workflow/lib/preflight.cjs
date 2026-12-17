@@ -340,6 +340,65 @@ module.exports = (lib) => {
     return null;
   }
 
+  // appStarted starts the app of serve, { command, url, cwd, log }, for the checks of verb,
+  // such as run locked, as the preflight starts it, within limitMs, and returns a function
+  // that stops it. The runner, with hold, keeps the app running until that function sends it
+  // SIGUSR2, or until this process ends. When url already returns a response, the app there
+  // is used, and the function stops nothing. An app that does not start throws Missing with
+  // the cause, after the runner stopped its command. io.preflight.runner, which only a test
+  // sets, is another script.
+  function appStarted(io, serve, limitMs, verb) {
+    const file = path.join(path.dirname(serve.log), `app-${process.pid}.json`);
+    const stopped = `${file}.stopped`;
+    const input = `${file}.spec`;
+    for (const one of [file, stopped, input]) fs.rmSync(one, { force: true });
+    writeJson(input, { serve, startMs: limitMs, hold: true, resultFile: file,
+      credentials: credentials(io), proc: (io.preflight || {}).proc });
+    const fd = fs.openSync(input, 'r');
+    let child;
+    try {
+      child = childProcess.spawn(process.execPath, [(io.preflight || {}).runner || RUNNER],
+        { env: io.env, stdio: [fd, 'ignore', 'ignore'] });
+    } finally {
+      fs.closeSync(fd);
+      fs.rmSync(input, { force: true });
+    }
+    // read waits up to ms for name, a file of the runner, and returns its result.
+    const read = (name, ms) => {
+      const until = Date.now() + ms;
+      while (!fs.existsSync(name) && Date.now() < until) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+      }
+      return resultOf(name);
+    };
+    const end = (signal) => {
+      try {
+        process.kill(child.pid, signal);
+      } catch {
+        // The runner has ended.
+      }
+      read(stopped, STOP_MS);
+      for (const one of [file, stopped]) fs.rmSync(one, { force: true });
+    };
+    const result = read(file, limitMs + STOP_MS);
+    if (!result || !isObject(result.app)) {
+      end('SIGTERM');
+      throw new Missing('Report to a member: the start of the app did not finish.',
+        [`Its runner wrote no result within ${Math.ceil((limitMs + STOP_MS) / 1000)} s.`]);
+    }
+    if (!result.app.started && result.app.ran) {
+      end('SIGUSR2');
+      throw new Missing(`Make the app start with the serve command, then ${verb} again.`,
+        [`The app did not start at ${serve.url}: ${result.app.why}.`,
+          `Its output is in ${serve.log}.`]);
+    }
+    if (!result.app.started) {
+      end('SIGUSR2');
+      return () => {};
+    }
+    return () => end('SIGUSR2');
+  }
+
   // savePoints writes points to points.json of root, after each point of a points.json there
   // whose text differs from theirs, at most MAX_POINTS in all. check points judges the points
   // that it keeps, an answer point with its open question too.
@@ -574,5 +633,6 @@ module.exports = (lib) => {
   }
 
   return { preflight, runScript, typedKey, scriptLimitMs, serveOf, serveStart, demoScripts,
+    appStarted,
     pointOf, joined, signInMs, withCause, moduleFolders, MAX_MS, RUN_BUDGET_MS, STOP_MS };
 };

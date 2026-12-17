@@ -4053,3 +4053,28 @@ test('with no acceptance criteria, the skill writes no check, before it reads th
     'check to write" with "No acceptance checks: the work item has no acceptance criteria."');
   assert.ok(at > 0 && at < order.indexOf('2. Read `<folder>/build-plan'), String(at));
 });
+
+test('a check whose app does not start in the step checks runs no command and counts nothing',
+  async () => {
+    // Catches: a check that ran with no app, which fails on the start commit as a new check
+    // must, so that the writer keeps a check that never reached the app.
+    const port = await freePort();
+    const plan = PLAN.replace('The order list gets an export, in three changes.\n',
+      'The order list gets an export, in three changes.\n\n' +
+      `App address: \`http://127.0.0.1:${port}/\`\n`)
+      .concat('| serve | `exit 1` | none | none | none | repository: `check-runner.cjs` |\n');
+    const w = work({ plan });
+    const call = session(w);
+    begin(w, call);
+    writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+    const ran = call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
+    assert.equal(ran.status, 3, ran.out);
+    assert.equal(ran.lines[0], 'Make the app start with the serve command, then run targeted ' +
+      'again.');
+    const runs = path.join(w.artifacts, '.reports', 'runs');
+    assert.deepEqual(fs.existsSync(runs) ? fs.readdirSync(runs)
+      .filter((name) => name.endsWith('.json')) : [], []);
+    // The step's cause has its input only, and no call of run.
+    assert.deepEqual(fs.readdirSync(path.join(w.artifacts, '.reports', 'rewrites', call.run,
+      '0')), ['input.json']);
+  });

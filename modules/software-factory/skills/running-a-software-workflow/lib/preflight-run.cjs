@@ -1,6 +1,6 @@
 // The part of the preflight that waits, which lib/preflight.cjs starts with node and waits for.
 // It reads { serve, browser, setups, runs, typed, credentials, startMs, actionMs, signedInMs,
-// limitMs, browserMs, proc, resultFile } as JSON on stdin:
+// limitMs, browserMs, proc, resultFile, hold } as JSON on stdin:
 // - serve is { command, url, cwd, log }. First it sends a GET to url: when a response comes,
 //   another process already serves that address, and the app counts as not started. Else it
 //   runs `sh -c '<command>'` in cwd, in a new process group, with the mark of
@@ -33,6 +33,9 @@
 // signIns has { ok, why, outside, browser } per setup, runs is set instead of signIns when
 // spec.runs is, with { ok, step, why, outside } per script, and unfinished is null or the
 // reason in one clause.
+// With hold, for the checks of verbs/run.cjs, it writes the result to resultFile once the app
+// started or did not, and keeps a started app running until it gets SIGUSR2. Then it stops
+// the app and writes the result again, to resultFile with .stopped after its name.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -345,6 +348,12 @@ async function main() {
     allowance.until = spec.runs && spec.runs.length ? started + spec.startMs : Infinity;
     result.app = await start(spec.serve, spec.startMs, proc, typed, spec.credentials,
       Math.min(allowance.until, Date.now() + spec.startMs));
+    if (spec.hold) {
+      const done = new Promise((resolve) => { process.once('SIGUSR2', resolve); });
+      fs.writeFileSync(spec.resultFile, `${JSON.stringify(result)}\n`, { flag: 'wx',
+        mode: 0o600 });
+      if (result.app.started) await done;
+    }
     const [key, work] = (spec.runs || []).length ? ['runs', runs]
       : (spec.setups || []).length ? ['signIns', signIns] : [null, null];
     if (result.app.started && spec.browser && work) {
@@ -367,7 +376,8 @@ async function main() {
   }
   if (aborted) return;
   const text = `${JSON.stringify(result)}\n`;
-  if (spec.resultFile) fs.writeFileSync(spec.resultFile, text, { flag: 'wx', mode: 0o600 });
+  const file = spec.hold ? `${spec.resultFile}.stopped` : spec.resultFile;
+  if (file) fs.writeFileSync(file, text, { flag: 'wx', mode: 0o600 });
   else fs.writeSync(1, text);
   process.exit(0);
 }

@@ -11583,3 +11583,98 @@ test('run --folder: on the fast track, a path for run targeted names the folder\
   assert.deepEqual(got.lines.slice(0, 2), ['Give run targeted no path: the fast track runs ' +
     'only its full suite.', '  ## Commands in r-2 of the approved proposal has no targeted row.']);
 });
+
+// ---- the app of the checks -------------------------------------------------------------------
+
+// SERVE is the program of a serve command: an app that answers each GET with ok, on the port
+// of its first argument.
+const SERVE = "require('http').createServer((q, s) => s.end('ok'))" +
+  ".listen(Number(process.argv[2]), '127.0.0.1');\n";
+// APP_CHECK is a test file that passes only when the app answers ok at a path below
+// QORY_APP_ADDRESS, and writes the address to out/address.txt.
+const APP_CHECK = "const fs = require('fs');\n" +
+  "fs.mkdirSync('out', { recursive: true });\n" +
+  "fs.writeFileSync('out/address.txt', String(process.env.QORY_APP_ADDRESS));\n" +
+  "const got = require('child_process').execFileSync(process.execPath, ['-e', " +
+  "\"fetch(new URL('/health', process.env.QORY_APP_ADDRESS)).then((r) => r.text())" +
+  ".then((t) => process.stdout.write(t))\"], { encoding: 'utf8' });\n" +
+  "if (got !== 'ok') throw new Error('app');\n";
+
+// freePort resolves to a port that nothing listens on.
+const freePort = () => new Promise((resolve) => {
+  const server = require('node:net').createServer().listen(0, '127.0.0.1', () => {
+    const { port } = server.address();
+    server.close(() => resolve(port));
+  });
+});
+
+// answers resolves to whether an app answers a GET on port.
+const answers = (port) => new Promise((resolve) => {
+  require('node:http').get(`http://127.0.0.1:${port}/`, (response) => {
+    response.resume();
+    resolve(true);
+  }).on('error', () => resolve(false));
+});
+
+// appCheckout returns a checkout whose build plan has a serve row with command and the App
+// address of port, with tool/serve.js and tests/app.test.js committed.
+function appCheckout(port, command = `node tool/serve.js ${port}`) {
+  const plan = PLAN({ serve: `| serve | \`${command}\` | none | none | none | x |` })
+    .replace('Two deliverables.',
+      `Two deliverables.\n\nApp address: \`http://127.0.0.1:${port}/\``);
+  const dir = checkout(plan);
+  write(dir, 'tool/serve.js', SERVE);
+  write(dir, 'tests/app.test.js', APP_CHECK);
+  sh(dir, 'add', '-A');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'app');
+  return dir;
+}
+
+test('run targeted and run locked start the app of the serve row, and stop it after',
+  async () => {
+    // Catches: a check that finds no app in Build, an address other than the App address's
+    // host and port, and an app left running after the call.
+    const port = await freePort();
+    const dir = appCheckout(port);
+    const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: { FAKE_MODE: 'real' } });
+    assert.equal(got.status, 0, got.out);
+    assert.equal(fs.readFileSync(path.join(dir, 'out/address.txt'), 'utf8'),
+      `http://127.0.0.1:${port}/`);
+    assert.equal(await answers(port), false);
+    lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/app.test.js',
+      command: 'node tool/runner.js tests/app.test.js' }] }]);
+    const locked = call(dir, ['run', 'locked'], { env: { FAKE_MODE: 'real' } });
+    assert.equal(locked.status, 0, locked.out);
+    assert.equal(lastRecord(dir).checks[0].state, 'green');
+    assert.equal(await answers(port), false);
+  });
+
+test('run targeted uses an app that already answers, and stops on an app that does not start',
+  async () => {
+    // Catches: a run that stops on the app that the session started, and checks that run, and
+    // count as failing, with no app.
+    const port = await freePort();
+    const dir = appCheckout(port);
+    const app = childProcess.spawn(process.execPath, ['tool/serve.js', String(port)],
+      { cwd: dir, stdio: 'ignore' });
+    try {
+      while (!await answers(port)) await new Promise((resolve) => { setTimeout(resolve, 50); });
+      const got = call(dir, ['run', 'targeted', 'tests/app.test.js'],
+        { env: { FAKE_MODE: 'real' } });
+      assert.equal(got.status, 0, got.out);
+      assert.equal(await answers(port), true);
+    } finally {
+      app.kill();
+    }
+    const broken = appCheckout(port, 'exit 1');
+    const got = call(broken, ['run', 'targeted', 'tests/app.test.js'],
+      { env: { FAKE_MODE: 'real' } });
+    assert.equal(got.status, 3, got.out);
+    assert.equal(got.lines[0], 'Make the app start with the serve command, then run targeted ' +
+      'again.');
+    assert.deepEqual(got.lines.slice(1, 3), [`  The app did not start at ` +
+      `http://127.0.0.1:${port}/: the command exited with 1 before the address of the app ` +
+      'returned a response.', `  Its output is in ${path.join(broken,
+      '.qory/artifacts/.reports/preflight/serve.log')}.`]);
+    assert.equal(fs.existsSync(path.join(broken, 'out/address.txt')), false);
+  });

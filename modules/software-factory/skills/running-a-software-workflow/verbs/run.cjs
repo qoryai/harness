@@ -9,7 +9,9 @@
 // empty start_artifacts, a run with no store, reads the artifact folder of the session. The
 // records go to the artifact
 // folder of the session. See running-checks (SKILL.md) for when a session and an agent run
-// each kind.
+// each kind. With a serve row and an App address in the build plan, run targeted and run
+// locked start the app for the checks, or use the one that answers at the address, and give
+// each check QORY_APP_ADDRESS (withApp); in Verify, qory starts it before the session.
 // With --folder <name>, which needs --inputs, run targeted, lint, types and build run in the
 // checkout of the folder of that name in qory.change_requests of inputs.json (namedFolder of
 // lib/start.cjs), with the rows of ## Commands in <name> of the build plan, or the commands of
@@ -39,6 +41,7 @@ const git = require('../lib/git.cjs');
 const { limits, takeInputs, takeValue } = require('../lib/limits.cjs');
 const { appStart } = require('../lib/runner.cjs');
 const repositorySettings = require('../lib/repository-settings.cjs');
+const runLists = require('../lib/run-lists.cjs');
 const secrets = require('../lib/secrets.cjs');
 const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
 
@@ -94,6 +97,38 @@ module.exports = (lib) => {
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
   const rewrites = require('../lib/rewrites.cjs')(lib);
+  const preflights = require('../lib/preflight.cjs')(lib);
+
+  // appOf returns { command, url } of the app of plan, a build plan as readPlan returns it: the
+  // command of its serve row and its App address, or null when it has neither.
+  const appOf = (plan) => {
+    const row = plan.address ? lib.oneRow(plan.commands, 'serve') : undefined;
+    return row && row.command ? { command: row.command, url: plan.address } : null;
+  };
+
+  // withApp returns checks(env), with the app of serve, { command, url } of appOf, running for
+  // the checks: started in cwd within minutes for verb, as the preflight starts it, or the app
+  // that already answers at url (appStarted of lib/preflight.cjs), and stopped after. env is
+  // the environment of io with QORY_APP_ADDRESS, http://<host>:<port>/ of the App address,
+  // bound to the harness home of io.env (lib/run-lists.cjs). A check adds its own paths to it.
+  // With no serve, env is that of io. An app that does not start exits 3 with its cause, and
+  // no check runs.
+  function withApp(io, serve, cwd, minutes, verb, checks) {
+    if (!serve) return checks(io.env);
+    const log = path.join(lib.artifactFolder(io), '.reports', 'preflight', 'serve.log');
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    const limitMs = Math.max(Math.min(minutes * (io.minuteMs || 60000),
+      runner.capOf(io) - Date.now()), 1);
+    const stop = preflights.appStarted(io, { ...serve, cwd, log }, limitMs, verb);
+    try {
+      const host = new URL(serve.url).hostname;
+      const env = { ...io.env, QORY_APP_ADDRESS: `http://${host}:${lib.appPort(serve.url)}/` };
+      runLists.bindHome(env, runLists.boundHome(io.env));
+      return checks(env);
+    } finally {
+      stop();
+    }
+  }
 
   // short returns the first 12 digits of a commit, or the words for none.
   const short = (commit) => (commit ? commit.slice(0, 12) : 'a checkout with no commit');
@@ -255,13 +290,17 @@ module.exports = (lib) => {
       const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
       // The rows share the limit of the call. A row with a Result file and no Result format,
       // which the check of a plan finds, gets the finding of a format with no reader.
-      const deadline = Date.now() + minutes * (io.minuteMs || 60000);
-      const ran = groups.map((one, at) => runner.targeted({ cwd: work.top,
-        command: one.row.command, values: one.values, resultFile: files[at],
-        format: one.row.format || 'none', minutes, deadline,
-        logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env: io.env,
-        allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, minuteMs: io.minuteMs,
-        cap: runner.capOf(io), proc: io.proc }));
+      // With a serve row, the app runs for the checks, and its start counts against no limit
+      // of a check.
+      const ran = withApp(io, appOf(plan), work.top, minutes, `run ${kind}`, (env) => {
+        const deadline = Date.now() + minutes * (io.minuteMs || 60000);
+        return groups.map((one, at) => runner.targeted({ cwd: work.top,
+          command: one.row.command, values: one.values, resultFile: files[at],
+          format: one.row.format || 'none', minutes, deadline,
+          logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
+          allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep,
+          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
+      });
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
         groups[0].command);
@@ -531,7 +570,7 @@ module.exports = (lib) => {
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
     const ran = { io, def, lock, record, places, outputs, minutes, values, steps, work,
-      limited: limitOf(lock, steps, minutes, limit) };
+      limited: limitOf(lock, steps, minutes, limit), serve: plan && appOf(plan) };
     if (again) return runAgain({ ...ran, work, where, folders, done });
     const { results, byCheck, swapped, lost } = steps ? readChecks(ran, 'first', checks)
       : runChecks(ran, work.top, checks);
@@ -798,8 +837,9 @@ module.exports = (lib) => {
   // before the cap of the Bash call: a check that the call has no time left for does not run,
   // and is red. places has the place of each check, as placesOf returns it: each check runs
   // in the folder of its repository below cwd, with the command of its targeted row, and is
-  // judged by the Result file of that row in that folder.
-  function runChecks({ io, def, lock, record, places, minutes, values }, cwd, checks) {
+  // judged by the Result file of that row in that folder. With serve, the app of the build
+  // plan runs in cwd for the checks (withApp).
+  function runChecks({ io, def, lock, record, places, minutes, values, serve }, cwd, checks) {
     const { changedFiles } = lib.lockReader;
     const at = { ...io, cwd };
     const cap = runner.capOf(io);
@@ -827,7 +867,8 @@ module.exports = (lib) => {
     // lost[place] is true for a check with no result: one that did not run, or whose run
     // gave none.
     const lost = checks.map(() => true);
-    const results = checks.map((check, place) => {
+    const results = withApp(io, serve, cwd, minutes, 'run locked', (env) => checks.map((check,
+      place) => {
       const notRun = (reason) => ({ criterion: check.criterion,
         path: secrets.shown(check.path, values), command: check.command, state: 'red',
         reasons: [reason] });
@@ -843,7 +884,7 @@ module.exports = (lib) => {
       if (swapped.length) return notRun(UNSAFE);
       const got = runner.locked({ cwd: path.join(cwd, where.folder), criterion: check.criterion,
         command: where.command, resultFile: where.file, format: check.format, minutes,
-        log: record.log(place), env: io.env, minuteMs: io.minuteMs, cap, proc: io.proc });
+        log: record.log(place), env, minuteMs: io.minuteMs, cap, proc: io.proc });
       byCheck[place] = got.findings;
       lost[place] = Boolean(got.unknown);
       return {
@@ -856,7 +897,7 @@ module.exports = (lib) => {
           skipped: got.counts.skipped },
         log: got.log.split('/').pop(),
       };
-    });
+    }));
     // A change during the last check, or by a process that it left, shows only at the end.
     if (!swapped.length) {
       swapped = changedFiles(at, def, lock, 'run locked again', 'run locked');
