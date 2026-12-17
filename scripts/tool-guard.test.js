@@ -4989,31 +4989,21 @@ async function modelServer(calls) {
     close: () => new Promise((resolve) => server.close(resolve)) };
 }
 
-// The card's check on a real Claude Code: the hooks of the settings fragment, as qory writes
-// them, start the guard with no shell and the session's environment file, and the guard allows
-// one Bash call and denies one. The session runs with a new CLAUDE_CONFIG_DIR, an API key that
-// is no key, and modelServer in place of the model. CI installs no claude, so it skips there.
-test('a real Claude Code session\'s guard allows one tool call and denies one', async (t) => {
-  const version = childProcess.spawnSync('claude', ['--version'], { encoding: 'utf8',
-    timeout: 60000 });
-  if (version.error !== undefined && version.error.code === 'ENOENT') {
-    t.skip('no claude on PATH');
-    return;
-  }
-  const home = harnessHome();
+// claudeSession runs a real Claude Code session in a new folder with the settings fragment of
+// core as qory writes it for the harness home home, a new CLAUDE_CONFIG_DIR, an API key that is
+// no key, and modelServer of calls in place of the model. It returns the tool results.
+async function claudeSession(home, calls) {
   const dir = next('claude-session');
   const project = path.join(dir, 'project');
   fs.mkdirSync(project, { recursive: true });
   fs.mkdirSync(path.join(dir, 'home'));
-  hookArgs(path.join(home, 'hooks', 'tool-guard-claude.cjs'),
-    { ...fakeQory(server()), QORY_RUN_ID: 'run-1' });
   const settings = path.join(dir, 'settings.json');
   fs.writeFileSync(settings, fs.readFileSync(path.join(MODULES, 'core', 'settings', 'claude',
     'settings.json'), 'utf8').replaceAll('$QORY_NODE', process.execPath)
     .replaceAll('$QORY_HARNESS_HOME', home));
-  const model = await modelServer(['ls', 'rm -rf .qory/artifacts/.reports']);
+  const model = await modelServer(calls);
   try {
-    const child = childProcess.spawn('claude', ['-p', 'Run the two commands.', '--settings',
+    const child = childProcess.spawn('claude', ['-p', 'Run the commands.', '--settings',
       settings, '--permission-mode', 'bypassPermissions', '--output-format', 'json'], {
       cwd: project, stdio: 'ignore',
       env: { PATH: process.env.PATH, HOME: path.join(dir, 'home'),
@@ -5026,11 +5016,34 @@ test('a real Claude Code session\'s guard allows one tool call and denies one', 
   } finally {
     await model.close();
   }
-  assert.equal(model.results.length, 2, JSON.stringify(model.results));
-  const [allowed, denied] = model.results;
+  return model.results;
+}
+
+// The card's check on a real Claude Code: the hooks of the settings fragment start the guard
+// with no shell and the session's environment file, and the guard allows one Bash call and
+// denies one. A guard that does not start blocks the call. CI installs no claude, so it skips
+// there.
+test('a real Claude Code session\'s guard allows one tool call and denies one', async (t) => {
+  const version = childProcess.spawnSync('claude', ['--version'], { encoding: 'utf8',
+    timeout: 60000 });
+  if (version.error !== undefined && version.error.code === 'ENOENT') {
+    t.skip('no claude on PATH');
+    return;
+  }
+  const home = harnessHome();
+  hookArgs(path.join(home, 'hooks', 'tool-guard-claude.cjs'),
+    { ...fakeQory(server()), QORY_RUN_ID: 'run-1' });
+  const results = await claudeSession(home, ['ls', 'rm -rf .qory/artifacts/.reports']);
+  assert.equal(results.length, 2, JSON.stringify(results));
+  const [allowed, denied] = results;
   assert.notEqual(allowed.is_error, true, JSON.stringify(allowed));
   assert.equal(denied.is_error, true, JSON.stringify(denied));
   assert.ok(JSON.stringify(denied.content).includes(SHELL_START), JSON.stringify(denied));
+  // A home whose hooks/ has no adapter: node exits 1, and Claude Code blocks the call.
+  const empty = next('home');
+  fs.mkdirSync(path.join(empty, 'hooks'), { recursive: true });
+  const [blocked] = await claudeSession(empty, ['ls']);
+  assert.equal(blocked.is_error, true, JSON.stringify(blocked));
 });
 
 test('the checks that wait for a clock of the guard', { concurrency: true }, async (t) => {
