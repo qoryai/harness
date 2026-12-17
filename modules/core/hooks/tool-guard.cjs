@@ -2834,12 +2834,21 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const homeless = command.replace(HOME_WORD, '');
   const named = !homeless.includes('QORY_HARNESS_HOME');
   const homeOf = (word) => (named ? word.replace(HOME_WORD, '') : word);
+  // oddWord reports whether text, a simple command, starts with a word that is no PLAIN_WORD,
+  // after the ! or { before it: [ and [[ only compare.
+  const oddWord = (text) => {
+    const words = text.trim().split(/\s+/);
+    let at = 0;
+    while (words[at] === '!' || words[at] === '{') at += 1;
+    const word = words[at] || '';
+    return word !== '' && word !== '[' && word !== '[[' && !PLAIN_WORD.test(homeOf(word));
+  };
   const odd = oddHead(all.heads, named);
   const renames = DEFINITION.test(command) || all.heads.some(({ first }) =>
     NAME_TABLES.has((/^([A-Za-z_]\w*)(?:\[[^\]]*\])?\+?=/.exec(first) || [])[1]));
   const dark = all.find(opaque) || all.find((one) => FED.test(fedText(one.text)) &&
     (segmentWrites(one) || opaque(one))) || all.find(shellArgs) ||
-    all.find((one) => one.first && !PLAIN_WORD.test(homeOf(one.first))) || (renames && all[0]);
+    all.find((one) => oddWord(one.text)) || (renames && all[0]);
   if (!parts.length && !dark) return null;
   const cwds = [...new Set(parts.flatMap((one) => one.cwds))];
   const known = new Map();
