@@ -351,7 +351,9 @@ module.exports = (lib) => {
     const file = path.join(path.dirname(serve.log), `app-${process.pid}.json`);
     const stopped = `${file}.stopped`;
     const input = `${file}.spec`;
-    for (const one of [file, stopped, input]) fs.rmSync(one, { force: true });
+    for (const one of [file, stopped, input, `${file}.part`, `${stopped}.part`]) {
+      fs.rmSync(one, { force: true });
+    }
     writeJson(input, { serve, startMs: limitMs, hold: true, resultFile: file,
       credentials: credentials(io), proc: (io.preflight || {}).proc });
     const fd = fs.openSync(input, 'r');
@@ -378,7 +380,9 @@ module.exports = (lib) => {
         // The runner has ended.
       }
       read(stopped, STOP_MS);
-      for (const one of [file, stopped]) fs.rmSync(one, { force: true });
+      for (const one of [file, stopped, `${file}.part`, `${stopped}.part`]) {
+        fs.rmSync(one, { force: true });
+      }
     };
     const result = read(file, limitMs + STOP_MS);
     if (!result || !isObject(result.app)) {
