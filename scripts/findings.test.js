@@ -138,10 +138,10 @@ test('reviewing-changes has the steps to write one file and, when the reviewer c
     REVIEWING.indexOf('`<reports>/<your agent name>.json`'));
   // In a hook session the earlier findings are in qory.hook_session, with source hook-<index>.
   const flat = REVIEWING.replace(/\s+/g, ' ');
-  assert.ok(flat.includes("In the session of a hook's agent it is in `qory.hook_session`, " +
-    'else in `qory.review_session`.'));
-  assert.ok(flat.includes("in the session of a hook's agent, the `source` that qory gives, " +
-    '`hook-<index>`.'));
+  assert.ok(flat.includes("In the session of a hook's agent, the member is " +
+    '`qory.hook_session.previous_findings`, else `qory.review_session.previous_findings`.'));
+  assert.ok(flat.includes("In the session of a hook's agent, the file has only your hook's " +
+    'findings, with the `source` `hook-<index>`.'));
   // As an agent of a review session, the reviewer writes <reports>/<name>.json.
   assert.match(REVIEWING,
     /`<reports>\/<your agent name>\.json`, where `<reports>` is\s+`qory\.review_session\.reports`/);
