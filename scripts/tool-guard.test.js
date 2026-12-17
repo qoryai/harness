@@ -5025,7 +5025,7 @@ test('the agent file of walkthrough-writer lists walkthrough.md in its writes ke
   assert.equal(writesOf(home, 'none', WORK), null);
 });
 
-test('the guard passes the git commands of a step of implement-plan, but the restore is none', () => {
+test('the guard passes the git commands of a step of implement-plan, and each call of paths', () => {
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-implement-plan/SKILL.md'), 'utf8');
   // The two commands that list the paths of a step, with .qory left out in brackets, as the
@@ -5046,6 +5046,18 @@ test('the guard passes the git commands of a step of implement-plan, but the res
   assert.ok(block, 'no block');
   assert.equal(block[1].trim(),
     "<skill folder>/checks.cjs paths restore '<checkout>' <base> '<path>'...");
+  // The guard passes each form of paths for the session, in the working folder and in the
+  // folder of a change request, which is under .qory.
+  const checks = '$QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs';
+  const commit = 'a'.repeat(40);
+  for (const checkout of ['.', '.qory/change-requests/web-12-1a2b3c4d']) {
+    for (const form of [`conflicts '${checkout}' ${commit}`,
+      `markers '${checkout}' 'src/list.txt' 'app/[id]/page.tsx'`,
+      `restore '${checkout}' ${commit} 'app/[id]/page.tsx' app/i/page.tsx`]) {
+      const command = `${checks} paths ${form}`;
+      assert.equal(guard(claude('Bash', { command })), null, command);
+    }
+  }
 });
 
 test('the guard passes the git commands of a step of implement-plan in another folder', () => {
