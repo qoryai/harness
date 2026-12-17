@@ -131,16 +131,15 @@ ${qory:agents/acceptance-reviewer}.
    read, end as "Failures" lists, with "The review of the change did not start, because its
    diff could not be read."
 2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <folder paths> --list
-   <folder>/.notes/screen-files.txt`. With 0 or 1, pass the line that starts with `Check
-   the review for screen changes: ` unchanged to `acceptance-reviewer`, and, when it ends
-   with ", and <n> more.", the path `<folder>/.notes/screen-files.txt` after it. With 1 and
-   a line `needs a demo criterion for a screen change: `, run `<skill folder>/checks.cjs
+   <folder>/.notes/screen-files.txt`. With 0, pass the line that starts with `Check the
+   review for screen changes: ` unchanged to `acceptance-reviewer`, and, when it ends with
+   ", and <n> more.", the path `<folder>/.notes/screen-files.txt` after it. With a line
+   `needs a demo criterion for a screen change: `, run `<skill folder>/checks.cjs
    go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`. With 1, start no
    reviewer, run no verdict, and end with the first line that it printed. With another
    status of it, or 2 or 3 of `screens`, end as "Failures" lists for the checks script.
-   With 1 and none of these lines, end as "Points"
-   lists, with "The run stopped at the check of the screen changes, because its format
-   checks could not load."
+   When `screens` exits with 1, end as "Points" lists, with "The run stopped at the check
+   of the screen changes, because its format checks could not load."
 3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
    with `<previous>` at the end. Start each member of a `Start:` line in turn, each in the
    foreground. After "Run panel again with --after <n>", run it again so once those members

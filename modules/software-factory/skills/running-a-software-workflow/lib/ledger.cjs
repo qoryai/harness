@@ -366,7 +366,7 @@ module.exports = (lib) => {
   // which it started, and crashed the rows that a session of the same run left running. The
   // command of a finding keeps each change it takes away: git stash keeps the files in a
   // stash, and git reset --keep keeps the files that differ from the head, and leaves the
-  // commits in the reflog.
+  // commits in the reflog. Such a finding is an answer, so step begin exits 0 with it.
   //
   // A step begins only on a checkout with no change, so after a crash the changes and the
   // commits after its base are the crashed step's, when its row is the newest row before
@@ -427,7 +427,8 @@ module.exports = (lib) => {
       return { findings: [folder === '.'
         ? `Run git stash push --include-untracked -- ':/' ':!/.qory', then step begin ` +
           `again.\n${cause}`
-        : elsewhere("stash push --include-untracked -- ':/' ':!/.qory'", cause)], members: {} };
+        : elsewhere("stash push --include-untracked -- ':/' ':!/.qory'", cause)], members: {},
+      answer: true };
     }
     if (files.length) {
       return { findings: ['End the session, and keep the checkout as it is.\n' +
@@ -459,7 +460,7 @@ module.exports = (lib) => {
       const cause = `failed step ${failed.id} left the commit ${brief(top)}.`;
       return { findings: [folder === '.'
         ? `Run git reset --keep ${base}\nThen run step begin again: the ${cause}`
-        : elsewhere(`reset --keep ${base}`, `The ${cause}`)], members: {} };
+        : elsewhere(`reset --keep ${base}`, `The ${cause}`)], members: {}, answer: true };
     }
     const spot = newest ? `where ${newest.row.id} ended`
       : (stopped ? `where ${stopped.id} started` : 'where the session started');

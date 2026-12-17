@@ -172,15 +172,15 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       print at the top of the checkout, with the `base` of the last row of `steps` in
       `<folder>/.reports/build-ledger.json` as `<base>`. Run
       `<skill folder>/checks.cjs screens <id> --inputs <inputs> --files
-      <folder>/.notes/step-files.txt`. With 1, do "A screen file with no demo" for each line
-      that starts with `needs a demo criterion for a screen change: `.
+      <folder>/.notes/step-files.txt`. Do "A screen file with no demo" for each line that
+      starts with `needs a demo criterion for a screen change: `.
    5. Then run these calls, each in a separate Bash call, in this order:
       `<skill folder>/checks.cjs scope <id> --inputs <inputs>`, `run lint --inputs
       <inputs>`, `run types --inputs <inputs>`, `run build --inputs <inputs>`, and the
-      targeted checks of the step. A call that exits with 1, or a `run` whose last line says
-      red, is red.
+      targeted checks of the step. A call that exits with 1, a `scope` whose last line
+      starts with "Checked", or a `run` whose last line says red, is red.
    6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
-      With 0, the attempt is green. With 1, it is red.
+      When its last line starts with "Froze nothing", the attempt is red; else it is green.
 3. After a green attempt, run `step end <id> done --report <file>`, with the newest report
    of the agent that made it, and one `--attempt <agent>,<role>,thinking` per start of an
    attempt, where `<role>` is `developer` or `debugger`. Then go on to the next step.
@@ -246,10 +246,10 @@ fix of the feedback "<words>"` for a feedback point, with its line `Words of p<N
    `running-a-software-workflow`, and go no further. A "Blocked:" line of the planner that
    starts with `needs a change to the answer of` ends the run as "A blocked answer" there
    lists, and another one that starts with `needs` as "Stops on the spec" lists. With any
-   other finding, check as "Check before each push" lists. When `check` exits
-   with 0, run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`. With 1, push
-   nothing, run `step end plan failed` with the planner's last report, print each line of
-   `screens` that starts with `needs a demo criterion for a screen change: `, ask as "A
+   other finding, check as "Check before each push" lists. When `check` has no finding,
+   run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`. When it prints a line
+   that starts with `needs a demo criterion for a screen change: `, push nothing, run
+   `step end plan failed` with the planner's last report, print each such line, ask as "A
    screen change with no demo" of `running-a-software-workflow` lists, do no later step,
    and skip "The submission". With 2 or 3, end as "Failures" lists for the checks script.
 6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file.
@@ -335,18 +335,18 @@ skip it by `qory.start_commits` once qory writes it. -->
    cause>, so qory pushes the commits of the steps without it." in place of the line of its
    case "Any other case".
 2. Run `<skill folder>/checks.cjs report-build --inputs <inputs>`.
-   - With 0, go on with step 3.
-   - With exit 1, start the submission writer again with its lines quoted, and run
-     `report-build` again, at most twice. When it still exits with 1, end as "Points" of
-     `running-a-workflow` lists, with one `run_again` point: "The change is not ready,
-     because the text of the change still breaks the rules for it." Print the first line of
-     `report-build` in your output.
+   - With 0 and a last line that starts with "Wrote no file", start the submission writer
+     again with its lines quoted, and run `report-build` again, at most twice. When its last
+     line still starts with "Wrote no file", end as "Points" of `running-a-workflow` lists,
+     with one `run_again` point: "The change is not ready, because the text of the change
+     still breaks the rules for it." Print the first line of `report-build` in your output.
+   - With 0 and any other last line, go on with step 3.
    - With exit 3 and the first line `Build the change in fewer commits`, start no agent:
      end as "Failures" lists, with that line as the cause.
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
 3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
    <folder>/build-report.md`.
-   - With exit 1, run `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`,
+   - With findings, run `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`,
      then end as "Points"
      of `running-a-workflow` lists, with one `run_again` point: "The change is not ready,
      because the build report differs from the records of the run." Print the first line

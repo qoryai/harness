@@ -610,7 +610,9 @@ test('demo write reads a scenarios file with CRLF line ends, and records its ver
     // No reader takes a hash of the scenarios file, so the format has no member for one.
     script.source.sha256 = 'a'.repeat(64);
     fs.writeFileSync(file, JSON.stringify(script));
-    assert.equal(call(root, ['check', 'demo-script', file]).status, 1);
+    const checked = call(root, ['check', 'demo-script', file]);
+    assert.equal(checked.status, 0);
+    assert.match(checked.err, /; 1 finding\.$/m);
   });
 
 test('demo write types no title: a title in the actions file is a fault', () => {
@@ -985,7 +987,7 @@ test('demo check <scenario> reads that scenario alone', () => {
 test('the push check of demo-script refuses an evidence that differs from the scenario', () => {
   const root = drafted(['scenario-1'], (id, script) => { script.evidence = 'film'; });
   const got = call(root, ['check', 'demo-script', path.join(root, DRAFT('scenario-1'))]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Set /evidence of scenario-1.json to the Evidence line of scenario-1.');
   assert.equal(got.lines[1], '  That line is "Evidence: pictures". /evidence is "film".');

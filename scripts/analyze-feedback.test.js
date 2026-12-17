@@ -91,8 +91,10 @@ function call(deps, argv) {
     err: { write: (chunk) => { err += chunk; } },
     plugin: path.join(MODULES, 'core'), firstLine: first.firstLine, ...deps,
   });
-  first.check(status, err);
-  return { status, out, err, lines: out.split('\n').filter(Boolean) };
+  // check answers the session: it exits 0 with findings, and its line on stderr counts them.
+  const verb = argv[0];
+  first.check(status, err, status !== 0 || verb === 'check');
+  return { status, out, err, lines: out.split('\n').filter(Boolean), verb };
 }
 
 // run calls the checks script on root with a qory first on PATH whose `work-item show` prints
@@ -145,9 +147,13 @@ function push(data, { notes = [GD1], before, types = {} } = {}) {
 }
 const passes = (result) => {
   assert.equal(result.status, 0, result.out + result.err);
+  if (result.verb === 'check') assert.match(result.err, /; 0 findings\.\n/, result.out);
 };
 const fails = (result, line) => {
-  assert.equal(result.status, 1, result.out + result.err);
+  assert.equal(result.status, result.verb === 'check' ? 0 : 1, result.out + result.err);
+  if (result.verb === 'check') {
+    assert.match(result.err, /; [1-9]\d* findings?\.\n/, result.out + result.err);
+  }
   assert.ok(result.lines.some((one) => one === line || (line instanceof RegExp && line.test(one))),
     `${line}\n${result.out}`);
 };

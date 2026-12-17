@@ -72,8 +72,8 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
      `changes-needed`, do "Start the author again", with each finding quoted. Review a
      script that changes after its review again.
 6. Run `<skill folder>/checks.cjs check demo-script --inputs <inputs>
-   <folder>/.demo/<id>.json`. With 1, run `step end <step> failed`, and end as "Failures"
-   lists, with the first line that `check` printed as the cause.
+   <folder>/.demo/<id>.json`. With findings, run `step end <step> failed`, and end as
+   "Failures" lists, with the first line that `check` printed as the cause.
 7. Before the first run of a script in this session, run
    `<skill folder>/checks.cjs preflight --inputs <inputs>` once, until it exits with 0.
    - With 1, run `step end <step> failed`, run

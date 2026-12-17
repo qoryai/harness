@@ -137,6 +137,10 @@ function withCriteria(change) {
   return criteriaText(data);
 }
 
+// ANSWERS are the verbs that exit 0 with findings, because a session acts on them; lock
+// --verify and push exit 1 with findings.
+const ANSWERS = ['check', 'destinations', 'lock'];
+
 function call(deps, argv) {
   let out = '';
   let err = '';
@@ -151,7 +155,8 @@ function call(deps, argv) {
       ? pulls(argv[1]) : viaSh,
     ...deps,
   });
-  first.check(status, err);
+  const answers = ANSWERS.includes(argv[0]) && argv[1] !== '--verify';
+  first.check(status, err, status !== 0 || answers);
   // check, push, end and destinations print the line of what they checked first on stderr and
   // nothing else on stdout but the findings or the ids. out has both, the summary last, as a
   // session reads them; stdout has the stdout alone, and err the rest of stderr.
@@ -162,7 +167,7 @@ function call(deps, argv) {
     err = err.slice(at);
   }
   const lines = out.split('\n').filter(Boolean);
-  return { status, out, stdout, err, lines, findings: findingsOf(lines) };
+  return { status, out, stdout, err, lines, findings: findingsOf(lines), verb: argv[0], answers };
 }
 
 // findingsOf joins each line that starts with two spaces, the cause and the values of a
@@ -190,17 +195,25 @@ function check(root, ...argv) {
   return call({ cwd: tmp, artifacts: [root], plugin: checkPlugin }, ['check', ...argv]);
 }
 
-// fails asserts exit 1 and a finding that matches pattern.
+// fails asserts the exit of findings, 0 for a verb of ANSWERS and else 1, and a finding that
+// matches pattern.
 function fails(result, pattern) {
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, result.answers ? 0 : 1, result.out);
   assert.ok(result.findings.slice(0, -1).some((line) => pattern.test(line)), result.out);
 }
 
-const passes = (result) => assert.equal(result.status, 0, result.out);
+// passes asserts exit 0, and for check and destinations a line that counts 0 findings.
+const passes = (result) => {
+  assert.equal(result.status, 0, result.out);
+  if (['check', 'destinations'].includes(result.verb)) {
+    assert.match(result.lines.at(-1), /; 0 findings\.$/, result.out);
+  }
+};
 
-// exactly asserts exit 1 and line as the one finding, with its later lines indented.
+// exactly asserts the exit of findings, as fails does, and line as the one finding, with its
+// later lines indented.
 function exactly(result, line) {
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, result.answers ? 0 : 1, result.out);
   assert.equal(result.lines.slice(0, -1).join('\n'), line, result.out);
 }
 const many = (count, word = 'word') => Array(count).fill(word).join(' ');
@@ -587,7 +600,7 @@ test('proposal: a fast-track file of another folder names a folder of the run', 
     'of its section\\.$'));
   const targeted = checked(run, section(`${COMMANDS}\n| targeted | \`npm test\` | \`**\` | ` +
     'none | none | repository: x |'));
-  assert.equal(targeted.status, 1, targeted.out);
+  assert.equal(targeted.status, 0, targeted.out);
   assert.ok(targeted.findings.some((line) => line.includes('targeted') &&
     line.includes(`## Commands in ${name} of proposal.md`)), targeted.out);
   // The path of a further repository, where qory clones it under .qory/repositories, is no
@@ -1367,7 +1380,8 @@ function refusalLines() {
   return [[inputs, 'tg_8k2m4n6p8q0r2s4t'], [inputs, destinationId(0), destinationId(0)],
     [inputs, 'tg_IIII'], [inputs, ...many], [bare, destinationId(0)]].map(([file, ...ids]) => {
     const result = call({ cwd: tmp }, ['destinations', '--inputs', file, ...ids]);
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, 0, result.out);
+    assert.match(result.lines.at(-1), /; [1-9][0-9]* findings?\.$/, result.out);
     return result.stdout.split('\n')[0];
   });
 }
@@ -1402,8 +1416,10 @@ test('end: ids refused twice end Explore with escalate and the first line of the
 
 test('destinations: one refusal, then a list that passes; end runs no verdict', () => {
   const inputs = destinationsInputs(2);
-  assert.equal(call({ cwd: tmp }, ['destinations', '--inputs', inputs,
-    'tg_8k2m4n6p8q0r2s4t']).status, 1);
+  // A refusal is an answer: exit 0, and the line on stderr counts the findings.
+  const first = call({ cwd: tmp }, ['destinations', '--inputs', inputs, 'tg_8k2m4n6p8q0r2s4t']);
+  assert.equal(first.status, 0, first.out);
+  assert.equal(first.lines.at(-1), 'Checked 1 id against destinations in the inputs; 1 finding.');
   const second = call({ cwd: tmp }, ['destinations', '--inputs', inputs, destinationId(1)]);
   passes(second);
   assert.equal(second.stdout, `${destinationId(1)}\n`);
@@ -6218,10 +6234,10 @@ test('the check before a push runs as core writes it, --inputs right after the t
 test('a draft that still fails its check after two writer starts starts no reviewer', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const running = read('core/skills/running-a-workflow/SKILL.md');
-  assert.ok(running.includes('When it exits with 0, start the reviewer, and pass it no line of ' +
-    'the script. When it still exits with 1, start no reviewer, and end as "Check before ' +
+  assert.ok(running.includes('When it has no finding, start the reviewer, and pass it no line ' +
+    'of the script. When it still has findings, start no reviewer, and end as "Check before ' +
     'each push" lists for that case.'));
-  assert.ok(running.includes('Push only when `check` exits with 0. Otherwise push nothing ' +
+  assert.ok(running.includes('Push only when `check` has no finding. Otherwise push nothing ' +
     'more, and end as "Failures" lists for a later step, or, before the push of `<output>`, ' +
     'with "The draft of the <output> still breaks its format rules, so the run pushed no ' +
     '<output>."'));
@@ -10141,6 +10157,19 @@ test('workflow-checks.cjs push runs the push of checks.cjs from the harness home
   assert.equal(other.status, 2, other.stderr);
 });
 
+test('check exits 0 with findings and counts them, and push exits 1 with the same findings', () => {
+  // Catches: a check with findings that exits 1, which the runtime records as a failed call,
+  // and a push check that exits 0 with findings, which qory would take as passed.
+  const root = fixture();
+  write(root, 'notes.md', 'x');
+  const checked = check(root, 'spec', path.join(root, 'notes.md'));
+  assert.equal(checked.status, 0, checked.out);
+  assert.equal(checked.lines.at(-1), 'Checked spec (no file): nothing; 2 findings.');
+  const pushed = push(root, 'spec', ['notes.md']);
+  assert.equal(pushed.status, 1, pushed.out);
+  assert.equal(pushed.lines.at(-1), 'Checked spec (no file): nothing; 2 findings.');
+});
+
 test('check, push, end and end --offline print only the findings on stdout, and what they checked on stderr', () => {
   // qory reads each non-empty line of the stdout of a push check as a finding.
   const { spawnSync } = require('node:child_process');
@@ -10175,7 +10204,7 @@ test('check, push, end and end --offline print only the findings on stdout, and 
   const checks = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow', 'checks.cjs');
   const checked = spawnSync(process.execPath, [checks, 'check', 'spec', path.join(work, '.qory', 'artifacts', 'notes.md')],
     { cwd: work, encoding: 'utf8', env: { PATH: process.env.PATH } });
-  assert.equal(checked.status, 1, checked.stdout + checked.stderr);
+  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
   assert.match(checked.stdout, /^Remove notes.md from the files/);
   assert.doesNotMatch(checked.stdout, /^Checked /m);
   assert.match(checked.stderr, /^Checked .*\n$/);
@@ -13050,11 +13079,6 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
     ['workflow-verify-implementation', 'With 1, end as "Points" lists, with "The run stopped at ' +
       'the matrix of the verification, because its format checks could not load." With another ' +
       'status, end as "Failures" lists for the checks script.'],
-    ['workflow-verify-implementation', 'With any other 1, end as "Points" lists, with "The run ' +
-      'stopped at the check of the verification before its push, because the verification ' +
-      'that the run wrote breaks its format rules."'],
-    ['workflow-verify-implementation', 'With 1 and a first line that starts with "Pull version", ' +
-      'run `<qory> artifact pull acceptance-criteria` and the check once more.'],
   ]) {
     assert.ok(skill(name).includes(text), `${name}: ${text}`);
   }
@@ -15439,7 +15463,7 @@ test('first lines: a long agent name and long paths keep each first line to 100 
   for (const [given, argv, status] of [
     [deps, ['starts', 'r1', agent, '1'], 1],
     [deps, ['findings', 'open', file], 3],
-    [deps, ['check', 'spec', path.join(root, 'spec.md')], 1],
+    [deps, ['check', 'spec', path.join(root, 'spec.md')], 0],
     [deps, ['lock', path.join(root, 'acceptance-lock.json')], 3],
     [panel, ['panel', '--names', agent, '--files', path.join(panel.cwd, 'files.txt')], 1],
   ]) {
@@ -15451,7 +15475,7 @@ test('first lines: a long agent name and long paths keep each first line to 100 
       seen.firstLine(line);
     };
     const result = call({ ...given, firstLine }, argv);
-    seen.check(result.status, result.err);
+    seen.check(result.status, result.err, true);
     const verb = argv.slice(0, 2).join(' ');
     assert.equal(result.status, status, `${verb}: ${result.out}`);
     // starts at its limit cuts the name on line 1 and prints the whole name indented below.

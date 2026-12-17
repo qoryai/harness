@@ -893,7 +893,7 @@ module.exports = (lib) => {
   // and the command of each check (fillCommands), both from folder, the artifact folder of
   // the draft, and then the result of each kept check whose command changed (rerunKept). It
   // returns the findings of fillCommands, or else of unreviewed, or else
-  // of rerunKept, or else of rewritten: with any, lock exits 1 with them and records no step
+  // of rerunKept, or else of rewritten: with any, lock prints them and records no step
   // manifest. It records
   // the criterion of each line of rerunKept for the writer as a cause of the run under the key
   // lock (lib/rewrites.cjs), so that the writer may write that check again.
@@ -1745,7 +1745,7 @@ module.exports = (lib) => {
   // run's repository and below top for another, by homes and names as homesOf returns them;
   // cells has the paths of every Files cell from top. A path that
   // no row or two rows match, or that the lock cannot put in a shell command, and a row with
-  // no Result file, exit 3 with the fix. lock finds the paths first, in fillLock, with exit 1.
+  // no Result file, exit 3 with the fix. lock finds the paths first, in fillLock, as findings.
   function planInputs(plan, number, data, top, homes, names) {
     const table = { version: number, commands: plan.commands, text: plan.text };
     const results = data.checks.map((check) => {

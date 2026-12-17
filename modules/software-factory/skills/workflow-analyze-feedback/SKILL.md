@@ -43,18 +43,19 @@ the scenario writer, the questions writer and the reply writer.
    the run's number, each line that step 2 printed, unchanged, and any finding to fix.
    Before each start, run
    `<skill folder>/checks.cjs starts <run> analyze-feedback-1-feedback-triager 2`.
-4. With sources, run `<skill folder>/checks.cjs check feedback <folder>/feedback.json`. With
-   1, start the triager again with every line quoted, then check again. Before a start for
-   a finding "Add the source <id> to feedback.json.", run `<qory> artifact pull questions`
-   and `feedback open`, and give the triager its lines too. At the third check that exits
-   with 1, or when `starts` exits with 1, push nothing and do "Feedback that cannot be
-   sorted".
+4. With sources, run `<skill folder>/checks.cjs check feedback --inputs <input file>
+   <folder>/feedback.json`. With findings, start the triager again with every line quoted,
+   then check again. Before a start for a finding "Add the source <id> to feedback.json.",
+   run `<qory> artifact pull questions` and `feedback open`, and give the triager its lines
+   too. At the third check with findings, or when `starts` exits with 1, push nothing and do
+   "Feedback that cannot be sorted".
 5. When the triager's list "What only a person can settle" has an item, start
    ${qory:agents/questions-writer} with the input file's path, the artifact folder, the
    run's number and the triager's two lists. Then run
-   `<skill folder>/checks.cjs check questions <folder>/questions.json`, and fix its findings
-   as "Check before each push" lists. When `check` still exits with 1 after the writer's
-   second start, push nothing and do "Feedback that cannot be sorted".
+   `<skill folder>/checks.cjs check questions --inputs <input file>
+   <folder>/questions.json`, and fix its findings as "Check before each push" lists. When
+   `check` still has findings after the writer's second start, push nothing and do
+   "Feedback that cannot be sorted".
 6. With sources, start ${qory:agents/reply-writer} with the input file's path, the artifact
    folder, the run's number, the path `<folder>/feedback.json`, the ids of its new points,
    and the ids of the questions. For each new point with the sort `outside`, also give it

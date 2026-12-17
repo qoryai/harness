@@ -797,7 +797,9 @@ function session(w, artifacts = w.artifacts) {
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
     });
-    first.check(status, err);
+    // check exits 0 with findings, which its line on stderr counts.
+    first.check(status, err, status !== 0
+      || (argv[0] === 'check' && /; [1-9]\d* findings?\.\n?$/.test(err)));
     return { status, out, err, lines: out.split('\n').filter(Boolean) };
   };
   call.run = run;
@@ -1026,7 +1028,7 @@ test('the planner rewords a criterion: the record first, then the criteria, and 
   const plan = path.join(w.artifacts, 'build-plan.md');
   fs.writeFileSync(plan, planOf(7));
   const old = call('check', 'build-plan', plan);
-  assert.equal(old.status, 1, old.out);
+  assert.equal(old.status, 0, old.out);
   assert.deepEqual(old.lines.slice(0, 2), ['Quote AC-2 in d-2 of build-plan.md as its first ' +
     'sentence.', '  The first sentence of AC-2 is "The file has one row per order line".']);
   fs.writeFileSync(plan, NEW_WORDS(planOf(7)));
@@ -1127,7 +1129,7 @@ test('a record of another run, a withdrawn record and a removal leave the approv
   const plan = path.join(other.w.artifacts, 'build-plan.md');
   fs.writeFileSync(plan, NEW_WORDS(planOf(7)));
   const checked = other.call('check', 'build-plan', plan);
-  assert.equal(checked.status, 1, checked.out);
+  assert.equal(checked.status, 0, checked.out);
   assert.equal(checked.lines[0], 'Quote AC-2 in d-2 of build-plan.md as its first sentence.');
   assert.doesNotMatch(checked.out, /Ask a question/);
   // A withdrawn record opens nothing.
@@ -1298,7 +1300,7 @@ test('a work item from a change request that went through Shape builds from its 
   const none = planOf(1).replace(/^(\| d-1 \| [^|]*\| )[^|]*\|/m, '$1none |');
   assert.ok(none.includes('| none |'));
   fs.writeFileSync(plan, none);
-  assert.equal(call('check', 'build-plan', plan).status, 1);
+  assert.equal(call('check', 'build-plan', plan).status, 0);
   fs.writeFileSync(plan, planOf(1));
   const all = call('check', 'build-plan', plan);
   assert.equal(all.status, 0, all.out);
@@ -1444,7 +1446,7 @@ test('in change mode, changes run again after a reword names the reworded criter
   const plan = path.join(w.artifacts, 'build-plan.md');
   fs.writeFileSync(plan, NEW_WORDS(planOf(3)).replace('| d-2 |', '| d-4 |'));
   const stale = call('check', 'build-plan', plan);
-  assert.equal(stale.status, 1, stale.out);
+  assert.equal(stale.status, 0, stale.out);
   assert.equal(stale.lines[0], 'Run checks.cjs changes again: its record is out of date.');
   const out = changesOf(w);
   assert.match(out, /^Changed: ac-2\b/m, out);
@@ -1910,7 +1912,7 @@ test('a reword, its undo and the restore: the approved words come back, and Buil
   const plan = path.join(w.artifacts, 'build-plan.md');
   fs.writeFileSync(plan, NEW_WORDS(planOf(3)).replace('| d-2 |', '| d-4 |'));
   const old = call('check', 'build-plan', plan);
-  assert.equal(old.status, 1, old.out);
+  assert.equal(old.status, 0, old.out);
   assert.deepEqual(old.lines.slice(0, 2), ['Quote AC-2 in d-4 of build-plan.md as its first ' +
     'sentence.', '  The first sentence of AC-2 is "The file has one row per order".']);
   fs.writeFileSync(plan, planOf(3).replace('| d-2 |', '| d-4 |'));
@@ -2381,7 +2383,7 @@ test('in change mode, the check of a plan finds a changed deliverable that lists
   assert.equal(call('check', 'build-plan', file).status, 0);
   fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
   const refused = call('check', 'build-plan', file);
-  assert.equal(refused.status, 1, refused.err);
+  assert.equal(refused.status, 0, refused.err);
   assert.match(refused.out, /Restore d-1 of build-plan.md as the newest version has it\.\n/);
   // A row that the newest version lacks and that lists no changed criterion is removed.
   fs.writeFileSync(file, planOf(3).replace('| d-3 |', '| d-9 |'));
@@ -2390,7 +2392,7 @@ test('in change mode, the check of a plan finds a changed deliverable that lists
   for (const stale of [{ lock: 2 }, { target: 2 }]) {
     changed(w, { ...record, ...stale });
     const old = call('check', 'build-plan', file);
-    assert.equal(old.status, 1, old.out);
+    assert.equal(old.status, 0, old.out);
     assert.match(old.out, /^Run checks\.cjs changes again: its record is out of date\.\n/);
   }
   // With no record of change mode, or the mode full, the check finds nothing of this kind.
@@ -2451,7 +2453,7 @@ test('in change mode, the check of a plan reads no record that has a second link
     added: [], removed: [], unchanged: ['ac-1', 'ac-3', 'ac-4'], tests: ['ac-2'], leaves: [],
     paths: [] });
   fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
-  assert.equal(call('check', 'build-plan', file).status, 1);
+  assert.equal(call('check', 'build-plan', file).status, 0);
   // A second link to the record could rewrite it, so the check reads no record: d-1 then gets
   // only the finding of its id.
   fs.linkSync(path.join(w.repo, '.qory', 'build', 'changes.json'), path.join(w.repo, 'alias.json'));
@@ -2469,7 +2471,7 @@ test('in change mode, the check of a plan reads no record that is a link or lies
     added: [], removed: [], unchanged: ['ac-1', 'ac-3', 'ac-4'], tests: ['ac-2'], leaves: [],
     paths: [] });
   fs.writeFileSync(file, planOf(3).replace('Add the export service.', 'Add the CSV service.'));
-  assert.equal(call('check', 'build-plan', file).status, 1);
+  assert.equal(call('check', 'build-plan', file).status, 0);
   // The record moves to a file outside the folder, and changes.json links to it.
   const elsewhere = path.join(w.repo, 'elsewhere');
   fs.mkdirSync(elsewhere);
@@ -2630,7 +2632,7 @@ test('a plan of 8 deliverables ends escalate: no plan is pushed, a question and 
   const file = path.join(w.artifacts, 'build-plan.md');
   fs.writeFileSync(file, planOf(8));
   const checked = call('check', 'build-plan', file);
-  assert.equal(checked.status, 1, checked.out);
+  assert.equal(checked.status, 0, checked.out);
   assert.equal(checked.lines[0], 'Plan at most 7 separate changes, or ask a member whether to ' +
     "build all 8: the plan has 8, and no member's answer allows more than 7.");
   assert.match(checked.lines[1], /^ {2}The notes of the work item could not be read: /);
@@ -2672,9 +2674,11 @@ test('a plan of 7 deliverables passes the check and a plan of 8 does not', () =>
   const w = work();
   const call = session(w);
   const file = path.join(w.artifacts, 'build-plan.md');
-  for (const [count, status] of [[1, 0], [7, 0], [8, 1]]) {
+  for (const [count, found] of [[1, 0], [7, 0], [8, 1]]) {
     fs.writeFileSync(file, planOf(count));
-    assert.equal(call('check', 'build-plan', file).status, status, `${count} deliverables`);
+    const got = call('check', 'build-plan', file);
+    assert.equal(got.status, 0, `${count} deliverables`);
+    assert.equal(/[1-9]\d* findings?\.$/.test(got.err.trim()), found === 1, got.err);
   }
 });
 
@@ -2938,7 +2942,7 @@ test('build-plan: a name that is no lasting folder of the run is a finding with 
   const { check } = folderWork();
   for (const name of ['example-shop-9f9f9f9f', DOCS, 'example-shop-0a1b2c3d']) {
     const result = check(folderPlan().split(WEB).join(name));
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, 0, result.out);
     assert.ok(findingOf(result, 'Write the paths of d-2 of build-plan.md in a folder of the run, ' +
       'or with no name.') >= 0, result.out);
     assert.ok(result.out.includes(`"${name}" is no folder of a change request that every run of ` +
@@ -2959,7 +2963,7 @@ test('build-plan: in a run with one folder, a name before a path breaks the form
     fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
       start_commits: start, start_artifacts: '', ...more } }));
     const result = call('check', 'build-plan', '--inputs', inputs, file);
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, 0, result.out);
     assert.ok(findingOf(result, 'Write the Files of d-2 in build-plan.md as paths below the ' +
       'top of the checkout.') >= 0, result.out);
     assert.ok(result.out.includes(`"${WEB}: app/page.ts" is no path in the checkout.`),
@@ -2977,7 +2981,7 @@ test('build-plan: a row in two folders is a finding with its fix', () => {
   for (const md of cases) {
     assert.notEqual(md, folderPlan());
     const result = check(md);
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, 0, result.out);
     assert.ok(findingOf(result, fix) >= 0, result.out);
     assert.match(result.out, new RegExp(`Its paths are in (the working folder and ${WEB}|${WEB} ` +
       'and the working folder)\\. Write a path of another folder as <name>: <path>\\.'));
@@ -2988,25 +2992,25 @@ test('build-plan: each folder of a row has its section of commands, and only suc
   const { check } = folderWork();
   const without = folderPlan().split(`\n## Commands in ${WEB}`)[0];
   const missing = check(without);
-  assert.equal(missing.status, 1, missing.out);
+  assert.equal(missing.status, 0, missing.out);
   assert.ok(findingOf(missing, `Add ## Commands in ${WEB} to build-plan.md.`) >= 0, missing.out);
   assert.ok(missing.out.includes('d-2 has files in that folder, and the run checks each folder ' +
     'with the commands of its section.'), missing.out);
   const other = `${planOf(2)}\n${COMMANDS.replace('## Commands', `## Commands in ${WEB}`)}`;
   const extra = check(other);
-  assert.equal(extra.status, 1, extra.out);
+  assert.equal(extra.status, 0, extra.out);
   assert.ok(findingOf(extra, `Remove ## Commands in ${WEB} from build-plan.md.`) >= 0, extra.out);
   assert.ok(extra.out.includes('No deliverable has files in that folder.'), extra.out);
   // The section has the rows of ## Commands, targeted too.
   const bare = check(folderPlan().replace(/\| targeted \| `npm test --` \|[^\n]*\n$/, ''));
-  assert.equal(bare.status, 1, bare.out);
+  assert.equal(bare.status, 0, bare.out);
   // A first line that the name makes too long names the section on the next line.
   assert.ok(findingOf(bare, 'Add the kind targeted to the folder\'s section.') >= 0, bare.out);
   assert.ok(bare.out.includes(`The section is ## Commands in ${WEB} of build-plan.md.`), bare.out);
   const section = COMMANDS.replace('## Commands', `## Commands in ${WEB}`);
   const empty = check(folderPlan().replace(section, section.replace(
     '| serve | none | none | none | none |', '| serve | none | none |  | none |')));
-  assert.equal(empty.status, 1, empty.out);
+  assert.equal(empty.status, 0, empty.out);
   assert.ok(findingOf(empty, 'Write a path or none in the Result file of serve in the folder\'s ' +
     'section: the cell is empty.') >= 0, empty.out);
   assert.ok(empty.out.includes(`The section is ## Commands in ${WEB} of build-plan.md.`), empty.out);
@@ -3017,7 +3021,7 @@ test('build-plan: a built row of a folder that the run lacks stays as it is', ()
   const md = folderPlan().split(WEB).join(gone);
   const { w, call, check } = folderWork();
   const unbuilt = check(md);
-  assert.equal(unbuilt.status, 1, unbuilt.out);
+  assert.equal(unbuilt.status, 0, unbuilt.out);
   assert.ok(findingOf(unbuilt, 'Write the paths of d-2 of build-plan.md in a folder of the run')
     >= 0, unbuilt.out);
   // The ledger lists d-2 as built.
@@ -3178,7 +3182,7 @@ test('blocked-criterion: the question and answer point of a Blocked: line of bui
   fs.writeFileSync(file, JSON.stringify({ questions: [{ ...question,
     options: question.options.slice(1) }] }));
   const short = call('check', 'questions', file);
-  assert.equal(short.status, 1);
+  assert.equal(short.status, 0);
   assert.ok(short.lines.includes('Give q1 3 options: Change AC-N, Make it met another way ' +
     'and Withdraw AC-N.'), short.out.slice(0, 400));
   fs.writeFileSync(file, JSON.stringify({ questions: [question] }));
@@ -3208,11 +3212,11 @@ test('blocked-criterion: the question and answer point of a Blocked: line of bui
   for (const options of [question.options, question.options.slice(1),
     [question.options[2]], [question.options[2], question.options[0]]]) {
     const wrong = ask({ ...withdraw, options });
-    assert.equal(wrong.status, 1, wrong.out);
+    assert.equal(wrong.status, 0, wrong.out);
     assert.ok(wrong.lines.includes(two), wrong.out);
   }
   const other = ask({ ...withdraw, question: `Withdraw AC-9, "${sentence.replace(/\.$/, '')}"?` });
-  assert.equal(other.status, 1, other.out);
+  assert.equal(other.status, 0, other.out);
   assert.ok(other.lines.includes(`Write ${name} in the question of q1, as about.item is ` +
     `${id}.`), other.out);
   const text = flat(section(skill('running-a-software-workflow'), 'A blocked criterion'));
@@ -3352,13 +3356,13 @@ const offerQuestion = (changes = {}) => ({
 test('screens --plan: step 5 runs it before the review, and a screen file ends the run', () => {
   const plan = skill('workflow-plan-implementation');
   const order = flatText(section(plan, 'The order of the run'));
-  const call = 'When `check` exits with 0, run `<skill folder>/checks.cjs screens --inputs ' +
+  const call = 'When `check` has no finding, run `<skill folder>/checks.cjs screens --inputs ' +
     '<input file> --plan`.';
   assert.ok(order.includes(call), order);
   assert.ok(order.indexOf(call) < order.indexOf('Start ${qory:agents/plan-reviewer}'));
-  assert.ok(order.includes('With 1, run `step end plan failed`, push nothing, and end as ' +
-    '"Stops on the spec" of `running-a-software-workflow` lists for each line that starts ' +
-    'with `needs a demo criterion for a screen change: `.'), order);
+  assert.ok(order.includes('When it prints a line that starts with `needs a demo criterion for ' +
+    'a screen change: `, run `step end plan failed`, push nothing, and end as "Stops on the ' +
+    'spec" of `running-a-software-workflow` lists for each such line.'), order);
   // The planner's line ends the run as "Stops on the spec" lists too, through "Failures".
   const failures = flatText(section(plan, 'Failures'));
   assert.ok(failures.includes('and any other `needs` as "Stops on the spec"'), failures);
@@ -3411,13 +3415,13 @@ test('a screen change with no demo: one question with two options and an answer 
   assert.equal(asked.status, 0, asked.out);
   // One option, or the Add option with no proposal, fails the check of the question.
   const one = ask(offerQuestion({ options: offerQuestion().options.slice(0, 1) }));
-  assert.equal(one.status, 1, one.out);
+  assert.equal(one.status, 0, one.out);
   assert.match(one.out, /Give q1 2 options: Add AC-N and Undo the screen change\./);
   const [add, undo] = offerQuestion().options;
   const bare = { ...add };
   delete bare.proposal;
   const noProposal = ask(offerQuestion({ options: [bare, undo] }));
-  assert.equal(noProposal.status, 1, noProposal.out);
+  assert.equal(noProposal.status, 0, noProposal.out);
   assert.match(noProposal.out, /Write the criterion and the steps of its demo in proposal/);
   // The answer point on the question passes the check of points.
   ask(offerQuestion());
@@ -3539,7 +3543,7 @@ const unknownLine = (count, total, list) => 'Check the review for screen changes
 test('screens --plan: a screen file in the Files of the draft needs a live Demo: criterion', () => {
   const draft = screensPlan('`app/orders/page.tsx`, `app/orders/route.ts`, `tests/part-1.test.ts`');
   const tests = screensSetup({ draft })('--plan');
-  assert.equal(tests.status, 1, tests.out);
+  assert.equal(tests.status, 0, tests.out);
   const unknown = unknownLine(1, 3, 'tests/part-1.test.ts');
   assert.deepEqual(tests.lines, [needs('app/orders/page.tsx'), unknown, 'Checked 1 screen file ' +
     'against the Files of build-plan.md: 1 with no demo criterion.']);
@@ -3549,14 +3553,14 @@ test('screens --plan: a screen file in the Files of the draft needs a live Demo:
     [unknown, 'Passed: 1 screen file of 3 changed files, with a demo criterion.']);
   // A removed criterion is not live, so its Demo: covers nothing.
   const removed = screensSetup({ draft, check: DEMO, removed: true })('--plan');
-  assert.equal(removed.status, 1, removed.out);
+  assert.equal(removed.status, 0, removed.out);
   assert.equal(removed.lines[0], needs('app/orders/page.tsx'));
   // A file in the Files of two deliverables is one changed file.
   const twice = draft.replace(/^(\| d-1 .*)\n/m, '$1\n| d-2 | Add the empty list. | ' +
     `${quoted('ac-1')} | \`app/orders/page.tsx\` | \`tests/part-2.test.ts\` |\n`);
   assert.match(twice, /\| d-2 /);
   const both = screensSetup({ draft: twice })('--plan');
-  assert.equal(both.status, 1, both.out);
+  assert.equal(both.status, 0, both.out);
   assert.deepEqual(both.lines, [needs('app/orders/page.tsx'), unknown, 'Checked 1 screen file ' +
     'against the Files of build-plan.md: 1 with no demo criterion.']);
   const shown = screensSetup({ draft: twice, check: DEMO })('--plan');
@@ -3564,15 +3568,15 @@ test('screens --plan: a screen file in the Files of the draft needs a live Demo:
     [unknown, 'Passed: 1 screen file of 3 changed files, with a demo criterion.']);
   // The draft counts, not the pulled plan: a pulled plan with no screen file changes nothing.
   const pulled = screensSetup({ draft, plan: screensPlan('`tests/part-1.test.ts`') })('--plan');
-  assert.equal(pulled.status, 1, pulled.out);
+  assert.equal(pulled.status, 0, pulled.out);
   assert.equal(pulled.lines[0], needs('app/orders/page.tsx'));
 });
 
-test('screens: a changed screen file that no Files cell lists exits 1, also with Demo:', () => {
+test('screens: a changed screen file that no Files cell lists is a finding, also with Demo:', () => {
   const call = screensSetup({ plan: screensPlan('`app/orders/page.tsx`'), check: DEMO,
     files: ['app/orders/page.tsx', 'app/settings/page.tsx'] });
   const result = call('--files', 'files.txt');
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [needs('app/settings/page.tsx'), 'Checked 2 screen files ' +
     'against build plan version 1: 1 with no demo criterion.']);
 });
@@ -3581,7 +3585,7 @@ test('screens: a file cell covers its path alone, never a file beside it', () =>
   const call = screensSetup({ plan: screensPlan('`app/a/page.tsx`'), check: DEMO,
     files: ['app/a/page.tsx', 'app/a/new.tsx'] });
   const result = call('--files', 'files.txt');
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [needs('app/a/new.tsx'),
     'Checked 2 screen files against build plan version 1: 1 with no demo criterion.']);
   // The file cell alone covers its path, with no Demo: criterion.
@@ -3602,9 +3606,9 @@ test('screens: a folder cell covers a screen file below it only with a live Demo
   // A removed Demo: criterion is not live.
   const dropped = screensSetup({ plan: screensPlan('`app/a/`'), check: DEMO, removed: true,
     files })('--files', 'files.txt');
-  assert.equal(dropped.status, 1, dropped.out);
+  assert.equal(dropped.status, 0, dropped.out);
   const tests = screensSetup({ plan: screensPlan('`app/a/`'), files })('--files', 'files.txt');
-  assert.equal(tests.status, 1, tests.out);
+  assert.equal(tests.status, 0, tests.out);
   assert.deepEqual(tests.lines, [needs('app/a/page.tsx'), needs('app/a/new.tsx'),
     'Checked 2 screen files against build plan version 1: 2 with no demo criterion.']);
   // A folder cell of the draft maps to no surface: the check of the step covers its files.
@@ -3622,7 +3626,7 @@ test('screens <step>: a screen file counts by the Files that scope judges the st
   const call = (step, check = DEMO) => screensSetup({ plan, check, files: ['app/a/page.tsx'] })(
     ...(step ? [step] : []), '--files', 'files.txt');
   const other = call('deliverable:d-1');
-  assert.equal(other.status, 1, other.out);
+  assert.equal(other.status, 0, other.out);
   assert.deepEqual(other.lines, [needs('app/a/page.tsx'),
     'Checked 1 screen file against build plan version 1: 1 with no demo criterion.']);
   const passed = ['Passed: 1 screen file of 1 changed file, each covered by build plan ' +
@@ -3635,7 +3639,7 @@ test('screens <step>: a screen file counts by the Files that scope judges the st
   }
   // Below the folder cell of the step, with no Demo: criterion, the file is inside the Files
   // and still listed.
-  assert.equal(call('deliverable:d-2', 'Tests').status, 1);
+  assert.equal(call('deliverable:d-2', 'Tests').status, 0);
   // A deliverable that the build plan lacks exits 3, as for scope.
   const none = call('deliverable:d-9');
   assert.equal(none.status, 3, none.out);
@@ -3670,7 +3674,7 @@ test('screens --files: a file that no rule matches, beside a matched file, gets 
   // The name has the right-to-left override U+202E, which screens leaves out of the line.
   const files = ['lib/a.ts', 'app/a/page.tsx', `docs/b${String.fromCodePoint(0x202e)}.md`];
   const uncovered = screensSetup({ plan, files })('--files', 'files.txt');
-  assert.equal(uncovered.status, 1, uncovered.out);
+  assert.equal(uncovered.status, 0, uncovered.out);
   assert.deepEqual(uncovered.lines, [needs('app/a/page.tsx'),
     unknownLine(2, 3, 'lib/a.ts, docs/b.md'),
     'Checked 1 screen file against build plan version 1: 1 with no demo criterion.']);
@@ -3694,7 +3698,7 @@ test('screens --plan: a file cell that no rule matches, beside a matched one, ge
     .join(', '));
   const line = unknownLine(22, 23, `${cells.slice(0, 20).join(', ')}, and 2 more`);
   const tests = screensSetup({ draft })('--plan');
-  assert.equal(tests.status, 1, tests.out);
+  assert.equal(tests.status, 0, tests.out);
   assert.deepEqual(tests.lines, [needs('app/orders/page.tsx'), line,
     'Checked 1 screen file against the Files of build-plan.md: 1 with no demo criterion.']);
   const demo = screensSetup({ draft, check: DEMO })('--plan');
@@ -3712,7 +3716,7 @@ test('screens: a surface is a screen when any module lists it, not only the modu
       plan: screensPlan('`lib/a.ts`'), files: ['app/a/page.tsx', 'app/a/route.ts'],
       more: { 'example-look': look } });
     const result = call('--files', 'files.txt');
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, 0, result.out);
     assert.deepEqual(result.lines, [needs('app/a/page.tsx'),
       'Checked 1 screen file against build plan version 1: 1 with no demo criterion.']);
   });
@@ -3720,7 +3724,7 @@ test('screens: a surface is a screen when any module lists it, not only the modu
 test('screens: past 20 screen files with no demo criterion, one line counts the rest', () => {
   const files = Array.from({ length: 25 }, (one, at) => `app/page-${at + 1}/page.tsx`);
   const result = screensSetup({ plan: screensPlan('`lib/a.ts`'), files })('--files', 'files.txt');
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.equal(result.lines.length, 22);
   assert.deepEqual(result.lines.slice(0, 20), files.slice(0, 20).map(needs));
   assert.equal(result.lines[20], '5 more screen files with no demo criterion.');
@@ -3783,7 +3787,7 @@ test('screens: criteria with no approved version exit 3 with the words of check 
 test('screens: a line of a screen file has no hidden character of its path', () => {
   const result = screensSetup({ plan: screensPlan('`lib/a.ts`'),
     files: ['app/a\u202e/page.tsx'] })('--files', 'files.txt');
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.equal(result.lines[0], needs('app/a/page.tsx'));
 });
 
@@ -3914,11 +3918,11 @@ test('the check of a plan with no acceptance criteria takes none and a test file
     assert.match(got.err, / no criteria, .*1 deliverable; 0 findings/);
   }
   const criteria = check(plainPlan(quoted('ac-1')));
-  assert.equal(criteria.status, 1, criteria.out);
+  assert.equal(criteria.status, 0, criteria.out);
   assert.ok(criteria.out.includes('Write none in the Criteria of d-1 of build-plan.md.\n' +
     '  The work item has no acceptance criteria.'), criteria.out);
   const scenario = check(plainPlan('none', 'scenario-1'));
-  assert.equal(scenario.status, 1, scenario.out);
+  assert.equal(scenario.status, 0, scenario.out);
   assert.ok(scenario.out.includes('Write the path of a test file, or n/a, in the Check of d-1'),
     scenario.out);
 });
@@ -3953,7 +3957,7 @@ test('a plan has no deliverable only for a work item from a change request', () 
   fs.writeFileSync(path.join(ticket.artifacts, 'build-plan.md'), empty);
   const none = session(ticket)('check', 'build-plan', path.join(ticket.artifacts,
     'build-plan.md'));
-  assert.equal(none.status, 1, none.out);
+  assert.equal(none.status, 0, none.out);
   assert.ok(flatText(section(skill('workflow-plan-implementation'), 'No acceptance criteria'))
     .includes('Step 9: with no deliverable and no `Fix first:` line, end with "The change ' +
       'already does what was asked."'));
@@ -3967,7 +3971,8 @@ test('a plan with none in Criteria fails in each work item that is not criteria-
     const file = path.join(w.artifacts, 'build-plan.md');
     fs.writeFileSync(file, plainPlan());
     const got = session(w)('check', 'build-plan', file);
-    assert.notEqual(got.status, 0, name);
+    assert.equal(got.status, 0, name);
+    assert.match(got.err, /; [1-9]\d* findings?\.\n?$/, name);
     assert.ok(!/ no criteria,/.test(got.err), name);
   }
 });
@@ -4023,7 +4028,7 @@ test('screens: with no acceptance criteria, no screen file needs a demo criterio
   const files = ['app/orders/page.tsx', 'app/cart/page.tsx'];
   for (const argv of [['--plan'], ['--files', 'files.txt']]) {
     const before = screensSetup({ draft, start, files })(...argv);
-    assert.equal(before.status, 1, before.out);
+    assert.equal(before.status, 0, before.out);
     const got = criteriaLess(screensSetup({ draft, start, files }))(...argv);
     assert.equal(got.status, 0, got.out);
     assert.deepEqual(got.lines, [passed]);

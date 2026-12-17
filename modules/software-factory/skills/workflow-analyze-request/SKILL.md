@@ -37,9 +37,10 @@ You copy only the destinations that the ticket concerns:
    <script folder>/checks.cjs destinations --inputs <input file> <id>...
    ```
 
-   With 0, it prints each id on a line. With 1, start the code explorer once more with
-   every line that the script printed, and check its new list. When the script still exits
-   with 1, end the run, as the section "Failures" lists.
+   Its line that starts with `Checked` counts its findings. With 0 findings, it prints each
+   id on a line. With findings, start the code explorer once more with every line that the
+   script printed, and check its new list. When the script still has findings, end the
+   run, as the section "Failures" lists.
 4. Copy the destinations, with the ids that the script printed, in that order:
 
    ```
@@ -58,7 +59,7 @@ You copy only the destinations that the ticket concerns:
 
 Copy at most once more. When a later report of the code explorer lists an id under
 "Destinations:" that you did not copy, do steps 3 and 4 with every id, and start the code
-explorer again with all the lines. When the script exits with 1, go on with the lines you
+explorer again with all the lines. When the script has findings, go on with the lines you
 have. No copy contains a destination that the code explorer did not name.
 
 ## The order of the run
@@ -229,7 +230,7 @@ Before the first push, push nothing and end with one of these lines:
 - A report's "Blocked:" line starts with `input file`: "The run could not read the ticket's
   input file, so it pushed no proposal."
 - The first pull fails: "The run could not pull the artifacts of the work item."
-- The checks script still exits with 1 on the ids of the code explorer's second start for
+- The checks script still has findings on the ids of the code explorer's second start for
   the destinations, as the section "Destinations" lists: the first line that the second
   call printed, unchanged, such as "Give only ids from destinations in the inputs:
   tg_8k2m4n6p8q0r2s4t is not one of them."

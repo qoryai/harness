@@ -4557,6 +4557,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   commit." for a green one, and its last line counts the checks that failed a test. In
   Verify, a failed test prints "The locked check of <id> failed: …". Before, both printed
   "Fix the code until …", for sessions that change no code.
+- `check`, `destinations`, `scope <step>`, `freeze`, `lock`, `prove`, `report-build`,
+  `screens`, `step begin`, `step end`, `pack-mockups` and `render-mockups` exit 0 when they
+  give the session an answer, also with findings, and their last line says what they found.
+  They exit 1 only when they gave no answer. `push` and `scope --plan`, which qory reads,
+  still exit 1 with findings. Before, a finding exited 1, so the runtime showed it as a
+  failed call. The skills now say to give `--inputs` to each `check`.
 - A session reads the input file whole, in one read with no script. Before, a session read
   its fields with a `python3` script, which the run's settings denied.
 - A session runs `checks.cjs` and `versions.cjs` with nothing after them, also no

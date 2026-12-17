@@ -77,13 +77,13 @@ end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs m
    verified at <commit>." With 1, end as "Points" lists, with
    "The run stopped at the matrix of the verification, because its format checks could not
    load." With another status, end as "Failures" lists for the checks script.
-7. Run `<skill folder>/checks.cjs check verification <folder>/verification.json`. With 1
-   and a first line that starts with "Pull version", run
-   `<qory> artifact pull acceptance-criteria` and the check once more. With 1 and a first
-   line that starts with "Write the verification after", end as "Points" lists, with that
-   line. With any other 1, end as "Points" lists, with "The run stopped at the check of the
-   verification before its push, because the verification that the run wrote breaks its
-   format rules."
+7. Run `<skill folder>/checks.cjs check verification --inputs <inputs>
+   <folder>/verification.json`. With findings and a first line that starts with "Pull
+   version", run `<qory> artifact pull acceptance-criteria` and the check once more. With
+   findings and a first line that starts with "Write the verification after", end as
+   "Points" lists, with that line. With any other findings, end as "Points" lists, with
+   "The run stopped at the check of the verification before its push, because the
+   verification that the run wrote breaks its format rules."
 8. Push with `<qory> artifact push verification <folder>/verification.json` in every round,
    with no `compare`, whatever its states. When the push is still refused after the third
    attempt, end with "The run could not push its verification."
@@ -109,8 +109,9 @@ findings.
    start ${qory:agents/walkthrough-writer} with `<inputs>`, `<folder>`, `<diff>` and
    `<lines>`, and nothing else. When the start fails, or `<folder>/walkthrough.md` does not
    exist after it, keep the same reason.
-3. Run `<skill folder>/checks.cjs check walkthrough <folder>/walkthrough.md`. With 0, go
-   on to 4. With 1, its lines are the findings of the round: after round 1 go to 6a, and
+3. Run `<skill folder>/checks.cjs check walkthrough --inputs <inputs>
+   <folder>/walkthrough.md`. With no finding, go on to 4. With findings, its lines are the
+   findings of the round: after round 1 go to 6a, and
    after round 2 go to 6b. With 2, 3 or 4, keep the reason "an agent or the check script
    failed".
 4. Run `notes walkthrough-reviewer` with no `--files`, and count the start with
@@ -128,9 +129,9 @@ findings.
    - 6b, after round 2, the removal: start the writer as in step 2, with the findings quoted
      and these words: "Remove the false words of each claim that the reviewer disproved,
      and keep the line and the group of each changed file. List under ## Not checked what
-     you could not check. Write no note under a false claim." Then run step 3 once. With 0,
-     go to 7. With another status, keep the reason "the check still failed after the
-     removal".
+     you could not check. Write no note under a false claim." Then run step 3 once. With no
+     finding, go to 7. With findings or another status, keep the reason "the check still
+     failed after the removal".
 7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`. When the push is
    still refused after the third attempt, keep the reason "the push was refused 3 times".
 

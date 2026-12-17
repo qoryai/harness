@@ -19,10 +19,11 @@ when that folder is missing. Then:
 4. Read `decision-record/main/v<N>/` when `index.json` lists one, and follow what it
    settles.
 5. When `index.json` lists a `mockup` and `mockup/main/v<N>/screens.json` exists, run
-   `pack-mockups.cjs --unpack` on the folder `mockup/main/v<N>`. When it exits with 0, change
-   only the pages in `mockup-pages/` that a word or a criterion's changed text concerns. With
-   the line "The pages are already unpacked.", those are the pages that `mockup-pages/` had.
-   When the unpack exits with 1, or with no such mockup, write each page anew.
+   `pack-mockups.cjs --unpack` on the folder `mockup/main/v<N>`. With a line that starts
+   with "Write each page anew", any exit other than 0, or no such mockup, write each page
+   anew. Otherwise change only the pages in `mockup-pages/` that a word or a criterion's
+   changed text concerns. With the line "The pages are already unpacked.", those are the
+   pages that `mockup-pages/` had.
 6. Draw each screen that the spec lists as `Mockup screen:`, and each state of it that the
    spec states, and no other screen. Note each `ac-N` that a person sees there.
 
@@ -96,13 +97,15 @@ from it.
 
 After your last change of a page, pack, then render:
 
-1. Pack. With exit status 0, list the packed pages and `screens.json` of `mockup-draft/`
-   under "Files:". With exit status 1, each line states what fails: fix the page in
-   `mockup-pages/`, and pack again. With exit status 2, run the command again in the form
-   above. With exit status 3, stop with `blocked`.
-2. Render. With exit status 0, list no picture under "Files:". With exit status 1, each
-   line states a failure: fix the page in `mockup-pages/`, then pack and render again. With
-   exit status 3, this run has no browser: stop.
+1. Pack. When its last line starts with "Packed nothing", each line before it states what
+   fails: fix the page in `mockup-pages/`, and pack again. With another last line and exit
+   status 0, list the packed pages and `screens.json` of `mockup-draft/` under "Files:".
+   With exit status 2, run the command again in the form above. With exit status 1 or 3,
+   stop with `blocked`.
+2. Render. When its last line is "Rendered nothing.", each line before it states a failure:
+   fix the page in `mockup-pages/`, then pack and render again. With another last line and
+   exit status 0, list no picture under "Files:". With exit status 1, stop with `blocked`.
+   With exit status 3, this run has no browser: stop.
 
 Never write or change a file in `mockup-draft/` or `mockup-render/`, and draw no stand-in.
 When the render fails on an at-rule of the build tool, such as `@tailwind`, or on an

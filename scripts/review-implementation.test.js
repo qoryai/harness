@@ -142,18 +142,18 @@ test('the session runs screens and passes the line of the files that the script 
     '<path>`',
     '2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <folder paths> --list ' +
     '<folder>/.notes/screen-files.txt`.',
-    'With 0 or 1, pass the line that starts with `Check the review for screen changes: ` ' +
+    'With 0, pass the line that starts with `Check the review for screen changes: ` ' +
     'unchanged to `acceptance-reviewer`',
     // The line lists at most 20 paths, and the file of --list has each of them.
     'when it ends with ", and <n> more.", the path `<folder>/.notes/screen-files.txt` after it.',
     // A screen file that the script finds sends the work back to the plan: no reviewer starts.
-    'With 1 and a line `needs a demo criterion for a screen change: `, run `<skill ' +
+    'With a line `needs a demo criterion for a screen change: `, run `<skill ' +
     'folder>/checks.cjs go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`.',
     'With 1, start no reviewer, run no verdict, and end with the first line that it printed.',
     'With another status of it, or 2 or 3 of `screens`, end as "Failures" lists for the ' +
     'checks script.',
-    // screens exits 0 to 3, or 1 with no line when Node cannot load the checks script.
-    'With 1 and none of these lines, end as "Points" lists, with "The run stopped at the ' +
+    // screens exits 0, 2 or 3, or 1 when Node cannot load the checks script.
+    'When `screens` exits with 1, end as "Points" lists, with "The run stopped at the ' +
     'check of the screen changes, because its format checks could not load."',
     '3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`');
   assert.equal(WORKFLOW.match(/checks\.cjs screens --/g).length, 1);
@@ -709,7 +709,7 @@ test('a change in another folder counts for panel, notes and screens, and its fi
     'web-35-1a2b3c4d: db/migrations/2.sql\nweb-35-1a2b3c4d: src/pages/list.cjs\n');
   const list = path.join(w.artifacts, '.notes', 'screen-files.txt');
   const screen = screens({ ...w, paths: w.folderPaths }, ['--list', list]);
-  assert.equal(screen.status, 1, screen.out + screen.err);
+  assert.equal(screen.status, 0, screen.out + screen.err);
   assert.equal(screen.lines[0], 'needs a demo criterion for a screen change: web-35-1a2b3c4d: ' +
     'src/pages/list.cjs');
   assert.deepEqual(passedLines(screen.lines), ['Check the review for screen changes: no screen ' +
@@ -1059,7 +1059,7 @@ test('screens runs in a review session: an empty working folder, no .git and no 
   // No Demo: criterion: the folder cell of the Files does not cover the screen file.
   const bare = screenWork('Tests', changed);
   const found = screens(bare);
-  assert.equal(found.status, 1, found.out + found.err);
+  assert.equal(found.status, 0, found.out + found.err);
   assert.deepEqual(found.lines, ['needs a demo criterion for a screen change: ' +
     'src/pages/list.cjs', 'Checked 1 screen file against build plan version 1: 1 with no ' +
     'demo criterion.']);
@@ -1088,7 +1088,7 @@ test('screens judges a file of another folder by the Files of that folder', () =
   fs.writeFileSync(w.inputs, JSON.stringify(inputs));
   // `src/pages/` of the working folder covers its file alone.
   const found = screens(w);
-  assert.equal(found.status, 1, found.out + found.err);
+  assert.equal(found.status, 0, found.out + found.err);
   assert.deepEqual(found.lines, ['needs a demo criterion for a screen change: ' +
     'web-35-1a2b3c4d: src/pages/list.cjs', 'Checked 2 screen files against build plan ' +
     'version 1: 1 with no demo criterion.']);
@@ -1133,7 +1133,7 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   // A file that no rule matches, beside a file that a rule matches: the session passes the
   // line that lists it, and not the line of the screen file, which is no finding.
   const mixed = screens(screenWork('Tests', ['docs/guide.md', 'src/pages/list.cjs']));
-  assert.equal(mixed.status, 1, mixed.out + mixed.err);
+  assert.equal(mixed.status, 0, mixed.out + mixed.err);
   assert.equal(mixed.lines[0], 'needs a demo criterion for a screen change: src/pages/list.cjs');
   assert.deepEqual(passedLines(mixed.lines), ['Check the review for screen changes: no screen ' +
     'rule matches 1 of 2 changed files: docs/guide.md.']);
@@ -1143,7 +1143,7 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   const wide = screenWork('Tests', [...docs, 'src/pages/list.cjs']);
   const list = path.join(wide.artifacts, '.notes', 'screen-files.txt');
   const most = screens(wide, ['--list', list]);
-  assert.equal(most.status, 1, most.out + most.err);
+  assert.equal(most.status, 0, most.out + most.err);
   assert.deepEqual(passedLines(most.lines), ['Check the review for screen changes: no screen ' +
     `rule matches 22 of 23 changed files: ${docs.slice(0, 20).join(', ')}, and 2 more.`]);
   assert.deepEqual(read(list).split('\n').filter(Boolean),
@@ -1152,7 +1152,7 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   // In a session with a number, the list has the mark of that session, for the end check;
   // with none, it has no mark.
   assert.ok(!fs.existsSync(`${list}.session`));
-  assert.equal(screens(wide, ['--list', list], '3').status, 1);
+  assert.equal(screens(wide, ['--list', list], '3').status, 0);
   assert.equal(JSON.parse(read(`${list}.session`)).session, 3);
   // go-back --screens reads that file as screens wrote it: the one screen file is its point.
   const back = builtWork([{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) }]);
@@ -1168,7 +1168,7 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
     docs.map((one) => `no screen rule matches: ${one}`));
 
   const reviewers = section(WORKFLOW, 'The reviewers');
-  says(reviewers, 'With 0 or 1, pass the line that starts with `Check the review for screen ' +
+  says(reviewers, 'With 0, pass the line that starts with `Check the review for screen ' +
     'changes: ` unchanged to `acceptance-reviewer`');
   assert.doesNotMatch(oneLine(reviewers), /changes nothing in the review/);
   const checking = skill('checking-acceptance');

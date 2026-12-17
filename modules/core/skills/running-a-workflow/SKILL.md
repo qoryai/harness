@@ -193,11 +193,11 @@ of this skill's lines and findings. Each point has these members, and no other:
 
 With more than 20 points, keep 19, the `go_back` or `answer` points first, and add a
 `run_again` point: "The run left out <m> more points." Run
-`<skill folder>/checks.cjs check points <folder>/points.json`. With 1, fix the points, at
-most twice; then remove each point that a finding names, and add a `run_again` point: "The
-run left out <m> points that broke the rules for points." For one point, write "1 more
-point" and "1 point". When the list still fails, write only that last point, with every
-point counted.
+`<skill folder>/checks.cjs check points <folder>/points.json`. With findings, fix the
+points, at most twice; then remove each point that a finding names, and add a `run_again`
+point: "The run left out <m> points that broke the rules for points." For one point, write
+"1 more point" and "1 point". When the list still has findings, write only that last point,
+with every point counted.
 
 When the run is alone, record one of these verdicts:
 
@@ -282,20 +282,21 @@ allow rule matches these forms:
 
 `<type>` is the files' type, or `points`, and `<file>` is as for `versions.cjs`. The script
 exits with 0 when it found nothing, 1 when it found something, 2 for wrong arguments, and 3
-when it cannot read an input.
+when it cannot read an input. `check` exits with 0 also with findings: its line that starts
+with `Checked` ends with their count, such as `; 2 findings.`.
 
 ## Check before each review
 
 Before each start of a reviewer, run `check` on each draft file that it reviews, with the
 file's type: `questions` with `questions.json`, and each type and file that another skill of
-your workflow lists, each at the top of the artifact folder.
+your workflow lists, each at the top of the artifact folder. When the prompt gives an input
+file, run `checks.cjs check <type> --inputs <input file> <file>...`.
 
-After a `check` that exits with 1, start the agent that wrote the file with each finding
-quoted, at most twice, and tell it to
-change only the lines that the findings quote or name, and to add a section that a finding
-names as missing. Then run `check` again. When it exits with 0, start the reviewer, and pass
-it no line of the script. When it still exits with 1, start no reviewer, and end as "Check
-before each push" lists for that case.
+After a `check` with findings, start the agent that wrote the file with each finding
+quoted, at most twice, and tell it to change only the lines that the findings quote or name,
+and to add a section that a finding names as missing. Then run `check` again. When it has no
+finding, start the reviewer, and pass it no line of the script. When it still has findings,
+start no reviewer, and end as "Check before each push" lists for that case.
 
 ## Check before each push
 
@@ -303,10 +304,10 @@ Before each push, after `compare`, run `check` with the type and each file that 
 sends; when the prompt gives an input file, run
 `checks.cjs check <type> --inputs <input file> <file>...`.
 
-After a `check` that exits with 1, or a push that exits with 4, start the writer of the
+After a `check` with findings, or a push that exits with 4, start the writer of the
 files as "Check before each review" lists, at most twice per push. When a step needs the
 report file of its reviewer, review the file again after each such start. Push only when
-`check` exits with 0. Otherwise push nothing more, and end as "Failures" lists for a later
+`check` has no finding. Otherwise push nothing more, and end as "Failures" lists for a later
 step, or, before the push of `<output>`, with "The draft of the <output> still breaks its
 format rules, so the run pushed no <output>."
 
@@ -397,7 +398,7 @@ Lock and verify files only where your workflow's skill says. The allow rule matc
 ```
 
 - Run `lock` on the draft of the lock at the top of the artifact folder, with the input
-  file as `--inputs`. When it exits with 1, give each line
+  file as `--inputs`. When its last line starts with "Locked nothing", give each line
   it printed, but a line that starts with "Ask a member", to the agent that wrote the files.
 - When a line of `lock` starts with "Ask a member", push nothing more, and end the run as
   "Points" lists, with one `run_again` point. Write its text from that line and the indented

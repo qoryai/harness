@@ -355,7 +355,9 @@ test('in a named change request\'s folder, a fix of its files passes scope and a
   const inside = scope();
   assert.equal(inside.status, 0, inside.out);
   // Only --plan, the check of a side workflow's fix, takes the files of a named change request.
-  assert.equal(scope('fix:f1').status, 1);
+  const fix = scope('fix:f1');
+  assert.equal(fix.status, 0);
+  assert.match(fix.out + fix.err, /^Checked .* [1-9]\d* outside\.$/m);
   // A work item with no build plan keeps the same scope in the folder.
   const none = fresh('start');
   write(none, 'index.json', { artifacts: [] });

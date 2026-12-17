@@ -11,7 +11,7 @@
 // out, returns the line, or the lines, that refuse dir as the working folder, or null.
 // env is the environment of the call, and verb is `lock`, `lock --verify` or `step end`, as a
 // line of the type shows it. fill may return findings on the draft, each a line or a list of
-// lines: with any, lock writes nothing, records nothing and pushes nothing, and exits 1 with
+// lines: with any, lock writes nothing, records nothing and pushes nothing, and prints
 // them. A type may also have record(data, folder, io), which sets the
 // members of data that the lock records from folder, the artifact folder of the draft, after
 // fill and before lock writes it, and verify(data, store, io), which returns the findings of
@@ -25,6 +25,9 @@
 // counts(data), which a type may leave out, reports whether data, a stored version, counts:
 // a version that the schema of its type refuses does not, and is read as no lock (unfit).
 //
+// lock <file> exits 0 also when it locks nothing for a finding, whose lines the session acts
+// on, and its last line then starts with "Locked nothing"; it exits 1 only when qory could not
+// start. lock --verify exits 1 when a listed file changed.
 // lock <file> fills entry.sha256 of each listed file from the working folder, calls fill of the
 // type with the parsed draft, the artifact folder and io, whose inputs is the path of
 // lock --inputs or null, so that the type fills what it derives from other artifacts, writes
@@ -349,19 +352,19 @@ function lockFile(io, def, draft) {
     const findings = checked.findings.length ? checked.findings
       : [`Write ${def.main} with its list of locked files.`];
     io.print(findings, `Locked nothing: ${def.main} has no list of locked files.`);
-    return 1;
+    return 0;
   }
   if (problems.length) {
     printFindings(io, problems, 'lock again',
       `Locked nothing: ${plural(problems.length, 'finding')} on the listed files.`);
-    return 1;
+    return 0;
   }
   // fill first: what record derives, such as a step manifest, reads the filled members.
   const filled = typeof def.lock.fill === 'function' ? def.lock.fill(data, root, io) : null;
   if (Array.isArray(filled) && filled.length) {
     printFindings(io, filled, 'lock again',
       `Locked nothing: ${plural(filled.length, 'finding')} on the draft.`);
-    return 1;
+    return 0;
   }
   if (typeof def.lock.record === 'function') def.lock.record(data, root, io);
   // The filled draft stays in <file> by design, also when a later check refuses it: the check
@@ -371,23 +374,25 @@ function lockFile(io, def, draft) {
     { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env });
   if (checked.findings.length) {
     io.print(checked.findings, `Locked nothing: ${checked.last}`);
-    return 1;
+    return 0;
   }
   const gated = typeof def.lock.gate === 'function' ? def.lock.gate(data, root, io) : [];
   if (gated.length) {
     printFindings(io, gated, 'lock again',
       `Locked nothing: ${plural(gated.length, 'finding')} on the draft.`);
-    return 1;
+    return 0;
   }
   // The push makes a newer lock: the cache goes before it, so that no read during the push
   // keeps the old lock, and after it, so that the next read pulls the new one.
   forget(io, 'lock');
   const ran = qory(io, ['artifact', 'push', def.type, draft]);
   forget(io, 'lock');
+  // A refused push prints the lines of qory, which the session acts on; a qory that could not
+  // start gave no result.
   if (ran.error || ran.status !== 0) {
     const why = ran.error ? 'could not start' : `exited with ${ran.status}`;
     io.print(refusalFindings(ran), `Locked nothing: qory artifact push ${def.type} ${why}.`);
-    return 1;
+    return ran.error ? 1 : 0;
   }
   const pushed = outputLines(ran).at(-1) || 'no output';
   io.print([], `Locked ${plural(files.length, 'file')} in ${def.type}: ${pushed}`);

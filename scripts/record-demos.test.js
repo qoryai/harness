@@ -1501,7 +1501,7 @@ test('demo-evidence check: a leftover demo-script folder above the newest versio
   index.artifacts[0] = artifact('demo-script', 'scenario-1', [1, 2]);
   fs.writeFileSync(path.join(here.root, 'index.json'), JSON.stringify(index));
   const counted = call(['check', 'demo-evidence', file], here.deps);
-  assert.equal(counted.status, 1, counted.out);
+  assert.equal(counted.status, 0, counted.out);
   assert.match(counted.out, /Give scenario-1\.json 2 steps/);
 });
 

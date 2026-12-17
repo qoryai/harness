@@ -452,7 +452,9 @@ function call(deps, argv) {
     firstLine: first.firstLine,
     ...deps,
   });
-  first.check(status, err);
+  // check exits 0 also with findings, and push 1.
+  const answers = argv[0] === 'check';
+  first.check(status, err, status !== 0 || answers);
   // check, push and end print the line of what they checked on stderr, first. out has it last,
   // as a session reads it.
   const stdout = out;
@@ -462,7 +464,7 @@ function call(deps, argv) {
     err = err.slice(at);
   }
   const lines = out.split('\n').filter(Boolean);
-  return { status, out, stdout, err, lines, findings: findingsOf(lines) };
+  return { status, out, stdout, err, lines, findings: findingsOf(lines), answers };
 }
 
 // findingsOf joins each line that starts with two spaces, the cause and the values of a
@@ -628,10 +630,10 @@ function checkBare(root, type, ...files) {
   locks: lockedVersion(files) };
 }
 
-// fails asserts exit 1 and a line, or a finding with its lines joined by findingsOf, that
-// matches pattern.
+// fails asserts the exit of findings, 0 for check and 1 for push and end, and a line, or a
+// finding with its lines joined by findingsOf, that matches pattern.
 function fails(result, pattern) {
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, result.answers ? 0 : 1, result.out);
   assert.ok([...result.lines.slice(0, -1), ...result.findings.slice(0, -1)]
     .some((line) => pattern.test(line)), result.out);
 }
@@ -1740,7 +1742,7 @@ test('Analyze feedback on a qory stub: its stage runs analyze-feedback, and Buil
     'of the first source. From step 4, its text ' +
     'is "The feedback could not be sorted." From step 5, its text is "The feedback could not ' +
     'be sorted: <why>." `<why>` is what in the feedback is unclear'));
-  assert.ok(skill.includes('When `check` still exits with 1 after the writer\'s second start, ' +
+  assert.ok(skill.includes('When `check` still has findings after the writer\'s second start, ' +
     'push nothing and do "Feedback that cannot be sorted".'));
   assert.ok(skill.includes('`<qory> run verdict changes-requested` for its line "Build: ' +
     'needed", which sends the work item back to Build, else `<qory> run verdict passed`.'));
@@ -2696,7 +2698,7 @@ test('build-plan: in the session, the scenario of a row shows each of its criter
   // A criterion planned as Tests has no scenario, also when one lists it on Shows:.
   const tests = check(stored('Shows: ac-3', 'Shows: ac-3, ac-4'), 'build-plan',
     planFile(PLAN.replace(`${CR2} |`, `${CR2}; ${CR4} |`)));
-  assert.equal(tests.status, 1, tests.out);
+  assert.equal(tests.status, tests.answers ? 0 : 1, tests.out);
   assert.doesNotMatch(tests.out, /Set the Check of/);
   // A row that the newest build plan has with the same cells is not checked again.
   const kept = fixture();
@@ -3186,7 +3188,7 @@ test('build-plan: one table in each section that the check reads', () => {
   // A third table, with other columns, gets the line to remove it.
   for (const mode of [push, check]) {
     const result = mode(fixture(), 'build-plan', planFile(`${commands}\nText.\n\n| a |\n|---|\n`));
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, result.answers ? 0 : 1, result.out);
     assert.deepEqual(result.lines.slice(0, -1), [
       'Remove the table with the columns "a" from ## Commands of build-plan.md.',
       '  The check reads only the table with the columns Kind, Command, Test files, Result ' +
@@ -3396,7 +3398,7 @@ test('build-report: the sections of the standard track, or of the fast track', (
   // Each finding starts with the fix, and names what the section lacks on its next line.
   const lacks = (md, cause) => {
     const result = sent(md);
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, result.answers ? 0 : 1, result.out);
     assert.ok(result.out.includes('Run report-build --fast --escalate to write ' +
       `build-report.md again.\n  ${cause}\n`), result.out);
   };
@@ -3570,7 +3572,7 @@ test('build-ledger: the bytes of a report as written in the file, also as escape
   const escaped = JSON.stringify(doc).replace(/é/g, '\\u00e9');
   for (const mode of [push, check]) {
     const result = mode(fixture(), 'build-ledger', ['build-ledger.json', escaped]);
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, result.answers ? 0 : 1, result.out);
     assert.deepEqual(result.lines.slice(0, -1), [
       ...printed(`${COMPACT}Character ${JSON.stringify(doc).indexOf('é') + 1} differs from ` +
         'that form.'),
@@ -3776,7 +3778,7 @@ const targetOf = (root) => {
 // the target, with the reason as its last line.
 function exactly(result, line) {
   if (typeof line === 'string') {
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, result.answers ? 0 : 1, result.out);
     assert.deepEqual(result.lines.slice(0, -1), printed(line), result.out);
     return;
   }
@@ -3794,7 +3796,7 @@ function exactly(result, line) {
       .test(lines[0]), result.out);
     return;
   }
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, result.answers ? 0 : 1, result.out);
   assert.equal(lines[0], `Set /criteria/version of acceptance-lock.json to ${line.target}.`,
     result.out);
   assert.equal(lines.at(-1), `  ${line.reason ?? `Version ${line.newest} is not approved.`}`,
@@ -4186,8 +4188,9 @@ function follow(make, mode, doc) {
   for (let step = 0; step < 4; step += 1) {
     const result = (mode === 'push' ? push : check)(make(), 'acceptance-lock',
       lockFile(current));
-    if (result.status === 0) return { seen, end: 'pass' };
-    assert.equal(result.status, 1, result.out);
+    // check exits 0 also with findings: its last line counts them.
+    if (result.findings.length === 1 && result.status === 0) return { seen, end: 'pass' };
+    assert.equal(result.status, result.answers ? 0 : 1, result.out);
     assert.equal(result.findings.length, 2, result.out);
     const line = result.findings[0];
     seen.push(line);
@@ -4527,9 +4530,10 @@ test('acceptance-lock: a check and a push of a lock get the same lines', () => {
           /^ +ac-\d+ did not change, and no cause of the run names it/.test(line);
         const lines = checked.lines.slice(0, -1).filter((line) => !/^ +Changed: /.test(line) &&
           !kept(line));
-        assert.equal(lines.length ? checked.status : 0, pushed.status, label);
+        assert.equal(checked.status, 0, label);
+        assert.equal(lines.length ? 1 : 0, pushed.status, label);
         assert.deepEqual(lines, pushed.lines.slice(0, -1), label);
-        if (checked.status === 0) passed += 1;
+        if (checked.lines.length === 1) passed += 1;
       }
     }
   }
@@ -4925,7 +4929,7 @@ test('verification: each live criterion once, in matrix or in not_verified', () 
   for (const mode of [push, check]) {
     for (const [change, ...lines] of cases) {
       const result = mode(fixture(), 'verification', verificationFile(verified(change)));
-      assert.equal(result.status, 1, result.out);
+      assert.equal(result.status, result.answers ? 0 : 1, result.out);
       assert.deepEqual(result.lines.slice(0, -1), lines.flatMap(printed), result.out);
     }
     // Version 2 of the criteria removes ac-3: the verification has no line of it.
