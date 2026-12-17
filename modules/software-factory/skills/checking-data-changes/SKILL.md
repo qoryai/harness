@@ -56,11 +56,12 @@ or leaves wrong. Write no finding about a migration that the change does not tou
 ## Blocking in this area
 
 - `blocking`, with a `failing input` traced through the quoted lines: a row that the earlier
-  migrations or the code can make, and that makes a migration of step 2 fail or that it
-  changes; a step 3 that destroys data with no way back and no guard; code of step 5 that
-  fails on the new structure; old code of step 6 that fails during the deploy, when a file
-  of the repository shows that the two releases overlap; a write of step 7 that
-  reaches rows outside its rule; or a `failing check`.
+  migrations or the code can make, and that makes a migration of step 2 fail; code of step 5
+  that fails on the new structure; old code of step 6 that fails during the deploy, when a
+  file of the repository shows that the two releases overlap; or a `failing check`.
+- `blocking`, with any proof, as data loss: a row that the earlier migrations or the code
+  can make, and that a migration of step 2 changes; a step 3 that destroys data with no way
+  back and no guard; a write of step 7 that reaches rows outside its rule.
 - `non-blocking`: a missing `down` for a step that loses no data; drift of step 4 that
   breaks nothing now; old code of step 6 with no file that shows an overlap; a lock of step
   8 with no size to show; a break of a rule of the repository, with a `broken rule` proof
