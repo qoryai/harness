@@ -592,7 +592,7 @@ module.exports = (lib) => {
     const ffmpeg = findBrowser(io.env, (io.preflight || {}).ffmpegs || FFMPEG);
     if (!ffmpeg) {
       throw caused('outside', 'Add ffmpeg to the dev container, then run film recode again.',
-        `No ffmpeg exists on this machine, and the film of ${id} needs it.`);
+        `Install ffmpeg: the film of ${id} needs it.`);
     }
     const [, pass] = passesOf(capture.end / 1000);
     const limitMs = ffmpegMs(io, CALL_MS - (Date.now() - began));
@@ -716,7 +716,7 @@ module.exports = (lib) => {
       ? findBrowser(io.env, (io.preflight || {}).ffmpegs || FFMPEG) : null;
     if (kind === 'film' && !ffmpeg) {
       throw caused('outside', 'Add ffmpeg to the dev container, then run film again.',
-        `No ffmpeg exists on this machine, and the film of ${id} needs it.`);
+        `Install ffmpeg: the film of ${id} needs it.`);
     }
     browserOf(io);
     const dir = freshFolder(root, id);
@@ -1123,7 +1123,7 @@ module.exports = (lib) => {
     // An app that did not start is a setup fault, as for film <scenario>.
     const app = appStart(path.dirname(path.dirname(folder)), 'first');
     if (app) {
-      throw caused('setup', app, 'The app did not start, so the step film filmed nothing.');
+      throw caused('setup', app, 'The app did not start, so nothing was filmed.');
     }
     if (!fs.existsSync(path.join(folder, 'result.json'))) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
