@@ -923,7 +923,9 @@ test('the lock schema requires the step manifest, with the definitions of the ag
     (one) => {
       one.install = [{ repository: 'example/shared-ui', command: 'npm ci', minutes: 0 }];
     },
-    (one) => { one.install = [{ command: 'npm ci', minutes: 5, result_file: 'a.xml' }]; }]) {
+    (one) => { one.install = [{ command: 'npm ci', minutes: 5, result_file: 'a.xml' }]; },
+    (one) => { one.start = { command: 'npm start', port: 3000, minutes: 5, resolve: 'x' }; },
+    (one) => { one.start = { command: 'npm start', port: 0, minutes: 5 }; }]) {
     const sample = clone(doc);
     change(sample);
     assert.equal(core.errors(alone, sample, 'x.json').length === 0,
