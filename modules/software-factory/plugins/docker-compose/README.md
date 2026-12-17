@@ -1,7 +1,7 @@
 # docker-compose
 
-The `docker-compose` module lists the images that your app pulls when it starts with Docker
-Compose, so that qory can pull them before the app starts.
+The `docker-compose` module has an image resolver for apps that start with Docker Compose.
+The resolver lists the images that the app pulls, for a later start of the app.
 
 ## When to use it
 
@@ -26,12 +26,11 @@ top-level `Dockerfile`:
 
 It writes the list to `images.json`. A name with no value is left out, and goes to
 `skipped.json`: a `${NAME}` that neither your `.env` nor a default sets, an `ARG` with no
-default and no literal value in `build.args`, and a remote `include`. Docker pulls those
-images when the app starts.
+default and no literal value in `build.args`, and a remote `include`.
 
 The resolver reads compose files with the Docker Compose plugin, which needs no daemon.
-It stops on invalid YAML, on a Dockerfile outside the checkout, and when the run's image
-has no Compose plugin.
+It stops on invalid YAML, on a file outside the checkout, on another error of Compose, and
+when the run's image has no Compose plugin.
 
 [`app-images.json`]: app-images.json
 [`resolve-images.cjs`]: resolve-images.cjs

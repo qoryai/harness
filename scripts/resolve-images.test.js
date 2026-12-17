@@ -232,12 +232,15 @@ test('a .env or a local include outside the checkout stops before compose reads 
     fs.writeFileSync(path.join(dir, 'env'), 'DATABASE_PASSWORD=secret-value\n');
     fs.symlinkSync(path.join(dir, 'env'), path.join(dir, 'checkout/.env'));
   } }), `Keep .env ${outside}`);
-  stopped(resolve({ 'compose.yaml': `include:\n  - db/compose.yaml\n  - path: ../shared/compose.yaml\n${
-    compose}` }, { bin }), `Keep ../shared/compose.yaml ${outside}`);
-  stopped(resolve({ 'compose.yaml': `include: [../shared/compose.yaml]\n${compose}` }, { bin }),
-    `Keep ../shared/compose.yaml ${outside}`);
-  stopped(resolve({ 'compose.yaml': `include:\n  - path: db/compose.yaml\n    env_file: ../.env\n${
-    compose}` }, { bin }), `Keep ../.env ${outside}`);
+  const cases = [
+    ['include:\n  - db/compose.yaml\n  - path: ../shared/compose.yaml\n', '../shared/compose.yaml'],
+    ['include: [../shared/compose.yaml]\n', '../shared/compose.yaml'],
+    ['include:\n  - path: db/compose.yaml\n    env_file: ../.env\n', '../.env'],
+  ];
+  for (const [include, file] of cases) {
+    stopped(resolve({ 'compose.yaml': `${include}${compose}` }, { bin }),
+      `Keep ${file} ${outside}`);
+  }
 });
 
 test('compose: a file of COMPOSE_FILE in the .env outside the checkout stops', { skip: NO_COMPOSE }, () => {
