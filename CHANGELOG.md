@@ -8,6 +8,28 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Implement plan gets a Docker daemon, so a project that starts with `docker compose up`
+  runs in its sessions. Its run needs an image that allows Docker.
+- The `docker-compose` plugin of the software factory has an image resolver,
+  `resolve-images.cjs`. It lists the images of a compose file or a top-level `Dockerfile` in
+  `images.json`, and the names it cannot resolve in `skipped.json`. Its `app-images.json`
+  gives the resolver's command and the files it reads.
+- Locked checks reach the app at `QORY_APP_ADDRESS`. When the build plan has a `serve` row,
+  the lock writes `start` to the step manifest: the serve command, the port of the App
+  address and the targeted-check limit, so qory starts the app before the checks in Verify.
+  In a session with a Docker daemon (Implement plan), `run targeted` and `run locked` start
+  the app, or use the one that answers at the App address, set `QORY_APP_ADDRESS` to
+  `http://<host>:<port>/` and stop the app after. An app that does not start runs no check,
+  and `run` exits 3 with the cause. A session with no daemon starts no app: a check that
+  opens it fails when the checks are frozen, and only Verify proves it.
+- In Verify, a pass whose app did not start shows each locked check red with the start's
+  cause, and `matrix` gives that cause as the reason a criterion is not verified.
+- The build plan has a `serve` row when a check opens the running app, and a check reads
+  the app's address from `QORY_APP_ADDRESS`. The Playwright and Vitest notes say where.
+- The lock writes `start.resolve` to the step manifest: the image resolver of the one
+  module whose `app-images.json` names a file at the top folder of the lock's commit, when
+  the build plan has a `serve` row. Two such modules stop the lock. `lock --verify` checks
+  it, also in Verify.
 - The software factory's `process.yaml` has `type_settings`: the type settings of each
   session need `full_suite`, true or false.
 - `checks.cjs notes` adds the notes of the enrich hooks of the run to an agent's start,

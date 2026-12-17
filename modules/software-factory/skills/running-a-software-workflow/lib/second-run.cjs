@@ -27,7 +27,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const git = require('./git.cjs');
-const { MAX_STEP_BYTES, regular, printable } = require('./runner.cjs');
+const { MAX_STEP_BYTES, appStart, regular, printable } = require('./runner.cjs');
 const { FOLDERS } = require('./start.cjs');
 
 // git's test for a binary file: a NUL byte in the first 8000 bytes of the blob.
@@ -822,8 +822,14 @@ module.exports = (lib) => {
   // nothing. So a record that the session wrote before the results, or with a result that it
   // did not judge, counts for nothing, as does a check of the second run that did not run
   // again, ran false: the lock lists every step in put_back.steps. A result.json of more than
-  // MAX_STEP_BYTES is not read, as for run locked.
+  // MAX_STEP_BYTES is not read, as for run locked. When the app of pass did not start
+  // (appStart of lib/runner.cjs), the reason is its cause.
   function unproven(folder, record, pass) {
+    const app = appStart(folder, pass);
+    if (app) {
+      return `The app did not start for the ${pass === 'first' ? '' : 'second run of the '}` +
+        `locked checks. ${app}`;
+    }
     const checks = Array.isArray(record.checks) ? record.checks : [];
     const ids = stepIds(checks);
     const verb = pass === 'first' ? 'run locked' : 'run locked --second-run';

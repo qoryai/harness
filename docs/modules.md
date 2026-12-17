@@ -24,9 +24,9 @@ docs/                             extend.md and this page
 ```
 
 The modules are `core`, `software-factory`, `browser-screens`, `harness-authoring`, and
-the nine plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
-`playwright`, `drizzle`, `postgresql` and `redis`. The plugins of a factory are modules for
-its tools, and sit below the factory, so the nine are in
+the ten plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
+`playwright`, `drizzle`, `postgresql`, `redis` and `docker-compose`. The plugins of a factory
+are modules for its tools, and sit below the factory, so the ten are in
 `modules/software-factory/plugins/`. `exports.modules` in `qory.yaml` lists each of them
 with its name and its folder, such as
 `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project selects it by name:
@@ -51,6 +51,7 @@ process.yaml            the process template of a factory
 check-commands.json     commands for the kinds of checks of a build plan
 change-commands.json    commands that change the files of a checkout
 surface-rules.json      which files of a change are screens or other surfaces
+app-images.json         the image resolver of a tool that starts the app
 ```
 
 A module has only the files that it needs: no module of this repository has an
@@ -113,9 +114,17 @@ needs no change to the harness.
   surface, a part of the product that a change can reach, such as `browser-screens`, the
   screens in a browser.
 
-The schemas are `check-commands.schema.json` and `change-commands.schema.json` in
-`schemas/` of `running-a-software-workflow`, and `surface-rules.schema.json` in `schemas/`
-of `running-a-workflow`.
+A module may also ship `app-images.json`, an object with `command`, the image resolver, and
+`files`, the names of the top-level files of a project that the resolver reads. The
+resolver lists the images that the app pulls when it starts. When the build plan has a
+`serve` row, the lock writes the command as `start.resolve` of the step manifest if the
+commit of the locked checks has one of `files` at its top folder. Two modules that match
+stop the lock. `docker-compose` has one for Docker Compose. Another tool's resolver is
+another module with this file.
+
+The schemas are `check-commands.schema.json`, `change-commands.schema.json` and
+`app-images.schema.json` in `schemas/` of `running-a-software-workflow`, and
+`surface-rules.schema.json` in `schemas/` of `running-a-workflow`.
 
 A plugin of the software factory lists generic rows, such as the add of its package
 manager. The module of a repository adds rows, or replaces a row, such as with an add with

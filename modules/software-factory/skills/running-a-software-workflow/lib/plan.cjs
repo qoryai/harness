@@ -171,6 +171,19 @@ module.exports = (lib) => {
     return { value, url, badHost };
   }
 
+  // appPort returns the port of address, an App address: the one it names, else 80 for http and
+  // 443 for https.
+  const appPort = (address) => {
+    const url = new URL(address);
+    return url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80;
+  };
+
+  // planAddress returns appAddress of ## Summary of text, the text of a build plan.
+  const planAddress = (text) => {
+    const summary = sections(lines(text), 2).find((one) => one.title === 'Summary');
+    return appAddress(summary ? summary.lines : []);
+  };
+
   // The fix and the subject of the cause of a Commands table that sectionRows does not find.
   const BUILD_PLAN_LACK = { fix: 'Push a build plan that passes its check.',
     has: 'The newest version has' };
@@ -294,10 +307,10 @@ module.exports = (lib) => {
     return /^[0-9a-f]{64}$/.test(hash) ? hash : null;
   }
 
-  // planAt returns { version, deliverables, commands, sha256, text } of build-plan version
-  // number in root: the deliverables and the commands as readPlan reads them, the SHA-256 of
-  // the bytes of the file, read once, and its text, of which commandsOf reads the commands of
-  // another folder. It returns null when index.json of root does not list that
+  // planAt returns { version, address, deliverables, commands, sha256, text } of build-plan
+  // version number in root: the address, the deliverables and the commands as readPlan reads
+  // them, the SHA-256 of the bytes of the file, read once, and its text, of which commandsOf
+  // reads the commands of another folder. It returns null when index.json of root does not list that
   // version, as planListed reads it, or root lacks its file.
   function planAt(root, io, number) {
     const name = planListed(root, io, number);
@@ -311,7 +324,8 @@ module.exports = (lib) => {
         `${number} cannot be read.`);
     }
     const text = bytes.toString('utf8').replace(/\r\n?/g, '\n');
-    return { version: number, deliverables: deliverablesOf(text), commands: commandsOf(text),
+    return { version: number, address: planAddress(text).url, deliverables: deliverablesOf(text),
+      commands: commandsOf(text),
       sha256: crypto.createHash('sha256').update(bytes).digest('hex'), text };
   }
 
@@ -520,8 +534,7 @@ module.exports = (lib) => {
       return { root, version: null, address: null, badHost: null, deliverables: [], commands: {},
         none: true };
     }
-    const summary = sections(lines(newest.text), 2).find((one) => one.title === 'Summary');
-    const found = appAddress(summary ? summary.lines : []);
+    const found = planAddress(newest.text);
     const { url: address } = found;
     const badHost = found.badHost ? found.value : null;
     const deliverables = deliverablesOf(newest.text);
@@ -625,7 +638,7 @@ module.exports = (lib) => {
 
   return {
     filesCell, checkCell, folderWords, lastingFolders, oneFolder, trackFiles, trackFolders, covers,
-    plainCell, isPath, appAddress,
+    plainCell, isPath, appAddress, appPort, planAddress,
     readPlan, writeScope, changesOf, STEP,
     planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
     commandsTitle, deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill,

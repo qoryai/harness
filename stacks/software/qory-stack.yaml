@@ -35,7 +35,7 @@ workflows:
     plan: build-plan,
     hook_points: {after-checks-locked: {at: end, kinds: [check, review, enrich]}}}
   implement-plan: {name: Implement plan, tier: balanced, access: write, plan: build-plan,
-    judges: false,
+    judges: false, docker: true,
     hook_points: {after-deliverable: {at: inside, kinds: [check, enrich]},
       after-implementation-round: {at: end, kinds: [check, review, enrich]}}}
   review-implementation: {name: Review implementation, tier: thinking, access: read,

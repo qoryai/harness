@@ -3287,6 +3287,9 @@ done
 # report, and a compose of all nine with the software stack.
 expect "the tests of the plugins of the software factory pass" \
 	0 "$ROOT" node --test scripts/plugins.test.js
+# The tests of the image resolver of docker-compose: Dockerfiles, compose files with the
+# compose plugin where it is installed, its stops, and its path in a composed harness home.
+expect "the image resolver's tests pass" 0 "$ROOT" node --test scripts/resolve-images.test.js
 # The tests of plan-implementation: a scripted session on a qory stub, the plan of 7 and of 8
 # deliverables, the question of a plan over 7, and the example plan of planning-builds.
 expect "the plan-implementation tests pass" \

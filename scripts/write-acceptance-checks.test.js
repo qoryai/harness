@@ -4063,3 +4063,32 @@ test('with no acceptance criteria, the skill writes no check, before it reads th
     'check to write" with "No acceptance checks: the work item has no acceptance criteria."');
   assert.ok(at > 0 && at < order.indexOf('2. Read `<folder>/build-plan'), String(at));
 });
+
+test('the step checks start no app: a check runs with no app and no address, and fails',
+  async () => {
+    // Catches: a run in Write acceptance checks, whose session has no Docker daemon
+    // (1273 (a)), that starts the app of the serve row, so that a check stops on an app that
+    // cannot start.
+    const port = await freePort();
+    const plan = PLAN.replace('The order list gets an export, in three changes.\n',
+      'The order list gets an export, in three changes.\n\n' +
+      `App address: \`http://127.0.0.1:${port}/\`\n`)
+      .concat('| serve | `exit 1` | none | none | none | repository: `check-runner.cjs` |\n');
+    const w = work({ plan });
+    // The session has no Docker daemon: DOCKER_HOST names no socket.
+    w.env.DOCKER_HOST = `unix://${path.join(path.dirname(w.repo), 'no-docker.sock')}`;
+    const call = session(w);
+    begin(w, call);
+    const seen = path.join(path.dirname(w.repo), 'app-address.txt');
+    writeFile(w, 'tests/lines.check.cjs', CHECK_1.replace("'use strict';\n",
+      `'use strict';\nrequire('node:fs').writeFileSync(${JSON.stringify(seen)}, ` +
+      'String(process.env.QORY_APP_ADDRESS));\n'));
+    const ran = call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
+    assert.equal(ran.status, 0, ran.out);
+    assert.ok(ran.lines.at(-1).endsWith(': red, 1 test. The check failed a test, as a new ' +
+      'check must before the build.'), ran.out);
+    assert.equal(recordOf(w, ran).state, 'red');
+    assert.equal(fs.readFileSync(seen, 'utf8'), 'undefined');
+    assert.equal(fs.existsSync(path.join(w.artifacts, '.reports', 'preflight', 'serve.log')),
+      false);
+  });

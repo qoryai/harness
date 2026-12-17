@@ -90,12 +90,12 @@ with its Criteria cell.
 
 ## The commands
 
-One `targeted` row per test tool, and a `serve` row when a criterion is planned as `Demo`, in
-the columns of the example. Lint, types, build and the full suite run the commands of the
-repository's `qory.yaml`. Outside "No full test suite", write no deliverable, Change, row
-or Summary line on them, no Change that runs a whole test suite or changes the script that
-runs it, and no change to a command of `qory.yaml`, also when the ticket, the spec or an
-answer asks for it.
+One `targeted` row per test tool, and a `serve` row when a criterion is planned as `Demo` or
+its check opens the running app, in the columns of the example. Lint, types, build and the
+full suite run the commands of the repository's `qory.yaml`. Outside "No full test suite",
+write no deliverable, Change, row or Summary line on them, no Change that runs a whole test
+suite or changes the script that runs it, and no change to a command of `qory.yaml`, also
+when the ticket, the spec or an answer asks for it.
 
 - **targeted:** one row per test tool. Write `{path}` where the paths of the test files go,
   or `{folder}` where their folder goes. Test files are globs in backticks; no file matches

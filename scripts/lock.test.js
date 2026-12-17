@@ -5738,3 +5738,167 @@ test('lock --verify stops on a check of a folder that the run lacks', () => {
   assert.deepEqual(draft.lines.slice(0, 2), ['Remove `repository` from check 2 of ' +
     'acceptance-lock.json.', `  \`repository\` is "${NAME}", and the run has no such repository.`]);
 });
+
+// ---- the app start -------------------------------------------------------------------------
+
+// servedText returns the text of build-plan version 1 with a serve row and the App address
+// address.
+const servedText = (address) => planText(1).replace('# Plan 1\n\n',
+  `# Plan 1\n\n## Summary\n\nApp address: \`${address}\`\n\n`) +
+  '| serve | npm start | none | none | none | package.json |\n';
+
+// servedRoot returns an artifact folder as artifacts makes it, whose build-plan version 1 has
+// the text of servedText for address.
+function servedRoot(address = 'http://localhost:3000/') {
+  const root = artifacts({ plan: false });
+  const text = servedText(address);
+  listed(root, 'build-plan', 1, { files: [{ filename: 'build-plan.md', sha256: sha(text) }] });
+  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), text);
+  return root;
+}
+
+test('lock writes the app start of the serve row, with the port of the App address', () => {
+  // Catches: a step manifest with no start, whose checks find no app in Verify, and a port
+  // other than the App address's, or than its scheme's when it names none.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const manifestOf = (address) => {
+    const result = lock(servedRoot(address), work, draft);
+    exitsWith(result, 0);
+    return readJson(result.file).step_manifest;
+  };
+  const manifest = manifestOf('http://localhost:3000/orders');
+  assert.deepEqual(manifest.start, { command: 'npm start', port: 3000, minutes: 5 });
+  assert.deepEqual(Object.keys(manifest), ['steps', 'put_back', 'start']);
+  assert.equal(manifestOf('http://localhost/').start.port, 80);
+  assert.equal(manifestOf('https://shop.example.com/').start.port, 443);
+});
+
+test('lock --verify finds a changed app start, and takes it as written without the plan', () => {
+  // Catches: a start that lock --verify leaves out, so that Verify starts another command, and
+  // a Verify, whose start pulls no build plan, that refuses every start.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const written = readJson(lock(servedRoot(), work, draft, homeRun(servedRoot())).file);
+  const verifyWith = (edit) => {
+    const doc = clone(written);
+    edit(doc.step_manifest);
+    return verify(stored(servedRoot(), 1, doc), work);
+  };
+  exitsWith(verifyWith(() => {}), 0);
+  const differs = (edit) => {
+    const result = verifyWith(edit);
+    exitsWith(result, 1);
+    assert.equal(result.lines[0], 'Lock the checks again: the step manifest differs from the ' +
+      'lock.');
+    return result.lines[1];
+  };
+  assert.equal(differs((one) => { one.start.command = 'npm run dev'; }), '  /start/command is ' +
+    '"npm run dev", and the lock and build-plan version 1 give "npm start".');
+  assert.equal(differs((one) => { one.start.port = 8080; }), '  /start/port is 8080, and the ' +
+    'lock and build-plan version 1 give 3000.');
+  // With no start, the lock's limit of the targeted checks stands for its minutes.
+  assert.equal(differs((one) => { delete one.start; }), '  /start is null, and the lock and ' +
+    'build-plan version 1 give {"command":"npm start","port":3000,"minutes":5}.');
+  // The minutes stay as written, as those of each step.
+  exitsWith(verifyWith((one) => { one.start.minutes = 9; }), 0);
+  // In Verify the start is the one of the manifest.
+  const root = servedRoot();
+  const doc = clone(written);
+  doc.step_manifest.start.command = 'npm run dev';
+  stored(root, 1, doc);
+  exitsWith(verify(root, work, [], verifyOf(root, work).qory), 0);
+});
+
+// The image resolver of the plugin docker-compose, which its app-images.json names.
+const RESOLVER = 'node /opt/qory/harness/modules/docker-compose/resolve-images.cjs';
+
+test('lock writes the image resolver of the one module whose files the lock\'s commit has', () => {
+  // Catches: a start with no resolver, whose app pulls no image in Verify, a resolver of a
+  // project of another tool, and a pick between two modules that both match.
+  const lockAt = (files, extra) => {
+    const work = working();
+    for (const [name, text] of Object.entries(files)) writeJson(path.join(work, name), text);
+    const draft = clone(DRAFT);
+    draft.commit = commitAll(work);
+    const qory = homeRun(servedRoot());
+    if (extra) {
+      writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'modules', 'other-images',
+        'app-images.json'), extra);
+    }
+    return lock(servedRoot(), work, draft, qory);
+  };
+  const result = lockAt({ 'compose.yaml': 'services: {}\n' });
+  exitsWith(result, 0);
+  assert.deepEqual(readJson(result.file).step_manifest.start, { command: 'npm start',
+    port: 3000, minutes: 5, resolve: RESOLVER });
+  // A compose file below the top folder marks no project.
+  const below = lockAt({ 'deploy/compose.yaml': 'services: {}\n' });
+  exitsWith(below, 0);
+  assert.equal('resolve' in readJson(below.file).step_manifest.start, false);
+  const two = lockAt({ Dockerfile: 'FROM node:22\n' },
+    { command: 'node resolve.cjs', files: ['Dockerfile'] });
+  exitsWith(two, 3);
+  assert.deepEqual(two.lines.slice(0, 2), ['Keep one module with app-images.json for ' +
+    '"Dockerfile".', '  docker-compose and other-images both match.']);
+});
+
+test('lock --verify reads the resolver at the lock\'s commit, also in Verify', () => {
+  // Catches: a resolver read from the working folder, which a change that adds a compose file
+  // after the lock turns into a step manifest that differs, and a changed resolver that
+  // Verify runs.
+  const work = working();
+  writeJson(path.join(work, 'compose.yaml'), 'services: {}\n');
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const written = readJson(lock(servedRoot(), work, draft, homeRun(servedRoot())).file);
+  assert.equal(written.step_manifest.start.resolve, RESOLVER);
+  // The change removes the compose file and adds a Dockerfile.
+  fs.rmSync(path.join(work, 'compose.yaml'));
+  writeJson(path.join(work, 'Dockerfile'), 'FROM node:22\n');
+  commitAll(work);
+  const changed = clone(written);
+  changed.step_manifest.start.resolve = 'sh resolve.sh';
+  for (const [doc, status] of [[written, 0], [changed, 1]]) {
+    const root = servedRoot();
+    stored(root, 1, doc);
+    for (const qory of [fakeQory(), verifyOf(root, work).qory]) {
+      const result = verify(root, work, [], qory);
+      exitsWith(result, status);
+      if (status) {
+        assert.match(result.lines[1], /^ {2}\/start\/resolve is "sh resolve\.sh", and the lock /);
+      }
+    }
+  }
+});
+
+test('run locked in Verify reads an app that did not start as no result of each check', () => {
+  // Catches: a failed app start read as a missing result of a step, which sends a member to
+  // look for a fault of qory, and a second run with no app that shows a check as failing
+  // without the change.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const written = readJson(lock(servedRoot(), work, draft, homeRun(servedRoot())).file);
+  const root = servedRoot();
+  stored(root, 1, written);
+  const { qory, steps } = verifyOf(root, work);
+  const run = (argv) => call({ cwd: work, artifacts: [root], env: qory.env }, argv);
+  const cause = 'Fix the image resolver: it exited with 1.';
+  const started = (pass, result) => writeJson(path.join(steps, pass, 'start.json'), { pass,
+    result, seconds: 3, cause: result === 'started' ? null : cause, exit: null, signal: null,
+    skipped: [], pulled: [] });
+  started('first', 'failed');
+  const first = run(['run', 'locked']);
+  exitsWith(first, 1);
+  assert.deepEqual(first.lines.slice(0, 2), [cause, '  The app did not start, so the locked ' +
+    'check of ac-4 did not run.']);
+  started('first', 'started');
+  exitsWith(run(['run', 'locked']), 0, /: 1 green, 0 red\.$/);
+  started('second', 'timed_out');
+  const again = run(['run', 'locked', '--second-run']);
+  exitsWith(again, 1, /: 0 same, 0 different, 1 with no result\.$/);
+  assert.equal(again.lines[0], cause);
+});

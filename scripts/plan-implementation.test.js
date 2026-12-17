@@ -394,10 +394,10 @@ test('each stack workflow has a tier, and only a write workflow has a plan', () 
   assert.deepEqual(changed('plan: proposal, ', 'plan: spec, '),
     ['Set the plan of implement-fast-track to build-plan or proposal: its access is write.']);
   // judges is true or false; implement-plan records no verdict, so it is false there.
-  assert.match(stack, /\n {2}implement-plan: \{[^}]*,\s+judges: false,\n {4}hook_points: /);
-  assert.deepEqual(changed('judges: false,\n    hook_points', 'judges: true,\n    hook_points'),
-    []);
-  assert.deepEqual(changed('judges: false,\n    hook_points', 'judges: no,\n    hook_points'),
+  assert.match(stack,
+    /\n {2}implement-plan: \{[^}]*,\s+judges: false, docker: true,\n {4}hook_points: /);
+  assert.deepEqual(changed('judges: false, docker', 'judges: true, docker'), []);
+  assert.deepEqual(changed('judges: false, docker', 'judges: no, docker'),
     ['Set judges of implement-plan to true or false: it is no.']);
   assert.deepEqual(workflowProblems('name: sample\n'), ['Add the workflows key to the stack.']);
 });

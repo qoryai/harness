@@ -39,6 +39,9 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 - A check has no skip, xfail or only mark of any runtime.
 - A check runs only the tests its criteria need.
 - Stub each outside host that the code calls, in the files of the check.
+- A check that opens the running app takes its address from `QORY_APP_ADDRESS`, such as
+  `new URL('/login', process.env.QORY_APP_ADDRESS)`, and never writes one. A check that
+  opens the app is never `already_met`; Verify proves it.
 
 ## The command
 
