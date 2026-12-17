@@ -10,6 +10,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Implement plan gets a Docker daemon, so a project that starts with `docker compose up`
   runs in its sessions. Its run needs an image that allows Docker.
+- The `docker-compose` plugin of the software factory has an image resolver,
+  `resolve-images.cjs`. It lists the images of a compose file or a top-level `Dockerfile` in
+  `images.json`, and the names it cannot resolve in `skipped.json`. Its `app-images.json`
+  gives the resolver's command and the files it reads.
 - The software factory's `process.yaml` has `type_settings`: the type settings of each
   session need `full_suite`, true or false.
 - `checks.cjs notes` adds the notes of the enrich hooks of the run to an agent's start,

@@ -24,9 +24,9 @@ docs/                             extend.md and this page
 ```
 
 The modules are `core`, `software-factory`, `browser-screens`, `harness-authoring`, and
-the nine plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
-`playwright`, `drizzle`, `postgresql` and `redis`. The plugins of a factory are modules for
-its tools, and sit below the factory, so the nine are in
+the ten plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
+`playwright`, `drizzle`, `postgresql`, `redis` and `docker-compose`. The plugins of a factory
+are modules for its tools, and sit below the factory, so the ten are in
 `modules/software-factory/plugins/`. `exports.modules` in `qory.yaml` lists each of them
 with its name and its folder, such as
 `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project selects it by name:
@@ -51,6 +51,7 @@ process.yaml            the process template of a factory
 check-commands.json     commands for the kinds of checks of a build plan
 change-commands.json    commands that change the files of a checkout
 surface-rules.json      which files of a change are screens or other surfaces
+app-images.json         the image resolver of a tool that starts the app
 ```
 
 A module has only the files that it needs: no module of this repository has an
@@ -112,6 +113,11 @@ needs no change to the harness.
 - `surface-rules.json`, an object with `rules` and `screens`: which files of a change are a
   surface, a part of the product that a change can reach, such as `browser-screens`, the
   screens in a browser.
+
+A module may also ship `app-images.json`, an object with `command`, the image resolver, and
+`files`, the names of the top-level files of a project that the resolver reads. The
+resolver lists the images that the app pulls when it starts. `docker-compose` has one for
+Docker Compose. Another tool's resolver is another module with this file.
 
 The schemas are `check-commands.schema.json` and `change-commands.schema.json` in
 `schemas/` of `running-a-software-workflow`, and `surface-rules.schema.json` in `schemas/`

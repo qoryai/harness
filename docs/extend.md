@@ -101,9 +101,10 @@ in qory's compose format specification defines these rules.
 
 ## Use a plugin of the software factory
 
-This repository exports nine plugins of the software factory, one per tool: `typescript`,
-`react`, `nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql` and `redis`. Each
-plugin is a module for a tool of software work, so the nine sit below the factory, in
+This repository exports ten plugins of the software factory, one per tool: `typescript`,
+`react`, `nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql`, `redis` and
+`docker-compose`. Each plugin is a module for a tool of software work, so the ten sit below
+the factory, in
 `modules/software-factory/plugins/`. The `software` stack lists none of them. A
 repository that extends the `software` stack lists the modules of its tools under
 `modules`, by name:
