@@ -734,13 +734,6 @@ function recordOf(w, result) {
 
 // writeChecks does what the writer does: it writes the two checks and runs each on the start
 // commit, and drafts the lock with the exit of each run. It returns the lines of its report.
-// checksRunning reports whether the build ledger of w has a running row of the step checks.
-function checksRunning(w) {
-  const file = path.join(w.artifacts, '.reports', 'build-ledger.json');
-  return fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).steps
-    .some((row) => row.kind === 'checks' && row.state === 'running');
-}
-
 function writeChecks(w, call, { checks = [['ac-1', 'tests/lines.check.cjs', CHECK_1],
   ['ac-2', 'tests/header.check.cjs', CHECK_2]] } = {}) {
   const items = [];
@@ -748,8 +741,8 @@ function writeChecks(w, call, { checks = [['ac-1', 'tests/lines.check.cjs', CHEC
   for (const [criterion, file, text] of checks) {
     writeFile(w, file, text);
     const ran = call('run', 'targeted', file, '--inputs', w.inputs);
-    // In the step checks, a check that failed a test exits 0, else 1.
-    assert.equal(ran.status, checksRunning(w) ? 0 : 1, ran.out);
+    // A check that failed a test is a result, which exits 0.
+    assert.equal(ran.status, 0, ran.out);
     const record = recordOf(w, ran);
     assert.equal(record.state, 'red');
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
@@ -1046,13 +1039,13 @@ test('a session on a test work item stores the checks and acceptance-lock and en
     '--pushed', 'acceptance-lock/main/1');
   assert.equal(ended.status, 0, ended.out);
   // The run on the start commit: each locked check fails right, with a failed test.
+  // A red result exits 0, and no line names a check that failed right.
   const ran = call('run', 'locked', '--inputs', w.inputs);
-  assert.equal(ran.status, 1, ran.out);
+  assert.equal(ran.status, 0, ran.out);
   for (const id of ['ac-1', 'ac-2']) {
-    assert.ok(ran.lines.includes(`Fix the code until the locked check of ${id} passes.`), ran.out);
+    assert.ok(!ran.lines.some((line) => line.includes(id)), ran.out);
   }
-  assert.match(ran.lines.at(-1),
-    /^Ran 2 locked checks of acceptance-lock version 1 on [0-9a-f]+: 0 green, 2 red\.$/);
+  assert.match(ran.lines.at(-1), /^Ran 2 locked checks of acceptance-lock version 1 on [0-9a-f]+: each failed a test, as a new check must before the build\.$/);
   assert.equal(qory(w, call, 'run', 'verdict', 'passed').status, 0);
   assert.equal(logOf(w).at(-1), 'run verdict passed');
   // The store has the lock with the hash of each check, the commit of the checks, and the
@@ -2151,8 +2144,8 @@ test('a check locked as already met that fails on the start commit goes back to 
     const line = ran.lines.find((one) => one.includes('ac-2'));
     assert.equal(line, 'Write the check of ac-2 again: it is locked as already met and did ' +
       'not pass on the start commit.', ran.out);
-    assert.ok(!ran.out.includes('Fix the code until the locked check of ac-2 passes.'));
-    assert.ok(ran.out.includes('Fix the code until the locked check of ac-1 passes.'));
+    assert.ok(!ran.out.includes('Fix the code until'), ran.out);
+    assert.ok(!ran.lines.some((one) => one.includes('ac-1')), ran.out);
     assert.ok(causesOf(w, call).includes('ac-2'));
     assert.ok(!causesOf(w, call).includes('ac-1'));
     // The step does not end done with a check that is locked as already met and failed.
@@ -2244,7 +2237,7 @@ test('a check written again and then kept with a claim needs a new review', () =
   // Both runs of the new check are green too, and the writer keeps it with the claim.
   for (const ids of [['ac-2'], ['ac-2']]) {
     const ran = call('run', 'locked', ...ids, '--inputs', w.inputs);
-    assert.match(ran.lines.at(-1), /: 1 green, 0 red\.$/);
+    assert.match(ran.lines.at(-1), /: 0 failed a test, as a new check must, and 1 did not\.$/);
   }
   claimHeld(w, call, reviewed, 2);
 });
@@ -2265,7 +2258,7 @@ test('a locked check that passes on the start commit is already met, whatever it
       report(w, 'acceptance-check-writer-8', CLAIM);
       for (const ids of [['ac-2'], ['ac-2']]) {
         const ran = call('run', 'locked', ...ids, '--inputs', w.inputs);
-        assert.match(ran.lines.at(-1), /: 1 green, 0 red\.$/);
+        assert.match(ran.lines.at(-1), /: 0 failed a test, as a new check must, and 1 did not\.$/);
       }
       claimHeld(w, call, reviewed, 1, text);
     }
@@ -2302,7 +2295,7 @@ test('a kept check of a cause that is then green twice needs a new review of the
   // the start commit meets ac-2.
   for (const ids of [['ac-2'], ['ac-2']]) {
     const ran = call('run', 'locked', ...ids, '--inputs', next.inputs);
-    assert.match(ran.lines.at(-1), /: 1 green, 0 red\.$/);
+    assert.match(ran.lines.at(-1), /: 0 failed a test, as a new check must, and 1 did not\.$/);
   }
   claimHeld(next, call, judged, locks(w));
 });
@@ -3034,13 +3027,15 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
   fs.writeFileSync(file, JSON.stringify(draft));
   assert.equal(lockChecks(w, call).locked.status, 0);
   const first = call('run', 'locked', '--inputs', w.inputs);
-  assert.ok(first.lines.includes('Fix the code until the locked check of ac-1 passes.'), first.out);
-  assert.ok(!first.lines.some((line) => line.includes('locked check of ac-2')), first.out);
-  assert.match(first.lines.at(-1), /: 1 green, 1 red\.$/);
+  assert.equal(first.status, 0, first.out);
+  assert.ok(!first.lines.some((line) => line.includes('ac-1')), first.out);
+  assert.ok(first.lines.includes('Write the check of ac-2 again: it did not fail on the start ' +
+    'commit.'), first.out);
+  assert.match(first.lines.at(-1), /: 1 failed a test, as a new check must, and 1 did not\.$/);
   // The second run, of the wrong check only, is green again.
   const second = call('run', 'locked', 'ac-2', '--inputs', w.inputs);
   assert.equal(second.status, 0, second.out);
-  assert.match(second.lines.at(-1), /: 1 green, 0 red\.$/);
+  assert.match(second.lines.at(-1), /: 0 failed a test, as a new check must, and 1 did not\.$/);
   // run locked records ac-2, and not ac-1, whose check failed right, as a cause of the run.
   const causes = path.join(w.artifacts, '.reports', 'rewrites', call.run, '0');
   assert.deepEqual(fs.readdirSync(causes).sort(), ['input.json', 'run-locked-1.json',
@@ -3050,15 +3045,16 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
   }
   says(oneLine(QUESTION), 'Start the writer with each such check: its path, the lines that ' +
     'both runs printed for it, quoted, and one line. For a check that did not fail, the ' +
-    'line is "Write the check of <id> again: it did not fail on the start commit." For a ' +
-    'check locked as already met, it is the line that `run locked` printed: "Write the ' +
-    'check of <id> again: it is locked as already met and did not pass on the start commit."');
+    'line is "Write the check of <id> again: it did not fail on the start commit.", as `run ' +
+    'locked` prints it. For a check locked as already met, it is the line that `run locked` ' +
+    'printed: "Write the check of <id> again: it is locked as already met and did not pass ' +
+    'on the start commit."');
   // The guard lets the writer write the check of ac-2 again, as scripts/tool-guard.test.js
   // shows for a record of a cause. The writer writes a check that fails, and the run locks it
   // again by itself.
   writeFile(w, 'tests/header.check.cjs', CHECK_2);
   const ran = call('run', 'targeted', 'tests/header.check.cjs', '--inputs', w.inputs);
-  assert.equal(ran.status, 1, ran.out);
+  assert.equal(ran.status, 0, ran.out);
   const again = JSON.parse(fs.readFileSync(file, 'utf8'));
   delete again.checks[1].sha256;
   again.checks[1].failed_with = recordOf(w, ran).exit;
@@ -3072,8 +3068,8 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
   assert.deepEqual(fs.readdirSync(path.join(w.store, 'acceptance-lock', 'main')).sort(),
     ['v1', 'v2']);
   const rerun = call('run', 'locked', 'ac-2', '--inputs', w.inputs);
-  assert.ok(rerun.lines.includes('Fix the code until the locked check of ac-2 passes.'),
-    rerun.out);
+  assert.ok(!rerun.lines.some((line) => line.includes('ac-2')), rerun.out);
+  assert.match(rerun.lines.at(-1), /: each failed a test, as a new check must before the build\.$/);
   // When the writer finds that the check tests ac-2 and that the start commit already meets
   // it, the writer keeps the check and claims so, check-reviewer judges the claim, and the run
   // goes on with no question once the review is clean.
@@ -3212,15 +3208,15 @@ test('check-reviewer reports a skip, xfail or only mark, and a skipped test is r
   assert.equal(call('report', 'check-reviewer', report(w, 'check-reviewer-1', finding)).status, 0);
 });
 
-// A red run that the step checks needs exits 0, so that the runtime records no failed tool
-// call; every other red run, and the same run outside that step or off the start commit, exits
-// 1. The record and the output stay red.
-test('run targeted in the step checks exits 0 only when its check failed a test', () => {
+// A red run that the step checks needs ends with DESIGNED; no other red run does, nor the same
+// run outside that step or off the start commit. A red result exits 0, so that the runtime
+// records no failed tool call, and a run with no result exits 1. The record stays red.
+test('run targeted in the step checks says when its check failed a test', () => {
   const DESIGNED = 'The check failed a test, as a new check must before the build.';
-  const red = (ran, status) => {
+  const red = (ran, status, designed = false) => {
     assert.equal(ran.status, status, ran.out);
     assert.match(ran.lines.at(-1), /: red[,.]/, ran.out);
-    assert.equal(ran.lines.at(-1).endsWith(DESIGNED), status === 0, ran.out);
+    assert.equal(ran.lines.at(-1).endsWith(DESIGNED), designed, ran.out);
     assert.equal(recordOf(w, ran).state, 'red');
   };
   const targeted = (...paths) => call('run', 'targeted', ...paths, '--inputs', w.inputs);
@@ -3239,54 +3235,55 @@ test('run targeted in the step checks exits 0 only when its check failed a test'
   for (const runner of [RUNNER, FILED]) {
     writeFile(w, 'check-runner.cjs', runner);
     const ran = targeted('tests/lines.check.cjs');
-    red(ran, 0);
+    red(ran, 0, true);
     assert.ok(!ran.lines.some((line) => line.startsWith('Fix ')), ran.out);
     assert.deepEqual([recordOf(w, ran).reruns, recordOf(w, ran).logs.length], [[], 1]);
   }
   says(oneLine(skill('running-checks')), 'and no failed test in another file that the result ' +
     'file names. A failed test whose file the result file does not name counts only when a ' +
-    'word of the command is the path of the check. A failed test in another file, or a green ' +
-    'run, exits with 1');
-  // Two paths exit 1: the writer runs one check per call.
-  red(targeted('tests/lines.check.cjs', 'tests/header.check.cjs'), 1);
-  // A failed test in another file that the result file names exits 1, with or without a file
-  // of the check's own tests.
+    'word of the command is the path of the check. A green run there ends with "A new check ' +
+    'must fail a test before the build."');
+  // Two paths do not end so: the writer runs one check per call.
+  red(targeted('tests/lines.check.cjs', 'tests/header.check.cjs'), 0);
+  // A failed test in another file that the result file names does not end so, with or
+  // without a file of the check's own tests.
   writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
   writeFile(w, 'check-runner.cjs', FILED.replace("fs.mkdirSync('reports'",
     "failed += 1;\ncases.push('<testcase classname=\"tests/other.cjs\" name=\"other\" " +
     "file=\"tests/other.cjs\"><failure message=\"x\"/></testcase>');\nfs.mkdirSync('reports'"));
-  red(targeted('tests/header.check.cjs'), 1);
+  red(targeted('tests/header.check.cjs'), 0);
   writeFile(w, 'check-runner.cjs', RUNNER.replace("fs.mkdirSync('reports'",
     "failed += 1;\ncases.push('<testcase classname=\"tests/other.cjs\" name=\"other\" " +
     "file=\"tests/other.cjs\"><failure message=\"x\"/></testcase>');\nfs.mkdirSync('reports'"));
-  red(targeted('tests/lines.check.cjs'), 1);
-  // A skipped test, zero tests, a check that passes, and no result file exit 1.
+  red(targeted('tests/lines.check.cjs'), 0);
+  // A skip beside a failed test of its file is a result of that failure, which exits 0. Zero
+  // tests and no result file exit 1, and a check that passes is a result, which exits 0.
   writeFile(w, 'tests/header.check.cjs', "module.exports = [['skip AC-2', () => {}],\n" +
     "  ['AC-2 fails', () => { throw new Error('missing'); }]];\n");
   writeFile(w, 'check-runner.cjs', FILED.replace("'\"/>');",
     "'\"' + (name.includes('skip') ? '><skipped/></testcase>' : '/>'));"));
-  red(targeted('tests/header.check.cjs'), 1);
+  red(targeted('tests/header.check.cjs'), 0);
   writeFile(w, 'check-runner.cjs', FILED);
   writeFile(w, 'tests/header.check.cjs', 'module.exports = [];\n');
   red(targeted('tests/header.check.cjs'), 1);
   writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
   const green = targeted('tests/header.check.cjs');
-  assert.equal(green.status, 1, green.out);
+  assert.equal(green.status, 0, green.out);
   assert.match(green.lines.at(-1), /: green, 1 test\. A new check must fail a test before the /);
   assert.equal(recordOf(w, green).state, 'green');
   writeFile(w, 'check-runner.cjs', "'use strict';\nprocess.exit(1);\n");
   red(targeted('tests/lines.check.cjs'), 1);
   writeFile(w, 'check-runner.cjs', FILED);
-  // Off the start commit, the same red check exits 1.
+  // Off the start commit, the same red check does not end so.
   git(w.repo, w.env, 'add', '-A');
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Later');
-  red(targeted('tests/lines.check.cjs'), 1);
-  git(w.repo, w.env, 'reset', '-q', '--soft', w.start);
   red(targeted('tests/lines.check.cjs'), 0);
-  // With no running row of the step checks, as after the step ends, it exits 1, and a green
-  // check exits 0.
+  git(w.repo, w.env, 'reset', '-q', '--soft', w.start);
+  red(targeted('tests/lines.check.cjs'), 0, true);
+  // With no running row of the step checks, as after the step ends, it does not end so, and a
+  // green check has no line of the step.
   assert.equal(call('step', 'end', 'checks', 'failed').status, 0);
-  red(targeted('tests/lines.check.cjs'), 1);
+  red(targeted('tests/lines.check.cjs'), 0);
   writeFile(w, 'tests/header.check.cjs', "module.exports = [['AC-2 passes', () => {}]];\n");
   const after = targeted('tests/header.check.cjs');
   assert.equal(after.status, 0, after.out);
@@ -3295,7 +3292,8 @@ test('run targeted in the step checks exits 0 only when its check failed a test'
 
 // A failed test with no file in the result file is the check's only when the command ran the
 // check's path: a command of {folder} runs more than the check.
-test('run targeted in the step checks exits 1 for an unnamed failure beside a passing one', () => {
+test('run targeted in the step checks is red with no line of the step for an unnamed failure ' +
+  'beside a passing one', () => {
   const w = work({ plan: PLAN.replace('`node check-runner.cjs` | `**`',
     '`node check-runner.cjs {folder}` | `**`') });
   const call = session(w);
@@ -3310,7 +3308,7 @@ test('run targeted in the step checks exits 1 for an unnamed failure beside a pa
     "  '<testcase classname=\"tests/other.cjs\" name=\"other\"><failure message=\"x\"/>' +\n" +
     "  '</testcase></testsuite>');\nprocess.exit(1);\n");
   const ran = call('run', 'targeted', 'tests/header.check.cjs', '--inputs', w.inputs);
-  assert.equal(ran.status, 1, ran.out);
+  assert.equal(ran.status, 0, ran.out);
   assert.match(ran.lines.at(-1), /on [0-9a-f]{12} with uncommitted changes: red, 2 tests\.$/,
     ran.out);
   assert.equal(recordOf(w, ran).command, 'node check-runner.cjs tests');
@@ -3943,7 +3941,7 @@ test('a check in the folder of a change request locks, runs there and passes loc
     fs.writeFileSync(path.join(w.folder, 'tests/header.check.cjs'), CHECK_2);
     const ran = call('run', 'targeted', 'tests/header.check.cjs', '--inputs', w.inputs,
       '--folder', NAME);
-    assert.equal(ran.status, 1, ran.out);
+    assert.equal(ran.status, 0, ran.out);
     const file = path.join(w.artifacts, 'acceptance-lock.json');
     const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
     draft.checks.push({ criterion: 'ac-2', repository: NAME, path: 'tests/header.check.cjs',

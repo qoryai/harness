@@ -177,7 +177,8 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
    5. Then run these calls, each in a separate Bash call, in this order:
       `<skill folder>/checks.cjs scope <id> --inputs <inputs>`, `run lint --inputs
       <inputs>`, `run types --inputs <inputs>`, `run build --inputs <inputs>`, and the
-      targeted checks of the step. A call that exits with 1 is red.
+      targeted checks of the step. A call that exits with 1, or a `run` whose last line says
+      red, is red.
    6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
       With 0, the attempt is green. With 1, it is red.
 3. After a green attempt, run `step end <id> done --report <file>`, with the newest report

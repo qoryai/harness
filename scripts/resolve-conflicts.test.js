@@ -159,7 +159,7 @@ test('the session resolves where the merge is, and leaves it for qory to commit'
     'back.', 'With no red line, the merge is resolved in another checkout than `.`;',
   '`run build --inputs <inputs>`',
   '`run targeted --inputs <inputs>`, with no path', '`scope --plan --inputs <inputs>`, then ' +
-    '`lock --verify`', 'With a red line or a 1, take the merge back.');
+    '`lock --verify`', 'With a red line, a `run` whose last line says red, or a 1, take the merge back.');
   assert.doesNotMatch(FLAT, /attempts?\b|Keep: |<resolved>/);
   assert.doesNotMatch(FLAT, /git (?:commit|rebase|merge --)|step begin|checks\.cjs freeze/);
 });

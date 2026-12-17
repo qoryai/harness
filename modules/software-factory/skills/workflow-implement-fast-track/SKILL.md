@@ -85,7 +85,8 @@ Give the line "Working folder: read" at each start of the developer.
    - When `prove` exits with 1 and its first line starts with "Commit the change of the
      fast track", do "A session with no commit", and run no later call.
    - Any other `prove` that exits with 1: do "Escalation", and run no later call.
-   - Any other call that exits with 1: do "A step that fails", and run no later call.
+   - Any other call that exits with 1, or a `run` whose last line says red: do "A step that
+     fails", and run no later call.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 8. Run `step end <step> done --report <file>`, with the report of the developer and
    `--attempt <agent>,developer,thinking`.

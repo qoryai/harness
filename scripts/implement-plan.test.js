@@ -763,7 +763,7 @@ function newest(w, type, file) {
 function lockFirst(w, call) {
   writeFile(w, 'tests/lines.check.cjs', CHECK_1);
   const ran = call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
-  assert.equal(ran.status, 1, ran.out);
+  assert.equal(ran.status, 0, ran.out);
   const frozen = call('freeze', 'checks', '--inputs', w.inputs);
   assert.equal(frozen.status, 0, frozen.out);
   const commit = /^Froze checks as commit ([0-9a-f]{40}): /.exec(frozen.lines.at(-1));
@@ -802,12 +802,14 @@ const writerReport = (files, change, leftOut = 'Left out: none', cause = '') =>
 const stepFiles = (w) => [path.join(w.artifacts, 'build-plan/main/v1/build-plan.md')];
 
 // checksOf runs the calls that the skill lists after an agent, each separately, and returns
-// whether none is red: scope, lint, types, build, and the targeted checks of the step.
+// whether none is red: scope, lint, types, build, and the targeted checks of the step. A call
+// is red when it exits 1, or when it is a run whose last line says red.
 function checksOf(w, call, id, targeted) {
   const calls = [['scope', id], ['run', 'lint'], ['run', 'types'], ['run', 'build'], ...targeted]
-    .map((argv) => call(...argv, '--inputs', w.inputs));
-  for (const one of calls) assert.ok([0, 1].includes(one.status), one.out + one.err);
-  return calls.every((one) => one.status === 0);
+    .map((argv) => [argv[0], call(...argv, '--inputs', w.inputs)]);
+  for (const [, one] of calls) assert.ok([0, 1].includes(one.status), one.out + one.err);
+  return calls.every(([verb, one]) => one.status === 0 &&
+    !(verb === 'run' && /: red[,.]|[1-9]\d* red\.$/.test(one.lines.at(-1))));
 }
 
 // withdrawRemoved does "Removed demo scenarios" of the skill for the names that its rule

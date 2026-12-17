@@ -120,8 +120,8 @@ test('the session reads the approved proposal, starts the developer once and com
     'of feedback".');
   // A point is its own step, so the step small-change no longer replays past a point.
   assert.doesNotMatch(oneLine(step), /the review of the round finds that the change does not/);
-  contains(step, 'Any other call that exits with 1: do "A step that fails", and run no later ' +
-    'call.');
+  contains(step, 'Any other call that exits with 1, or a `run` whose last line says red: do ' +
+    '"A step that fails", and run no later call.');
   // A session with no commit since its start commit is no failed proof of a change: the first
   // line of prove decides it, not whether step 6 made a commit.
   contains(step, 'When `prove` exits with 1 and its first line starts with "Commit the change ' +
@@ -673,14 +673,15 @@ function changed(w, call, files, pages, leftOut) {
 }
 
 // checks runs the four calls of step 7 of "The step" for step, each separately, and stops at
-// the first red one, as the skill lists. It returns [verb, result] of each call that ran.
+// the first red one, as the skill lists: a call that exits 1, or a run whose last line says
+// red. It returns [verb, result] of each call that ran.
 function checks(w, call, step = 'small-change') {
   const ran = [];
   for (const argv of [['prove'], ['run', 'lint'], ['run', 'build'], ['freeze', step]]) {
     const got = call(...argv, ...I(w));
     assert.ok([0, 1].includes(got.status), got.out + got.err);
     ran.push([argv.join(' '), got]);
-    if (got.status === 1) break;
+    if (got.status === 1 || (argv[0] === 'run' && /: red[,.]/.test(got.lines.at(-1)))) break;
   }
   return ran;
 }
@@ -848,7 +849,7 @@ test('a fast-track change in another folder of the run is made, proved and froze
   const built = call('run', 'build', ...I(w), '--folder', name);
   assert.equal(built.status, 0, built.out + built.err);
   fs.writeFileSync(path.join(folder, 'locales/en.json'), EN('OK FIXME'));
-  assert.equal(call('run', 'lint', ...I(w), '--folder', name).status, 1);
+  assert.match(call('run', 'lint', ...I(w), '--folder', name).lines.at(-1), /: red\.$/);
   assert.equal(call('run', 'lint', ...I(w)).status, 0);
   git(folder, w.env, 'checkout', '-q', '--', 'locales/en.json');
   // film pages of the folder reads its serve row there: the folder has none.
@@ -1217,7 +1218,7 @@ test('after such a note and a red lint check, the next session runs the develope
   const one = asked(w, open);
   assert.equal(one.none, true, one.out);
   const red = developerPass(w, one.call, 'Okay FIXME');
-  assert.deepEqual(red.ran, [['prove', 0], ['run lint', 1]]);
+  assert.deepEqual(red.ran, [['prove', 0], ['run lint', 0]]);
   assert.equal(one.call('step', 'end', 'small-change', 'failed', '--report', red.written,
     '--attempt', DEVELOPER).status, 0);
   // The pass before has an attempt and did not go to a member for the finding. With no second
@@ -1225,7 +1226,7 @@ test('after such a note and a red lint check, the next session runs the develope
   const two = asked(w, open);
   assert.equal(two.none, true, two.out);
   const still = developerPass(w, two.call, 'Okay then FIXME');
-  assert.deepEqual(still.ran, [['prove', 0], ['run lint', 1]]);
+  assert.deepEqual(still.ran, [['prove', 0], ['run lint', 0]]);
   assert.equal(two.call('step', 'end', 'small-change', 'failed', '--report', still.written,
     '--attempt', DEVELOPER).status, 0);
   // With a second note, the developer runs too.
@@ -1373,7 +1374,7 @@ test('a red lint check ends the session after the proof passed', () => {
     ['locales/de.json', DE('OK FIXME')]]);
   commitChange(w, 'Change the label "Go" to "OK"');
   const ran = checks(w, call);
-  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 1]]);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0]]);
   failedEnd(w, call, written, 'its lint check failed');
 });
 
@@ -1386,7 +1387,7 @@ test('a red build check ends the session after lint passed', () => {
   commitChange(w, 'Change the label "Go" to "OK"');
   const ran = checks(w, call);
   assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
-    ['run build', 1]]);
+    ['run build', 0]]);
   assert.match(ran[2][1].lines.at(-1), /^Ran build on [0-9a-f]{12}: red\.$/);
   failedEnd(w, call, written, 'its build check failed');
 });

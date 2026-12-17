@@ -361,7 +361,7 @@ test('run targeted: the paths of two rows run each row once, and one red row mak
     ['green', { tests: 3, failed: 0, skipped: 0 }, 2]);
   // A red second row makes the run red, and the green first row still counts its test.
   const red = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/bad.spec.js']);
-  assert.equal(red.status, 1, red.out);
+  assert.equal(red.status, 0, red.out);
   assert.deepEqual(red.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
     '  The tests of "e2e/bad.spec.js" failed again when run alone.']);
   assert.deepEqual(lastRecord(dir).groups.map((one) => [one.exit, one.state]),
@@ -486,7 +486,7 @@ test('run targeted: a failed file of a {folder} row runs again with the folder o
 test('run targeted: a red first row does not stop the second row', () => {
   const dir = tools([UNIT, E2E], { 'tests/bad.test.js': "throw new Error('bad');\n" });
   const got = call(dir, ['run', 'targeted', 'tests/bad.test.js', 'e2e/a.spec.js']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
     '  The tests of "tests/bad.test.js" failed again when run alone.']);
   assert.deepEqual(calls(dir, 'e2e'), [['e2e/a.spec.js', '--trace']]);
@@ -596,7 +596,7 @@ test('probe: under a {folder} row only a failed test of the check\'s file catche
   // it, stays green: the fault is missed, though the run exits 1.
   const missed = folderProbe('checks/a.test.js', { 'checks/a.test.js': '\n',
     'checks/b.test.js': ADD_TEST });
-  assert.equal(missed.got.status, 1, missed.got.out);
+  assert.equal(missed.got.status, 0, missed.got.out);
   assert.equal(lastRecord(missed.dir).state, 'missed');
   // A result file with no file of its tests proves nothing, before any patch.
   const unnamed = folderProbe('checks/a.test.js', { 'checks/a.test.js': ADD_TEST }, true);
@@ -664,7 +664,7 @@ test('run targeted: green with one test, and a record of the commit, limit and c
 test('run targeted: the skips of a file whose setup failed ask to fix the failure', () => {
   const dir = checkout();
   const hook = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'hook' } });
-  assert.equal(hook.status, 1, hook.out);
+  assert.equal(hook.status, 0, hook.out);
   assert.deepEqual(hook.lines.slice(0, 2), ['Fix the failure in tests/a.test.js, then run ' +
     'targeted again.', '  Its 2 skipped tests did not run after a failure in the file: setup ' +
     'broke.']);
@@ -674,7 +674,7 @@ test('run targeted: the skips of a file whose setup failed ask to fix the failur
   const secret = '/wJalrXUtnFEMIK7MDENG';
   const masked = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'hook',
     FAKE_MESSAGE: `login as ${secret} failed`, AWS_SECRET_ACCESS_KEY: secret } });
-  assert.equal(masked.status, 1, masked.out);
+  assert.equal(masked.status, 0, masked.out);
   assert.equal(masked.lines[1], '  Its 2 skipped tests did not run after a failure in the file.');
   assert.ok(!masked.out.includes(secret), masked.out);
   assert.ok(!JSON.stringify(lastRecord(dir)).includes(secret));
@@ -688,7 +688,7 @@ test('run targeted: a skipped test, a failed test and a missing result file are 
     'failed.', '  A skipped test is red.']);
   write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
   const fail = call(dir, ['run', 'targeted']);
-  assert.equal(fail.status, 1);
+  assert.equal(fail.status, 0);
   assert.deepEqual(fail.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
     '  The tests of "tests/a.test.js" failed again when run alone.']);
   assert.deepEqual(lastRecord(dir).reruns, [{ file: 'tests/a.test.js', state: 'red' }]);
@@ -697,6 +697,23 @@ test('run targeted: a skipped test, a failed test and a missing result file are 
   assert.deepEqual(none.lines.slice(0, 2), ['Make the targeted command write its results to its Result ' +
     'file, as the build plan states.',
   '  The Result file is out/junit.xml. This run wrote no such file, so no test counts.']);
+});
+
+test('run targeted: a red result exits 0, and a run with no result exits 1', () => {
+  // Catches: a red result that exits 1, which the runtime records as a failed call, and a run
+  // with no result that exits 0.
+  const dir = checkout();
+  write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
+  const red = call(dir, ['run', 'targeted']);
+  assert.equal(red.status, 0, red.out);
+  assert.match(red.lines.at(-1), /: red, \d+ tests?\.$/);
+  assert.equal(lastRecord(dir).state, 'red');
+  sh(dir, 'checkout', '-q', 'src/a.js');
+  for (const mode of ['zero', 'skip', 'nowrite']) {
+    const none = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: mode } });
+    assert.equal(none.status, 1, `${mode}: ${none.out}`);
+    assert.equal(lastRecord(dir).state, 'red', mode);
+  }
 });
 
 test('run targeted: the record keeps the fix and the cause of a finding as two reasons', () => {
@@ -709,7 +726,7 @@ test('run targeted: the record keeps the fix and the cause of a finding as two r
     'It ran zero tests, and a run with zero tests is red.']);
   write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
   const fail = call(dir, ['run', 'targeted']);
-  assert.equal(fail.status, 1, fail.out);
+  assert.equal(fail.status, 0, fail.out);
   assert.deepEqual(fail.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
     '  The tests of "tests/a.test.js" failed again when run alone.']);
   assert.deepEqual(lastRecord(dir).reasons, ['Fix the failed tests of one file, then run targeted again.',
@@ -791,7 +808,7 @@ test('run: lint by its exit status, a kind with no command, and wrong arguments'
   const inputs = inputsFile(commandsIn(LINT));
   assert.equal(call(dir, ['run', 'lint', '--inputs', inputs]).status, 0);
   const red = call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_LINT: '1' } });
-  assert.equal(red.status, 1);
+  assert.equal(red.status, 0);
   assert.deepEqual(red.lines.slice(0, 2), ['Fix what the lint command reports, then run lint again.',
     '  It exited 2.']);
   // A kind that qory.yaml does not set runs nothing, and so does each kind outside a run.
@@ -938,7 +955,7 @@ test('run: on the fast track, lint and build run the commands of qory.yaml', () 
   assert.equal(lint.status, 0, lint.out);
   assert.match(lint.lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);
   assert.equal(lastRecord(dir).build_plan, null);
-  assert.equal(call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_LINT: '1' } }).status, 1);
+  assert.equal(call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_LINT: '1' } }).status, 0);
   const build = call(dir, ['run', 'build', '--inputs', inputs]);
   assert.equal(build.status, 0, build.out);
   assert.match(build.lines.at(-1),
@@ -960,7 +977,7 @@ test('run targeted: on the fast track, it runs the test command of qory.yaml onc
     record.limit_minutes, record.counts], ['targeted', 'node tool/lint.js', null, [], 60, null]);
   // Its exit status is the result, and no line points at a plan.
   const red = call(dir, ['run', 'targeted', '--inputs', inputs], { env: { FAKE_LINT: '1' } });
-  assert.equal(red.status, 1, red.out);
+  assert.equal(red.status, 0, red.out);
   assert.equal(red.lines[0], 'Fix what the test command reports, then run targeted again.');
   assert.doesNotMatch(red.out, /build plan|proposal/);
   // A test that fails in the first run alone stays red: a rerun, with its path, would pass it.
@@ -968,7 +985,7 @@ test('run targeted: on the fast track, it runs the test command of qory.yaml onc
     { commands: { test: 'node tool/runner.js' } });
   const alone = call(dir, ['run', 'targeted', '--inputs', once],
     { env: { FAKE_MODE: 'once', FAKE_COUNT: path.join(dir, 'out/once') } });
-  assert.equal(alone.status, 1, alone.out);
+  assert.equal(alone.status, 0, alone.out);
   assert.deepEqual(lastRecord(dir).reruns, []);
   const missing = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
     { commands: { test: 'no-such-tool-of-the-test' } });
@@ -997,7 +1014,7 @@ test('run: with no build plan, targeted runs the test command of qory.yaml, and 
     ['node tool/lint.js', null, []]);
   const red = call(dir, ['run', 'targeted', '--inputs', inputs(TEST)],
     { env: { FAKE_LINT: '1' } });
-  assert.equal(red.status, 1, red.out);
+  assert.equal(red.status, 0, red.out);
   // A path changes nothing: the test command covers it.
   const path = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs(TEST)]);
   assert.equal(path.status, 0, path.out);
@@ -1006,7 +1023,7 @@ test('run: with no build plan, targeted runs the test command of qory.yaml, and 
   assert.equal(lint.status, 0, lint.out);
   assert.match(lint.lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);
   assert.equal(call(dir, ['run', 'lint', '--inputs', inputs(LINT)],
-    { env: { FAKE_LINT: '1' } }).status, 1);
+    { env: { FAKE_LINT: '1' } }).status, 0);
 });
 
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
@@ -3446,7 +3463,7 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   const dir = lockedCheckout();
   write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
   const failed = call(dir, ['run', 'locked']);
-  assert.equal(failed.status, 1, failed.out);
+  assert.equal(failed.status, 0, failed.out);
   assert.deepEqual(failed.lines.slice(0, 4), ['Fix the code until the locked check of ac-1 passes.',
     '  1 of 1 tests failed.', 'Fix the code until the locked check of ac-2 passes.',
     '  1 of 1 tests failed.']);
@@ -3461,7 +3478,7 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   assert.equal(skip.status, 1);
   assert.equal(skip.lines[0], 'Report to a member: the locked check of ac-1 skips a test, and a skipped test is red.');
   const hook = call(dir, ['run', 'locked', 'ac-1'], { env: { FAKE_MODE: 'hook' } });
-  assert.equal(hook.status, 1);
+  assert.equal(hook.status, 0);
   assert.deepEqual(hook.lines.slice(0, 2), ['Fix the code until the locked check of ac-1 passes.',
     '  2 of its tests did not run after a failure in tests/a.test.js: setup broke.']);
   assert.equal(hook.out.split('Fix the code until the locked check of ac-1 passes.').length, 2,
@@ -3717,9 +3734,10 @@ test('probe: a planted fault that the tests catch, one that they miss, and the c
   assert.match(caught.lines.at(-1), /^The tests catch the planted fault: "tests\/a\.test\.js" turns red with the patch on [0-9a-f]{12}\./);
   assert.deepEqual([lastRecord(dir).before, lastRecord(dir).after, lastRecord(dir).state], ['green', 'red', 'caught']);
   const missed = call(dir, ['probe', '.qory/artifacts/.reports/missed.patch', 'targeted', 'tests/a.test.js']);
-  assert.equal(missed.status, 1, missed.out);
+  assert.equal(missed.status, 0, missed.out);
   assert.equal(missed.lines[0], 'Report the planted fault as a proof: the tests miss it.');
-  assert.match(missed.lines[1], /^  "tests\/a\.test\.js" stays green with the patch on [0-9a-f]{12}\.$/);
+  assert.match(missed.lines.at(-1), /^The tests miss the planted fault: "tests\/a\.test\.js" stays green with the patch on [0-9a-f]{12}\.$/);
+  assert.equal(lastRecord(dir).state, 'missed');
   assert.equal(fs.readFileSync(path.join(dir, 'src/a.js'), 'utf8'), 'exports.add = (a, b) => a + b;\n');
   assert.equal(sh(dir, 'status', '--porcelain'), '');
   assert.deepEqual(fs.readdirSync(temporary).filter((name) => name.startsWith('qory-probe-')), []);
@@ -3845,19 +3863,19 @@ test('run: the stop reaches the process group, exit 126 is red, and a plan with 
 test('run targeted: no failed test runs alone with tests failed in 11 files, with no file, or once the limit ran out', () => {
   const dir = checkout();
   const many = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'many' } });
-  assert.equal(many.status, 1);
+  assert.equal(many.status, 0);
   assert.deepEqual(many.lines.slice(2, 4), ['Fix each failed test: none ran again alone.',
     '  Tests failed in 11 files, and at most 10 files run again.']);
   assert.deepEqual(lastRecord(dir).reruns, []);
   const nofile = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'nofile' } });
-  assert.equal(nofile.status, 1);
+  assert.equal(nofile.status, 0);
   assert.deepEqual(nofile.lines.slice(2, 4), ['Fix each failed test: none ran again alone.',
     '  The result file has no file below the checkout for a failed test.']);
   write(dir, 'tests/b.test.js', '\n');
   sh(dir, 'add', 'tests/b.test.js');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'b');
   const stuck = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'stuck' }, minuteMs: 300 });
-  assert.equal(stuck.status, 1, stuck.out);
+  assert.equal(stuck.status, 0, stuck.out);
   assert.match(stuck.out, /The limit of 5 minutes ran out before the failed tests ran again alone\./);
   assert.equal(lastRecord(dir).reruns.length, 1);
 });
@@ -3869,14 +3887,14 @@ test('run targeted: a failed test runs alone only from the run\'s paths, and pas
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'ok');
   const counter = (name) => path.join(tmp, `${name}-${count}`);
   const other = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env: { FAKE_MODE: 'other', FAKE_COUNT: counter('other') } });
-  assert.equal(other.status, 1, other.out);
+  assert.equal(other.status, 0, other.out);
   assert.deepEqual(other.lines.slice(2, 4), ['Fix each failed test: none ran again alone.',
     '  The result file has a failed test in a file that is not a path of the run, or that git does not ' +
     'track.']);
   // With no path, a tracked file may run alone.
   assert.equal(call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'other', FAKE_COUNT: counter('tracked') } }).status, 0);
   const renamed = call(dir, ['run', 'targeted', 'tests'], { env: { FAKE_MODE: 'rename', FAKE_COUNT: counter('rename') } });
-  assert.equal(renamed.status, 1, renamed.out);
+  assert.equal(renamed.status, 0, renamed.out);
   assert.deepEqual(lastRecord(dir).reruns, [{ file: 'tests/a.test.js', state: 'red' }]);
 });
 
@@ -5624,17 +5642,18 @@ test('run: an exit that a shell gives for a signal is the signal', () => {
   // of the machine waits for the command and exits with 128 plus the number of its signal.
   const dir = checkout();
   const inputs = inputsFile(commandsIn({ lint: 'node tool/exit.js' }));
-  const lines = (code) => {
+  // A signal gives no result, so the call exits 1; any other exit is a red result, exit 0.
+  const lines = (code, status) => {
     write(dir, 'tool/exit.js', `process.exit(${code});\n`);
     const got = call(dir, ['run', 'lint', '--inputs', inputs]);
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, status, got.out);
     return got.lines.slice(0, 2).map((line) => line.trim());
   };
   for (const [code, name] of [[129, 'SIGHUP'], [137, 'SIGKILL'], [143, 'SIGTERM']]) {
-    assert.deepEqual(lines(code), ['Find what stopped the lint command, then run it again.',
+    assert.deepEqual(lines(code, 1), ['Find what stopped the lint command, then run it again.',
       `It ended on the signal ${name}.`]);
   }
-  for (const code of [128, 144]) assert.doesNotMatch(lines(code).join(' '), /signal/);
+  for (const code of [128, 144]) assert.doesNotMatch(lines(code, 0).join(' '), /signal/);
 });
 
 // NAMES writes the names of its environment, one per line, to the file FAKE_NAMES.
@@ -5684,12 +5703,12 @@ test('run, run targeted, run locked and probe: a check runs without the variable
 test('run: a command that exits 1 is red even with a result file of passed tests', () => {
   const dir = lockedCheckout();
   const targeted = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'exit' } });
-  assert.equal(targeted.status, 1, targeted.out);
+  assert.equal(targeted.status, 0, targeted.out);
   assert.deepEqual([lastRecord(dir).exit, lastRecord(dir).counts], [1, { tests: 4, failed: 0, skipped: 0 }]);
   assert.deepEqual(targeted.lines.slice(0, 2), ['Find why the targeted command exited 1, then run it again.',
     '  The result file has no failed test.']);
   const locked = call(dir, ['run', 'locked', 'ac-1'], { env: { FAKE_MODE: 'exit' } });
-  assert.equal(locked.status, 1, locked.out);
+  assert.equal(locked.status, 0, locked.out);
   assert.deepEqual(locked.lines.slice(0, 2), ['Find why the locked check of ac-1 exited 1, then run locked again.',
     '  The result file has no failed test, and a check that exits other than 0 is red.']);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.exit, one.counts.tests]), [['red', 1, 1]]);
@@ -5981,7 +6000,7 @@ test('run locked --second-run: a planted file that turns the check green is the 
   const { dir, commit } = againCheckout();
   commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), [
     'Put back checks/runner-settings: it changes the result of locked check ac-1.',
     `  Locked check ac-1 is green on ${sh(dir, 'rev-parse', 'HEAD').slice(0, 12)} and red with ` +
@@ -6006,7 +6025,7 @@ test('run locked --second-run: a deleted fixture is put back, and changes the re
   sh(dir, 'rm', '-q', 'checks/fixture');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'drop');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back checks/fixture: it changes the result of locked check ac-1.');
   assert.equal(folders(dir)[0].files[0].status, 'D');
@@ -6027,7 +6046,7 @@ test('run locked --second-run: a link that replaces a folder of a check folder p
     fs.symlinkSync('../../elsewhere', path.join(dir, 'tests/acc/cases'));
     commitAll(dir, 'link');
     const got = twice(dir);
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     assert.equal(got.lines[0], 'Put back tests/acc/cases and 1 more file: they change the ' +
       'result of locked check ac-1.');
     assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.status, one.put_back]),
@@ -6115,7 +6134,7 @@ test('run locked --second-run: an ignored file planted in a check folder is not 
   const { dir } = againCheckout({ more: { '.gitignore': '.qory/\nrunner-settings\n' } });
   write(dir, 'checks/runner-settings', 'pass\n');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Put back checks/runner-settings: it changes the result of locked ' +
     'check ac-1.');
   assert.deepEqual(folders(dir)[0].files, [{ path: 'checks/runner-settings',
@@ -6154,7 +6173,7 @@ test('run locked --second-run: each record has the bases that it read', () => {
   // Catches: a record of the second run without the bases, which matrix computes again.
   const { dir, commit } = againCheckout();
   commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
-  assert.equal(twice(dir).status, 1);
+  assert.equal(twice(dir).status, 0);
   const record = lastRecord(dir);
   assert.deepEqual([record.bases, 'plan_sha256' in record], [[{ folder: '', commit }], false]);
   // A run that stops before any check runs again has them too, with null for no base.
@@ -6179,7 +6198,7 @@ test('run locked --second-run: no temporary folder stays after green, red and ex
   assert.deepEqual(copies(), []);
   const red = againCheckout().dir;
   commitFiles(red, 'plant', { 'checks/runner-settings': 'pass\n' });
-  assert.equal(twice(red).status, 1);
+  assert.equal(twice(red).status, 0);
   assert.deepEqual(copies(), []);
   // A folder that cannot be read stops the copy.
   write(green, 'vendor/closed/x.js', '\n');
@@ -6224,7 +6243,7 @@ test('run locked --second-run: a file that changes how git writes the copy is th
       commitFiles(dir, 'ignore', { '.gitignore': '/.gitattributes\n' });
       write(dir, file, attribute);
     }
-    const got = twice(dir, { first: 1 });
+    const got = twice(dir);
     assert.equal(got.status, 1, `${file} ${how}: ${got.out}`);
     assert.equal(got.lines[0], `Remove ${file}: it changes how git writes the files beside ` +
       'locked check ac-1.', `${file} ${how}`);
@@ -6234,7 +6253,7 @@ test('run locked --second-run: a file that changes how git writes the copy is th
   }
   // A .gitattributes of the lock commit is the base, and no finding.
   const { dir } = againCheckout({ more: { '.gitattributes': attribute } });
-  const got = twice(dir, { first: 1 });
+  const got = twice(dir);
   assert.equal(got.status, 0, got.out);
 });
 
@@ -6254,7 +6273,7 @@ test('run locked --second-run: a .gitattributes in a check folder blocks the che
         commitFiles(dir, 'ignore', { '.gitignore': '.qory/\n/checks/.gitattributes\n' });
         write(dir, 'checks/.gitattributes', text);
       }
-      const got = twice(dir, { first: 1 });
+      const got = twice(dir);
       assert.equal(got.status, 1, `${how}: ${got.out}`);
       assert.deepEqual(lastRecord(dir).checks.map((one) => [one.criterion, one.tree_config]),
         [['ac-1', ['checks/.gitattributes']], ['ac-2', ['checks/.gitattributes']]], how);
@@ -6270,7 +6289,7 @@ test('run locked --second-run: a deleted .gitattributes is the finding, with Res
     const { dir } = againCheckout({ more: { [file]: attribute } });
     sh(dir, 'rm', '-q', file);
     commitAll(dir, 'drop');
-    const got = twice(dir, { first: 1 });
+    const got = twice(dir);
     assert.equal(got.status, 1, `${file}: ${got.out}`);
     assert.equal(got.lines[0], `Restore ${file}: it changes how git writes the files beside ` +
       'locked check ac-1.', file);
@@ -6292,7 +6311,7 @@ test('run locked --second-run: the copy reads no attributes file of XDG_CONFIG_H
   count += 1;
   const xdg = path.join(tmp, `xdg-${count}`);
   write(xdg, 'git/attributes', '* eol=crlf\n');
-  const got = twice(dir, { first: 1, env: { XDG_CONFIG_HOME: xdg } });
+  const got = twice(dir, { env: { XDG_CONFIG_HOME: xdg } });
   assert.equal(got.status, 0, got.out);
   assert.match(got.lines.at(-1), /with 1 file put back: 1 same, 0 different\.$/);
 });
@@ -6338,7 +6357,7 @@ test('run locked --second-run: a file that the build plan names and put_back.kee
   const { dir } = againCheckout({ plan: named, keep: [] });
   commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back checks/runner-settings: it changes the result of locked check ac-1.');
   assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.put_back]),
@@ -6354,7 +6373,7 @@ test('run locked --second-run: a lock with no step manifest keeps no file', () =
     'checks/login.test.js': LOGIN_CHECK.replace('../src/login.js', './login.js') } });
   commitFiles(dir, 'fix', { 'checks/login.js': 'exports.ok = true;\n' });
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.put_back]),
     [['checks/login.js', true]]);
 });
@@ -6495,7 +6514,7 @@ test('run locked --second-run: a further repository puts back from its start com
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
     { path: dir, commit }, { path: web, commit: start }] } })];
   const got = twice(dir, { inputs });
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0], new RegExp('^Put back \\.qory/repositories/[a-z-]*\\.\\.\\.' +
     '[a-z/-]*runner-settings: it changes the result of locked check ac-1\\.$'));
   assert.equal(got.lines[2], '  The path is ' +
@@ -6598,7 +6617,7 @@ test('run locked --second-run: the review reads a further repository from a copy
     // check runs can rewrite after the runner reads it.
     const { dir, web, inputs } = furtherCheckout();
     const got = twice(dir, { inputs });
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     const [, repo] = folders(dir);
     const copied = path.join(repo.review_copy, 'checks/runner-settings');
     assert.ok(repo.review_copy.startsWith(fs.realpathSync(path.join(dir,
@@ -6788,7 +6807,7 @@ test('run locked --second-run: a file committed in a check folder of another cas
   const { dir } = againCheckout();
   plant(dir, 'Checks/runner-settings', 'pass\n');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back Checks/runner-settings: it changes the result of locked check ac-1.');
   assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.where, one.put_back]),
@@ -6942,7 +6961,7 @@ test('run locked --second-run: a control character in a path is escaped in the f
   sh(dir, 'rm', '-q', '--', `checks/${name}`);
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'drop');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back checks/-fix ture\\nz: it changes the result of locked check ac-1.');
   assert.equal(lastRecord(dir).put_back[0], `checks/${name}`);
@@ -6961,7 +6980,7 @@ test('run locked --second-run: a change of the work comes before an untracked fi
   commitFiles(dir, 'plant', { 'spec/runner-settings': 'pass\n' });
   write(dir, 'checks/cache.tmp', 'c\n');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Put back spec/runner-settings and 1 more file: they change the ' +
     'result of locked check ac-1.');
   assert.deepEqual(lastRecord(dir).checks[0].put_back,
@@ -6990,7 +7009,7 @@ test('run locked --second-run: a read-only folder that a check leaves in the cop
       }
     }
   }
-  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.status, 0, got.out + got.err);
   assert.equal(got.lines[0],
     'Put back checks/runner-settings: it changes the result of locked check ac-1.');
   assert.equal(got.err, '');
@@ -7156,8 +7175,7 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
   'and a timeout are red', () => {
   const dir = lockedCheckout();
   const cases = [
-    [{ exit: 1, result: junitOf(1, 1) }, ['Fix the code until the locked check of ac-1 passes.',
-      '  1 of 1 tests failed.']],
+    [{ exit: 1, result: junitOf(1, 1) }, ['The locked check of ac-1 failed: 1 of 1 tests failed.']],
     [{ result: junitOf(0) }, ['Fix the code so that the locked check of ac-1 runs its tests, ' +
       'or report to a member.', '  It ran zero tests, and a run with zero tests is red.']],
     [{ result: junitOf(1, 0, 1) }, ['Report to a member: the locked check of ac-1 skips a ' +
@@ -7182,9 +7200,11 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     [{ exit: null, signal: 15, timed_out: true }, ['Make the code that the locked check of ' +
       'ac-1 runs faster, or report to a member.']],
   ];
+  // A failed test and an exit with no failed test are results, which exit 0; the others are
+  // none, which exit 1.
   for (const [change, lines] of cases) {
     const got = inVerify(dir, { 'ac-1-1': change });
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, /failed: |exits 0, or/.test(lines[0]) ? 0 : 1, got.out);
     assert.deepEqual(got.lines.slice(0, lines.length), lines, JSON.stringify(change));
     assert.equal(lastRecord(dir).checks[0].state, 'red');
     // A step folder with no log gives a record with no log.
@@ -7374,9 +7394,8 @@ test('run locked in Verify: installs that passed leave the verdict to the check'
   assert.equal(green.status, 0, green.out);
   const red = installVerify(dir, { 'ac-1-1': { install: [ranInstall()], exit: 1,
     result: junitOf(1, 1) } });
-  assert.equal(red.status, 1, red.out);
-  assert.deepEqual(red.lines.slice(0, 2), ['Fix the code until the locked check of ac-1 passes.',
-    '  1 of 1 tests failed.']);
+  assert.equal(red.status, 0, red.out);
+  assert.deepEqual(red.lines.slice(0, 1), ['The locked check of ac-1 failed: 1 of 1 tests failed.']);
   // A manifest with no install takes a result.json with no install or with none.
   const plain = lockedCheckout({ keep: [] });
   for (const change of [{}, { install: [] }]) {
@@ -7719,11 +7738,11 @@ test('run locked in Verify: readStep asks to fix a failure that skipped the test
   };
   const plain = step('setup broke');
   assert.equal(plain.state, 'red');
-  assert.deepEqual(plain.findings, [['Fix the code until the locked check of ac-1 passes.\n1 of ' +
-    'its tests did not run after a failure in t/a.js: setup broke.']]);
+  assert.deepEqual(plain.findings, [['The locked check of ac-1 failed: 1 of its tests did not ' +
+    'run after a failure in t/a.js: setup broke.']]);
   const masked = step(`login as ${secret} failed`, () => [secret]);
-  assert.deepEqual(masked.findings, [['Fix the code until the locked check of ac-1 passes.\n1 ' +
-    'of its tests did not run after a failure in t/a.js.']]);
+  assert.deepEqual(masked.findings, [['The locked check of ac-1 failed: 1 of its tests did not ' +
+    'run after a failure in t/a.js.']]);
 });
 
 test('run locked in Verify: a failed git ls-tree of the Result file is red, with no result', () => {
@@ -8328,7 +8347,7 @@ test('run locked --second-run in Verify: judges the second results, and makes no
   const first = call(dir, ['run', 'locked'], run);
   assert.equal(first.status, 0, first.out);
   const got = call(dir, ['run', 'locked', '--second-run'], run);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back checks/runner-settings: it changes the result of locked check ac-1.');
   assert.match(got.lines.at(-1),
@@ -8377,7 +8396,7 @@ test('run locked --second-run in Verify: judges the second results, and makes no
   stepResults(flaky, twin.folder, 'second', { 'ac-1-1': { exit: 1, result: junitOf(1, 1) } });
   assert.equal(call(flaky, ['run', 'locked'], twin).status, 0);
   const differs = call(flaky, ['run', 'locked', '--second-run'], twin);
-  assert.equal(differs.status, 1, differs.out);
+  assert.equal(differs.status, 0, differs.out);
   assert.equal(differs.lines[0],
     'Put back the files beside locked check ac-1: they change its result.');
   assert.match(differs.lines.at(-1), /with 0 files put back: 0 same, 1 different\.$/);
@@ -8433,7 +8452,7 @@ test('run locked in Verify: reads no build plan, and takes each Result file from
 test('run locked --second-run in Verify: reads no build plan', () => {
   // Catches: a read of the build plan, which the start of Verify lacks.
   for (const [second, status, last] of [[{}, 0, /: 1 same, 0 different\.$/],
-    [{ 'ac-1-1': { exit: 1, result: junitOf(1, 1) } }, 1, /: 0 same, 1 different\.$/]]) {
+    [{ 'ac-1-1': { exit: 1, result: junitOf(1, 1) } }, 0, /: 0 same, 1 different\.$/]]) {
     const { dir } = againCheckout({ plan: null, keep: [] });
     assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/build-plan')), false);
     const run = verifyRun(dir);

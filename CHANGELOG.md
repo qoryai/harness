@@ -4547,6 +4547,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run` and `probe` exit 0 when their checks gave a result, red or green, and their last
+  line says which. They exit 1 only when a check gave no result, such as a missing tool, a
+  time-out, zero or skipped tests, no result file or a changed locked file. Before, every
+  red check exited 1, so the runtime showed an expected red, such as a new check that fails
+  before the build, as a failed call.
+- In `write-acceptance-checks`, `run locked` on the start commit prints no line for a check
+  that failed a test, prints "Write the check of <id> again: it did not fail on the start
+  commit." for a green one, and its last line counts the checks that failed a test. In
+  Verify, a failed test prints "The locked check of <id> failed: …". Before, both printed
+  "Fix the code until …", for sessions that change no code.
 - A session reads the input file whole, in one read with no script. Before, a session read
   its fields with a `python3` script, which the run's settings denied.
 - A session runs `checks.cjs` and `versions.cjs` with nothing after them, also no

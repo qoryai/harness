@@ -95,8 +95,9 @@ qory commits each merge.
      command, or on the Fast track
    - off the Fast track, `scope --plan --inputs <inputs>`, then `lock --verify`
 
-   With 0 from each, the merge is resolved. With 2 or 3, end as "Failures" lists.
-6. With a red line or a 1, take the merge back.
+   When each `run` is green and each other call exits with 0, the merge is resolved. With 2
+   or 3, end as "Failures" lists.
+6. With a red line, a `run` whose last line says red, or a 1, take the merge back.
 
 ## A merge taken back
 

@@ -242,8 +242,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // as one text.
   const found = (findings) => ({ findings, reasons: findings.flat() });
 
-  // judge returns { state, findings, reasons, counts } for one run of a command with a result
-  // file of format: green or red, with the finding of words for each reason, each fix first.
+  // judge returns { state, findings, reasons, counts, unknown } for one run of a command with a
+  // result file of format: green or red, with the finding of words for each reason, each fix
+  // first. unknown is true for a red with no result of the tests: an exit that exitReason
+  // finds, no reader, no fresh Result file, no suite in it, a mismatch, a testcase with no file
+  // under only, zero tests or a skipped test.
   // With only, a test of a file path, the run is judged by the testcases whose file only
   // accepts, and its exit status counts for nothing, since the other tests of the run decide
   // it too: a testcase with no file makes the run red with unnamed set, as no testcase can be
@@ -253,23 +256,20 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     capped = false, only = null, secretsOf = () => [],
   }) {
     needFormat(format);
+    const unknown = (finding, counts = null) => ({ state: 'red', counts, unknown: true,
+      ...found([finding]) });
     const reason = exitReason(words, result, minutes, capped);
-    if (reason) return { state: 'red', ...found([reason]), counts: null };
+    if (reason) return unknown(reason);
     const reader = readerOf(format);
-    if (!reader) return { state: 'red', counts: null, ...found([words.noReader(format)]) };
+    if (!reader) return unknown(words.noReader(format));
     const fresh = after &&
       (!before || after.time !== before.time || after.sha256 !== before.sha256);
-    if (!fresh) return { state: 'red', counts: null, ...found([words.noFile(resultFile)]) };
+    if (!fresh) return unknown(words.noFile(resultFile));
     const all = reader.counts(after.text);
-    if (!all) {
-      return { state: 'red', counts: null, ...found([words.noSuite(resultFile, reader)]) };
-    }
-    if (all.mismatch) {
-      return { state: 'red', counts: all,
-        ...found([words.mismatch(resultFile, all.mismatch, reader)]) };
-    }
+    if (!all) return unknown(words.noSuite(resultFile, reader));
+    if (all.mismatch) return unknown(words.mismatch(resultFile, all.mismatch, reader), all);
     if (only && all.cases.some((one) => !one.file)) {
-      return { state: 'red', counts: null, unnamed: true, ...found([words.unnamed()]) };
+      return { ...unknown(words.unnamed()), unnamed: true };
     }
     const counts = only ? narrowed(all, only) : all;
     // A skipped test of a file with a failed test did not run because of that failure, as
@@ -298,7 +298,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
         why && qoryLine(why)));
     }
     if (!findings.length && result.exit !== 0 && !only) findings.push(words.exit(result.exit));
-    return { state: findings.length ? 'red' : 'green', ...found(findings), counts };
+    return { state: findings.length ? 'red' : 'green', ...found(findings), counts,
+      unknown: counts.tests === 0 || skipped > 0 };
   }
 
   // narrowed returns counts, as a reader returns them, with only the testcases whose file only
@@ -426,7 +427,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
 
   // fast runs the command of a fast check, lint, types or build, or the test command on the
   // fast track, once: its exit status is the result. verb is the kind of run that runs it
-  // again. It returns { state, findings, reasons, result, logs }.
+  // again. It returns { state, findings, reasons, result, logs, unknown }, with unknown true for
+  // an exit that exitReason finds.
   function fast({
     cwd, kind, command, minutes, logOf, env, words = planWords(kind), verb = kind,
     minuteMs = 60000, cap = Infinity, proc,
@@ -436,12 +438,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
-    const reason = exitReason(words, result, minutes, capped) ||
-      (result.exit === 0 ? null
+    const lost = exitReason(words, result, minutes, capped);
+    const reason = lost || (result.exit === 0 ? null
       : [`Fix what the ${kind} command reports, then run ${verb} again.\nIt exited ` +
         `${result.exit}.`]);
     return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result,
-      logs: [log], reruns: [], counts: null };
+      logs: [log], reruns: [], counts: null, unknown: Boolean(lost) };
   }
 
   // locked runs the command of a locked check once, with no path and no rerun, for at most
@@ -576,10 +578,14 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       `signal, or report to a member.\n${Check} ended on the signal ${signal}.`],
     exit: (exit) => [`Fix the code so that the locked check of ${criterion} exits 0, or ` +
       `report to a member.`, `${Check} exited ${exit}, the result file has no failed test, ` +
-      'and a check that exits other than 0 is red.'] };
+      'and a check that exits other than 0 is red.'],
+    // Verify changes no code, so a failed test is a result with no fix.
+    notRun: (file, count, why) => [`${Check} failed: ${count} of its tests did not run after a ` +
+      `failure in ${file}${why ? `: ${why}` : ''}.`],
+    failed: (failed, tests) => [`${Check} failed: ${failed} of ${tests} tests failed.`] };
     const none = { exit: null, signal: null, timedOut: false, ms: 0 };
     const red = (finding, more) => ({ state: 'red', counts: null, result: none, sha256: null,
-      changed: [], log: null, ...found([finding]), ...more });
+      changed: [], log: null, unknown: true, ...found([finding]), ...more });
     const bytes = regular(path.join(dir, 'result.json'), MAX_STEP_BYTES);
     if (!bytes) {
       let found = true;

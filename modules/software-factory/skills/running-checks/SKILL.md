@@ -49,15 +49,18 @@ file. `--plan` checks against the Files of every deliverable.
 `fix:f<N>`, `fix:p<N>`, `checks`, or `small-change` on the fast track. `<commit>` is a full
 commit id. Run each verb as the user that owns the checkout, and as the only command of its
 Bash call. Each verb prints each finding as a line with its fix, then one line that states
-what it did. It exits with 0 when the check passed, with 1 when it is red or found
-something, with 2 for wrong arguments, and with 3 when an input is missing. While the step
-`checks` of the build ledger runs, a `run targeted` of one path on the start commit exits
-with 0 when its check failed a test, with no skipped test, time-out or other fault, and no
-failed test in another file that the result file names. A failed test whose file the result
-file does not name counts only when a word of the command is the path of the check. A failed
-test in another file, or a green run, exits with 1: a new check must fail before the build.
-With 0, the last line ends with "The check failed a test, as a new check must before the
-build."
+what it did. `run` and `probe` exit with 0 when their checks gave a result, red or green: the
+last line says which. The last line of a `run` says red with `: red`, or for `run locked` with
+a count of red other than 0. They exit with 1 only when a check gave no result, such as a missing
+tool, a time-out, no result file, zero tests, a skipped test, or a changed locked file. The
+other verbs exit with 0 when the check passed, and with 1 when it is red or found something.
+Each verb exits with 2 for wrong arguments, and with 3 when an input is missing. While the
+step `checks` of the build ledger runs, the last line of a `run targeted` of one path on the
+start commit ends with "The check failed a test, as a new check must before the build." when
+its check failed a test, with no skipped test, time-out or other fault, and no failed test in
+another file that the result file names. A failed test whose file the result file does not
+name counts only when a word of the command is the path of the check. A green run there ends
+with "A new check must fail a test before the build."
 
 ## When each check runs
 
@@ -261,11 +264,11 @@ the deliverable, or report that the build plan needs a change.
 
 `probe` runs the targeted check on a copy of the frozen commit, then with the patch. Plant
 the fault in the code, never in the check. It exits with 0 when the check turns red with the
-patch, so the tests catch the fault, with 1 when the check stays green, which is the proof
-of a finding, and with 4 when the probe proves nothing: the check is red without the patch,
-the run with the patch ran past the limit, or the checkout changed during the runs. A link
-in the copy that leads into the checkout or to no file stops the probe: make it relative, or
-remove it.
+patch, so the tests catch the fault, and when the check stays green, which is the proof of a
+finding: the last line says which. It exits with 4 when the probe proves nothing: the check
+is red without the patch, the run with the patch ran past the limit, or the checkout changed
+during the runs. A link in the copy that leads into the checkout or to no file stops the
+probe: make it relative, or remove it.
 
 ## The proof of the fast track
 

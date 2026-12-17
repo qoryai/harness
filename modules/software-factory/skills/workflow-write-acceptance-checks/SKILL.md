@@ -163,12 +163,13 @@ Each locked check must fail on the start commit, unless the lock has it with
 1. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`. In change mode, run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` with the criteria
    of "Checks to write:" instead, and with no such line, go to step 10. A check is right
-   when its finding starts with "Fix the code until the locked check of <criterion>
-   passes.", or when it is green with the line "Keep the check of <criterion>: it passed,
-   and it is locked as already met on the start commit." Every other result is wrong. For
-   a check that is right and green, record its criterion before step 10, as "A change an
-   agent made" of `running-a-software-workflow` lists for the kind `already_met`, none on a
-   change request.
+   when no line names its criterion, or when it is green with the line "Keep the check of
+   <criterion>: it passed, and it is locked as already met on the start commit." Every
+   other result is wrong. When the call exits with 1 and a line other than the last two
+   names no criterion, each check of the call is wrong. For a check that is right and green,
+   record its criterion before step 10, as "A change an agent made" of
+   `running-a-software-workflow` lists for the kind `already_met`, none on a change
+   request.
    When `step end checks done` prints "Write the check of <criterion> again, then end the
    step again.", do "A locked check that does not fail" for that check.
    When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
@@ -185,10 +186,10 @@ Each locked check must fail on the start commit, unless the lock has it with
 
 1. Start the writer with each such check: its path, the lines that both runs printed for it,
    quoted, and one line. For a check that did not fail, the line is "Write the check of
-   <id> again: it did not fail on the start commit." For a check locked as already met,
-   it is the line that `run locked` printed: "Write the check of <id> again: it is locked
-   as already met and did not pass on the start commit." Start the writer for a check at
-   most twice in this section.
+   <id> again: it did not fail on the start commit.", as `run locked` prints it. For a
+   check locked as already met, it is the line that `run locked` printed: "Write the check
+   of <id> again: it is locked as already met and did not pass on the start commit." Start
+   the writer for a check at most twice in this section.
 2. For a check that the writer's report lists as `- <id>: kept: the start commit already
    meets <id>: <what it checked>`, do step 6 of "The order of the run". A finding sends the
    check back to the writer, as step 1 lists; with no start left, end as "Failures" lists.

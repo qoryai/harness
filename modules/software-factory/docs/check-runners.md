@@ -135,8 +135,8 @@ has no fix.
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:28`). `probe` prints it as its last
-  line at each exit but the one for a caught fault
-  (`skills/running-a-software-workflow/verbs/probe.cjs:312`, `:370`).
+  line at each exit but the ones for a caught or a missed fault, whose last line says which
+  (`finish` of `skills/running-a-software-workflow/lib/records.cjs`).
 
 ## The build plan that probe reads in a run
 
