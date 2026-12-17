@@ -515,7 +515,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:27-36`, `:142`).
+  (`skills/workflow-record-demos/SKILL.md:29-38`, `:137`).
 
 ## Folders of a run
 

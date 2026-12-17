@@ -365,6 +365,24 @@ them. The cap lowers the quality of a long film with much motion. Text stays rea
 film of a still page, a ticker and a scroll. Text can be unreadable in a film in which the
 whole frame changes at every frame, such as random full-frame motion.
 
+## The step film
+
+With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
+manifest, after the steps of the checks and outside `put_back.steps`
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1520-1521`, `:1913-1915`).
+The step has `harness: true`, so qory gives it the composed harness home, read-only, at
+`/opt/qory/harness`, and `inputs: ["demo-script"]`. It has the full-suite limit and no
+`read_only` place.
+
+Its command, `film steps`, starts no app. It reads the newest version of each script under
+`QORY_STEP_INPUTS/demo-script/`, films it against `QORY_APP_ADDRESS` in a temporary
+folder, and copies the film, captions and frames, or the pictures, of each scenario to
+`QORY_STEP_OUTPUT/<id>/`. It writes the status and output of each scenario to
+`.qory/film-steps.json`, the step's result file
+(`skills/running-a-software-workflow/verbs/film.cjs:1056-1085`). In `record-demos`,
+`film result <id>` prints that output and exits with that status (`:1089-1124`), and
+`film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
+
 ## The verb screens
 
 `screens` reads the surface rules with `readRules`, the code of `surfaces`
