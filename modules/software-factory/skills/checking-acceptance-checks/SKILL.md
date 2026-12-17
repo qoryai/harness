@@ -67,10 +67,10 @@ that an earlier run left is such a finding.
    detail are findings.
 4. Each check fails on the start commit because the outcome is missing, as the log of its
    record shows. A green run and a failure from an error of the check itself are findings
-   marked `break`. A check that opens the app fails at the freeze because no app runs: that
-   is no error of the check. A record whose values differ from the entry is no finding. A missing
-   record and no failure on the start commit are no finding for an entry with
-   `"not_run": "branch-commits"`, nor for a kept check. Judge an entry with
+   marked `break`. A check that opens the app fails at the freeze because no app runs:
+   that is no error of the check. A record whose values differ from the entry is no
+   finding. A missing record and no failure on the start commit are no finding for an entry
+   with `"not_run": "branch-commits"`, nor for a kept check. Judge an entry with
    `"already_met": true` as above.
 5. A check whose command or files change the setup of the tests, such as a flag or a
    variable in the command that the targeted row lacks, is such a finding.
