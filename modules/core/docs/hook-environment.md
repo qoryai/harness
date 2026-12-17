@@ -69,15 +69,6 @@ its command, so `/usr/bin/env -i` clears them only for `node`, not for the shell
 
 ## Gemini CLI
 
-Gemini CLI removes from a hook's environment each variable that is not on an allow list
-when `GITHUB_SHA` is set, or when `SURFACE` has the CI value that its
-[configuration page](https://geminicli.com/docs/reference/configuration) lists.
-`settings/gemini/settings.json` adds to `security.environmentVariableRedaction.allowed`
-`QORY_RUN_ID`, `QORY_RUN_API`, `QORY_SESSION`, `QORY_HARNESS_HOME`, and `HTTP_PROXY`,
-`HTTPS_PROXY` and `NO_PROXY` in both cases. With `env -i`, no hook reads them; the list stays
-as the design of `env -i` set it. The 25 names set to `""`, below, keep the shell of a hook
-from reading `BASH_ENV` and the like.
-
 Gemini CLI 0.68.0 starts each hook as `bash -c <command>`, with the first `bash` on `PATH`
 and the environment of Gemini CLI. Gemini CLI loads one `.env` file into that environment.
 It walks up from the working folder to the home folder, and in each folder it takes
