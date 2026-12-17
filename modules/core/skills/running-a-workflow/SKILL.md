@@ -121,10 +121,10 @@ in plain words, and `<runtime>` is the name of your runtime. Its
 `fix` is "Ask an owner or admin of your organisation to choose a runtime that starts agents
 in Workspace settings > Model."
 
-When the checks script exits with 2 or 3, cannot run or is refused, except for `fixes` and
-an exit with 3 that another skill of your workflow names, push nothing more, and use "The
-run stopped at <the step>, because <the cause>." The step is in plain words, such as "the
-check of the proposal before its review". The cause is one of these:
+When the checks script exits with 2 or 3, cannot run or is refused, except for `fixes`,
+`findings open` and an exit with 3 that another skill of your workflow names, push nothing
+more, and use "The run stopped at <the step>, because <the cause>." The step is in plain
+words, such as "the check of the proposal before its review". The cause is one of these:
 
 - refused: "the settings of the run do not allow its format checks";
 - cannot run: "its format checks could not start: <the error, in one clause>";
