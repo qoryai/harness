@@ -155,9 +155,9 @@ Before the first push, push nothing and use one of these lines:
 
 When the push of `<output>` is still refused after the third attempt, use "The run could not
 push its <output>." When a later step fails, also when you cannot take the time, push
-nothing more, and use "The run stopped after it pushed the <output>, so its questions or
-replies are missing." When you pushed no `<output>`, because no file changed, use "The run
-stopped before it pushed its questions or replies, and the <output> did not change."
+nothing more, and use "The run pushed the <output>, but not its questions or replies." When
+you pushed no `<output>`, because no file changed, use "The run stopped before it pushed its
+questions or replies, and the <output> did not change."
 
 ## Points
 

@@ -281,11 +281,11 @@ first point only. Run `<qory> run verdict changes-requested --points <folder>/po
 end that goes round, else `<qory> run verdict escalate --points <folder>/points.json`, and
 end with the line that ends the run.
 
-After the proposal's push, push nothing more and end with "The run stopped after it pushed
-the proposal, so its questions or replies are missing. Start the run again." When you pushed
-no proposal, because no file changed, end with "The run stopped before it pushed its
-questions or replies, and the proposal did not change. Start the run again." These two and
-the ends of "Times" record no verdict.
+After the proposal's push, push nothing more and end with "The run pushed the proposal, but
+not its questions or replies. Start the run again." When you pushed no proposal, because no
+file changed, end with "The run stopped before it pushed its questions or replies, and the
+proposal did not change. Start the run again." These two and the ends of "Times" record no
+verdict.
 
 ## A run with no number
 
@@ -355,8 +355,7 @@ the version that the push printed as `<N>`, and take the line that it prints, as
 When this fails, push nothing more. When the writer's newest list marks a question that
 decides the direction, end with "The run could not add a
 question, so the direction of its proposal is not settled." Otherwise, end with "The run
-stopped after it pushed the proposal, so its questions or replies are missing. Start the run
-again."
+pushed the proposal, but not its questions or replies. Start the run again."
 
 ## The end
 

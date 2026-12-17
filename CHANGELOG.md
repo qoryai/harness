@@ -4547,6 +4547,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- After its push, a run whose questions or replies are not pushed ends with "The run pushed
+  the <output>, but not its questions or replies." Before, it said that the run stopped
+  after the push, though the run went on to the verdict.
 - `writing-acceptance-checks` names the file of a run's record, `.reports/runs/<id>.json`,
   and its output file. Before, it gave only the record's id, so the writer searched for it.
 - A session reads each file, `index.json` too, whole with its file read tool, with no shell
