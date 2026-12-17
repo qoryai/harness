@@ -89,9 +89,9 @@ the `demo-script` named `<id>` in `<folder>/index.json` with no `cancelled` set 
    scenario, and the path of the notes file. For a run that failed in step `<k>`, add the
    line "The run failed in step <k>: <the reason that `film` printed>". Read no
    frame yourself.
-3. When its report ends `blocked`, end as "Failures" lists, with "The review of the frames
-   of <id>, "<title>", did not finish: <the cause>.", with the cause as "Any other case" of
-   "Failures" of `running-a-workflow` lists.
+3. When its report ends `blocked`, end as "Failures" lists, with "The review of the demo of
+   "<title>" did not finish: <the cause>.", with the cause as "Any other case" of "Failures"
+   of `running-a-workflow` lists.
 4. When the report has "Needs film:" and the evidence is `pictures`, run
    `film <id> --film --inputs <inputs>` as step 1 of "One scenario", then step 2 and this
    section again.

@@ -4591,10 +4591,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of the shell, such as `export` or `set`, also count. `lock --verify` finds a change made
   through a file in one call.
 - The stop line of "Any other case" reads "<The work> did not finish: <the cause>.". The
-  work is what the person asked for, such as `Change d-2, "Send the refund",`, and the cause
-  is what it means for the person, in at most 15 words, with no file, folder, lock, store,
-  step or agent. Before, the line passed the agent's `Blocked:` line on. `implement-plan`,
-  `analyze-request` and `record-demos` use the new line.
+  work is what the person asked for, such as `Change "Send the refund"`, and the cause is
+  what it means for the person, in at most 15 words, with no file, folder, lock, store,
+  step or agent. Before, the line passed the agent's `Blocked:` line on. `implement-plan`
+  and `analyze-request` use the new line, and `record-demos` reads `The review of the demo
+  of "<title>" did not finish: <the cause>.`.
 - The check writer takes each value that a test asserts, such as a version, a number or a
   limit, from the newest approved criterion, or from the build plan, never from an existing
   file or an older lock. A changed criterion keeps its locked check only when the check
