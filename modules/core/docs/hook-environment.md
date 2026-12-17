@@ -16,8 +16,8 @@ environment of the hook and of every program that it starts:
    writes the session's environment when the session starts. The hook gets those variables
    and no others. A variable that the agent sets later never reaches a hook.
 3. Unless `inputs.json` and that file both load, the hook runs as outside a run, with an
-   empty environment. An `inputs.json` or a file that is no JSON is an error, and the guard
-   reports it as a crash.
+   empty environment. An `inputs.json` or a file that is no JSON is an error: the tool guard
+   of Claude Code and Codex denies the call with it, as with a crash of the guard.
 
 qory writes the absolute path of `node` for `$QORY_NODE`, and of the home for
 `$QORY_HARNESS_HOME`, into each command. The path `/usr/bin/env` is absolute, so that no
@@ -74,7 +74,9 @@ when `GITHUB_SHA` is set, or when `SURFACE` has the CI value that its
 [configuration page](https://geminicli.com/docs/reference/configuration) lists.
 `settings/gemini/settings.json` adds to `security.environmentVariableRedaction.allowed`
 `QORY_RUN_ID`, `QORY_RUN_API`, `QORY_SESSION`, `QORY_HARNESS_HOME`, and `HTTP_PROXY`,
-`HTTPS_PROXY` and `NO_PROXY` in both cases. A hook reads none of them from that environment.
+`HTTPS_PROXY` and `NO_PROXY` in both cases. A hook reads none of them from that environment,
+but the shell of a hook reads it before `env -i` runs, as `BASH_ENV` below shows. So the list,
+and the 25 names set to `""`, cover the shell, not the hook.
 
 Gemini CLI 0.68.0 starts each hook as `bash -c <command>`, with the first `bash` on `PATH`
 and the environment of Gemini CLI. Gemini CLI loads one `.env` file into that environment.

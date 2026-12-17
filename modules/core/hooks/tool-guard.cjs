@@ -3243,9 +3243,10 @@ const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse',
 // PostToolBatch, the end of a Claude Code step, and PreModelRequest, the start of a Codex
 // step, it releases a hold of the agent and prints nothing. A guard that throws on PreToolUse
 // denies the call with the error, so a fault never opens the lock. In a run, input that is
-// not JSON denies the call too.
-function run({ runtime, before } = {}) {
-  const env = process.env;
+// not JSON denies the call too. failed is the error of load of hook-env.cjs: the guard reads its
+// input as in a run, and denies the call with it as with a crash.
+function run({ runtime, before, failed } = {}) {
+  const env = failed ? { QORY_RUN_ID: 'unknown' } : process.env;
   const stdin = reportsGuard.readStdin(env);
   if (stdin.reason) {
     process.stdout.write(`${JSON.stringify(deny(stdin.reason))}\n`);
@@ -3259,9 +3260,16 @@ function run({ runtime, before } = {}) {
     return;
   }
   const script = process.argv[1];
-  const root = rootOf(runtime, env);
   const stepEnd = input.hook_event_name === 'PostToolBatch' ||
     input.hook_event_name === 'PreModelRequest';
+  if (failed) {
+    const text = `${CRASHED}${failed.stack || String(failed)}`;
+    if (stepEnd) process.stderr.write(`${text}\n`);
+    else process.stdout.write(`${JSON.stringify(deny(text))}\n`);
+    process.exitCode = 0;
+    return;
+  }
+  const root = rootOf(runtime, env);
   if (!root) {
     // With no working folder, a run denies each call, and a step end releases nothing.
     if (env.QORY_RUN_ID && !stepEnd) process.stdout.write(`${JSON.stringify(deny(NO_ROOT))}\n`);

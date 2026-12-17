@@ -2682,6 +2682,22 @@ test('in a run, a guard that does not start blocks the call', () => {
   assert.equal(shell({}).status, 0, command);
 });
 
+test('a session\'s environment file that is no JSON denies the call as a crash', () => {
+  const home = harnessHome();
+  const file = path.join(next('session-env'), 'session-env.json');
+  fs.mkdirSync(path.dirname(file));
+  fs.writeFileSync(file, '{');
+  fs.writeFileSync(path.join(home, 'inputs.json'),
+    JSON.stringify({ qory: { run_id: 'run-1', session_env: file } }));
+  const ran = childProcess.spawnSync(process.execPath,
+    [path.join(home, 'hooks', 'tool-guard-claude.cjs'), WORK],
+    { input: JSON.stringify(claude('Bash', { command: 'ls' })), encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  const reason = JSON.parse(ran.stdout).hookSpecificOutput.permissionDecisionReason;
+  firstLine(reason, 'Report this error in your output: the tool guard crashed.');
+  assert.match(reason, /SyntaxError/);
+});
+
 test('in a run, hook input that is not JSON denies the call', () => {
   const home = harnessHome();
   for (const runtime of ['claude', 'codex']) {
