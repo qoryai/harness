@@ -7,4 +7,5 @@
 // denied.
 'use strict';
 
-require('./tool-guard.cjs').run({ runtime: 'codex' });
+const failed = require('./hook-env.cjs').load();
+require('./tool-guard.cjs').run({ runtime: 'codex', failed });

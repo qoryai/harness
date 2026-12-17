@@ -54,6 +54,38 @@ test('the fragments register 13 hook commands: claude 3, codex 3, copilot 2, cur
   assert.equal(found.length, 13);
 });
 
+test('each runtime starts node with an empty environment: Claude Code with no shell', () => {
+  const forms = hooks.hookCommands(path.join(CORE, 'settings')).map(({ file, command, args }) =>
+    (args ? [file, command, ...args] : [file, command]));
+  const node = (script) => `/usr/bin/env -i "$QORY_NODE" "$QORY_HARNESS_HOME/hooks/${script}"`;
+  const claude = (script) => ['claude/settings.json', '/usr/bin/env', '-i', '$QORY_NODE',
+    `$QORY_HARNESS_HOME/hooks/${script}`, '${CLAUDE_PROJECT_DIR}'];
+  const fallback = '/usr/bin/env -i /bin/sh -c \'echo "Report this error in your output: the ' +
+    'tool guard did not run." >&2; exit 2\'';
+  assert.deepEqual(forms, [
+    claude('tool-guard-claude.cjs'), claude('tool-guard-claude.cjs'), claude('end-gate-claude.cjs'),
+    ['codex/config.toml', node('end-gate-codex.cjs')],
+    ['codex/config.toml', `case "$QORY_RUN_ID" in '') ;; *) ${node('tool-guard-codex.cjs')} || ` +
+      `${fallback} ;; esac`],
+    ['codex/config.toml', node('tool-guard-codex.cjs')],
+    ['copilot/hooks.json', node('reports-guard-copilot.cjs')],
+    ['copilot/hooks.json', node('end-gate-copilot.cjs')],
+    ['cursor/hooks.json', node('reports-guard-cursor.cjs')],
+    ['cursor/hooks.json', node('reports-guard-cursor.cjs')],
+    ['cursor/hooks.json', node('end-gate-cursor.cjs')],
+    ['gemini/settings.json', node('reports-guard-gemini.cjs')],
+    ['gemini/settings.json', node('end-gate-gemini.cjs')],
+  ]);
+});
+
+test('a command with args fails with a program that is no absolute path', () => {
+  assert.deepEqual(hooks.checkExec([{ file: 'claude/settings.json', command: '/usr/bin/env',
+    args: ['-i', '$QORY_NODE'] }]), []);
+  assert.deepEqual(hooks.checkExec([{ file: 'claude/settings.json', command: 'env',
+    args: ['-i', 1] }]), ['claude/settings.json: name the program env by its absolute path.',
+    'claude/settings.json: make each element of args of env a string.']);
+});
+
 test('the 13 hook commands and the hook files pass the checks', () => {
   const { findings } = hooks.check(CORE, { required: Boolean(process.env.CI) });
   assert.deepEqual(findings, []);
@@ -98,13 +130,11 @@ test('shellcheck fails a command with an unquoted variable, and passes the same 
       { shellcheck: true }), []);
     const findings = hooks.checkCommands([{ file: 'claude/settings.json', command: BAD }],
       { shellcheck: true });
-    assert.equal(findings.length, 1, findings.join('\n'));
+    assert.equal(findings.length, 2, findings.join('\n'));
     assert.match(findings[0], /^claude\/settings\.json #1: shellcheck -s sh fails\./);
     assert.match(findings[0], /SC2086/);
-    // A Gemini command runs in bash, so shellcheck also reads it as bash.
-    const gemini = hooks.checkCommands([{ file: 'gemini/settings.json', command: BAD }],
-      { shellcheck: true });
-    assert.deepEqual(gemini.map((one) => one.split('\n')[0].replace(/^[^:]*: /, '')),
+    // shellcheck reads each command as sh and as bash.
+    assert.deepEqual(findings.map((one) => one.split('\n')[0].replace(/^[^:]*: /, '')),
       ['shellcheck -s sh fails.', 'shellcheck -s bash fails.']);
   });
 
@@ -115,11 +145,17 @@ test('node --check fails a hook file with a syntax error and a command of a miss
   fs.writeFileSync(path.join(dir, 'bad.cjs'), 'const = ;\n');
   fs.writeFileSync(path.join(dir, 'notes.txt'), 'const = ;\n');
   const commands = [{ file: 'claude/settings.json', command: 'node "$QORY_HARNESS_HOME/hooks/good.cjs"' },
-    { file: 'codex/config.toml', command: 'node "$QORY_HARNESS_HOME/hooks/gone.cjs"' }];
+    { file: 'codex/config.toml', command: 'node "$QORY_HARNESS_HOME/hooks/gone.cjs"' },
+    { file: 'claude/settings.json', command: '/usr/bin/env',
+      args: ['-i', '$QORY_NODE', '$QORY_HARNESS_HOME/hooks/good.cjs'] },
+    { file: 'claude/settings.json', command: '/usr/bin/env',
+      args: ['-i', '$QORY_NODE', '$QORY_HARNESS_HOME/hooks/lost.cjs'] }];
   const findings = hooks.checkHookFiles(dir, commands);
-  assert.equal(findings.length, 2, findings.join('\n'));
+  assert.equal(findings.length, 3, findings.join('\n'));
   assert.equal(findings[0], 'codex/config.toml: the command runs hooks/gone.cjs, which is missing.');
-  assert.match(findings[1], /^hooks\/bad\.cjs: node --check fails\./);
+  assert.equal(findings[1],
+    'claude/settings.json: the command runs hooks/lost.cjs, which is missing.');
+  assert.match(findings[2], /^hooks\/bad\.cjs: node --check fails\./);
 });
 
 test('the script exits 0 on the real folder and 1 on a fragment with an unquoted variable',
@@ -127,9 +163,10 @@ test('the script exits 0 on the real folder and 1 on a fragment with an unquoted
     const real = cli(CORE);
     assert.equal(real.status, 0, real.out);
     assert.match(real.out, /^13 hook commands pass the checks\.$/m);
-    // The same copy of core, with the variable of one command of each fragment unquoted.
-    const files = ['claude/settings.json', 'codex/config.toml', 'copilot/hooks.json',
-      'cursor/hooks.json', 'gemini/settings.json'];
+    // The same copy of core, with the variable of one command of each fragment of a shell
+    // runtime unquoted.
+    const files = ['codex/config.toml', 'copilot/hooks.json', 'cursor/hooks.json',
+      'gemini/settings.json'];
     for (const file of files) {
       const core = copyCore();
       const target = path.join(core, 'settings', file);
@@ -144,6 +181,16 @@ test('the script exits 0 on the real folder and 1 on a fragment with an unquoted
       assert.match(ran.out, /SC2086/, file);
     }
   });
+
+test('the script exits 1 on a Claude Code command whose program has no path', () => {
+  const core = copyCore();
+  const target = path.join(core, 'settings', 'claude', 'settings.json');
+  fs.writeFileSync(target, fs.readFileSync(target, 'utf8')
+    .replace('"command": "/usr/bin/env"', '"command": "env"'));
+  const ran = cli(core);
+  assert.equal(ran.status, 1, ran.out);
+  assert.match(ran.out, /^claude\/settings\.json: name the program env by its absolute path\.$/m);
+});
 
 test('the script fails on a missing shellcheck when CI is set, and skips it when not', () => {
   // A PATH with sh and bash only. node is started by its full path.

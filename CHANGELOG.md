@@ -2760,6 +2760,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each runtime hook starts `node` with an empty environment and takes the session's
+  environment from the file in `qory.session_env` of `inputs.json`, so no variable that the
+  agent sets later reaches a hook; Claude Code starts its hooks with no shell.
+
 - `analyze-feedback` runs in its own process and records `changes-requested` when
   `feedback build` prints "Build: needed", so `then` moves Deliver back to Build, and
   `passed` otherwise, also when it finds no new feedback, so that fixes that an earlier run
@@ -4312,10 +4316,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `disableAllHooks` to `false`, so a user's settings file cannot switch off the hook. On
   Gemini CLI, Cursor and Copilot CLI, a hook before each tool call denies a write of
   `.reports/*.json` and a shell command on `.reports` other than `checks.cjs`, also as text
-  that Copilot CLI's `write_bash` types into a running shell. On Gemini CLI, the settings
-  keep `QORY_RUN_ID`, `QORY_RUN_API`, `QORY_HARNESS_HOME` and the proxy variables in the
-  hooks' environment, which Gemini CLI otherwise clears when `GITHUB_SHA` is set. `report`
-  run again on unchanged bytes adds no result, so it counts no fix.
+  that Copilot CLI's `write_bash` types into a running shell. `report` run again on unchanged
+  bytes adds no result, so it counts no fix.
 - An answer settles what it states. An answer that states limits and gives the choice back,
   such as "Keep the current PostgreSQL. What do you recommend for the report tables?",
   settles only those limits. Before, the run read every answer as a full choice: a writer

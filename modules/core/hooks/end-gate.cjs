@@ -6,13 +6,13 @@
 // folder exists, as checks.cjs lists. Else it is .qory/artifacts under the first folder that
 // has .qory/artifacts, from CLAUDE_PROJECT_DIR up when it is set, else from the working
 // folder up, up to the folder with .git or /. So a session in a subfolder of the checkout
-// checks the checkout's folder. Claude Code sets CLAUDE_PROJECT_DIR to the project folder,
-// and Gemini CLI to the session's working folder, which can be a subfolder of the checkout,
-// so the walk starts there too. checks.cjs end checks nothing outside a run, when the
-// harness home has no inputs.json, so a /tmp/qory-artifacts left from an earlier run never
-// stops a session outside a run.
+// checks the checkout's folder. Claude Code gives the project folder as the hook's argument,
+// and its adapters set CLAUDE_PROJECT_DIR to it. checks.cjs end checks nothing outside a run,
+// when the harness home has no inputs.json, so a /tmp/qory-artifacts left from an earlier run
+// never stops a session outside a run.
 //
-// The adapter lies at <home>/hooks/, where <home> is the composed harness, QORY_HARNESS_HOME.
+// The adapter lies at <home>/hooks/, where <home> is the composed harness. hook-env.cjs sets
+// QORY_HARNESS_HOME to <home>, from the adapter's path.
 // checks.cjs lies at <home>/modules/core/skills/running-a-workflow/checks.cjs.
 //
 // In a run, qory writes a copy of the run's inputs.json at $QORY_HARNESS_HOME/inputs.json.
@@ -20,7 +20,6 @@
 // `end <folder> --inputs <file>`, so that end reads the extensions of the harness from the
 // same file as the push check; else `end <folder>`, which reads .qory/harness-report.json of
 // the working folder.
-// The hook takes that file only from the variable, never from a path that it builds.
 //
 // In the session of a hook's agent, when that file has the member qory.hook_session, the hook
 // runs no check and lets the session end: qory checks the report of the hook after its agent
@@ -291,7 +290,7 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
 // its name on the disk, or null when none is known. It never reads the cwd of the hook's
 // input, which on Codex is the folder that the model gives a shell call
 // (core/src/tools/handlers/unified_exec/exec_command.rs:349-364 of Codex 0.167.2):
-// - on Claude Code, CLAUDE_PROJECT_DIR, which Claude Code sets for each hook;
+// - on Claude Code, CLAUDE_PROJECT_DIR, which the adapter sets from the hook's argument;
 // - on Codex, start, the folder that the hook process runs in. Codex runs every hook in the
 //   folder of the session (core/src/hook_runtime.rs:264-269,
 //   hooks/src/engine/command_runner.rs:281).

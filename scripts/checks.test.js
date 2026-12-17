@@ -13146,6 +13146,25 @@ function harnessHome() {
   return home;
 }
 
+let sessionFiles = 0;
+
+// hookArgs writes env as the session's environment of the harness home of script, a hook at
+// <home>/hooks/, as Forager and qory write it in a run: to a new file, whose path goes to
+// qory.session_env of <home>/inputs.json, when the home has one. The hook reads its environment
+// from that file alone. It returns the arguments of node for the hook: on Claude Code, also the
+// project folder, which the command gives as an argument.
+function hookArgs(script, env) {
+  const inputs = path.join(path.dirname(path.dirname(script)), 'inputs.json');
+  if (fs.existsSync(inputs)) {
+    const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+    const file = path.join(tmp, `session-env-${sessionFiles += 1}.json`);
+    fs.writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(env)
+      .filter(([, value]) => typeof value === 'string'))));
+    fs.writeFileSync(inputs, JSON.stringify({ ...data, qory: { ...data.qory, session_env: file } }));
+  }
+  return script.endsWith('-claude.cjs') ? [script, env.CLAUDE_PROJECT_DIR || ''] : [script];
+}
+
 // runHarnessHome returns a harnessHome with an inputs.json whose qory.run_id is run-1, as qory
 // writes it in a run: the end check from it runs in that run.
 function runHarnessHome() {
@@ -13198,7 +13217,8 @@ test('the scripts and hooks run in a repository whose package.json sets "type": 
     .filter((name) => /^(end-gate|tool-guard|reports-guard)-[a-z]+\.cjs$/.test(name));
   assert.equal(hooks.length, 10, hooks.join(', '));
   for (const name of hooks) {
-    const ran = node(`hooks/${name}`, [], input, work);
+    // Claude Code gives the project folder as the argument of its hooks.
+    const ran = node(`hooks/${name}`, name.endsWith('-claude.cjs') ? [work] : [], input, work);
     assert.equal(ran.status, 0, `${name}: ${ran.stdout}${ran.stderr}`);
     assert.doesNotMatch(`${ran.stdout}${ran.stderr}`, /crashed|did not run|ES module/, name);
   }
@@ -13325,11 +13345,13 @@ test('end-gate runs no check in the session of a hook\'s agent', (t) => {
     assert.deepEqual(gateModule.check({ cwd: work, script: none, env }), { status: 0, text: '' });
   }
   assert.equal(gateModule.HOOK_SESSION, 'hook_session');
-  // The adapters of Claude Code and Codex let the session end and print nothing.
-  const env = envWith({ hook_session: { report: '/r/report.json' } });
+  // The adapters of Claude Code and Codex let the session end and print nothing. They read
+  // the inputs.json of the home that they lie in.
+  composed.writeInputs(path.join(harness, 'inputs.json'),
+    { qory: { run_id: 'run-1', hook_session: { report: '/r/report.json' } } });
   for (const name of ['end-gate-claude.cjs', 'end-gate-codex.cjs']) {
-    const ran = spawnSync(process.execPath, [path.join(harness, 'hooks', name)],
-      { cwd: work, env, input: JSON.stringify({ cwd: work }), encoding: 'utf8' });
+    const ran = spawnSync(process.execPath, [path.join(harness, 'hooks', name), work],
+      { cwd: work, input: JSON.stringify({ cwd: work }), encoding: 'utf8' });
     assert.equal(ran.status, 0, `${name}: ${ran.stdout}${ran.stderr}`);
     assert.equal(`${ran.stdout}${ran.stderr}`, '', name);
   }
@@ -13530,6 +13552,9 @@ test('each end-gate adapter turns the end check into what its runtime reads', (t
   }
   const { spawnSync } = require('node:child_process');
   const home = runHarnessHome();
+  // The hook passes the home's inputs.json to the end check, as qory writes it in a run.
+  composed.writeInputs(path.join(home, 'inputs.json'), { qory: { run_id: 'run-1',
+    harness_extensions: {}, start_commits: [], start_artifacts: '' } });
   const work = path.join(tmp, `gate-${folders}`);
   fs.mkdirSync(path.join(work, '.qory'), { recursive: true });
   fs.mkdirSync(path.join(work, '.git'));
@@ -13542,7 +13567,8 @@ test('each end-gate adapter turns the end check into what its runtime reads', (t
   delete env.CLAUDE_PROJECT_DIR;
   const gate = (runtime, input, failures = 0, environment = env, from = home) => {
     fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures }));
-    return spawnSync(process.execPath, [path.join(from, 'hooks', `end-gate-${runtime}.cjs`)],
+    return spawnSync(process.execPath,
+      hookArgs(path.join(from, 'hooks', `end-gate-${runtime}.cjs`), environment),
       { input: JSON.stringify(input), env: environment, encoding: 'utf8' });
   };
   const finding = /^Fix the \d+ findings? of the spec draft/;
@@ -13604,7 +13630,7 @@ test('each end-gate adapter turns the end check into what its runtime reads', (t
     }
     if (script) fs.writeFileSync(path.join(running, 'checks.cjs'), script);
     const run = (runtime, input = { cwd: work }) => spawnSync(process.execPath,
-      [path.join(broken, 'hooks', `end-gate-${runtime}.cjs`)],
+      hookArgs(path.join(broken, 'hooks', `end-gate-${runtime}.cjs`), env),
       { input: JSON.stringify(input), env, encoding: 'utf8' });
     // Gemini CLI, Copilot CLI and Cursor end the turn on {} and show stderr.
     for (const [runtime, input] of [['gemini'], ['copilot'],
@@ -13854,10 +13880,11 @@ test('reports-guard reads a write of 250,000 path characters in under 1 second',
 
 test('each reports-guard adapter writes the deny of its runtime', () => {
   const { spawnSync } = require('node:child_process');
-  const home = harnessHome();
+  const home = runHarnessHome();
   const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home };
   const guard = (runtime, input) => {
-    const ran = spawnSync(process.execPath, [path.join(home, 'hooks', `reports-guard-${runtime}.cjs`)],
+    const ran = spawnSync(process.execPath,
+      hookArgs(path.join(home, 'hooks', `reports-guard-${runtime}.cjs`), env),
       { input: JSON.stringify(input), env, encoding: 'utf8' });
     // The Cursor adapter exits 2 on a deny, and prints nothing and exits 0 on a pass.
     if (runtime === 'cursor') {
