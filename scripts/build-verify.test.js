@@ -1182,10 +1182,10 @@ test('each JSON type fails each invalid sample in its push', () => {
       const root = fixture();
       const result = push(root, type, [name, sample.doc]);
       assert.equal(result.status, 1, `${type}: ${sample.why}\n${result.out}`);
-      // The lock checks the approval of the criteria before the schema, and the verification
-      // reads the criteria first.
-      const before = { 'acceptance-lock': 'approval, ', verification: 'criteria, ' }[type] ||
-        '(compact JSON, )?';
+      // The lock checks the approval of the criteria before the schema, the verification reads
+      // the criteria first, and a push of demo evidence checks the workflow of the session first.
+      const before = { 'acceptance-lock': 'approval, ', verification: 'criteria, ',
+        'demo-evidence': 'workflow, ' }[type] || '(compact JSON, )?';
       assert.match(result.lines.at(-1),
         new RegExp(`^Checked ${type} \\(${name}\\): ${before}schema; `));
     }
@@ -4692,6 +4692,33 @@ function withScript(doc = SCRIPT_DOC) {
 test('demo-evidence: a passed film passes check and push', () => {
   passes(push(withScript(), 'demo-evidence', ['scenario-1.json', EVIDENCE_DOC]), 'demo-evidence');
   passes(check(withScript(), 'demo-evidence', ['scenario-1.json', EVIDENCE_DOC]), 'demo-evidence');
+});
+
+test('demo-evidence: a push only from Record demos, or from no session', () => {
+  const evidence = ['scenario-1.json', EVIDENCE_DOC];
+  // session returns the environment of a session of workflow, and with none one with no
+  // QORY_SESSION_WORKFLOW.
+  const session = (workflow) => {
+    const env = { ...process.env, QORY_SESSION_WORKFLOW: workflow };
+    if (!workflow) delete env.QORY_SESSION_WORKFLOW;
+    return env;
+  };
+  const pushed = (env) => {
+    const folder = path.join(tmp, `files-${++folders}`);
+    fs.mkdirSync(folder);
+    write(folder, ...evidence);
+    return call({ cwd: pushStore(withScript(), 'demo-evidence'), artifacts: [], env },
+      ['push', 'demo-evidence', path.join(folder, evidence[0])]);
+  };
+  exactly(pushed(session('verify-implementation')), 'Push no demo evidence from this session: ' +
+    'only Record demos pushes it.\nThis session runs the workflow verify-implementation.');
+  passes(pushed(session('record-demos')), 'demo-evidence');
+  passes(pushed(session()), 'demo-evidence');
+  // The check in the session reads no workflow.
+  const root = withScript();
+  write(root, ...evidence);
+  passes(call({ cwd: tmp, artifacts: [root], env: session('verify-implementation') },
+    ['check', 'demo-evidence', path.join(root, evidence[0])]), 'demo-evidence');
 });
 
 test('demo-evidence: a scenario with a demo script', () => {
