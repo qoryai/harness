@@ -28,7 +28,8 @@
 // in Qory Apiary, and so does {feedback: new} on a loop, an input or an output.
 // The stub models no cancelled run and no withdrawn version, which
 // the check of Qory Apiary leaves out. A key or a condition that this file does not run
-// throws, so a test cannot pass over it.
+// throws, so a test cannot pass over it; full_suite of an entry, which decides only whether
+// qory runs the full suite after the session, is allowed and has no effect here.
 'use strict';
 
 const fs = require('node:fs');
@@ -325,7 +326,8 @@ function runStage(stage, item, qory) {
       rounds = round;
       let ran = false;
       for (const [j, one] of body.entries()) {
-        only(one, ['workflow', 'when', 'unless', 'return'], `an entry of the loop at ${at}`);
+        only(one, ['workflow', 'when', 'unless', 'return', 'full_suite'],
+          `an entry of the loop at ${at}`);
         if (one.return) {
           only(one.return, ['stage', 'limit'], `the return of an entry of the loop at ${at}`);
           if (one.return.stage !== stage.id) {
@@ -365,7 +367,7 @@ function runStage(stage, item, qory) {
       if (cause) return { runs, end: 'escalated', cause };
       continue;
     }
-    only(entry, ['workflow', 'when', 'unless', 'return'], `the entry at ${at}`);
+    only(entry, ['workflow', 'when', 'unless', 'return', 'full_suite'], `the entry at ${at}`);
     if (entry.return) only(entry.return, ['stage', 'limit'], `the return of the entry at ${at}`);
     if (!holds(item, entry, `${at}`)) continue;
     const verdict = start(entry, `${at}`, rounds);

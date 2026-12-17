@@ -4547,6 +4547,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `write-acceptance-checks` sets `full_suite: false` in `process.yaml`, so no full suite runs
+  after it. Its new checks fail by design, so the suite was always red, and it took time.
 - `changes` makes a full run when HEAD does not descend from the commit of the acceptance
   lock, such as a commit that a run stored before its push failed. Before, the run compared
   with that lock and kept locked checks that no checkout had.

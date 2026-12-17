@@ -1444,11 +1444,13 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '      sequence:',
     // write-acceptance-checks and review-implementation return to Build's own id, inside their
     // loops: a go_back point of their run starts Build again at its plan. The plan and
-    // implement-plan, which records no request for changes, have none.
+    // implement-plan, which records no request for changes, have none. The new checks fail by
+    // design, so no full suite runs after write-acceptance-checks.
     ...['plan-implementation', 'write-acceptance-checks'].flatMap((workflow) => ['        - loop:',
       '            rounds: 2', '            body:', `              - workflow: ${workflow}`,
       ...(workflow === 'plan-implementation' ? []
-        : ['                return: {stage: st_6ns22c4pav, limit: 2}']),
+        : ['                return: {stage: st_6ns22c4pav, limit: 2}',
+          '                full_suite: false']),
       '          unless: {track: fast-track}']),
     '        - loop:',
     '            rounds: 2',
@@ -1503,7 +1505,8 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   const readme = fs.readFileSync(path.join(MODULES, 'software-factory/README.md'), 'utf8');
   assert.doesNotMatch(readme, /\d\s+rounds/);
   assert.deepEqual(stageOf('Build').sequence.slice(0, 2), [{ workflow: 'plan-implementation' },
-    { workflow: 'write-acceptance-checks', return: { stage: 'st_6ns22c4pav', limit: 2 } }]
+    { workflow: 'write-acceptance-checks', return: { stage: 'st_6ns22c4pav', limit: 2 },
+      full_suite: false }]
     .map((entry) => ({ loop: { rounds: 2, body: [entry] }, unless: { track: 'fast-track' } })));
   assert.deepEqual(stageOf('Build').sequence.slice(2).map((entry) => [Object.keys(entry),
     Object.keys(entry.loop), entry.unless || entry.when]), [
@@ -1630,8 +1633,9 @@ test('Build on a qory stub: a go_back point of the checks or the review starts B
 test('Build on a qory stub: the plan and the checks have no condition on the criteria, before the loop', () => {
   const build = stageOf('Build');
   const BACK = { return: { stage: build.id, limit: 2 } };
+  const CHECKS = { ...BACK, full_suite: false };
   assert.deepEqual(build.sequence.slice(0, 2), PLANNED.map((workflow, at) =>
-    ({ loop: { rounds: 2, body: [{ workflow, ...(at === 1 ? BACK : {}) }] },
+    ({ loop: { rounds: 2, body: [{ workflow, ...(at === 1 ? CHECKS : {}) }] },
       unless: { track: 'fast-track' } })));
   assert.deepEqual(build.sequence[2].loop.body, [{ workflow: 'implement-plan' },
     { workflow: 'review-implementation', ...BACK }]);
