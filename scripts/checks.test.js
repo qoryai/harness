@@ -10505,6 +10505,20 @@ test('fixes prints each point run_again of a verdict changes-requested, to fix f
   ]);
 });
 
+// A red hook with no ledger posts changes-requested with one point run_again per blocking
+// finding, or "The hook hook-<index> is red." when the finding's point does not fit a verdict.
+test('fixes prints the points of a red hook as it prints those of a review', () => {
+  const result = fixesWith({ verdict: 'changes-requested', points: [
+    { text: 'The lint check failed on 2 files.', action: 'run_again' },
+    { text: 'The hook hook-0 is red.', action: 'run_again' }],
+  version: { id: 'av_5', number: 5 } });
+  assert.equal(result.status, 0);
+  assert.deepEqual(result.lines, ['Fix first: The lint check failed on 2 files.',
+    'Fix first: The hook hook-0 is red.',
+    'Checked the newest verdict of the work item: changes-requested, so the round fixes 2 ' +
+      'points first.']);
+});
+
 // returnWith runs fixes after a return: the work item is in SHAPE, inputs lists version 5 of
 // verdict, av_5, with from: return, the newest verdict is newest, and body, when it is not
 // undefined, is the verdict.json of that version in the artifact folder.
