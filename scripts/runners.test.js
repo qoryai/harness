@@ -38,7 +38,7 @@ const TOKEN = `ghp_${'A1b2C3d4E5'.repeat(4)}`;
 
 // The test runner of each checkout: it runs each test file of its arguments, or every file of
 // tests/, and writes out/junit.xml. FAKE_MODE changes it: zero writes no test, skip skips one,
-// exit runs as real and then exits 1,
+// skipfail skips one and fails one more in the first file, exit runs as real and then exits 1,
 // nowrite writes no file, sleep never ends, once fails each test on the first call of the
 // file FAKE_COUNT and passes later, and git writes the exit status of git rev-parse to
 // FAKE_COUNT, then runs as real. copy writes to FAKE_COUNT which files the copy of a probe
@@ -106,9 +106,13 @@ else if (mode !== 'nowrite') {
     if (['real', 'git', 'copy', 'ref', 'status', 'pause', 'exit'].includes(mode)) {
       try { require(path.resolve(file)); } catch { failed = true; }
     }
-    const body = mode === 'skip' ? '<skipped/>' : failed ? '<failure message="x"/>' : '';
+    const body = ['skip', 'skipfail'].includes(mode) ? '<skipped/>'
+      : failed ? '<failure message="x"/>' : '';
     return '<testcase name="' + file + '" file="' + file + '">' + body + '</testcase>';
   });
+  if (mode === 'skipfail') {
+    cases.push('<testcase name="failed" file="' + files[0] + '"><failure message="x"/></testcase>');
+  }
   fs.mkdirSync('out', { recursive: true });
   fs.writeFileSync('out/junit.xml', '<testsuites><testsuite name="t">' + cases.join('') +
     '</testsuite></testsuites>');
@@ -723,6 +727,10 @@ test('run targeted: a red result exits 0, and a run with no result exits 1', () 
     assert.equal(none.status, 1, `${mode}: ${none.out}`);
     assert.equal(lastRecord(dir).state, 'red', mode);
   }
+  // A skip beside a failed test is a result: the failure.
+  const skipped = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'skipfail' } });
+  assert.equal(skipped.status, 0, skipped.out);
+  assert.match(skipped.lines.at(-1), /: red, \d+ tests?\.$/);
 });
 
 test('run targeted: the record keeps the fix and the cause of a finding as two reasons', () => {

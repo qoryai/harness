@@ -299,7 +299,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     }
     if (!findings.length && result.exit !== 0 && !only) findings.push(words.exit(result.exit));
     return { state: findings.length ? 'red' : 'green', ...found(findings), counts,
-      unknown: counts.tests === 0 || skipped > 0 };
+      // A skip beside a failed test still gives a result: the failure.
+      unknown: counts.tests === 0 || (skipped > 0 && counts.failed === 0) };
   }
 
   // narrowed returns counts, as a reader returns them, with only the testcases whose file only
