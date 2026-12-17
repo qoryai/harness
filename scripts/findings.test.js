@@ -195,6 +195,13 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
   }
 });
 
+test('reviewing-changes blocks a change to an agent settings file that nobody asked for', () => {
+  const severity = REVIEWING.split('\n## Severity\n')[1].split('\n## ')[0].replace(/\s+/g, ' ');
+  assert.ok(severity.includes('- A change to an agent settings file of the project, such as ' +
+    '`CLAUDE.md`, `AGENTS.md`, `.claude/settings.json` or `.mcp.json`, is `blocking` when the ' +
+    'work item does not ask for it. Its fix: undo the change. Harness files are no such files.'));
+});
+
 test('judging-findings defines a blocking finding word for word, and lists the values', () => {
   assert.ok(JUDGING.replace(/\s+/g, ' ').includes('A blocking finding is as "Severity" of ' +
     '`reviewing-changes` lists: what the work item asks for is its acceptance criteria. A ' +
