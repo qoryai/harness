@@ -538,17 +538,23 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
 // LOCK_COMMIT, the commit of the lock of liftStore, is the commit that withLockCommit makes.
 const LOCK_COMMIT = 'f0dd3d49487e82733743f688c9094f12e56f0eeb';
 
-// withLockCommit makes LOCK_COMMIT, a commit with no files, the HEAD of the repository at dir.
-function withLockCommit(dir) {
+// headCommit makes a commit with no files, with the message message and the parent parent
+// unless it is null, the HEAD of the repository at dir, and returns its id.
+function headCommit(dir, message, parent = null) {
   const at = '2026-11-15T09:00:00Z';
   const env = { ...process.env, GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL:
     'sam@example.com', GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com',
     GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
   const made = childProcess.execFileSync('git', ['-C', dir, '-c', 'commit.gpgSign=false',
-    'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'The commit of the lock'],
-  { env, encoding: 'utf8' }).trim();
-  assert.equal(made, LOCK_COMMIT);
-  childProcess.execFileSync('git', ['-C', dir, 'update-ref', 'HEAD', LOCK_COMMIT]);
+    'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', message,
+    ...(parent === null ? [] : ['-p', parent])], { env, encoding: 'utf8' }).trim();
+  childProcess.execFileSync('git', ['-C', dir, 'update-ref', 'HEAD', made]);
+  return made;
+}
+
+// withLockCommit makes LOCK_COMMIT the HEAD of the repository at dir.
+function withLockCommit(dir) {
+  assert.equal(headCommit(dir, 'The commit of the lock'), LOCK_COMMIT);
 }
 
 // liftCase returns { dir, a, b, helper, call, home } for a new working folder, with the files of
@@ -556,10 +562,11 @@ function withLockCommit(dir) {
 // that folder has a copy of the whole store first, as earlier pulls and an agent can leave it.
 // call(input, runtime, env) runs the guard with the lock read from that store, as in a run, from
 // home, a harness home of a run, and no file of change mode exists. The HEAD of the working
-// folder is the commit of the lock, unless options.lost is set.
+// folder is the commit of the lock, or another commit with options.lost.
 function liftCase(options = {}, pulls = {}) {
   const dir = working();
-  if (!options.lost) withLockCommit(dir);
+  if (options.lost) headCommit(dir, 'A commit that the lock does not know');
+  else withLockCommit(dir);
   for (const file of [OTHER_PATH, HELPER_PATH]) {
     fs.writeFileSync(path.join(dir, file), CHECK_TEXT);
   }
@@ -637,6 +644,11 @@ test('the guard lifts every check for the writer when the checkout lacks the com
   // The lift is for the writer only.
   firstLine(lost.call(writeOf(lost.a, 'harness:implementer')), LOCKED_START);
   firstLine(lost.call(writeOf(lost.a, null)), LOCKED_START);
+  // A HEAD that descends from the commit of the lock keeps the check of an unchanged
+  // criterion locked.
+  const later = liftCase({ v2: [AC1, AC4] });
+  headCommit(later.dir, 'A commit after the lock', LOCK_COMMIT);
+  firstLine(later.call(writeOf(later.a)), LOCKED_START);
 });
 
 test('the guard lifts the check of a criterion that the criteria no longer have', () => {

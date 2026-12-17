@@ -49,7 +49,7 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
    .demo", `.demo/<id>.json` is built. With the last line "Wrote no demo script." and a
    first line "Fix the scenario", run `step end <step> failed`, and end as "Failures"
    lists, with that line's cause. With that last line and another first line, do "Start
-   the author again". With 1, end as "Failures" lists.
+   the author again". With 1, run `step end <step> failed`, and end as "Failures" lists.
 5. Run `<skill folder>/checks.cjs demo check <id> --inputs <inputs>`, and take only the
    lines about `<id>`.
    - With a fault line that starts with "Keep the script of": when a line starts with
@@ -58,7 +58,7 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
      cause "its script needs a third correction, and a script has 2".
    - With another fault line, the first line of each fault is the fix: do "Start the author
      again", with those lines.
-   - With 1, end as "Failures" lists.
+   - With 1, run `step end <step> failed`, and end as "Failures" lists.
    - With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the
      path of the report file, and count the start: for the first review of `script:<id>`,
      `starts <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other
