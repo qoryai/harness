@@ -307,7 +307,7 @@ test('findings open: a blocking finding of the stage is Fix first, the other is 
   assert.deepEqual(result.lines, [
     'Fix first: f3 (blocking, from code-reviewer, src/main.ts:12): <what is wrong in the first ' +
       'finding>',
-    'Left unfixed: f4 (non-blocking, open, stage build, from security-reviewer): <what is wrong ' +
+    'Left unfixed: f4 (non-blocking, open, from security-reviewer): <what is wrong ' +
       'in the second finding>',
     expectedLast(2, 1, 1),
   ]);
@@ -325,7 +325,7 @@ test('findings open: only non-blocking findings are Left unfixed and exit 0, wit
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0);
   assert.equal(result.lines.length, 2, result.out);
-  assert.match(result.lines[0], /^Left unfixed: f4 \(non-blocking, open, stage build, /);
+  assert.match(result.lines[0], /^Left unfixed: f4 \(non-blocking, open, /);
   assert.equal(result.lines[1], expectedLast(5, 0, 1));
 });
 
@@ -357,7 +357,7 @@ test('findings open: an accepted finding is Left unfixed, and a closed one is no
   const result = call(['findings', 'open', put(data)]);
   assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [
-    'Left unfixed: f7 (blocking, accepted, stage plan, from plan-reviewer, src/main.ts:12): ' +
+    'Left unfixed: f7 (blocking, accepted, from plan-reviewer, src/main.ts:12): ' +
       '<what is wrong in the first finding>',
     expectedLast(4, 0, 1),
   ]);
@@ -493,7 +493,7 @@ test('findings open: 201 findings print 200, Fix first first, and one line that 
   assert.equal(result.lines.length, 202, result.out);
   assert.match(result.lines[0],
     /^Fix first: f201 \(blocking, from code-reviewer, src\/main\.ts:12\): Fix the point 201\./);
-  assert.match(result.lines[1], /^Left unfixed: f1 \(non-blocking, open, stage build, /);
+  assert.match(result.lines[1], /^Left unfixed: f1 \(non-blocking, open, /);
   assert.match(result.lines[199], /^Left unfixed: f199 /);
   assert.equal(result.lines[200], `Left unfixed: 1 more findings in ${quoted(file)}`);
   assert.equal(result.lines[201], expectedLast(1, 1, 200));
@@ -1366,7 +1366,7 @@ test('findings open: only open findings print, with their source and a dispute',
   assert.deepEqual(result.lines.slice(0, 2), [
     'Fix first: f1 (blocking, from code-reviewer, disputed, src/main.ts:12): <what is wrong ' +
       'in the first finding>',
-    'Left unfixed: f2 (non-blocking, open, stage verify, from criterion AC-3): <what is wrong ' +
+    'Left unfixed: f2 (non-blocking, open, from criterion AC-3): <what is wrong ' +
       'in the second finding>']);
   assert.match(result.lines[2], /round 3 has 1 finding to fix first and 1 left unfixed\./);
 });
@@ -1381,7 +1381,7 @@ test('findings open: the five kinds of a source print with the labels of softwar
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0, result.out + result.err);
   assert.deepEqual(result.lines.slice(0, 5), kinds.map(([, , shown], at) =>
-    `Left unfixed: f${at + 1} (non-blocking, open, stage build, from ${shown}): <what is ` +
+    `Left unfixed: f${at + 1} (non-blocking, open, from ${shown}): <what is ` +
     'wrong in the second finding>'));
 });
 

@@ -157,8 +157,8 @@ function returned(io, qory, all, stage) {
 // io.spawn, when a caller sets it, replaces spawnSync. In a run, it reads the work item through
 // the cache of lib/lock-cache.cjs.
 function fixes(io) {
-  const skip = 'Go on with no point to fix first.\n';
-  const { qory, item, stage, returns } = lookup(io, 'fixes', skip.trim());
+  const skip = 'Go on with no point to fix first.';
+  const { qory, item, stage, returns } = lookup(io, 'fixes', skip);
   const back = returned(io, qory, returns, stage);
   const sum = (lines, last) => {
     return { lines: back ? [...back.lines, WENT_BACK + plainLine(back.file), ...lines] : lines,
@@ -173,7 +173,7 @@ function fixes(io) {
   if (newest === null) return sum([], `${what} it has none, so no point comes first.`);
   if (!isObject(newest) || typeof newest.verdict !== 'string' ||
       !(newest.points === undefined || newest.points === null || Array.isArray(newest.points))) {
-    throw new Missing(`${skip}The verdict that ${qory} work-item show printed is no object ` +
+    throw new Missing(`${skip}\nThe verdict that ${qory} work-item show printed is no object ` +
       'with a verdict and a list of points.');
   }
   const name = plainLine(newest.verdict);

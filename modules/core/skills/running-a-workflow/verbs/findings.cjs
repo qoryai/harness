@@ -1,8 +1,9 @@
 // findings open: the findings that the next session fixes first, and those left unfixed. qory
-// writes the open and accepted findings of every stage to open-findings.json in the inputs
-// folder of the session. open prints a line Fix first: for each open blocking finding of the
-// work item's stage or of a stage that returned it, and a line Left unfixed: for each other
-// one, and exits 0. It reads the file and the work item, and writes nothing.
+// writes the open findings of every stage (accepted ones too, once qory writes them) to
+// open-findings.json in the inputs folder of the session. open prints a line Fix first: for
+// each open blocking finding of the work item's stage or of a stage that returned it, and a
+// line Left unfixed: for each other one, and exits 0. It reads the file and the work item, and
+// writes nothing.
 //
 // findings round <reports> --reviewers <names> [--suite <file>] [--previous <file>]: the
 // findings that are open after the round of a review session. It reads <reports>/<name>.json
@@ -109,7 +110,7 @@ function open(io, file) {
     ...first.slice(0, shown).map((one) =>
       `${FIX_FIRST}${one.id} (${one.severity}, from ${one.from}${tail(one)}`),
     ...left.slice(0, MAX_FINDING_LINES - shown).map((one) => `${LEFT}${one.id} ` +
-      `(${one.severity}, ${one.state}, stage ${one.stage}, from ${one.from}${tail(one)}`),
+      `(${one.severity}, ${one.state}, from ${one.from}${tail(one)}`),
   ];
   if (first.length > shown) {
     lines.push(`${FIX_FIRST}${first.length - shown} more findings in ${fullQuote(full)}`);
@@ -118,8 +119,8 @@ function open(io, file) {
     lines.push(`${LEFT}${left.length - MAX_FINDING_LINES + shown} more findings in ` +
       fullQuote(full));
   }
-  return { lines, last: `Checked ${name}: round ${round} has ${plural(first.length, 'finding')} ` +
-    `to fix first and ${left.length} left unfixed.` };
+  return { lines, last: `Checked ${name}: round ${round} has ` +
+    `${plural(first.length, 'finding')} to fix first and ${left.length} left unfixed.` };
 }
 
 // The entry of the finding of a full suite that failed or did not run, as qory names it.
