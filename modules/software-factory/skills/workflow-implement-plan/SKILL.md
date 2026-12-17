@@ -126,8 +126,8 @@ A folder of the run is an entry of `qory.change_requests` whose `why` is `source
   step 4, give the planner the line `Folders: <name> at <folder>; <name> at <folder>`, one
   item per folder, in the order of the list, and for each folder the line "Module lines of
   <name>:", then the lines that `<skill folder>/checks.cjs commands --inputs <inputs>
-  --folder <name>` prints, also with 1. With 2 or 3, end as "Failures" lists for the checks
-  script.
+  --folder <name>` prints, also its findings. With 2 or 3, end as "Failures" lists for the
+  checks script.
 
 ## A finding in a folder of this run only
 

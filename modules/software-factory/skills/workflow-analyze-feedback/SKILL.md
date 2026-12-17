@@ -107,8 +107,8 @@ is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
 
 1. Skip a group with `waiting`.
 2. When the group has `adds`, run `<skill folder>/checks.cjs feedback amended <output>
-   --decision <decision>` before the writer starts. With 1 and a first line that starts
-   with `Push version <N> again with --decision <decision>`, start no writer, and run
+   --decision <decision>` before the writer starts. With a first line that starts with
+   `Push version <N> again with --decision <decision>`, start no writer, and run
    `<qory> artifact push acceptance-criteria
    <folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision <decision>`,
    also when nothing changed. Then end as "Points" lists, with each `answer` point of this
@@ -118,10 +118,11 @@ is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
    line "A change from a person's feedback:" and the group's JSON line after it, unchanged,
    and no other source or note.
 4. Run `<skill folder>/checks.cjs feedback amended <output> --decision <decision>`, with
-   `--same <id>` for each point on the writer's list "Already so:". With 1, start the
-   writer again with each finding quoted, at most twice, then run `feedback amended` again.
-   When it still exits with 1, do "A change that the run could not write". With 2 or 3, end
-   as "Failures" lists for the checks script.
+   `--same <id>` for each point on the writer's list "Already so:". Each line before its
+   last line that starts at column 0 is a finding. With a finding, start the writer again
+   with each finding quoted, at most twice, then run `feedback amended` again. When it still
+   prints a finding, do "A change that the run could not write". With 2 or 3, end as
+   "Failures" lists for the checks script.
 5. Run `check <output>` as "Check before each review" lists; after each start of the writer
    for it, do step 4 again. Count the start of `<reviewer>` with
    `analyze-feedback-<n>-<reviewer>-<decision>` as `<name>`, and start it with the input

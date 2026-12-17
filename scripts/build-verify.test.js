@@ -1841,7 +1841,7 @@ test('Build on a qory stub: a note with one criterion change makes one linked cr
       // A draft that also changes ac-3 fails with one finding, and the good draft is written back.
       assert.ok(draft.includes('closed on 25 December'));
       const wider = amended(draft.replace('closed on 25 December', 'closed on 26 December'));
-      assert.equal(wider.status, 1, wider.out);
+      assert.equal(wider.status, 0, wider.out);
       assert.ok(wider.lines.includes('Restore ac-3 in acceptance-criteria.json.'), wider.out);
       assert.equal(wider.lines.at(-1), 'Checked acceptance-criteria.json against version 1 ' +
         `for ${decision}: 1 finding.`);

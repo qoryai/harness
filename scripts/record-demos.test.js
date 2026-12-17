@@ -1466,7 +1466,7 @@ test('demo check: a frozen script that Verify faulted is a correction, and the t
   };
   const rows = [done('script:scenario-2', frozenText)];
   const faulted = checking(rows, fault);
-  assert.equal(faulted.status, 1, faulted.out);
+  assert.equal(faulted.status, 0, faulted.out);
   assert.deepEqual(faulted.out.split('\n').slice(0, 3), [
     'Fix the actions of scenario-2: Verify found the script at fault in step 1.',
     '  "The target matches no element."',
@@ -1478,7 +1478,7 @@ test('demo check: a frozen script that Verify faulted is a correction, and the t
   }
   const three = [...rows, done('script:scenario-2#2', 'b'), done('script:scenario-2#3', 'c')];
   const refused = checking(three, fault);
-  assert.equal(refused.status, 1, refused.out);
+  assert.equal(refused.status, 0, refused.out);
   assert.equal(refused.out.split('\n')[0], 'Keep the script of scenario-2 as it is: it has had ' +
     '2 corrections, and a third is refused.');
 });

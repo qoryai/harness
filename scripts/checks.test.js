@@ -139,7 +139,7 @@ function withCriteria(change) {
 
 // ANSWERS are the verbs that exit 0 with findings, because a session acts on them; lock
 // --verify and push exit 1 with findings.
-const ANSWERS = ['check', 'destinations', 'lock'];
+const ANSWERS = ['check', 'destinations', 'lock', 'commands'];
 
 function call(deps, argv) {
   let out = '';
@@ -6039,12 +6039,13 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
     vitest: COMMAND_ROWS.vitest, webpack: serveRows('npx webpack serve') });
   const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.test.ts']);
   const got = commands(plugin, checkout);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
     '  jest and vitest offer targeted commands for the same files, such as src/a.test.ts.',
     'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to vite or webpack.',
     '  vite and webpack offer serve check commands.',
+    'Checked the module picks of qory.yaml: 2 findings.',
   ]);
   // Three modules: the line after the fix names each, with no count.
   const three = commandModules({ ava: [{ kind: 'targeted', when: ['package.json'],
@@ -6087,18 +6088,19 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   // module offers.
   report({ targeted: 'vite', serve: 'webpack' });
   const wrong = commands(plugin, checkout);
-  assert.equal(wrong.status, 1, wrong.out);
+  assert.equal(wrong.status, 0, wrong.out);
   assert.deepEqual(wrong.findings, [
     'serve | npx webpack serve | none | none | none | module: webpack',
     'App address: http://localhost:3000/',
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. vite offers no targeted check command for this checkout.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   const bare = commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.test.ts']);
   fs.mkdirSync(path.join(bare, '.qory'));
   fs.writeFileSync(path.join(bare, '.qory/harness-report.json'), JSON.stringify({
     extensions: { 'software-factory': { check_commands: { targeted: 'jest', serve: 'vite' } } } }));
-  assert.deepEqual(commands(commandModules({ jest: COMMAND_ROWS.jest }), bare).findings.slice(-1),
-    ['Remove harness.extensions.software-factory.check_commands.serve from qory.yaml. No module offers serve check commands for this checkout.']);
+  assert.deepEqual(commands(commandModules({ jest: COMMAND_ROWS.jest }), bare).findings
+    .slice(-2, -1), ['Remove harness.extensions.software-factory.check_commands.serve from qory.yaml. No module offers serve check commands for this checkout.']);
   // A pick in another form, and of another kind, exits 3.
   report({ targeted: 3 });
   assert.equal(commands(plugin, checkout).status, 3);
@@ -6111,6 +6113,7 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   assert.deepEqual(commands(long, longCheckout).lines, [
     'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to one module.',
     '  vite-dev-server and webpack-dev-server-strict offer serve check commands.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   fs.mkdirSync(path.join(longCheckout, '.qory'));
   fs.writeFileSync(path.join(longCheckout, '.qory/harness-report.json'), JSON.stringify({
@@ -6118,12 +6121,14 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   assert.deepEqual(commands(long, longCheckout).lines, [
     'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to one module.',
     '  vite offers no serve check command for this checkout. vite-dev-server and webpack-dev-server-strict offer one.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   // One module with a long name: the line after the fix names it.
   const one = commandModules({ 'webpack-dev-server-for-monorepos': serveRows('npx webpack serve') });
   assert.deepEqual(commands(one, longCheckout).lines, [
     'Set harness.extensions.software-factory.check_commands.serve in qory.yaml to one module.',
     '  vite offers no serve check command for this checkout. webpack-dev-server-for-monorepos offers one.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
 });
 
@@ -6395,10 +6400,11 @@ test('commands --folder prints the lines of a folder, with the picks of its qory
     [`targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`]);
   // With no pick in the folder's qory.yaml, the finding names that file.
   const open = commands(plugin, checkout, '--inputs', inputsWith({}), '--folder', name);
-  assert.equal(open.status, 1, open.out);
+  assert.equal(open.status, 0, open.out);
   assert.deepEqual(open.findings, ['Set harness.extensions.software-factory.check_commands.' +
     'targeted in qory.yaml to jest or vitest. jest and vitest offer targeted commands for the ' +
-    `same files, such as src/a.test.ts. The file is ${folder}/qory.yaml.`]);
+    `same files, such as src/a.test.ts. The file is ${folder}/qory.yaml.`,
+    'Checked the module picks of qory.yaml: 1 finding.']);
   // An entry with no harness_extensions is a fault of the inputs.
   const fault = commands(plugin, checkout, '--inputs', inputsWith(undefined), '--folder', name);
   assert.equal(fault.status, 3, fault.out);
@@ -6454,10 +6460,11 @@ test('commands: with a kind to settle, the verb still prints the lines of the ot
     vitest: COMMAND_ROWS.vitest });
   const got = commands(plugin, commandCheckout(['pnpm-lock.yaml', 'package.json',
     'next.config.js', 'a.test.tsx']));
-  assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(-2), [
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(-3), [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
     '  jest and vitest offer targeted commands for the same files, such as a.test.tsx.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   assert.match(got.lines[0], /^serve \| .* \| module: nextjs$/);
 });
@@ -6467,28 +6474,30 @@ test('commands: Explore goes on with a pick to settle, and ends on a broken modu
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   const has = (text, ...phrases) => phrases.forEach((one) => assert.ok(text.includes(one), one));
   const explore = read('workflow-analyze-request');
-  has(explore, 'With 1, the run goes on, and adds no `run_again` point for it.',
+  has(explore, 'When its last line starts with "Checked the module picks", the run goes on, ' +
+    'and adds no `run_again` point for it',
     'Each finding is a module point, which only a person can settle.',
     'With 2 or 3, end the run as the section "Failures" lists for the checks script.',
     'the module lines, any module points, the lines');
-  has(explore, 'It prints the module lines of the other kinds first, or none, then the findings');
+  has(explore, 'it prints the module lines of the other kinds first, or none, then the findings');
   has(read('writing-proposals'), 'Only a person can settle a module point. List each under ' +
     '"What only a person can settle" as an `Add:` item');
   // In a run with no number, a module point never stops the push.
   has(explore, 'A module point never decides the direction, so it never stops the push');
   has(read('writing-proposals'), 'A module point needs no question to go on, and it never ' +
     'decides the direction: list it as "The commands" says, and the run still pushes the proposal.');
-  // The verb that Explore runs: 1 with the fix first for a pick to settle, 3 for a broken file.
+  // The verb that Explore runs: 0 with the fix first for a pick to settle, 3 for a broken file.
   const checkout = commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.test.ts']);
   const inputs = path.join(tmp, `explore-inputs-${++folders}.json`);
   fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {} },
     target: { kind: 'repository' } }));
   const open = commands(commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest }),
     checkout, '--inputs', inputs, '--only-with-target');
-  assert.equal(open.status, 1, open.out);
+  assert.equal(open.status, 0, open.out);
   assert.deepEqual(open.lines, [
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest.',
-    '  jest and vitest offer targeted commands for the same files, such as src/a.test.ts.']);
+    '  jest and vitest offer targeted commands for the same files, such as src/a.test.ts.',
+    'Checked the module picks of qory.yaml: 1 finding.']);
   const broken = commands(commandModules({ jest: '[' }), checkout, '--inputs', inputs,
     '--only-with-target');
   assert.equal(broken.status, 3, broken.out);
@@ -6533,10 +6542,11 @@ test('commands: targeted gets a line per module while no tracked file is of two'
   fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
     extensions: { 'software-factory': { check_commands: { targeted: 'jest' } } } }));
   const none = commands(plugin, checkout);
-  assert.equal(none.status, 1, none.out);
+  assert.equal(none.status, 0, none.out);
   assert.deepEqual(none.lines, [
     'Remove harness.extensions.software-factory.check_commands.targeted from qory.yaml.',
     '  jest offers no targeted check command for this checkout.',
+    'Checked the module picks of qory.yaml: 1 finding.',
   ]);
   // A pick still keeps one module for targeted.
   fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
@@ -6553,9 +6563,10 @@ test('commands: a tracked file of two targeted modules needs a pick, also with o
   const plugin = commandModules({ playwright: rows(['e2e/**']), tsx: rows(['**/*.ts']) });
   const checkout = commandCheckout(['package.json', 'src/a.ts', 'e2e/a.ts']);
   const got = commands(plugin, checkout);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [`${TARGETED_PICK} playwright or tsx.`,
-    '  playwright and tsx offer targeted commands for the same files, such as e2e/a.ts.']);
+    '  playwright and tsx offer targeted commands for the same files, such as e2e/a.ts.',
+    'Checked the module picks of qory.yaml: 1 finding.']);
   // With no such file, each module has its line.
   const apart = commands(plugin, commandCheckout(['package.json', 'src/a.ts', 'e2e/a.js']));
   assert.equal(apart.status, 0, apart.out);
@@ -6565,7 +6576,8 @@ test('commands: a tracked file of two targeted modules needs a pick, also with o
     tsx: rows(['**/*.ts']) });
   assert.deepEqual(commands(three, commandCheckout(['package.json', 'unit/a.js', 'e2e/a.ts']))
     .lines, [`${TARGETED_PICK} playwright or tsx.`,
-    '  playwright and tsx offer targeted commands for the same files, such as e2e/a.ts.']);
+    '  playwright and tsx offer targeted commands for the same files, such as e2e/a.ts.',
+    'Checked the module picks of qory.yaml: 1 finding.']);
   // The pick keeps one module, and its line is the one targeted line.
   fs.mkdirSync(path.join(checkout, '.qory'));
   fs.writeFileSync(path.join(checkout, '.qory/harness-report.json'), JSON.stringify({
@@ -6581,8 +6593,8 @@ test('commands: a tracked file of two targeted modules needs a pick, also with o
     `${long.slice(0, 39)}...${long.slice(-38)}.`);
   // A file name with a line break stays on the one line of the cause.
   const broken = commands(plugin, commandCheckout(['package.json', 'e2e/a\nb.ts']));
-  assert.equal(broken.status, 1, broken.out);
-  assert.equal(broken.lines.length, 2, broken.out);
+  assert.equal(broken.status, 0, broken.out);
+  assert.equal(broken.lines.length, 3, broken.out);
   assert.match(broken.lines[1], /such as e2e\/a b\.ts\.$/);
 });
 

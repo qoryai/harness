@@ -91,10 +91,12 @@ function call(deps, argv) {
     err: { write: (chunk) => { err += chunk; } },
     plugin: path.join(MODULES, 'core'), firstLine: first.firstLine, ...deps,
   });
-  // check answers the session: it exits 0 with findings, and its line on stderr counts them.
+  // check and feedback amended answer the session: they exit 0 with findings, and the line of
+  // check on stderr counts them.
   const verb = argv[0];
-  first.check(status, err, status !== 0 || verb === 'check');
-  return { status, out, err, lines: out.split('\n').filter(Boolean), verb };
+  const answers = verb === 'check' || (verb === 'feedback' && argv[1] === 'amended');
+  first.check(status, err, status !== 0 || answers);
+  return { status, out, err, lines: out.split('\n').filter(Boolean), verb, answers };
 }
 
 // run calls the checks script on root with a qory first on PATH whose `work-item show` prints
@@ -150,7 +152,7 @@ const passes = (result) => {
   if (result.verb === 'check') assert.match(result.err, /; 0 findings\.\n/, result.out);
 };
 const fails = (result, line) => {
-  assert.equal(result.status, result.verb === 'check' ? 0 : 1, result.out + result.err);
+  assert.equal(result.status, result.answers ? 0 : 1, result.out + result.err);
   if (result.verb === 'check') {
     assert.match(result.err, /; [1-9]\d* findings?\.\n/, result.out + result.err);
   }
@@ -1329,7 +1331,7 @@ test('feedback amended: a draft over 256 KB fails with the fix first, and a deep
   const padded = (size) => `${CRITERIA.trimEnd()}${' '.repeat(size - 1 -
     Buffer.byteLength(CRITERIA.trimEnd()))}\n`;
   const long = onCase(padded(most + 1));
-  assert.equal(long.status, 1, long.out + long.err);
+  assert.equal(long.status, 0, long.out + long.err);
   assert.deepEqual(long.lines, ['Cut acceptance-criteria.json to at most 256 KB.',
     `  acceptance-criteria.json has ${most + 1} bytes.`,
     'No part of acceptance-criteria.json was checked.']);
@@ -1979,10 +1981,10 @@ test('the group of a question answered with Add AC-N has the criterion of the pr
   fs.rmSync(path.join(taken, 'acceptance-criteria.json'));
   const before = run(taken, [], ['feedback', 'amended', 'acceptance-criteria', '--decision',
     'an_1']);
-  assert.equal(before.status, 1, before.out + before.err);
+  assert.equal(before.status, 0, before.out + before.err);
   assert.deepEqual(before.lines, takenLines);
   assert.ok(flat(WORKFLOW).includes('When the group has `adds`, run `<skill folder>/checks.cjs ' +
-    'feedback amended <output> --decision <decision>` before the writer starts. With 1 and a ' +
+    'feedback amended <output> --decision <decision>` before the writer starts. With a ' +
     'first line that starts with `Push version <N> again with --decision <decision>`, start ' +
     'no writer, and run `<qory> artifact push acceptance-criteria ' +
     '<folder>/acceptance-criteria/main/v<N>/acceptance-criteria.json --decision ' +
@@ -2323,7 +2325,8 @@ test('the undo of the change of a demo scenario is a criterion change on that sc
   fails(answerGroup(SCENARIOS), 'Change scenario-1 in demo-scenarios.md, or add --same p3.');
   passes(answerGroup(SCENARIOS, '--same', 'p3'));
   assert.equal(answerGroup(edit(SCENARIOS, ['The reply states that support is closed on 25 ' +
-    'December.', 'The reply states the closed day.'])).status, 1);
+    'December.', 'The reply states the closed day.'])).lines.at(-1).endsWith(' 0 findings.'),
+    false);
   // On the Fast track, which changes no demo scenarios, it is the fix.
   const fast = trackHome('fast-track');
   const data = undoPoint('fix');
@@ -2869,7 +2872,7 @@ test('the skill checks a taken id before any start of the writer of a group', ()
     WORKFLOW.indexOf('### A change that the run could not write')));
   const at = ['When the group has `adds`, run', 'starts with `Push version <N> again',
     'start no writer', '3. Start `<writer>`', '4. Run `<skill folder>/checks.cjs feedback ' +
-    'amended', 'With 1, start the writer again'].map((phrase) => text.indexOf(phrase));
+    'amended', 'With a finding, start the writer again'].map((phrase) => text.indexOf(phrase));
   assert.ok(at.every((place, n) => place >= 0 && (n === 0 || place > at[n - 1])), at.join(' '));
   // After the first start of the writer, no case of a taken id is left: the writer never
   // starts for a change that no draft can make.

@@ -152,9 +152,10 @@ Run the checks script once, after the copy of the destinations:
 <script folder>/checks.cjs commands --inputs <input file> --only-with-target
 ```
 
-With 0, its lines are the module lines. With 1, the run goes on, and adds no `run_again`
-point for it. It prints the module lines of the other kinds first, or none, then the
-findings, each with an indented line after it.
+When its last line starts with "Checked the module picks", the run goes on, and adds no
+`run_again` point for it: it prints the module lines of the other kinds first, or none, then
+the findings, each with an indented line after it, then that last line. Otherwise its lines
+are the module lines.
 With no module line before the findings, the module lines are the one line "No module
 offers check commands.". Each finding is a module point, which only a person can settle.
 Give each start of the proposal writer the module points, quoted: the first line of each,

@@ -1538,7 +1538,7 @@ test('demo run: a script that passes prints its sha256, and a step that fails ge
     `.demo/scenario-1.json is ${crypto.createHash('sha256').update(text).digest('hex')}.`);
   draft([{ do: 'click', target: '#nothing' }]);
   const failed = call(['demo', 'run', 'scenario-1', '--artifacts', pinned], deps);
-  assert.equal(failed.status, 1, failed.out + failed.err);
+  assert.equal(failed.status, 0, failed.out + failed.err);
   const lines = failed.out.trim().split('\n');
   assert.equal(lines[0], 'Fix step 1 in .demo/scenario-1.actions.json, then run demo write ' +
     'scenario-1.');
@@ -1549,7 +1549,7 @@ test('demo run: a script that passes prints its sha256, and a step that fails ge
     { do: 'click', target: '#nothing' }]);
   fs.writeFileSync(path.join(here.root, '.demo', 'scenario-1.json'), JSON.stringify(one));
   const setup = call(['demo', 'run', 'scenario-1', '--artifacts', pinned], deps);
-  assert.equal(setup.status, 1, setup.out + setup.err);
+  assert.equal(setup.status, 0, setup.out + setup.err);
   assert.equal(setup.out.trim().split('\n')[0],
     'Fix the setup in .demo/scenario-1.actions.json, then run demo write scenario-1.');
 });
