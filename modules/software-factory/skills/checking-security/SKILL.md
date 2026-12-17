@@ -53,10 +53,9 @@ and does not newly call.
 
 ## Blocking in this area
 
-- `blocking`, with a `failing input` traced through the quoted lines: an entry point of
-  steps 3 or 4 that a person with no right reaches; an input of step 4 that reaches a sink;
-  a real secret of step 5 in the change; a check of step 2 that a path skips; or a `failing
-  check`.
+- `blocking`, with any proof: an entry point of steps 3 or 4 that a person with no right
+  reaches; an input of step 4 that reaches a sink; a real secret of step 5 in the change; a
+  check of step 2 that a path skips.
 - `non-blocking`: a dependency or workflow setting of steps 6 to 8 that widens risk and that
   you cannot trace to a person who gains access, such as an unpinned version; a weak
   algorithm used for a value that grants no access; a break of a rule of the repository,

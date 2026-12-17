@@ -2782,6 +2782,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A finding is `blocking` only when it breaks an acceptance criterion, loses data, opens a
+  security hole or fails a required check, such as a failing test. A bug that breaks no
+  acceptance criterion is `non-blocking`. A change to an agent settings file, such as
+  `CLAUDE.md`, `AGENTS.md`, `.claude/settings.json` or `.mcp.json`, that the work item does
+  not ask for is `blocking`. Such a change, a security hole or data loss may have a `broken
+  rule` proof, and `findings round` takes it. `changes` counts only open `blocking` findings
+  as causes.
+- `findings open` prints `Fix first:` only for an open `blocking` finding of the work item's
+  stage, or of a stage that returned the work item, and `Left unfixed:` for each other open
+  or `accepted` finding. The session fixes or leaves an open one that is left unfixed, and
+  leaves an `accepted` one alone. `findings open` exits 3 when it cannot look up the work
+  item.
 - Each runtime hook starts `node` with an empty environment and takes the session's
   environment from the file in `qory.session_env` of `inputs.json`, so no variable that the
   agent sets later reaches a hook; Claude Code starts its hooks with no shell.

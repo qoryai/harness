@@ -1541,10 +1541,7 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
     for (const [broken, problem] of [['clean', 'is not one JSON object: it is no JSON'],
       [JSON.stringify({ reviewer: 'spec-reviewer', findings: [] }), null],
       [JSON.stringify({ reviewer, findings: [], result: 'clean' }),
-        'does not match the report format: it has the member result'],
-      [JSON.stringify({ reviewer, findings: [finding('blocking', 'broken rule: rule 7.')] }),
-        'does not match the report format: finding 1 is blocking with a proof that is a ' +
-        'broken rule']]) {
+        'does not match the report format: it has the member result']]) {
       fs.writeFileSync(reported, broken);
       stopped(start, problem ? `  Reviewer ${reviewer} wrote a report that ${problem}.`
         : `  Reviewer ${reviewer} wrote a report for the reviewer spec-reviewer.`, missing[2]);
