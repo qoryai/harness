@@ -4939,6 +4939,100 @@ test('Gemini CLI 0.68.0 runs a registered hook with no preload and no BASH_ENV f
   assert.equal(projectBoth.ran, true);
 });
 
+// modelServer starts a server on 127.0.0.1 that answers the Messages API in place of the model,
+// so that a real Claude Code session needs no login and sends nothing out. Each answer to a
+// request of the session asks for the next of calls, a Bash command, and then ends the turn.
+// It returns { url, results, close }, where results are the tool results that the session sent.
+async function modelServer(calls) {
+  const results = [];
+  const events = (content, stop) => [
+    { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant',
+      model: 'claude-test', content: [], stop_reason: null, stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 } } },
+    { type: 'content_block_start', index: 0, content_block: content.type === 'text'
+      ? { type: 'text', text: '' } : { ...content, input: {} } },
+    { type: 'content_block_delta', index: 0, delta: content.type === 'text'
+      ? { type: 'text_delta', text: content.text }
+      : { type: 'input_json_delta', partial_json: JSON.stringify(content.input) } },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null },
+      usage: { output_tokens: 1 } },
+    { type: 'message_stop' },
+  ];
+  const server = require('node:http').createServer((req, res) => {
+    let body = '';
+    req.on('data', (data) => { body += data; });
+    req.on('end', () => {
+      const data = req.url.startsWith('/v1/messages?') || req.url === '/v1/messages'
+        ? JSON.parse(body) : null;
+      if (!data || !data.stream) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ id: 'msg_0', type: 'message', role: 'assistant',
+          model: 'claude-test', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn',
+          stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
+        return;
+      }
+      const sent = data.messages.flatMap((one) => (Array.isArray(one.content) ? one.content : []))
+        .filter((one) => one.type === 'tool_result');
+      if (sent.length > results.length) results.splice(0, results.length, ...sent);
+      const command = calls[sent.length];
+      const answer = command === undefined ? events({ type: 'text', text: 'done' }, 'end_turn')
+        : events({ type: 'tool_use', id: `toolu_${sent.length + 1}`, name: 'Bash',
+          input: { command, description: 'run' } }, 'tool_use');
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      for (const one of answer) res.write(`event: ${one.type}\ndata: ${JSON.stringify(one)}\n\n`);
+      res.end();
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { url: `http://127.0.0.1:${server.address().port}`, results,
+    close: () => new Promise((resolve) => server.close(resolve)) };
+}
+
+// The card's check on a real Claude Code: the hooks of the settings fragment, as qory writes
+// them, start the guard with no shell and the session's environment file, and the guard allows
+// one Bash call and denies one. The session runs with a new CLAUDE_CONFIG_DIR, an API key that
+// is no key, and modelServer in place of the model. CI installs no claude, so it skips there.
+test('a real Claude Code session\'s guard allows one tool call and denies one', async (t) => {
+  const version = childProcess.spawnSync('claude', ['--version'], { encoding: 'utf8',
+    timeout: 60000 });
+  if (version.error !== undefined && version.error.code === 'ENOENT') {
+    t.skip('no claude on PATH');
+    return;
+  }
+  const home = harnessHome();
+  const dir = next('claude-session');
+  const project = path.join(dir, 'project');
+  fs.mkdirSync(project, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'home'));
+  hookArgs(path.join(home, 'hooks', 'tool-guard-claude.cjs'),
+    { ...fakeQory(server()), QORY_RUN_ID: 'run-1' });
+  const settings = path.join(dir, 'settings.json');
+  fs.writeFileSync(settings, fs.readFileSync(path.join(MODULES, 'core', 'settings', 'claude',
+    'settings.json'), 'utf8').replaceAll('$QORY_NODE', process.execPath)
+    .replaceAll('$QORY_HARNESS_HOME', home));
+  const model = await modelServer(['ls', 'rm -rf .qory/artifacts/.reports']);
+  try {
+    const child = childProcess.spawn('claude', ['-p', 'Run the two commands.', '--settings',
+      settings, '--permission-mode', 'bypassPermissions', '--output-format', 'json'], {
+      cwd: project, stdio: 'ignore',
+      env: { PATH: process.env.PATH, HOME: path.join(dir, 'home'),
+        CLAUDE_CONFIG_DIR: path.join(dir, 'config'), ANTHROPIC_API_KEY: 'test-key-not-real',
+        ANTHROPIC_BASE_URL: model.url, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+        DISABLE_TELEMETRY: '1' } });
+    const killer = setTimeout(() => child.kill('SIGKILL'), 120000);
+    await new Promise((resolve) => child.on('close', resolve));
+    clearTimeout(killer);
+  } finally {
+    await model.close();
+  }
+  assert.equal(model.results.length, 2, JSON.stringify(model.results));
+  const [allowed, denied] = model.results;
+  assert.notEqual(allowed.is_error, true, JSON.stringify(allowed));
+  assert.equal(denied.is_error, true, JSON.stringify(denied));
+  assert.ok(JSON.stringify(denied.content).includes(SHELL_START), JSON.stringify(denied));
+});
+
 test('the checks that wait for a clock of the guard', { concurrency: true }, async (t) => {
   await Promise.all(waited.map(([name, fn]) => t.test(name, fn)));
 });
