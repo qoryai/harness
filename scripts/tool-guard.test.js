@@ -503,7 +503,7 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
   const lock = { criteria: { version: locked, ...(recorded ? { sha256: Object.fromEntries(
     of.map((one) => [one.id, chash(one)])) } : {}) },
     start_commit: '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e',
-    commit: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678', checks: checks.map(entry) };
+    commit: LOCK_COMMIT, checks: checks.map(entry) };
   index.artifacts.push({ type: 'acceptance-lock', name: 'main', stage_id: 'st_6ns22c4pav',
     approved_version: null, newest_version: 1, changed_after_approval: false,
     versions: [{ id: 'av_lock1', number: 1, writer: { kind: 'run', run_id: 'run_7c3k1' },
@@ -535,13 +535,31 @@ function liftStore({ v1 = [AC1, AC4], v2 = [AC1, AC4_NEW], v2By = 'person', appr
   return root;
 }
 
+// LOCK_COMMIT, the commit of the lock of liftStore, is the commit that withLockCommit makes.
+const LOCK_COMMIT = 'f0dd3d49487e82733743f688c9094f12e56f0eeb';
+
+// withLockCommit makes LOCK_COMMIT, a commit with no files, the HEAD of the repository at dir.
+function withLockCommit(dir) {
+  const at = '2026-11-15T09:00:00Z';
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL:
+    'sam@example.com', GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com',
+    GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+  const made = childProcess.execFileSync('git', ['-C', dir, '-c', 'commit.gpgSign=false',
+    'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'The commit of the lock'],
+  { env, encoding: 'utf8' }).trim();
+  assert.equal(made, LOCK_COMMIT);
+  childProcess.execFileSync('git', ['-C', dir, 'update-ref', 'HEAD', LOCK_COMMIT]);
+}
+
 // liftCase returns { dir, a, b, helper, call, home } for a new working folder, with the files of
 // the checks and the store of liftStore, which qory pulls into .qory/artifacts, as qory does;
 // that folder has a copy of the whole store first, as earlier pulls and an agent can leave it.
 // call(input, runtime, env) runs the guard with the lock read from that store, as in a run, from
-// home, a harness home of a run, and no file of change mode exists.
+// home, a harness home of a run, and no file of change mode exists. The HEAD of the working
+// folder is the commit of the lock, unless options.lost is set.
 function liftCase(options = {}, pulls = {}) {
   const dir = working();
+  if (!options.lost) withLockCommit(dir);
   for (const file of [OTHER_PATH, HELPER_PATH]) {
     fs.writeFileSync(path.join(dir, file), CHECK_TEXT);
   }
@@ -608,6 +626,17 @@ test('the guard lifts the check of a changed criterion for the writer, from the 
   firstLine(one.call(writeOf(one.a, 'harness:check-reviewer')), LOCKED_START);
   firstLine(one.call(writeOf(one.a, 'acceptance-check-writer')), LOCKED_START);
   firstLine(one.call(writeOf(one.a, null)), LOCKED_START);
+});
+
+test('the guard lifts every check for the writer when the checkout lacks the commit of the lock', () => {
+  // Catches: a lock that a run stored before its push failed, which changes counts as no lock,
+  // while the guard keeps its files locked, so the writer of a full run cannot write them.
+  const lost = liftCase({ lost: true, v2: [AC1, AC4] });
+  assert.equal(lost.call(writeOf(lost.a)), null);
+  assert.equal(lost.call(writeOf(lost.b)), null);
+  // The lift is for the writer only.
+  firstLine(lost.call(writeOf(lost.a, 'harness:implementer')), LOCKED_START);
+  firstLine(lost.call(writeOf(lost.a, null)), LOCKED_START);
 });
 
 test('the guard lifts the check of a criterion that the criteria no longer have', () => {
@@ -2112,9 +2141,11 @@ test('lockedFiles reads the files of the lock with the reader of checks.cjs', ()
   const home = harnessHome();
   const script = path.join(home, 'hooks', 'tool-guard-claude.cjs');
   const env = fakeQory(server());
-  assert.deepEqual(lockedFiles({ root: WORK, env, script, spawn: viaSh }),
-    { what: 'acceptance-lock version 1', files: [LOCKED], number: 1,
-      checks: [{ file: LOCKED, criterion: 'ac-4', hash: undefined, version: 1 }] });
+  // It passes the data of the lock on, whose commit the lift reads.
+  const { data, ...read } = lockedFiles({ root: WORK, env, script, spawn: viaSh });
+  assert.match(data.commit, /^[0-9a-f]{40}$/);
+  assert.deepEqual(read, { what: 'acceptance-lock version 1', files: [LOCKED], number: 1,
+    checks: [{ file: LOCKED, criterion: 'ac-4', hash: undefined, version: 1 }] });
   // No version of the lock: nothing is locked. The run keeps the lock it read in its cache,
   // so a read of the same run takes it from there until the cache goes.
   const empty = next('server');

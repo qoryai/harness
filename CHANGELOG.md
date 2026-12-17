@@ -4582,6 +4582,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   They exit 1 only when they gave no answer. `push` and `scope --plan`, which qory reads, and
   `freeze --plan` still exit 1 with findings. Before, a finding exited 1, so the runtime
   showed it as a failed call. The skills now say to give `--inputs` to each `check`.
+- `demo check`, `demo write`, `demo run`, `feedback amended` and `commands` exit 0 with their
+  findings too, and their last line says what they found. `demo run` says "it failed in"
+  when the script failed. Before, those findings exited 1 and showed as failed calls.
+- A `run` with skipped tests beside a failed one is red. Before, it gave no result.
+- The guard lets the check writer write every locked check when HEAD does not descend from
+  the commit of the acceptance lock, as `changes` then makes a full run. Before, the full
+  run could not rewrite those checks.
 - A session reads the input file whole, in one read with no script. Before, a session read
   its fields with a `python3` script, which the run's settings denied.
 - A session runs `checks.cjs` and `versions.cjs` with nothing after them, also no
