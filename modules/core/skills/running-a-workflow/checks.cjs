@@ -32,7 +32,8 @@
 //   checks.cjs resume                        once, at the start of a session with a ledger
 //   checks.cjs step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>]
 //                [--folder <name>] [--notes] <file>...   before each step of the ledger
-//   checks.cjs step end <id> done|failed [<flag> <value>]...   after each step of the ledger
+//   checks.cjs step end <id> done|failed [--inputs <path>] [<flag> <value>]...
+//                                           after each step of the ledger
 //
 // resume, step begin and step end keep the ledger of a session's steps, as verbs/ledger.cjs
 // lists, with the rules that a skill adds to the registry. They write the ledger's draft at

@@ -4564,6 +4564,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `step end` takes `--inputs <path>`, once, as `step begin` does. Before, a call with it was
+  refused.
 - `run-artifacts` runs `/qory/qory artifact pull` and, when the shell cannot find that file,
   `qory artifact pull`. Before, it asked to check whether `/qory/qory` exists, a read
   outside the working folder that the session's settings can refuse.

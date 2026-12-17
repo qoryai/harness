@@ -615,9 +615,10 @@ function endLocked(io, root, ledger, { id, state, options }) {
 
 // endOptions returns { options } from the flags of step end, or { wrong } with the fix.
 function endOptions(ledger, rest) {
-  const options = { attempts: [], pushed: [], values: {}, folder: undefined };
+  const options = { attempts: [], pushed: [], values: {}, folder: undefined,
+    inputs: undefined };
   const ok = (name) => NAME.test(name || '') && name.length <= NAME_LENGTH;
-  const own = ['--report', '--attempt', '--pushed', '--folder'];
+  const own = ['--report', '--attempt', '--pushed', '--folder', '--inputs'];
   for (let at = 0; at < rest.length; at += 2) {
     const [flag, value] = [rest[at], rest[at + 1]];
     const more = ledger.flags[flag];
@@ -635,6 +636,13 @@ function endOptions(ledger, rest) {
         return { wrong: FOLDER_LINE };
       }
       options.folder = value;
+    } else if (flag === '--inputs') {
+      // step end reads no input file: it takes --inputs, as step begin does, so that a call
+      // with it records the row.
+      if (options.inputs !== undefined) {
+        return { wrong: 'Give --inputs once, with the path of inputs.json from the prompt.' };
+      }
+      options.inputs = value;
     } else if (flag === '--attempt') {
       // A value has no model: step end reads the model from the files of the harness.
       // shortcut: the session types the tier, and no check compares it with the tier of the
@@ -748,7 +756,7 @@ module.exports = {
       usage: [
         'step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] [--folder <name>]' +
           '\n       [--notes] <file>...',
-        'step end <id> done|failed [--folder <name>] [--report <file>]' +
+        'step end <id> done|failed [--folder <name>] [--report <file>] [--inputs <path>]' +
           '\n       [--attempt <agent>,<role>,<tier>]... [--pushed <type>/<name>/<version>]...' +
           '\n       and the flags of the skill',
       ],
