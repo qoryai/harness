@@ -122,14 +122,13 @@ module.exports = (lib) => {
   }
 
   // appOf returns { command, url } of the app of the session of io for the checks: the command
-  // of the serve row of ## Commands of the build plan that planOf returns, as readPlan returns
-  // it, and its App address. It returns null in a session with no Docker daemon (hasDaemon),
-  // where it reads no plan, and for a plan with neither.
-  const appOf = (io, planOf) => {
-    if (!hasDaemon(io.env)) return null;
-    const plan = planOf();
+  // of the serve row of ## Commands of plan, a build plan as readPlan returns it, and its App
+  // address. It returns null for a plan with neither, and then probes no socket, and in a
+  // session with no Docker daemon (hasDaemon).
+  const appOf = (io, plan) => {
     const row = plan.address ? lib.oneRow(plan.commands, 'serve') : undefined;
-    return row && row.command ? { command: row.command, url: plan.address } : null;
+    if (!row || !row.command || !hasDaemon(io.env)) return null;
+    return { command: row.command, url: plan.address };
   };
 
   // withApp returns checks(env), with the app of serve, { command, url } of appOf, running for
@@ -319,7 +318,7 @@ module.exports = (lib) => {
       // With a serve row, the app runs for the checks, and its start counts against no limit
       // of a check. Also with --folder, it is the app of ## Commands, at the top of the run's
       // checkout, as the lock writes it for Verify.
-      const app = appOf(io, () => lib.readPlan(pinned, { none: true }));
+      const app = appOf(io, lib.readPlan(pinned, { none: true }));
       const top = app && git.top(Missing, io.cwd, io.env);
       const ran = withApp(io, app, top, minutes, `run ${kind}`, (env) => {
         const deadline = Date.now() + minutes * (io.minuteMs || 60000);
@@ -599,7 +598,7 @@ module.exports = (lib) => {
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
     const ran = { io, def, lock, record, places, outputs, minutes, values, steps, work,
-      limited: limitOf(lock, steps, minutes, limit), serve: plan && appOf(io, () => plan) };
+      limited: limitOf(lock, steps, minutes, limit), serve: plan && appOf(io, plan) };
     if (again) return runAgain({ ...ran, work, where, folders, done });
     const { results, byCheck, swapped, lost } = steps ? readChecks(ran, 'first', checks)
       : runChecks(ran, work.top, checks);

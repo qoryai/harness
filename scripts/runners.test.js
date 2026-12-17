@@ -11707,12 +11707,18 @@ test('run targeted uses an app that already answers, and stops on an app that do
 test('run starts no app in a session with no Docker daemon', async () => {
   // Catches: a run in Write acceptance checks or Resolve conflicts, whose session has no Docker
   // daemon, that starts the app of the serve row and stops on an app that cannot start.
+  // A DOCKER_HOST that names a plain file, which takes no connection, is no daemon either.
+  const plain = path.join(tmp, 'plain-docker.sock');
+  fs.writeFileSync(plain, '');
   const port = await freePort();
-  const dir = appCheckout(port, 'exit 1');
-  const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: NO_DAEMON });
-  assert.equal(got.status, 0, got.out);
-  assert.match(got.lines.at(-1), /: red, /, got.out);
-  assert.equal(fs.readFileSync(path.join(dir, 'out/address.txt'), 'utf8'), 'undefined');
-  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/preflight/serve.log')),
-    false);
+  for (const env of [NO_DAEMON, { ...NO_DAEMON, DOCKER_HOST: `unix://${plain}` }]) {
+    const dir = appCheckout(port, 'exit 1');
+    const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env });
+    assert.equal(got.status, 0, `${env.DOCKER_HOST}: ${got.out}`);
+    assert.match(got.lines.at(-1), /: red, /, `${env.DOCKER_HOST}: ${got.out}`);
+    assert.equal(fs.readFileSync(path.join(dir, 'out/address.txt'), 'utf8'), 'undefined',
+      env.DOCKER_HOST);
+    assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/preflight/serve.log')),
+      false, env.DOCKER_HOST);
+  }
 });
