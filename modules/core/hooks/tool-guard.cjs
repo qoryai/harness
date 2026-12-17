@@ -371,12 +371,15 @@ const LAST_WRITTEN = new Set(Object.keys(COPY_FORMS)
   .filter((one) => !COPY_FORMS[one].move && one !== 'link'));
 // A command that runs another command with words from its input, as in `ls | xargs rm`.
 // FED_TOOLS lists such commands, and ALIASES adds their other names, as gxargs.
-const FED_TOOLS = ['xargs', 'parallel'];
+const FED_TOOLS = ['xargs', 'parallel', 'sem'];
 const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
   .filter((name) => FED_TOOLS.includes(ALIASES[name]))].join('|')})(?=\\s|$)`);
 // fedText returns text, a simple command, with each word as the shell unquotes it, so that
 // FED finds x''args and \xargs as it finds xargs.
 const fedText = (text) => text.trim().split(/\s+/).map(unquote).join(' ');
+// fedOdd reports whether one, a simple command that a pipe feeds, starts with a word that the
+// shell expands or unquotes, as in xarg? rm: the guard cannot tell that it is no FED_TOOLS.
+const fedOdd = (one) => one.piped && /[*?[\]'"\\$`]/.test(one.first || '');
 // readsOnlyCall reports whether each simple command of command, from cwd, is a command of
 // READ_ONLY with only the options of its list, and writes no file, as in `ls .reports` or
 // `tail .reports/runs/<n>.log`, so that the call reads and writes nothing. It reads the
@@ -1426,11 +1429,12 @@ function segments(command, cwd = process.cwd()) {
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
   const out = parts.map(({ text, words, dirs, outputs, lost, vars, blind, before, after,
-    quoted }) => {
+    quoted, first }) => {
     const known = [...dirs, ...toolDirs(words)].filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
     const feeds = link(after) === '|' || /[()`]/.test(before + after);
-    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted };
+    const piped = link(before) === '|';
+    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted, first, piped };
   });
   // heads: the first word of each simple command as the call writes it, and its words, also
   // of a command that only sets variables.
@@ -2528,7 +2532,7 @@ const SED_READS = /^(?:[\d,$]*[pdq=]?|\/[^/]*\/[pd]?|s(.)(?:(?!\1).)*\1(?:(?!\1)
 // commands reads, is not opaque, and sed is not with scripts that SED_READS matches. find is
 // opaque when a command of its -exec is.
 function opaque(segment) {
-  if (segment.blind) return true;
+  if (segment.blind || printfSets(segment.words)) return true;
   if (segmentWrites(segment)) return false;
   const words = plainWords(segment.words);
   let at = 0;
@@ -2671,20 +2675,31 @@ const NAME_TABLES = new Set(['PATH', 'path', 'FPATH', 'fpath', 'BASH_ENV', 'ENV'
 // The commands that set variables or the arguments of the shell: no read of readsQuietly.
 const SETTERS = new Set(['export', 'set', 'unset', 'declare', 'typeset', 'readonly', 'local']);
 
+// printfSets reports whether words, the words of a simple command, are a printf that can set
+// a variable with -v: a later word that starts with -v as the shell unquotes it, wherever a
+// redirect puts it, or one that the shell expands, with a $, a backtick or a wildcard.
+function printfSets(words) {
+  const plain = plainWords(words);
+  let at = 0;
+  while (at < plain.length && CONDITIONS.has(plain[at])) at += 1;
+  if (path.basename(plain[at] || '') !== 'printf') return false;
+  return plain.slice(at + 1).some((one, index) => one.startsWith('-v') ||
+    /[$`*?[]/.test(words[at + 1 + index]));
+}
+
 // oddHead returns the first word, as the call writes it, of a simple command of heads that
 // makes the call not plain, or undefined. A plain command starts with a word of only
 // letters, digits and _ . / + -, after $QORY_HARNESS_HOME when home holds it, so that the
 // shell neither expands nor unquotes it, and that word is a read of READ_ONLY other than a
 // setting, or a program that is no builtin or reserved word of the shell. printf -v sets a
-// variable, so it is not plain, in any quoting of -v; -v is its only option, so it comes
-// first, and a -v after the format or after -- is printed. The first word and a setting stay as
+// variable, so it is not plain, as printfSets finds it. The first word and a setting stay as
 // the call writes them: a quoted name is neither a builtin nor a setting.
 function oddHead(heads, home) {
   return heads.find(({ first, words }) => {
     const word = home ? first.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '')
       : first;
     if (!/^[A-Za-z0-9_./+-]+$/.test(word)) return true;
-    if (word === 'printf' && (plainWords(words)[1] || '').startsWith('-v')) return true;
+    if (printfSets(words)) return true;
     return SHELL_WORDS.has(word) && !(READ_ONLY.has(word) && !SETTERS.has(word));
   })?.first;
 }
@@ -2820,8 +2835,9 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const odd = oddHead(all.heads, named);
   const renames = DEFINITION.test(command) || all.heads.some(({ first }) =>
     NAME_TABLES.has((/^([A-Za-z_]\w*)(?:\[[^\]]*\])?\+?=/.exec(first) || [])[1]));
-  const dark = all.find(opaque) || all.find((one) => FED.test(fedText(one.text)) &&
-    (segmentWrites(one) || opaque(one))) || all.find(shellArgs) || (renames && all[0]);
+  const dark = all.find(opaque) || all.find((one) => (FED.test(fedText(one.text)) &&
+    (segmentWrites(one) || opaque(one))) || fedOdd(one)) || all.find(shellArgs) ||
+    (renames && all[0]);
   if (!parts.length && !dark) return null;
   const cwds = [...new Set(parts.flatMap((one) => one.cwds))];
   const known = new Map();

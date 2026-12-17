@@ -419,7 +419,6 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `printf '%s\\n' ${file} > .notes/developer-files.txt && ${checks} notes ` +
       'software-developer --files .notes/developer-files.txt',
       `cat ${file} > .notes/copy.txt; node x.js`, `git log -1 -- ${file}`,
-      `printf '%s' -v; cat ${file}; node x.js`, `printf -- '-v'; cat ${file}; node x.js`,
       `git diff --no-index ${file} .notes/copy.txt`]) {
       assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
     }
@@ -482,7 +481,13 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `for f in x; do echo rm ${file}; done | sh`, `while false; do :; done; echo ${file} | sh`,
       `while true; do echo rm ${file}; break; done | sh`, `{ :; cat ${file}; } | node x.js`,
       "echo 'x; ls checks; y' | xargs rm -rf", `echo ${file} | x''args rm`,
-      `echo ${file} | \\xargs rm`,
+      `echo ${file} | \\xargs rm`, `echo ${file} | xarg? rm`, `echo ${file} | sem rm`,
+      `printf >/dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf > /dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf 2>/dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf </dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `V=-v; printf $V 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf '%s' -v; cat ${file}; node x.js`, `printf -- '-v'; cat ${file}; node x.js`,
       // A separator inside quotes splits no word.
       `node x.js "x; cat ${file}; y"`, `echo "x;ls ${file};node x.js $_" | sh`,
       `node x.js $'a\\'; cat ${file}; b'`,
