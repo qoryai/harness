@@ -74,9 +74,9 @@ when `GITHUB_SHA` is set, or when `SURFACE` has the CI value that its
 [configuration page](https://geminicli.com/docs/reference/configuration) lists.
 `settings/gemini/settings.json` adds to `security.environmentVariableRedaction.allowed`
 `QORY_RUN_ID`, `QORY_RUN_API`, `QORY_SESSION`, `QORY_HARNESS_HOME`, and `HTTP_PROXY`,
-`HTTPS_PROXY` and `NO_PROXY` in both cases. A hook reads none of them from that environment,
-but the shell of a hook reads it before `env -i` runs, as `BASH_ENV` below shows. So the list,
-and the 25 names set to `""`, cover the shell, not the hook.
+`HTTPS_PROXY` and `NO_PROXY` in both cases. With `env -i`, no hook reads them; the list stays
+as the design of `env -i` set it. The 25 names set to `""`, below, keep the shell of a hook
+from reading `BASH_ENV` and the like.
 
 Gemini CLI 0.68.0 starts each hook as `bash -c <command>`, with the first `bash` on `PATH`
 and the environment of Gemini CLI. Gemini CLI loads one `.env` file into that environment.
