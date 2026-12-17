@@ -199,13 +199,16 @@ test('reviewing-changes blocks a change to an agent settings file that nobody as
   const severity = REVIEWING.split('\n## Severity\n')[1].split('\n## ')[0].replace(/\s+/g, ' ');
   assert.ok(severity.includes('- A change to an agent settings file of the project, such as ' +
     '`CLAUDE.md`, `AGENTS.md`, `.claude/settings.json` or `.mcp.json`, is `blocking` when the ' +
-    'work item does not ask for it. Its fix: undo the change. Harness files are no such files.'));
+    'work item does not ask for it. Its fix: undo the change. Skills, agents and workflows of ' +
+    'the harness are not agent settings files. A security hole, data loss or such a change to ' +
+    'an agent settings file may have a `broken rule` proof, whose rule is this list.'));
 });
 
 test('judging-findings defines a blocking finding word for word, and lists the values', () => {
-  assert.ok(JUDGING.replace(/\s+/g, ' ').includes('A blocking finding is as "Severity" of ' +
-    '`reviewing-changes` lists: what the work item asks for is its acceptance criteria. A ' +
-    'failing test is a failed required check.'));
+  assert.ok(JUDGING.replace(/\s+/g, ' ').includes('A finding is `blocking` in the cases that ' +
+    '"Severity" of `reviewing-changes` lists. What the work item asks for is its acceptance ' +
+    'criteria, or on the fast track `## Track` and its points of feedback. A failing test is a ' +
+    'failed required check.'));
   for (const name of ['commit', 'commit_folder', 'diff', 'suite_result', 'previous_findings',
     'build_report', 'report']) {
     assert.match(JUDGING, new RegExp(`^- \`${name}\`: `, 'm'), name);

@@ -47,11 +47,13 @@ A break of a format or a template is no finding, in a change of any type.
 ## Severity
 
 - `blocking`: the finding breaks what the work item asks for, loses data, opens a security
-  hole or fails a required check. Prove it with a `failing check` or a `failing input`. A
-  security hole or data loss may have a `broken rule` proof, whose rule is this list.
+  hole or fails a required check. Prove it with a `failing check` or a `failing input`.
 - A change to an agent settings file of the project, such as `CLAUDE.md`, `AGENTS.md`,
   `.claude/settings.json` or `.mcp.json`, is `blocking` when the work item does not ask for
-  it. Its fix: undo the change. Harness files are no such files.
+  it. Its fix: undo the change. Skills, agents and workflows of the harness are not agent
+  settings files.
+  A security hole, data loss or such a change to an agent settings file may have a `broken
+  rule` proof, whose rule is this list.
 - `non-blocking`: every other finding. The agent that writes fixes it or leaves it.
 
 ## Earlier findings

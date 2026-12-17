@@ -9,8 +9,9 @@ Load ${qory:skills/reviewing-changes} first.
 
 ## A blocking finding
 
-A blocking finding is as "Severity" of `reviewing-changes` lists: what the work item asks for
-is its acceptance criteria. A failing test is a failed required check.
+A finding is `blocking` in the cases that "Severity" of `reviewing-changes` lists. What the
+work item asks for is its acceptance criteria, or on the fast track `## Track` and its
+points of feedback. A failing test is a failed required check.
 
 ## The values of the review
 
