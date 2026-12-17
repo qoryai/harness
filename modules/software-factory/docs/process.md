@@ -372,14 +372,15 @@ are locked, the push check of the criteria reads the same answers
 
 ### Going back to the plan
 
-`write-acceptance-checks`, `implement-plan` and `review-implementation` each have the
-return key `{stage: st_6ns22c4pav, limit: 2}`, Build's own id. Each is an entry of a loop. There, Qory Apiary returns the work item only when the run's verdict
-`changes-requested` has a point with the action `go_back`: the run ends, and Build starts
-again at its first entry, as a new run with a new checkout and each loop at round 1. Any
-other `changes-requested`, and a run with no verdict, goes round the loop as before. Qory
-Apiary counts the returns of each entry apart, and at the third the stage escalates with the
-cause `return_limit`: the member reads "Went back 2 times, the limit." and the `go_back`
-points of the last run. So the text of such a point is written for a person
+`write-acceptance-checks`, `implement-plan` and `review-implementation` each have the return
+key `{stage: st_6ns22c4pav, limit: 2}`, the id of Build. Each is an entry of a loop. There,
+Qory Apiary returns the work item only when the run's verdict `changes-requested` has a
+point with the action `go_back`: the run ends, and Build starts again at its first entry, as
+a new run with a new checkout and each loop at round 1. Any other `changes-requested`, and a
+run with no verdict, goes round the loop as before. Qory Apiary counts the returns of each
+entry apart, and at the third the stage escalates with the cause `return_limit`: the member
+reads "Went back 2 times, the limit." and the `go_back` points of the last run. So the text
+of such a point is written for a person
 (`skills/running-a-software-workflow/SKILL.md`, "Back to the plan").
 
 A run goes back only for work that the plan must do again:
@@ -401,18 +402,18 @@ A run goes back only for work that the plan must do again:
   "Write the acceptance checks again", as the writer counts such a lock as none. The
   session of `implement-plan` records the `go_back` point itself.
 
-A session of `write-acceptance-checks` records the verdict with the points. A session of
-`implement-plan` records no verdict, as `judges: false` sets: it ends the step failed with
-the report, and the session of `review-implementation` after it runs `checks.cjs go-back`,
-which reads the line from the build ledger and records the verdict before a reviewer starts
-(`skills/running-a-software-workflow/verbs/built.cjs`). `check points` and the end check ask
-for the `go_back` point only in the session that records it, and refuse a `go_back` point
-that no such line backs. The end check of a `review-implementation` session asks for
-`go-back` when a failed row of the last `implement-plan` session, or the list of screens,
-has such a line and the session recorded no go-back
-(`skills/running-a-software-workflow/lib/blocked-criterion.cjs`). When qory refuses the
-points, `go-back` records `changes-requested` with no point. The same lines of the
-planner, and of a developer on the Fast track, still end with a question to a member.
+A session of `write-acceptance-checks` records the verdict with the points. For the other
+causes, a session of `implement-plan` records no verdict, as `judges: false` sets: it ends
+the step failed with the report, and the session of `review-implementation` after it runs
+`checks.cjs go-back`, which reads the line from the build ledger and records the verdict
+before a reviewer starts (`skills/running-a-software-workflow/verbs/built.cjs`).
+`check points` and the end check ask for the `go_back` point only in the session that
+records it, and refuse a `go_back` point that no such line backs. The end check of a
+`review-implementation` session asks for `go-back` when a failed row of the last
+`implement-plan` session, or the list of screens, has such a line and the session recorded
+no go-back (`skills/running-a-software-workflow/lib/blocked-criterion.cjs`). When qory
+refuses the points, `go-back` records `changes-requested` with no point. The same lines of
+the planner, and of a developer on the Fast track, still end with a question to a member.
 
 After the return, Build starts again at its first entry: `plan-implementation` on the
 standard track, `implement-fast-track` on the fast track. A return on its own is not new
