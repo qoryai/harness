@@ -120,6 +120,7 @@ process:
                 rounds: 2
                 body:
                   - workflow: implement-plan
+                    return: {stage: st_6ns22c4pav, limit: 2}
                   - workflow: review-implementation
                     return: {stage: st_6ns22c4pav, limit: 2}
               unless: {track: fast-track}

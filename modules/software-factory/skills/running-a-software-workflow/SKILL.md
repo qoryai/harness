@@ -320,7 +320,9 @@ causes:
   `needs a change to criterion <ac-N>` or `needs a change to the answer of <question id>`.
 - In `implement-plan`: such a line of a developer or the debugger, or a line `Blocked: needs
   a demo criterion for a screen change: <path>`, `Blocked: needs a file that the plan does
-  not list: <path>` or `Blocked: needs the build plan done again`.
+  not list: <path>`, `Blocked: needs the build plan done again` or `Blocked: needs the
+  acceptance checks written again`, or a `run locked` that stops with `Write the acceptance
+  checks again`.
 - In `review-implementation`: a line `needs a demo criterion for a screen change: <path>`
   that `checks.cjs screens` prints.
 

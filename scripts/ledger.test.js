@@ -872,6 +872,15 @@ test('ledger: the first row takes the head as its base', () => {
   assert.equal(stored(w).ledger.steps[0].base, head);
 });
 
+test('ledger: step end takes --inputs, as step begin does, and records the row', () => {
+  const w = work();
+  const call = resumed(w);
+  assert.equal(begin(call, w, 'plan').status, 0);
+  const ended = call('step', 'end', 'plan', 'failed', '--inputs', w.inputs[0]);
+  assert.equal(ended.status, 0, ended.out);
+  assert.equal(stored(w).ledger.steps[0].state, 'failed');
+});
+
 test('ledger: a new row has the run and the session that started it', () => {
   const w = work();
   // An unset QORY_SESSION counts as session 1, as the mark counts it.
@@ -1541,10 +1550,7 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
     for (const [broken, problem] of [['clean', 'is not one JSON object: it is no JSON'],
       [JSON.stringify({ reviewer: 'spec-reviewer', findings: [] }), null],
       [JSON.stringify({ reviewer, findings: [], result: 'clean' }),
-        'does not match the report format: it has the member result'],
-      [JSON.stringify({ reviewer, findings: [finding('blocking', 'broken rule: rule 7.')] }),
-        'does not match the report format: finding 1 is blocking with a proof that is a ' +
-        'broken rule']]) {
+        'does not match the report format: it has the member result']]) {
       fs.writeFileSync(reported, broken);
       stopped(start, problem ? `  Reviewer ${reviewer} wrote a report that ${problem}.`
         : `  Reviewer ${reviewer} wrote a report for the reviewer spec-reviewer.`, missing[2]);
@@ -2218,8 +2224,9 @@ test('ledger: wrong arguments exit 2 with the usage, and show no undefined', () 
     [['step', 'end', 'plan', 'done', '--pushed', 'spec/main/0'], /^Give --pushed as/],
     [['step', 'end', 'plan', 'done', '--report'], /^Give --report a value\./],
     [['step', 'end', 'plan', 'done', '--report', 'a', '--report', 'b'], /^Give --report once\./],
+    [['step', 'end', 'plan', 'done', '--inputs', 'a', '--inputs', 'b'], /^Give --inputs once/],
     [['step', 'end', 'plan', 'done', '--script-sha256', 'ABC'], /^Give --script-sha256 64 lower-case hex digits\.\n  "ABC" is not\./],
-    [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --folder, --script-sha256, --escalated, and "--ot her" is none of them\./],
+    [['step', 'end', 'plan', 'done', '--ot\u0007her', 'x'], /^Give step end only the flags that its usage lists\.\n  The flags are --report, --attempt, --pushed, --folder, --inputs, --script-sha256, --escalated, and "--ot her" is none of them\./],
     [['resume', 'now'], /^Give resume no argument\./],
     [['step', 'begin', 'plan', 'implement-plan', 'x', '--inputs'],
       /^Give --inputs once, with the path of inputs\.json from the prompt\./],

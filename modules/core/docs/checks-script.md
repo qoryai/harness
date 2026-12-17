@@ -84,7 +84,7 @@ writes, decides which modules belong to the stack. These facts, read from qory a
 In a copy of a module, a file `qory-harness-home` at the top of its folder stops the checks
 that start there, unless the file contains the path of the home (`lib/plugin.cjs:49-54`).
 In a copy of `core`, the tool guard then finds no home and reads the lock as outside a run
-(`modules/core/hooks/tool-guard.cjs:681-682`): from the working folder, which the session
+(`modules/core/hooks/tool-guard.cjs:734-735`): from the working folder, which the session
 can change, in place of the run's lock.
 
 ## Files outside the folder of a skill
@@ -106,5 +106,5 @@ exits 4.
   (`verbs/panel.cjs:301, 312`). With a module prefix such as `harness:`, such a line can be
   longer than the limit of 100 characters for the first line of a finding.
 - Known limit: no check compares the `--reviewers` list of `findings round` with the group
-  `reviewers` (`verbs/findings.cjs:5-7`). Replace it with a check of the list against the
+  `reviewers` (`verbs/findings.cjs:7-9`). Replace it with a check of the list against the
   group in `findings round`.

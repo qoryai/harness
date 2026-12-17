@@ -83,9 +83,9 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
    scenario, and the path of the notes file. For a run that failed in step `<k>`, add the
    line "The run failed in step <k>: <the reason that `film` printed>". Read no
    frame yourself.
-3. When its report ends `blocked`, end as "Failures" lists, with "The review of the frames
-   of <id>, "<title>", did not finish, because <its Blocked: line, in plain words>, so the
-   run pushed no demo evidence for it."
+3. When its report ends `blocked`, end as "Failures" lists, with "The review of the demo of
+   "<title>" did not finish: <the cause>.", with the cause as "Any other case" of "Failures"
+   of `running-a-workflow` lists.
 4. When the report has "Needs film:" and the evidence is `pictures`, take the evidence
    `film` for the scenario: do this section again with the frames of `film`, push the film
    as step 4 of "One scenario" lists for `film`, and add `--film` to `film record`.

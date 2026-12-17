@@ -248,9 +248,8 @@ Before the first push, push nothing and end with one of these lines:
   start, as the section "Checks" lists: "No proposal: the questions could not be written."
 - The checks script exits with 2 or 3, cannot run or is refused: the line that "Failures" of
   `running-a-workflow` lists for it, also after the first push, and its end.
-- Any other case: "<The work> did not finish, because <the cause>, so the run pushed no
-  proposal." The cause is the failure in one clause: it returned no report, or it stopped
-  with "<its Blocked: line, in plain words>".
+- Any other case: "<The work> did not finish: <the cause>.", as "Any other case" of
+  "Failures" of `running-a-workflow` lists.
 
 When the push of the proposal is still refused after the third attempt, push nothing more
 and end with "The run could not push its proposal."

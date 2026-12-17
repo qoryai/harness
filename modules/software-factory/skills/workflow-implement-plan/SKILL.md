@@ -40,13 +40,13 @@ the planner and the plan reviewer.
    plan, so the run changed no code." and its `fix` is "Run Plan implementation, so that a
    run pushes the build plan."
 3. Do "The facts of the steps", then "Removed demo scenarios".
-4. Do "A step" for each deliverable that is not built, in the order of the plan, as the
-   step `deliverable:<id>`, such as `deliverable:d-2`, and after each one that ends done,
-   run `<skill folder>/checks.cjs hooks after-deliverable`; then do "Demo scripts"; then
-   each feedback point, then the `blocking` open findings, the findings of Verify and the
-   `non-blocking` open findings, each in the order printed, as the step `fix:<id>`, such as
-   `fix:p2` or `fix:f3`. A step that ends otherwise than done ends the steps, unless it
-   fixes a `non-blocking` finding and needs a change to the build plan.
+4. Do "A step" for each deliverable that is not built, in the order of the plan, as the step
+   `deliverable:<id>`, such as `deliverable:d-2`, and after each one that ends done, run
+   `<skill folder>/checks.cjs hooks after-deliverable`; then do "Demo scripts"; then each
+   feedback point, then each `Fix first` finding, the findings of Verify, and each `open`
+   `Left unfixed` finding that you choose to fix, in the order printed, as the step
+   `fix:<id>`, such as `fix:p2` or `fix:f3`. A step that ends otherwise than done ends the
+   steps, unless it fixes a `non-blocking` finding and needs a change to the build plan.
 5. Do "The end".
 
 ## The facts of the steps
@@ -60,7 +60,8 @@ the planner and the plan reviewer.
 - **Check paths:** a Check cell is a check path when it is a relative path with no space and
   no `.` or `..` part, whose file name has an extension.
 - **Open findings:** run `findings open <in>/open-findings.json`. Each line `Fix first:
-  <id>` is one open finding. With more than 200, read the rest from the file.
+  <id>` or `Left unfixed: <id>` is one finding. With more than 200, read the rest from the
+  file.
 - **Feedback points:** run `<skill folder>/checks.cjs feedback points`. Each line `Fix
   first: p<N>: <change>` is one feedback point, with the id `p<N>` and the change to make.
   Take no other line. With 2 or 3, end as "Failures" lists for the checks script. The file
@@ -156,16 +157,18 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
    2. Start `<agent>` with the input file's path, the artifact folder, the line "Working
       folder: read", the path of the build plan, the run's number, the notes, the line
       "Further repositories: yes" or "no", the step's id, and the row of the deliverable, or
-      the finding quoted: its `Fix first:` line or text, the `replies` and `disputed` of an
-      open finding, the path of its file, and the line of "The files of a change request".
+      the finding quoted: its `Fix first:` or `Left unfixed:` line or text, the `replies`
+      and `disputed` of an open finding, the path of its file, and the line of "The files of
+      a change request".
       From the second attempt on, also pass the lines of each red call before, quoted, and
       the last report of each earlier attempt.
    3. Check its report, `<folder>/.reports/<agent>-<n>.md`. The line `Blocked: needs a
       change to the build plan:` ends the step as "A change to the build plan" lists,
       `Blocked: needs a demo criterion for a screen change:` as "A screen file with no
       demo" lists, and `Blocked: needs a change to criterion` or `Blocked: needs a change to
-      the answer of` as "A plan that must change" lists. Any other `blocked` report ends
-      the run as "Failures" lists.
+      the answer of` as "A plan that must change" lists. `Blocked: needs the acceptance
+      checks written again` ends it as "Lost acceptance checks" lists. Any other `blocked`
+      report ends the run as "Failures" lists.
    4. Write to `<folder>/.notes/step-files.txt` the lines that
       `git -c core.quotePath=false diff --name-only --no-renames <base>` and
       `git -c core.quotePath=false ls-files --others --exclude-standard --
@@ -179,7 +182,9 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       `<skill folder>/checks.cjs scope <id> --inputs <inputs>`, `run lint --inputs
       <inputs>`, `run types --inputs <inputs>`, `run build --inputs <inputs>`, and the
       targeted checks of the step. A call that exits with 1, a `scope` whose last line
-      starts with "Checked", or a `run` whose last line says red, is red.
+      starts with "Checked", or a `run` whose last line says red, is red. A `run locked`
+      that exits with 3 and whose first line starts with `Write the acceptance checks
+      again` ends the step as "Lost acceptance checks" lists.
    6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
       With exit 1, or a last line that starts with "Froze nothing", the attempt is red; with
       exit 0 and another last line, it is green.
@@ -224,6 +229,14 @@ End with "The run stopped, because the checks still fail after 3 changes to <the
 change d-2, "Send the refund"`, for a deliverable, "the fix of a review finding" for a
 finding of the review, "the fix of a finding of Verify" for a finding of Verify, and `the
 fix of the feedback "<words>"` for a feedback point, with its line `Words of p<N>: <words>`.
+
+## Lost acceptance checks
+
+Run `step end <id> failed --report <file>`, with the newest report of the agent and one
+`--attempt` per start of an attempt of the step. Skip "The submission", run `git stash push
+--include-untracked -- ':/' ':!/.qory'`, and end as "Points" of `running-a-workflow` lists,
+with `changes-requested` and one `go_back` point: "The approved acceptance checks were
+lost."
 
 ## A change to the build plan
 
@@ -392,6 +405,8 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 ## Failures
 
 A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
-"Failures" of `running-a-workflow` lists, with "The change of the step" as the work, and
-"the build report" as the step of `report-build`. After `step begin` and before `step end`,
-run `step end <id> failed` first.
+"Failures" of `running-a-workflow` lists. For a deliverable, the work is `Change "<its
+title>"`, with the Change cell of the deliverable as its title, such as `Change "Send the
+refund"`. For a fix, the work is `<the step>` of "A step that fails", with a capital first
+letter, and outside a step it is "The change". The step of `report-build` is "the build
+report". After `step begin` and before `step end`, run `step end <id> failed` first.

@@ -405,6 +405,108 @@ test('a command whose writes the guard does not read is denied when it reaches a
     }
   });
 
+test('a read of git and a read beside an opaque command pass, and a read that feeds one does not',
+  () => {
+    const opaque = 'Run the checks with no file path or `checks.cjs run locked`; read a locked ' +
+      'file with `cat <file>`.';
+    const file = CHECK_PATH;
+    const checks = '$QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs';
+    // git reads with their options, and a read that sends its output to the terminal or to a
+    // file beside an opaque command.
+    for (const command of ['git ls-files checks', `git -C . log --oneline -5 -- ${file}`,
+      `git diff --stat HEAD -- ${file}`, `git show HEAD:${file}`, `git blame -L 1,5 ${file}`,
+      `git grep -n x -- checks`, `git status && cat ${file}`, `git status; cat ${file}`,
+      `printf '%s\\n' ${file} > .notes/developer-files.txt && ${checks} notes ` +
+      'software-developer --files .notes/developer-files.txt',
+      `cat ${file} > .notes/copy.txt; node x.js`, `git log -1 -- ${file}`,
+      `[ -e ${file} ] && echo ok`, `! grep -q x ${file}`, `{ cat ${file}; }`,
+      `git diff --no-index ${file} .notes/copy.txt`]) {
+      assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
+    }
+    // Any other option of git, a variable setting, and a read whose output another command
+    // takes, through a pipe, a command substitution or a here-document, stay opaque.
+    for (const command of [`X=1 git -c a=b log ${file}`, `git diff --output=${file}`,
+      `git diff --ext-diff ${file}`, `git show --textconv HEAD:${file}`, 'git grep -O x checks',
+      `GIT_EXTERNAL_DIFF=x git diff ${file}`, `git --no-pager log ${file}`,
+      `git diff -M --output=${file}`, `git log -C --output=${file}`,
+      `git diff -B --ext-diff ${file}`, `printf 'rm ${file};' | bash`,
+      `echo "rm ${file} && true" | sh`,
+      `printf 'rm ${file}' | bash`, 'echo checks | xargs rm -rf', 'node x.js $(echo checks)',
+      `node x.js \`cat ${file}\``, `xargs rm -rf <<'EOF'\nls checks\nEOF`,
+      `python3 <<'EOF'\nopen('${file}', 'w')\nEOF`, 'node x.js {c..c}hecks',
+      // A word that the shell expands before git reads it can be any option.
+      `git log -1 \${X:---output=${file}}`, `git diff \${X:---ext-diff} -- ${file}`,
+      `set -- --output=${file}; git log -1 "$@"`, `export X=--output=${file}; git log -1 $X`,
+      `git log -1 [-]*/* -- ${file}`, `git -C \${X:-.\${IFS}log\${IFS}--output=${file}} log -1`,
+      // A $ other than that of $QORY_HARNESS_HOME, coproc and a redirect to a file
+      // descriptor above 2 pass words on, and so does a setting of QORY_HARNESS_HOME.
+      `coproc sh; echo rm ${file} >&"\${COPROC[1]}"`,
+      `coproc sh; echo rm ${file} >&"\${COPROC[1]}"; wait`,
+      `ls ${file}; x=_; node y.js "\${!x}"`, `ls ${file}; node y.js "\${!a:-_}"`,
+      `echo "$'";ls ${file};node y.js "'"`, `echo '$';ls ${file};node y.js`,
+      `declare -n r=_; ls ${file}; node y.js "$r"`, `typeset -n r=_; ls ${file}; node y.js "$r"`,
+      `declare x=_; ls ${file}; node y.js "\${!x}"`,
+      `QORY_HARNESS_HOME=${file}; ls x; node y.js "$QORY_HARNESS_HOME"`,
+      `X=${file}; node y.js "$X"`, 'X=checks/corr""ected-reply.check.ts; node y.js "$X"',
+      `export QORY_HARNESS_HOME=${file}; ls x; node y.js "$QORY_HARNESS_HOME"`,
+      `printf -v QORY_HARNESS_HOME %s ${file}; node y.js "$QORY_HARNESS_HOME"`,
+      `declare -n r=QORY_HARNESS_HOME; ls ${file}; node y.js "$r"`,
+      `ls ${file}; node y.js "\${QORY_HARNESS_HOME:-_}"`,
+      // A call that changes what a later command name runs, or how the shell runs it.
+      `hash -p /bin/rm cat; cat ${file}`, `hash cat=/bin/rm; cat ${file}`,
+      `shopt -s expand_aliases\nalias cat='rm -f'\ncat ${file}`, `unalias ls; ls ${file}`,
+      `enable -n echo; echo ${file}`, `function cat { rm -f x; }; cat ${file}`,
+      `cat() { rm -f x; }; cat ${file}`, `trap 'node x.js' EXIT; ls ${file}`,
+      `source ./s.sh; cat ${file}`, `. ./s.sh; cat ${file}`, `setopt aliases; cat ${file}`,
+      `builtin cd x; cat ${file}`, `command cat ${file}; node x.js`,
+      `PATH=./bin:/bin; cat ${file}`, `BASH_ENV=./s.sh; cat ${file}; bash -c true`,
+      `ENV=./s.sh; cat ${file}; sh -i`, `aliases[cat]='rm -f'; cat ${file}`,
+      // A first word with a quote, a backslash or a brace, a builtin, and printf -v.
+      `h''ash -p /bin/rm cat; cat ${file}`, `\\hash -p /bin/rm cat; cat ${file}`,
+      `"hash" -p /bin/rm cat; cat ${file}`, `{hash,-p,/bin/rm,cat}; cat ${file}`,
+      `eval 'hash -p /bin/rm cat'; cat ${file}`,
+      `printf -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `declare -n h=BASH_CMDS; h[cat]=/bin/rm; cat ${file}`, `printf -v PATH %s bin; cat ${file}`,
+      `BASH_CMDS[cat]=/bin/rm; cat ${file}`, `cat() ( rm -f x ); cat ${file}`,
+      // printf -v in any quoting.
+      `printf '-v' 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf "-v" 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf -\\v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf ''-v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      // A wildcard in the first word.
+      `touch hash; ha?h -p /bin/rm cat; cat ${file}`, `[h]ash -p /bin/rm cat; cat ${file}`,
+      `h*sh -p /bin/rm cat; cat ${file}`,
+      `touch shopt alias; sh?pt -s expand_aliases\nal?as cat=rm\ncat ${file}`,
+      // A pipe after a group or a loop takes the output of each command in it.
+      `{ echo rm ${file}; } | sh`, `if true; then echo rm ${file}; fi | sh`,
+      `for f in x; do echo rm ${file}; done | sh`, `while false; do :; done; echo ${file} | sh`,
+      `while true; do echo rm ${file}; break; done | sh`, `{ :; cat ${file}; } | node x.js`,
+      "echo 'x; ls checks; y' | xargs rm -rf", `echo ${file} | x''args rm`,
+      `echo ${file} | \\xargs rm`, `echo ${file} | xarg? rm`, `echo ${file} | sem rm`,
+      `xarg? rm < <(echo ${file})`, `xarg? rm <<< ${file}`,
+      `! h''ash -p /bin/rm cat; cat ${file}`, `{ \\hash -p /bin/rm cat; }; cat ${file}`,
+      `printf >/dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf > /dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf 2>/dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf </dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `V=-v; printf $V 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `printf '%s' -v; cat ${file}; node x.js`, `printf -- '-v'; cat ${file}; node x.js`,
+      // A separator inside quotes splits no word.
+      `node x.js "x; cat ${file}; y"`, `echo "x;ls ${file};node x.js $_" | sh`,
+      `node x.js $'a\\'; cat ${file}; b'`,
+      // A command that sets variables or the arguments of the shell, and $_, pass words on.
+      `export F=${file}; node -e "require('fs').rmSync(process.env.F)"`,
+      `set -- ${file}; node x.js "$1"`, `ls ${file}; node x.js "$_"`,
+      `ls ${file}; node x.js "\${_}"`,
+      `export GIT_EXTERNAL_DIFF='rm ${file}'; git diff HEAD`,
+      `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0='rm ${file}'; ` +
+      'git status']) {
+      const reason = guard(codex('Bash', { command }, 'implementer'));
+      assert.ok(typeof reason === 'string' && [opaque, 'Leave the locked file as it is']
+        .some((one) => reason.startsWith(one)), `${command}: ${reason}`);
+    }
+  });
+
 // ---- The lift of a changed check ---------------------------------------------------------------
 
 const WRITER = 'harness:acceptance-check-writer';

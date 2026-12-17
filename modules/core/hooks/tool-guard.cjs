@@ -313,14 +313,70 @@ const PREFIXES = { env: ['-u', '--unset', '-C', '--chdir', '-S', '--split-string
     '--max-args', '--max-procs', '--max-chars', '--max-lines', '--replace', '--eof'],
   doas: ['-u', '-C'], ionice: ['-c', '-n', '-p', '-P', '-u', '--class', '--classdata'],
   busybox: [] };
+// The subcommands of git that the guard reads as reads, each with the options that it allows,
+// as READ_ONLY lists them, after an optional -C <folder>. Any other option keeps git opaque,
+// such as -c, --output, --ext-diff, --textconv and grep -O, which run a command or write a
+// file. The value of -M, -C, -B and -U is attached, so they take no next word. A textconv
+// filter or an external diff that the settings of git name still runs on diff, log -p and
+// show: the list does not stop it, and lock --verify finds a change to a locked file.
+const GIT_REVS = ['oneline', 'format', 'pretty', 'stat', 'numstat', 'shortstat', 'name-only',
+  'name-status', 'patch', 'no-patch', 'graph', 'decorate', 'no-decorate', 'all', 'tags',
+  'max-count', 'skip', 'since', 'after', 'until', 'before', 'author', 'committer', 'grep',
+  'all-match', 'invert-grep', 'regexp-ignore-case', 'merges', 'no-merges', 'first-parent',
+  'reverse', 'follow', 'date', 'relative-date', 'topo-order', 'date-order', 'diff-filter',
+  'find-renames', 'no-renames', 'unified', 'word-diff', 'color', 'no-color', 'abbrev', 'raw',
+  'summary', 'full-index', 'ignore-all-space', 'ignore-space-change', 'ignore-blank-lines',
+  'no-ext-diff', 'no-textconv', 'exit-code', 'quiet', 'not', 'left-right', 'parents',
+  'source', 'full-history', 'ancestry-path', 'relative', 'text', 'check'];
+const GIT_DIFF = ['cached', 'staged', 'name-only', 'name-status', 'stat', 'numstat',
+  'shortstat', 'dirstat', 'summary', 'patch', 'no-patch', 'unified', 'raw', 'minimal',
+  'patience', 'histogram', 'diff-algorithm', 'word-diff', 'color', 'no-color', 'no-renames',
+  'find-renames', 'find-copies', 'diff-filter', 'text', 'ignore-space-at-eol',
+  'ignore-space-change', 'ignore-all-space', 'ignore-blank-lines', 'ignore-cr-at-eol',
+  'function-context', 'exit-code', 'quiet', 'no-ext-diff', 'no-textconv', 'no-prefix',
+  'relative', 'full-index', 'abbrev', 'check', 'merge-base', 'no-index', 'ours', 'theirs',
+  'base'];
+const GIT_READS = new Map(Object.entries({
+  status: { short: 'sbuvz', valued: 'u', long: ['short', 'porcelain', 'long', 'verbose',
+    'untracked-files', 'ignored', 'ignore-submodules', 'ahead-behind', 'no-ahead-behind',
+    'renames', 'no-renames', 'find-renames', 'null', 'show-stash'] },
+  log: { short: 'pnsSGLUiEFPMCz0123456789', valued: 'nSGL', long: GIT_REVS },
+  show: { short: 'pnsSGLUiEFPMCz0123456789', valued: 'nSGL',
+    long: [...new Set([...GIT_REVS, ...GIT_DIFF])] },
+  diff: { short: 'pusUzMCBDRabw0123456789', long: GIT_DIFF },
+  'ls-files': { short: 'cdmoiskuvftzxX', valued: 'xX', long: ['cached', 'deleted', 'modified',
+    'others', 'ignored', 'stage', 'killed', 'unmerged', 'directory', 'no-empty-directory',
+    'eol', 'deduplicate', 'exclude', 'exclude-from', 'exclude-per-directory',
+    'exclude-standard', 'error-unmatch', 'full-name', 'recurse-submodules', 'abbrev',
+    'format'] },
+  'rev-parse': { short: 'q', long: ['verify', 'quiet', 'short', 'abbrev-ref', 'show-toplevel',
+    'show-prefix', 'show-cdup', 'git-dir', 'git-common-dir', 'absolute-git-dir',
+    'is-inside-work-tree', 'is-inside-git-dir', 'symbolic', 'symbolic-full-name', 'all',
+    'tags', 'sq', 'revs-only', 'no-revs', 'flags', 'no-flags', 'path-format', 'git-path'] },
+  blame: { short: 'bclLsSetfnMCwp0123456789', valued: 'LS', long: ['root', 'show-stats',
+    'porcelain', 'line-porcelain', 'incremental', 'show-name', 'show-number', 'show-email',
+    'abbrev', 'date', 'reverse', 'first-parent', 'contents', 'ignore-rev', 'ignore-revs-file',
+    'minimal', 'encoding'] },
+  grep: { short: 'aiIvwhHlLnNcoqzEGFPfeABCmWp0123456789', valued: 'efABCm', long: ['cached',
+    'no-index', 'untracked', 'exclude-standard', 'no-exclude-standard', 'recurse-submodules',
+    'text', 'no-textconv', 'ignore-case', 'word-regexp', 'invert-match', 'full-name',
+    'extended-regexp', 'basic-regexp', 'perl-regexp', 'fixed-strings', 'line-number',
+    'column', 'files-with-matches', 'name-only', 'files-without-match', 'null',
+    'only-matching', 'count', 'color', 'no-color', 'break', 'heading', 'show-function',
+    'context', 'after-context', 'before-context', 'function-context', 'max-count',
+    'max-depth', 'threads', 'and', 'or', 'not', 'all-match', 'quiet', 'regexp', 'file'] },
+}));
 // The commands that write only their last path, as cp writes the copy and reads the rest.
 const LAST_WRITTEN = new Set(Object.keys(COPY_FORMS)
   .filter((one) => !COPY_FORMS[one].move && one !== 'link'));
 // A command that runs another command with words from its input, as in `ls | xargs rm`.
 // FED_TOOLS lists such commands, and ALIASES adds their other names, as gxargs.
-const FED_TOOLS = ['xargs', 'parallel'];
+const FED_TOOLS = ['xargs', 'parallel', 'sem'];
 const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
   .filter((name) => FED_TOOLS.includes(ALIASES[name]))].join('|')})(?=\\s|$)`);
+// fedText returns text, a simple command, with each word as the shell unquotes it, so that
+// FED finds x''args and \xargs as it finds xargs.
+const fedText = (text) => text.trim().split(/\s+/).map(unquote).join(' ');
 // readsOnlyCall reports whether each simple command of command, from cwd, is a command of
 // READ_ONLY with only the options of its list, and writes no file, as in `ls .reports` or
 // `tail .reports/runs/<n>.log`, so that the call reads and writes nothing. It reads the
@@ -328,7 +384,7 @@ const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
 function readsOnlyCall(command, cwd) {
   return segments(inertQuoted(command), cwd).every((one) => !one.words.length ||
     (READ_ONLY.has(path.basename(plainWords(one.words)[0] || '')) && !segmentWrites(one) &&
-      !opaque(one) && !FED.test(one.text)));
+      !opaque(one) && !FED.test(fedText(one.text))));
 }
 
 // inertQuoted returns command with each ; & | < > ( ) ` and line break inside single quotes
@@ -1325,7 +1381,8 @@ function escaped(text, which, put) {
 // `$(cp a b)` reads as its command, each as { text, words, cwds, lost, dots }. words are the
 // words that commandWords keeps; cwds the known folders that the command can run in, as
 // folders finds them from cwd; lost whether even cwds may lack its folder, as walk finds it;
-// and dots whether a wildcard matches a leading dot.
+// dots whether a wildcard matches a leading dot; feeds whether a pipe, a group or a command
+// substitution takes its output; and quoted whether it starts or ends inside a quote.
 function segments(command, cwd = process.cwd()) {
   const texts = commands(dropBodies(command)).map((one) => {
     // An escaped parenthesis, as in `find . \( -name a \) -delete`, is a word of the command.
@@ -1339,9 +1396,15 @@ function segments(command, cwd = process.cwd()) {
       .replace(/([<>])&/g, '$1\u0001'), /;/, () => '\u0002').split(/([;&|\n()`]+)/)
       .map((piece) => piece.replace(/\u0001/g, '&').replace(/\u0002/g, ';'));
     const out = [];
+    // The split also cuts at a separator inside quotes: a piece that starts or ends inside a
+    // quote is part of a longer word.
+    let quote = null;
     for (let at = 0; at < pieces.length; at += 2) {
       const after = pieces[at + 1] || '';
+      const open = quote !== null;
+      quote = quoteAfter(pieces[at] + after, quote);
       out.push({ text: pieces[at], before: pieces[at - 1] || '', after,
+        quoted: open || quote !== null, first: pieces[at].trim().split(/\s+/)[0],
         ...commandWords(pieces[at].trim().split(/\s+/).filter(Boolean).flatMap(braces)) });
     }
     return out;
@@ -1362,11 +1425,17 @@ function segments(command, cwd = process.cwd()) {
   // A wildcard matches a leading dot only after the shell is set to: dotglob in bash,
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
-  return parts.map(({ text, words, dirs, outputs, lost, vars, blind }) => {
+  const out = parts.map(({ text, words, dirs, outputs, lost, vars, blind, before, after,
+    quoted, first }) => {
     const known = [...dirs, ...toolDirs(words)].filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
-    return { text, words, outputs, cwds, lost, vars, blind, dots };
+    const feeds = link(after) === '|' || /[()`]/.test(before + after);
+    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted, first };
   });
+  // heads: the first word of each simple command as the call writes it, and its words, also
+  // of a command that only sets variables.
+  out.heads = all.filter((one) => one.first).map(({ first, words }) => ({ first, words }));
+  return out;
 }
 
 // exports reports whether words, the words of a simple command, export variables to the
@@ -2208,7 +2277,7 @@ function pathHits(segment, full, folder, how) {
   const copies = LAST_WRITTEN.has(tool) && !archives(words);
   const parts = copies ? copyParts(segment.words) : {};
   const { dest } = parts;
-  const fed = segment.found || FED.test(segment.text);
+  const fed = segment.found || FED.test(fedText(segment.text));
   const sources = parts.sources && fed ? [...parts.sources, ''] : parts.sources;
   if (copies) {
     const into = contentsInto(words) || COPY_FORMS[tool].contents === true;
@@ -2453,12 +2522,13 @@ const SED_READS = /^(?:[\d,$]*[pdq=]?|\/[^/]*\/[pd]?|s(.)(?:(?!\1).)*\1(?:(?!\1)
 // opaque reports whether segment, a simple command, can write files that the guard does not
 // read: a command with a prefix option that commandWords marks blind is; otherwise it is no
 // write that the guard reads, and no command of READ_ONLY with only the
-// options that readsOnly allows, with a subcommand of SUB_WRITERS, which subWrites reads, or
+// options that readsOnly allows or a git read of GIT_READS, with a subcommand of SUB_WRITERS,
+// which subWrites reads, or
 // of SHAPES, after the words of CONDITIONS. A shell with -c and a quoted text, which
 // commands reads, is not opaque, and sed is not with scripts that SED_READS matches. find is
 // opaque when a command of its -exec is.
 function opaque(segment) {
-  if (segment.blind) return true;
+  if (segment.blind || printfSets(segment.words)) return true;
   if (segmentWrites(segment)) return false;
   const words = plainWords(segment.words);
   let at = 0;
@@ -2477,6 +2547,7 @@ function opaque(segment) {
   // A variable can change what a read-only command runs, as RIPGREP_CONFIG_PATH, LESSOPEN,
   // PAGER or GREP_OPTIONS do: such a command with a variable setting is opaque.
   if (segment.vars && (READ_ONLY.has(name) || name === 'sed') && !CD.has(name)) return true;
+  if (name === 'git') return Boolean(segment.vars) || !gitReads(rest);
   if (name === 'sed') {
     const scripts = [];
     let file = false;
@@ -2506,8 +2577,8 @@ function opaque(segment) {
 // readsOnly reports whether words, a command of READ_ONLY named name and its words, have only
 // the options of READ_ONLY. A word after -- or that does not start with - is no option, nor
 // is the value of an option that takes one.
-function readsOnly(name, words) {
-  const { short = '', valued = '', long = [] } = READ_ONLY.get(name);
+function readsOnly(name, words, list = READ_ONLY.get(name)) {
+  const { short = '', valued = '', long = [] } = list;
   if (short === '*') return true;
   charge(1 + (words.length >> 6));
   for (let at = 1; at < words.length; at += 1) {
@@ -2536,6 +2607,126 @@ function readsOnly(name, words) {
     }
   }
   return true;
+}
+
+// gitReads reports whether words, a git command and its words, run a subcommand of GIT_READS
+// with only its options, after an optional -C <folder>. A word before -- that the shell can
+// expand, with a $, a backtick or a wildcard, the folder of -C included, can become any
+// option, so it makes git opaque.
+function gitReads(words) {
+  const at = words[1] === '-C' ? 3 : 1;
+  const end = words.indexOf('--', 1);
+  if (words.slice(1, end < 0 ? undefined : end).some((word) => /[$`*?[{]/.test(word))) {
+    return false;
+  }
+  const list = GIT_READS.get(words[at]);
+  return Boolean(list) && readsOnly(words[at], words.slice(at), list);
+}
+
+// readsQuietly reports whether one, a simple command, only reads, as a command of READ_ONLY
+// or a git read of GIT_READS with only their options, with no variable setting, outside any
+// quote, and sends its output to the terminal or to a redirect, which the guard reads as a
+// write: no group or command substitution takes it. A command that sets variables or the
+// arguments of the shell, such as export or set, can pass a path to a later command.
+function readsQuietly(one) {
+  if (one.feeds || one.quoted || one.blind || one.vars) return false;
+  const words = plainWords(one.words);
+  let at = 0;
+  while (at < words.length && CONDITIONS.has(words[at])) at += 1;
+  const name = path.basename(words[at] || '');
+  if (SETTERS.has(name)) return false;
+  if (name === 'git') return gitReads(words.slice(at));
+  // The command without its text has no redirect, so that opaque reads its options.
+  const bare = { ...one, text: '', outputs: [] };
+  return READ_ONLY.has(name) && !segmentWrites(bare) && !opaque(bare);
+}
+
+// The parts of a call that can pass a word of one command on to another: a $, a backtick, a
+// pipe, a here-document, coproc, and a redirect to or from a file descriptor above 2, as in
+// 3> or >&"$fd".
+const PASSES_ON =
+  /[$`|]|<<|\bcoproc\b|(?:^|[^0-9])(?:[3-9]|[0-9]{2,})[<>]|>&\s*(?:[3-9]|[0-9]{2,}|["'])/;
+// The builtins and reserved words of bash and zsh, from compgen -b and -k of bash 5 and the
+// builtins and reswords of zsh, less the one that only compares, as [ does. Outside the reads
+// of READ_ONLY, each can change what a later command name runs or how the shell runs it, as
+// hash, alias, eval, source and trap do.
+const SHELL_WORDS = new Set(('. : [ [[ ]] { } ! - alias autoload bg bind bindkey break ' +
+  'builtin bye caller case cd chdir command compadd comparguments compcall compctl ' +
+  'compdescribe compfiles compgen complete compopt compgroups compquote compset comptags ' +
+  'comptry compvalues continue coproc declare dirs disable disown do done echo echotc echoti ' +
+  'elif else emulate enable end esac eval exec exit export false fc fg fi float for foreach ' +
+  'function functions getln getopts hash help history if in integer jobs kill let limit local ' +
+  'log logout mapfile nocorrect noglob popd print printf private pushd pushln pwd r read ' +
+  'readarray readonly rehash repeat return sched select set setopt shift shopt source ' +
+  'suspend then time times trap true ttyctl type typeset ulimit umask unalias unfunction ' +
+  'unhash unlimit unset unsetopt until vared wait whence where which while zcompile zformat ' +
+  'zle zmodload zparseopts zregexparse zstyle').split(' '));
+// A function definition, as in cat() ( rm -f "$1" ), and a setting of a variable that
+// changes what a command name runs: no command of them is opaque, but each makes a later
+// read run another command.
+const DEFINITION = /(?:^|[;&|{}\n])\s*[^\s;&|(){}]+\s*\(\s*\)/;
+const NAME_TABLES = new Set(['PATH', 'path', 'FPATH', 'fpath', 'BASH_ENV', 'ENV', 'BASH_CMDS',
+  'BASH_ALIASES', 'aliases', 'galiases', 'saliases', 'functions', 'commands']);
+
+// The commands that set variables or the arguments of the shell: no read of readsQuietly.
+const SETTERS = new Set(['export', 'set', 'unset', 'declare', 'typeset', 'readonly', 'local']);
+
+// $QORY_HARNESS_HOME in a word, and a first word that the shell neither expands nor unquotes.
+const HOME_WORD = /\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g;
+const PLAIN_WORD = /^[A-Za-z0-9_./+-]+$/;
+
+// printfSets reports whether words, the words of a simple command, are a printf that can set
+// a variable with -v: a later word that starts with -v as the shell unquotes it, wherever a
+// redirect puts it, or one that the shell expands, with a $, a backtick or a wildcard.
+function printfSets(words) {
+  const plain = plainWords(words);
+  let at = 0;
+  while (at < plain.length && CONDITIONS.has(plain[at])) at += 1;
+  if (path.basename(plain[at] || '') !== 'printf') return false;
+  return plain.slice(at + 1).some((one, index) => one.startsWith('-v') ||
+    /[$`*?[]/.test(words[at + 1 + index]));
+}
+
+// oddHead returns the first word, as the call writes it, of a simple command of heads that
+// makes the call not plain, or undefined. A plain command starts with a word of only
+// letters, digits and _ . / + -, after $QORY_HARNESS_HOME when home holds it, so that the
+// shell neither expands nor unquotes it, and that word is a read of READ_ONLY other than a
+// setting, or a program that is no builtin or reserved word of the shell. printf -v sets a
+// variable, so it is not plain, as printfSets finds it. The first word and a setting stay as
+// the call writes them: a quoted name is neither a builtin nor a setting.
+function oddHead(heads, home) {
+  return heads.find(({ first, words }) => {
+    const word = home ? first.replace(HOME_WORD, '') : first;
+    if (!PLAIN_WORD.test(word)) return true;
+    if (printfSets(words)) return true;
+    return SHELL_WORDS.has(word) && !(READ_ONLY.has(word) && !SETTERS.has(word));
+  })?.first;
+}
+
+// quoteAfter returns the quote that is open after text, a piece of a shell text, when quote
+// is open before it: null, ', " or $' for a quote of the form $'...', in which a backslash
+// escapes a quote.
+function quoteAfter(text, quote) {
+  let open = quote;
+  for (let at = 0; at < text.length; at += 1) {
+    const ch = text[at];
+    if (open === "'") {
+      if (ch === "'") open = null;
+    } else if (open === "$'") {
+      if (ch === '\\') at += 1;
+      else if (ch === "'") open = null;
+    } else if (ch === '\\') {
+      at += 1;
+    } else if (open === '"') {
+      if (ch === '"') open = null;
+    } else if (ch === '$' && text[at + 1] === "'") {
+      open = "$'";
+      at += 1;
+    } else if (ch === "'" || ch === '"') {
+      open = ch;
+    }
+  }
+  return open;
 }
 
 // reaches returns the first word of the texts of parts that reaches one of files or a folder
@@ -2634,9 +2825,30 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const all = segments(command, cwd);
   const parts = all.filter(segmentWrites);
   // A writer or an opaque command that xargs or parallel runs takes its paths from its
-  // input, which the guard does not read.
-  const dark = all.find(opaque) || all.find((one) => FED.test(one.text) &&
-    (segmentWrites(one) || opaque(one))) || all.find(shellArgs);
+  // input, which the guard does not read. $QORY_HARNESS_HOME, the path of the checks
+  // script, is plain when the call names QORY_HARNESS_HOME nowhere else, so nothing in it
+  // sets the variable. A command whose first word is not a PLAIN_WORD is opaque, whatever
+  // feeds it, as the guard cannot tell what it runs, as in xarg? rm < <(echo <file>). A call
+  // with a DEFINITION, or a setting of one of NAME_TABLES with no command, can make any
+  // command name run another command, so its first command is opaque.
+  const homeless = command.replace(HOME_WORD, '');
+  const named = !homeless.includes('QORY_HARNESS_HOME');
+  const homeOf = (word) => (named ? word.replace(HOME_WORD, '') : word);
+  // oddWord reports whether text, a simple command, starts with a word that is no PLAIN_WORD,
+  // after the ! or { before it: [ and [[ only compare.
+  const oddWord = (text) => {
+    const words = text.trim().split(/\s+/);
+    let at = 0;
+    while (words[at] === '!' || words[at] === '{') at += 1;
+    const word = words[at] || '';
+    return word !== '' && word !== '[' && word !== '[[' && !PLAIN_WORD.test(homeOf(word));
+  };
+  const odd = oddHead(all.heads, named);
+  const renames = DEFINITION.test(command) || all.heads.some(({ first }) =>
+    NAME_TABLES.has((/^([A-Za-z_]\w*)(?:\[[^\]]*\])?\+?=/.exec(first) || [])[1]));
+  const dark = all.find(opaque) || all.find((one) => FED.test(fedText(one.text)) &&
+    (segmentWrites(one) || opaque(one))) || all.find(shellArgs) ||
+    all.find((one) => oddWord(one.text)) || (renames && all[0]);
   if (!parts.length && !dark) return null;
   const cwds = [...new Set(parts.flatMap((one) => one.cwds))];
   const known = new Map();
@@ -2672,11 +2884,26 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const file = files.find((full) => hit(full, false));
   if (file) return lockedReason(file, root, what, retry);
   // A command whose writes the guard does not read: a locked file or .qory/build/ in the text
-  // of the call denies it.
-  const reached = dark && reaches(all, files, path.join(root, BUILD), root, how);
+  // of the call denies it. A command that readsQuietly finds counts for nothing there: a
+  // change to a locked file that the call makes through a file, as `printf ... > s.sh; sh
+  // s.sh` does, is one that lock --verify finds, as it finds one made over two calls. Only a
+  // plain call has quiet reads: one with a $, a backtick, a pipe, a here-document, coproc or
+  // a redirect to a file descriptor above 2 keeps every command, as each can pass a word of
+  // one command on to another, and so does one with an oddHead or a function definition.
+  const plain = named ? homeless : command;
+  // In a call that is not plain, a variable setting with no command counts too, as in
+  // `X=<file>; node y.js "$X"`: its text, and each word of its value as the shell unquotes
+  // it, as in X=chec""ks/a.ts.
+  const sets = command.match(/(?:^|[\s;&|()])[A-Za-z_]\w*=[^;&|\n]*/g) || [];
+  const values = sets.flatMap((one) => one.slice(one.indexOf('=') + 1).split(/\s+/))
+    .filter(Boolean);
+  const read = PASSES_ON.test(plain) || odd !== undefined || renames
+    ? [...all, { text: sets.join('\n'), words: values, cwds: [cwd] }]
+    : all.filter((one) => !readsQuietly(one));
+  const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {
     const shown = under(reached.file, root) ? path.relative(root, reached.file) : reached.file;
-    const fed = FED.exec(dark.text);
+    const fed = FED.exec(fedText(dark.text));
     const name = `${fed ? `${fed[2]} ` : ''}${path.basename(dark.words[0])}`;
     const head = reached.file === path.join(root, BUILD) ? BUILT : OPAQUE;
     return `${head}The guard cannot tell ` +

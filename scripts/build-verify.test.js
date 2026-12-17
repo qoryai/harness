@@ -1483,10 +1483,10 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
       '          required: true', '          unless: {track: fast-track}']),
     '        - type: demo-scenarios', '          required: false',
     '      sequence:',
-    // write-acceptance-checks and review-implementation return to Build's own id, inside their
-    // loops: a go_back point of their run starts Build again at its plan. The plan and
-    // implement-plan, which records no request for changes, have none. The new checks fail by
-    // design, so no full suite runs after write-acceptance-checks.
+    // write-acceptance-checks, implement-plan and review-implementation return to Build's own
+    // id, inside their loops: a go_back point of their run starts Build again at its plan.
+    // implement-plan records one when the checkout lacks the commit of the lock. The plan has
+    // none. The new checks fail by design, so no full suite runs after write-acceptance-checks.
     ...['plan-implementation', 'write-acceptance-checks'].flatMap((workflow) => ['        - loop:',
       '            rounds: 2', '            body:', `              - workflow: ${workflow}`,
       ...(workflow === 'plan-implementation' ? []
@@ -1497,6 +1497,7 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     '            rounds: 2',
     '            body:',
     '              - workflow: implement-plan',
+    '                return: {stage: st_6ns22c4pav, limit: 2}',
     '              - workflow: review-implementation',
     '                return: {stage: st_6ns22c4pav, limit: 2}',
     '          unless: {track: fast-track}',
@@ -1681,7 +1682,7 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
   assert.deepEqual(build.sequence.slice(0, 2), PLANNED.map((workflow, at) =>
     ({ loop: { rounds: 2, body: [{ workflow, ...(at === 1 ? CHECKS : {}) }] },
       unless: { track: 'fast-track' } })));
-  assert.deepEqual(build.sequence[2].loop.body, [{ workflow: 'implement-plan' },
+  assert.deepEqual(build.sequence[2].loop.body, [{ workflow: 'implement-plan', ...BACK },
     { workflow: 'review-implementation', ...BACK }]);
   assert.deepEqual(Object.keys(build.sequence[2]), ['loop', 'unless']);
   const item = shaped();
