@@ -18,8 +18,7 @@ write only the copies of the versions script, `points.json`, `fault.json`, the p
 "Notes in a start", and a report that its agent did not write ("Check each report").
 
 Read only the agents' reports, `index.json`, the input file and your commands' output. Read
-each file whole with your file read tool, in one read: no shell command, script or inline
-code such as `node -e`. From `<qory> work-item show`, take only
+each file whole, in one read, with no script. From `<qory> work-item show`, take only
 `run.number`, `run.id`, `run.workflow`, `stage.id`, `notes` and the members that your
 workflow's skill names.
 
