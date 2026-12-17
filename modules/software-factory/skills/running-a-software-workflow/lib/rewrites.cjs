@@ -150,10 +150,11 @@ module.exports = (lib) => {
     return counts;
   }
 
-  // openCauses returns { ids, line } for each open finding of the file beside inputs that
-  // names a criterion in its point, problem or fix: the criteria, and its "Fix first:" line as
-  // `findings open` of the core checks prints it, the blocking findings first, at most
-  // MAX_FINDING_LINES of them, and one entry with the criteria of the rest. The file is read
+  // openCauses returns { ids, line } for each open blocking finding of the file beside inputs
+  // that names a criterion in its point, problem or fix: the criteria, and a "Fix first:" line
+  // with its id, severity, source and point, in the order of the file, at most
+  // MAX_FINDING_LINES of them, and one entry with the criteria of the rest. A non-blocking
+  // finding is no cause: Build's developer may leave it. The file is read
   // with readOpen of the core checks and the finding kinds of the registry of io. It returns
   // [] only when no such file exists. It throws Missing, so that the verb exits 3, for a file
   // that cannot be read or that readOpen refuses: a cause that the run cannot read is no
@@ -175,15 +176,13 @@ module.exports = (lib) => {
     const found = lib.readOpen(data, OPEN, io.registry().finding_kinds, fix).findings
       .map((one, at) => ({ ...one, ids: idsIn([data.findings[at].point,
         data.findings[at].problem, data.findings[at].fix]) }))
-      .filter((one) => one.state === 'open' && one.ids.length);
-    const ranked = [...found.filter((one) => one.severity === 'blocking'),
-      ...found.filter((one) => one.severity !== 'blocking')];
-    const shown = ranked.slice(0, lib.MAX_FINDING_LINES).map((one) => {
+      .filter((one) => one.state === 'open' && one.severity === 'blocking' && one.ids.length);
+    const shown = found.slice(0, lib.MAX_FINDING_LINES).map((one) => {
       const where = one.file ? `, ${one.file}${one.line ? `:${one.line}` : ''}` : '';
       return { ids: one.ids, line: fixLine(`${one.id} (${one.severity}, from ${one.from}` +
         `${one.disputed ? ', disputed' : ''}${where}): ${one.point}`) };
     });
-    const rest = ranked.slice(shown.length);
+    const rest = found.slice(shown.length);
     return rest.length ? [...shown, { ids: idsIn(rest.flatMap((one) => one.ids)),
       line: fixLine(`${rest.length} more findings in ${lib.fullQuote(file)}`) }] : shown;
   }

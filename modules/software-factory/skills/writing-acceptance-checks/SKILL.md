@@ -152,8 +152,8 @@ start the draft from the newest lock in
   commit already does what the criterion asks, keep the check and list the claim.
 - A "Fix first:" line under "Causes of the run:" names the check of a criterion that did not
   change. When the check still tests what its criterion asks, keep it, with why it is
-  right. Otherwise write it again. Either way the finding or the point stays open: Build's
-  developer fixes the code for it, and a kept check closes none.
+  right. Otherwise write it again. Either way the blocking finding or the point stays open:
+  Build's developer fixes the code for it, and a kept check closes none.
 - Change no other check.
 
 List under "Checks:" each entry you wrote and each check you kept, in one of these forms:

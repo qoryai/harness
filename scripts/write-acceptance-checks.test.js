@@ -1246,11 +1246,12 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   // An open finding beside inputs.json of the harness home, such as one of Verify, names the
   // check of ac-2, which did not change: the run writes that check again, reviews it, locks it
   // and runs it on the start commit, as in change mode.
-  // The writer gets the "Fix first:" line of each finding that names a cause, in one line and
-  // cut to 200 characters, as each printed line is, as `findings open` prints it; a finding
-  // that names no criterion gives none.
-  // Catches: a finding that is no longer open that makes ac-1 a cause, a disputed finding
-  // with no mark, and a line of a finding that names only ac-9, which is no cause.
+  // The writer gets the "Fix first:" line of each blocking finding that names a cause, in one
+  // line and cut to 200 characters, as each printed line is; a finding that names no
+  // criterion gives none.
+  // Catches: a finding that is no longer open, or a non-blocking one, that makes ac-1 a
+  // cause, a disputed finding with no mark, and a line of a finding that names only ac-9,
+  // which is no cause.
   const open = path.join(w.home, 'open-findings.json');
   // As qory writes it: each open finding of a review, with its source, state and replies.
   const finding = (fields) => ({ stage: 'build', source: { kind: 'reviewer',
@@ -1260,10 +1261,10 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [finding({ id: 'f7',
     severity: 'blocking', file: 'tests/ac-2.test.js', line: 4,
     point: 'The check of AC-2 passes\nwithout the change.' }), finding({ id: 'f8',
-    severity: 'non-blocking', point: 'The page is slow.' }), finding({ id: 'f9',
-    severity: 'non-blocking', point: `AC-2 ${'x'.repeat(600)}` }), finding({ id: 'f10',
+    severity: 'non-blocking', point: 'The page of AC-1 is slow.' }), finding({ id: 'f9',
+    severity: 'blocking', point: `AC-2 ${'x'.repeat(600)}` }), finding({ id: 'f10',
     severity: 'blocking', state: 'fixed', point: 'The check of AC-1 is wrong.' }),
-  finding({ id: 'f11', severity: 'non-blocking', disputed: true,
+  finding({ id: 'f11', severity: 'blocking', disputed: true,
     point: 'The check of AC-2 reads no header.' }), finding({ id: 'f12',
     severity: 'blocking', point: 'AC-9 is not met.' })] }));
   try {
@@ -1272,9 +1273,9 @@ test('with no criterion changed since the lock, the skill ends before any plan s
     assert.deepEqual(caused.lines, ['Causes of the run: ac-2.',
       'Fix first: f7 (blocking, from code-reviewer, tests/ac-2.test.js:4): The check of AC-2 ' +
         'passes without the change.',
-      `Fix first: f9 (non-blocking, from code-reviewer): AC-2 ${'x'.repeat(600)}`.slice(0, 197) +
+      `Fix first: f9 (blocking, from code-reviewer): AC-2 ${'x'.repeat(600)}`.slice(0, 197) +
         '...',
-      'Fix first: f11 (non-blocking, from code-reviewer, disputed): The check of AC-2 reads ' +
+      'Fix first: f11 (blocking, from code-reviewer, disputed): The check of AC-2 reads ' +
         'no header.',
       'Checks to write: ac-2.',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
@@ -1284,9 +1285,9 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   } finally {
     fs.rmSync(open, { force: true });
   }
-  for (const [text, line] of [[skill('writing-acceptance-checks'), 'Either way the finding or ' +
-    'the point stays open: Build\'s developer fixes the code for it, and a kept check closes ' +
-    'none.'],
+  for (const [text, line] of [[skill('writing-acceptance-checks'), 'Either way the ' +
+    'blocking finding or the point stays open: Build\'s developer fixes the code for it, and a ' +
+    'kept check closes none.'],
   [skill('checking-acceptance-checks'), 'the why holds when the check tests what the ' +
     'criterion asks, and its "Fix first:" line is about the code.'],
   [agent('acceptance-check-writer'), 'A kept check closes no finding and answers no point.']]) {
@@ -1714,9 +1715,9 @@ test('a kept check of a cause needs a review of the session, and its finding sta
   } finally {
     for (const file of opens) fs.rmSync(file, { force: true });
   }
-  for (const [text, said] of [[skill('writing-acceptance-checks'), 'Either way the finding or ' +
-    'the point stays open: Build\'s developer fixes the code for it, and a kept check closes ' +
-    'none.'],
+  for (const [text, said] of [[skill('writing-acceptance-checks'), 'Either way the ' +
+    'blocking finding or the point stays open: Build\'s developer fixes the code for it, and a ' +
+    'kept check closes none.'],
   [skill('checking-acceptance-checks'), 'the why holds when the check tests what the ' +
     'criterion asks, and its "Fix first:" line is about the code.'],
   [skill('checking-acceptance-checks'), 'Each finding below marked `writer`, `no direction` ' +
@@ -2343,7 +2344,7 @@ test('a step that a session left open after its lock is a cause once resume reco
   assert.deepEqual(call('changes').lines, causes);
 });
 
-test('changes ranks and limits the lines of the open findings, and stops on a refused file', () => {
+test('changes limits the lines of the open blocking findings, and stops on a refused file', () => {
   const w = work();
   const first = session(w);
   begin(w, first);
@@ -2357,7 +2358,7 @@ test('changes ranks and limits the lines of the open findings, and stops on a re
   const next = { ...w, artifacts: fresh('artifacts') };
   fs.cpSync(w.store, next.artifacts, { recursive: true });
   next.inputs = startOf(w);
-  const finding = (id, fields) => ({ id, stage: 'verify', severity: 'non-blocking',
+  const finding = (id, fields) => ({ id, stage: 'verify', severity: 'blocking',
     state: 'open', source: { kind: 'reviewer', name: 'acceptance-verifier' }, disputed: false,
     replies: [], quote: 'the export', point: 'AC-2 is not met.', problem: 'No header line.',
     fix: 'Write the header line.', proof: 'failing input: an export of 1 order.', ...fields });
@@ -2367,11 +2368,11 @@ test('changes ranks and limits the lines of the open findings, and stops on a re
     return session(next)('changes');
   };
   try {
-    // Catches: lines in the order of the file, with a blocking finding after another one.
-    const ranked = changes([finding('f1', {}), finding('f2', { severity: 'blocking' })]);
-    assert.deepEqual(ranked.lines.slice(0, 3), ['Causes of the run: ac-2.',
+    // Catches: a line of a non-blocking finding, which Build's developer may leave.
+    const blocking = changes([finding('f1', { severity: 'non-blocking' }), finding('f2', {})]);
+    assert.deepEqual(blocking.lines.slice(0, 3), ['Causes of the run: ac-2.',
       'Fix first: f2 (blocking, from acceptance-verifier): AC-2 is not met.',
-      'Fix first: f1 (non-blocking, from acceptance-verifier): AC-2 is not met.']);
+      'Checks to write: ac-2.']);
     // Catches: a line for each of 201 findings. The last one, the only one that names ac-1,
     // has no line, and ac-1 is still a cause.
     const many = Array.from({ length: 201 }, (_, at) => finding(`f${at + 1}`,
@@ -2387,7 +2388,7 @@ test('changes ranks and limits the lines of the open findings, and stops on a re
       .openCauses({ registry: () => ({ finding_kinds: new Map([['reviewer', 'reviewer']]) }) },
         path.join(w.home, 'inputs.json'));
     assert.equal(causes.length, 201);
-    assert.equal(causes[199].line, 'Fix first: f200 (non-blocking, from reviewer ' +
+    assert.equal(causes[199].line, 'Fix first: f200 (blocking, from reviewer ' +
       'acceptance-verifier): AC-2 is not met.');
     assert.deepEqual(causes[200], { ids: ['ac-1'],
       line: `Fix first: 1 more findings in ${base.fullQuote(open)}` });
