@@ -1401,7 +1401,7 @@ function segments(command, cwd = process.cwd()) {
       const open = quote !== null;
       quote = quoteAfter(pieces[at] + after, quote);
       out.push({ text: pieces[at], before: pieces[at - 1] || '', after,
-        quoted: open || quote !== null,
+        quoted: open || quote !== null, first: pieces[at].trim().split(/\s+/)[0],
         ...commandWords(pieces[at].trim().split(/\s+/).filter(Boolean).flatMap(braces)) });
     }
     return out;
@@ -1422,12 +1422,17 @@ function segments(command, cwd = process.cwd()) {
   // A wildcard matches a leading dot only after the shell is set to: dotglob in bash,
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
-  return parts.map(({ text, words, dirs, outputs, lost, vars, blind, before, after, quoted }) => {
+  const out = parts.map(({ text, words, dirs, outputs, lost, vars, blind, before, after,
+    quoted }) => {
     const known = [...dirs, ...toolDirs(words)].filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
     const feeds = link(after) === '|' || /[()`]/.test(before + after);
     return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted };
   });
+  // heads: the first word of each simple command as the call writes it, and its words, also
+  // of a command that only sets variables.
+  out.heads = all.filter((one) => one.first).map(({ first, words }) => ({ first, words }));
+  return out;
 }
 
 // exports reports whether words, the words of a simple command, export variables to the
@@ -2638,17 +2643,44 @@ function readsQuietly(one) {
 // 3> or >&"$fd".
 const PASSES_ON =
   /[$`|]|<<|\bcoproc\b|(?:^|[^0-9])(?:[3-9]|[0-9]{2,})[<>]|>&\s*(?:[3-9]|[0-9]{2,}|["'])/;
-// The parts of a call that change what a later command name runs, or how the shell runs it:
-// a command of bash or zsh such as hash, alias, source or shopt, a function, and a setting
-// of PATH, BASH_ENV or ENV, or of a table of names of zsh or bash, such as aliases[cat]=.
-const RENAMES = new RegExp('(?:^|[\\s;&|(){}])(?:hash|unhash|alias|unalias|enable|disable|' +
-  'function|unfunction|autoload|zmodload|trap|source|shopt|setopt|unsetopt|builtin|command)' +
-  '(?=$|[\\s;&|()])|(?:^|[;&|(){}\\n])\\s*(?:\\.(?=\\s)|[\\w.:-]+\\s*\\(\\s*\\))|' +
-  '(?:^|[\\s;&|(){}])(?:PATH|path|FPATH|fpath|BASH_ENV|ENV|BASH_ALIASES|BASH_CMDS|aliases|' +
-  'galiases|saliases|functions|commands)(?:\\[[^\\]]*\\])?\\+?=');
+// The builtins and reserved words of bash and zsh, from compgen -b and -k of bash 5 and the
+// builtins and reswords of zsh. Outside the reads of READ_ONLY, each can change what a later
+// command name runs or how the shell runs it, as hash, alias, eval, source and trap do.
+const SHELL_WORDS = new Set(('. : [ [[ ]] { } ! - alias autoload bg bind bindkey break ' +
+  'builtin bye caller case cd chdir command compadd comparguments compcall compctl ' +
+  'compdescribe compfiles compgen complete compopt compgroups compquote compset comptags ' +
+  'comptry compvalues continue coproc declare dirs disable disown do done echo echotc echoti ' +
+  'elif else emulate enable end esac eval exec exit export false fc fg fi float for foreach ' +
+  'function functions getln getopts hash help history if in integer jobs kill let limit local ' +
+  'log logout mapfile nocorrect noglob popd print printf private pushd pushln pwd r read ' +
+  'readarray readonly rehash repeat return sched select set setopt shift shopt source ' +
+  'suspend test then time times trap true ttyctl type typeset ulimit umask unalias unfunction ' +
+  'unhash unlimit unset unsetopt until vared wait whence where which while zcompile zformat ' +
+  'zle zmodload zparseopts zregexparse zstyle').split(' '));
+// A function definition, as in cat() ( rm -f "$1" ), and a setting of a variable that
+// changes what a command name runs: no command of them is opaque, but each makes a later
+// read run another command.
+const DEFINITION = /(?:^|[;&|{}\n])\s*[^\s;&|(){}]+\s*\(\s*\)/;
+const NAME_TABLES = new Set(['PATH', 'path', 'FPATH', 'fpath', 'BASH_ENV', 'ENV', 'BASH_CMDS',
+  'BASH_ALIASES', 'aliases', 'galiases', 'saliases', 'functions', 'commands']);
 
 // The commands that set variables or the arguments of the shell: no read of readsQuietly.
 const SETTERS = new Set(['export', 'set', 'unset', 'declare', 'typeset', 'readonly', 'local']);
+
+// oddHead returns the first word, as the call writes it, of a simple command of heads that
+// makes the call not plain, or undefined. A plain command starts with a bare word, with no
+// quote, backslash, brace, parenthesis, = or $, other than $QORY_HARNESS_HOME when home
+// holds it, and that word is a read of READ_ONLY other than a setting, or a program that is
+// no builtin or reserved word of the shell. printf -v sets a variable, so it is not plain.
+function oddHead(heads, home) {
+  return heads.find(({ first, words }) => {
+    const word = home ? first.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '')
+      : first;
+    if (/["'\\{}()=$`]/.test(word)) return true;
+    if (word === 'printf' && words.some((one) => /^-v/.test(one))) return true;
+    return SHELL_WORDS.has(word) && !(READ_ONLY.has(word) && !SETTERS.has(word));
+  })?.first;
+}
 
 // quoteAfter returns the quote that is open after text, a piece of a shell text, when quote
 // is open before it: null, ', " or $' for a quote of the form $'...', in which a backslash
@@ -2772,9 +2804,15 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const all = segments(command, cwd);
   const parts = all.filter(segmentWrites);
   // A writer or an opaque command that xargs or parallel runs takes its paths from its
-  // input, which the guard does not read. A call that RENAMES finds can make any command
-  // name run another command, so its first command is opaque.
-  const renames = RENAMES.test(command);
+  // input, which the guard does not read. $QORY_HARNESS_HOME, the path of the checks
+  // script, is plain when the call names QORY_HARNESS_HOME nowhere else, so nothing in it
+  // sets the variable. A call with a DEFINITION, or a setting of one of NAME_TABLES with no
+  // command, can make any command name run another command, so its first command is opaque.
+  const homeless = command.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '');
+  const named = !homeless.includes('QORY_HARNESS_HOME');
+  const odd = oddHead(all.heads, named);
+  const renames = DEFINITION.test(command) || all.heads.some(({ first }) =>
+    NAME_TABLES.has((/^([A-Za-z_]\w*)(?:\[[^\]]*\])?\+?=/.exec(first) || [])[1]));
   const dark = all.find(opaque) || all.find((one) => FED.test(one.text) &&
     (segmentWrites(one) || opaque(one))) || all.find(shellArgs) || (renames && all[0]);
   if (!parts.length && !dark) return null;
@@ -2817,15 +2855,12 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   // s.sh` does, is one that lock --verify finds, as it finds one made over two calls. Only a
   // plain call has quiet reads: one with a $, a backtick, a pipe, a here-document, coproc or
   // a redirect to a file descriptor above 2 keeps every command, as each can pass a word of
-  // one command on to another, and so does one that RENAMES finds. $QORY_HARNESS_HOME, the
-  // path of the checks script, is plain when the call names QORY_HARNESS_HOME nowhere else,
-  // so nothing in it sets the variable.
-  const homeless = command.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '');
-  const plain = homeless.includes('QORY_HARNESS_HOME') ? command : homeless;
+  // one command on to another, and so does one with an oddHead or a function definition.
+  const plain = named ? homeless : command;
   // In a call that is not plain, a variable setting with no command counts too, as in
   // `X=<file>; node y.js "$X"`.
   const sets = command.match(/(?:^|[\s;&|()])[A-Za-z_]\w*=[^;&|\n]*/g) || [];
-  const read = PASSES_ON.test(plain) || renames
+  const read = PASSES_ON.test(plain) || odd !== undefined || renames
     ? [...all, { text: sets.join('\n'), words: [], cwds: [cwd] }]
     : all.filter((one) => !readsQuietly(one));
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);

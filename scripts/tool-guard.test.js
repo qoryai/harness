@@ -460,6 +460,13 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `builtin cd x; cat ${file}`, `command cat ${file}; node x.js`,
       `PATH=./bin:/bin; cat ${file}`, `BASH_ENV=./s.sh; cat ${file}; bash -c true`,
       `ENV=./s.sh; cat ${file}; sh -i`, `aliases[cat]='rm -f'; cat ${file}`,
+      // A first word with a quote, a backslash or a brace, a builtin, and printf -v.
+      `h''ash -p /bin/rm cat; cat ${file}`, `\\hash -p /bin/rm cat; cat ${file}`,
+      `"hash" -p /bin/rm cat; cat ${file}`, `{hash,-p,/bin/rm,cat}; cat ${file}`,
+      `eval 'hash -p /bin/rm cat'; cat ${file}`,
+      `printf -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
+      `declare -n h=BASH_CMDS; h[cat]=/bin/rm; cat ${file}`, `printf -v PATH %s bin; cat ${file}`,
+      `BASH_CMDS[cat]=/bin/rm; cat ${file}`, `cat() ( rm -f x ); cat ${file}`,
       // A pipe after a group or a loop takes the output of each command in it.
       `{ echo rm ${file}; } | sh`, `if true; then echo rm ${file}; fi | sh`,
       `for f in x; do echo rm ${file}; done | sh`, `while false; do :; done; echo ${file} | sh`,

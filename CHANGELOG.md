@@ -4578,14 +4578,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   opaque. A textconv filter or an external diff that the settings of git name still runs on
   such a read. A read whose output goes to the terminal or to a redirect no longer counts
   when the guard looks for a locked file beside an opaque command, so `git status; cat
-  <locked file>` passes. Only a plain call has such reads: a call with a `$` other than that
-  of `$QORY_HARNESS_HOME`, a backtick, a pipe, a here-document, `coproc`, a redirect to a
-  file descriptor above 2, or a change to what a command name runs, such as `hash`,
-  `alias`, `source`, a function or a `PATH=` setting, keeps every command, and the guard
-  reads every variable setting in it. A read inside quotes, a group or a command
-  substitution, and a command that sets variables or the arguments of the shell, such as
-  `export` or `set`, also count. `lock --verify` finds a change made through a file in one
-  call.
+  <locked file>` passes. Only a plain call has such reads. In a plain call, each command
+  starts with a bare word, with no quote, backslash, brace, parenthesis, `=` or `$` other
+  than that of `$QORY_HARNESS_HOME`, and that word is a read the guard knows or a program
+  that is no builtin of bash or zsh; `printf -v` is not plain. A plain call also has no
+  other `$`, backtick, pipe, here-document, `coproc` or redirect to a file descriptor above
+  2. Any other call keeps every command, and the guard reads every variable setting in it.
+  A function definition, or a setting of `PATH` or another variable that changes what a
+  command name runs, makes the call's first command opaque. A read inside quotes, a
+  subshell or a command substitution, and a command that sets variables or the arguments
+  of the shell, such as `export` or `set`, also count. `lock --verify` finds a change made
+  through a file in one call.
 - The stop line of "Any other case" reads "<The work> did not finish: <the cause>.". The
   work is what the person asked for, such as `Change d-2, "Send the refund",`, and the cause
   is what it means for the person, in at most 15 words, with no file, folder, lock, store,
