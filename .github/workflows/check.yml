@@ -70,16 +70,15 @@ jobs:
       # qory.process/v2 file, which modules/software-factory/process.yaml is.
       # Its agent hooks write qory.hook_session.previous_findings, and its hooks get the
       # session's environment file and node's path. Its review report takes a
-      # blocking `broken rule` proof. Until qory#225 is merged, this is the head of qory#225,
-      # not a main commit. Move to a release when one has them.
-      QORY_COMMIT: 419598380170dad0da97d1ff8a8ee051c7dbb547
+      # blocking `broken rule` proof. Move to a release when one has them.
+      QORY_COMMIT: ef1c9d6d7e0f86e44b1616c374011a129668f1e3
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
-      # QORY_COMMIT. The step "Fetch qory's contracts" sets
+      # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
       # QORY_SOURCE to the folder of that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 419598380170dad0da97d1ff8a8ee051c7dbb547
+      QORY_CONTRACTS_COMMIT: ef1c9d6d7e0f86e44b1616c374011a129668f1e3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
