@@ -9,9 +9,10 @@
 // empty start_artifacts, a run with no store, reads the artifact folder of the session. The
 // records go to the artifact
 // folder of the session. See running-checks (SKILL.md) for when a session and an agent run
-// each kind. With a serve row and an App address in the build plan, run targeted and run
-// locked start the app for the checks, or use the one that answers at the address, and give
-// each check QORY_APP_ADDRESS (withApp); in Verify, qory starts it before the session.
+// each kind. In Implement plan (APP_WORKFLOW), with a serve row and an App address in the
+// build plan, run targeted and run locked start the app for the checks, or use the one that
+// answers at the address, and give each check QORY_APP_ADDRESS (withApp); in Verify, qory
+// starts it before the session.
 // With --folder <name>, which needs --inputs, run targeted, lint, types and build run in the
 // checkout of the folder of that name in qory.change_requests of inputs.json (namedFolder of
 // lib/start.cjs), with the rows of ## Commands in <name> of the build plan, or the commands of
@@ -50,6 +51,11 @@ const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
 const KINDS = { targeted: 'targeted_checks', lint: 'fast_checks', types: 'fast_checks',
   build: 'fast_checks', locked: 'targeted_checks' };
 const FULL = 'full_suite';
+// APP_WORKFLOW is the one workflow whose run targeted and run locked start the app of the
+// serve row: implement-plan, the entry with docker: true in stacks/software/qory-stack.yaml,
+// whose session has the Docker daemon that a serve command may need. Write acceptance checks
+// and every other workflow start none (1273 (a)): Verify proves the checks that need the app.
+const APP_WORKFLOW = 'implement-plan';
 
 // A criterion as the lock has it.
 const { CRITERION_ID: CRITERION } = require('../lib/criterion.cjs');
@@ -98,10 +104,15 @@ module.exports = (lib) => {
   const branches = require('../lib/branch-commits.cjs')(lib);
   const rewrites = require('../lib/rewrites.cjs')(lib);
   const preflights = require('../lib/preflight.cjs')(lib);
+  const { sessionWorkflow } = require('../lib/roles.cjs')(lib);
 
-  // appOf returns { command, url } of the app of plan, a build plan as readPlan returns it: the
-  // command of its serve row and its App address, or null when it has neither.
-  const appOf = (plan) => {
+  // appOf returns { command, url } of the app of the session of io for the checks: the command
+  // of the serve row of ## Commands of the build plan that planOf returns, as readPlan returns
+  // it, and its App address. It returns null in a session of another workflow than
+  // APP_WORKFLOW, where it reads no plan, and for a plan with neither.
+  const appOf = (io, planOf) => {
+    if (sessionWorkflow(io) !== APP_WORKFLOW) return null;
+    const plan = planOf();
     const row = plan.address ? lib.oneRow(plan.commands, 'serve') : undefined;
     return row && row.command ? { command: row.command, url: plan.address } : null;
   };
@@ -291,8 +302,11 @@ module.exports = (lib) => {
       // The rows share the limit of the call. A row with a Result file and no Result format,
       // which the check of a plan finds, gets the finding of a format with no reader.
       // With a serve row, the app runs for the checks, and its start counts against no limit
-      // of a check.
-      const ran = withApp(io, appOf(plan), work.top, minutes, `run ${kind}`, (env) => {
+      // of a check. Also with --folder, it is the app of ## Commands, at the top of the run's
+      // checkout, as the lock writes it for Verify.
+      const app = appOf(io, () => lib.readPlan(pinned, { none: true }));
+      const top = app && git.top(Missing, io.cwd, io.env);
+      const ran = withApp(io, app, top, minutes, `run ${kind}`, (env) => {
         const deadline = Date.now() + minutes * (io.minuteMs || 60000);
         return groups.map((one, at) => runner.targeted({ cwd: work.top,
           command: one.row.command, values: one.values, resultFile: files[at],
@@ -570,7 +584,7 @@ module.exports = (lib) => {
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
     const ran = { io, def, lock, record, places, outputs, minutes, values, steps, work,
-      limited: limitOf(lock, steps, minutes, limit), serve: plan && appOf(plan) };
+      limited: limitOf(lock, steps, minutes, limit), serve: plan && appOf(io, () => plan) };
     if (again) return runAgain({ ...ran, work, where, folders, done });
     const { results, byCheck, swapped, lost } = steps ? readChecks(ran, 'first', checks)
       : runChecks(ran, work.top, checks);

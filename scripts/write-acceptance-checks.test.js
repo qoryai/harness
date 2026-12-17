@@ -4054,27 +4054,33 @@ test('with no acceptance criteria, the skill writes no check, before it reads th
   assert.ok(at > 0 && at < order.indexOf('2. Read `<folder>/build-plan'), String(at));
 });
 
-test('a check whose app does not start in the step checks runs no command and counts nothing',
+test('the step checks start no app: a check runs with no app and no address, and fails',
   async () => {
-    // Catches: a check that ran with no app, which fails on the start commit as a new check
-    // must, so that the writer keeps a check that never reached the app.
+    // Catches: a run in Write acceptance checks, which has no Docker daemon (1273 (a)), that
+    // starts the app of the serve row, so that a check stops on an app that cannot start.
     const port = await freePort();
     const plan = PLAN.replace('The order list gets an export, in three changes.\n',
       'The order list gets an export, in three changes.\n\n' +
       `App address: \`http://127.0.0.1:${port}/\`\n`)
       .concat('| serve | `exit 1` | none | none | none | repository: `check-runner.cjs` |\n');
     const w = work({ plan });
+    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+    // The session's workflow, on the base of the work branch, as qory writes it.
+    inputs.qory.workflow = { name: 'write-acceptance-checks', judges: true };
+    inputs.qory.branch_base = { commit: w.start, tree: 'c'.repeat(40) };
+    fs.writeFileSync(w.inputs, JSON.stringify(inputs));
     const call = session(w);
     begin(w, call);
-    writeFile(w, 'tests/lines.check.cjs', CHECK_1);
+    const seen = path.join(path.dirname(w.repo), 'app-address.txt');
+    writeFile(w, 'tests/lines.check.cjs', CHECK_1.replace("'use strict';\n",
+      `'use strict';\nrequire('node:fs').writeFileSync(${JSON.stringify(seen)}, ` +
+      'String(process.env.QORY_APP_ADDRESS));\n'));
     const ran = call('run', 'targeted', 'tests/lines.check.cjs', '--inputs', w.inputs);
-    assert.equal(ran.status, 3, ran.out);
-    assert.equal(ran.lines[0], 'Make the app start with the serve command, then run targeted ' +
-      'again.');
-    const runs = path.join(w.artifacts, '.reports', 'runs');
-    assert.deepEqual(fs.existsSync(runs) ? fs.readdirSync(runs)
-      .filter((name) => name.endsWith('.json')) : [], []);
-    // The step's cause has its input only, and no call of run.
-    assert.deepEqual(fs.readdirSync(path.join(w.artifacts, '.reports', 'rewrites', call.run,
-      '0')), ['input.json']);
+    assert.equal(ran.status, 0, ran.out);
+    assert.ok(ran.lines.at(-1).endsWith(': red, 1 test. The check failed a test, as a new ' +
+      'check must before the build.'), ran.out);
+    assert.equal(recordOf(w, ran).state, 'red');
+    assert.equal(fs.readFileSync(seen, 'utf8'), 'undefined');
+    assert.equal(fs.existsSync(path.join(w.artifacts, '.reports', 'preflight', 'serve.log')),
+      false);
   });

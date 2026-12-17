@@ -59,22 +59,6 @@ module.exports = (lib) => {
   const planLimit = (steps, run) => steps.filter((row) => row.id === 'plan' &&
     row.workflow !== 'plan-implementation' && row.run === run).length >= PLAN_CHANGES;
 
-  // sessionWorkflow returns the workflow of the session, qory.workflow.name of the
-  // inputs.json in the harness home of the plugin of io, which no argument of a call sets, or
-  // null with no home, with an inputs.json that cannot be read, or with no such name, as
-  // outside a run and with a qory that writes no qory.workflow.
-  function sessionWorkflow(io) {
-    const home = homeOf(io.plugin);
-    if (!home) return null;
-    try {
-      const { name } = JSON.parse(fs.readFileSync(path.join(home, 'inputs.json'), 'utf8'))
-        .qory.workflow;
-      return typeof name === 'string' ? name : null;
-    } catch {
-      return null;
-    }
-  }
-
   const LOCK = 'acceptance-lock.json';
   const REPORT_LINE = (file) => `The report of this file is ${file}.`;
 
@@ -107,7 +91,7 @@ module.exports = (lib) => {
   }
   const starts = require('./start.cjs')(lib);
   const { stepFiles } = require('./step-files.cjs')(lib);
-  const { agentOf, homeOf } = require('./roles.cjs')(lib);
+  const { agentOf, homeOf, sessionWorkflow } = require('./roles.cjs')(lib);
   const { keeps } = require('./kept-checks.cjs');
   const locks = require('./stored-locks.cjs')(lib);
 
