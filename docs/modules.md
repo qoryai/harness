@@ -116,10 +116,14 @@ needs no change to the harness.
 
 A module may also ship `app-images.json`, an object with `command`, the image resolver, and
 `files`, the names of the top-level files of a project that the resolver reads. The
-resolver lists the images that the app pulls when it starts. `docker-compose` has one for
-Docker Compose. Another tool's resolver is another module with this file.
+resolver lists the images that the app pulls when it starts. When the build plan has a
+`serve` row, the lock writes the command as `start.resolve` of the step manifest if the
+commit of the locked checks has one of `files` at its top folder. Two modules that match
+stop the lock. `docker-compose` has one for Docker Compose. Another tool's resolver is
+another module with this file.
 
-The schemas are `check-commands.schema.json` and `change-commands.schema.json` in
+The schemas are `check-commands.schema.json`, `change-commands.schema.json` and
+`app-images.schema.json` in
 `schemas/` of `running-a-software-workflow`, and `surface-rules.schema.json` in `schemas/`
 of `running-a-workflow`.
 

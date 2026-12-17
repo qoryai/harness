@@ -1,7 +1,8 @@
 # docker-compose
 
 The `docker-compose` module has an image resolver for apps that start with Docker Compose.
-The resolver lists the images that the app pulls, for a later start of the app.
+The resolver lists the images that the app pulls before Verify starts the app for the
+locked checks.
 
 ## When to use it
 
@@ -14,11 +15,12 @@ factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 
 | Part | Kind | What it is for |
 |---|---|---|
-| [`app-images.json`][] | data | The command of the resolver, and the files that it reads. |
+| [`app-images.json`][] | data | The command of the resolver, and the top-level files that mark a project for it. |
 | [`resolve-images.cjs`][] | script | The image resolver. |
 
-The resolver runs in a copy of your checkout. It reads the compose file, or with none the
-top-level `Dockerfile`:
+When the build plan has a `serve` row and the commit of the locked checks has one of those
+files at its top folder, the lock gives the resolver to the app's start. The resolver runs in
+a copy of your checkout. It reads the compose file, or with none the top-level `Dockerfile`:
 
 - the `image` of each service with no `build`;
 - for each `build`, the `# syntax=` line, each `FROM` that is no earlier stage and no

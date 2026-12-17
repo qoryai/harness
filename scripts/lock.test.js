@@ -5807,3 +5807,65 @@ test('lock --verify finds a changed app start, and takes it as written without t
   stored(root, 1, doc);
   exitsWith(verify(root, work, [], verifyOf(root, work).qory), 0);
 });
+
+// The image resolver of the plugin docker-compose, which its app-images.json names.
+const RESOLVER = 'node /opt/qory/harness/modules/docker-compose/resolve-images.cjs';
+
+test('lock writes the image resolver of the one module whose files the lock\'s commit has', () => {
+  // Catches: a start with no resolver, whose app pulls no image in Verify, a resolver of a
+  // project of another tool, and a pick between two modules that both match.
+  const lockAt = (files, extra) => {
+    const work = working();
+    for (const [name, text] of Object.entries(files)) writeJson(path.join(work, name), text);
+    const draft = clone(DRAFT);
+    draft.commit = commitAll(work);
+    const qory = homeRun(servedRoot());
+    if (extra) {
+      writeJson(path.join(qory.env.QORY_HARNESS_HOME, 'modules', 'other-images',
+        'app-images.json'), extra);
+    }
+    return lock(servedRoot(), work, draft, qory);
+  };
+  const result = lockAt({ 'compose.yaml': 'services: {}\n' });
+  exitsWith(result, 0);
+  assert.deepEqual(readJson(result.file).step_manifest.start, { command: 'npm start',
+    port: 3000, minutes: 5, resolve: RESOLVER });
+  // A compose file below the top folder marks no project.
+  const below = lockAt({ 'deploy/compose.yaml': 'services: {}\n' });
+  exitsWith(below, 0);
+  assert.equal('resolve' in readJson(below.file).step_manifest.start, false);
+  const two = lockAt({ Dockerfile: 'FROM node:22\n' },
+    { command: 'node resolve.cjs', files: ['Dockerfile'] });
+  exitsWith(two, 3);
+  assert.deepEqual(two.lines.slice(0, 2), ['Keep one module with app-images.json for ' +
+    '"Dockerfile".', '  docker-compose and other-images both match.']);
+});
+
+test('lock --verify reads the resolver at the lock\'s commit, also in Verify', () => {
+  // Catches: a resolver read from the working folder, which a change that adds a compose file
+  // after the lock turns into a step manifest that differs, and a changed resolver that
+  // Verify runs.
+  const work = working();
+  writeJson(path.join(work, 'compose.yaml'), 'services: {}\n');
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const written = readJson(lock(servedRoot(), work, draft, homeRun(servedRoot())).file);
+  assert.equal(written.step_manifest.start.resolve, RESOLVER);
+  // The change removes the compose file and adds a Dockerfile.
+  fs.rmSync(path.join(work, 'compose.yaml'));
+  writeJson(path.join(work, 'Dockerfile'), 'FROM node:22\n');
+  commitAll(work);
+  const changed = clone(written);
+  changed.step_manifest.start.resolve = 'sh resolve.sh';
+  for (const [doc, status] of [[written, 0], [changed, 1]]) {
+    const root = servedRoot();
+    stored(root, 1, doc);
+    for (const qory of [fakeQory(), verifyOf(root, work).qory]) {
+      const result = verify(root, work, [], qory);
+      exitsWith(result, status);
+      if (status) {
+        assert.match(result.lines[1], /^ {2}\/start\/resolve is "sh resolve\.sh", and the lock /);
+      }
+    }
+  }
+});

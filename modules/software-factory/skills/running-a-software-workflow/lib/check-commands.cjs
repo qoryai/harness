@@ -19,6 +19,9 @@ const FILE = 'check-commands.json';
 // The file of the change commands of a module, in the form of
 // schemas/change-commands.schema.json, which lib/change-commands.cjs reads with moduleRows.
 const CHANGE_FILE = 'change-commands.json';
+// The file of the image resolver of a module, in the form of schemas/app-images.schema.json,
+// which the lock reads with moduleRows.
+const APP_IMAGES_FILE = 'app-images.json';
 // fileLabel returns the words of a finding for the file base of the module name, such as
 // "check-commands.json of the module vitest". The words name no path, so a person does not
 // look for the file in the checkout of the run; the name finds the module where its
@@ -43,8 +46,8 @@ module.exports = (lib) => {
   const { Missing, cut, globs, moduleFolders, plainLine, readFile, schema, short } = lib;
 
   const loaded = new Map();
-  // rowSchema returns the schema of the file base, check-commands.json or
-  // change-commands.json, read once.
+  // rowSchema returns the schema of the file base, check-commands.json, change-commands.json
+  // or app-images.json, read once.
   const rowSchema = (base = FILE) => {
     if (!loaded.has(base)) loaded.set(base, schema.load(SCHEMAS, base.replace(/\.json$/, '')));
     return loaded.get(base);
@@ -62,8 +65,8 @@ module.exports = (lib) => {
       : whole;
   }
 
-  // moduleRows returns { name, rows } of each module with a file base, check-commands.json
-  // or change-commands.json, in the order of moduleFolders. A file that is no regular file,
+  // moduleRows returns { name, rows } of each module with a file base, check-commands.json,
+  // change-commands.json or app-images.json, in the order of moduleFolders. A file that is no regular file,
   // has more than MAX_BYTES or breaks the schema of base exits 3, with each finding of the
   // schema.
   function moduleRows(plugin, base = FILE) {
@@ -402,7 +405,7 @@ module.exports = (lib) => {
     offeredCommands, lineText, moduleSource, checkoutFiles, isTop, sharedFile, placeholders,
     testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
-    CHANGE_FILE, fileLabel,
+    CHANGE_FILE, APP_IMAGES_FILE, fileLabel,
     // The kinds whose row has Test files and whose command may have a placeholder, in words
     // with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS], verb),

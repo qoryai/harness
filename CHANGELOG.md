@@ -14,6 +14,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `resolve-images.cjs`. It lists the images of a compose file or a top-level `Dockerfile` in
   `images.json`, and the names it cannot resolve in `skipped.json`. Its `app-images.json`
   gives the resolver's command and the files it reads.
+- The lock writes `start.resolve` to the step manifest: the image resolver of the one
+  module whose `app-images.json` names a file at the top folder of the lock's commit, when
+  the build plan has a `serve` row. Two such modules stop the lock. `lock --verify` checks
+  it, also in Verify.
 - The software factory's `process.yaml` has `type_settings`: the type settings of each
   session need `full_suite`, true or false.
 - `checks.cjs notes` adds the notes of the enrich hooks of the run to an agent's start,

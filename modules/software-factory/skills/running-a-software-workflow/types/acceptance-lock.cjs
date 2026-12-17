@@ -517,8 +517,15 @@ module.exports = (lib) => {
     const wanted = manifestOf(data, { ...inputs, minutes: stepMinutes(data, has.steps, names),
       homes, bases, names });
     // start keeps the minutes of the manifest, as each step does.
-    const app = startOf(lib.commandsOf(plan.text), lib.planAddress(plan.text).url,
-      isObject(has.start) ? has.start.minutes : undefined);
+    let app;
+    try {
+      app = startOf(lib.commandsOf(plan.text), lib.planAddress(plan.text).url,
+        isObject(has.start) ? has.start.minutes : undefined,
+        resolverOf(context.plugin, top, data.commit, env));
+    } catch (error) {
+      if (error instanceof Missing) return error;
+      throw error;
+    }
     const withStart = (manifest) => (app ? { ...manifest, start: app } : manifest);
     if (context.mode !== 'check' || context.offline) {
       const accepted = acceptedInstall(has.install, wanted.put_back.base, context,
@@ -1564,15 +1571,43 @@ module.exports = (lib) => {
 
   // startOf returns the member start of a step manifest: the app that qory starts for the
   // steps, with the command of the serve row of commands, the port of address, the App
-  // address of the plan, or 80 for http and 443 for https when it names none, and minutes. It
-  // returns undefined for a plan with no serve command: the check of a build plan requires
-  // the App address with one.
-  function startOf(commands, address, minutes) {
+  // address of the plan, or 80 for http and 443 for https when it names none, minutes, and
+  // the image resolver that resolve returns, when it returns one. It returns undefined for a
+  // plan with no serve command: the check of a build plan requires the App address with one.
+  function startOf(commands, address, minutes, resolve) {
     const row = lib.oneRow(commands, 'serve');
     if (!row || !row.command || !address) return undefined;
     const url = new URL(address);
     const port = url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80;
-    return { command: row.command, port, minutes };
+    return withResolve({ command: row.command, port, minutes }, resolve);
+  }
+
+  // withResolve returns app, a start without resolve, with the image resolver that resolve
+  // returns as resolve, when it returns one.
+  function withResolve(app, resolve) {
+    const command = resolve();
+    return command === undefined ? app : { ...app, resolve: command };
+  }
+
+  // resolverOf returns a function that returns the image resolver of the app of the run's
+  // repository: the command of app-images.json of the one composed module of plugin, the
+  // plugin folder, whose files has a file at the top folder of commit, the lock's commit, in
+  // top, or undefined with none. The files come from commit, so that a change after the lock
+  // changes no resolver. Two such modules exit 3.
+  function resolverOf(plugin, top, commit, env) {
+    return () => {
+      const offers = lib.moduleRows(plugin, lib.APP_IMAGES_FILE);
+      if (!offers.length) return undefined;
+      const names = new Set(git.ok(Missing, top, ['ls-tree', '--name-only', '-z', commit],
+        'Run the verb in the checkout of the work', { env }).split('\0'));
+      const found = offers.filter((one) => one.rows.files.some((file) => names.has(file)));
+      if (found.length > 1) {
+        const file = found[0].rows.files.find((one) => names.has(one));
+        throw new Missing(`Keep one module with app-images.json for ${short(file, 50)}.`,
+          [`${found[0].name} and ${found[1].name} both match.`]);
+      }
+      return found.length ? found[0].rows.command : undefined;
+    };
   }
 
 
@@ -1855,7 +1890,8 @@ module.exports = (lib) => {
     const install = installsOf(manifest.put_back.base, { homes,
       minutes: limit.minutes.full_suite, install: installOf(inputs, top, io.env), folders });
     if (install.length) manifest.install = install;
-    const app = startOf(plan.commands, plan.address, limit.minutes.targeted_checks);
+    const app = startOf(plan.commands, plan.address, limit.minutes.targeted_checks,
+      resolverOf(io.plugin, top, data.commit, io.env));
     if (app) manifest.start = app;
     const problem = manifestProblem(manifest, top, homes);
     if (problem) throw new Missing(problem[0], problem.slice(1));
@@ -2014,15 +2050,22 @@ module.exports = (lib) => {
       const install = installsOf(wanted.put_back.base, { homes, minutes: full,
         install: installOf(inputs, top, io.env), folders: folderSettings(inputs, top, io.env) });
       if (install.length) wanted.install = install;
+      // start keeps the minutes of the manifest, as each step does, and without the plan, as
+      // in Verify, its command and port as written.
+      const resolve = resolverOf(io.plugin, top, data.commit, io.env);
+      const written = isObject(stored.start) ? stored.start : undefined;
+      let app;
+      if (plan) {
+        app = startOf(plan.commands, plan.address, written && written.minutes, resolve);
+      } else if (written) {
+        const { resolve: _, ...rest } = written;
+        app = withResolve(rest, resolve);
+      }
+      if (app) wanted.start = app;
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
       return [[error.message, ...error.more]];
     }
-    // start keeps the minutes of the manifest, as each step does, and without the plan, as in
-    // Verify, its command and port as written.
-    const app = !plan ? stored.start : startOf(plan.commands, plan.address,
-      isObject(stored.start) ? stored.start.minutes : undefined);
-    if (app) wanted.start = app;
     if (!plan) {
       const lockedKeys = new Set(wanted.steps[0].read_only.map(placeKey));
       const named = (one) => (one.repository === undefined ? 'the run\'s repository'
