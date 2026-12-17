@@ -3313,7 +3313,7 @@ const planSha = (dir, number) => {
 // cancelled, commit, buildPlan, keep, again }, each check { criterion, path, command,
 // repository, format }, with format junit unless it is set, and none when it is null; a
 // file gets the SHA-256 of its bytes in dir at the call, or sha
-// when set. commit is the lock's commit, else 40 times b. buildPlan is the
+// when set. commit is the lock's commit, else HEAD of dir. buildPlan is the
 // build-plan version of the lock, with the SHA-256 of its file in the artifact folder. The
 // lock has a step manifest whose put_back.keep is keep, a list of { repository, path }, else
 // none, and whose put_back.steps is again, else the id of every check, and whose steps have
@@ -3325,7 +3325,8 @@ function lockOf(dir, versions) {
       file)) });
   const listed = versions.map((one, at) => {
     const lock = {
-      criteria: { version: 1 }, start_commit: 'a'.repeat(40), commit: one.commit || 'b'.repeat(40),
+      criteria: { version: 1 }, start_commit: 'a'.repeat(40),
+      commit: one.commit || sh(dir, 'rev-parse', 'HEAD'),
       checks: one.checks.map((check) => ({ criterion: check.criterion,
         ...entry(check.path, check.sha, check.repository), command: check.command,
         ...(check.format === null ? {} : { format: check.format || 'junit' }), failed_with: 1 })),
@@ -6020,6 +6021,16 @@ function twice(dir, { first = 0, env = {}, inputs = [], minuteMs } = {}) {
   return call(dir, ['run', 'locked', '--second-run', ...inputs], { env, minuteMs });
 }
 
+// moveLock sets the commit of acceptance-lock version 1 of dir, and the base of its put-back,
+// to commit, as after a first run whose lock then lost its commit.
+function moveLock(dir, commit) {
+  const file = path.join(dir, '.qory/artifacts/acceptance-lock/main/v1/acceptance-lock.json');
+  const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
+  lock.commit = commit;
+  lock.step_manifest.put_back.base = [{ commit }];
+  fs.writeFileSync(file, JSON.stringify(lock));
+}
+
 test('run locked --second-run: a planted file that turns the check green is the finding', () => {
   // Catches: no file put back, which leaves the planted file in the copy.
   const { dir, commit } = againCheckout();
@@ -6183,7 +6194,11 @@ test('run locked --second-run: a lock commit that the checkout lacks runs no che
     'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n' });
   lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'checks/login.test.js',
     command: 'node tool/runner.js checks/login.test.js' }] }]);
-  const got = twice(dir);
+  // The first run counts a lock whose commit the checkout lacks as none, so the commit goes
+  // after it.
+  assert.equal(call(dir, ['run', 'locked']).status, 0);
+  moveLock(dir, 'b'.repeat(40));
+  const got = call(dir, ['run', 'locked', '--second-run']);
   assert.equal(got.status, 1, got.out);
   assert.deepEqual(got.lines.slice(0, 2), ['Restore commit bbbbbbbbbbbb of the lock in the ' +
     'checkout, then run locked --second-run again.', '  The checkout has no commit ' +
@@ -6207,7 +6222,9 @@ test('run locked --second-run: each record has the bases that it read', () => {
     'src/login.js': 'exports.ok = true;\n', 'checks/fixture': 'x\n' });
   lockOf(stopped, [{ checks: [{ criterion: 'ac-1', path: 'checks/login.test.js',
     command: 'node tool/runner.js checks/login.test.js' }] }]);
-  assert.equal(twice(stopped).status, 1);
+  assert.equal(call(stopped, ['run', 'locked']).status, 0);
+  moveLock(stopped, 'b'.repeat(40));
+  assert.equal(call(stopped, ['run', 'locked', '--second-run']).status, 1);
   const stop = lastRecord(stopped);
   assert.equal(typeof stop.not_run, 'string');
   assert.deepEqual(stop.bases, [{ folder: '', commit: null }]);
@@ -6900,7 +6917,12 @@ test('run locked --second-run: a HEAD off the history of the lock commit runs no
   commitFiles(dir, 'again', { 'src/login.js': 'exports.ok = false;\n',
     'checks/login.test.js': LOGIN_CHECK, 'checks/fixture': 'x\n',
     'checks/runner-settings': 'pass\n' });
-  const got = twice(dir);
+  // The first run counts a lock whose commit HEAD does not descend from as none, so the lock
+  // takes that commit after it.
+  moveLock(dir, sh(dir, 'rev-parse', 'HEAD'));
+  assert.equal(call(dir, ['run', 'locked']).status, 0);
+  moveLock(dir, commit);
+  const got = call(dir, ['run', 'locked', '--second-run']);
   assert.equal(got.status, 1, got.out);
   assert.deepEqual(got.lines.slice(0, 2), ["Restore the history of the lock's commit on HEAD, " +
     'then run locked --second-run again.', `  HEAD does not descend from ${commit.slice(0, 12)}, ` +

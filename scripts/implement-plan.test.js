@@ -2596,6 +2596,50 @@ test('the session ends on another blocked report as "Failures" lists, with no re
   assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
     [`run verdict escalate --points ${points}`]);
 });
+test('a lock whose commit the checkout lacks stops run locked, and the run goes back to the plan',
+  () => {
+    const w = work();
+    const call = session(w);
+    lockFirst(w, call);
+    // The checkout of the next run lacks the commit of the lock, such as after a push failed.
+    git(w.repo, w.env, 'reset', '-q', '--hard', w.start);
+    assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+    assert.equal(call('resume').status, 0);
+    const id = 'deliverable:d-1';
+    assert.equal(call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+      ...stepFiles(w)).status, 0);
+    writeFile(w, 'src/orders.cjs', LINES);
+    const written = report(w, 'software-developer', writerReport(['src/orders.cjs'],
+      'The export writes the order lines.'));
+    assert.equal(call('report', 'software-developer', written).status, 0);
+    const ran = call('run', 'locked', 'ac-1', '--inputs', w.inputs);
+    assert.equal(ran.status, 3, ran.out);
+    assert.equal(ran.lines[0], 'Write the acceptance checks again: the checkout lacks the ' +
+      'commit of acceptance-lock version 1.');
+    // "Lost acceptance checks": the step ends failed, the session stashes its files, and records
+    // changes-requested with the one go_back point.
+    const lost = oneLine(section(WORKFLOW, 'Lost acceptance checks'));
+    const text = /one `go_back` point: "([^"]+)"/.exec(lost)[1];
+    assert.equal(call('step', 'end', id, 'failed', '--report', written, '--attempt', DEVELOPER)
+      .status, 0);
+    git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/.qory');
+    const points = path.join(w.artifacts, 'points.json');
+    fs.writeFileSync(points, JSON.stringify([{ text, action: 'go_back' }]));
+    const checked = call('check', 'points', points);
+    assert.equal(checked.status, 0, checked.out + checked.err);
+    fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ run: { id: call.run } }));
+    try {
+      assert.equal(qory(w, call, 'run', 'verdict', 'changes-requested', '--points', points)
+        .status, 0);
+      const ended = call('end', w.artifacts, '--inputs', buildInputs(w));
+      assert.equal(ended.status, 0, ended.out + ended.err);
+    } finally {
+      fs.rmSync(path.join(w.bin, 'show.json'));
+    }
+    assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
+      [`run verdict changes-requested --points ${points}`]);
+  });
+
 
 // brokenDraft writes a review-comments draft that is no JSON at the top of the artifact folder
 // of w, so that each end check fails on it alone, with one point.

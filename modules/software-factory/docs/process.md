@@ -372,9 +372,8 @@ are locked, the push check of the criteria reads the same answers
 
 ### Going back to the plan
 
-`write-acceptance-checks` and `review-implementation` each have the return key
-`{stage: st_6ns22c4pav, limit: 2}`, Build's own id (`process.yaml:106`, `:113`). Both are
-entries of a loop. There, Qory Apiary returns the work item only when the run's verdict
+`write-acceptance-checks`, `implement-plan` and `review-implementation` each have the
+return key `{stage: st_6ns22c4pav, limit: 2}`, Build's own id. Each is an entry of a loop. There, Qory Apiary returns the work item only when the run's verdict
 `changes-requested` has a point with the action `go_back`: the run ends, and Build starts
 again at its first entry, as a new run with a new checkout and each loop at round 1. Any
 other `changes-requested`, and a run with no verdict, goes round the loop as before. Qory
@@ -398,6 +397,9 @@ A run goes back only for work that the plan must do again:
   and `step begin plan` starts no row (`skills/running-a-software-workflow/lib/ledger.cjs`,
   `finish` and `start`). The point
   reads "Qory could not change the build plan for <the step>, so it is not built."
+- The checkout lacks the commit of the lock that counts: `run locked` exits with 3 and
+  "Write the acceptance checks again", as the writer counts such a lock as none. The
+  session of `implement-plan` records the `go_back` point itself.
 
 A session of `write-acceptance-checks` records the verdict with the points. A session of
 `implement-plan` records no verdict, as `judges: false` sets: it ends the step failed with

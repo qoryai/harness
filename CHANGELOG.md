@@ -4564,6 +4564,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In Build, `run locked` counts a lock whose commit the checkout lacks as no lock, as the
+  check writer does: it exits with 3 and "Write the acceptance checks again". Before, it
+  judged the checkout's old check files against that lock. Verify is unchanged. `implement-plan` then ends with
+  `changes-requested` and a `go_back` point, and its entry in `process.yaml` has the return
+  key, so Build starts again and writes the checks.
 - `reviewing-changes` reads the earlier findings of an agent hook from
   `qory.hook_session.previous_findings`, so a hook's next red run repeats or closes them
   by `id` and raises none twice.
