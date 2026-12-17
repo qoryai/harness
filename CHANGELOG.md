@@ -4570,6 +4570,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The push check of `verification` reads `demo-evidence`, and refuses a met row of a
   criterion with a demo check that the evidence does not show met on `target_version`, as
   `matrix` judges it.
+- The push check of `demo-evidence` refuses a push from a session whose workflow, in
+  `QORY_SESSION_WORKFLOW`, is not Record demos. A push with no such variable passes.
 - A session reads the input file whole, in one read with no script. Before, a session read
   its fields with a `python3` script, which the run's settings denied.
 - A session runs `checks.cjs` and `versions.cjs` with nothing after them, also no

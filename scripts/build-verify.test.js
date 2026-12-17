@@ -4694,6 +4694,33 @@ test('demo-evidence: a passed film passes check and push', () => {
   passes(check(withScript(), 'demo-evidence', ['scenario-1.json', EVIDENCE_DOC]), 'demo-evidence');
 });
 
+test('demo-evidence: a push only from Record demos, or from no session', () => {
+  const evidence = ['scenario-1.json', EVIDENCE_DOC];
+  // session returns the environment of a session of workflow, and with none one with no
+  // QORY_SESSION_WORKFLOW.
+  const session = (workflow) => {
+    const env = { ...process.env, QORY_SESSION_WORKFLOW: workflow };
+    if (!workflow) delete env.QORY_SESSION_WORKFLOW;
+    return env;
+  };
+  const pushed = (env) => {
+    const folder = path.join(tmp, `files-${++folders}`);
+    fs.mkdirSync(folder);
+    write(folder, ...evidence);
+    return call({ cwd: pushStore(withScript(), 'demo-evidence'), artifacts: [], env },
+      ['push', 'demo-evidence', path.join(folder, evidence[0])]);
+  };
+  exactly(pushed(session('verify-implementation')), 'Push no demo evidence from this session: ' +
+    'only Record demos pushes it.\nThis session runs the workflow verify-implementation.');
+  passes(pushed(session('record-demos')), 'demo-evidence');
+  passes(pushed(session()), 'demo-evidence');
+  // The check in the session reads no workflow.
+  const root = withScript();
+  write(root, ...evidence);
+  passes(call({ cwd: tmp, artifacts: [root], env: session('verify-implementation') },
+    ['check', 'demo-evidence', path.join(root, evidence[0])]), 'demo-evidence');
+});
+
 test('demo-evidence: a scenario with a demo script', () => {
   fails(push(fixture(), 'demo-evidence', ['scenario-1.json', EVIDENCE_DOC]),
     /^Push the demo script of scenario-1 before its evidence\. The artifacts have no demo-script version named scenario-1\.$/);

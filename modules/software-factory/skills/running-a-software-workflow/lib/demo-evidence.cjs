@@ -121,5 +121,5 @@ module.exports = (lib) => {
       `${shown.scenario.replace(/^scenario-/, 'scenario ')}` };
   }
 
-  return { MEDIA, byDemo, failedScenarios };
+  return { MEDIA, RECORD_DEMOS, byDemo, failedScenarios };
 };
