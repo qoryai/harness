@@ -4591,7 +4591,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   limit, from the newest approved criterion, or from the build plan, never from an existing
   file or an older lock. A changed criterion keeps its locked check only when the check
   asserts each value of its new words. The check reviewer marks a value that differs from
-  its criterion as a `blocking` finding.
+  its criterion as a finding marked `writer`, `no direction` and `break`.
 - In Build, `run locked` counts a lock whose commit the checkout lacks as no lock, as the
   check writer does: it exits with 3 and "Write the acceptance checks again". Before, it
   judged the checkout's old check files against that lock. Verify is unchanged. `implement-plan` then ends with
