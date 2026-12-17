@@ -4316,7 +4316,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `disableAllHooks` to `false`, so a user's settings file cannot switch off the hook. On
   Gemini CLI, Cursor and Copilot CLI, a hook before each tool call denies a write of
   `.reports/*.json` and a shell command on `.reports` other than `checks.cjs`, also as text
-  that Copilot CLI's `write_bash` types into a running shell. `report` run again on unchanged bytes adds no result, so it counts no fix.
+  that Copilot CLI's `write_bash` types into a running shell. `report` run again on unchanged
+  bytes adds no result, so it counts no fix.
 - An answer settles what it states. An answer that states limits and gives the choice back,
   such as "Keep the current PostgreSQL. What do you recommend for the report tables?",
   settles only those limits. Before, the run read every answer as a full choice: a writer
