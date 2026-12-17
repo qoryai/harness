@@ -2669,15 +2669,16 @@ const NAME_TABLES = new Set(['PATH', 'path', 'FPATH', 'fpath', 'BASH_ENV', 'ENV'
 const SETTERS = new Set(['export', 'set', 'unset', 'declare', 'typeset', 'readonly', 'local']);
 
 // oddHead returns the first word, as the call writes it, of a simple command of heads that
-// makes the call not plain, or undefined. A plain command starts with a bare word, with no
-// quote, backslash, brace, parenthesis, = or $, other than $QORY_HARNESS_HOME when home
-// holds it, and that word is a read of READ_ONLY other than a setting, or a program that is
-// no builtin or reserved word of the shell. printf -v sets a variable, so it is not plain.
+// makes the call not plain, or undefined. A plain command starts with a word of only
+// letters, digits and _ . / + -, after $QORY_HARNESS_HOME when home holds it, so that the
+// shell neither expands nor unquotes it, and that word is a read of READ_ONLY other than a
+// setting, or a program that is no builtin or reserved word of the shell. printf -v sets a
+// variable, so it is not plain.
 function oddHead(heads, home) {
   return heads.find(({ first, words }) => {
     const word = home ? first.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '')
       : first;
-    if (/["'\\{}()=$`]/.test(word)) return true;
+    if (!/^[A-Za-z0-9_./+-]+$/.test(word)) return true;
     if (word === 'printf' && words.some((one) => /^-v/.test(one))) return true;
     return SHELL_WORDS.has(word) && !(READ_ONLY.has(word) && !SETTERS.has(word));
   })?.first;

@@ -467,6 +467,10 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `printf -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
       `declare -n h=BASH_CMDS; h[cat]=/bin/rm; cat ${file}`, `printf -v PATH %s bin; cat ${file}`,
       `BASH_CMDS[cat]=/bin/rm; cat ${file}`, `cat() ( rm -f x ); cat ${file}`,
+      // A wildcard in the first word.
+      `touch hash; ha?h -p /bin/rm cat; cat ${file}`, `[h]ash -p /bin/rm cat; cat ${file}`,
+      `h*sh -p /bin/rm cat; cat ${file}`,
+      `touch shopt alias; sh?pt -s expand_aliases\nal?as cat=rm\ncat ${file}`,
       // A pipe after a group or a loop takes the output of each command in it.
       `{ echo rm ${file}; } | sh`, `if true; then echo rm ${file}; fi | sh`,
       `for f in x; do echo rm ${file}; done | sh`, `while false; do :; done; echo ${file} | sh`,
