@@ -70,8 +70,8 @@ end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs m
    - With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script.
 5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`, then, in a later Bash
    call, `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>`, each once
-   from the working folder. With 0 or 1, go on, also when the app did not start; with 2, 3
-   or 4, end as "Failures" lists for the checks script.
+   from the working folder. With 0 or 1, go on; with 2, 3 or 4, end as "Failures" lists for
+   the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <V>` once. It writes
    `<folder>/verification.json` and prints one last line, "<m> met, <n> not met, <k> not
    verified at <commit>." With 1, end as "Points" lists, with
