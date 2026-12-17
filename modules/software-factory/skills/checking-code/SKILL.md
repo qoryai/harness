@@ -41,15 +41,14 @@ criterion applies: code that follows the criterion and not the spec is no bug.
 
 ## Blocking in this area
 
-- `blocking`, with a `failing input` traced through the quoted lines, or a `failing check`:
-  a bug of step 2 or 3; a security hole of step 4 and data loss of step 5, also in a test
-  file, a fixture or a test setup.
-- `non-blocking`, with a `broken rule` proof that quotes the file and line of the rule when
-  a file of the repository contains it, such as a style guide: dead code that the change
-  adds, an unclear name, duplicated code, a missing comment on a limit, and a break of such
-  a rule.
-- A bug, a hole or a loss that you cannot prove by reading is `non-blocking`, or you leave
-  it out.
+- `blocking`: a bug of step 2 or 3 that breaks an acceptance criterion, with a `failing
+  input` or a `failing check`; a security hole of step 4 or data loss of step 5, also in a
+  test file, a fixture or a test setup, with any proof.
+- `non-blocking`: a bug of step 2 or 3 that breaks no acceptance criterion. Also, with a
+  `broken rule` proof that quotes the file and line of the rule when a file of the
+  repository contains it, such as a style guide: dead code that the change adds, an unclear
+  name, duplicated code, a missing comment on a limit, and a break of such a rule.
+- A bug that you cannot prove by reading is `non-blocking`, or you leave it out.
 
 ## Check list
 

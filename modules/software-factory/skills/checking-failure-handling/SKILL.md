@@ -50,14 +50,17 @@ finding about code that the change does not touch and does not newly call.
 
 ## Blocking in this area
 
-- `blocking`, with a `failing input` traced through the quoted lines: an error of step 2
-  that is dropped, so that the caller gets a result that is wrong; a retry of step 4 that
-  does its harm twice; a message of step 5 that a crash loses or that fails for ever; a
-  step 6 that leaves a half-written state; or a `failing check`.
-- `non-blocking`: a call with no timeout when the failure that the proof needs depends on a
-  setting that the repository does not show; a retry with no wait that does no harm; a
-  worker of step 7 with no stop signal; a break of a rule of the repository, with a `broken
-  rule` proof that quotes the file and the line of the rule.
+- `blocking`, with a `failing input` traced through the quoted lines or a `failing check`,
+  each when it breaks an acceptance criterion: an error of step 2 that is dropped, so that
+  the caller gets a result that is wrong; a retry of step 4 that does its harm twice; a
+  message of step 5 that fails for ever.
+- `blocking`, with any proof, as data loss: a message of step 5 that a crash loses; a step 6
+  that leaves a half-written state.
+- `non-blocking`: such an error, retry or message that breaks no acceptance criterion; a
+  call with no timeout when the failure that the proof needs depends on a setting that the
+  repository does not show; a retry with no wait that does no harm; a worker of step 7 with
+  no stop signal; a break of a rule of the repository, with a `broken rule` proof that
+  quotes the file and the line of the rule.
 
 ## Check list
 
