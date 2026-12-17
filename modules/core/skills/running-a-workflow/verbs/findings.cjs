@@ -1,9 +1,8 @@
 // findings open: the findings that the next session fixes first, and those left unfixed. qory
-// writes the open findings of every stage (accepted ones too, once qory writes them) to
-// open-findings.json in the inputs folder of the session. open prints a line Fix first: for
-// each open blocking finding of the work item's stage or of a stage that returned it, and a
-// line Left unfixed: for each other one, and exits 0. It reads the file and the work item, and
-// writes nothing.
+// writes the open and accepted findings of every stage to open-findings.json in the inputs
+// folder of the session. open prints a line Fix first: for each open blocking finding of the
+// work item's stage or of a stage that returned it, and a line Left unfixed: for each other
+// one, and exits 0. It reads the file and the work item, and writes nothing.
 //
 // findings round <reports> --reviewers <names> [--suite <file>] [--previous <file>]: the
 // findings that are open after the round of a review session. It reads <reports>/<name>.json

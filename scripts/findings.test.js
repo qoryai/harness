@@ -109,15 +109,12 @@ test('the schema fails a result word, an unknown member and each bad finding', (
   broken((report) => { report.findings[0].id = 'x1'; }, 'an id of another form');
   broken((report) => { report.findings[0].id = 'f0'; }, 'an id of 0');
   broken((report) => { report.findings[0].line = 0; }, 'a line of 0');
-  // shortcut: qory's schema at the pin still fails a blocking finding on a broken rule, which
-  // the harness allows; move this case to the fine ones when qory's schema allows it.
-  broken((report) => { report.findings[0].proof = 'broken rule: the naming rule.'; },
-    'a blocking finding on a broken rule');
-  // The same finding on a broken rule is fine when it is non-blocking, and a point of 500
+  // A finding on a broken rule is fine, blocking or non-blocking, and a point of 500
   // characters and a proof of 1,000 are the largest that pass.
   const fine = clone(EXAMPLE);
-  fine.findings[0].severity = 'non-blocking';
   fine.findings[0].proof = 'broken rule: the naming rule.';
+  assert.deepEqual(problems(fine), []);
+  fine.findings[0].severity = 'non-blocking';
   assert.deepEqual(problems(fine), []);
   fine.findings[0].point = 'a'.repeat(500);
   fine.findings[0].proof = `broken rule: ${'a'.repeat(987)}`;
