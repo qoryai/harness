@@ -17,8 +17,9 @@ and checks scripts and the read forms of `run-artifacts`. Agents do every other 
 write only the copies of the versions script, `points.json`, `fault.json`, the paths file of
 "Notes in a start", and a report that its agent did not write ("Check each report").
 
-Read only the agents' reports, what you need from `index.json`, your commands' output, and
-the input file, whole, in one read with no script. From `<qory> work-item show`, take only
+Read only the agents' reports, `index.json`, the input file and your commands' output. Read
+each file whole with your file read tool, in one read: no shell command, script or inline
+code such as `node -e`. From `<qory> work-item show`, take only
 `run.number`, `run.id`, `run.workflow`, `stage.id`, `notes` and the members that your
 workflow's skill names.
 

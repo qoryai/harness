@@ -4547,6 +4547,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A session reads each file, `index.json` too, whole with its file read tool, with no shell
+  command, script or `node -e`. Before, the skill said to read what it needs from
+  `index.json`, so a session pulled out fields with `node -e`, which the run denied.
 - `run` and `probe` exit 0 when their checks gave a result, red or green, and their last
   line says which. They exit 1 only when a check gave no result, such as a missing tool, a
   time-out, zero or skipped tests, no result file or a changed locked file. Before, every
