@@ -5738,3 +5738,72 @@ test('lock --verify stops on a check of a folder that the run lacks', () => {
   assert.deepEqual(draft.lines.slice(0, 2), ['Remove `repository` from check 2 of ' +
     'acceptance-lock.json.', `  \`repository\` is "${NAME}", and the run has no such repository.`]);
 });
+
+// ---- the app start -------------------------------------------------------------------------
+
+// servedText returns the text of build-plan version 1 with a serve row and the App address
+// address.
+const servedText = (address) => planText(1).replace('# Plan 1\n\n',
+  `# Plan 1\n\n## Summary\n\nApp address: \`${address}\`\n\n`) +
+  '| serve | npm start | none | none | none | package.json |\n';
+
+// servedRoot returns an artifact folder as artifacts makes it, whose build-plan version 1 has
+// the text of servedText for address.
+function servedRoot(address = 'http://localhost:3000/') {
+  const root = artifacts({ plan: false });
+  const text = servedText(address);
+  listed(root, 'build-plan', 1, { files: [{ filename: 'build-plan.md', sha256: sha(text) }] });
+  writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), text);
+  return root;
+}
+
+test('lock writes the app start of the serve row, with the port of the App address', () => {
+  // Catches: a step manifest with no start, whose checks find no app in Verify, and a port
+  // other than the App address's, or than its scheme's when it names none.
+  const manifestOf = (address) => {
+    const result = lock(servedRoot(address), working(), DRAFT);
+    exitsWith(result, 0);
+    return readJson(result.file).step_manifest;
+  };
+  const manifest = manifestOf('http://localhost:3000/orders');
+  assert.deepEqual(manifest.start, { command: 'npm start', port: 3000, minutes: 5 });
+  assert.deepEqual(Object.keys(manifest), ['steps', 'put_back', 'start']);
+  assert.equal(manifestOf('http://localhost/').start.port, 80);
+  assert.equal(manifestOf('https://shop.example.com/').start.port, 443);
+});
+
+test('lock --verify finds a changed app start, and takes it as written without the plan', () => {
+  // Catches: a start that lock --verify leaves out, so that Verify starts another command, and
+  // a Verify, whose start pulls no build plan, that refuses every start.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const written = readJson(lock(servedRoot(), work, draft, homeRun(servedRoot())).file);
+  const verifyWith = (edit) => {
+    const doc = clone(written);
+    edit(doc.step_manifest);
+    return verify(stored(servedRoot(), 1, doc), work);
+  };
+  exitsWith(verifyWith(() => {}), 0);
+  const differs = (edit) => {
+    const result = verifyWith(edit);
+    exitsWith(result, 1);
+    assert.equal(result.lines[0], 'Lock the checks again: the step manifest differs from the ' +
+      'lock.');
+    return result.lines[1];
+  };
+  assert.equal(differs((one) => { one.start.command = 'npm run dev'; }), '  /start/command is ' +
+    '"npm run dev", and the lock and build-plan version 1 give "npm start".');
+  assert.equal(differs((one) => { one.start.port = 8080; }), '  /start/port is 8080, and the ' +
+    'lock and build-plan version 1 give 3000.');
+  assert.equal(differs((one) => { delete one.start; }), '  /start is null, and the lock and ' +
+    'build-plan version 1 give {"command":"npm start","port":3000}.');
+  // The minutes stay as written, as those of each step.
+  exitsWith(verifyWith((one) => { one.start.minutes = 9; }), 0);
+  // In Verify the start is the one of the manifest.
+  const root = servedRoot();
+  const doc = clone(written);
+  doc.step_manifest.start.command = 'npm run dev';
+  stored(root, 1, doc);
+  exitsWith(verify(root, work, [], verifyOf(root, work).qory), 0);
+});

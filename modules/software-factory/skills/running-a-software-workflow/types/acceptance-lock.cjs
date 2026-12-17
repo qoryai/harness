@@ -489,8 +489,9 @@ module.exports = (lib) => {
   // full-suite limit of its settings (relockSettings), and those of the entry of each folder of
   // a change request in the inputs of context (folderSettings); for inputs or settings that
   // cannot be read it returns that Missing, whose fix the check gives. In a push check and end
-  // --offline, install is the one of data when acceptedInstall accepts it. env is the
-  // environment of the call, and top the working folder.
+  // --offline, install is the one of data when acceptedInstall accepts it. start is the app of
+  // the plan's serve row (startOf). env is the environment of the call, and top the working
+  // folder.
   function sameManifest(data, doc, plan, context) {
     const { env } = context;
     const top = context.workingFolder || process.cwd();
@@ -515,12 +516,16 @@ module.exports = (lib) => {
       one.repository !== undefined).map((one) => [one.repository, one.commit]));
     const wanted = manifestOf(data, { ...inputs, minutes: stepMinutes(data, has.steps, names),
       homes, bases, names });
+    // start keeps the minutes of the manifest, as each step does.
+    const app = startOf(lib.commandsOf(plan.text), lib.planAddress(plan.text).url,
+      isObject(has.start) ? has.start.minutes : undefined);
+    const withStart = (manifest) => (app ? { ...manifest, start: app } : manifest);
     if (context.mode !== 'check' || context.offline) {
       const accepted = acceptedInstall(has.install, wanted.put_back.base, context,
         isObject(doc.step_manifest) ? doc.step_manifest.install : undefined, homes);
       if (accepted !== true) return accepted;
       if (has.install !== undefined) wanted.install = has.install;
-      return isDeepStrictEqual(has, wanted);
+      return isDeepStrictEqual(has, withStart(wanted));
     }
     try {
       const { minutes } = relockSettings(context);
@@ -533,7 +538,7 @@ module.exports = (lib) => {
       if (error instanceof Missing) return error;
       throw error;
     }
-    return isDeepStrictEqual(has, wanted);
+    return isDeepStrictEqual(has, withStart(wanted));
   }
 
   // relockSettings returns { minutes }: the full-suite limit of the object software-factory of
@@ -1557,6 +1562,19 @@ module.exports = (lib) => {
     });
   }
 
+  // startOf returns the member start of a step manifest: the app that qory starts for the
+  // steps, with the command of the serve row of commands, the port of address, the App
+  // address of the plan, or 80 for http and 443 for https when it names none, and minutes. It
+  // returns undefined for a plan with no serve command: the check of a build plan requires
+  // the App address with one.
+  function startOf(commands, address, minutes) {
+    const row = lib.oneRow(commands, 'serve');
+    if (!row || !row.command || !address) return undefined;
+    const url = new URL(address);
+    const port = url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80;
+    return { command: row.command, port, minutes };
+  }
+
 
   // realOf returns the path of rel below top as the file system names it: the real path of
   // the deepest entry of rel that exists, with the rest of rel after it, so that a link on the
@@ -1782,8 +1800,10 @@ module.exports = (lib) => {
   // start.commits, and the base of the folder of a change request its head: the writer committed
   // the check there in this session, after the start. Each step has the targeted-check limit of
   // its check's folder. install is the one of installsOf, with the full-suite limit and the
-  // install command of inputs, and those of the entry of each folder of a change request. A plan
-  // whose bytes have another SHA-256, and a manifest with a fault, exit 3 with its fix.
+  // install command of inputs, and those of the entry of each folder of a change request. start
+  // is the app of the plan's serve row (startOf), with the targeted-check limit of the run's
+  // repository. A plan whose bytes have another SHA-256, and a manifest with a fault, exit 3
+  // with its fix.
   function writeManifest(data, io, store, number, sha256, start, inputs) {
     const top = fs.realpathSync(io.cwd);
     // recordPlan took number from newestPulled, which read this version's file in store.
@@ -1835,6 +1855,8 @@ module.exports = (lib) => {
     const install = installsOf(manifest.put_back.base, { homes,
       minutes: limit.minutes.full_suite, install: installOf(inputs, top, io.env), folders });
     if (install.length) manifest.install = install;
+    const app = startOf(plan.commands, plan.address, limit.minutes.targeted_checks);
+    if (app) manifest.start = app;
     const problem = manifestProblem(manifest, top, homes);
     if (problem) throw new Missing(problem[0], problem.slice(1));
     return manifest;
@@ -1927,9 +1949,10 @@ module.exports = (lib) => {
   // put_back.folders and is no locked file. qory runs the lock that source.json of the step
   // results names. install is the one of installsOf, with commands.install of qory.commands
   // in the inputs.json of the run, or of the entry of a folder, and none outside a run, and the
-  // full-suite limit as its minutes (settingsOf). Inputs that cannot be read give their
-  // finding ahead of those on put_back.keep, on a manifest that differs from the lock, and on
-  // the history of a repository.
+  // full-suite limit as its minutes (settingsOf). start is the app of the plan's serve row
+  // (startOf), and without the plan the start of the manifest. Inputs that cannot be read give
+  // their finding ahead of those on put_back.keep, on a manifest that differs from the lock,
+  // and on the history of a repository.
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.
@@ -1995,6 +2018,11 @@ module.exports = (lib) => {
       if (!(error instanceof Missing)) throw error;
       return [[error.message, ...error.more]];
     }
+    // start keeps the minutes of the manifest, as each step does, and without the plan, as in
+    // Verify, its command and port as written.
+    const app = !plan ? stored.start : startOf(plan.commands, plan.address,
+      isObject(stored.start) ? stored.start.minutes : undefined);
+    if (app) wanted.start = app;
     if (!plan) {
       const lockedKeys = new Set(wanted.steps[0].read_only.map(placeKey));
       const named = (one) => (one.repository === undefined ? 'the run\'s repository'
