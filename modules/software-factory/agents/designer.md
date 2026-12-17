@@ -55,9 +55,10 @@ Report `blocked`:
 - If a person's word on a screen differs from a criterion:
   `Blocked: needs a change to criterion <ac-N>: <the change>`.
 - If `render-mockups.cjs` exits with 3: a "Blocked:" line that starts with `no browser`.
-- If `pack-mockups.cjs` exits with 3, or a pack or a render exits with 1 or 2 for the third
-  time in a row in this start: a "Blocked:" line that starts with `render`, then what the
-  script printed.
+- If `pack-mockups.cjs` exits with 1 or 3, `render-mockups.cjs` exits with 1, or a pack
+  prints "Packed nothing", a render prints "Rendered nothing." or either exits with 2 for the
+  third time in a row in this start: a "Blocked:" line that starts with `render`, then what
+  the script printed.
 
 ## Expected output
 

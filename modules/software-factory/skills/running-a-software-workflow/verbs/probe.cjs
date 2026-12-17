@@ -50,7 +50,7 @@ const NO_PROOF = 4;
 module.exports = (lib) => {
   const { Missing, artifactFolder, inside, plural, quote } = lib;
   const runner = require('../lib/runner.cjs')(lib);
-  const { newRecord } = require('../lib/records.cjs')(lib);
+  const { newRecord, finish } = require('../lib/records.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
 
@@ -364,16 +364,15 @@ module.exports = (lib) => {
           `${named(check, 35)} fails on, then probe again.`, `With the patch no test of ` +
           `${shown(check)} failed, so the probe proves nothing.`]);
       }
-      const state = after.state === 'red' ? 'caught' : 'missed';
-      record.write({ ...base, after: after.state, state });
+      // Both results exit 0: a check that stays green is the proof of a finding.
+      const done = finish(io, record, { ...base, after: after.state });
       if (after.state === 'red') {
-        io.print([last], `The tests catch the planted fault: ${shown(check)} turns red with the ` +
-          `patch on ${short}.`);
-        return 0;
+        return done('caught', [], `The tests catch the planted fault: ${shown(check)} turns ` +
+          `red with the patch on ${short}.`);
       }
-      io.print(['Report the planted fault as a proof: the tests miss it.\n' +
-        `${shown(check)} stays green with the patch on ${short}.`], last);
-      return 1;
+      return done('missed', ['Report the planted fault as a proof: the tests miss it.'],
+        `The tests miss the planted fault: ${shown(check)} stays green with the patch on ` +
+        `${short}.`);
     } finally {
       fs.rmSync(temporary, { recursive: true, force: true });
     }

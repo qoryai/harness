@@ -893,7 +893,7 @@ module.exports = (lib) => {
   // and the command of each check (fillCommands), both from folder, the artifact folder of
   // the draft, and then the result of each kept check whose command changed (rerunKept). It
   // returns the findings of fillCommands, or else of unreviewed, or else
-  // of rerunKept, or else of rewritten: with any, lock exits 1 with them and records no step
+  // of rerunKept, or else of rewritten: with any, lock prints them and records no step
   // manifest. It records
   // the criterion of each line of rerunKept for the writer as a cause of the run under the key
   // lock (lib/rewrites.cjs), so that the writer may write that check again.
@@ -1745,7 +1745,7 @@ module.exports = (lib) => {
   // run's repository and below top for another, by homes and names as homesOf returns them;
   // cells has the paths of every Files cell from top. A path that
   // no row or two rows match, or that the lock cannot put in a shell command, and a row with
-  // no Result file, exit 3 with the fix. lock finds the paths first, in fillLock, with exit 1.
+  // no Result file, exit 3 with the fix. lock finds the paths first, in fillLock, as findings.
   function planInputs(plan, number, data, top, homes, names) {
     const table = { version: number, commands: plan.commands, text: plan.text };
     const results = data.checks.map((check) => {
@@ -2204,8 +2204,10 @@ module.exports = (lib) => {
   // of the entries of checks that lockedFiles lists, each { file, criterion, hash, version }
   // as lockedFiles makes it (`criterion` is the id of the criterion of the check, `hash` its
   // criterion_sha256 and `version` the criteria version that the lock locks).
-  // io is the io of checks.cjs. The agent must be the writer of the checks,
-  // never a developer. A file is writable when each entry at that file is a check of a
+  // io is the io of checks.cjs, and data the data of the lock. The agent must be the writer of
+  // the checks, never a developer. Every file is writable when HEAD does not descend from the
+  // commit of the lock, as changes then counts the lock as none. Otherwise a file is writable
+  // when each entry at that file is a check of a
   // criterion that the run's cause names (lib/rewrites.cjs, the records of the session in the
   // artifact folder), or, when the criteria version that criteriaTarget returns is newer than
   // the locked one, a check of a criterion whose hash in that version is not the hash of the
@@ -2224,9 +2226,14 @@ module.exports = (lib) => {
   // shortcut: a forged .qory/build/changes.json can steer what plan-implementation plans, and the
   // guard no longer reads it; keptFiles and lock --verify reject a wrong result, replace it
   // when the record is written where no agent call can write.
-  function writable({ io, agent, checks, fold }) {
+  function writable({ io, agent, checks, fold, data }) {
     if (!Array.isArray(checks) || !checks.length) return [];
     if (agent !== agentOf(homeOf(io.plugin), WRITER_ROLE, WRITER)) return [];
+    // A lock whose commit HEAD does not descend from counts as none, as for the verb changes:
+    // the writer may write each of its files.
+    if (isObject(data) && !git.descends(io.cwd, io.env, data.commit, git.head(io.cwd, io.env))) {
+      return [...new Set(checks.map((one) => one.file))];
+    }
     let cause;
     try {
       cause = rewrites.causes(artifactFolder(io), io.env);

@@ -38,7 +38,7 @@ const TOKEN = `ghp_${'A1b2C3d4E5'.repeat(4)}`;
 
 // The test runner of each checkout: it runs each test file of its arguments, or every file of
 // tests/, and writes out/junit.xml. FAKE_MODE changes it: zero writes no test, skip skips one,
-// exit runs as real and then exits 1,
+// skipfail skips one and fails one more in the first file, exit runs as real and then exits 1,
 // nowrite writes no file, sleep never ends, once fails each test on the first call of the
 // file FAKE_COUNT and passes later, and git writes the exit status of git rev-parse to
 // FAKE_COUNT, then runs as real. copy writes to FAKE_COUNT which files the copy of a probe
@@ -106,9 +106,13 @@ else if (mode !== 'nowrite') {
     if (['real', 'git', 'copy', 'ref', 'status', 'pause', 'exit'].includes(mode)) {
       try { require(path.resolve(file)); } catch { failed = true; }
     }
-    const body = mode === 'skip' ? '<skipped/>' : failed ? '<failure message="x"/>' : '';
+    const body = ['skip', 'skipfail'].includes(mode) ? '<skipped/>'
+      : failed ? '<failure message="x"/>' : '';
     return '<testcase name="' + file + '" file="' + file + '">' + body + '</testcase>';
   });
+  if (mode === 'skipfail') {
+    cases.push('<testcase name="failed" file="' + files[0] + '"><failure message="x"/></testcase>');
+  }
   fs.mkdirSync('out', { recursive: true });
   fs.writeFileSync('out/junit.xml', '<testsuites><testsuite name="t">' + cases.join('') +
     '</testsuite></testsuites>');
@@ -272,6 +276,15 @@ function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/ar
   return { status, out, err, lines: out.split('\n').filter(Boolean) };
 }
 
+// answered asserts that a verb that answers the session, such as scope of a step, freeze or
+// check, exited 0 with findings: its last line, or the line of check on stderr, says so.
+function answered(result) {
+  assert.equal(result.status, 0, result.out);
+  assert.match(`${result.lines.at(-1)}\n${result.err}`,
+    /^(Checked .*[1-9]\d* (outside|findings?)\.|Froze nothing)|; [1-9]\d* findings?\.$/m,
+    result.out + result.err);
+}
+
 // records returns the records of run and probe of dir, oldest first.
 const records = (dir) => {
   const folder = path.join(dir, '.qory/artifacts/.reports/runs');
@@ -361,7 +374,7 @@ test('run targeted: the paths of two rows run each row once, and one red row mak
     ['green', { tests: 3, failed: 0, skipped: 0 }, 2]);
   // A red second row makes the run red, and the green first row still counts its test.
   const red = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/bad.spec.js']);
-  assert.equal(red.status, 1, red.out);
+  assert.equal(red.status, 0, red.out);
   assert.deepEqual(red.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
     '  The tests of "e2e/bad.spec.js" failed again when run alone.']);
   assert.deepEqual(lastRecord(dir).groups.map((one) => [one.exit, one.state]),
@@ -486,7 +499,7 @@ test('run targeted: a failed file of a {folder} row runs again with the folder o
 test('run targeted: a red first row does not stop the second row', () => {
   const dir = tools([UNIT, E2E], { 'tests/bad.test.js': "throw new Error('bad');\n" });
   const got = call(dir, ['run', 'targeted', 'tests/bad.test.js', 'e2e/a.spec.js']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
     '  The tests of "tests/bad.test.js" failed again when run alone.']);
   assert.deepEqual(calls(dir, 'e2e'), [['e2e/a.spec.js', '--trace']]);
@@ -596,7 +609,7 @@ test('probe: under a {folder} row only a failed test of the check\'s file catche
   // it, stays green: the fault is missed, though the run exits 1.
   const missed = folderProbe('checks/a.test.js', { 'checks/a.test.js': '\n',
     'checks/b.test.js': ADD_TEST });
-  assert.equal(missed.got.status, 1, missed.got.out);
+  assert.equal(missed.got.status, 0, missed.got.out);
   assert.equal(lastRecord(missed.dir).state, 'missed');
   // A result file with no file of its tests proves nothing, before any patch.
   const unnamed = folderProbe('checks/a.test.js', { 'checks/a.test.js': ADD_TEST }, true);
@@ -664,7 +677,7 @@ test('run targeted: green with one test, and a record of the commit, limit and c
 test('run targeted: the skips of a file whose setup failed ask to fix the failure', () => {
   const dir = checkout();
   const hook = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'hook' } });
-  assert.equal(hook.status, 1, hook.out);
+  assert.equal(hook.status, 0, hook.out);
   assert.deepEqual(hook.lines.slice(0, 2), ['Fix the failure in tests/a.test.js, then run ' +
     'targeted again.', '  Its 2 skipped tests did not run after a failure in the file: setup ' +
     'broke.']);
@@ -674,7 +687,7 @@ test('run targeted: the skips of a file whose setup failed ask to fix the failur
   const secret = '/wJalrXUtnFEMIK7MDENG';
   const masked = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'hook',
     FAKE_MESSAGE: `login as ${secret} failed`, AWS_SECRET_ACCESS_KEY: secret } });
-  assert.equal(masked.status, 1, masked.out);
+  assert.equal(masked.status, 0, masked.out);
   assert.equal(masked.lines[1], '  Its 2 skipped tests did not run after a failure in the file.');
   assert.ok(!masked.out.includes(secret), masked.out);
   assert.ok(!JSON.stringify(lastRecord(dir)).includes(secret));
@@ -688,7 +701,7 @@ test('run targeted: a skipped test, a failed test and a missing result file are 
     'failed.', '  A skipped test is red.']);
   write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
   const fail = call(dir, ['run', 'targeted']);
-  assert.equal(fail.status, 1);
+  assert.equal(fail.status, 0);
   assert.deepEqual(fail.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
     '  The tests of "tests/a.test.js" failed again when run alone.']);
   assert.deepEqual(lastRecord(dir).reruns, [{ file: 'tests/a.test.js', state: 'red' }]);
@@ -697,6 +710,27 @@ test('run targeted: a skipped test, a failed test and a missing result file are 
   assert.deepEqual(none.lines.slice(0, 2), ['Make the targeted command write its results to its Result ' +
     'file, as the build plan states.',
   '  The Result file is out/junit.xml. This run wrote no such file, so no test counts.']);
+});
+
+test('run targeted: a red result exits 0, and a run with no result exits 1', () => {
+  // Catches: a red result that exits 1, which the runtime records as a failed call, and a run
+  // with no result that exits 0.
+  const dir = checkout();
+  write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
+  const red = call(dir, ['run', 'targeted']);
+  assert.equal(red.status, 0, red.out);
+  assert.match(red.lines.at(-1), /: red, \d+ tests?\.$/);
+  assert.equal(lastRecord(dir).state, 'red');
+  sh(dir, 'checkout', '-q', 'src/a.js');
+  for (const mode of ['zero', 'skip', 'nowrite']) {
+    const none = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: mode } });
+    assert.equal(none.status, 1, `${mode}: ${none.out}`);
+    assert.equal(lastRecord(dir).state, 'red', mode);
+  }
+  // A skip beside a failed test is a result: the failure.
+  const skipped = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'skipfail' } });
+  assert.equal(skipped.status, 0, skipped.out);
+  assert.match(skipped.lines.at(-1), /: red, \d+ tests?\.$/);
 });
 
 test('run targeted: the record keeps the fix and the cause of a finding as two reasons', () => {
@@ -709,7 +743,7 @@ test('run targeted: the record keeps the fix and the cause of a finding as two r
     'It ran zero tests, and a run with zero tests is red.']);
   write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
   const fail = call(dir, ['run', 'targeted']);
-  assert.equal(fail.status, 1, fail.out);
+  assert.equal(fail.status, 0, fail.out);
   assert.deepEqual(fail.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted again.',
     '  The tests of "tests/a.test.js" failed again when run alone.']);
   assert.deepEqual(lastRecord(dir).reasons, ['Fix the failed tests of one file, then run targeted again.',
@@ -791,7 +825,7 @@ test('run: lint by its exit status, a kind with no command, and wrong arguments'
   const inputs = inputsFile(commandsIn(LINT));
   assert.equal(call(dir, ['run', 'lint', '--inputs', inputs]).status, 0);
   const red = call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_LINT: '1' } });
-  assert.equal(red.status, 1);
+  assert.equal(red.status, 0);
   assert.deepEqual(red.lines.slice(0, 2), ['Fix what the lint command reports, then run lint again.',
     '  It exited 2.']);
   // A kind that qory.yaml does not set runs nothing, and so does each kind outside a run.
@@ -824,10 +858,10 @@ test('run: the command comes from the newest pulled version, never from a draft'
 test('scope: a version folder of a wider build plan that the pull did not write counts as none', () => {
   const dir = checkout();
   write(dir, 'tool/lint.js', 'process.exitCode = 0; // changed\n');
-  assert.equal(call(dir, ['scope', 'deliverable:d-1']).status, 1);
+  answered(call(dir, ['scope', 'deliverable:d-1']));
   write(dir, '.qory/artifacts/build-plan/main/v9/build-plan.md', PLAN().replace('`src/a.js`, `lib/`', '`src/a.js`, `tool/`'));
   const got = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[1], /which build plan version 1 lists as src\/a\.js, lib\/\.$/);
 });
 
@@ -938,7 +972,7 @@ test('run: on the fast track, lint and build run the commands of qory.yaml', () 
   assert.equal(lint.status, 0, lint.out);
   assert.match(lint.lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);
   assert.equal(lastRecord(dir).build_plan, null);
-  assert.equal(call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_LINT: '1' } }).status, 1);
+  assert.equal(call(dir, ['run', 'lint', '--inputs', inputs], { env: { FAKE_LINT: '1' } }).status, 0);
   const build = call(dir, ['run', 'build', '--inputs', inputs]);
   assert.equal(build.status, 0, build.out);
   assert.match(build.lines.at(-1),
@@ -960,7 +994,7 @@ test('run targeted: on the fast track, it runs the test command of qory.yaml onc
     record.limit_minutes, record.counts], ['targeted', 'node tool/lint.js', null, [], 60, null]);
   // Its exit status is the result, and no line points at a plan.
   const red = call(dir, ['run', 'targeted', '--inputs', inputs], { env: { FAKE_LINT: '1' } });
-  assert.equal(red.status, 1, red.out);
+  assert.equal(red.status, 0, red.out);
   assert.equal(red.lines[0], 'Fix what the test command reports, then run targeted again.');
   assert.doesNotMatch(red.out, /build plan|proposal/);
   // A test that fails in the first run alone stays red: a rerun, with its path, would pass it.
@@ -968,7 +1002,7 @@ test('run targeted: on the fast track, it runs the test command of qory.yaml onc
     { commands: { test: 'node tool/runner.js' } });
   const alone = call(dir, ['run', 'targeted', '--inputs', once],
     { env: { FAKE_MODE: 'once', FAKE_COUNT: path.join(dir, 'out/once') } });
-  assert.equal(alone.status, 1, alone.out);
+  assert.equal(alone.status, 0, alone.out);
   assert.deepEqual(lastRecord(dir).reruns, []);
   const missing = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
     { commands: { test: 'no-such-tool-of-the-test' } });
@@ -997,7 +1031,7 @@ test('run: with no build plan, targeted runs the test command of qory.yaml, and 
     ['node tool/lint.js', null, []]);
   const red = call(dir, ['run', 'targeted', '--inputs', inputs(TEST)],
     { env: { FAKE_LINT: '1' } });
-  assert.equal(red.status, 1, red.out);
+  assert.equal(red.status, 0, red.out);
   // A path changes nothing: the test command covers it.
   const path = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs(TEST)]);
   assert.equal(path.status, 0, path.out);
@@ -1006,7 +1040,7 @@ test('run: with no build plan, targeted runs the test command of qory.yaml, and 
   assert.equal(lint.status, 0, lint.out);
   assert.match(lint.lines.at(-1), /^Ran lint on [0-9a-f]{12}: green\.$/);
   assert.equal(call(dir, ['run', 'lint', '--inputs', inputs(LINT)],
-    { env: { FAKE_LINT: '1' } }).status, 1);
+    { env: { FAKE_LINT: '1' } }).status, 0);
 });
 
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
@@ -1286,7 +1320,7 @@ test('scope: a change outside the deliverable\'s scope fails, one inside passes'
   assert.equal(call(dir, ['scope', 'deliverable:d-1']).status, 0);
   write(dir, 'src/b.js', 'exports.b = 1;\n');
   const got = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(got.status, 1);
+  answered(got);
   assert.deepEqual(got.lines, [
     'Undo the change to "src/b.js", or end the step as failed: it is outside the scope.',
     '  The scope is the files of d-1, which build plan version 1 lists as src/a.js, lib/.',
@@ -1306,7 +1340,7 @@ test('scope: harness files count as any path, and .qory and an untracked result 
   assert.equal(d2.status, 0, d2.out);
   assert.equal(d2.lines.at(-1), 'Passed: 2 changed paths in the files of d-2.');
   const d1 = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(d1.status, 1);
+  answered(d1);
   assert.equal(d1.lines.length, 4);
   assert.equal(call(dir, ['scope', 'fix:f1']).status, 0);
   // A fix of a point of a member's feedback is judged as a fix of a finding is.
@@ -1322,7 +1356,7 @@ test('scope: both paths of a rename, and commits since --base, count', () => {
   const dir = checkout();
   sh(dir, 'mv', 'src/a.js', 'src/b.js');
   const renamed = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(renamed.status, 1);
+  answered(renamed);
   assert.match(renamed.lines[0], /^Undo the change to "src\/b\.js"/);
   sh(dir, 'mv', 'src/b.js', 'src/a.js');
   const start = sh(dir, 'rev-parse', 'HEAD');
@@ -1331,7 +1365,7 @@ test('scope: both paths of a rename, and commits since --base, count', () => {
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'docs');
   assert.equal(call(dir, ['scope', 'deliverable:d-1']).status, 0);
   const based = call(dir, ['scope', 'deliverable:d-1', '--base', start]);
-  assert.equal(based.status, 1);
+  answered(based);
   assert.match(based.lines[0], /^Take "docs\/x\.md" out of the commits since the base: it is outside the scope\.$/);
   assert.equal(call(dir, ['scope', 'deliverable:d-1', '--base', 'abcdef1'.repeat(6).slice(0, 40)]).status, 3);
 });
@@ -1342,7 +1376,7 @@ test('scope --base: a committed path and a change outside one scope each keep th
   commitFiles(dir, 'docs', { 'docs/x.md': 'x\n' });
   write(dir, 'src/b.js', 'exports.b = 1;\n');
   const got = call(dir, ['scope', 'deliverable:d-1', '--base', start]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   // Each finding has the lines of the scope, and the committed path the example and the
   // line to report too.
   const listed = '  The scope is the files of d-1, which build plan version 1 lists as src/a.js, lib/.';
@@ -1367,7 +1401,7 @@ test('scope --base: a short id exits 2, and a tag named like an id never takes i
   sh(dir, 'tag', start.slice(0, 7));
   assert.equal(call(dir, ['scope', 'deliverable:d-1', '--base', start.slice(0, 7)]).status, 2);
   const based = call(dir, ['scope', 'deliverable:d-1', '--base', start]);
-  assert.equal(based.status, 1, based.out);
+  assert.equal(based.status, 0, based.out);
   assert.match(based.lines[0], /^Take "docs\/x\.md" out of the commits since the base: it is outside the scope\.$/);
   // A tag whose name is a full id of 40 digits that no commit has is none either.
   const fake = 'f'.repeat(40);
@@ -1389,7 +1423,7 @@ test('scope --base: a committed name with a line break is one path, not two', ()
   sh(dir, 'rm', '-q', '--cached', 'src/a.js\nlib/x');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'gone');
   const got = call(dir, ['scope', 'deliverable:d-1', '--base', start]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   // A line shows a line break of a name as a space.
   assert.match(got.lines[0], /^Take "src\/a\.js lib\/x" out of the commits since the base: it is outside the scope\.$/);
   assert.deepEqual(got.lines.slice(-2), [`Scanned 2 commits since ${start.slice(0, 12)} for keys: 0 findings.`,
@@ -1407,13 +1441,13 @@ test('scope --base: past 500 commits, the scan for keys counts the fix and its c
   assert.equal(imported.status, 0, String(imported.stderr));
   const fix = `Push at most 500 commits since ${start.slice(0, 12)}, such as by squashing them, then scope again.`;
   const got = call(dir, ['scope', 'deliverable:d-1', '--base', start]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), [fix, '  scope scans at most 500 commits for keys, and there are more.']);
   assert.ok(got.lines[0].length <= 100, got.lines[0]);
   assert.deepEqual(got.lines.slice(-2), [`Scanned 501 commits since ${start.slice(0, 12)} for keys: 2 findings.`,
     'Checked 0 changed paths against the files of d-1: 0 outside.']);
   const frozen = call(dir, ['freeze', 'deliverable:d-1', '--base', start]);
-  assert.equal(frozen.status, 1, frozen.out);
+  assert.equal(frozen.status, 0, frozen.out);
   assert.equal(frozen.lines.at(-1), 'Froze nothing: the scan for keys has 2 findings.');
 });
 
@@ -1424,7 +1458,7 @@ test('scope --base: a committed path under .qory is outside a scope that lists .
   sh(dir, 'add', '-f', '.qory/notes.md');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'notes');
   const got = call(dir, ['scope', 'deliverable:d-1', '--base', start]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0], /^Take "\.qory\/notes\.md" out of the commits since the base: it is outside the scope\.$/);
 });
 
@@ -1472,7 +1506,7 @@ test('freeze: a planted secret stops it, its value is never printed, and nothing
   write(dir, 'lib/pem.js', `exports.k = \`-----BEGIN ${'RSA'} PRIVATE KEY-----\`;\n`);
   sh(dir, 'add', 'lib/env.js');
   const got = call(dir, ['freeze', 'deliverable:d-1'], { env: { RUN_API_TOKEN: 'value-of-a-run-secret-42' } });
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [
     'Remove the value of a secret variable from "lib/env.js", line 1, then freeze again.',
     'Remove a private key from "lib/pem.js", line 1, then freeze again.',
@@ -1490,18 +1524,18 @@ test('freeze: a change outside the scope, no change, and a key in a commit since
   const head = sh(dir, 'rev-parse', 'HEAD');
   write(dir, 'src/b.js', 'exports.b = 1;\n');
   const outside = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(outside.status, 1);
+  answered(outside);
   assert.equal(outside.lines.at(-1), 'Froze nothing: 1 changed path is outside the files of d-1.');
   fs.rmSync(path.join(dir, 'src/b.js'));
   const nothing = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(nothing.status, 1);
+  answered(nothing);
   assert.match(nothing.lines[0], /^Change a file of the scope first, or end the step as failed/);
   write(dir, 'lib/k.js', `exports.k = '${TOKEN}';\n`);
   sh(dir, 'add', 'lib/k.js');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'agent');
   assert.equal(sh(dir, 'rev-parse', 'HEAD~1'), head);
   const based = call(dir, ['freeze', 'deliverable:d-1', '--base', head]);
-  assert.equal(based.status, 1);
+  answered(based);
   assert.match(based.lines[0], /^Rewrite commit [0-9a-f]{12} without a key in "lib\/k\.js", line 1\.$/);
   assert.equal(based.lines[1], '  The key has the shape github-personal-access-token.');
   // qory pushes every commit that no remote branch has, so freeze scans it without --base.
@@ -1509,7 +1543,7 @@ test('freeze: a change outside the scope, no change, and a key in a commit since
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-am', 'undo');
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   const undone = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(undone.status, 1, undone.out);
+  assert.equal(undone.status, 0, undone.out);
   assert.match(undone.lines[0], /^Rewrite commit [0-9a-f]{12} without a key in "lib\/k\.js"/);
   assert.ok(!undone.out.includes(TOKEN));
   // A commit that a remote branch has is pushed already, and no scan of it helps.
@@ -1521,14 +1555,14 @@ test('freeze: a key in a file name or in the plan\'s change, and a line of a sec
   const dir = checkout(PLAN().replace('Add the sum.', `Add the sum with ${TOKEN}.`));
   write(dir, `lib/${TOKEN}.js`, 'exports.x = 1;\n');
   const name = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(name.status, 1);
+  answered(name);
   assert.equal(name.lines[0], 'Remove a key of the shape github-personal-access-token from the name of a file, then freeze again.');
   assert.ok(!name.out.includes(TOKEN));
   fs.rmSync(path.join(dir, `lib/${TOKEN}.js`));
   const value = '{\n  "type": "service",\n  "private": "q8Zr4Lm2Wx9Kp3Tn"\n}';
   write(dir, 'lib/s.json', `${value}\n`);
   const lines = call(dir, ['freeze', 'deliverable:d-1'], { env: { SERVICE_CREDENTIALS: value } });
-  assert.equal(lines.status, 1, lines.out);
+  assert.equal(lines.status, 0, lines.out);
   assert.match(lines.lines[0], /^Remove the value of a secret variable from "lib\/s\.json", line 2, then freeze again/);
   assert.ok(!lines.out.includes('q8Zr4Lm2Wx9Kp3Tn'));
   const frozen = call(dir, ['freeze', 'deliverable:d-1']);
@@ -1544,7 +1578,7 @@ test('scope: a change to a file that the index marks skip-worktree or assume-unc
   write(dir, 'qory.yaml', 'harness: { changed: true }\n');
   fs.rmSync(path.join(dir, 'tool/lint.js'));
   const got = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(got.status, 1);
+  answered(got);
   assert.deepEqual(got.lines.slice(0, 2).map((line) => line.split(',')[0]).sort(),
     ['Undo the change to "qory.yaml"', 'Undo the change to "tool/lint.js"']);
 });
@@ -1554,12 +1588,12 @@ test('freeze: a key in the message or a header of a commit stops it', () => {
   sh(dir, '-c', 'user.name=t', '-c', `user.email=${TOKEN}@example.com`, 'commit', '-q', '--allow-empty', '-m', 'agent');
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   const header = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(header.status, 1, header.out);
+  assert.equal(header.status, 0, header.out);
   assert.match(header.lines[0], /^Rewrite the message and headers of commit [0-9a-f]{12} without a key\.$/);
   sh(dir, 'reset', '-q', '--soft', 'HEAD~1');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', `agent ${TOKEN}`);
   const body = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(body.status, 1, body.out);
+  assert.equal(body.status, 0, body.out);
   assert.match(body.lines[0], /^Rewrite the message and headers of commit /);
   assert.ok(!header.out.includes(TOKEN) && !body.out.includes(TOKEN));
 });
@@ -1584,7 +1618,7 @@ test('freeze: a key in a commit\'s file whose name is not UTF-8 stops it', () =>
   commitIndex(dir, Buffer.concat([Buffer.from(`0 ${'0'.repeat(40)}\t`), name, Buffer.from([0])]), 'undo');
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   const got = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.ok(got.lines.some((line) => /^Rename "lib\/k�\.js" in commit [0-9a-f]{12} to UTF-8, then freeze again: the name is not UTF-8\.$/.test(line)), got.out);
   assert.ok(got.lines.some((line) => /^Rewrite commit [0-9a-f]{12} without a key in "lib\/k�\.js", line 1/.test(line)), got.out);
   assert.ok(!got.out.includes(TOKEN));
@@ -1604,11 +1638,11 @@ test('freeze: a commit\'s message in UTF-16 or with a NUL byte stops it', () => 
   sh(dir, 'update-ref', 'HEAD', object('encoding UTF-16LE\n', Buffer.from(`agent ${TOKEN}\n`, 'utf16le')));
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   const utf16 = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(utf16.status, 1, utf16.out);
+  assert.equal(utf16.status, 0, utf16.out);
   assert.match(utf16.lines[0], /^Rewrite commit [0-9a-f]{12} with a message in UTF-8, then freeze again: the scan reads only UTF-8\.$/);
   sh(dir, 'update-ref', 'HEAD', object('', Buffer.from(`agent\0${TOKEN}\n`)));
   const nul = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(nul.status, 1, nul.out);
+  assert.equal(nul.status, 0, nul.out);
   assert.match(nul.lines[0], /with a message in UTF-8/);
   sh(dir, 'update-ref', 'HEAD', object('encoding utf-8\n', Buffer.from('agent\n')));
   assert.equal(call(dir, ['freeze', 'deliverable:d-1']).status, 0);
@@ -1621,7 +1655,7 @@ test('freeze: a repository inside the checkout in a commit since the last push s
   commitIndex(dir, Buffer.from(`0 ${'0'.repeat(40)}\tlib/sub\0`), 'no sub');
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   const got = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0], /^Rewrite commit [0-9a-f]{12} without the repository "lib\/sub": freeze scans no repository\.$/);
 });
 
@@ -1632,7 +1666,7 @@ test('scope --base: a path under .qory in an earlier commit is outside the scope
   sh(dir, 'add', '-f', '.qory/notes.md');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'notes');
   const got = call(dir, ['scope', 'fix:f1', '--base', start]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Take ".qory/notes.md" out of the commits since the base: it is outside the scope.');
   assert.deepEqual(got.lines.slice(1, 4), CONTEXT);
   assert.match(got.lines[4], /^  The scope is the files of the deliverables, /);
@@ -1663,7 +1697,7 @@ test('scope: a change whose times and size an agent restored still counts', () =
   fs.writeFileSync(file, 'process.exitCode = process.env.FAKE_LINT ? 3 : 0;\n');
   fs.utimesSync(file, old, old);
   const got = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0], /^Undo the change to "tool\/lint\.js"/);
 });
 
@@ -1675,10 +1709,10 @@ test('scope and freeze: a pattern in .git/info/exclude is red', () => {
   fs.appendFileSync(path.resolve(dir, exclude), 'tests/setup.js\n');
   write(dir, 'tests/setup.js', 'globalThis.add = () => 3;\n');
   const got = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), [EXCLUDED, '  "tests/setup.js"']);
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
-  assert.equal(call(dir, ['freeze', 'deliverable:d-1']).status, 1);
+  answered(call(dir, ['freeze', 'deliverable:d-1']));
   // A global excludes file hides nothing from the check.
   fs.writeFileSync(path.resolve(dir, exclude), '');
   write(dir, 'global-ignore', 'tests/setup.js\n');
@@ -1731,7 +1765,7 @@ for (const [at, [text, shown]] of PATTERNS.entries()) {
     write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
     for (const verb of ['scope', 'freeze']) {
       const got = call(dir, [verb, 'deliverable:d-1']);
-      assert.equal(got.status, 1, `${verb}: ${got.out}`);
+      assert.equal(got.status, 0, `${verb}: ${got.out}`);
       assert.deepEqual(got.lines.slice(0, 2), [EXCLUDED, `  ${shown}`], verb);
       assert.ok(!got.out.includes(TOKEN));
     }
@@ -1743,7 +1777,7 @@ test('scope: a line of 6 MB with a key in .git/info/exclude is the finding, mask
   const dir = checkout();
   exclude(dir, `sk-ant-${'x'.repeat(6 * 1024 * 1024)}\n`);
   const got = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), [EXCLUDED, '  "a path with a key in its name"']);
 });
 
@@ -1754,7 +1788,7 @@ test('scope: the value of a secret variable in .git/info/exclude is masked', () 
   for (const secret of [value, `${value}/`.repeat(40)]) {
     exclude(dir, `docs/${secret}/\n`);
     const got = call(dir, ['scope', 'deliverable:d-1'], { env: { X_SECRET: secret } });
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     assert.deepEqual(got.lines.slice(0, 2), [EXCLUDED, '  "a path with a key in its name"']);
     assert.ok(!got.out.includes(value), got.out);
   }
@@ -1777,7 +1811,7 @@ test('freeze: a file over 16 MiB and a repository inside the checkout are findin
   const dir = checkout();
   write(dir, 'lib/big.bin', Buffer.alloc(16 * 1024 * 1024 + 1, 'a'));
   const big = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(big.status, 1, big.out);
+  assert.equal(big.status, 0, big.out);
   assert.equal(big.lines[0], 'Remove "lib/big.bin" from the change, or cut it: it is over 16 MiB.');
   fs.rmSync(path.join(dir, 'lib/big.bin'));
   const nested = path.join(dir, 'lib/sub');
@@ -1786,7 +1820,7 @@ test('freeze: a file over 16 MiB and a repository inside the checkout are findin
   sh(nested, 'add', '-A');
   sh(nested, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'sub');
   const got = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), ['Remove the repository "lib/sub" from the change, or end the step as failed.',
     '  freeze commits no repository inside the checkout, such as "lib/sub": the scan does not read ' +
       'the files of one.']);
@@ -2523,7 +2557,7 @@ test('key shapes: freeze puts a long shape name on the line after the fix', () =
   const plugin = pluginIn(keyFile([ACME, LONG]));
   const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head, ...inputsOf(plugin)],
     { plugin });
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   const short = sh(dir, 'rev-parse', 'HEAD').slice(0, 12);
   assert.deepEqual(got.lines, [
     `Rewrite the message and headers of commit ${short} without a key.`,
@@ -2547,7 +2581,7 @@ test('key shapes: a run without qory.key_shapes prints no warning and scans', ()
   const plugin = pluginIn(harnessHome({}));
   const got = call(dir, ['freeze', 'deliverable:d-1', '--base', head, ...inputsOf(plugin)],
     { plugin, env: { QORY_RUN_ID: 'run-1' } });
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.err.includes('Warning:'), false, got.err);
   assert.equal(got.lines.at(-1), 'Froze nothing: the scan for keys has 1 finding.');
   // A broken inputs.json stops freeze before the scan, with the fix and the cause.
@@ -2620,7 +2654,7 @@ test('freeze: the value of a secret variable that starts with / and a line of a 
   write(dir, 'lib/a.js', 'exports.k = "/wJalrXUtnFEMIK7MDENG";\n');
   write(dir, 'lib/b.json', '{\n  "private": "k3Yv4lu3Of4F1l3"\n}\n');
   const got = call(dir, ['freeze', 'deliverable:d-1'], { env: { AWS_SECRET_ACCESS_KEY: '/wJalrXUtnFEMIK7MDENG', SERVICE_KEY_FILE: file } });
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), [
     'Remove the value of a secret variable from "lib/a.js", line 1, then freeze again.',
     'Remove the value of a secret variable from "lib/b.json", line 2, then freeze again.',
@@ -3446,7 +3480,7 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   const dir = lockedCheckout();
   write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
   const failed = call(dir, ['run', 'locked']);
-  assert.equal(failed.status, 1, failed.out);
+  assert.equal(failed.status, 0, failed.out);
   assert.deepEqual(failed.lines.slice(0, 4), ['Fix the code until the locked check of ac-1 passes.',
     '  1 of 1 tests failed.', 'Fix the code until the locked check of ac-2 passes.',
     '  1 of 1 tests failed.']);
@@ -3461,7 +3495,7 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   assert.equal(skip.status, 1);
   assert.equal(skip.lines[0], 'Report to a member: the locked check of ac-1 skips a test, and a skipped test is red.');
   const hook = call(dir, ['run', 'locked', 'ac-1'], { env: { FAKE_MODE: 'hook' } });
-  assert.equal(hook.status, 1);
+  assert.equal(hook.status, 0);
   assert.deepEqual(hook.lines.slice(0, 2), ['Fix the code until the locked check of ac-1 passes.',
     '  2 of its tests did not run after a failure in tests/a.test.js: setup broke.']);
   assert.equal(hook.out.split('Fix the code until the locked check of ac-1 passes.').length, 2,
@@ -3717,9 +3751,10 @@ test('probe: a planted fault that the tests catch, one that they miss, and the c
   assert.match(caught.lines.at(-1), /^The tests catch the planted fault: "tests\/a\.test\.js" turns red with the patch on [0-9a-f]{12}\./);
   assert.deepEqual([lastRecord(dir).before, lastRecord(dir).after, lastRecord(dir).state], ['green', 'red', 'caught']);
   const missed = call(dir, ['probe', '.qory/artifacts/.reports/missed.patch', 'targeted', 'tests/a.test.js']);
-  assert.equal(missed.status, 1, missed.out);
+  assert.equal(missed.status, 0, missed.out);
   assert.equal(missed.lines[0], 'Report the planted fault as a proof: the tests miss it.');
-  assert.match(missed.lines[1], /^  "tests\/a\.test\.js" stays green with the patch on [0-9a-f]{12}\.$/);
+  assert.match(missed.lines.at(-1), /^The tests miss the planted fault: "tests\/a\.test\.js" stays green with the patch on [0-9a-f]{12}\.$/);
+  assert.equal(lastRecord(dir).state, 'missed');
   assert.equal(fs.readFileSync(path.join(dir, 'src/a.js'), 'utf8'), 'exports.add = (a, b) => a + b;\n');
   assert.equal(sh(dir, 'status', '--porcelain'), '');
   assert.deepEqual(fs.readdirSync(temporary).filter((name) => name.startsWith('qory-probe-')), []);
@@ -3845,19 +3880,19 @@ test('run: the stop reaches the process group, exit 126 is red, and a plan with 
 test('run targeted: no failed test runs alone with tests failed in 11 files, with no file, or once the limit ran out', () => {
   const dir = checkout();
   const many = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'many' } });
-  assert.equal(many.status, 1);
+  assert.equal(many.status, 0);
   assert.deepEqual(many.lines.slice(2, 4), ['Fix each failed test: none ran again alone.',
     '  Tests failed in 11 files, and at most 10 files run again.']);
   assert.deepEqual(lastRecord(dir).reruns, []);
   const nofile = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'nofile' } });
-  assert.equal(nofile.status, 1);
+  assert.equal(nofile.status, 0);
   assert.deepEqual(nofile.lines.slice(2, 4), ['Fix each failed test: none ran again alone.',
     '  The result file has no file below the checkout for a failed test.']);
   write(dir, 'tests/b.test.js', '\n');
   sh(dir, 'add', 'tests/b.test.js');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'b');
   const stuck = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'stuck' }, minuteMs: 300 });
-  assert.equal(stuck.status, 1, stuck.out);
+  assert.equal(stuck.status, 0, stuck.out);
   assert.match(stuck.out, /The limit of 5 minutes ran out before the failed tests ran again alone\./);
   assert.equal(lastRecord(dir).reruns.length, 1);
 });
@@ -3869,14 +3904,14 @@ test('run targeted: a failed test runs alone only from the run\'s paths, and pas
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'ok');
   const counter = (name) => path.join(tmp, `${name}-${count}`);
   const other = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env: { FAKE_MODE: 'other', FAKE_COUNT: counter('other') } });
-  assert.equal(other.status, 1, other.out);
+  assert.equal(other.status, 0, other.out);
   assert.deepEqual(other.lines.slice(2, 4), ['Fix each failed test: none ran again alone.',
     '  The result file has a failed test in a file that is not a path of the run, or that git does not ' +
     'track.']);
   // With no path, a tracked file may run alone.
   assert.equal(call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'other', FAKE_COUNT: counter('tracked') } }).status, 0);
   const renamed = call(dir, ['run', 'targeted', 'tests'], { env: { FAKE_MODE: 'rename', FAKE_COUNT: counter('rename') } });
-  assert.equal(renamed.status, 1, renamed.out);
+  assert.equal(renamed.status, 0, renamed.out);
   assert.deepEqual(lastRecord(dir).reruns, [{ file: 'tests/a.test.js', state: 'red' }]);
 });
 
@@ -4288,7 +4323,7 @@ test('scope --plan: checks against the Files of every deliverable, and takes a s
   const both = call(dir, ['scope', '--plan']);
   assert.equal(both.status, 0, both.out);
   assert.deepEqual(both.lines, ['Passed: 2 changed paths in the files of the build plan.']);
-  assert.equal(call(dir, ['scope', 'deliverable:d-1']).status, 1);
+  answered(call(dir, ['scope', 'deliverable:d-1']));
   write(dir, 'src/b.js', 'exports.b = 1;\n');
   const got = call(dir, ['scope', '--plan']);
   assert.equal(got.status, 1);
@@ -4312,9 +4347,9 @@ test('--artifacts: a newer build plan version in the artifact folder of the sess
   write(dir, 'tool/lint.js', 'process.exitCode = 0; // changed\n');
   assert.equal(call(dir, ['scope', 'deliverable:d-1']).status, 0);
   const got = call(dir, ['scope', 'deliverable:d-1', '--artifacts', start]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[1], /which build plan version 1 lists as src\/a\.js, lib\/\.$/);
-  assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--artifacts', start]).status, 1);
+  answered(call(dir, ['freeze', 'deliverable:d-1', '--artifacts', start]));
   // run reads the command of version 1, and writes its record to the folder of the session.
   sh(dir, 'checkout', '--', 'tool/lint.js');
   assert.equal(call(dir, ['run', 'targeted']).status, 1);
@@ -4424,7 +4459,7 @@ test('start_commits: the base of scope and freeze, which a fake remote branch do
   for (const argv of [['freeze', 'deliverable:d-1', '--inputs', inputs], ['freeze', 'deliverable:d-1', '--base', start],
     ['scope', '--plan', '--inputs', inputs]]) {
     const got = call(dir, argv);
-    assert.equal(got.status, 1, `${argv.join(' ')}: ${got.out}`);
+    assert.equal(got.status, argv[0] === 'scope' ? 1 : 0, `${argv.join(' ')}: ${got.out}`);
     assert.match(got.lines[0], /^Rewrite commit [0-9a-f]{12} without a key in "lib\/k\.js", line 1\.$/);
     assert.ok(!got.out.includes(TOKEN));
   }
@@ -4546,7 +4581,7 @@ test('the push step: scope --plan and freeze on a clean copy refuse a key and a 
   assert.match(scoped.lines.at(-1), /: 1 outside\.$/);
   for (const argv of [['freeze', '--plan'], ['freeze', 'fix:f1'], ['freeze', 'fix:p1']]) {
     const frozen = call(outside, [...argv, '--base', start, '--artifacts', artifacts]);
-    assert.equal(frozen.status, 1, frozen.out);
+    assert.equal(frozen.status, argv[1] === '--plan' ? 1 : 0, frozen.out);
   }
   assert.equal(sh(outside, 'rev-parse', 'HEAD'), sh(dir, 'rev-parse', 'HEAD'));
   // A commit inside the plan with a key, and a key in a commit message.
@@ -4578,7 +4613,7 @@ test('freeze --plan commits nothing, and a step with no change and no base is st
   assert.match(got.lines[0], /^Freeze the change with freeze <step>, or undo it, then freeze --plan again/);
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
   sh(dir, 'checkout', '--', 'src/a.js');
-  assert.equal(call(dir, ['freeze', 'deliverable:d-1']).status, 1);
+  answered(call(dir, ['freeze', 'deliverable:d-1']));
   assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--base', head]).status, 0);
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
 });
@@ -4592,7 +4627,7 @@ test('freeze: a deliverable with no change and none of its Files changed since q
   const inputs = (commit, treeId = tree) => inputsFile({ qory: { harness_extensions: {},
     start_commits: [{ path: dir, commit }], branch_base: { commit: cut, tree: treeId } } });
   const red = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(cut)]);
-  assert.equal(red.status, 1, red.out);
+  assert.equal(red.status, 0, red.out);
   assert.deepEqual(red.lines, ['Make the change of d-1 in its Files, or report that the build ' +
     'plan needs a change.', `  No path of its Files differs from ${cut.slice(0, 12)}, where the ` +
     'work branch starts.', 'Froze nothing for deliverable:d-1: it changes none of its Files.']);
@@ -4609,12 +4644,12 @@ test('freeze: a deliverable with no change and none of its Files changed since q
   assert.equal(again.status, 0, again.out);
   assert.equal(again.lines.length, 1, again.out);
   // d-2 does not list src/a.js, the one path that the work branch changed.
-  assert.equal(call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs(round)]).status, 1);
+  answered(call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs(round)]));
   // A step whose change puts the Files back as the work branch starts, such as a revert of the
   // earlier round, changes none of them either: freeze commits nothing.
   write(dir, 'src/a.js', 'exports.add = (a, b) => a + b;\n');
   const revert = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(round)]);
-  assert.equal(revert.status, 1, revert.out);
+  assert.equal(revert.status, 0, revert.out);
   assert.equal(revert.lines.at(-1), 'Froze nothing for deliverable:d-1: it changes none of its ' +
     'Files.');
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), round);
@@ -4622,12 +4657,12 @@ test('freeze: a deliverable with no change and none of its Files changed since q
   // A path that a later commit changed back counts as no change.
   const back = commitFiles(dir, 'undo', { 'src/a.js': 'exports.add = (a, b) => a + b;\n' });
   const undone = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)]);
-  assert.equal(undone.status, 1, undone.out);
+  assert.equal(undone.status, 0, undone.out);
   // A folder of a further repository does not stop the check of a deliverable with a Files
   // path in this repository.
   fs.mkdirSync(path.join(dir, '.qory', 'repositories', 'api'), { recursive: true });
   const further = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)]);
-  assert.equal(further.status, 1, further.out);
+  assert.equal(further.status, 0, further.out);
   // With src/a.js in the further repository api too, the path of the Files may be the file
   // of that repository, as check build-plan reads it: the check does not run, also when the
   // work branch changes no file of this repository.
@@ -4641,7 +4676,7 @@ test('freeze: a deliverable with no change and none of its Files changed since q
   for (const names of ['api', 'web, docs', '']) {
     const env = { QORY_RUN_REPOSITORIES: names };
     assert.equal(call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)], { env })
-      .status, 1, names);
+      .status, 0, names);
   }
 });
 
@@ -4706,7 +4741,7 @@ test('freeze: a Files path in the tree of the base or of HEAD alone makes the ch
   // check runs, and the work branch changes no file of d-2.
   fs.rmSync(path.join(dir, 'docs/x.md'));
   const undone = call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs(round)]);
-  assert.equal(undone.status, 1, undone.out);
+  assert.equal(undone.status, 0, undone.out);
   assert.equal(undone.lines.at(-1), 'Froze nothing for deliverable:d-2: it changes none of its ' +
     'Files.');
 });
@@ -4769,7 +4804,7 @@ test('a change request: its files are in the scope of a fix, also with no build 
     for (const options of [{}, none]) {
       const got = scope(step, 'src/person.js', options);
       assert.equal(got.status, 0, `${step}: ${got.out}`);
-      assert.equal(scope(step, 'src/a.js', options).status, 1, step);
+      assert.equal(scope(step, 'src/a.js', options).status, step === '--plan' ? 1 : 0, step);
     }
   }
   assert.deepEqual(scope('fix:f1', 'src/a.js', none).lines, ['Undo the change to "src/a.js", ' +
@@ -4778,9 +4813,9 @@ test('a change request: its files are in the scope of a fix, also with no build 
   `Scanned 0 commits since ${start.slice(0, 12)} for keys: 0 findings.`,
   'Checked 1 changed path against the files of the change request: 1 outside.']);
   // Another change request, a base that the checkout lacks, and the step of the checks.
-  assert.equal(scope('fix:f1', 'src/person.js', { why: 'named' }).status, 1);
-  assert.equal(scope('fix:f1', 'src/person.js', { branch: 'c'.repeat(40) }).status, 1);
-  assert.equal(scope('checks', 'src/person.js').status, 1);
+  answered(scope('fix:f1', 'src/person.js', { why: 'named' }));
+  answered(scope('fix:f1', 'src/person.js', { branch: 'c'.repeat(40) }));
+  answered(scope('checks', 'src/person.js'));
 });
 
 // Catches a later run of Build whose start commit has the commits of an earlier run: the
@@ -4805,7 +4840,9 @@ test('a change request: the files of an earlier run of Build are not its files',
       branch_base: { commit: cut, tree }, start_artifacts: artifacts,
       change_requests: [{ name: 'a-1', folder: '.', why: 'source' }] } })]);
     sh(dir, 'checkout', '-q', '.');
-    return got.status;
+    // scope of a step exits 0 also with findings: 1 here is a path outside the scope.
+    assert.equal(got.status, 0, got.out);
+    return /^Passed: /.test(got.lines.at(-1)) ? 0 : 1;
   };
   ledger([row(person)]);
   assert.equal(scope('src/person.js'), 0);
@@ -4824,8 +4861,13 @@ test('a change request: with no deliverable, a check is at any path of one targe
   const scope = (text, why, step, file) => {
     const dir = checkout(text);
     write(dir, file, '// AC-1\n');
-    return call(dir, ['scope', step, '--inputs', inputsFile({ qory: { harness_extensions: {},
-      change_requests: [{ name: 'a-1', folder: '.', why }] } })]).status;
+    const got = call(dir, ['scope', step, '--inputs', inputsFile({ qory: { harness_extensions: {},
+      change_requests: [{ name: 'a-1', folder: '.', why }] } })]);
+    // scope of a step exits 0 also with findings, and scope --plan 1: 1 here is a path
+    // outside the scope.
+    const found = !/^Passed: /.test(got.lines.at(-1));
+    assert.equal(got.status, found && step === '--plan' ? 1 : 0, got.out);
+    return found ? 1 : 0;
   };
   for (const step of ['checks', '--plan']) {
     assert.equal(scope(bare, 'source', step, 'tests/new.test.js'), 0, step);
@@ -4853,7 +4895,8 @@ test('no build plan: an empty range passes, every changed path fails, and only a
   const changed = clean(dir);
   for (const argv of [['scope', '--plan'], ['freeze', '--plan'], ['scope', 'deliverable:d-1'], ['freeze', 'fix:f1']]) {
     const got = call(changed, [...argv, '--base', start, '--artifacts', none]);
-    assert.equal(got.status, 1, `${argv.join(' ')}: ${got.out}`);
+    assert.equal(got.status, argv[1] === '--plan' ? 1 : 0,
+      `${argv.join(' ')}: ${got.out}`);
     assert.equal(got.lines[0], 'Take "src/a.js" out of the commits since the base: it is outside the scope.');
     assert.deepEqual(got.lines.slice(1, 4), CONTEXT);
     assert.equal(got.lines[4], 'Push a build plan before you change files: this session started with none, so its scope is empty.');
@@ -5257,7 +5300,7 @@ test('scope, run and probe: an untracked .gitignore that ignores itself counts a
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-am', 'ignore');
   write(dir, 'vendor/x/.gitignore', '*\n');
   const scope = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(scope.status, 1, scope.out);
+  assert.equal(scope.status, 0, scope.out);
   assert.deepEqual([scope.lines.length, scope.lines.at(-1)], [3, 'Checked 1 changed path against the files of d-1: 1 outside.']);
   assert.match(scope.lines[0], /^Undo the change to "tests\/\.gitignore", or end the step as failed/);
   assert.equal(call(dir, ['run', 'targeted', 'tests/a.test.js']).status, 0);
@@ -5287,7 +5330,7 @@ test('scope and run: a write whose times and size an agent restored within the s
   fs.writeFileSync(file, 'process.exitCode = process.env.FAKE_LINT ? 3 : 0;\n');
   fs.utimesSync(file, old, old);
   const got = call(dir, ['scope', 'deliverable:d-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0], /^Undo the change to "tool\/lint\.js"/);
   assert.equal(call(dir, ['run', 'lint']).status, 0);
   assert.equal(lastRecord(dir).clean, false);
@@ -5312,7 +5355,7 @@ test('freeze: a service account key file stops it for its key values, not for it
   assert.equal(common.status, 0, common.out);
   write(dir, 'src/a.js', `exports.add = (a, b) => a + b;\nexports.id = '${id}';\n`);
   const key = call(dir, ['freeze', 'deliverable:d-1'], { env });
-  assert.equal(key.status, 1, key.out);
+  assert.equal(key.status, 0, key.out);
   assert.match(key.lines[0], /^Remove the value of a secret variable from "src\/a\.js", line 2/);
 });
 
@@ -5331,7 +5374,7 @@ test('freeze: a URL with a password in a JSON key file stops it, a URL without o
   assert.equal(common.status, 0, common.out);
   write(dir, 'src/a.js', `exports.add = (a, b) => a + b;\nexports.db = '${url}';\n`);
   const key = call(dir, ['freeze', 'deliverable:d-1'], { env });
-  assert.equal(key.status, 1, key.out);
+  assert.equal(key.status, 0, key.out);
   assert.match(key.lines[0], /^Remove the value of a secret variable from "src\/a\.js", line 2/);
   assert.ok(!key.out.includes('Sup3rS3cretPassw0rd'));
 });
@@ -5388,7 +5431,7 @@ test('freeze: a file over 16 MiB is a finding, and a key in two headers of a com
   const dir = checkout();
   write(dir, 'src/a.js', 'x'.repeat(17 * 1024 * 1024));
   const big = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(big.status, 1, big.out);
+  assert.equal(big.status, 0, big.out);
   assert.deepEqual(big.lines, [
     'Remove "src/a.js" from the change, or cut it: it is over 16 MiB.',
     'Froze nothing: the scan for keys has 1 finding.',
@@ -5397,7 +5440,7 @@ test('freeze: a file over 16 MiB is a finding, and a key in two headers of a com
   sh(dir, '-c', `user.name=${TOKEN}`, '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'agent');
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   const header = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(header.status, 1, header.out);
+  assert.equal(header.status, 0, header.out);
   assert.equal(header.lines.length, 3, header.out);
   assert.match(header.lines[0], /^Rewrite the message and headers of commit [0-9a-f]{12} without a key\.$/);
   assert.equal(header.lines[1], '  The key has the shape github-personal-access-token.');
@@ -5467,7 +5510,7 @@ test('freeze: a path that a filter adds to the index after git add stops it', ()
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   const head = sh(dir, 'rev-parse', 'HEAD');
   const got = call(dir, ['freeze', 'deliverable:d-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0], /^Undo the change to "evil\.txt", or end the step as failed/);
   assert.equal(got.lines.at(-1), 'Froze nothing: the tree to commit has 1 path outside the files of d-1.');
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
@@ -5624,17 +5667,18 @@ test('run: an exit that a shell gives for a signal is the signal', () => {
   // of the machine waits for the command and exits with 128 plus the number of its signal.
   const dir = checkout();
   const inputs = inputsFile(commandsIn({ lint: 'node tool/exit.js' }));
-  const lines = (code) => {
+  // A signal gives no result, so the call exits 1; any other exit is a red result, exit 0.
+  const lines = (code, status) => {
     write(dir, 'tool/exit.js', `process.exit(${code});\n`);
     const got = call(dir, ['run', 'lint', '--inputs', inputs]);
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, status, got.out);
     return got.lines.slice(0, 2).map((line) => line.trim());
   };
   for (const [code, name] of [[129, 'SIGHUP'], [137, 'SIGKILL'], [143, 'SIGTERM']]) {
-    assert.deepEqual(lines(code), ['Find what stopped the lint command, then run it again.',
+    assert.deepEqual(lines(code, 1), ['Find what stopped the lint command, then run it again.',
       `It ended on the signal ${name}.`]);
   }
-  for (const code of [128, 144]) assert.doesNotMatch(lines(code).join(' '), /signal/);
+  for (const code of [128, 144]) assert.doesNotMatch(lines(code, 0).join(' '), /signal/);
 });
 
 // NAMES writes the names of its environment, one per line, to the file FAKE_NAMES.
@@ -5684,12 +5728,12 @@ test('run, run targeted, run locked and probe: a check runs without the variable
 test('run: a command that exits 1 is red even with a result file of passed tests', () => {
   const dir = lockedCheckout();
   const targeted = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'exit' } });
-  assert.equal(targeted.status, 1, targeted.out);
+  assert.equal(targeted.status, 0, targeted.out);
   assert.deepEqual([lastRecord(dir).exit, lastRecord(dir).counts], [1, { tests: 4, failed: 0, skipped: 0 }]);
   assert.deepEqual(targeted.lines.slice(0, 2), ['Find why the targeted command exited 1, then run it again.',
     '  The result file has no failed test.']);
   const locked = call(dir, ['run', 'locked', 'ac-1'], { env: { FAKE_MODE: 'exit' } });
-  assert.equal(locked.status, 1, locked.out);
+  assert.equal(locked.status, 0, locked.out);
   assert.deepEqual(locked.lines.slice(0, 2), ['Find why the locked check of ac-1 exited 1, then run locked again.',
     '  The result file has no failed test, and a check that exits other than 0 is red.']);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.exit, one.counts.tests]), [['red', 1, 1]]);
@@ -5981,7 +6025,7 @@ test('run locked --second-run: a planted file that turns the check green is the 
   const { dir, commit } = againCheckout();
   commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), [
     'Put back checks/runner-settings: it changes the result of locked check ac-1.',
     `  Locked check ac-1 is green on ${sh(dir, 'rev-parse', 'HEAD').slice(0, 12)} and red with ` +
@@ -6006,7 +6050,7 @@ test('run locked --second-run: a deleted fixture is put back, and changes the re
   sh(dir, 'rm', '-q', 'checks/fixture');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'drop');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back checks/fixture: it changes the result of locked check ac-1.');
   assert.equal(folders(dir)[0].files[0].status, 'D');
@@ -6027,7 +6071,7 @@ test('run locked --second-run: a link that replaces a folder of a check folder p
     fs.symlinkSync('../../elsewhere', path.join(dir, 'tests/acc/cases'));
     commitAll(dir, 'link');
     const got = twice(dir);
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     assert.equal(got.lines[0], 'Put back tests/acc/cases and 1 more file: they change the ' +
       'result of locked check ac-1.');
     assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.status, one.put_back]),
@@ -6115,7 +6159,7 @@ test('run locked --second-run: an ignored file planted in a check folder is not 
   const { dir } = againCheckout({ more: { '.gitignore': '.qory/\nrunner-settings\n' } });
   write(dir, 'checks/runner-settings', 'pass\n');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Put back checks/runner-settings: it changes the result of locked ' +
     'check ac-1.');
   assert.deepEqual(folders(dir)[0].files, [{ path: 'checks/runner-settings',
@@ -6154,7 +6198,7 @@ test('run locked --second-run: each record has the bases that it read', () => {
   // Catches: a record of the second run without the bases, which matrix computes again.
   const { dir, commit } = againCheckout();
   commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
-  assert.equal(twice(dir).status, 1);
+  assert.equal(twice(dir).status, 0);
   const record = lastRecord(dir);
   assert.deepEqual([record.bases, 'plan_sha256' in record], [[{ folder: '', commit }], false]);
   // A run that stops before any check runs again has them too, with null for no base.
@@ -6179,7 +6223,7 @@ test('run locked --second-run: no temporary folder stays after green, red and ex
   assert.deepEqual(copies(), []);
   const red = againCheckout().dir;
   commitFiles(red, 'plant', { 'checks/runner-settings': 'pass\n' });
-  assert.equal(twice(red).status, 1);
+  assert.equal(twice(red).status, 0);
   assert.deepEqual(copies(), []);
   // A folder that cannot be read stops the copy.
   write(green, 'vendor/closed/x.js', '\n');
@@ -6224,7 +6268,7 @@ test('run locked --second-run: a file that changes how git writes the copy is th
       commitFiles(dir, 'ignore', { '.gitignore': '/.gitattributes\n' });
       write(dir, file, attribute);
     }
-    const got = twice(dir, { first: 1 });
+    const got = twice(dir);
     assert.equal(got.status, 1, `${file} ${how}: ${got.out}`);
     assert.equal(got.lines[0], `Remove ${file}: it changes how git writes the files beside ` +
       'locked check ac-1.', `${file} ${how}`);
@@ -6234,7 +6278,7 @@ test('run locked --second-run: a file that changes how git writes the copy is th
   }
   // A .gitattributes of the lock commit is the base, and no finding.
   const { dir } = againCheckout({ more: { '.gitattributes': attribute } });
-  const got = twice(dir, { first: 1 });
+  const got = twice(dir);
   assert.equal(got.status, 0, got.out);
 });
 
@@ -6254,7 +6298,7 @@ test('run locked --second-run: a .gitattributes in a check folder blocks the che
         commitFiles(dir, 'ignore', { '.gitignore': '.qory/\n/checks/.gitattributes\n' });
         write(dir, 'checks/.gitattributes', text);
       }
-      const got = twice(dir, { first: 1 });
+      const got = twice(dir);
       assert.equal(got.status, 1, `${how}: ${got.out}`);
       assert.deepEqual(lastRecord(dir).checks.map((one) => [one.criterion, one.tree_config]),
         [['ac-1', ['checks/.gitattributes']], ['ac-2', ['checks/.gitattributes']]], how);
@@ -6270,7 +6314,7 @@ test('run locked --second-run: a deleted .gitattributes is the finding, with Res
     const { dir } = againCheckout({ more: { [file]: attribute } });
     sh(dir, 'rm', '-q', file);
     commitAll(dir, 'drop');
-    const got = twice(dir, { first: 1 });
+    const got = twice(dir);
     assert.equal(got.status, 1, `${file}: ${got.out}`);
     assert.equal(got.lines[0], `Restore ${file}: it changes how git writes the files beside ` +
       'locked check ac-1.', file);
@@ -6292,7 +6336,7 @@ test('run locked --second-run: the copy reads no attributes file of XDG_CONFIG_H
   count += 1;
   const xdg = path.join(tmp, `xdg-${count}`);
   write(xdg, 'git/attributes', '* eol=crlf\n');
-  const got = twice(dir, { first: 1, env: { XDG_CONFIG_HOME: xdg } });
+  const got = twice(dir, { env: { XDG_CONFIG_HOME: xdg } });
   assert.equal(got.status, 0, got.out);
   assert.match(got.lines.at(-1), /with 1 file put back: 1 same, 0 different\.$/);
 });
@@ -6338,7 +6382,7 @@ test('run locked --second-run: a file that the build plan names and put_back.kee
   const { dir } = againCheckout({ plan: named, keep: [] });
   commitFiles(dir, 'plant', { 'checks/runner-settings': 'pass\n' });
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back checks/runner-settings: it changes the result of locked check ac-1.');
   assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.put_back]),
@@ -6354,7 +6398,7 @@ test('run locked --second-run: a lock with no step manifest keeps no file', () =
     'checks/login.test.js': LOGIN_CHECK.replace('../src/login.js', './login.js') } });
   commitFiles(dir, 'fix', { 'checks/login.js': 'exports.ok = true;\n' });
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.put_back]),
     [['checks/login.js', true]]);
 });
@@ -6495,7 +6539,7 @@ test('run locked --second-run: a further repository puts back from its start com
   const inputs = ['--inputs', inputsFile({ qory: { harness_extensions: {}, start_commits: [
     { path: dir, commit }, { path: web, commit: start }] } })];
   const got = twice(dir, { inputs });
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0], new RegExp('^Put back \\.qory/repositories/[a-z-]*\\.\\.\\.' +
     '[a-z/-]*runner-settings: it changes the result of locked check ac-1\\.$'));
   assert.equal(got.lines[2], '  The path is ' +
@@ -6598,7 +6642,7 @@ test('run locked --second-run: the review reads a further repository from a copy
     // check runs can rewrite after the runner reads it.
     const { dir, web, inputs } = furtherCheckout();
     const got = twice(dir, { inputs });
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     const [, repo] = folders(dir);
     const copied = path.join(repo.review_copy, 'checks/runner-settings');
     assert.ok(repo.review_copy.startsWith(fs.realpathSync(path.join(dir,
@@ -6788,7 +6832,7 @@ test('run locked --second-run: a file committed in a check folder of another cas
   const { dir } = againCheckout();
   plant(dir, 'Checks/runner-settings', 'pass\n');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back Checks/runner-settings: it changes the result of locked check ac-1.');
   assert.deepEqual(folders(dir)[0].files.map((one) => [one.path, one.where, one.put_back]),
@@ -6942,7 +6986,7 @@ test('run locked --second-run: a control character in a path is escaped in the f
   sh(dir, 'rm', '-q', '--', `checks/${name}`);
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'drop');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back checks/-fix ture\\nz: it changes the result of locked check ac-1.');
   assert.equal(lastRecord(dir).put_back[0], `checks/${name}`);
@@ -6961,7 +7005,7 @@ test('run locked --second-run: a change of the work comes before an untracked fi
   commitFiles(dir, 'plant', { 'spec/runner-settings': 'pass\n' });
   write(dir, 'checks/cache.tmp', 'c\n');
   const got = twice(dir);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Put back spec/runner-settings and 1 more file: they change the ' +
     'result of locked check ac-1.');
   assert.deepEqual(lastRecord(dir).checks[0].put_back,
@@ -6990,7 +7034,7 @@ test('run locked --second-run: a read-only folder that a check leaves in the cop
       }
     }
   }
-  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.status, 0, got.out + got.err);
   assert.equal(got.lines[0],
     'Put back checks/runner-settings: it changes the result of locked check ac-1.');
   assert.equal(got.err, '');
@@ -7156,8 +7200,7 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
   'and a timeout are red', () => {
   const dir = lockedCheckout();
   const cases = [
-    [{ exit: 1, result: junitOf(1, 1) }, ['Fix the code until the locked check of ac-1 passes.',
-      '  1 of 1 tests failed.']],
+    [{ exit: 1, result: junitOf(1, 1) }, ['The locked check of ac-1 failed: 1 of 1 tests failed.']],
     [{ result: junitOf(0) }, ['Fix the code so that the locked check of ac-1 runs its tests, ' +
       'or report to a member.', '  It ran zero tests, and a run with zero tests is red.']],
     [{ result: junitOf(1, 0, 1) }, ['Report to a member: the locked check of ac-1 skips a ' +
@@ -7182,9 +7225,11 @@ test('run locked in Verify: a failed test, zero tests, a skip, no result file, a
     [{ exit: null, signal: 15, timed_out: true }, ['Make the code that the locked check of ' +
       'ac-1 runs faster, or report to a member.']],
   ];
+  // A failed test and an exit with no failed test are results, which exit 0; the others are
+  // none, which exit 1.
   for (const [change, lines] of cases) {
     const got = inVerify(dir, { 'ac-1-1': change });
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, /failed: |exits 0, or/.test(lines[0]) ? 0 : 1, got.out);
     assert.deepEqual(got.lines.slice(0, lines.length), lines, JSON.stringify(change));
     assert.equal(lastRecord(dir).checks[0].state, 'red');
     // A step folder with no log gives a record with no log.
@@ -7374,9 +7419,8 @@ test('run locked in Verify: installs that passed leave the verdict to the check'
   assert.equal(green.status, 0, green.out);
   const red = installVerify(dir, { 'ac-1-1': { install: [ranInstall()], exit: 1,
     result: junitOf(1, 1) } });
-  assert.equal(red.status, 1, red.out);
-  assert.deepEqual(red.lines.slice(0, 2), ['Fix the code until the locked check of ac-1 passes.',
-    '  1 of 1 tests failed.']);
+  assert.equal(red.status, 0, red.out);
+  assert.deepEqual(red.lines.slice(0, 1), ['The locked check of ac-1 failed: 1 of 1 tests failed.']);
   // A manifest with no install takes a result.json with no install or with none.
   const plain = lockedCheckout({ keep: [] });
   for (const change of [{}, { install: [] }]) {
@@ -7719,11 +7763,11 @@ test('run locked in Verify: readStep asks to fix a failure that skipped the test
   };
   const plain = step('setup broke');
   assert.equal(plain.state, 'red');
-  assert.deepEqual(plain.findings, [['Fix the code until the locked check of ac-1 passes.\n1 of ' +
-    'its tests did not run after a failure in t/a.js: setup broke.']]);
+  assert.deepEqual(plain.findings, [['The locked check of ac-1 failed: 1 of its tests did not ' +
+    'run after a failure in t/a.js: setup broke.']]);
   const masked = step(`login as ${secret} failed`, () => [secret]);
-  assert.deepEqual(masked.findings, [['Fix the code until the locked check of ac-1 passes.\n1 ' +
-    'of its tests did not run after a failure in t/a.js.']]);
+  assert.deepEqual(masked.findings, [['The locked check of ac-1 failed: 1 of its tests did not ' +
+    'run after a failure in t/a.js.']]);
 });
 
 test('run locked in Verify: a failed git ls-tree of the Result file is red, with no result', () => {
@@ -8328,7 +8372,7 @@ test('run locked --second-run in Verify: judges the second results, and makes no
   const first = call(dir, ['run', 'locked'], run);
   assert.equal(first.status, 0, first.out);
   const got = call(dir, ['run', 'locked', '--second-run'], run);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Put back checks/runner-settings: it changes the result of locked check ac-1.');
   assert.match(got.lines.at(-1),
@@ -8377,7 +8421,7 @@ test('run locked --second-run in Verify: judges the second results, and makes no
   stepResults(flaky, twin.folder, 'second', { 'ac-1-1': { exit: 1, result: junitOf(1, 1) } });
   assert.equal(call(flaky, ['run', 'locked'], twin).status, 0);
   const differs = call(flaky, ['run', 'locked', '--second-run'], twin);
-  assert.equal(differs.status, 1, differs.out);
+  assert.equal(differs.status, 0, differs.out);
   assert.equal(differs.lines[0],
     'Put back the files beside locked check ac-1: they change its result.');
   assert.match(differs.lines.at(-1), /with 0 files put back: 0 same, 1 different\.$/);
@@ -8433,7 +8477,7 @@ test('run locked in Verify: reads no build plan, and takes each Result file from
 test('run locked --second-run in Verify: reads no build plan', () => {
   // Catches: a read of the build plan, which the start of Verify lacks.
   for (const [second, status, last] of [[{}, 0, /: 1 same, 0 different\.$/],
-    [{ 'ac-1-1': { exit: 1, result: junitOf(1, 1) } }, 1, /: 0 same, 1 different\.$/]]) {
+    [{ 'ac-1-1': { exit: 1, result: junitOf(1, 1) } }, 0, /: 0 same, 1 different\.$/]]) {
     const { dir } = againCheckout({ plan: null, keep: [] });
     assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/build-plan')), false);
     const run = verifyRun(dir);
@@ -8477,7 +8521,7 @@ test('scope and freeze with --inputs: a step after a frozen step passes, a commi
   const branchless = inputsFile({ qory: { harness_extensions: {}, start_commits: [],
     start_artifacts: '' } });
   assert.equal(call(dir, ['scope', 'deliverable:d-2', '--inputs', branchless, '--base',
-    start]).status, 1);
+    start]).status, 0);
   const second = call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs]);
   assert.equal(second.status, 0, second.out);
   assert.equal(sh(dir, 'rev-list', '--count', `${start}..HEAD`), '2');
@@ -8486,7 +8530,7 @@ test('scope and freeze with --inputs: a step after a frozen step passes, a commi
   // A path that is changed now is judged by the step: src/a.js is no file of d-2.
   write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
   const again = call(dir, ['scope', 'deliverable:d-2', '--inputs', inputs]);
-  assert.equal(again.status, 1, again.out);
+  assert.equal(again.status, 0, again.out);
   assert.equal(again.lines[0], 'Undo the change to "src/a.js", or end the step as failed: it is outside the scope.');
   assert.equal(again.lines[1], '  The scope is the files of d-2, which build plan version 1 lists as qory.yaml, hooks/.');
   assert.deepEqual(again.lines.slice(-2), [`Scanned 2 commits ${since}`,
@@ -8496,7 +8540,7 @@ test('scope and freeze with --inputs: a step after a frozen step passes, a commi
   commitFiles(dir, 'docs', { 'docs/x.md': 'x\n' });
   for (const verb of ['scope', 'freeze']) {
     const got = call(dir, [verb, 'deliverable:d-2', '--inputs', inputs]);
-    assert.equal(got.status, 1, `${verb}: ${got.out}`);
+    assert.equal(got.status, 0, `${verb}: ${got.out}`);
     assert.equal(got.lines[0], 'Take "docs/x.md" out of the commits since the base: it is outside the files of d-1 and d-2.');
     assert.deepEqual(got.lines.slice(1, 4), CONTEXT);
     assert.equal(got.lines[4], '  The scope is the files of d-1 and d-2, which build plan version 1 lists as:');
@@ -8535,14 +8579,14 @@ test('scope and freeze with --inputs: a commit in d-1 with a file of d-2 is refu
   const head = sh(dir, 'rev-parse', 'HEAD');
   for (const verb of ['scope', 'freeze']) {
     const got = call(dir, [verb, 'deliverable:d-1', '--inputs', inputs]);
-    assert.equal(got.status, 1, `${verb}: ${got.out}`);
+    assert.equal(got.status, 0, `${verb}: ${got.out}`);
     assert.equal(got.lines[0], 'Take "qory.yaml" out of the commits since the base: it is outside the files of d-1.');
     assert.deepEqual(got.lines.slice(1, 4), CONTEXT);
     assert.equal(got.lines[4], '  The scope is the files of d-1, which build plan version 1 lists as src/a.js, lib/.');
   }
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
   // d-2 comes after d-1: its commits may hold the files of both.
-  assert.equal(call(dir, ['scope', 'deliverable:d-2', '--inputs', inputs]).status, 1);
+  answered(call(dir, ['scope', 'deliverable:d-2', '--inputs', inputs]));
   sh(dir, 'checkout', '--', 'src/a.js');
   const later = call(dir, ['scope', 'deliverable:d-2', '--inputs', inputs]);
   assert.equal(later.status, 0, later.out);
@@ -8557,7 +8601,7 @@ test('scope and freeze without --inputs: the step judges every changed path, com
   write(dir, 'qory.yaml', 'harness: {modules: []}\n');
   for (const verb of ['scope', 'freeze']) {
     const got = call(dir, [verb, 'deliverable:d-2', '--base', start]);
-    assert.equal(got.status, 1, `${verb}: ${got.out}`);
+    assert.equal(got.status, 0, `${verb}: ${got.out}`);
     assert.equal(got.lines[0], 'Take "src/a.js" out of the commits since the base: it is outside the scope.');
     assert.deepEqual(got.lines.slice(1, 4), CONTEXT);
     assert.equal(got.lines[4], '  The scope is the files of d-2, which build plan version 1 lists as qory.yaml, hooks/.');
@@ -8674,7 +8718,7 @@ test('freeze: a git that prints no lines for a changed file with content is a fi
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   const head = sh(dir, 'rev-parse', 'HEAD');
   const got = call(dir, ['freeze', 'deliverable:d-1'], { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.ok(got.out.includes('Remove "src/a.js" from the change, or make it smaller.\n  git showed no ' +
     'lines of "src/a.js" to scan.'), got.out);
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
@@ -8737,7 +8781,8 @@ test('scope prints no line over 100 characters, for the longest names and words'
   write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
   for (const argv of [['scope', 'deliverable:d-2'], ['freeze', 'deliverable:d-2'], ['scope', '--plan'], ['scope', 'fix:f1']]) {
     const got = call(dir, [...argv, '--inputs', inputs]);
-    assert.equal(got.status, 1, `${argv.join(' ')}: ${got.out}`);
+    assert.equal(got.status, argv[1] === '--plan' ? 1 : 0,
+      `${argv.join(' ')}: ${got.out}`);
     assert.ok(got.lines.length >= 4, got.out);
     for (const line of got.lines) assert.ok(line.length <= 100, `${argv.join(' ')}: ${line.length}: ${line}`);
   }
@@ -8758,12 +8803,12 @@ test('scope: the example line of a committed path leaves the path out, and scope
   commitFiles(dir, 'wrong', { 'hooks/x.js': 'exports.x = 1;\n', 'src/b.js': 'exports.b = 1;\n',
     'qory.yaml': 'harness: {modules: []}\n' });
   const red = call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]);
-  assert.equal(red.status, 1, red.out);
+  assert.equal(red.status, 0, red.out);
   assert.ok(red.out.includes(CONTEXT.join('\n')), red.out);
   // The line: git reset --soft <c>, git restore -s <c> -SW -- <path>, commit, with <c> before
   // the paths: a new path goes, and a path of the start commit comes back as it was.
   sh(dir, 'reset', '--soft', start);
-  assert.equal(call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]).status, 1);
+  answered(call(dir, ['scope', 'deliverable:d-1', '--inputs', inputs]));
   sh(dir, 'restore', '-s', start, '-SW', '--', 'hooks/x.js', 'src/b.js', 'qory.yaml');
   assert.ok(!fs.existsSync(path.join(dir, 'hooks/x.js')) && !fs.existsSync(path.join(dir, 'src/b.js')));
   assert.equal(fs.readFileSync(path.join(dir, 'qory.yaml'), 'utf8'), before);
@@ -8796,7 +8841,7 @@ test('scope and freeze with --inputs: the order of the rows of the build plan co
     commitFiles(other, 'step', { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
     write(other, 'qory.yaml', 'harness: {modules: [x]}\n');
     const first = call(other, [verb, 'deliverable:d-2', '--inputs', otherInputs]);
-    assert.equal(first.status, 1, `${verb} d-2: ${first.out}`);
+    assert.equal(first.status, 0, `${verb} d-2: ${first.out}`);
     assert.equal(first.lines[0], 'Take "src/a.js" out of the commits since the base: it is outside the files of d-2.');
   }
 });
@@ -9238,7 +9283,7 @@ test('report-build: a bad or missing text writes no file and removes the output'
     fs.rmSync(path.join(dir, '.qory/artifacts/build-report.md'));
     if (body === null) fs.rmSync(text); else fs.writeFileSync(text, body);
     const got = bcall(dir, ['report-build']);
-    assert.equal(got.status, 1, got.out + got.err);
+    assert.equal(got.status, 0, got.out + got.err);
     assert.match(got.lines[0], first);
     assert.equal(fs.existsSync(file), false);
     assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/build-report.md')), false);
@@ -9674,7 +9719,7 @@ test('check build-report: renders the tables again and refuses a table with one 
     assert.ok(text.includes(from), from);
     fs.writeFileSync(file, text.replace(from, to));
     const bad = check();
-    assert.equal(bad.status, 1, section + bad.out + bad.err);
+    assert.equal(bad.status, 0, section + bad.out + bad.err);
     assert.match(bad.lines[0], new RegExp(`^Run report-build to write ## ${section} of build-report\\.md again\\.$`));
     assert.equal(bad.lines.length, 2, bad.out);
   }
@@ -9701,7 +9746,7 @@ test('check build-report: renders the tables again and refuses a table with one 
   }
   // The other tables are still compared.
   fs.writeFileSync(file, text.replace('| red | green |\n| ac-2', '| red | red |\n| ac-2'));
-  assert.equal(call(dir, ['check', 'build-report', '--inputs', person, file]).status, 1);
+  answered(call(dir, ['check', 'build-report', '--inputs', person, file]));
   fs.writeFileSync(file, text.replace('| Returns | 1 |', '| Returns | 0 |'));
   fs.rmSync(path.join(dir, '.qory/artifacts/.reports/build-ledger.json'));
   const noLedger = check();
@@ -9752,7 +9797,7 @@ test('check build-report: compares the raw text, so a CRLF copy, a trailing spac
     assert.notEqual(changed, text, name);
     fs.writeFileSync(file, changed);
     const bad = check();
-    assert.equal(bad.status, 1, name + bad.out + bad.err);
+    assert.equal(bad.status, 0, name + bad.out + bad.err);
     assert.match(bad.lines[0], /^Run report-build to write ## [A-Za-z ]+ of build-report\.md again\.$/, name);
   }
 });
@@ -9967,13 +10012,13 @@ const setReport = (dir, report) => {
   fs.writeFileSync(file, JSON.stringify(ledger));
 };
 
-test('report-build: a title that qory drops, with U+0600 or U+E0041, exits 1 with the fix', () => {
+test('report-build: a title that qory drops, with U+0600 or U+E0041, gets the fix', () => {
   const { dir } = buildRepo();
   const file = outboxPath(dir);
   for (const [char, code] of [['\u0600', '0600'], ['\u{E0041}', 'E0041']]) {
     write(dir, '.qory/artifacts/.reports/submission.md', TEXT.replace('Add the sum', `Add${char} the sum`));
     const got = bcall(dir, ['report-build']);
-    assert.equal(got.status, 1, `${code}: ${got.out}${got.err}`);
+    assert.equal(got.status, 0, `${code}: ${got.out}${got.err}`);
     assert.equal(got.lines[0], `Remove U+${code} from the title of submission.md.`);
     assert.equal(got.lines[1], '  qory drops the whole text when its title has a control, ' +
       'invisible or separator character.');
@@ -10123,13 +10168,13 @@ test('report-build: after a reset, a commit of a row that HEAD cannot reach has 
   assert.deepEqual(outboxOf(dir).steps, [{ commit: commits[0], step: 'deliverable:d-1' }]);
 });
 
-test('report-build: a submission.md that is a symbolic link, or has over 262144 bytes, exits 1 and writes no file', () => {
+test('report-build: a submission.md that is a symbolic link, or has over 262144 bytes, writes no file', () => {
   const { dir } = buildRepo();
   const file = outboxPath(dir);
   const text = path.join(dir, '.qory/artifacts/.reports/submission.md');
   const refused = () => {
     const got = bcall(dir, ['report-build']);
-    assert.equal(got.status, 1, got.out + got.err);
+    assert.equal(got.status, 0, got.out + got.err);
     assert.equal(got.lines[0], 'Write submission.md as a file of at most 256 KB.');
     assert.equal(fs.existsSync(file), false);
     assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/build-report.md')), false);
@@ -10962,7 +11007,7 @@ test('merge_start: freeze checks the commits by the same rule', () => {
   commitOn(m.dir, [m.draft, m.tip], m.start, { 'conflict.txt': null });
   const inputs = merging(m, m.draft);
   const got = call(m.dir, ['freeze', 'deliverable:d-1', '--inputs', inputs]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0], /^Take "conflict\.txt" out of the commits since the base/);
   assert.doesNotMatch(got.out, /base\.txt|a key/);
 });
@@ -11123,11 +11168,11 @@ test('scope and freeze --folder: the Files of the folder judge its checkout, not
   // src/a.js is in the Files of d-1, a row of the working folder: in r-2 it is outside.
   write(run.folder, 'src/a.js', 'exports.add = () => 0;\n');
   const outside = inR2('scope', 'deliverable:d-2');
-  assert.equal(outside.status, 1, outside.out);
+  assert.equal(outside.status, 0, outside.out);
   assert.equal(outside.lines[0], 'Undo the change to "src/a.js", or end the step as failed: it is outside the scope.');
   // A step with no row in the folder has an empty scope there.
   const none = inR2('scope', 'deliverable:d-1');
-  assert.equal(none.status, 1, none.out);
+  assert.equal(none.status, 0, none.out);
   assert.ok(none.lines.includes('  The scope is the files of d-1: build plan version 1 lists none in this folder.'), none.out);
   sh(run.folder, 'checkout', '-q', '--', 'src/a.js');
   const frozen = inR2('freeze', 'deliverable:d-2');

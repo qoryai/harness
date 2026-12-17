@@ -21,7 +21,8 @@ const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 
 const C1 = '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e';
-const C2 = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+// C2, the commit of LOCK, is the commit that withLockCommit makes.
+const C2 = 'f0dd3d49487e82733743f688c9094f12e56f0eeb';
 const LOCKED = '2026-11-15T09:00:00Z';
 const LATER = '2026-11-15T11:00:00Z';
 const LATEST = '2026-11-15T12:00:00Z';
@@ -198,6 +199,20 @@ function criteriaVersion(root, number, fields, edit = null) {
   return root;
 }
 
+// withLockCommit makes C2, a commit with no files, the HEAD of the repository at dir, and
+// returns dir.
+function withLockCommit(dir) {
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL:
+    'sam@example.com', GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com',
+    GIT_AUTHOR_DATE: LOCKED, GIT_COMMITTER_DATE: LOCKED };
+  const made = childProcess.execFileSync('git', ['-C', dir, '-c', 'commit.gpgSign=false',
+    'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'The commit of the lock'],
+  { env, encoding: 'utf8' }).trim();
+  assert.equal(made, C2);
+  childProcess.execFileSync('git', ['-C', dir, 'update-ref', 'HEAD', C2]);
+  return dir;
+}
+
 // working returns a new working folder, the top folder of a new repository, with the locked
 // check and its helper.
 function working() {
@@ -306,7 +321,9 @@ function callOnce(deps, argv) {
     ...deps,
     ...(deps.env ? { env: { ...deps.env, QORY_HARNESS_HOME: DECOY } } : {}),
   });
-  first.check(status, err);
+  // check and lock exit 0 with findings, and their first lines are still findings.
+  first.check(status, err, status !== 0 || (['check', 'lock'].includes(argv[0]) &&
+    argv[1] !== '--verify'));
   // check, push and end print the line of what they checked on stderr, first. out has it last,
   // as a session reads it.
   const stdout = out;
@@ -375,7 +392,7 @@ test('lock pushes a changed check only with a clear report of check-reviewer for
   const root = artifacts();
   const work = working();
   const none = lock(root, work, DRAFT, fakeQory(), false);
-  exitsWith(none, 1);
+  exitsWith(none, 0);
   assert.equal(none.lines[0], REVIEW);
   const at = /The report of this file is (\S+)\./.exec(none.out)[1];
   assert.match(at, /^\.step-reports\/check-reviewer\/[0-9a-f]{64}\.json$/);
@@ -388,7 +405,7 @@ test('lock pushes a changed check only with a clear report of check-reviewer for
     point: 'The check passes without the change.' };
   writeJson(path.join(root, at), { reviewer: 'check-reviewer', findings: [blocking] });
   const refused = lock(root, work, DRAFT, fakeQory(), false);
-  exitsWith(refused, 1);
+  exitsWith(refused, 0);
   assert.deepEqual(refused.lines.slice(0, 3), ['Fix the blocking findings on ' +
     'acceptance-lock.json, then start check-reviewer again.', '  1 blocking finding in the ' +
     'report, such as: The check passes without the change.',
@@ -399,7 +416,7 @@ test('lock pushes a changed check only with a clear report of check-reviewer for
   other.checks[0].failed_with = 2;
   writeJson(path.join(root, at), { reviewer: 'check-reviewer', findings: [] });
   const changed = lock(root, work, other, fakeQory(), false);
-  exitsWith(changed, 1);
+  exitsWith(changed, 0);
   assert.equal(changed.lines[0], REVIEW);
   const passed = lock(root, work, DRAFT, fakeQory(), false);
   exitsWith(passed, 0);
@@ -692,7 +709,7 @@ test('the lock holds only the files of its checks, and the schema refuses a list
     assert.deepEqual(lockType().lock.files(written).map((one) => one.path), [CHECK_PATH]);
     const listed = { ...draftOf(start), support: HELPERS.map((one) => ({ path: one })) };
     const refused = lock(root, work, listed);
-    exitsWith(refused, 1);
+    exitsWith(refused, 0);
     assert.deepEqual(refused.lines.slice(0, 2), ['Remove the member "support" from ' +
       'acceptance-lock.json.', '  The schema has no such member.']);
     assert.deepEqual(refused.calls, []);
@@ -850,7 +867,7 @@ test('lock fills each check from the targeted row of its path, with the Result f
     // to the writer, and lock writes nothing: no command and no step manifest.
     const stops = (plan, lines) => {
       const stopped = lock(planAs(artifacts(), plan), work, draft);
-      exitsWith(stopped, 1);
+      exitsWith(stopped, 0);
       assert.deepEqual(stopped.lines, [...lines, 'Locked nothing: 1 finding on the draft.']);
       const left = readJson(stopped.file);
       assert.equal(left.checks[0].command, 'written by the session');
@@ -887,7 +904,7 @@ test('the checks of two criteria in one folder of a {folder} row stop the lock a
       '"checks/hours\\.check\\.ts" of ac-2 are both in "checks", and the command of their ' +
       'targeted row runs every test in it\\.$');
     const stopped = lock(root, work, draft);
-    exitsWith(stopped, 1);
+    exitsWith(stopped, 0);
     assert.equal(stopped.lines[0], 'Put both checks in one test file, or in separate folders.');
     assert.match(stopped.lines[1], clash);
     assert.equal(stopped.lines.at(-1), 'Locked nothing: 1 finding on the draft.');
@@ -1278,7 +1295,7 @@ test('lock reports a draft with a bad commit first, and writes no step manifest'
     writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'),
       PLAN.replace('| targeted | `npm test --` |', '| targeted | none |'));
     const result = lock(root, working(), draft);
-    exitsWith(result, 1);
+    exitsWith(result, 0);
     assert.equal(result.lines[0], first, result.out);
     assert.equal(readJson(result.file).step_manifest, undefined);
   }
@@ -1562,7 +1579,7 @@ const TYPE_DEFECT = 'Fix lock.files of type notes-lock: a problem it returned is
 test('a finding of a type has 1 to 5 lines of text, else lock exits 3', () => {
   const five = Array.from({ length: 5 }, (_, at) => `Write line ${at + 1} of the finding.`);
   const shown = notesLock([{ path: 'notes.md', problem: five }]);
-  assert.equal(shown.status, 1, shown.out);
+  assert.equal(shown.status, 0, shown.out);
   assert.deepEqual(shown.lines, [five[0], ...five.slice(1).map((line) => `  ${line}`),
     'Locked nothing: 1 finding on the listed files.']);
   // A problem of no line, of 6 lines or with a line that is no text is a defect of the type,
@@ -1605,7 +1622,7 @@ test('lock writes and pushes nothing when a listed file is missing', () => {
   const work = working();
   fs.rmSync(path.join(work, CHECK_PATH));
   const result = lock(artifacts(), work, DRAFT);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [
     `Write "${CHECK_PATH}" before you lock it.`,
     `  The working folder has no file "${CHECK_PATH}".`,
@@ -1621,8 +1638,8 @@ test('lock refuses a path that leads outside the working folder', () => {
   const draft = clone(DRAFT);
   draft.checks.push({ ...DRAFT.checks[0], repository: 'one/../../../..', path: 'outside.ts' });
   const result = lock(artifacts(), work, draft);
-  exitsWith(result, 1, /^Give ".*outside\.ts" a path inside the working folder\.$/);
-  exitsWith(result, 1, /^ {2}The path ".*outside\.ts" ends outside that folder\.$/);
+  exitsWith(result, 0, /^Give ".*outside\.ts" a path inside the working folder\.$/);
+  exitsWith(result, 0, /^ {2}The path ".*outside\.ts" ends outside that folder\.$/);
   assert.deepEqual(result.calls, []);
 });
 
@@ -1639,7 +1656,7 @@ test('lock reads a file with repository from the further repository of that path
   assert.equal(readJson(result.file).checks[1].sha256, sha(CHECK_TEXT));
   // The file of the same path in the working folder is another file.
   fs.rmSync(path.join(work, further, CHECK_PATH));
-  exitsWith(lock(artifacts(), work, draft), 1,
+  exitsWith(lock(artifacts(), work, draft), 0,
     /^ {2}The working folder has no file "\.qory\/repositories\/example-org\/web\/checks\/corrected-reply\.check\.ts"\.$/);
 });
 
@@ -1663,24 +1680,24 @@ test('lock refuses a repository that is the path of the run\'s repository', () =
   const work = working();
   writeJson(path.join(work, '.qory/repositories/example-org/shop', CHECK_PATH), CHECK_TEXT);
   const result = withRepository(work, 'example-org/shop,example-org/web', 'example-org/shop');
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [OWN(2), '  `repository` is "example-org/shop", the run\'s repository.',
     'Locked nothing: 1 finding on the listed files.']);
   assert.deepEqual(result.calls, []);
   // In another letter case, the path is still the run's repository.
   writeJson(path.join(work, '.qory/repositories/Example-Org/SHOP', CHECK_PATH), CHECK_TEXT);
   const cased = withRepository(work, 'example-org/shop,example-org/web', 'Example-Org/SHOP');
-  assert.equal(cased.status, 1, cased.out);
+  assert.equal(cased.status, 0, cased.out);
   assert.deepEqual(cased.lines.slice(0, 2), [OWN(2), '  `repository` is "Example-Org/SHOP", the run\'s repository.']);
   // The list in another letter case than the lock.
   const listCased = withRepository(work, 'Example-Org/Shop,Example-Org/Web', 'example-org/shop');
-  assert.equal(listCased.status, 1, listCased.out);
+  assert.equal(listCased.status, 0, listCased.out);
   assert.equal(listCased.lines[0], OWN(2));
   // A path that QORY_RUN_REPOSITORIES does not list, also with one entry only.
   writeJson(path.join(work, '.qory/repositories/example-org/api', CHECK_PATH), CHECK_TEXT);
   for (const list of ['example-org/shop,example-org/web', 'example-org/shop']) {
     const unlisted = withRepository(work, list, 'example-org/api');
-    assert.equal(unlisted.status, 1, unlisted.out);
+    assert.equal(unlisted.status, 0, unlisted.out);
     assert.deepEqual(unlisted.lines, [UNLISTED(2), '  `repository` is "example-org/api", and the run has no such repository.',
       'Locked nothing: 1 finding on the listed files.']);
   }
@@ -1699,7 +1716,7 @@ test('the first line of each refusal of a repository has at most 100 characters'
   const unlisted = withRepository(work, 'example-org/web', long, 12);
   for (const [result, first, why] of [[own, OWN(12), ', the run\'s repository'],
     [unlisted, UNLISTED(12), ', and the run has no such repository']]) {
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, 0, result.out);
     assert.deepEqual(result.lines.slice(0, 2), [first, `  \`repository\` is "${long}"${why}.`]);
     assert.ok(first.length <= 100, `${first.length}: ${first}`);
   }
@@ -1790,7 +1807,7 @@ test('past 200 lines, lock shows whole refusals and counts the refusals not show
   const qory = fakeQory();
   qory.env.QORY_RUN_REPOSITORIES = 'example-org/shop,example-org/web';
   const result = lock(artifacts(), work, draft, qory);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.equal(result.lines.length, 200, result.out);
   assert.deepEqual(result.lines.slice(196), [OWN(100),
     '  `repository` is "example-org/shop", the run\'s repository.',
@@ -1915,7 +1932,7 @@ test('a repository with a part . or .. fails the JSON Schema of the lock', () =>
     const draft = clone(DRAFT);
     draft.checks.push({ ...DRAFT.checks[0], repository, path: 'outside.ts' });
     const result = lock(artifacts(), work, draft);
-    assert.equal(result.status, 1, `${repository}: ${result.out}`);
+    assert.equal(result.status, 0, `${repository}: ${result.out}`);
     assert.match(result.lines.at(-1), /^Locked nothing: Checked acceptance-lock/, repository);
     assert.deepEqual(result.calls, [], repository);
   }
@@ -1936,7 +1953,7 @@ test('a check of ac-123 passes the JSON Schema of the lock, and ac-10000 fails i
   assert.equal(result.calls.length, 1);
   draft.checks[0].criterion = 'ac-10000';
   const long = lock(artifacts(), working(), draft);
-  assert.equal(long.status, 1, long.out);
+  assert.equal(long.status, 0, long.out);
   assert.ok(long.lines.some((line) => line.includes('/checks/0/criterion of acceptance-lock.json')),
     long.out);
   assert.match(long.lines.at(-1), /^Locked nothing: Checked acceptance-lock/);
@@ -1950,7 +1967,7 @@ test('lock refuses a file or a folder that cannot be read', { skip: process.getu
   fs.chmodSync(file, 0o000);
   const result = lock(artifacts(), work, DRAFT);
   fs.chmodSync(file, 0o644);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [
     `Make "${CHECK_PATH}" readable, then lock again.`,
     `  "${CHECK_PATH}" cannot be read.`,
@@ -1981,8 +1998,8 @@ test('lock opens a FIFO put in place of a file after its lstat without waiting',
   } finally {
     fs.lstatSync = lstat;
   }
-  exitsWith(result, 1, /^Replace "checks\/corrected-reply\.check\.ts" with a regular file\.$/);
-  exitsWith(result, 1, new RegExp(`^ {2}"${CHECK_PATH}" is a folder, a FIFO or another entry ` +
+  exitsWith(result, 0, /^Replace "checks\/corrected-reply\.check\.ts" with a regular file\.$/);
+  exitsWith(result, 0, new RegExp(`^ {2}"${CHECK_PATH}" is a folder, a FIFO or another entry ` +
     'that is no file\\.$'));
 });
 
@@ -1992,7 +2009,7 @@ test('lock and lock --verify read no FIFO at a locked path', () => {
   childProcess.execFileSync('mkfifo', [path.join(work, CHECK_PATH)]);
   const line = new RegExp(`^ {2}"${CHECK_PATH}" is a folder, a FIFO or another entry that is ` +
     'no file\\.$');
-  exitsWith(lock(artifacts(), work, DRAFT), 1, line);
+  exitsWith(lock(artifacts(), work, DRAFT), 0, line);
   exitsWith(verify(stored(artifacts(), 1, LOCK), work), 1, line);
 });
 
@@ -2001,30 +2018,30 @@ test('lock refuses a link at a locked path, or in a folder of it', () => {
   fs.rmSync(path.join(work, CHECK_PATH));
   fs.symlinkSync(path.join(work, HELPER_PATH), path.join(work, CHECK_PATH));
   const linked = lock(artifacts(), work, DRAFT);
-  exitsWith(linked, 1, new RegExp(`^Replace the link in "${CHECK_PATH}" with the file it ` +
+  exitsWith(linked, 0, new RegExp(`^Replace the link in "${CHECK_PATH}" with the file it ` +
     'points to\\.$'));
-  exitsWith(linked, 1, new RegExp(`^ {2}A locked path may contain no link, and "${CHECK_PATH}" ` +
+  exitsWith(linked, 0, new RegExp(`^ {2}A locked path may contain no link, and "${CHECK_PATH}" ` +
     'has one\\.$'));
   assert.deepEqual(linked.calls, []);
 
   const folder = working();
   fs.renameSync(path.join(folder, 'checks'), path.join(folder, 'real'));
   fs.symlinkSync(path.join(folder, 'real'), path.join(folder, 'checks'));
-  exitsWith(lock(artifacts(), folder, DRAFT), 1, /^Replace the link in "checks\/corrected-reply/);
+  exitsWith(lock(artifacts(), folder, DRAFT), 0, /^Replace the link in "checks\/corrected-reply/);
 });
 
 test('lock refuses a locked path that is a folder', () => {
   const work = working();
   fs.rmSync(path.join(work, CHECK_PATH));
   fs.mkdirSync(path.join(work, CHECK_PATH));
-  exitsWith(lock(artifacts(), work, DRAFT), 1, new RegExp(`^ {2}"${CHECK_PATH}" is a folder, a ` +
+  exitsWith(lock(artifacts(), work, DRAFT), 0, new RegExp(`^ {2}"${CHECK_PATH}" is a folder, a ` +
     'FIFO or another entry that is no file\\.$'));
 });
 
 test('lock pushes nothing when the check of the draft finds something', () => {
   const root = stored(artifacts(), 1, LOCK, { at: LOCKED });
   const result = lock(root, working(), SECOND);
-  exitsWith(result, 1, /^Restore check 1 of acceptance-lock\.json as acceptance-lock version 1 has it\.$/);
+  exitsWith(result, 0, /^Restore check 1 of acceptance-lock\.json as acceptance-lock version 1 has it\.$/);
   assert.match(result.lines.at(-1), /^Locked nothing: Checked acceptance-lock/);
   assert.deepEqual(result.calls, []);
   // A changed check of an unchanged criterion is a line for the writer, not a question: the
@@ -2065,7 +2082,7 @@ test('lock refuses a locked check that a session before the run changed at the s
   const start = startAt(changed, 'changed before the run');
   const kept = caused();
   const result = lock(kept, changed, clone(DRAFT), runAt(kept, changed, start));
-  exitsWith(result, 1);
+  exitsWith(result, 0);
   assert.deepEqual(result.lines.slice(0, 2), [line, '  The start commit has a change of the ' +
     'check of ac-4 that a session before this run made, and the draft keeps it as it is.']);
   assert.deepEqual(result.calls, []);
@@ -2084,7 +2101,7 @@ test('lock refuses a locked check that a session before the run changed at the s
   assert.ok(!written.lines.includes(line), written.out);
 });
 
-test('lock exits 1 with the findings of qory when the push check refuses the lock', () => {
+test('lock exits 0 with the findings of qory when the push check refuses the lock', () => {
   // qory prints its title, the line of the error, and each line after it indented by two
   // spaces: the findings of the push check, each with its cause indented by two more.
   const frame = ['🐝 qory',
@@ -2093,30 +2110,41 @@ test('lock exits 1 with the findings of qory when the push check refuses the loc
   const last = 'Locked nothing: qory artifact push acceptance-lock exited with 6.';
   const plain = lock(artifacts(), working(), DRAFT,
     fakeQory({ pushStatus: 6, refusal: [...frame, `  ${ask}`] }));
-  assert.equal(plain.status, 1, plain.out);
+  assert.equal(plain.status, 0, plain.out);
   assert.deepEqual(plain.lines, [...frame, ask, last]);
   const restore = (n) => [`  Restore "checks/c${n}.check.ts".`,
     `    The bytes of "checks/c${n}.check.ts" differ from acceptance-lock version 1.`];
   const caused = lock(artifacts(), working(), DRAFT,
     fakeQory({ pushStatus: 6, refusal: [...frame, `  ${ask}`, ...restore(1)] }));
-  assert.equal(caused.status, 1, caused.out);
+  assert.equal(caused.status, 0, caused.out);
   assert.deepEqual(caused.lines, [...frame, ask, 'Restore "checks/c1.check.ts".',
     '  The bytes of "checks/c1.check.ts" differ from acceptance-lock version 1.', last]);
   // 110 findings of 2 lines and the 2 lines of the frame are 112 findings: the count after
   // the first 200 lines counts findings, not lines.
   const many = lock(artifacts(), working(), DRAFT, fakeQory({ pushStatus: 6,
     refusal: [...frame, ...Array.from({ length: 110 }, (_, n) => restore(n + 1)).flat()] }));
-  assert.equal(many.status, 1, many.out);
+  assert.equal(many.status, 0, many.out);
   assert.equal(many.lines.filter((line) => line.startsWith('  ')).length, 98);
   assert.deepEqual(many.lines.slice(-2), [
     'Fix the findings above and run the check again: 12 more are not shown.', last]);
+  // Catches: a qory that could not start, which gave no result, read as a refusal with exit 0.
+  const lost = fakeQory();
+  const bare = next('bin');
+  fs.mkdirSync(bare);
+  fs.symlinkSync(childProcess.execFileSync('which', ['git'], { encoding: 'utf8' }).trim(),
+    path.join(bare, 'git'));
+  const none = lock(artifacts(), working(), DRAFT,
+    { env: { ...lost.env, PATH: bare }, calls: lost.calls });
+  assert.equal(none.status, 1, none.out);
+  assert.equal(none.lines.at(-1), 'Locked nothing: qory artifact push acceptance-lock could not ' +
+    'start.');
 });
 
 test('lock reports the schema when the draft has no list of checks', () => {
   const draft = clone(DRAFT);
   delete draft.checks;
   const result = lock(artifacts(), working(), draft);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.equal(result.lines.at(-1), 'Locked nothing: acceptance-lock.json has no list of locked files.');
   assert.deepEqual(result.calls, []);
 });
@@ -2820,6 +2848,10 @@ function both(make, doc, byNumber = false) {
   return [checked, pushed];
 }
 
+// exits pairs the results of both, or of a check and a push, with the exit of each: check
+// exits 0 with its findings, and the push check 1.
+const exits = ([checked, pushedOne]) => [[checked, 0], [pushedOne, 1]];
+
 // pushed runs the push check of doc on the push store of root with plan, and with the clone
 // folder clone when it is set.
 function pushed(doc, { root = artifacts(), plan = PLAN, clone = null } = {}) {
@@ -2954,7 +2986,7 @@ test('a path run targeted does not take is named first, in the push and the lock
   writeJson(path.join(oddWork, odd), CHECK_TEXT);
   const stopped = call({ cwd: oddWork, artifacts: [root], env: fakeQory().env },
     ['lock', file]);
-  exitsWith(stopped, 1);
+  exitsWith(stopped, 0);
   assert.deepEqual(stopped.lines, [...rename, 'Locked nothing: 1 finding on the draft.']);
   assert.equal(readJson(file).checks[0].command, 'kept by the draft');
   // For a row with no command, lock keeps the command of the draft; the push check then
@@ -3044,7 +3076,7 @@ test('check with no --inputs in a run reads the plan of the artifact folder', ()
   writeJson(file, relock);
   const other = call({ cwd: tmp, artifacts: [root], env: inRun.env },
     ['check', 'acceptance-lock', file]);
-  exitsWith(other, 1);
+  exitsWith(other, 0);
   assert.equal(other.lines[0], 'Set the command of the check of ac-4 to the command on the ' +
     'next line, then lock again.');
 });
@@ -3070,7 +3102,7 @@ const MANIFEST = 'Lock the draft again with checks.cjs lock: its step_manifest i
 // draft first and needs its check review.
 function keptRefused(make, doc, lines) {
   const [checked, pushedOne] = both(make, doc);
-  assert.equal(checked.status, 1, checked.out);
+  assert.equal(checked.status, 0, checked.out);
   assert.deepEqual(checked.lines.slice(0, -1), lines, checked.out);
   assert.ok(!pushedOne.lines.some((line) => line.startsWith('Restore check')), pushedOne.out);
 }
@@ -3131,7 +3163,7 @@ test('lock writes each command from the build plan; a lock new only in commands 
   // With a new command that passes, the check proves nothing, and lock writes nothing.
   const green = planAs(stored(artifacts(), 1, LOCK), exitRow(0));
   const passed = lock(green, work, clone(LOCK), runQory());
-  exitsWith(passed, 1);
+  exitsWith(passed, 0);
   // The writer writes the check again: the line names ac-4, and lock records ac-4 as a
   // cause of the run, which lets the change of its check through.
   assert.deepEqual(passed.lines.slice(0, 3), ['Write the check of ac-4 again: its locked ' +
@@ -3149,7 +3181,7 @@ test('lock writes each command from the build plan; a lock new only in commands 
   const killed = planAs(stored(artifacts(), 1, LOCK), PLAN.replace('`npm test --`',
     '`node kill-runner.js`'));
   const none = lock(killed, work, clone(LOCK));
-  exitsWith(none, 1);
+  exitsWith(none, 0);
   assert.deepEqual(none.lines.slice(0, 3), ['Write the check of ac-4 again: its locked ' +
     'check gave no result with the build plan\'s new command.', `  Path: "${CHECK_PATH}"`,
   `  Command: node kill-runner.js ${CHECK_PATH}`]);
@@ -3244,7 +3276,7 @@ test('lock stops on the setup when the run of a kept check whose command changed
   writeJson(file, LOCK);
   const stopped = call({ cwd: work, artifacts: [root], env: inRun.env },
     ['lock', file, '--inputs', inputs]);
-  exitsWith(stopped, 1);
+  exitsWith(stopped, 0);
   // A stop is a fault of the setup, which no writer fixes, and no cause of the run.
   assert.deepEqual(stopped.lines, ['Fix the setup of the run of the check of ac-4, then lock ' +
     'again.', `  "${CHECK_PATH}" did not run with the command of its targeted row.`,
@@ -3767,8 +3799,8 @@ test('a lock of a criteria version that a cancelled run wrote gets the fix to th
     at: LATER });
   const doc = clone(LOCK);
   doc.criteria.version = 2;
-  for (const result of both(make, doc)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(make, doc))) {
+    assert.equal(result.status, status, result.out);
     assert.deepEqual(result.lines.slice(0, -1), [
       'Set /criteria/version of acceptance-lock.json to 1.',
       '  Version 1 is the approved version of the acceptance criteria.',
@@ -3802,8 +3834,8 @@ test('a removed criterion planned as Tests needs no check, and a check of it is 
   // A lock with a check for ac-2 is refused: a removed criterion is no criterion planned as Tests.
   const planned = clone(fitted);
   planned.checks.push({ ...LOCK.checks[0], criterion: 'ac-2' });
-  for (const result of both(make, planned)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(make, planned))) {
+    assert.equal(result.status, status, result.out);
     assert.equal(result.lines[0], 'Set the criterion of check 2 of acceptance-lock.json to a ' +
       'criterion planned as Tests.');
     assert.equal(result.lines[1], '  Criteria version 1 does not plan ac-2 as Tests.');
@@ -3930,8 +3962,8 @@ function linkedRoot({ decision = 'gd_1', decisionAt = LATEST, lockAt = LOCKED, e
 // third, and ask no question: the lock runs on the version that counts. With member, the
 // number of the target, no lock of the target opens, and the line is for a member.
 function refused(make, doc, third, member = false) {
-  for (const result of both(make, doc)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(make, doc))) {
+    assert.equal(result.status, status, result.out);
     const lines = result.lines.slice(0, -1);
     if (member) {
       // No lock of the target opens: the line is for a member, with the reason second.
@@ -3968,8 +4000,8 @@ test('a version that a record links opens a lock, and a run version with no link
   };
   answerPasses(make(true), docFor(2, REWORDED));
   // The lock of the version before it no longer passes: the linked version is the target.
-  for (const result of both(make(true), docFor(1))) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(make(true), docFor(1)))) {
+    assert.equal(result.status, status, result.out);
     assert.doesNotMatch(result.out, /Ask a question about the newer criteria/);
   }
   // With no record, the approved version stays version 1, and no lock opens for version 2.
@@ -3995,8 +4027,8 @@ test('a version linked to a note not later than the lock, which is served as app
     answerPasses(make({ again }), docFor(2, REWORDED));
     assert.equal(target(make({ again })()), 2);
     // The lock of the version before it is no lock of the target, and asks nothing either.
-    for (const result of both(make({ again }), docFor(1))) {
-      assert.equal(result.status, 1, result.out);
+    for (const [result, status] of exits(both(make({ again }), docFor(1)))) {
+      assert.equal(result.status, status, result.out);
       assert.doesNotMatch(result.out, /Ask a question/);
     }
   }
@@ -4123,8 +4155,8 @@ test('a cancelled or withdrawn version that a note links counts for nothing', ()
     { at: AFTER_ALL });
   for (const make of [() => linkedRoot({ fields: { cancelled: true } }), withdrawn]) {
     assert.equal(LIB.criteriaTarget(contextOf(make()), 'the lock'), 1);
-    for (const result of both(make, docFor(2))) {
-      assert.equal(result.status, 1, result.out);
+    for (const [result, status] of exits(both(make, docFor(2)))) {
+      assert.equal(result.status, status, result.out);
       assert.ok(result.lines[0].startsWith('Set /criteria/version of acceptance-lock.json to 1.'),
         result.out);
     }
@@ -4152,8 +4184,8 @@ test('a lock of the approved version below the version that the newest lock lock
   // Lock 2 locks criteria version 2, which rewords ac-4, and Qory Apiary serves version 1.
   const make = () => stored(linkedRoot({ decision: null, decisionAt: null, edit: REWORDED }), 2,
     docFor(2, REWORDED), { at: LATEST });
-  for (const result of both(make, docFor(1))) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(make, docFor(1)))) {
+    assert.equal(result.status, status, result.out);
     assert.deepEqual(result.lines.slice(0, -1), ['Report to a member: no lock opens for ' +
       'criteria version 1.', '  acceptance-lock version 2 locks version 2, and a criterion of ' +
       'version 1 differs.'], result.out);
@@ -4261,8 +4293,8 @@ test('a lock again of the locked version that changes only its commits passes as
   const stale = twoLock(1);
   stale.commit = 'c'.repeat(40);
   stale.step_manifest = manifestFor(twoLock(1));
-  for (const result of both(make, stale)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(make, stale))) {
+    assert.equal(result.status, status, result.out);
     assert.deepEqual(result.lines.slice(0, 2), [MANIFEST, '  acceptance-lock.json locks ' +
       'criteria version 1 again, and lock records the step manifest of build plan version 1.'],
     result.out);
@@ -4272,8 +4304,8 @@ test('a lock again of the locked version that changes only its commits passes as
 test('a hash record that is missing or does not match the criteria is refused', () => {
   const doc = docFor(2, REWORDED);
   delete doc.criteria.sha256;
-  for (const result of both(() => linkedRoot({ decision: 'gd_1', edit: REWORDED }), doc)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(() => linkedRoot({ decision: 'gd_1', edit: REWORDED }), doc))) {
+    assert.equal(result.status, status, result.out);
     assert.equal(result.lines[0], 'Lock the draft with checks.cjs lock: /criteria/sha256 of ' +
       'acceptance-lock.json is missing.');
   }
@@ -4281,8 +4313,8 @@ test('a hash record that is missing or does not match the criteria is refused', 
     (rec) => { rec['ac-9'] = 'f'.repeat(64); }]) {
     const bad = docFor(2, REWORDED);
     wrong(bad.criteria.sha256);
-    for (const result of both(() => linkedRoot({ decision: 'gd_1', edit: REWORDED }), bad)) {
-      assert.equal(result.status, 1, result.out);
+    for (const [result, status] of exits(both(() => linkedRoot({ decision: 'gd_1', edit: REWORDED }), bad))) {
+      assert.equal(result.status, status, result.out);
       assert.equal(result.lines[0], 'Lock the draft again with checks.cjs lock: ' +
         '/criteria/sha256 of acceptance-lock.json is wrong.');
     }
@@ -4295,8 +4327,8 @@ test('a hash record with a key that is a name of Object or has a line break is s
     // JSON.parse makes `__proto__` a key of the object itself, as the file of the lock has it.
     bad.criteria.sha256 = JSON.parse(JSON.stringify(bad.criteria.sha256).replace(/^\{/,
       `{${JSON.stringify(key)}:"${'f'.repeat(64)}",`));
-    for (const result of both(() => linkedRoot({ decision: 'gd_1', edit: REWORDED }), bad)) {
-      assert.equal(result.status, 1, result.out);
+    for (const [result, status] of exits(both(() => linkedRoot({ decision: 'gd_1', edit: REWORDED }), bad))) {
+      assert.equal(result.status, status, result.out);
       assert.equal(result.lines[0], 'Lock the draft again with checks.cjs lock: ' +
         '/criteria/sha256 of acceptance-lock.json is wrong.');
       assert.equal(result.lines[1], `  The hash of "${key.replace('\n', ' ')}" in criteria version 2 ` +
@@ -4393,7 +4425,7 @@ test('a new lock keeps the check of each criterion that did not change', () => {
     doc.checks[1][key] = value;
     if (key === 'not_run') delete doc.checks[1].failed_with;
     const [result, push] = both(() => twoRoot(REWORDED), doc);
-    assert.equal(result.status, 1, `${key}: ${result.out}`);
+    assert.equal(result.status, 0, `${key}: ${result.out}`);
     const at = result.lines.indexOf('Restore check 2 of acceptance-lock.json as ' +
       'acceptance-lock version 1 has it.');
     assert.ok(at >= 0, result.out);
@@ -4428,16 +4460,16 @@ test('a new lock keeps the check of each criterion that did not change', () => {
 test('a hash that is missing or does not match its criterion is refused', () => {
   const doc = twoLock(2, REWORDED);
   doc.checks[0].criterion_sha256 = twoLock(1).checks[0].criterion_sha256;
-  for (const result of both(() => twoRoot(REWORDED), doc)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(() => twoRoot(REWORDED), doc))) {
+    assert.equal(result.status, status, result.out);
     assert.equal(result.lines[0], 'Lock the draft again with checks.cjs lock: criterion_sha256 ' +
       'of check 1 is wrong.');
     assert.match(result.lines[1], /^ {2}The hash of ac-4 in criteria version 2 is [0-9a-f]{64}\.$/);
   }
   const bare = twoLock(2, REWORDED);
   delete bare.checks[1].criterion_sha256;
-  for (const result of both(() => twoRoot(REWORDED), bare)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(() => twoRoot(REWORDED), bare))) {
+    assert.equal(result.status, status, result.out);
     assert.equal(result.lines[0], 'Lock the draft with checks.cjs lock: check 2 of ' +
       'acceptance-lock.json has no criterion_sha256.');
   }
@@ -4463,7 +4495,7 @@ test('a criterion that did not change keeps all of its checks, as a whole list',
   // push has no finding on the kept checks (keptRefused).
   const dropped = twoLock(2, REWORDED);
   const [result, push] = both(() => twoRoot(REWORDED, extra), dropped);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.equal(result.lines[0], 'Add back the check of ac-2 that acceptance-lock.json ' +
     'leaves out.');
   assert.equal(result.lines[1], '  acceptance-lock version 1 has 1 more check of ac-2, ' +
@@ -4473,7 +4505,7 @@ test('a criterion that did not change keeps all of its checks, as a whole list',
   const changed = extra(twoLock(2, REWORDED));
   changed.checks[2].failed_with = 2;
   const [second] = both(() => twoRoot(REWORDED, extra), changed);
-  assert.equal(second.status, 1, second.out);
+  assert.equal(second.status, 0, second.out);
   assert.equal(second.lines[0], 'Restore check 3 of acceptance-lock.json as ' +
     'acceptance-lock version 1 has it.');
 });
@@ -4526,8 +4558,8 @@ test('a lock of the locked version is a self-relock, held by the plan and the ke
     ['step command', (doc) => { doc.step_manifest.steps[1].command = 'npx other-runner'; }]]) {
     const doc = clone(relock);
     edit(doc);
-    for (const result of both(make, doc)) {
-      assert.equal(result.status, 1, `${what}: ${result.out}`);
+    for (const [result, status] of exits(both(make, doc))) {
+      assert.equal(result.status, status, `${what}: ${result.out}`);
       assert.equal(result.lines[0], MANIFEST, `${what}: ${result.out}`);
     }
   }
@@ -4541,7 +4573,7 @@ test('a lock of the locked version is a self-relock, held by the plan and the ke
   // checked runs the check of doc, and returns its first line.
   const checked = (doc, why) => {
     const [result] = both(make, doc);
-    assert.equal(result.status, 1, `${why}: ${result.out}`);
+    assert.equal(result.status, 0, `${why}: ${result.out}`);
     return result.lines[0];
   };
   // 1. Another criteria version is no relock.
@@ -4572,8 +4604,8 @@ test('a lock of the locked version is a self-relock, held by the plan and the ke
   foreign.checks[0].command = `npx other-runner ${foreign.checks[0].path}`;
   const command = 'Set the command of the check of ac-4 to the command on the next line, ' +
     'then lock again.';
-  for (const result of both(make, foreign)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(make, foreign))) {
+    assert.equal(result.status, status, result.out);
     assert.ok(result.lines.includes(command), result.out);
     assert.ok(!result.lines.some((line) => line.startsWith('Ask a')), result.out);
   }
@@ -4582,7 +4614,7 @@ test('a lock of the locked version is a self-relock, held by the plan and the ke
   writeJson(file, relock);
   const result = call({ cwd: tmp, artifacts: [path.dirname(file)] },
     ['check', 'acceptance-lock', file]);
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, 0, result.out);
   assert.equal(result.lines[0], MANIFEST, result.out);
 });
 
@@ -4624,7 +4656,7 @@ test('lock writes criterion_sha256 of each check from the criteria version of th
   const other = clone(DRAFT);
   other.checks[0].criterion = 'ac-9';
   const refused1 = lock(artifacts(), working(), other);
-  exitsWith(refused1, 1, /^Set the criterion of check 1 of acceptance-lock\.json to a criterion/);
+  exitsWith(refused1, 0, /^Set the criterion of check 1 of acceptance-lock\.json to a criterion/);
   assert.equal(readJson(refused1.file).checks[0].criterion_sha256, undefined);
 });
 
@@ -4651,8 +4683,8 @@ function planned(root, plan = null) {
 }
 
 // changes runs changes in a new working folder with root as the artifact folder.
-function changes(root, qory = fakeQory(), extra = []) {
-  const work = working();
+function changes(root, qory = fakeQory(), extra = [], commit = true) {
+  const work = commit ? withLockCommit(working()) : working();
   const result = call({ cwd: work, artifacts: [root], env: qory.env }, ['changes', ...extra]);
   const file = path.join(work, '.qory', 'build', 'changes.json');
   return { ...result, calls: qory.calls(), record: fs.existsSync(file) ? readJson(file) : null };
@@ -4767,7 +4799,7 @@ test('a stored lock that the schema refuses counts as no lock: the next is a fir
   assert.equal(full.record.mode, 'full');
   // The review cannot be skipped: with no report of check-reviewer, lock pushes nothing.
   const skipped = lock(make(), working(), clone(LOCK), fakeQory(), false);
-  exitsWith(skipped, 1);
+  exitsWith(skipped, 0);
   assert.deepEqual(skipped.lines.slice(0, 2), ['Start check-reviewer on acceptance-lock.json, ' +
     'then lock again.', '  Reviewer check-reviewer wrote no report.']);
   assert.deepEqual(skipped.calls, []);
@@ -4828,6 +4860,18 @@ test('changes is a full run with no lock, no build plan or no approved criteria'
     index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = null;
   });
   no(unapproved, 'no version of the acceptance criteria is approved', {});
+});
+
+test('changes is a full run when the checkout lacks the commit of the lock', () => {
+  // Catches: a lock whose commit a run stored before its push failed, which the next run
+  // compares with, so that it keeps locked checks that no checkout has.
+  const reason = 'HEAD does not descend from the commit of acceptance-lock version 1, so ' +
+    'every criterion is new';
+  const lacks = changes(planned(twoRoot(MIXED)), fakeQory(), [], false);
+  exitsWith(lacks, 0);
+  assert.deepEqual(lacks.lines, [`Full run: ${reason}.`]);
+  assert.deepEqual(lacks.record, { mode: 'full', reason, target: 2 });
+  assert.equal(changes(planned(twoRoot(MIXED))).record.mode, 'changes');
 });
 
 test('changes in a run pulls the criteria version of the lock', () => {
@@ -4942,7 +4986,7 @@ test('lock: a new check has failed_with on the base, and not_run off it, under t
     const work = working();
     const result = lock(root, work, draft, branchQory(work, root, options));
     if (finding) {
-      exitsWith(result, 1);
+      exitsWith(result, 0);
       assert.deepEqual(result.lines, [...finding, 'Locked nothing: 1 finding on the draft.'], what);
       assert.deepEqual(result.calls, [], what);
     } else {
@@ -4958,7 +5002,7 @@ test('lock: a new check has failed_with on the base, and not_run off it, under t
   }
   // With no inputs.json in the harness home, a new check needs failed_with, as before.
   const plain = lock(artifacts(), working(), notRun(DRAFT, 'ac-4'));
-  exitsWith(plain, 1);
+  exitsWith(plain, 0);
   assert.deepEqual(plain.lines.slice(0, 2), NEEDS_RUN);
 });
 
@@ -4984,7 +5028,7 @@ test('lock: off the base with no step of Build in the build ledger, a new check 
     writeJson(path.join(root, '.reports/build-ledger.json'), { steps, escalations: [] });
     const result = lock(root, work, draft, branchQory(work, root, { base: C2 }));
     if (finding) {
-      exitsWith(result, 1);
+      exitsWith(result, 0);
       assert.deepEqual(result.lines, [...finding, 'Locked nothing: 1 finding on the draft.'], what);
     } else {
       exitsWith(result, 0);
@@ -5011,7 +5055,7 @@ test('lock: off the base, a check carried from the newest lock keeps its failed_
   // The new check with failed_with fails the lock off the base; the carried one does not.
   const again = twoRoot(REWORDED);
   const ran = lock(again, work, changed, branchQory(work, again, { base: C2 }));
-  exitsWith(ran, 1);
+  exitsWith(ran, 0);
   assert.deepEqual(ran.lines, [...NEEDS_NOT_RUN, 'Locked nothing: 1 finding on the draft.']);
 });
 
@@ -5029,7 +5073,7 @@ test('lock: a check copied to another criterion with the same text is a new chec
   assert.equal(draft.checks[0].criterion_sha256, draft.checks[1].criterion_sha256);
   const root = twoRoot(SAME);
   const result = lock(root, work, draft, branchQory(work, root, { base: C2 }));
-  exitsWith(result, 1);
+  exitsWith(result, 0);
   assert.deepEqual(result.lines, [...NEEDS_NOT_RUN, 'Locked nothing: 1 finding on the draft.']);
 });
 
@@ -5044,15 +5088,15 @@ test('the schema: a check has exactly one of failed_with, not_run and already_me
     ['neither', (check) => { delete check.failed_with; }],
     ['met and failed', (check) => { check.already_met = true; }],
   ]) {
-    for (const result of both(() => artifacts(), doc(change))) {
-      assert.equal(result.status, 1, `${what}: ${result.out}`);
+    for (const [result, status] of exits(both(() => artifacts(), doc(change)))) {
+      assert.equal(result.status, status, `${what}: ${result.out}`);
       assert.ok(result.lines.includes('Set exactly one of failed_with, not_run, and ' +
         'already_met in /checks/0 of acceptance-lock.json.'), `${what}: ${result.out}`);
     }
   }
   const other = doc((check) => { delete check.failed_with; check.not_run = 'later'; });
-  for (const result of both(() => artifacts(), other)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(() => artifacts(), other))) {
+    assert.equal(result.status, status, result.out);
     assert.ok(result.lines.some((line) => line.includes('/checks/0/not_run')), result.out);
   }
   for (const result of both(() => artifacts(), notRun(LOCK, 'ac-4'))) {
@@ -5060,8 +5104,8 @@ test('the schema: a check has exactly one of failed_with, not_run and already_me
   }
   // already_met takes only true: the check passed on the start commit.
   const met = doc((check) => { delete check.failed_with; check.already_met = false; });
-  for (const result of both(() => artifacts(), met)) {
-    assert.equal(result.status, 1, result.out);
+  for (const [result, status] of exits(both(() => artifacts(), met))) {
+    assert.equal(result.status, status, result.out);
     assert.ok(result.lines.some((line) => line.includes('/checks/0/already_met')), result.out);
   }
   // The copy of the schema in process.yaml takes the same three forms.
@@ -5270,8 +5314,8 @@ test('a relock takes a new install at the push only of commands.install of the r
   };
   const passes = (result) => assert.equal(result.status, 0, result.out);
   // A relock whose steps the check does not take is a question on the lock.
-  const asks = (result) => {
-    assert.equal(result.status, 1, result.out);
+  const asks = (result, status = 1) => {
+    assert.equal(result.status, status, result.out);
     assert.equal(result.lines[0], MANIFEST, result.out);
   };
   // The newest lock has no install, and the relock has the install of the run.
@@ -5279,7 +5323,7 @@ test('a relock takes a new install at the push only of commands.install of the r
   passes(check(relock, set));
   passes(push(relock, set));
   // An install that the run does not set is not taken.
-  asks(check(relock));
+  asks(check(relock), 0);
   asks(push(relock));
   asks(push(relock, inputsWith({ test: 'npm test' })));
   const npm = clone(relock);
@@ -5301,7 +5345,7 @@ test('a relock takes a new install at the push only of commands.install of the r
   const unanswered = relockRoot(old);
   writeJson(path.join(unanswered, 'acceptance-lock.json'), npm);
   asks(call({ cwd: work, artifacts: [unanswered] },
-    ['check', 'acceptance-lock', path.join(unanswered, 'acceptance-lock.json')]));
+    ['check', 'acceptance-lock', path.join(unanswered, 'acceptance-lock.json')]), 0);
   const store = pushStore(answered(relockRoot(old)));
   const files = next('files');
   writeJson(path.join(files, 'acceptance-lock.json'), setup);
@@ -5359,14 +5403,14 @@ test('a relock keeps the install of the lock, which the check computes again', (
   // Inputs that the check cannot read give their fix, not the line to ask a member.
   // Catches: each such stop read as a lock that differs.
   const [broken] = results(relock, inputsWith('npm ci'));
-  assert.equal(broken.status, 1, broken.out);
+  assert.equal(broken.status, 0, broken.out);
   assert.equal(broken.lines[0], 'Give --inputs the inputs.json that qory wrote for the run.');
   for (const edit of [(one) => { one.install[0].command = 'pnpm install'; },
     (one) => { delete one.install; }]) {
     const doc = clone(relock);
     edit(doc.step_manifest);
-    for (const result of results(doc, set)) {
-      assert.equal(result.status, 1, result.out);
+    for (const [result, status] of exits(results(doc, set))) {
+      assert.equal(result.status, status, result.out);
       assert.equal(result.lines[0], MANIFEST, result.out);
     }
   }
@@ -5622,7 +5666,7 @@ test('lock stops on a folder that only this run has, that the run lacks, or that
     const root = folderArtifacts();
     const refused = (draft, options) => {
       const result = lock(root, work, draft, folderRun(root, work, start, options));
-      exitsWith(result, 1);
+      exitsWith(result, 0);
       assert.deepEqual(result.calls, []);
       return result.lines;
     };
@@ -5652,7 +5696,7 @@ test('lock stops on a repository path that the run has only as the folder of a c
     old.checks[1].repository = 'example-org/web';
     for (const list of ['example-org/shop,example-org/web', 'example-org/shop']) {
       const result = lock(root, work, old, folderRun(root, work, start, { list }));
-      exitsWith(result, 1);
+      exitsWith(result, 0);
       assert.deepEqual(result.lines.slice(0, 2), ['Set `repository` of check 2 of ' +
         'acceptance-lock.json to the name of the check\'s folder.', '  `repository` is ' +
         '"example-org/web", a repository path, and the run has no read-only copy of it.']);
@@ -5690,7 +5734,7 @@ test('lock --verify stops on a check of a folder that the run lacks', () => {
     `  \`repository\` is "${NAME}", and the run has no such folder.`]);
   // A draft with that name in a run with one folder keeps the line of a repository it lacks.
   const draft = lock(root, work, FOLDER_DRAFT, folderRun(root, work, start, { requests: [] }));
-  exitsWith(draft, 1);
+  exitsWith(draft, 0);
   assert.deepEqual(draft.lines.slice(0, 2), ['Remove `repository` from check 2 of ' +
     'acceptance-lock.json.', `  \`repository\` is "${NAME}", and the run has no such repository.`]);
 });

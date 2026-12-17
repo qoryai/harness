@@ -74,7 +74,9 @@ Give each such Bash call the timeout 3600000 ms, and run no other command in it.
 - A check fails right when the last line of the run ends with "The check failed a test, as a
   new check must before the build.", and the log shows that an assertion failed because the
   outcome of the criterion is missing. The line before it, "The output and the record are in
-  .reports/runs/, as <id>.", names the record: its `exit` is the value of `failed_with`.
+  .reports/runs/, as <id>.", names the record, `.reports/runs/<id>.json` of the artifact
+  folder, with the output in the file of its `logs`: its `exit` is the value of
+  `failed_with`.
 - Every other result is wrong, but for a green run of the next item: fix the check, and run
   it again. After a timeout, or a failure on a step's time limit, run and change that check
   no more: report it as over the limit.

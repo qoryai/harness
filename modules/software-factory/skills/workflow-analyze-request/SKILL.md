@@ -37,9 +37,10 @@ You copy only the destinations that the ticket concerns:
    <script folder>/checks.cjs destinations --inputs <input file> <id>...
    ```
 
-   With 0, it prints each id on a line. With 1, start the code explorer once more with
-   every line that the script printed, and check its new list. When the script still exits
-   with 1, end the run, as the section "Failures" lists.
+   Its line that starts with `Checked` counts its findings. With 0 findings, it prints each
+   id on a line. With findings, start the code explorer once more with every line that the
+   script printed, and check its new list. When the script still has findings, end the
+   run, as the section "Failures" lists.
 4. Copy the destinations, with the ids that the script printed, in that order:
 
    ```
@@ -58,7 +59,7 @@ You copy only the destinations that the ticket concerns:
 
 Copy at most once more. When a later report of the code explorer lists an id under
 "Destinations:" that you did not copy, do steps 3 and 4 with every id, and start the code
-explorer again with all the lines. When the script exits with 1, go on with the lines you
+explorer again with all the lines. When the script has findings, go on with the lines you
 have. No copy contains a destination that the code explorer did not name.
 
 ## The order of the run
@@ -151,9 +152,10 @@ Run the checks script once, after the copy of the destinations:
 <script folder>/checks.cjs commands --inputs <input file> --only-with-target
 ```
 
-With 0, its lines are the module lines. With 1, the run goes on, and adds no `run_again`
-point for it. It prints the module lines of the other kinds first, or none, then the
-findings, each with an indented line after it.
+When its last line starts with "Checked the module picks", the run goes on, and adds no
+`run_again` point for it: it prints the module lines of the other kinds first, or none, then
+the findings, each with an indented line after it, then that last line. Otherwise its lines
+are the module lines.
 With no module line before the findings, the module lines are the one line "No module
 offers check commands.". Each finding is a module point, which only a person can settle.
 Give each start of the proposal writer the module points, quoted: the first line of each,
@@ -229,7 +231,7 @@ Before the first push, push nothing and end with one of these lines:
 - A report's "Blocked:" line starts with `input file`: "The run could not read the ticket's
   input file, so it pushed no proposal."
 - The first pull fails: "The run could not pull the artifacts of the work item."
-- The checks script still exits with 1 on the ids of the code explorer's second start for
+- The checks script still has findings on the ids of the code explorer's second start for
   the destinations, as the section "Destinations" lists: the first line that the second
   call printed, unchanged, such as "Give only ids from destinations in the inputs:
   tg_8k2m4n6p8q0r2s4t is not one of them."
@@ -275,16 +277,16 @@ number, `time` fails, "Added:" lists no id for the finding, or the push of the q
 fails, write that point with `run_again` and no `question`.
 
 Write `points.json` as "Points" of `running-a-workflow` lists, and run `check points` on it.
-With 1, copy the `Point:` line or the fixed line again, at most twice, then keep the first
-point only. Run `<qory> run verdict changes-requested --points <folder>/points.json` for an
+With findings, copy the `Point:` line or the fixed line again, at most twice, then keep the
+first point only. Run `<qory> run verdict changes-requested --points <folder>/points.json` for an
 end that goes round, else `<qory> run verdict escalate --points <folder>/points.json`, and
 end with the line that ends the run.
 
-After the proposal's push, push nothing more and end with "The run stopped after it pushed
-the proposal, so its questions or replies are missing. Start the run again." When you pushed
-no proposal, because no file changed, end with "The run stopped before it pushed its
-questions or replies, and the proposal did not change. Start the run again." These two and
-the ends of "Times" record no verdict.
+After the proposal's push, push nothing more and end with "The run pushed the proposal, but
+not its questions or replies. Start the run again." When you pushed no proposal, because no
+file changed, end with "The run stopped before it pushed its questions or replies, and the
+proposal did not change. Start the run again." These two and the ends of "Times" record no
+verdict.
 
 ## A run with no number
 
@@ -354,8 +356,7 @@ the version that the push printed as `<N>`, and take the line that it prints, as
 When this fails, push nothing more. When the writer's newest list marks a question that
 decides the direction, end with "The run could not add a
 question, so the direction of its proposal is not settled." Otherwise, end with "The run
-stopped after it pushed the proposal, so its questions or replies are missing. Start the run
-again."
+pushed the proposal, but not its questions or replies. Start the run again."
 
 ## The end
 

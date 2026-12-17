@@ -654,7 +654,7 @@ test('ledger: an edit outside a step fails step begin or step end', () => {
   fs.writeFileSync(path.join(w.repo, '.qory', 'note.json'), '{}');
   const before2 = pushes(w);
   const left = begin(call, w, 'deliverable:d-2');
-  assert.equal(left.status, 1, left.out);
+  assert.equal(left.status, 0, left.out);
   assert.deepEqual(left.lines.slice(0, 2), ["Run git stash push --include-untracked -- ':/' " +
     "':!/.qory', then step begin again.", '  The failed step deliverable:d-2 left 2 files changed.']);
   assert.equal(pushes(w), before2, 'step begin pushes nothing');
@@ -802,7 +802,7 @@ test('ledger: after a crash, the next session stashes the crashed step\'s change
   const next = session(w, { artifacts: first.artifacts, run: first.run });
   assert.equal(next('resume').status, 0);
   const left = begin(next, w, 'deliverable:d-2');
-  assert.equal(left.status, 1, left.out);
+  assert.equal(left.status, 0, left.out);
   assert.deepEqual(left.lines, ["Run git stash push --include-untracked -- ':/' ':!/.qory', " +
     'then step begin again.', '  The failed step deliverable:d-2 left 2 files changed.',
   'Started no row of deliverable:d-2: the ledger is unchanged.']);
@@ -845,7 +845,7 @@ test('ledger: after a crash with a commit, the next session returns to the crash
   // A second resume in the session, as after a failed push, keeps the crash.
   assert.equal(next('resume').status, 0);
   const reset = begin(next, w, 'deliverable:d-2');
-  assert.equal(reset.status, 1, reset.out);
+  assert.equal(reset.status, 0, reset.out);
   assert.deepEqual(reset.lines.slice(0, 2), [`Run git reset --keep ${c1}`,
     '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
       `${left.slice(0, 12)}.`]);
@@ -924,7 +924,7 @@ test('ledger: after a failed row, the next row starts on the commit before it', 
   const left = headOf(w);
   // The failed step's commit is no commit of a step: step begin refuses it.
   const refused = begin(call, w, 'deliverable:d-2');
-  assert.equal(refused.status, 1, refused.out);
+  assert.equal(refused.status, 0, refused.out);
   assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${c1}`,
     '  Then run step begin again: the failed step deliverable:d-2 left the commit ' +
       `${left.slice(0, 12)}.`]);
@@ -942,7 +942,7 @@ test('ledger: after a failed first row of a session, the next row starts on the 
   const left = commit(w, 'plan.txt', 'A plan that fails.\n');
   assert.equal(call('step', 'end', 'plan', 'failed').status, 0);
   const refused = begin(call, w, 'plan');
-  assert.equal(refused.status, 1, refused.out);
+  assert.equal(refused.status, 0, refused.out);
   assert.deepEqual(refused.lines.slice(0, 2), [`Run git reset --keep ${head}`,
     `  Then run step begin again: the failed step plan left the commit ${left.slice(0, 12)}.`]);
   git(w, 'reset', '-q', '--keep', head.slice(0, 12));
@@ -1484,11 +1484,14 @@ test('ledger: step end done needs a passing report of the reviewer for the file'
     assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
     const before = JSON.stringify(stored(w).ledger);
     const start = `Start ${reviewer} on ${name}, then run step end ${id} done again.`;
+    // A line to start the reviewer or to fix its blocking findings is an answer: exit 0, and
+    // the call records nothing. A file that cannot be read is a fault: exit 1.
     const stopped = (...lines) => {
       const result = call('step', 'end', id, 'done', ...flagsOf(call, id));
-      assert.equal(result.status, 1, result.out);
-      assert.deepEqual(result.lines,
-        [...lines, `Checked the step ${id}: the ledger is unchanged.`]);
+      const answer = lines[0] === start || lines[0].startsWith('Fix the blocking findings');
+      assert.equal(result.status, answer ? 0 : 1, result.out);
+      assert.deepEqual(result.lines, [...lines,
+        answer ? 'Recorded nothing.' : `Checked the step ${id}: the ledger is unchanged.`]);
       assert.equal(JSON.stringify(stored(w).ledger), before, id);
     };
     const gone = [`Write ${name} in the artifact folder, then end the step again.`,
@@ -1595,7 +1598,7 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   // reportOf returns the report file that step end prints, with no report of the draft.
   const reportOf = () => {
     const result = end();
-    assert.equal(result.status, 1, result.out);
+    assert.equal(result.status, 0, result.out);
     assert.equal(result.lines[0],
       'Start check-reviewer on acceptance-lock.json, then run step end checks done again.');
     return /^ {2}The report of this file is (\S+)\.$/.exec(result.lines[2])[1];
@@ -1780,13 +1783,13 @@ test('ledger: a passing report through a link is no report', () => {
       fs.renameSync(part, away);
       fs.symlinkSync(away, part);
       const result = call('step', 'end', id, 'done', ...flagsOf(call, id));
-      assert.equal(result.status, 1, `${id}: ${part}`);
+      assert.equal(result.status, 0, `${id}: ${part}`);
       assert.deepEqual(result.lines, [
         `Start ${reviewer} on ${name}, then run step end ${id} done again.`,
         `  Reviewer ${reviewer} wrote no valid report: its path has a link, or is not a ` +
           'regular file.',
         `  The report of this file is .step-reports/${reviewer}/${path.basename(reported)}.`,
-        `Checked the step ${id}: the ledger is unchanged.`]);
+        'Recorded nothing.']);
       assert.equal(JSON.stringify(stored(w).ledger), before);
       fs.rmSync(part);
       fs.renameSync(away, part);
@@ -1825,7 +1828,8 @@ test('ledger: a first script with a finding ends done after a review of the fixe
   reviewedFile(call, id, { text: first,
     findings: [finding('blocking', 'failing input: "Export each order."')] });
   const stopped = call('step', 'end', id, 'done', '--script-sha256', sha(first));
-  assert.equal(stopped.status, 1, stopped.out);
+  assert.equal(stopped.status, 0, stopped.out);
+  assert.equal(stopped.lines.at(-1), 'Recorded nothing.');
   assert.equal(stopped.lines[0], 'Fix the blocking findings on .demo/scenario-1.json, then ' +
     'start check-reviewer again.');
   // The review of the fixed script has the 3 starts of the corrections, in the same step.
@@ -3550,7 +3554,7 @@ test('ledger: the command after a failed step in another folder names its checko
   fs.writeFileSync(path.join(f.repo, 'left.txt'), 'A file of the failed step.\n');
   assert.equal(call('step', 'end', 'fix:f1', 'failed', '--folder', 'r-2').status, 0);
   const stash = step('fix:f2');
-  assert.equal(stash.status, 1, stash.out);
+  assert.equal(stash.status, 0, stash.out);
   assert.deepEqual(stash.lines.slice(0, 3), ['Run the git command below, then step begin again.',
     '  git -C .qory/change-requests/r-2 stash push --include-untracked -- \':/\' \':!/.qory\'',
     '  The failed step fix:f1 left 1 file changed.']);

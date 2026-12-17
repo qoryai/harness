@@ -27,7 +27,7 @@
 // feedback amended <output> --decision <id> [--same <point>]...: checks the draft of output at
 // the top of the artifact folder, acceptance-criteria.json or demo-scenarios.md, against the
 // newest version that counts, for the group of the source id, as amended of lib/amended.cjs
-// lists. Exit 1 with a finding.
+// lists. It exits 0 also with findings: each is a line before the last line.
 //
 // In a run on the fast track, as runTrack of lib/start.cjs reads the track, no group of
 // criterion changes is open: feedback points prints none, feedback open prints no question
@@ -201,7 +201,7 @@ module.exports = (lib) => {
     const { output, decision, same } = options(rest);
     const { findings, last } = amended(context, output, decision, same, fast);
     io.print(findings, last);
-    return findings.length ? 1 : 0;
+    return 0;
   }
 
   const USAGE = 'Give feedback open, points, build, or amended <output> --decision <id> ' +

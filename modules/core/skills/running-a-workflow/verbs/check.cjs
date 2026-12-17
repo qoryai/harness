@@ -1,5 +1,7 @@
 // check and push: the checks of the files of one version of a type, by rules that need no
-// judgment. The types are those of the registry; check also takes points.
+// judgment. The types are those of the registry; check also takes points. check exits 0 with
+// or without findings, and its line of what it checked counts them, because a session acts on
+// its findings; push exits 1 with findings, because qory reads that exit as the refusal.
 'use strict';
 
 const fs = require('node:fs');
@@ -39,7 +41,7 @@ module.exports = {
         // io.print wrote the findings to stdout and the line of what the script checked to
         // stderr. The lines that the check of the type tells follow that line on stderr.
         if (told.length) io.err.write(`${told.join('\n')}\n`);
-        return findings.length ? 1 : 0;
+        return 0;
       },
     },
     push: {

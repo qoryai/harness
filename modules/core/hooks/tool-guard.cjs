@@ -722,7 +722,7 @@ function lockedFiles(args) {
       ...(one.record !== null && typeof one.record === 'object' ? one.record : {}),
       file: real(path.resolve(root, one.folder || '.', one.path)) }));
     return { what: lock.what, files: listed.map((one) => one.file), number: lock.number,
-      checks: listed };
+      checks: listed, data: lock.data };
   } catch (error) {
     if (!(error instanceof base.Missing)) throw error;
     // The run of the lock, as runId of lib/run-id.cjs reads it from the harness home: its lines
@@ -822,9 +822,9 @@ function releaseLock(input, root, script) {
 }
 
 // liftedLock returns lock without the files that `lock.writable` of the type of the lock returns,
-// else lock. `lock.writable` takes the io of the lock reader, the agent's name and the records
-// of the files of the lock, and returns the files of the lock that the agent may write. The
-// guard reads no other record. Every other file stays locked, also when the type has no
+// else lock. `lock.writable` takes the io of the lock reader, the agent's name, the records
+// of the files of the lock and the lock's data, and returns the files of the lock that the
+// agent may write. The guard reads no other record. Every other file stays locked, also when the type has no
 // `lock.writable`, when it throws, or when it returns no list; an entry of the list that is no
 // text lifts nothing. name is the name of the agent of the call, or null for the main session.
 // When `lock.writable` throws the line of a failed pull, `qory artifact pull` and what to run,
@@ -837,7 +837,7 @@ function liftedLock(lock, { io, name, fold, type }) {
   if (typeof writable !== 'function') return lock;
   let free;
   try {
-    free = writable({ io: io(), agent: name, checks: lock.checks, fold });
+    free = writable({ io: io(), agent: name, checks: lock.checks, fold, data: lock.data });
   } catch (error) {
     const lines = String((error && error.message) || '').split('\n');
     const command = /^Run (`qory artifact pull[^`]*`)/.exec(lines[0]);

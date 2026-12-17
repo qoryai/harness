@@ -73,11 +73,11 @@ the `demo-script` named `<id>` in `<folder>/index.json` with no `cancelled` set 
    the lines of a cause with a space, without the line "Kind:". With 1, fix the input
    that its first line points to and run it again, at most twice, then end as "Failures"
    lists.
-6. Run `<skill folder>/checks.cjs check demo-evidence <folder>/<id>.json`. With 1, do the
-   fix in its first line, at most twice. Then push `<qory> artifact push demo-evidence
-   --name <id> <folder>/<id>.json`. When a push of steps 4 or 6 is still refused after the
-   third attempt, end with "The run could not push its demo evidence." and record no
-   verdict.
+6. Run `<skill folder>/checks.cjs check demo-evidence --inputs <inputs> <folder>/<id>.json`.
+   With findings, do the fix in its first line, at most twice. Then push `<qory> artifact
+   push demo-evidence --name <id> <folder>/<id>.json`. When a push of steps 4 or 6 is still
+   refused after the third attempt, end with "The run could not push its demo evidence."
+   and record no verdict.
 
 ## The review
 

@@ -46,13 +46,14 @@ on. The `note` names the failed checks.
    targeted` with no path for a `targeted` row or for `test`. Type no
    command of the report.
 5. Run each call once. With 2 or 3, end as "Failures" lists. Do "A
-   check" for each check whose call exits with 1, in the order of the note.
+   check" for each check whose call exits with 1 or has a last line that says red, in the
+   order of the note.
 6. Do "A check that stays failing" for each other check, then do "The end".
 
 ## A check
 
-1. When this session made a commit, run the call of the check again. With 0, go on with
-   the next check.
+1. When this session made a commit, run the call of the check again. When it is green, go
+   on with the next check.
 2. Keep `<head>`, the commit that `git rev-parse HEAD` prints. Run `notes <agent>` with the
    Files cells, or on the Fast track each path in a code span of the first line of
    `## Track`, as "Notes in a start" lists.
@@ -65,15 +66,16 @@ on. The `note` names the failed checks.
    change an agent made".
 5. Run the call of the check, of each check that passed in step 5 of "The order of the run",
    and of each that a commit of this session fixed, each once.
-6. With 0 from each, commit with the two commands of "The end", then run `checks.cjs scope
+6. When each is green, commit with the two commands of "The end", then run `checks.cjs scope
    --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. For a fix
    in a named change request's folder, add `--folder <name>` to `scope`: it allows that
    change request's files and the conflicts of its base. With 0 from each, the check is
    fixed. When one exits with 1, run `git reset -q <head>`, never
    with `--hard`.
 
-With `blocked`, 1 from a call, or no change to commit, do "A check that stays failing". With
-2 or 3 from a call, end as "Failures" lists.
+With `blocked`, a red call, or no change to commit, do "A check that stays failing". With
+2 or 3 from a call, end as "Failures" lists. A call is red when it exits with 1, or when its
+last line says red.
 
 ## A check that stays failing
 
@@ -83,7 +85,7 @@ stays. Keep one point, with the check's name as `<Check>`:
 
 - With no call, not in the report, or at its time limit: "<Check> fails, but the run could
   not run it."
-- With 0 in step 5 of "The order of the run": "<Check> fails, but passed when the run ran
+- Green in step 5 of "The order of the run": "<Check> fails, but passed when the run ran
   it."
 - For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later
   check, and end as "A blocked criterion" or "A blocked answer" of

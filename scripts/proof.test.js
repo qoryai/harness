@@ -123,10 +123,15 @@ function call(dir, argv, deps = {}) {
       ? { spawn: require('./sh-fakes.js').pullsOf(argv[1]) } : {}),
     ...deps,
   });
-  first.check(status, err);
+  // check, scope and freeze of a step, and prove of no commit answer the session: they exit 0
+  // with findings.
+  const answers = argv[0] === 'check'
+    || (['scope', 'freeze'].includes(argv[0]) && !argv.includes('--plan'))
+    || (argv[0] === 'prove' && out.startsWith('Commit the change of the fast track'));
+  first.check(status, err, status !== 0 || answers);
   const lines = (out + (['check', 'push', 'end'].includes(argv[0]) ? err.split('\n')[0] : ''))
     .split('\n').filter(Boolean);
-  return { status, out, err, lines };
+  return { status, out, err, lines, answers };
 }
 
 // prove runs the verb prove for the run of the scene, started at commit.
@@ -157,7 +162,7 @@ function passes(result) {
 }
 
 function fails(result, ...patterns) {
-  assert.equal(result.status, 1, result.out + result.err);
+  assert.equal(result.status, result.answers ? 0 : 1, result.out + result.err);
   firstLines(result);
   const found = findings(result);
   for (const pattern of patterns) {
@@ -543,7 +548,7 @@ test('scope <step>: on the fast track it proves the commits, and an uncommitted 
   // A change that no commit has is a finding: the proof would not read it.
   fs.writeFileSync(path.join(run.dir, 'README'), 'Hello again.\n');
   const open = step('small-change');
-  assert.equal(open.status, 1, open.out);
+  assert.equal(open.status, 0, open.out);
   assert.deepEqual(open.lines, ['Commit the change, then scope again.',
     '  On the fast track, scope reads only commits: it proves the commits since the start against the kind.',
     'Checked nothing: 1 changed path not committed.']);
@@ -573,7 +578,7 @@ test('scope and freeze small-change: off the fast track both exit 2 and judge no
       '  With no --inputs, the run is on the standard track.']);
     // A step of a build plan is still judged by the build plan, which this run has none of.
     const planned = call(standard.dir, [verb, 'fix:f1', '--inputs', standard.inputs()]);
-    assert.equal(planned.status, 1, planned.out);
+    assert.equal(planned.status, 0, planned.out);
     assert.match(planned.out, NO_PLAN);
   }
   // The usage of both verbs lists the step with its track.
@@ -940,7 +945,7 @@ test('check: the proof of the fast track reads the harness home of the plugin fo
   // As the home of the plugin folder of the verb, the proof and the scan of the text both
   // stop on it.
   const got = check(ENV, { plugin: path.join(home, 'modules', 'core') });
-  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.status, 0, got.out + got.err);
   const fix = 'Start the run again with qory, which writes key-shapes.json: the scan for keys ' +
     'cannot run.';
   assert.equal(got.out.split('\n').filter((line) => line === fix).length, 2, got.out);

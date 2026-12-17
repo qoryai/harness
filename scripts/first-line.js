@@ -45,7 +45,8 @@ function verb(line) {
 }
 
 // watch returns firstLine, for the deps of main, and check, which asserts on the first lines
-// that main printed: the length of each, and its verb when status is not 0. A usage error
+// that main printed: the length of each, and its verb when status is not 0, or when found
+// says that the lines are findings, as those of a verb that exits 0 with findings. A usage error
 // (exit 2) and a crash (exit 4) print the fix on the first line of stderr. probe exits 4 with
 // its findings on stdout and nothing on stderr, so an empty stderr adds no line.
 function watch() {
@@ -56,11 +57,11 @@ function watch() {
     read: (text) => {
       for (const line of text.split('\n').filter(Boolean)) lines.push(JSON.parse(line));
     },
-    check(status, err = '') {
+    check(status, err = '', found = status !== 0) {
       if ([2, 4].includes(status) && err) lines.push(String(err).split('\n')[0]);
       for (const line of lines) {
         length(line);
-        if (status !== 0) verb(line);
+        if (found) verb(line);
       }
     },
   };

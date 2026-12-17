@@ -83,10 +83,12 @@ Give the line "Working folder: read" at each start of the developer.
    `run lint --inputs <inputs> --folder <name>`, `run build --inputs <inputs> --folder
    <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each folder of the
    change.
-   - When `prove` exits with 1 and its first line starts with "Commit the change of the
-     fast track", do "A session with no commit", and run no later call.
+   - When the first line of `prove` starts with "Commit the change of the fast track", do
+     "A session with no commit", and run no later call.
    - Any other `prove` that exits with 1: do "Escalation", and run no later call.
-   - Any other call that exits with 1: do "A step that fails", and run no later call.
+   - Any other call that exits with 1, a `run` whose last line says red, or a red `freeze`,
+     whose last line starts with "Froze nothing" or "Checked": do "A step that fails", and
+     run no later call.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 8. Run `step end <step> done --report <file>`, with the report of the developer and
    `--attempt <agent>,developer,thinking`.
@@ -111,10 +113,10 @@ No exit of a call of this section ends the run or fails the step.
    the checkout, where `<base>` is the `base` of the last row of `steps` in
    `<folder>/.reports/build-ledger.json`. Run `<skill folder>/checks.cjs screens --inputs
    <inputs> --files <folder>/.notes/step-files.txt`.
-   - With 0 and a folder of the change not read yet, write the two lists of that folder's
-     checkout to the same file, each path with `<name>: ` before it, with its commit in
-     `qory.start_commits` as `<base>`, and run `screens` again.
-   - With 1, go on with step 2.
+   - With a last line that ends with "with no demo criterion.", go on with step 2.
+   - With another last line, exit 0 and a folder of the change not read yet, write the two
+     lists of that folder's checkout to the same file, each path with `<name>: ` before it,
+     with its commit in `qory.start_commits` as `<base>`, and run `screens` again.
    - Otherwise write "The run took no picture of the changed pages: " and the last line of
      `screens` with 0, or its first line, in your output, and skip the rest of this
      section.
@@ -192,11 +194,11 @@ Do this section in place of the rest of the run in the first of these cases:
      check of the Fast track".
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
 3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
-   <folder>/build-report.md`. With exit 0, push the report as "Push only what changed" and
-   "Check before each push" of `running-a-workflow` list, with this call as the `check`:
-   `<qory> artifact push build-report <folder>/build-report.md`. When the push fails, run
-   steps 2 and 3 again, at most twice more. With any other exit of the check, or when the
-   third push fails, push no report and go on.
+   <folder>/build-report.md`. With no finding, push the report as "Push only what changed"
+   and "Check before each push" of `running-a-workflow` list, with this call as the
+   `check`: `<qory> artifact push build-report <folder>/build-report.md`. When the push
+   fails, run steps 2 and 3 again, at most twice more. With findings, any other exit of the
+   check, or when the third push fails, push no report and go on.
 4. End as "Points" of `running-a-workflow` lists, from its `check points` on, with the
    `points.json` of step 2, and no other point.
 
@@ -211,22 +213,23 @@ Do this section after the last step of the session that ended done or replayed.
    fails and a report whose last word is `blocked` end the run as "Failures" of
    `running-a-workflow` lists.
 2. Run `<skill folder>/checks.cjs report-build --fast --inputs <inputs>`.
-   - With 0, go on with step 3.
    - With exit 1 and a last line that starts with "Wrote no file: the proof", start no
      agent. When the first line starts with "Commit the change of the fast track", write no
      report, and do "The end", with the line "The build report did not change, so the run
      pushed no new version." Otherwise end as "A step that fails" lists, without its `step
      end`, with the cause "the change did not pass the check of the Fast track".
-   - With any other exit 1, start ${qory:agents/submission-writer} again with each line
-     that `report-build` printed quoted, at most twice, check its report, and run
-     `report-build --fast` again after each start. When it still exits with 1, end as
-     "Points" of `running-a-workflow` lists, with one `run_again` point: "The change is not
-     ready, because the text of the change still breaks the rules for it." Print the first
-     line of `report-build` in your output.
+   - With 0 and a last line that starts with "Wrote no file", start
+     ${qory:agents/submission-writer} again with each line that `report-build` printed
+     quoted, at most twice, check its report, and run `report-build --fast` again after each
+     start. When its last line still starts with "Wrote no file", end as "Points" of
+     `running-a-workflow` lists, with one `run_again` point: "The change is not ready,
+     because the text of the change still breaks the rules for it." Print the first line of
+     `report-build` in your output.
+   - With 0 and any other last line, go on with step 3.
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
 3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
    <folder>/build-report.md`.
-   - With exit 1, start no agent. Run
+   - With findings, start no agent. Run
      `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, then end as "Points"
      of `running-a-workflow` lists, with one `run_again` point: "The change is not ready,
      because the build report differs from the records of the run." Print the first line

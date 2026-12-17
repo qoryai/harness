@@ -166,6 +166,12 @@ function resolve(cwd, env, commit) {
   return ran.status === 0 && ran.stdout.trim() === commit ? commit : null;
 }
 
+// descends reports whether the checkout at cwd has commit and head descends from it.
+function descends(cwd, env, commit, head) {
+  return Boolean(resolve(cwd, env, commit) && head) &&
+    git(cwd, ['merge-base', '--is-ancestor', commit, head], { env }).status === 0;
+}
+
 // changes returns each path of the checkout that differs from HEAD, as git status lists it
 // from the top of the checkout: changed, staged, deleted and untracked files that git does
 // not ignore, and each untracked .gitignore file, which git may ignore, since its patterns
@@ -527,7 +533,7 @@ function checkout(Missing, io) {
 }
 
 module.exports = {
-  SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, changes, baseMerge, inProgress,
+  SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, descends, changes, baseMerge, inProgress,
   resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince, unpushed, emptyTree,
   emptyBlob, names, isQory, checkout, stagedTree,
 };
