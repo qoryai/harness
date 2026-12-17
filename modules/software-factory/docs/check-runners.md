@@ -371,7 +371,9 @@ With demo scenarios in Build and a `serve` row, the lock adds the step `film` to
 manifest, after the steps of the checks and outside `put_back.steps`
 (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1520-1521`, `:1913-1915`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
-`/opt/qory/harness`, and `inputs: ["demo-script"]`. It has the full-suite limit and no
+`/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
+run variables that the demo scripts list in `variables`. A type action of the variable
+`<name>` types the value of `AGENT_<name>`. It has the full-suite limit and no
 `read_only` place.
 
 Its command, `film steps`, starts no app. It reads the newest version of each script under

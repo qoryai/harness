@@ -62,6 +62,8 @@
 //                         It films each demo script of QORY_STEP_INPUTS/demo-script/ as film
 //                         <scenario> --film does, against QORY_APP_ADDRESS, and starts
 //                         nothing; a script with the evidence pictures gets its pictures too.
+//                         A type action of a variable <name> types AGENT_<name>, which qory
+//                         gives the step.
 //                         A film over the limit gets film recode, then film frames. It copies
 //                         the film, its captions, the pictures, the frames and failed.json of
 //                         each scenario to QORY_STEP_OUTPUT/<scenario>/, and writes what each
@@ -121,6 +123,8 @@ const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
 const { FILM_HEIGHT, PAGE_WIDTHS: WIDTHS, PAGES_FILE } = require('../lib/capture.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
+const { variablesOf } = require('../lib/replay.cjs');
+const runLists = require('../lib/run-lists.cjs');
 const { appStart } = require('../lib/runner.cjs');
 const startOf = require('../lib/start.cjs');
 const { ARTIFACTS_USAGE } = startOf;
@@ -134,11 +138,12 @@ const USAGE = 'Give film a scenario id, or recode, frames, todo, record, steps, 
   'with their arguments.';
 // The step film that the acceptance lock writes when Build has demo scenarios and the step
 // manifest starts the app. Its command runs this verb from the harness home that qory binds
-// for a step with harness. STEP_RESULT is its result file, in the repository's folder.
+// for a step with harness, and with variables, qory gives it the run variables that the demo
+// scripts list in variables. STEP_RESULT is its result file, in the repository's folder.
 const STEP_RESULT = '.qory/film-steps.json';
 const FILM_STEP = Object.freeze({ id: 'film',
   command: 'node /opt/qory/harness/modules/core/skills/running-a-workflow/checks.cjs film steps',
-  result_file: STEP_RESULT, read_only: Object.freeze([]), harness: true });
+  result_file: STEP_RESULT, read_only: Object.freeze([]), harness: true, variables: true });
 // The files of a scenario that film steps copies to the output folder: the film, its captions,
 // the pictures and failed.json; and the folder frames of film frames.
 const KEPT = /^(scenario-[1-9][0-9]?(\.mp4|\.vtt|-step-[1-9][0-9]?\.png)|failed\.json)$/;
@@ -1073,9 +1078,16 @@ module.exports = (lib) => {
     try {
       for (const script of scripts) {
         const id = script.scenario;
+        // A type action types the variable <name>; qory gives the step AGENT_<name>.
+        const env = { ...io.env };
+        for (const name of variablesOf([...(script.setup || []),
+          ...script.steps.flatMap((one) => one.actions)])) {
+          if (io.env[`AGENT_${name}`] !== undefined) env[name] = io.env[`AGENT_${name}`];
+        }
+        runLists.bindHome(env, runLists.boundHome(io.env));
         // Each scenario gets a film, and one with the evidence pictures its pictures too, so
         // that record-demos has the film of a step that a picture cannot show.
-        let got = printed(io, () => shoot(io, work, { id, serve, script, film: true,
+        let got = printed(io, () => shoot({ ...io, env }, work, { id, serve, script, film: true,
           pictures: script.evidence === 'pictures' }));
         if (got.status === 4) got = printed(io, () => recodeOf(io, id, work));
         if ([0, 5].includes(got.status)) {

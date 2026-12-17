@@ -2147,8 +2147,12 @@ test('film steps: films the demo scripts of the inputs against the running app, 
     }
     const output = path.join(tmp, `output-${++folders}`);
     fs.mkdirSync(output);
-    const done = call(['film', 'steps'], { ...here.deps, env: { ...here.deps.env,
-      QORY_APP_ADDRESS: address, QORY_STEP_INPUTS: inputs, QORY_STEP_OUTPUT: output } });
+    // qory gives the step the run variable AGENT_DEMO_PASSWORD, which the sign-in types as
+    // DEMO_PASSWORD.
+    const { DEMO_PASSWORD: password, ...rest } = here.deps.env;
+    const done = call(['film', 'steps'], { ...here.deps, env: { ...rest,
+      AGENT_DEMO_PASSWORD: password, QORY_APP_ADDRESS: address, QORY_STEP_INPUTS: inputs,
+      QORY_STEP_OUTPUT: output } });
     assert.equal(done.status, 0, done.out + done.err);
     const result = JSON.parse(fs.readFileSync(path.join(here.dir, '.qory', 'film-steps.json'),
       'utf8'));

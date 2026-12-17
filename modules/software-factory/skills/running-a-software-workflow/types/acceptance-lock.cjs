@@ -2007,9 +2007,9 @@ module.exports = (lib) => {
   // in the inputs.json of the run, or of the entry of a folder, and none outside a run, and the
   // full-suite limit as its minutes (settingsOf). start is the app of the plan's serve row
   // (startOf), and without the plan the start of the manifest. With start, a manifest with a
-  // step film gets filmed with its minutes: only that step may have harness. Inputs that
-  // cannot be read give their finding ahead of those on put_back.keep, on a manifest that
-  // differs from the lock, and on the history of a repository.
+  // step film gets filmed with its minutes: only that step may have harness or variables.
+  // Inputs that cannot be read give their finding ahead of those on put_back.keep, on a
+  // manifest that differs from the lock, and on the history of a repository.
   function verifyManifest(data, io) {
     const stored = data.step_manifest;
     // A file that lockedFiles stops on has its finding, and the manifest adds nothing to it.

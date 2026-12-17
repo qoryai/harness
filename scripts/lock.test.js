@@ -5813,7 +5813,7 @@ test('lock --verify finds a changed app start, and takes it as written without t
   exitsWith(verify(root, work, [], verifyOf(root, work).qory), 0);
 });
 
-test('lock writes the step film with demo scenarios and an app, and only film has harness', () => {
+test('lock writes the step film with demo scenarios and an app, and only film has harness and variables', () => {
   // Catches: a lock of Build with demo scenarios that films nothing in Verify, a step film with
   // no app to film, and a check of the lock that gets the harness home.
   const work = working();
@@ -5836,7 +5836,8 @@ test('lock writes the step film with demo scenarios and an app, and only film ha
   // The step film has the full-suite limit, 60 minutes by default.
   assert.deepEqual(manifest.steps.at(-1), { id: 'film', command: 'node /opt/qory/harness/' +
     'modules/core/skills/running-a-workflow/checks.cjs film steps',
-  result_file: '.qory/film-steps.json', read_only: [], harness: true, minutes: 60 });
+  result_file: '.qory/film-steps.json', read_only: [], harness: true, variables: true,
+    minutes: 60 });
   assert.deepEqual(manifest.inputs, ['demo-script']);
   assert.equal(manifest.put_back.steps.includes('film'), false);
   // No demo scenarios, or no app: no step film.
@@ -5856,10 +5857,12 @@ test('lock writes the step film with demo scenarios and an app, and only film ha
       return qory ? verify(root, work, [], verifyOf(root, work).qory) : verify(root, work);
     };
     exitsWith(verifyWith(() => {}), 0);
-    const result = verifyWith((one) => { one.steps[0].harness = true; });
-    exitsWith(result, 1);
-    assert.equal(result.lines[1], '  /steps/0/harness is true, and the lock ' +
-      `${qory ? '' : 'and build-plan version 1 '}give${qory ? 's' : ''} null.`);
+    for (const member of ['harness', 'variables']) {
+      const result = verifyWith((one) => { one.steps[0][member] = true; });
+      exitsWith(result, 1);
+      assert.equal(result.lines[1], `  /steps/0/${member} is true, and the lock ` +
+        `${qory ? '' : 'and build-plan version 1 '}give${qory ? 's' : ''} null.`);
+    }
   }
 });
 
