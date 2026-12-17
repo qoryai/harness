@@ -4,6 +4,7 @@
 // permissionDecisionReason. With no decision, the call runs.
 'use strict';
 
+require('./hook-env.cjs').load();
 const { readGuardInput, safeDecide } = require('./reports-guard.cjs');
 
 const KINDS = {

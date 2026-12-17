@@ -6,4 +6,6 @@
 // agent_type in the input.
 'use strict';
 
+// Claude Code gives the project folder as the hook's argument.
+require('./hook-env.cjs').load({ CLAUDE_PROJECT_DIR: process.argv[2] });
 require('./tool-guard.cjs').run({ runtime: 'claude' });

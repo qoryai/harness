@@ -7,7 +7,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "case \"$QORY_RUN_ID\" in '') ;; *) /usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT -u LD_LIBRARY_PATH -u NODE_COMPILE_CACHE -u OPENSSL_CONF node \"$QORY_HARNESS_HOME/hooks/tool-guard-claude.cjs\" || /usr/bin/env -i /bin/sh -c 'echo \"Report this error in your output: the tool guard did not run.\" >&2; exit 2' ;; esac",
+            "command": "/usr/bin/env",
+            "args": ["-i", "$QORY_NODE", "$QORY_HARNESS_HOME/hooks/tool-guard-claude.cjs",
+              "${CLAUDE_PROJECT_DIR}"],
             "timeout": 120,
             "onFailure": "block"
           }
@@ -19,7 +21,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT -u LD_LIBRARY_PATH -u NODE_COMPILE_CACHE -u OPENSSL_CONF node \"$QORY_HARNESS_HOME/hooks/tool-guard-claude.cjs\"",
+            "command": "/usr/bin/env",
+            "args": ["-i", "$QORY_NODE", "$QORY_HARNESS_HOME/hooks/tool-guard-claude.cjs",
+              "${CLAUDE_PROJECT_DIR}"],
             "timeout": 30
           }
         ]
@@ -30,7 +34,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT -u LD_LIBRARY_PATH -u NODE_COMPILE_CACHE -u OPENSSL_CONF node \"$QORY_HARNESS_HOME/hooks/end-gate-claude.cjs\"",
+            "command": "/usr/bin/env",
+            "args": ["-i", "$QORY_NODE", "$QORY_HARNESS_HOME/hooks/end-gate-claude.cjs",
+              "${CLAUDE_PROJECT_DIR}"],
             "timeout": 180
           }
         ]

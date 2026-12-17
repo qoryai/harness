@@ -11,6 +11,7 @@
 // failClosed off, so a pass runs the call, and so does a guard that runs past its timeout. A call for which decide throws is denied by safeDecide.
 'use strict';
 
+require('./hook-env.cjs').load();
 const { readGuardInput, safeDecide } = require('./reports-guard.cjs');
 
 const { input, reason: unreadable } = readGuardInput();

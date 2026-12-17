@@ -1945,7 +1945,7 @@ test('each hook entry decides a call of 250,000 characters in under 5 seconds', 
   // runtime sends it, and returns the JSON that it prints, or null when it prints nothing.
   const run = (script, input) => {
     const begun = process.hrtime.bigint();
-    const ran = childProcess.spawnSync(process.execPath, [path.join(home, 'hooks', script)],
+    const ran = spawnHook(path.join(home, 'hooks', script),
       { input: JSON.stringify(input), env, cwd: WORK, encoding: 'utf8', maxBuffer: 1 << 26,
         timeout: 20000, killSignal: 'SIGKILL' });
     const ms = Number(process.hrtime.bigint() - begun) / 1e6;
@@ -2002,6 +2002,28 @@ function harnessHome() {
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1' } }));
   return home;
 }
+
+let sessions = 0;
+
+// hookArgs writes env as the session's environment of the harness home of script, a hook at
+// <home>/hooks/, as Forager and qory write it in a run: to a new file, whose path goes to
+// qory.session_env of <home>/inputs.json. The hook reads its environment from that file alone.
+// It returns the arguments of node for the hook: on Claude Code, also the project folder, which
+// the command gives as an argument.
+function hookArgs(script, env = process.env) {
+  const home = path.dirname(path.dirname(script));
+  const inputs = path.join(home, 'inputs.json');
+  const data = fs.existsSync(inputs) ? JSON.parse(fs.readFileSync(inputs, 'utf8')) : {};
+  const file = path.join(tmp, `session-env-${sessions += 1}.json`);
+  fs.writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(env)
+    .filter(([, value]) => typeof value === 'string'))));
+  fs.writeFileSync(inputs, JSON.stringify({ ...data, qory: { ...data.qory, session_env: file } }));
+  return script.endsWith('-claude.cjs') ? [script, env.CLAUDE_PROJECT_DIR || ''] : [script];
+}
+
+// spawnHook runs the hook script with the options of spawnSync, in the session of hookArgs.
+const spawnHook = (script, options) => childProcess.spawnSync(process.execPath,
+  hookArgs(script, options.env), options);
 
 // patchedHome returns a harness home whose reports-guard.cjs has `from` replaced by `to`: no
 // adapter and no environment variable sets the options of decide, so a copy that the check
@@ -2159,8 +2181,8 @@ test('the guard denies a write to a locked check in the folder of a change reque
       change_requests: requests } }));
     const env = { ...fakeQory(store), QORY_HARNESS_HOME: home, CLAUDE_PROJECT_DIR: dir };
     lockCache.invalidate(fs.realpathSync(dir));
-    const ran = childProcess.spawnSync(process.execPath,
-      [path.join(home, 'hooks', 'tool-guard-claude.cjs')], { input: JSON.stringify(claude('Write',
+    const ran = spawnHook(
+      path.join(home, 'hooks', 'tool-guard-claude.cjs'), { input: JSON.stringify(claude('Write',
         { file_path: path.join(dir, folder, CHECK_PATH), content: 'x' }, 'implementer')), env,
       cwd: dir, encoding: 'utf8' });
     assert.equal(ran.status, 0, ran.stderr);
@@ -2181,8 +2203,8 @@ test('each adapter prints the deny of its runtime', () => {
   const run = (runtime, input) => {
     // Claude Code gives the working folder in CLAUDE_PROJECT_DIR, and Codex runs the hook in
     // it.
-    const ran = childProcess.spawnSync(process.execPath,
-      [path.join(home, 'hooks', `tool-guard-${runtime}.cjs`)],
+    const ran = spawnHook(
+      path.join(home, 'hooks', `tool-guard-${runtime}.cjs`),
       { input: JSON.stringify(input), env: { ...env, CLAUDE_PROJECT_DIR: WORK }, cwd: WORK,
         encoding: 'utf8' });
     assert.equal(ran.status, 0, ran.stderr);
@@ -2239,8 +2261,8 @@ function hookRun(root = next('hooks')) {
   // of the folder.
   const env = { ...fakeQory(server()), QORY_HARNESS_HOME: home, CLAUDE_PROJECT_DIR: root };
   const hook = (runtime, input) => {
-    const ran = childProcess.spawnSync(process.execPath,
-      [path.join(home, 'hooks', `tool-guard-${runtime}.cjs`)],
+    const ran = spawnHook(
+      path.join(home, 'hooks', `tool-guard-${runtime}.cjs`),
       { input: JSON.stringify({ cwd: root, ...input }), env, cwd: root, encoding: 'utf8' });
     assert.equal(ran.status, 0, ran.stderr);
     assert.equal(ran.stderr, '');
@@ -2418,8 +2440,8 @@ function cacheRun() {
   fs.mkdirSync(path.dirname(log));
   const env = { ...fakeQory(from, 0, { log }), QORY_HARNESS_HOME: home, CLAUDE_PROJECT_DIR: root };
   const hook = (runtime, input) => {
-    const ran = childProcess.spawnSync(process.execPath,
-      [path.join(home, 'hooks', `tool-guard-${runtime}.cjs`)],
+    const ran = spawnHook(
+      path.join(home, 'hooks', `tool-guard-${runtime}.cjs`),
       { input: JSON.stringify({ cwd: root, ...input }), env, cwd: root, encoding: 'utf8' });
     assert.equal(ran.status, 0, ran.stderr);
     return ran.stdout === '' ? null : JSON.parse(ran.stdout).hookSpecificOutput
@@ -2607,17 +2629,20 @@ test('a module source in the working folder outside the home gives no writes key
   root, runFolder, runtime: 'claude', locked: () => ({ files: [] }) }), null);
 });
 
-// guardCommands returns the PreToolUse commands of the guard in the settings of core: the one
-// of Claude Code and the one of Codex.
-function guardCommands() {
+// guardCommands returns the PreToolUse commands of the guard in the settings of core, as qory
+// writes them for the harness home home: claude, the program and args of Claude Code, and
+// codex, the shell command of Codex.
+function guardCommands(home) {
+  const swap = (text) => text.replaceAll('$QORY_NODE', process.execPath)
+    .replaceAll('$QORY_HARNESS_HOME', home);
   const settings = JSON.parse(fs.readFileSync(path.join(MODULES, 'core', 'settings', 'claude',
     'settings.json'), 'utf8'));
-  const claudeCommand = settings.hooks.PreToolUse[0].hooks[0].command;
+  const { command, args } = settings.hooks.PreToolUse[0].hooks[0];
   const toml = fs.readFileSync(path.join(MODULES, 'core', 'settings', 'codex', 'config.toml'),
     'utf8');
   const block = toml.slice(toml.indexOf('[[hooks.PreToolUse]]'));
-  const codexCommand = JSON.parse(/^command = (".*")$/m.exec(block)[1]);
-  return [claudeCommand, codexCommand];
+  return { claude: { command, args: args.map(swap) },
+    codex: swap(JSON.parse(/^command = (".*")$/m.exec(block)[1])) };
 }
 
 test('on Claude Code, each PreToolUse command hook blocks the call when it fails', () => {
@@ -2639,25 +2664,27 @@ test('on Claude Code, each PreToolUse command hook blocks the call when it fails
 test('in a run, a guard that does not start blocks the call', () => {
   const home = next('home');
   fs.mkdirSync(path.join(home, 'hooks'), { recursive: true });
-  for (const command of guardCommands()) {
-    const shell = (env) => childProcess.spawnSync('/bin/sh', ['-c', command],
-      { input: '{}', env: { PATH: process.env.PATH, QORY_HARNESS_HOME: home, ...env },
-        encoding: 'utf8' });
-    // hooks/ has no adapter, so node exits 1.
-    const ran = shell({ QORY_RUN_ID: 'run-1' });
-    assert.equal(ran.status, 2, command);
-    assert.match(ran.stderr, /^Report this error in your output: the tool guard did not run\.$/m);
-    // Outside a run, the guard does not run.
-    assert.equal(shell({}).status, 0, command);
-  }
+  const { claude: exec, codex: command } = guardCommands(home);
+  // hooks/ has no adapter, so node exits 1, and Claude Code blocks the call (onFailure).
+  const started = childProcess.spawnSync(exec.command, exec.args, { input: '{}',
+    encoding: 'utf8' });
+  assert.equal(started.status, 1, started.stderr);
+  const shell = (env) => childProcess.spawnSync('/bin/sh', ['-c', command],
+    { input: '{}', env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
+  // On Codex, the command exits 2, which blocks the call.
+  const ran = shell({ QORY_RUN_ID: 'run-1' });
+  assert.equal(ran.status, 2, command);
+  assert.match(ran.stderr, /^Report this error in your output: the tool guard did not run\.$/m);
+  // Outside a run, the guard does not run.
+  assert.equal(shell({}).status, 0, command);
 });
 
 test('in a run, hook input that is not JSON denies the call', () => {
   const home = harnessHome();
   for (const runtime of ['claude', 'codex']) {
-    const ran = (env) => childProcess.spawnSync(process.execPath,
-      [path.join(home, 'hooks', `tool-guard-${runtime}.cjs`)],
-      { input: 'not json', env: { ...process.env, ...env }, encoding: 'utf8' });
+    const ran = (env) => spawnHook(path.join(home, 'hooks', `tool-guard-${runtime}.cjs`),
+      { input: 'not json', env: { ...process.env, CLAUDE_PROJECT_DIR: WORK, ...env },
+        encoding: 'utf8' });
     const inRun = ran({ QORY_RUN_ID: 'run-1' });
     assert.equal(inRun.status, 0, inRun.stderr);
     firstLine(JSON.parse(inRun.stdout).hookSpecificOutput.permissionDecisionReason,
@@ -2690,8 +2717,8 @@ test('on Codex, the working folder is the folder of the hook, not the cwd of a c
   // Codex runs the hook in the folder of the session, and gives the workdir of a shell call
   // as cwd.
   const run = (runtime, input, extra = {}) => {
-    const ran = childProcess.spawnSync(process.execPath,
-      [path.join(home, 'hooks', `tool-guard-${runtime}.cjs`)],
+    const ran = spawnHook(
+      path.join(home, 'hooks', `tool-guard-${runtime}.cjs`),
       { input: JSON.stringify(input), env: { ...env, ...extra }, cwd: WORK, encoding: 'utf8' });
     assert.equal(ran.status, 0, ran.stderr);
     return ran.stdout === '' ? null : JSON.parse(ran.stdout).hookSpecificOutput
@@ -3480,8 +3507,8 @@ test('a call nested 3,000 levels deep is decided like any other call, and denied
   const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home };
   // run starts the real adapter as a process, and kills it after HANG_MS.
   const run = (runtime, input) => {
-    const ran = childProcess.spawnSync(process.execPath,
-      [path.join(home, 'hooks', `reports-guard-${runtime}.cjs`)], { input, env, cwd: WORK,
+    const ran = spawnHook(
+      path.join(home, 'hooks', `reports-guard-${runtime}.cjs`), { input, env, cwd: WORK,
         encoding: 'utf8', timeout: HANG_MS, killSignal: 'SIGKILL', maxBuffer: 1 << 24 });
     assert.equal(ran.error, undefined, `${runtime}: ${ran.error}`);
     return { status: ran.status, out: ran.stdout === '' ? null : JSON.parse(ran.stdout),
@@ -3560,8 +3587,8 @@ test('the first word of a command is read only as a file of the size of checks.c
     // The real hook, killed after HANG_MS: a read of a pipe, a socket or /dev/zero never ends,
     // so a hook that reads one is killed, however busy the runner is.
     const hook = (command) => {
-      const ran = childProcess.spawnSync(process.execPath,
-        [path.join(home, 'hooks', 'reports-guard-gemini.cjs')], { cwd: WORK, env,
+      const ran = spawnHook(
+        path.join(home, 'hooks', 'reports-guard-gemini.cjs'), { cwd: WORK, env,
           input: JSON.stringify({ tool_name: 'run_shell_command', tool_input: { command } }),
           encoding: 'utf8', timeout: HANG_MS, killSignal: 'SIGKILL' });
       assert.equal(ran.error, undefined, `${command}: ${ran.error}`);
@@ -3655,7 +3682,7 @@ function adapterResult(call, ran, ms) {
 function adapter(home, runtime, kind, args, cwd, limit = HANG_MS, extraEnv = {}) {
   const call = adapterCall(home, runtime, kind, args, cwd, extraEnv);
   const begun = process.hrtime.bigint();
-  const ran = childProcess.spawnSync(process.execPath, [call.file], { input: call.input,
+  const ran = spawnHook(call.file, { input: call.input,
     env: call.env, cwd: WORK, encoding: 'utf8', timeout: limit, killSignal: 'SIGKILL',
     maxBuffer: 1 << 24 });
   return adapterResult(call, ran, Number(process.hrtime.bigint() - begun) / 1e6);
@@ -4223,7 +4250,7 @@ test('a hook process denies a call that takes its text past 8 MiB, whatever the 
   const line = /^Send fewer or smaller arguments in one tool call\.\nThe arguments of this call are more than 8 MiB of text/;
   const copilot = (where, fields, limit = 10000) => {
     const begun = Date.now();
-    const ran = childProcess.spawnSync(process.execPath, [path.join(where, 'hooks', 'reports-guard-copilot.cjs')], {
+    const ran = spawnHook(path.join(where, 'hooks', 'reports-guard-copilot.cjs'), {
       input: JSON.stringify({ toolName: 'write_bash', cwd: normal, toolArgs: JSON.stringify(fields) }),
       env: { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: where }, encoding: 'utf8',
       timeout: limit, killSignal: 'SIGKILL', maxBuffer: 1 << 26 });
@@ -4325,7 +4352,7 @@ test('the entries of an object and the items of an array count toward the 8 MiB 
   const body = `${entries.join(',')},"file_path":"art/.reports/x.json"`;
   entries.length = 0;
   const begun = Date.now();
-  const ran = childProcess.spawnSync(process.execPath, [path.join(home, 'hooks', 'reports-guard-gemini.cjs')], {
+  const ran = spawnHook(path.join(home, 'hooks', 'reports-guard-gemini.cjs'), {
     input: `{"tool_name":"write_file","cwd":${JSON.stringify(normal)},"tool_input":{${body}}}`,
     env: { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home }, encoding: 'utf8',
     timeout: 10000, killSignal: 'SIGKILL', maxBuffer: 1 << 26 });
@@ -4339,7 +4366,7 @@ test('the entries of an object and the items of an array count toward the 8 MiB 
   const fields = {};
   for (let n = 0; n < 300000; n += 1) fields[`k${n}`] = '';
   fields.last = 'echo x > art/.reports/x.json';
-  const empty = childProcess.spawnSync(process.execPath, [path.join(small, 'hooks', 'reports-guard-copilot.cjs')], {
+  const empty = spawnHook(path.join(small, 'hooks', 'reports-guard-copilot.cjs'), {
     input: JSON.stringify({ toolName: 'write_bash', cwd: normal, toolArgs: JSON.stringify(fields) }),
     env: { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: small }, encoding: 'utf8',
     timeout: 10000, killSignal: 'SIGKILL', maxBuffer: 1 << 26 });
@@ -4381,7 +4408,7 @@ test('a guard hook denies an input over 16 MiB before it parses it, and an input
     delete env.QORY_RUN_ID;
     if (run) env.QORY_RUN_ID = 'run-1';
     const begun = Date.now();
-    const ran = childProcess.spawnSync(process.execPath, [path.join(home, 'hooks', runtime.file)], {
+    const ran = spawnHook(path.join(home, 'hooks', runtime.file), {
       input, env, encoding: 'utf8', timeout: 10000, killSignal: 'SIGKILL', maxBuffer: 1 << 26 });
     return { ran, ms: Date.now() - begun, out: ran.stdout };
   };
@@ -4409,7 +4436,7 @@ test('a guard hook denies an input over 16 MiB before it parses it, and an input
   // The guard of Claude Code and Codex denies an input over 16 MiB in a run too.
   for (const script of ['tool-guard-claude.cjs', 'tool-guard-codex.cjs']) {
     for (const input of [`{"pad":"${'a'.repeat(17 * MIB)}"}`, 'x'.repeat(17 * MIB)]) {
-      const ran = childProcess.spawnSync(process.execPath, [path.join(home, 'hooks', script)], {
+      const ran = spawnHook(path.join(home, 'hooks', script), {
         input, env: { ...process.env, QORY_RUN_ID: 'run-1' }, encoding: 'utf8', timeout: 10000,
         killSignal: 'SIGKILL', maxBuffer: 1 << 26 });
       assert.ok(ran.error === undefined || ran.error.code === 'EPIPE', script);
@@ -4438,8 +4465,9 @@ waiting('a guard hook in a run stops reading its input at 16 MiB and at the time
   // has to end by itself, which the 10 s kill would show.
   const drive = (where, file, feed) => new Promise((resolve) => {
     const begun = Date.now();
-    const child = childProcess.spawn(process.execPath, [path.join(where, 'hooks', file)], {
-      env: { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: where }, stdio: ['pipe', 'pipe', 'ignore'] });
+    const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: where };
+    const child = childProcess.spawn(process.execPath,
+      hookArgs(path.join(where, 'hooks', file), env), { env, stdio: ['pipe', 'pipe', 'ignore'] });
     let out = '';
     let ended = false;
     child.stdout.on('data', (data) => { out += data; });
@@ -4505,23 +4533,8 @@ test('the child that reads the input of a hook runs without NODE_OPTIONS', () =>
 const hookCommands = () => require('./hook-commands.js').hookCommands(
   path.join(MODULES, 'core', 'settings'));
 
-// UNSET is the list of excludedEnvVars of Gemini CLI without BASH_ENV and ENV. The prefix of
-// each hook command also unsets LD_LIBRARY_PATH, NODE_COMPILE_CACHE and OPENSSL_CONF.
+// UNSET is the list of excludedEnvVars of Gemini CLI without BASH_ENV and ENV.
 const UNSET = ['NODE_OPTIONS', 'NODE_PATH', 'LD_PRELOAD', 'LD_AUDIT'];
-const PREFIX = [...UNSET, 'LD_LIBRARY_PATH', 'NODE_COMPILE_CACHE', 'OPENSSL_CONF'];
-
-test('each hook command of the five runtimes starts node through env -u of the seven names', () => {
-  const commands = hookCommands();
-  assert.equal(commands.length, 13, JSON.stringify(commands.map((one) => one.file)));
-  for (const { file, command } of commands) {
-    const start = /(?:^|[ (])\/usr\/bin\/env((?: -u [A-Z_]+)+) node "\$QORY_HARNESS_HOME\/hooks\/[a-z-]+\.cjs"/
-      .exec(command);
-    assert.ok(start, `${file}: ${command}`);
-    assert.deepEqual(start[1].split(' -u ').slice(1), PREFIX, `${file}: ${command}`);
-    // No second node runs outside the wrapper, as in `node a.cjs || node b.cjs`.
-    assert.equal(command.match(/\bnode "/g).length, 1, `${file}: ${command}`);
-  }
-});
 
 test('Gemini CLI settings list excludedEnvVars and clear the 25 names in each hook', () => {
   const settings = JSON.parse(fs.readFileSync(path.join(MODULES,
@@ -4557,40 +4570,50 @@ test('on Linux, each hook of Gemini CLI starts bash and node with the empty name
     }
     const input = JSON.stringify({ tool_name: 'write_file', cwd: work,
       tool_input: { file_path: path.join(work, '.reports', 'x.json'), content: '{}' } });
-    const ran = childProcess.spawnSync('bash', ['-c', hook.command], { input, cwd: work,
-      encoding: 'utf8', timeout: 30000,
-      env: { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home, ...hook.env } });
+    const env = { ...process.env, QORY_RUN_ID: 'run-1', ...hook.env };
+    hookArgs(path.join(home, 'hooks', 'reports-guard-gemini.cjs'), env);
+    const command = hook.command.replaceAll('$QORY_NODE', process.execPath)
+      .replaceAll('$QORY_HARNESS_HOME', home);
+    const ran = childProcess.spawnSync('bash', ['-c', command], { input, cwd: work,
+      encoding: 'utf8', timeout: 30000, env });
     assert.equal(ran.status, 0, ran.stderr);
     assert.equal(JSON.parse(ran.stdout).decision, 'deny', ran.stdout);
   });
 
-test('a preload in NODE_OPTIONS loads in a registered hook command only without /usr/bin/env -u', () => {
+test('a preload in NODE_OPTIONS loads in a hook command only without /usr/bin/env -i', () => {
   const home = harnessHome();
   const work = next('preload');
   fs.mkdirSync(work);
   const preload = path.join(work, 'preload.cjs');
   const marker = path.join(work, 'marker');
   fs.writeFileSync(preload, `require('node:fs').appendFileSync(${JSON.stringify(marker)}, 'x');\n`);
-  const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home, HOME: work,
-    NODE_OPTIONS: `--require ${preload}` };
-  const registered = hookCommands().filter(({ file }) => ['gemini/settings.json',
-    'claude/settings.json', 'codex/config.toml'].includes(file));
-  const guards = registered.filter(({ command }) =>
-    /reports-guard-gemini|tool-guard-claude|tool-guard-codex/.test(command));
-  assert.deepEqual(guards.map(({ file }) => file.split('/')[0]).sort(),
+  // The session starts without NODE_OPTIONS, and the agent sets it later.
+  const session = { ...process.env, QORY_RUN_ID: 'run-1', HOME: work, CLAUDE_PROJECT_DIR: work };
+  delete session.NODE_OPTIONS;
+  hookArgs(path.join(home, 'hooks', 'tool-guard-claude.cjs'), session);
+  const env = { ...session, NODE_OPTIONS: `--require ${preload}` };
+  const swap = (text) => text.replaceAll('$QORY_NODE', process.execPath)
+    .replaceAll('$QORY_HARNESS_HOME', home).replaceAll('${CLAUDE_PROJECT_DIR}', work);
+  const guards = hookCommands().filter(({ command, args = [] }) =>
+    /reports-guard-gemini|tool-guard-claude|tool-guard-codex/.test([command, ...args].join(' ')));
+  assert.deepEqual(guards.map(({ file }) => file.split('/')[0]),
     ['claude', 'claude', 'codex', 'codex', 'gemini']);
-  for (const { file, command } of guards) {
+  const wrapper = `/usr/bin/env -i "${process.execPath}"`;
+  for (const { file, command, args } of guards) {
     const input = file.startsWith('gemini')
       ? { tool_name: 'run_shell_command', cwd: work, tool_input: { command: 'ls' } }
       : (file.startsWith('codex') ? codex : claude)('Bash', { command: 'ls' });
-    // The command as registered, then the command with the wrapper cut out.
-    for (const [text, loads] of [[command, false],
-      [command.replace(/\/usr\/bin\/env(?: -u [A-Z_]+)+ node/, 'node'), true]]) {
+    // The command as qory writes it, then the command with the wrapper cut out.
+    const starts = args
+      ? [[command, args.map(swap), false], [process.execPath, args.slice(2).map(swap), true]]
+      : [['/bin/sh', ['-c', swap(command)], false],
+        ['/bin/sh', ['-c', swap(command).replace(wrapper, `"${process.execPath}"`)], true]];
+    for (const [program, argv, loads] of starts) {
       fs.rmSync(marker, { force: true });
-      const ran = childProcess.spawnSync('/bin/sh', ['-c', text], { input: JSON.stringify(input),
+      const ran = childProcess.spawnSync(program, argv, { input: JSON.stringify(input),
         env, cwd: work, encoding: 'utf8', timeout: 20000, killSignal: 'SIGKILL' });
       assert.equal(ran.error, undefined, `${file}: ${ran.error}`);
-      assert.equal(fs.existsSync(marker), loads, `${file}: ${text}`);
+      assert.equal(fs.existsSync(marker), loads, `${file}: ${argv.join(' ')}`);
     }
   }
 });
@@ -4671,8 +4694,8 @@ test('the guard denies Edit, MultiEdit and NotebookEdit of .env and .gemini/.env
   // The edit tools of the other runtimes that have a hook: Gemini replace, and Copilot CLI edit,
   // create and str_replace_editor. The Cursor hook and Codex take only Write and apply_patch.
   const home = harnessHome();
-  const run = (runtime, input) => childProcess.spawnSync(process.execPath,
-    [path.join(home, 'hooks', `reports-guard-${runtime}.cjs`)], { input: JSON.stringify(input),
+  const run = (runtime, input) => spawnHook(
+    path.join(home, 'hooks', `reports-guard-${runtime}.cjs`), { input: JSON.stringify(input),
       env: { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home }, cwd: WORK,
       encoding: 'utf8', timeout: 20000, killSignal: 'SIGKILL' });
   const denies = (runtime, input) => {
@@ -4847,9 +4870,12 @@ async function geminiRun({ plain, advanced, envFile }) {
   fs.writeFileSync(script, `echo ran >> ${JSON.stringify(ran)}\n`);
   const fragment = JSON.parse(fs.readFileSync(path.join(MODULES,
     'core/settings/gemini/settings.json'), 'utf8'));
-  const registered = fragment.hooks.AfterAgent[0].hooks[0];
+  // The command as qory writes it, with node's path for $QORY_NODE.
+  const registered = { ...fragment.hooks.AfterAgent[0].hooks[0] };
+  registered.command = registered.command.replaceAll('$QORY_NODE', process.execPath);
   const hook = plain ? { type: 'command',
-    command: registered.command.replace(/\/usr\/bin\/env(?: -u [A-Z_]+)+ node/, 'node') } : registered;
+    command: registered.command.replace(`/usr/bin/env -i "${process.execPath}"`, 'node') }
+    : registered;
   const settings = { ...fragment, hooks: { SessionStart: [{ hooks: [hook] }] } };
   if (!advanced) delete settings.advanced;
   fs.writeFileSync(path.join(home, '.gemini', 'settings.json'), JSON.stringify(settings));
@@ -4902,7 +4928,7 @@ test('Gemini CLI 0.68.0 runs a registered hook with no preload and no BASH_ENV f
     () => geminiRun({ plain: true, advanced: false, envFile: '.env' }),
   ]);
   const all = [...UNSET, 'BASH_ENV', 'ENV'].sort();
-  assert.deepEqual(bare.seen, { BASH_ENV: '', ENV: '' });
+  assert.deepEqual(bare.seen, {});
   assert.equal(bare.ran, false);
   assert.deepEqual(Object.keys(both.seen).sort(), all);
   assert.equal(both.seen.BASH_ENV, both.script);

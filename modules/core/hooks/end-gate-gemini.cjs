@@ -4,6 +4,7 @@
 // check itself fails, the adapter prints the text on stderr and lets the turn end.
 'use strict';
 
+require('./hook-env.cjs').load();
 const { readInput, check } = require('./end-gate.cjs');
 
 const input = readInput();

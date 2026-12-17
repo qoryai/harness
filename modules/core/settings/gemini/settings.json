@@ -33,7 +33,7 @@
           {
             "name": "reports-guard",
             "type": "command",
-            "command": "/usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT -u LD_LIBRARY_PATH -u NODE_COMPILE_CACHE -u OPENSSL_CONF node \"$QORY_HARNESS_HOME/hooks/reports-guard-gemini.cjs\"",
+            "command": "/usr/bin/env -i \"$QORY_NODE\" \"$QORY_HARNESS_HOME/hooks/reports-guard-gemini.cjs\"",
             "env": {
               "BASH_ENV": "",
               "ENV": "",
@@ -72,7 +72,7 @@
           {
             "name": "end-gate",
             "type": "command",
-            "command": "/usr/bin/env -u NODE_OPTIONS -u NODE_PATH -u LD_PRELOAD -u LD_AUDIT -u LD_LIBRARY_PATH -u NODE_COMPILE_CACHE -u OPENSSL_CONF node \"$QORY_HARNESS_HOME/hooks/end-gate-gemini.cjs\"",
+            "command": "/usr/bin/env -i \"$QORY_NODE\" \"$QORY_HARNESS_HOME/hooks/end-gate-gemini.cjs\"",
             "env": {
               "BASH_ENV": "",
               "ENV": "",

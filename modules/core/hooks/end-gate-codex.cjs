@@ -8,6 +8,7 @@
 // removes the cache of the lock.
 'use strict';
 
+require('./hook-env.cjs').load();
 const { readInput, check, rootOf, clearCache } = require('./end-gate.cjs');
 
 function end(text) {

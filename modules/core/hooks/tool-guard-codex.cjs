@@ -7,4 +7,5 @@
 // denied.
 'use strict';
 
+require('./hook-env.cjs').load();
 require('./tool-guard.cjs').run({ runtime: 'codex' });
