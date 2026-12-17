@@ -29,9 +29,12 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The names of a compose file, in the order in which docker compose looks for them.
-const COMPOSE_FILES = ['compose.yaml', 'compose.yml', 'docker-compose.yaml',
-  'docker-compose.yml'];
+// The names of a compose file, and of the override file that compose reads after it, each in
+// the order in which docker compose 5.5.0 looks for them.
+const COMPOSE_FILES = ['compose.yaml', 'compose.yml', 'docker-compose.yml',
+  'docker-compose.yaml'];
+const OVERRIDE_FILES = ['compose.override.yml', 'compose.override.yaml',
+  'docker-compose.override.yml', 'docker-compose.override.yaml'];
 const MAX_SKIPPED = 20;
 const PLUGIN = 'Add the docker compose plugin to the run\'s image: the image resolver reads ' +
   'compose files with it.';
@@ -226,11 +229,12 @@ class Resolver {
   }
 
   // reached stops when a file that compose reads is outside the checkout: the .env, and from
-  // the compose files that COMPOSE_FILE of the .env or file names, each local include and
-  // extends file, at any depth.
+  // the compose files that COMPOSE_FILE of the .env names, or else file and its override file,
+  // each local include and extends file, at any depth.
   reached(file) {
     const dotEnv = path.join(this.root, '.env');
-    let start = [file];
+    let start = [file,
+      OVERRIDE_FILES.find((name) => fs.existsSync(path.join(this.root, name)))];
     if (fs.existsSync(dotEnv)) {
       this.shown(dotEnv);
       const text = fs.readFileSync(dotEnv, 'utf8');

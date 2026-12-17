@@ -264,6 +264,14 @@ test('a file that compose reads outside the checkout stops before compose runs',
     '.env': 'COMPOSE_FILE=compose.yaml:../shared/compose.yaml\n' }, { bin }),
   `Keep ../shared/compose.yaml ${outside}`);
   // The file of an extends, as a block and as a flow mapping, also in an included file.
+  // The override file beside the compose file: a link outside, or one with an extends outside.
+  stopped(resolve({ 'compose.yaml': compose }, { bin, prepare: (dir) => {
+    fs.writeFileSync(path.join(dir, 'override.yml'), compose);
+    fs.symlinkSync(path.join(dir, 'override.yml'), path.join(dir, 'checkout/compose.override.yml'));
+  } }), `Keep compose.override.yml ${outside}`);
+  stopped(resolve({ 'docker-compose.yml': compose, 'compose.override.yaml':
+    'services:\n  web:\n    extends: {file: ../shared/compose.yaml, service: web}\n' }, { bin }),
+  `Keep ../shared/compose.yaml ${outside}`);
   // The included file is in db/, so its path goes up two folders.
   for (const extend of ['extends:\n      file: ../../shared/compose.yaml\n      service: web',
     'extends: {service: web, file: "../../shared/compose.yaml"}']) {
