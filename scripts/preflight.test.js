@@ -1021,6 +1021,19 @@ test('preflight: SIGTERM while the runner waits for the app stops the app', asyn
   assert.equal(await isFree(port), true);
 });
 
+test('preflight: a serve command gets 10 s to stop after SIGTERM, as Docker gives a container', async () => {
+  const here = checkout();
+  const port = await freePort();
+  // The command writes its mark 6 s after SIGTERM, 1 s past the old grace of 5 s.
+  const spec = appSpec(here, port, port);
+  spec.serve.command = `trap 'sleep 6; echo stopped > stopped.txt; exit 0' TERM; ` +
+    `${spec.serve.command} & wait`;
+  const ran = await runner(spec);
+  assert.equal(ran.status, 0);
+  assert.equal(JSON.parse(ran.out).app.started, true);
+  assert.equal(fs.readFileSync(path.join(here.dir, 'stopped.txt'), 'utf8'), 'stopped\n');
+});
+
 // until resolves once check returns true, or rejects after ms.
 async function until(check, ms, why) {
   const end = Date.now() + ms;
