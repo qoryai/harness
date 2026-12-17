@@ -161,10 +161,10 @@ where the work is "The change" and the cause is one of these clauses:
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
-  changed a file after the run committed the change";
+  changed the code after the run committed it";
 - a red `freeze` whose line "Scanned ... for keys:" ends with 1 finding or more: "a commit
   of the change did not pass the scan for keys";
-- a session with no commit and no open finding: "the session changed no file";
+- a session with no commit and no open finding: "the run changed nothing";
 - a report of the developer whose `Blocked:` line starts with `Blocked: the note asks for
   more than the Fast track:`: "your note asks for more than the Fast track allows".
 

@@ -181,7 +181,7 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       <inputs>`, `run types --inputs <inputs>`, `run build --inputs <inputs>`, and the
       targeted checks of the step. A call that exits with 1, a `scope` whose last line
       starts with "Checked", or a `run` whose last line says red, is red. A `run locked`
-      that exits with 3 with a first line that starts with `Write the acceptance checks
+      that exits with 3 and whose first line starts with `Write the acceptance checks
       again` ends the step as "Lost acceptance checks" lists.
    6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
       With exit 1, or a last line that starts with "Froze nothing", the attempt is red; with
@@ -234,7 +234,7 @@ Run `step end <id> failed --report <file>`, with the newest report of the agent 
 `--attempt` per start of an attempt of the step. Skip "The submission", run `git stash push
 --include-untracked -- ':/' ':!/.qory'`, and end as "Points" of `running-a-workflow` lists,
 with `changes-requested` and one `go_back` point: "The approved acceptance checks were
-lost, so Build starts again and writes them."
+lost."
 
 ## A change to the build plan
 
@@ -403,8 +403,9 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 ## Failures
 
 A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
-"Failures" of `running-a-workflow` lists, with "Change <id>, <its title>" as the work, such
-as "Change d-2, Send the refund", with the Id and Change cells of the deliverable; for a fix,
-the work is `<the step>` of "A step that fails", and "The change" outside a step. The step
-of `report-build` is "the build report". After `step begin` and before `step end`,
-run `step end <id> failed` first.
+"Failures" of `running-a-workflow` lists. For a deliverable, the line is `Change <id>, "<its
+title>", did not finish: <the cause>.`, with its Id and Change cells, such as `Change d-2,
+"Send the refund", did not finish: <the cause>.`. For a fix, the work is `<the step>` of "A
+step that fails", with a capital first letter, and outside a step it is "The change". The
+step of `report-build` is "the build report". After `step begin` and before `step end`, run
+`step end <id> failed` first.

@@ -2587,8 +2587,8 @@ test('the session ends on another blocked report as "Failures" lists, with no re
   const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
   assert.deepEqual([row.state, row.attempts.length], ['failed', 1]);
   const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: 'Change d-1, Write the order lines did not ' +
-    'finish: the disk of the run is full.', action: 'run_again' }]));
+  fs.writeFileSync(points, JSON.stringify([{ text: 'Change d-1, "Write the order lines", did ' +
+    'not finish: the disk of the run is full.', action: 'run_again' }]));
   assert.equal(call('check', 'points', points).status, 0);
   const ended = call('end', w.artifacts, '--inputs', w.inputs);
   assert.equal(ended.status, 0, ended.out);

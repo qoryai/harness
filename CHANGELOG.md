@@ -4583,9 +4583,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   command that sets variables or the arguments of the shell, such as `export` or `set`.
   `lock --verify` finds a change made through a file in one call.
 - The stop line of "Any other case" reads "<The work> did not finish: <the cause>.". The
-  work is what the person asked for, such as "Change d-2, Send the refund", and the cause is
-  what it means for the person, in at most 15 words, with no file, folder, lock, store, step
-  or agent. Before, the line passed the agent's `Blocked:` line on. `implement-plan`,
+  work is what the person asked for, such as `Change d-2, "Send the refund",`, and the cause
+  is what it means for the person, in at most 15 words, with no file, folder, lock, store,
+  step or agent. Before, the line passed the agent's `Blocked:` line on. `implement-plan`,
   `analyze-request` and `record-demos` use the new line.
 - The check writer takes each value that a test asserts, such as a version, a number or a
   limit, from the newest approved criterion, or from the build plan, never from an existing
@@ -4594,9 +4594,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   its criterion as a finding marked `writer`, `no direction` and `break`.
 - In Build, `run locked` counts a lock whose commit the checkout lacks as no lock, as the
   check writer does: it exits with 3 and "Write the acceptance checks again". Before, it
-  judged the checkout's old check files against that lock. Verify is unchanged. `implement-plan` then ends with
-  `changes-requested` and a `go_back` point, and its entry in `process.yaml` has the return
-  key, so Build starts again and writes the checks.
+  judged the checkout's old check files against that lock. Verify is unchanged.
+  `implement-plan` then ends with `changes-requested` and a `go_back` point, and its entry
+  in `process.yaml` has the return key, so Build starts again and writes the checks.
 - `reviewing-changes` reads the earlier findings of an agent hook from
   `qory.hook_session.previous_findings`, so a hook's next red run repeats or closes them
   by `id` and raises none twice.
