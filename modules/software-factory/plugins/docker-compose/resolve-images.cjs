@@ -358,7 +358,7 @@ class Resolver {
       const last = yaml.at(-1);
       throw new Stop(`Fix ${file} line ${last[1] || last[2]}: it is not valid YAML.`);
     }
-    if (!lines.length) throw new Stop(`Fix ${shown}: docker compose config failed.`);
+    if (!lines.length) throw new Stop(`Fix ${shown}: Docker Compose cannot read it.`);
     const line = lines.at(-1).replaceAll(`${this.root}${path.sep}`, '')
       .replaceAll(`${this.real}${path.sep}`, '');
     // A line that names a file of the checkout first, such as "validating db/compose.yaml:

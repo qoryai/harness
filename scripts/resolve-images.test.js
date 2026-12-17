@@ -168,7 +168,7 @@ test('another error of compose stops with its file and its last line, with paths
 
 test('a compose error with no line on stderr stops with the compose file to fix', () => {
   stopped(resolve({ 'compose.yaml': 'services: {}\n' }, { bin: { error: '' } }),
-    'Fix compose.yaml: docker compose config failed.');
+    'Fix compose.yaml: Docker Compose cannot read it.');
 });
 
 test('a remote include is skipped, and compose gets no variable of the run and no remote', () => {
