@@ -99,6 +99,8 @@ are about, and repeat your newest report's lists, updated.
   test after 5 runs, and the start commit does not meet its criterion, report the "Blocked:"
   line of that case.
 - If writing a file fails, report `blocked` with the file and the folders' state.
+- If `run targeted` exits with 3 because the app did not start, change no check and run
+  none again: report `blocked` with the lines of that run.
 
 ## Expected output
 
