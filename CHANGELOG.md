@@ -2760,6 +2760,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each runtime hook starts `node` with an empty environment and takes the session's
+  environment from the file in `qory.session_env` of `inputs.json`, so no variable that the
+  agent sets later reaches a hook; Claude Code starts its hooks with no shell.
+
 - `analyze-feedback` runs in its own process and records `changes-requested` when
   `feedback build` prints "Build: needed", so `then` moves Deliver back to Build, and
   `passed` otherwise, also when it finds no new feedback, so that fixes that an earlier run
