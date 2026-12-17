@@ -1,7 +1,7 @@
 // The findings of the review of a change, as qory writes them from the findings of the work
-// item: open-findings.json beside inputs.json, the open findings of every stage, and the file
-// of qory.review_session.previous_findings, the reviewers' open findings of the stage and those
-// that a run or a person closed. The verbs findings open, findings round and panel read them
+// item: open-findings.json beside inputs.json, the open and accepted findings of every stage,
+// and the file of qory.review_session.previous_findings, the reviewers' open findings of the
+// stage and those that a run or a person closed. The verbs findings open, findings round and panel read them
 // with readOpen. findings round reads the report of each reviewer, a JSON file in the review
 // report format of qory's contract review-report.schema.json, with the rules of reportProblem.
 'use strict';

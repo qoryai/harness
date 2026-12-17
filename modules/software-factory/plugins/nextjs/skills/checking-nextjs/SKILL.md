@@ -55,7 +55,7 @@ When `previous_findings` exists, repeat or close each finding of this area by it
 - `blocking`, with any proof: a secret of step 2 that reaches the browser code; an action or
   handler of step 3 that a caller with no session, or with the session of another user,
   runs; data of one user that step 4 caches and serves to another user; a protected path of
-  step 5 that the matcher skips; or a `failing check`.
+  step 5 that the matcher skips.
 - `non-blocking`: a render of step 6 that breaks no action of a person; a missing
   validation of step 3 whose input reaches no read or write; a broken rule of the
   repository, with a `broken rule` proof.
