@@ -157,11 +157,11 @@ test('the session starts the developer twice and the debugger once per step, the
   assert.doesNotMatch(oneLine(failed), /git checkout|rm -rf|scope --plan|same: /);
   contains(failed, 'Then do "The submission", and run no verdict command.');
   assert.doesNotMatch(oneLine(failed), /next round of Build starts the step again/);
-  // The order of the steps: the deliverables not built, then the findings, blocking first.
+  // The order of the steps: the deliverables not built, then the findings, Fix first first.
   contains(section(WORKFLOW, 'The order of the run'), 'for each deliverable that is not ' +
     'built, in the order of the plan, as the step `deliverable:<id>`');
-  inOrder(section(WORKFLOW, 'The order of the run'), 'the `blocking` open findings',
-    'the findings of Verify', 'the `non-blocking` open findings');
+  inOrder(section(WORKFLOW, 'The order of the run'), 'each `Fix first` finding',
+    'the findings of Verify', 'each `open` `Left unfixed` finding that you choose to fix');
   contains(section(WORKFLOW, 'The order of the run'), 'Run the `find` of "Further ' +
     'repositories"');
 });
@@ -171,6 +171,7 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   contains(WORKFLOW, '`<inputs>` is the input file, and `<in>` its folder.');
   const facts = section(WORKFLOW, 'The facts of the steps');
   contains(facts, 'run `findings open <in>/open-findings.json`');
+  contains(facts, 'Each line `Fix first: <id>` or `Left unfixed: <id>` is one finding.');
   assert.doesNotMatch(oneLine(WORKFLOW),
     /when the prompt contains the path of `open-findings\.json`/);
   contains(section(WORKFLOW, 'The order of the run'), 'take each entry of `inputs` whose `from` ' +
@@ -289,7 +290,7 @@ test('the session scripts the demos after the last deliverable and before the fi
   () => {
     const order = section(WORKFLOW, 'The order of the run');
     inOrder(order, 'each deliverable that is not built', 'then do "Demo scripts"',
-      'then each feedback point, then the `blocking` open findings', 'in the order printed, ' +
+      'then each feedback point, then each `Fix first` finding', 'in the order printed, ' +
       'as the step `fix:<id>`, such as `fix:p2` or `fix:f3`');
     const demos = section(WORKFLOW, 'Demo scripts');
     contains(demos, 'Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.');
@@ -1034,6 +1035,18 @@ test('the session ends a step failed after its third red attempt, and starts no 
 // d-2 checks.
 const D2_RED = [['src/orders.cjs', LINES], ['tests/header.test.cjs', HEADER_TEST]];
 
+// openIn runs findings open on file while work-item show prints a work item in the stage
+// review, the stage of the findings that the tests write.
+function openIn(w, call, file) {
+  fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ run: { id: call.run },
+    stage: { id: 'review' } }));
+  try {
+    return call('findings', 'open', file);
+  } finally {
+    fs.rmSync(path.join(w.bin, 'show.json'));
+  }
+}
+
 // endsWithPoint checks the end of a session whose step failed and that ran no step end done:
 // the session stashes the files of the failed step, so that qory commits none of them and the
 // review of the next round starts; points.json has one run_again point, the line after "End
@@ -1441,7 +1454,7 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
   assert.ok(!facts.includes('An exit with 1 means'));
   contains(facts, 'The file of each point is `<folder>/feedback/main/v<F>/feedback.json`');
   const step = section(WORKFLOW, 'A step');
-  contains(step, 'the finding quoted: its `Fix first:` line or text');
+  contains(step, 'the finding quoted: its `Fix first:` or `Left unfixed:` line or text');
   contains(step, 'the path of its file, and the line of "The files of a change request".');
   // The end line counts the findings as before, and adds the points of feedback fixed when
   // the session built one.
@@ -1455,8 +1468,8 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
 });
 
 test('the session passes the replies of a finding and counts the fixed and disputed ones', () => {
-  contains(section(WORKFLOW, 'A step'), 'its `Fix first:` line or text, the `replies` and ' +
-    '`disputed` of an open finding, the path of its file');
+  contains(section(WORKFLOW, 'A step'), 'its `Fix first:` or `Left unfixed:` line or text, the ' +
+    '`replies` and `disputed` of an open finding, the path of its file');
   contains(section(WORKFLOW, 'The end'), 'end with "The change is ready for review: <k> planned ' +
     'changes built, <m> findings fixed, <d> disputed." `<k>` counts the steps `deliverable:` ' +
     'that this session ended done, and `<m>` and `<d>` the steps `fix:` that it ended done ' +
@@ -1485,7 +1498,7 @@ test('the session fixes a finding of open-findings.json in the inputs folder', (
     point: 'The export has no line per order.', file: 'src/orders.cjs', line: 2,
     disputed: true, replies: [{ kind: 'disputed', reason: 'The export is empty by design.',
       round: 1 }] }] }));
-  const open = call('findings', 'open', file);
+  const open = openIn(w, call, file);
   assert.equal(open.status, 0, open.out);
   assert.equal(open.lines[0], 'Fix first: f3 (blocking, from code-reviewer, disputed, ' +
     'src/orders.cjs:2): The export has no line per order.');
@@ -3107,7 +3120,7 @@ test('a plan with rows in two folders builds both, and a fix in the folder of it
     fix: 'Name the title in the notes.', proof: 'docs/notes.md:1',
     point: 'The page title is not noted.', file: `${WEB}: src/page.cjs`, line: 2,
     disputed: false, replies: [] }] }));
-  const open = call('findings', 'open', findings);
+  const open = openIn(w, call, findings);
   assert.equal(open.status, 0, open.out + open.err);
   assert.equal(open.lines[0], `Fix first: f1 (blocking, from code-reviewer, ${WEB}: ` +
     'src/page.cjs:2): The page title is not noted.');
