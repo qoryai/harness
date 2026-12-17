@@ -180,7 +180,8 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       targeted checks of the step. A call that exits with 1, a `scope` whose last line
       starts with "Checked", or a `run` whose last line says red, is red.
    6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
-      When its last line starts with "Froze nothing", the attempt is red; else it is green.
+      With exit 1, or a last line that starts with "Froze nothing", the attempt is red; with
+      exit 0 and another last line, it is green.
 3. After a green attempt, run `step end <id> done --report <file>`, with the newest report
    of the agent that made it, and one `--attempt <agent>,<role>,thinking` per start of an
    attempt, where `<role>` is `developer` or `debugger`. Then go on to the next step.

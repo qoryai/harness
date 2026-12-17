@@ -114,10 +114,11 @@ reviewer and the questions writer.
 8. Run `<skill folder>/checks.cjs lock <folder>/acceptance-lock.json --inputs <inputs>` from
    the working folder, as "Locked files" of `running-a-workflow` lists. A line that starts
    with "Start check-reviewer" or "Fix the blocking findings" sends the run to step 6, and
-   starts no writer. When its last line starts with "Locked nothing" otherwise, give the
-   writer every line that does not start with "Ask a member", "Report to a member", "Push
-   again", "Fix the setup" or "Keep acceptance-lock version", at most twice, then do steps 5
-   to 8 again. With no start of the reviewer left, end as "Failures" lists.
+   starts no writer. With exit 1, end as "Failures" lists. When its last line starts with
+   "Locked nothing" otherwise, give the writer every line that does not start with "Ask a
+   member", "Report to a member", "Push again", "Fix the setup" or "Keep acceptance-lock
+   version", at most twice, then do steps 5 to 8 again. With no start of the reviewer left,
+   end as "Failures" lists.
    - A line that starts with "Report to a member" or "Fix the setup": start no writer, and
      end as "Failures" lists.
    - A line that starts with "Push again": start no writer, and end as "Points" lists, with

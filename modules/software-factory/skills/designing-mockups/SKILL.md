@@ -102,9 +102,9 @@ After your last change of a page, pack, then render:
    status 0, list the packed pages and `screens.json` of `mockup-draft/` under "Files:".
    With exit status 2, run the command again in the form above. With exit status 1 or 3,
    stop with `blocked`.
-2. Render. When its last line is "Rendered nothing.", each line before it states a failure:
-   fix the page in `mockup-pages/`, then pack and render again. With another last line and
-   exit status 0, list no picture under "Files:". With exit status 1, stop with `blocked`.
+2. Render. With the line "Rendered nothing.", each other line states a failure: fix the page
+   in `mockup-pages/`, then pack and render again. With exit status 0 and no such line, list
+   no picture under "Files:". With exit status 1, stop with `blocked`.
    With exit status 3, this run has no browser: stop.
 
 Never write or change a file in `mockup-draft/` or `mockup-render/`, and draw no stand-in.

@@ -123,10 +123,10 @@ function call(dir, argv, deps = {}) {
       ? { spawn: require('./sh-fakes.js').pullsOf(argv[1]) } : {}),
     ...deps,
   });
-  // check, freeze, scope of a step and prove of no commit answer the session: they exit 0
+  // check, scope and freeze of a step, and prove of no commit answer the session: they exit 0
   // with findings.
-  const answers = ['check', 'freeze'].includes(argv[0])
-    || (argv[0] === 'scope' && !argv.includes('--plan'))
+  const answers = argv[0] === 'check'
+    || (['scope', 'freeze'].includes(argv[0]) && !argv.includes('--plan'))
     || (argv[0] === 'prove' && out.startsWith('Commit the change of the fast track'));
   first.check(status, err, status !== 0 || answers);
   const lines = (out + (['check', 'push', 'end'].includes(argv[0]) ? err.split('\n')[0] : ''))
@@ -514,7 +514,7 @@ test('freeze: on the fast track it proves the commits, needs no build plan and c
   // An uncommitted change is a finding: the proof reads only commits.
   fs.writeFileSync(path.join(run.dir, 'README'), 'Hello again.\n');
   const open = freeze(run, '--plan');
-  assert.equal(open.status, 0, open.out);
+  assert.equal(open.status, 1, open.out);
   assert.deepEqual(open.lines, ['Commit the change, then freeze again.',
     '  On the fast track, freeze commits nothing: it proves the commits since the start against the kind.',
     'Froze nothing: 1 changed path not committed.']);
@@ -530,7 +530,7 @@ test('freeze: on the fast track it proves the commits, needs no build plan and c
   standard.track = 'standard';
   commit(standard.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
   const refused = freeze(standard, '--plan');
-  assert.equal(refused.status, 0, refused.out);
+  assert.equal(refused.status, 1, refused.out);
   assert.match(refused.out, NO_PLAN);
 });
 

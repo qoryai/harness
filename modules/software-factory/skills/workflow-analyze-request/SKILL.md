@@ -276,8 +276,8 @@ number, `time` fails, "Added:" lists no id for the finding, or the push of the q
 fails, write that point with `run_again` and no `question`.
 
 Write `points.json` as "Points" of `running-a-workflow` lists, and run `check points` on it.
-With 1, copy the `Point:` line or the fixed line again, at most twice, then keep the first
-point only. Run `<qory> run verdict changes-requested --points <folder>/points.json` for an
+With findings, copy the `Point:` line or the fixed line again, at most twice, then keep the
+first point only. Run `<qory> run verdict changes-requested --points <folder>/points.json` for an
 end that goes round, else `<qory> run verdict escalate --points <folder>/points.json`, and
 end with the line that ends the run.
 

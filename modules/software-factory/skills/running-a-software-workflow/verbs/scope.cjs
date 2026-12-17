@@ -14,9 +14,10 @@
 // each commit since the base for keys: its files, its message and its headers. Without one,
 // freeze scans every commit that no remote branch has. freeze requests no push: qory pushes
 // after each session. On a checkout with no change, such as qory's clean copy of the commits,
-// freeze makes no commit, and ends by the checks of the commits alone. scope <step> and freeze
-// exit 0 with findings, because the session acts on them: their last line then starts with
-// "Froze nothing" or "Checked". scope --plan, qory's scope check, exits 1 with findings. When
+// freeze makes no commit, and ends by the checks of the commits alone. scope <step> and
+// freeze <step> exit 0 with findings, because the session acts on them: their last line then
+// starts with "Froze nothing" or "Checked". scope --plan, qory's scope check, and freeze
+// --plan exit 1 with findings. When
 // the run is on the fast track, scope and freeze prove the commits against the kind of ## Track
 // of the approved proposal, in place of the Files of a build plan (lib/proof.cjs). The run is
 // on the fast track only when the member track of the inputs.json of --inputs is fast-track
@@ -415,10 +416,11 @@ module.exports = (lib) => {
   // on no remote branch.
   const since = (base) => (base ? `since ${base.slice(0, 12)}` : 'on no remote branch');
 
-  // exitOf is the exit of verb with findings. scope --plan is qory's scope check, which reads
-  // exit 1 as the refusal. scope <step> and freeze answer a session, which acts on the lines,
-  // so they exit 0, and their last line says what they found.
-  const exitOf = (verb, given) => (verb === 'scope' && given.plan ? 1 : 0);
+  // exitOf is the exit with findings. scope --plan is qory's scope check, which reads exit 1
+  // as the refusal, and freeze --plan exits as it does. scope <step> and freeze <step> answer
+  // a session, which acts on the lines, so they exit 0, and their last line says what they
+  // found.
+  const exitOf = (given) => (given.plan ? 1 : 0);
 
   // fastTrack returns what the track of the run and the pulled proposal say about the fast
   // track, as lib.proposalTrack returns it, when the run is on the fast track, else null. The
@@ -473,7 +475,7 @@ module.exports = (lib) => {
     io.print([...(work.excluded ? [work.excluded] : []), ...done.findings, ...keys.lines,
       scanned], `Checked ${plural(done.count, 'changed path')} against ${quote(track.kind)}: ` +
       `${plural(done.findings.length, 'finding')}.`);
-    return exitOf(verb, given);
+    return exitOf(given);
   }
 
   function scope(io, given) {
@@ -500,7 +502,7 @@ module.exports = (lib) => {
     io.print([...outsideLines(io, found), ...(keys ? keys.lines : []), ...scanned],
       `Checked ${plural(found.counted.length, 'changed path')} against ${checkedWords(found)}: ` +
       `${found.outside.length} outside.`);
-    return exitOf('scope', given);
+    return exitOf(given);
   }
 
   // treeChanges returns { file, utf8, mode, blob, oldMode, oldBlob } for each path that
@@ -670,7 +672,7 @@ module.exports = (lib) => {
       io.print([`Commit the change, then ${verb} again.\nOn the fast track, ${does} proves ` +
         'the commits since the start against the kind.'],
       `${did} nothing: ${plural(found.changedNow.size, 'changed path')} not committed.`);
-      return exitOf(verb, given);
+      return exitOf(given);
     }
     return scopeFast(io, given, fastTrack(io, given), verb);
   }
@@ -738,7 +740,7 @@ module.exports = (lib) => {
     if (found.outside.length || found.work.excluded) {
       io.print(outsideLines(io, found), `Froze nothing: ${plural(found.outside.length, 'changed ' +
         'path')} ${found.outside.length === 1 ? 'is' : 'are'} outside ${outsideWords(found)}.`);
-      return 0;
+      return exitOf(given);
     }
     const { top, commit: head } = found.work;
     if (!head) {
@@ -760,13 +762,13 @@ module.exports = (lib) => {
       if (!change && step && !found.base) {
         io.print([`Change a file of the scope first, or end the step as failed: the checkout ` +
           'has no change to commit.'], `Froze nothing for ${step}.`);
-        return 0;
+        return exitOf(given);
       }
       if (change && !step) {
         io.print(['Freeze the change with freeze <step>, or undo it, then freeze --plan again.\n' +
           'freeze --plan commits nothing, and the checkout has ' +
           `${plural(found.counted.length, 'changed path')}.`], 'Froze nothing for the build plan.');
-        return 0;
+        return exitOf(given);
       }
       // The paths of the tree to commit count, not those of git status: a filter of the
       // checkout runs during git add and may write to the index.
@@ -775,7 +777,7 @@ module.exports = (lib) => {
       if (wrong.length) {
         io.print(outsideLines(io, found, wrong), `Froze nothing: the tree to commit has ` +
           `${plural(wrong.length, 'path')} outside ${outsideWords(found, wrong)}.`);
-        return 0;
+        return exitOf(given);
       }
       const nested = entries.filter((one) => one.mode === GITLINK);
       if (nested.length) {
@@ -789,7 +791,7 @@ module.exports = (lib) => {
             `${quote(shown)}: the scan does not read the files of one.`;
         }),
         `Froze nothing: the change has ${plural(nested.length, 'repository', 'repositories')}.`);
-        return 0;
+        return exitOf(given);
       }
       const history = scanHistory(io, top, found.base, 'freeze', found.merge);
       const scanned = change ? scan(io, top, head, tree) : [];
@@ -797,12 +799,12 @@ module.exports = (lib) => {
       if (keys.length) {
         io.print(keys, 'Froze nothing: the scan for keys has ' +
           `${plural(history.count + scanned.length, 'finding')}.`);
-        return 0;
+        return exitOf(given);
       }
       const built = notBuilt(io, found, given, tree);
       if (built && built.red) {
         io.print([built.line], `Froze nothing for ${step}: it changes none of its Files.`);
-        return 0;
+        return exitOf(given);
       }
       // The line of a check of the Files that did not run comes before the result.
       const skipped = built ? [built.line] : [];

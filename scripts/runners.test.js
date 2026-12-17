@@ -4573,7 +4573,7 @@ test('the push step: scope --plan and freeze on a clean copy refuse a key and a 
   assert.match(scoped.lines.at(-1), /: 1 outside\.$/);
   for (const argv of [['freeze', '--plan'], ['freeze', 'fix:f1'], ['freeze', 'fix:p1']]) {
     const frozen = call(outside, [...argv, '--base', start, '--artifacts', artifacts]);
-    assert.equal(frozen.status, 0, frozen.out);
+    assert.equal(frozen.status, argv[1] === '--plan' ? 1 : 0, frozen.out);
   }
   assert.equal(sh(outside, 'rev-parse', 'HEAD'), sh(dir, 'rev-parse', 'HEAD'));
   // A commit inside the plan with a key, and a key in a commit message.
@@ -4582,7 +4582,7 @@ test('the push step: scope --plan and freeze on a clean copy refuse a key and a 
   const inside = clean(dir);
   for (const argv of [['scope', '--plan'], ['freeze', '--plan']]) {
     const got = call(inside, [...argv, '--base', start, '--artifacts', artifacts]);
-    assert.equal(got.status, argv[0] === 'scope' ? 1 : 0, `${argv.join(' ')}: ${got.out}`);
+    assert.equal(got.status, 1, `${argv.join(' ')}: ${got.out}`);
     assert.match(got.lines[0], /without a key in "lib\/k\.js", line 1\.$/);
   }
   sh(dir, 'reset', '-q', '--hard', 'HEAD~1');
@@ -4590,7 +4590,7 @@ test('the push step: scope --plan and freeze on a clean copy refuse a key and a 
   const message = clean(dir);
   for (const argv of [['scope', '--plan'], ['freeze', '--plan']]) {
     const got = call(message, [...argv, '--base', start, '--artifacts', artifacts]);
-    assert.equal(got.status, argv[0] === 'scope' ? 1 : 0, `${argv.join(' ')}: ${got.out}`);
+    assert.equal(got.status, 1, `${argv.join(' ')}: ${got.out}`);
     assert.match(got.lines[0], /^Rewrite the message and headers of commit [0-9a-f]{12} without a key\.$/);
     assert.ok(!got.out.includes(TOKEN));
   }
@@ -4601,7 +4601,7 @@ test('freeze --plan commits nothing, and a step with no change and no base is st
   const head = sh(dir, 'rev-parse', 'HEAD');
   write(dir, 'src/a.js', 'exports.add = (a, b) => b + a;\n');
   const got = call(dir, ['freeze', '--plan']);
-  assert.equal(got.status, 0, got.out);
+  assert.equal(got.status, 1, got.out);
   assert.match(got.lines[0], /^Freeze the change with freeze <step>, or undo it, then freeze --plan again/);
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
   sh(dir, 'checkout', '--', 'src/a.js');
@@ -4887,7 +4887,7 @@ test('no build plan: an empty range passes, every changed path fails, and only a
   const changed = clean(dir);
   for (const argv of [['scope', '--plan'], ['freeze', '--plan'], ['scope', 'deliverable:d-1'], ['freeze', 'fix:f1']]) {
     const got = call(changed, [...argv, '--base', start, '--artifacts', none]);
-    assert.equal(got.status, argv.join(' ') === 'scope --plan' ? 1 : 0,
+    assert.equal(got.status, argv[1] === '--plan' ? 1 : 0,
       `${argv.join(' ')}: ${got.out}`);
     assert.equal(got.lines[0], 'Take "src/a.js" out of the commits since the base: it is outside the scope.');
     assert.deepEqual(got.lines.slice(1, 4), CONTEXT);
@@ -8622,7 +8622,7 @@ test('scope --plan: a ref under refs/replace changes no commit, path or key that
   assert.equal(sh(dir, 'log', '--format=', '--name-only', `${start}..HEAD`), '');
   for (const verb of ['scope', 'freeze']) {
     const got = call(dir, [verb, '--plan', '--base', start]);
-    assert.equal(got.status, verb === 'scope' ? 1 : 0, `${verb}: ${got.out}`);
+    assert.equal(got.status, 1, `${verb}: ${got.out}`);
     assert.ok(got.lines.some((line) => /^Undo the change to "evil": it is outside the scope\.$/.test(line)), got.out);
     // freeze stops at the path before it scans; scope scans too.
     if (verb === 'scope') {
@@ -8729,7 +8729,7 @@ test('scope --plan and freeze --plan: a graft in .git/info/grafts hides no commi
   const inputs = started(dir, start);
   for (const verb of ['scope', 'freeze']) {
     const got = call(dir, [verb, '--plan', '--inputs', inputs]);
-    assert.equal(got.status, verb === 'scope' ? 1 : 0, `${verb}: ${got.out}`);
+    assert.equal(got.status, 1, `${verb}: ${got.out}`);
     assert.equal(got.lines[0], 'Take "docs/evil.md" out of the commits since the base: it is outside the scope.');
     assert.ok(!got.out.includes(TOKEN));
   }
@@ -8773,7 +8773,7 @@ test('scope prints no line over 100 characters, for the longest names and words'
   write(dir, 'src/a.js', 'exports.add = (a, b) => a - b;\n');
   for (const argv of [['scope', 'deliverable:d-2'], ['freeze', 'deliverable:d-2'], ['scope', '--plan'], ['scope', 'fix:f1']]) {
     const got = call(dir, [...argv, '--inputs', inputs]);
-    assert.equal(got.status, argv.join(' ') === 'scope --plan' ? 1 : 0,
+    assert.equal(got.status, argv[1] === '--plan' ? 1 : 0,
       `${argv.join(' ')}: ${got.out}`);
     assert.ok(got.lines.length >= 4, got.out);
     for (const line of got.lines) assert.ok(line.length <= 100, `${argv.join(' ')}: ${line.length}: ${line}`);
@@ -11010,7 +11010,7 @@ function changedOf(dir, inputs, verb = 'scope') {
   const got = call(dir, [verb, '--plan', '--inputs', inputs]);
   const paths = got.lines.map((line) => /^Undo the change to "(.*)": it is/.exec(line))
     .filter(Boolean).map((found) => found[1]).sort();
-  assert.equal(got.status, paths.length && verb === 'scope' ? 1 : 0, got.out + got.err);
+  assert.equal(got.status, paths.length ? 1 : 0, got.out + got.err);
   return paths;
 }
 

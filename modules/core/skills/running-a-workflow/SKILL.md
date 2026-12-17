@@ -398,8 +398,10 @@ Lock and verify files only where your workflow's skill says. The allow rule matc
 ```
 
 - Run `lock` on the draft of the lock at the top of the artifact folder, with the input
-  file as `--inputs`. When its last line starts with "Locked nothing", give each line
-  it printed, but a line that starts with "Ask a member", to the agent that wrote the files.
+  file as `--inputs`. With exit 0 and a last line that starts with "Locked nothing", give
+  each line it printed, but a line that starts with "Ask a member", to the agent that wrote
+  the files. With exit 1, qory could not start: end as "Failures" lists for a checks script
+  that cannot run.
 - When a line of `lock` starts with "Ask a member", push nothing more, and end the run as
   "Points" lists, with one `run_again` point. Write its text from that line and the indented
   lines after it: the action for the member, a colon, then the reason. Leave out the step

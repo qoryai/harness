@@ -53,9 +53,9 @@ what it did. `run` and `probe` exit with 0 when their checks gave a result, red 
 last line says which. The last line of a `run` says red with `: red`, or for `run locked` with
 a count of red other than 0. They exit with 1 only when a check gave no result, such as a missing
 tool, a time-out, no result file, zero tests, a skipped test, or a changed locked file.
-`scope <step>` and `freeze` exit with 0 also with findings: their last line then starts with
-"Checked" or "Froze nothing". `scope --plan` and the other verbs exit with 0 when the check
-passed, and with 1 when it is red or found something.
+`scope <step>` and `freeze <step>` exit with 0 also with findings: their last line then
+starts with "Checked" or "Froze nothing". The other verbs, `--plan` included, exit with 0 when
+the check passed, and with 1 when it is red or found something.
 Each verb exits with 2 for wrong arguments, and with 3 when an input is missing. While the
 step `checks` of the build ledger runs, the last line of a `run targeted` of one path on the
 start commit ends with "The check failed a test, as a new check must before the build." when
