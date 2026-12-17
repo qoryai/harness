@@ -2644,8 +2644,9 @@ function readsQuietly(one) {
 const PASSES_ON =
   /[$`|]|<<|\bcoproc\b|(?:^|[^0-9])(?:[3-9]|[0-9]{2,})[<>]|>&\s*(?:[3-9]|[0-9]{2,}|["'])/;
 // The builtins and reserved words of bash and zsh, from compgen -b and -k of bash 5 and the
-// builtins and reswords of zsh. Outside the reads of READ_ONLY, each can change what a later
-// command name runs or how the shell runs it, as hash, alias, eval, source and trap do.
+// builtins and reswords of zsh, less the one that only compares, as [ does. Outside the reads
+// of READ_ONLY, each can change what a later command name runs or how the shell runs it, as
+// hash, alias, eval, source and trap do.
 const SHELL_WORDS = new Set(('. : [ [[ ]] { } ! - alias autoload bg bind bindkey break ' +
   'builtin bye caller case cd chdir command compadd comparguments compcall compctl ' +
   'compdescribe compfiles compgen complete compopt compgroups compquote compset comptags ' +
@@ -2654,7 +2655,7 @@ const SHELL_WORDS = new Set(('. : [ [[ ]] { } ! - alias autoload bg bind bindkey
   'function functions getln getopts hash help history if in integer jobs kill let limit local ' +
   'log logout mapfile nocorrect noglob popd print printf private pushd pushln pwd r read ' +
   'readarray readonly rehash repeat return sched select set setopt shift shopt source ' +
-  'suspend test then time times trap true ttyctl type typeset ulimit umask unalias unfunction ' +
+  'suspend then time times trap true ttyctl type typeset ulimit umask unalias unfunction ' +
   'unhash unlimit unset unsetopt until vared wait whence where which while zcompile zformat ' +
   'zle zmodload zparseopts zregexparse zstyle').split(' '));
 // A function definition, as in cat() ( rm -f "$1" ), and a setting of a variable that
