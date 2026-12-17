@@ -4584,7 +4584,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `test` is the one builtin that stays plain, as it only compares; `printf -v` is not
   plain. A plain call also has no other `$`, backtick, pipe, here-document, `coproc` or
   redirect to a file descriptor above 2. Any other call keeps every command, and the guard
-  reads every variable setting in it. A function definition, or a command that starts
+  reads every variable setting in it. A command whose first word has another character is
+  opaque, whatever feeds it. A function definition, or a command that starts
   with a setting of `PATH` or another variable that changes what a command name runs, such
   as `PATH=…`, makes the call's first command opaque. A read inside quotes, a
   subshell or a command substitution, and a command that sets variables or the arguments

@@ -377,9 +377,6 @@ const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
 // fedText returns text, a simple command, with each word as the shell unquotes it, so that
 // FED finds x''args and \xargs as it finds xargs.
 const fedText = (text) => text.trim().split(/\s+/).map(unquote).join(' ');
-// fedOdd reports whether one, a simple command that a pipe feeds, starts with a word that the
-// shell expands or unquotes, as in xarg? rm: the guard cannot tell that it is no FED_TOOLS.
-const fedOdd = (one) => one.piped && /[*?[\]'"\\$`]/.test(one.first || '');
 // readsOnlyCall reports whether each simple command of command, from cwd, is a command of
 // READ_ONLY with only the options of its list, and writes no file, as in `ls .reports` or
 // `tail .reports/runs/<n>.log`, so that the call reads and writes nothing. It reads the
@@ -1433,8 +1430,7 @@ function segments(command, cwd = process.cwd()) {
     const known = [...dirs, ...toolDirs(words)].filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
     const feeds = link(after) === '|' || /[()`]/.test(before + after);
-    const piped = link(before) === '|';
-    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted, first, piped };
+    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted, first };
   });
   // heads: the first word of each simple command as the call writes it, and its words, also
   // of a command that only sets variables.
@@ -2675,6 +2671,10 @@ const NAME_TABLES = new Set(['PATH', 'path', 'FPATH', 'fpath', 'BASH_ENV', 'ENV'
 // The commands that set variables or the arguments of the shell: no read of readsQuietly.
 const SETTERS = new Set(['export', 'set', 'unset', 'declare', 'typeset', 'readonly', 'local']);
 
+// $QORY_HARNESS_HOME in a word, and a first word that the shell neither expands nor unquotes.
+const HOME_WORD = /\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g;
+const PLAIN_WORD = /^[A-Za-z0-9_./+-]+$/;
+
 // printfSets reports whether words, the words of a simple command, are a printf that can set
 // a variable with -v: a later word that starts with -v as the shell unquotes it, wherever a
 // redirect puts it, or one that the shell expands, with a $, a backtick or a wildcard.
@@ -2696,9 +2696,8 @@ function printfSets(words) {
 // the call writes them: a quoted name is neither a builtin nor a setting.
 function oddHead(heads, home) {
   return heads.find(({ first, words }) => {
-    const word = home ? first.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '')
-      : first;
-    if (!/^[A-Za-z0-9_./+-]+$/.test(word)) return true;
+    const word = home ? first.replace(HOME_WORD, '') : first;
+    if (!PLAIN_WORD.test(word)) return true;
     if (printfSets(words)) return true;
     return SHELL_WORDS.has(word) && !(READ_ONLY.has(word) && !SETTERS.has(word));
   })?.first;
@@ -2828,16 +2827,19 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   // A writer or an opaque command that xargs or parallel runs takes its paths from its
   // input, which the guard does not read. $QORY_HARNESS_HOME, the path of the checks
   // script, is plain when the call names QORY_HARNESS_HOME nowhere else, so nothing in it
-  // sets the variable. A call with a DEFINITION, or a setting of one of NAME_TABLES with no
-  // command, can make any command name run another command, so its first command is opaque.
-  const homeless = command.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '');
+  // sets the variable. A command whose first word is not a PLAIN_WORD is opaque, whatever
+  // feeds it, as the guard cannot tell what it runs, as in xarg? rm < <(echo <file>). A call
+  // with a DEFINITION, or a setting of one of NAME_TABLES with no command, can make any
+  // command name run another command, so its first command is opaque.
+  const homeless = command.replace(HOME_WORD, '');
   const named = !homeless.includes('QORY_HARNESS_HOME');
+  const homeOf = (word) => (named ? word.replace(HOME_WORD, '') : word);
   const odd = oddHead(all.heads, named);
   const renames = DEFINITION.test(command) || all.heads.some(({ first }) =>
     NAME_TABLES.has((/^([A-Za-z_]\w*)(?:\[[^\]]*\])?\+?=/.exec(first) || [])[1]));
-  const dark = all.find(opaque) || all.find((one) => (FED.test(fedText(one.text)) &&
-    (segmentWrites(one) || opaque(one))) || fedOdd(one)) || all.find(shellArgs) ||
-    (renames && all[0]);
+  const dark = all.find(opaque) || all.find((one) => FED.test(fedText(one.text)) &&
+    (segmentWrites(one) || opaque(one))) || all.find(shellArgs) ||
+    all.find((one) => one.first && !PLAIN_WORD.test(homeOf(one.first))) || (renames && all[0]);
   if (!parts.length && !dark) return null;
   const cwds = [...new Set(parts.flatMap((one) => one.cwds))];
   const known = new Map();

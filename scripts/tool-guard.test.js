@@ -482,6 +482,7 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `while true; do echo rm ${file}; break; done | sh`, `{ :; cat ${file}; } | node x.js`,
       "echo 'x; ls checks; y' | xargs rm -rf", `echo ${file} | x''args rm`,
       `echo ${file} | \\xargs rm`, `echo ${file} | xarg? rm`, `echo ${file} | sem rm`,
+      `xarg? rm < <(echo ${file})`, `xarg? rm <<< ${file}`,
       `printf >/dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
       `printf > /dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
       `printf 2>/dev/null -v 'BASH_CMDS[cat]' %s /bin/rm; cat ${file}`,
