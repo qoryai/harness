@@ -55,11 +55,11 @@ or leaves wrong. Write no finding about a migration that the change does not tou
 
 ## Blocking in this area
 
-- `blocking`, with a `failing input` traced through the quoted lines, each when it breaks an
-  acceptance criterion or loses data: a row that the earlier migrations or the code can
-  make, and that makes a migration of step 2 fail; code of step 5 that fails on the new
-  structure; old code of step 6 that fails during the deploy, when a file of the repository
-  shows that the two releases overlap.
+- `blocking`, each when it breaks an acceptance criterion, with a `failing input` traced
+  through the quoted lines, or loses data, with any proof: a row that the earlier
+  migrations or the code can make, and that makes a migration of step 2 fail; code of step 5
+  that fails on the new structure; old code of step 6 that fails during the deploy, when a
+  file of the repository shows that the two releases overlap.
 - `blocking`, with any proof, as data loss: a row that the earlier migrations or the code
   can make, and that a migration of step 2 changes; a step 3 that destroys data with no way
   back and no guard; a write of step 7 that reaches rows outside its rule.
