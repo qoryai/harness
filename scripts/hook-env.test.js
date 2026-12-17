@@ -20,12 +20,14 @@ let count = 0;
 const next = () => path.join(tmp, `case-${count += 1}`);
 
 // PROBE stands in for each adapter: it loads the environment as the adapters do, then prints
-// its environment and that of a child process as JSON.
+// its environment, that of a child process and the error of load as JSON.
 const PROBE = `'use strict';
-require('./hook-env.cjs').load(process.argv[2] ? { CLAUDE_PROJECT_DIR: process.argv[2] } : {});
+const failed = require('./hook-env.cjs').load(process.argv[2]
+  ? { CLAUDE_PROJECT_DIR: process.argv[2] } : {});
 const child = require('node:child_process').execFileSync(process.execPath,
   ['-e', 'process.stdout.write(JSON.stringify(process.env))'], { encoding: 'utf8' });
-process.stdout.write(JSON.stringify({ hook: process.env, child: JSON.parse(child) }));
+process.stdout.write(JSON.stringify({ hook: process.env, child: JSON.parse(child),
+  failed: failed && String(failed) }));
 `;
 
 // The session's environment as Forager writes it at the start.
@@ -74,25 +76,28 @@ test('a hook and its children get the session\'s environment file alone', () => 
   assert.deepEqual(out.child, want);
 });
 
-test('with no inputs.json, or no qory.session_env in it, a hook has an empty environment', () => {
+test('a hook runs outside a run, with an empty environment, unless both files load', () => {
+  // A stale inputs.json that names a missing file is outside a run too.
+  const stale = home({ session: SESSION });
+  fs.rmSync(`${stale}-session-env.json`);
   for (const dir of [home(), home({ qory: { run_id: 'run-1' } }),
-    home({ qory: { run_id: 'run-1', session_env: '' } })]) {
+    home({ qory: { run_id: 'run-1', session_env: '' } }), stale]) {
     const out = probe(dir, { ...process.env, QORY_RUN_ID: 'run-1' });
     assert.deepEqual(out.hook, { QORY_HARNESS_HOME: dir });
+    assert.equal(out.failed, null);
   }
 });
 
-test('a session\'s environment file or an inputs.json that cannot be read stops the hook', () => {
-  const gone = home({ session: SESSION });
-  fs.rmSync(`${gone}-session-env.json`);
-  const ran = probe(gone, process.env);
-  assert.notEqual(ran.status, 0);
-  assert.match(ran.stderr, new RegExp(`ENOENT.*${gone}-session-env\\.json`));
+test('an inputs.json or a session\'s environment file that is no JSON is an error of load', () => {
   const broken = home();
   fs.writeFileSync(path.join(broken, 'inputs.json'), '{');
-  const bad = probe(broken, process.env);
-  assert.notEqual(bad.status, 0);
-  assert.match(bad.stderr, /SyntaxError/);
+  const session = home({ session: SESSION });
+  fs.writeFileSync(`${session}-session-env.json`, '{');
+  for (const dir of [broken, session]) {
+    const out = probe(dir, { ...process.env, QORY_RUN_ID: 'run-1' });
+    assert.deepEqual(out.hook, { QORY_HARNESS_HOME: dir });
+    assert.match(out.failed, /^SyntaxError/);
+  }
 });
 
 // written returns the hook commands as qory writes them for home: $QORY_NODE becomes node's

@@ -15,9 +15,9 @@ environment of the hook and of every program that it starts:
 2. In a run, `<home>/inputs.json` has `qory.session_env`, the path of the file where Forager
    writes the session's environment when the session starts. The hook gets those variables
    and no others. A variable that the agent sets later never reaches a hook.
-3. With no `inputs.json`, or no `qory.session_env` in it, the hook runs as outside a run,
-   with an empty environment. When `inputs.json` or the file cannot be read, the hook exits
-   with an error.
+3. Unless `inputs.json` and that file both load, the hook runs as outside a run, with an
+   empty environment. An `inputs.json` or a file that is no JSON is an error, and the guard
+   reports it as a crash.
 
 qory writes the absolute path of `node` for `$QORY_NODE`, and of the home for
 `$QORY_HARNESS_HOME`, into each command. The path `/usr/bin/env` is absolute, so that no
