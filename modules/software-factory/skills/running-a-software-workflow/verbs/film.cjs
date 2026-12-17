@@ -592,7 +592,7 @@ module.exports = (lib) => {
     const ffmpeg = findBrowser(io.env, (io.preflight || {}).ffmpegs || FFMPEG);
     if (!ffmpeg) {
       throw caused('outside', 'Add ffmpeg to the dev container, then run film recode again.',
-        `No ffmpeg exists on this machine, and ${id} has the evidence film.`);
+        `No ffmpeg exists on this machine, and the film of ${id} needs it.`);
     }
     const [, pass] = passesOf(capture.end / 1000);
     const limitMs = ffmpegMs(io, CALL_MS - (Date.now() - began));
@@ -716,7 +716,7 @@ module.exports = (lib) => {
       ? findBrowser(io.env, (io.preflight || {}).ffmpegs || FFMPEG) : null;
     if (kind === 'film' && !ffmpeg) {
       throw caused('outside', 'Add ffmpeg to the dev container, then run film again.',
-        `No ffmpeg exists on this machine, and ${id} has the evidence film.`);
+        `No ffmpeg exists on this machine, and the film of ${id} needs it.`);
     }
     browserOf(io);
     const dir = freshFolder(root, id);
