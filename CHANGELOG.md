@@ -4585,6 +4585,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `demo check`, `demo write`, `demo run`, `feedback amended` and `commands` exit 0 with their
   findings too, and their last line says what they found. `demo run` says "it failed in"
   when the script failed. Before, those findings exited 1 and showed as failed calls.
+- `findings round`, `go-back` and `built` exit 0 with their result: blocking findings, or a
+  verdict that sends the work back, whose line starts with "Start no reviewer". `go-back` and
+  `built` exit 1 only when qory recorded no verdict. Before, each such result exited 1.
 - A `run` with skipped tests beside a failed one is red. Before, it gave no result.
 - The guard lets the check writer write every locked check when HEAD does not descend from
   the commit of the acceptance lock, as `changes` then makes a full run. Before, the full

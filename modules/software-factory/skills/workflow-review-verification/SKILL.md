@@ -56,8 +56,9 @@ Run `<skill folder>/checks.cjs findings round <reports> --reviewers
 tamper-reviewer,verification-reviewer` once, with `<previous>` at the end, and with no
 `--suite`.
 
-- With 0, run no verdict, and end with "The review of the verification found no blocking
-  finding." When the stage has no verification of the commit, end with "No verification to
-  review." instead.
-- With 1, run no verdict, and end with the last line of `findings round`.
+- With 0 and ": 0 blocking," in its last line, run no verdict, and end with "The review of
+  the verification found no blocking finding." When the stage has no verification of the
+  commit, end with "No verification to review." instead.
+- With 0 and another count of blocking findings, run no verdict, and end with the last line
+  of `findings round`.
 - With 2 or 3, end as "Failures" lists for the checks script.

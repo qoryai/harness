@@ -58,7 +58,7 @@ start it once, and fix no report.
 Run `<skill folder>/checks.cjs findings round <reports> --reviewers code-reviewer <suite>
 <previous>` once.
 
-- With 0 or 1, run no verdict, and end with the last line of `findings round`. qory then
+- With 0, run no verdict, and end with the last line of `findings round`. qory then
   sends the verdict: `changes-requested` while a blocking finding of the stage is open, else
   `passed`.
 - With 2 or 3, end as "Failures" lists for the checks script.

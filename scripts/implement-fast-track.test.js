@@ -2443,7 +2443,7 @@ test('the review skill needs no build plan, no lock and no ledger, and sends no 
     '`<previous>` is `--previous <qory.review_session.previous_findings>`, each when the ' +
     'input file has that member, else nothing.');
   assert.doesNotMatch(oneLine(section(REVIEW, 'The order of the run')), /`<suite>`/);
-  contains(round, 'With 0 or 1, run no verdict, and end with the last line of `findings round`.');
+  contains(round, 'With 0, run no verdict, and end with the last line of `findings round`.');
   contains(round, 'qory then sends the verdict: `changes-requested` while a blocking finding ' +
     'of the stage is open, else `passed`.');
   assert.doesNotMatch(REVIEW, /run verdict|## The end|## Changes requested/);
@@ -2546,7 +2546,7 @@ test('a review round runs with one reviewer on a work item with no build plan, a
     findings: [PREFIX_FINDING] }));
   const found = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',
     w.suite);
-  assert.equal(found.status, 1, found.out + found.err);
+  assert.equal(found.status, 0, found.out + found.err);
   assert.deepEqual(found.lines.slice(0, 2), [
     `Blocking finding of code-reviewer, src/orders.js:1: ${PREFIX_FINDING.point}`,
     `  Proof: ${PREFIX_FINDING.proof}`]);
@@ -2555,7 +2555,7 @@ test('a review round runs with one reviewer on a work item with no build plan, a
   fs.rmSync(file);
   const none = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',
     w.suite);
-  assert.equal(none.status, 1, none.out + none.err);
+  assert.equal(none.status, 0, none.out + none.err);
   // No call of the round pulled or pushed the ledger, or any other artifact.
   assert.deepEqual(logOf(w).slice(calls), []);
   // The session records no verdict and writes nothing into the checkout.
@@ -2587,7 +2587,7 @@ test('a review round reads the points of feedback, and a point that is not met b
     reviewer: 'code-reviewer', findings: [unmet] }));
   const found = call('findings', 'round', w.reports, '--reviewers', 'code-reviewer', '--suite',
     w.suite);
-  assert.equal(found.status, 1, found.out + found.err);
+  assert.equal(found.status, 0, found.out + found.err);
   assert.equal(found.lines[0],
     `Blocking finding of code-reviewer, src/orders.js:1: ${unmet.point}`);
 });

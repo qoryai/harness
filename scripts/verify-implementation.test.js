@@ -271,7 +271,7 @@ test('a tamper review with no list of the files writes no report, never an empty
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   reviewed(wk, 'verification-reviewer', []);
   const got = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH]);
-  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.status, 0, got.out + got.err);
   assert.equal(got.lines[0], 'Blocking finding of tamper-reviewer: Reviewer tamper-reviewer ' +
     'wrote no report.');
   assert.match(got.lines.at(-1), /: 1 blocking, 0 non-blocking open findings; 0 closed\.$/);
@@ -2005,11 +2005,11 @@ test('review-verification: the two reviewers in turn, then one findings round', 
   assert.ok(oneLine(REVIEW).includes('`<previous>` is `--previous ' +
     '<qory.review_session.previous_findings>` when the input file has that member, else ' +
     'nothing.'));
-  assert.ok(round.includes('- With 0, run no verdict, and end with "The review of the ' +
-    'verification found no blocking finding." When the stage has no verification of the ' +
-    'commit, end with "No verification to review." instead.'));
-  assert.ok(round.includes('- With 1, run no verdict, and end with the last line of ' +
-    '`findings round`.'));
+  assert.ok(round.includes('- With 0 and ": 0 blocking," in its last line, run no verdict, and ' +
+    'end with "The review of the verification found no blocking finding." When the stage has ' +
+    'no verification of the commit, end with "No verification to review." instead.'));
+  assert.ok(round.includes('- With 0 and another count of blocking findings, run no verdict, ' +
+    'and end with the last line of `findings round`.'));
   assert.ok(round.includes('- With 2 or 3, end as "Failures" lists for the checks script.'));
 });
 
@@ -2197,7 +2197,7 @@ test('a session of a later take: an earlier finding of a Verify reviewer stays o
   reviewed(wk, 'tamper-reviewer', []);
   reviewed(wk, 'verification-reviewer', []);
   const open = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH, '--previous', previous]);
-  assert.equal(open.status, 1, open.out + open.err);
+  assert.equal(open.status, 0, open.out + open.err);
   assert.equal(open.lines[0], 'Blocking finding f7 of tamper-reviewer, tests/ac4.test.js:3, ' +
     'open and not in its report: The test of AC-4 is skipped.');
   fs.writeFileSync(path.join(wk.reports, 'tamper-reviewer.json'), JSON.stringify({
@@ -2215,7 +2215,7 @@ test('a session: a lowered state is one blocking finding with its proof, and exi
   reviewed(wk, 'tamper-reviewer', []);
   reviewed(wk, 'verification-reviewer', [LOWERED]);
   const got = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH]);
-  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.status, 0, got.out + got.err);
   assert.equal(got.lines[0], `Blocking finding of verification-reviewer: ${LOWERED.point}`);
   assert.equal(got.lines[1], `  Proof: ${LOWERED.proof}`);
   // The reviewers lower a state in a finding. The matrix and its record stay as they were.
@@ -2227,7 +2227,7 @@ test('a session: a reviewer with no report is one blocking finding of that revie
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   reviewed(wk, 'tamper-reviewer', []);
   const got = call(wk, [...ROUND, wk.reports, '--reviewers', BOTH]);
-  assert.equal(got.status, 1);
+  assert.equal(got.status, 0);
   assert.equal(got.lines[0], 'Blocking finding of verification-reviewer: Reviewer ' +
     'verification-reviewer wrote no report.');
 });

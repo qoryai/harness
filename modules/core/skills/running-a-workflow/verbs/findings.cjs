@@ -15,8 +15,9 @@
 // full-suite. Open after the round: the reviewer's open findings in --previous that its valid
 // report neither repeats nor closes, and the findings of the report, but a repeat of a finding
 // that a person closed, which stays closed. It prints a line per open finding, blocking ones
-// first, with its proof on the next line, and exits 1 while a finding is blocking, else 0.
-// The exit only reports: qory sends the verdict. It writes no file.
+// first, with its proof on the next line, and a last line that counts the blocking and the
+// non-blocking ones. It exits 0, also with a blocking finding: qory sends the verdict. It
+// writes no file.
 'use strict';
 
 const fs = require('node:fs');
@@ -370,7 +371,7 @@ function round(io, { reports, names, suite, previous }) {
     ' and the suite result'}: ${blocking.length} blocking, ${found.length - blocking.length} ` +
     `non-blocking open findings; ${closed} closed.`;
   io.out.write([...lines, last].join('\n') + '\n');
-  return blocking.length ? 1 : 0;
+  return 0;
 }
 
 module.exports = {

@@ -32,10 +32,12 @@ Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lo
    file has no review session."
 3. When `work-item show` printed a `run.id`, run
    `<skill folder>/checks.cjs go-back --inputs <inputs>` from the working folder:
-   - With 1, run no `built`, start no reviewer, run no verdict, and end with the lines that
-     `go-back` printed before its last line.
-   - With 0, run `<skill folder>/checks.cjs built --inputs <inputs>`. With 0, go on. With 1,
-     start no reviewer, run no verdict, and end with the first line that `built` printed.
+   - With 1, or a last line that starts with "Start no reviewer", run no `built`, start no
+     reviewer, run no verdict, and end with the lines that `go-back` printed before its last
+     line.
+   - Otherwise run `<skill folder>/checks.cjs built --inputs <inputs>`. With 1, or a last
+     line that starts with "Start no reviewer", start no reviewer, run no verdict, and end
+     with the first line that `built` printed. Otherwise, with 0, go on.
    - With 2 or 3 of either, end as "Failures" lists for the checks script.
 4. Do "The ledger check".
 5. Do "The lock", then "The reviewers", then "The round".
@@ -135,9 +137,10 @@ ${qory:agents/acceptance-reviewer}.
    review for screen changes: ` unchanged to `acceptance-reviewer`, and, when it ends with
    ", and <n> more.", the path `<folder>/.notes/screen-files.txt` after it. With a line
    `needs a demo criterion for a screen change: `, run `<skill folder>/checks.cjs
-   go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`. With 1, start no
-   reviewer, run no verdict, and end with the first line that it printed. With another
-   status of it, or 2 or 3 of `screens`, end as "Failures" lists for the checks script.
+   go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`. With 1, or a last
+   line that starts with "Start no reviewer", start no reviewer, run no verdict, and end with
+   the first line that it printed. With another last line of it, 2 or 3 of it, or 2 or 3 of
+   `screens`, end as "Failures" lists for the checks script.
    When `screens` exits with 1, end as "Points" lists, with "The run stopped at the check
    of the screen changes, because its format checks could not load."
 3. Run `<skill folder>/checks.cjs panel --names "${qory:agents/reviewers}" --files <paths>`,
@@ -164,7 +167,7 @@ Run `<skill folder>/checks.cjs findings round <reports> --reviewers <names> <sui
 <previous>` once. `<names>` is the agent name of each member of a `Start:` line, also one
 whose start `starts` refused, joined by commas, in the order of the `Start:` lines.
 
-- With 0 or 1, run no verdict, and end with the last line of `findings round`.
+- With 0, run no verdict, and end with the last line of `findings round`.
 - With 2 or 3, end as "Failures" lists for the checks script.
 
 ## Changes requested

@@ -108,7 +108,7 @@ test('the skill prints the round once with the earlier findings, and qory sends 
   assert.doesNotMatch(oneLine(section(WORKFLOW, 'The order of the run')), /`<suite>`/);
   says(section(WORKFLOW, 'The reviewers'), '`<skill folder>/checks.cjs panel --names ' +
     '"${qory:agents/reviewers}" --files <paths>`, with `<previous>` at the end.');
-  says(round, 'With 0 or 1, run no verdict, and end with the last line of `findings round`.');
+  says(round, 'With 0, run no verdict, and end with the last line of `findings round`.');
   // Only an earlier exit records a verdict, and never passed: the command of "Changes
   // requested", and the verdicts that go-back and built record: each other phrase states
   // that `qory run verdict` failed in one of them.
@@ -149,9 +149,10 @@ test('the session runs screens and passes the line of the files that the script 
     // A screen file that the script finds sends the work back to the plan: no reviewer starts.
     'With a line `needs a demo criterion for a screen change: `, run `<skill ' +
     'folder>/checks.cjs go-back --inputs <inputs> --screens <folder>/.notes/screen-files.txt`.',
-    'With 1, start no reviewer, run no verdict, and end with the first line that it printed.',
-    'With another status of it, or 2 or 3 of `screens`, end as "Failures" lists for the ' +
-    'checks script.',
+    'With 1, or a last line that starts with "Start no reviewer", start no reviewer, run no ' +
+      'verdict, and end with the first line that it printed.',
+    'With another last line of it, 2 or 3 of it, or 2 or 3 of `screens`, end as "Failures" ' +
+    'lists for the checks script.',
     // screens exits 0, 2 or 3, or 1 when Node cannot load the checks script.
     'When `screens` exits with 1, end as "Points" lists, with "The run stopped at the ' +
     'check of the screen changes, because its format checks could not load."',
@@ -655,7 +656,7 @@ test('a planted defect gives changes-requested with the finding and its proof', 
   report(w, 'code-reviewer', [DEFECT_FINDING]);
   for (const name of names.slice(1)) report(w, name, []);
   const round = roundOf(w, call, names);
-  assert.equal(round.status, 1, round.out);
+  assert.equal(round.status, 0, round.out);
   assert.deepEqual(round.lines.slice(0, 2), [
     `Blocking finding of code-reviewer, src/jobs/export.cjs:2: ${DEFECT_FINDING.point}`,
     `  Proof: ${DEFECT_FINDING.proof}`]);
@@ -716,14 +717,14 @@ test('a change in another folder counts for panel, notes and screens, and its fi
     'rule matches 1 of 4 changed files: web-35-1a2b3c4d: db/migrations/2.sql.']);
   // The go-back point shows the file with the name of its folder.
   const back = sessionWith(w, '2')('go-back', '--inputs', w.inputs, '--screens', list);
-  assert.equal(back.status, 1, back.out + back.err);
+  assert.equal(back.status, 0, back.out + back.err);
   assert.equal(back.lines[0], 'The change alters a screen that has no demo in the acceptance ' +
     'criteria: web-35-1a2b3c4d: src/pages/list.cjs.');
   for (const name of names) report(w, name, []);
   report(w, 'data-reviewer', [{ ...DEFECT_FINDING,
     file: 'web-35-1a2b3c4d: db/migrations/2.sql', line: 1 }]);
   const round = roundOf(w, call, names);
-  assert.equal(round.status, 1, round.out);
+  assert.equal(round.status, 0, round.out);
   assert.equal(round.lines[0], 'Blocking finding of data-reviewer, web-35-1a2b3c4d: ' +
     `db/migrations/2.sql:1: ${DEFECT_FINDING.point}`);
   // The later rounds read the finding as qory stores it, with the same file.
@@ -928,7 +929,7 @@ test('a reviewer that writes no report gives one blocking finding', () => {
   const names = reviewers(w, call);
   for (const name of names.filter((one) => one !== 'test-reviewer')) report(w, name, []);
   const round = roundOf(w, call, names);
-  assert.equal(round.status, 1, round.out);
+  assert.equal(round.status, 0, round.out);
   assert.deepEqual(round.lines, ['Blocking finding of test-reviewer: Reviewer test-reviewer ' +
     'wrote no report.', `Checked ${names.length} reports and the suite result: 1 blocking, ` +
     '0 non-blocking open findings; 0 closed.']);
@@ -941,7 +942,7 @@ test('a suite that failed is one blocking finding of full-suite', () => {
   const names = reviewers(w, call);
   for (const name of names) report(w, name, []);
   const round = roundOf(w, call, names);
-  assert.equal(round.status, 1, round.out);
+  assert.equal(round.status, 0, round.out);
   assert.equal(round.lines[0], 'Blocking finding of full-suite: The full suite failed.');
 });
 
@@ -966,7 +967,7 @@ test('a later round starts each reviewer with an open finding, which stays open 
   assert.ok(!reviewers(w, call).includes('data-reviewer'));
   for (const name of names) report(w, name, []);
   const left = roundOf(w, call, names, previous);
-  assert.equal(left.status, 1, left.out);
+  assert.equal(left.status, 0, left.out);
   assert.equal(left.lines[0], 'Blocking finding f1 of code-reviewer, open and not in its ' +
     `report: ${DEFECT_FINDING.point}`);
   // A report closes its finding by id; the finding of another reviewer stays with it.
@@ -981,7 +982,7 @@ test('a later round starts each reviewer with an open finding, which stays open 
     'blocking, 0 non-blocking open findings; 2 closed.');
   close('code-reviewer', 'f2');
   const other = roundOf(w, call, names, previous);
-  assert.equal(other.status, 1, other.out);
+  assert.equal(other.status, 0, other.out);
   // A report that closes the finding of another reviewer counts as no report, and the
   // reviewer's open finding stays open.
   assert.deepEqual(other.lines.slice(0, 2), ['Blocking finding of code-reviewer: Remove f2 ' +
@@ -1156,7 +1157,7 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   assert.equal(JSON.parse(read(`${list}.session`)).session, 3);
   // go-back --screens reads that file as screens wrote it: the one screen file is its point.
   const back = builtWork([{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) }]);
-  assert.equal(goBack(back, '--screens', list).status, 1);
+  assert.equal(goBack(back, '--screens', list).status, 0);
   assert.deepEqual(JSON.parse(read(back.w.artifacts, '.reports', 'go-back.json')), [{ text:
     'The change alters a screen that has no demo in the acceptance criteria: ' +
     'src/pages/list.cjs.', action: 'go_back' }]);
@@ -1207,7 +1208,7 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
     file }]);
   const round = session(w)('findings', 'round', w.reports, '--reviewers', REVIEWERS.join(','),
     '--suite', w.suite);
-  assert.equal(round.status, 1, round.out + round.err);
+  assert.equal(round.status, 0, round.out + round.err);
   assert.ok(round.out.includes(`plan no demo for: ${file}.`), round.out);
   assert.doesNotMatch(round.out, /wrote no valid report|has a proof/);
 });
@@ -1293,16 +1294,18 @@ const NOTHING = (w) => `run verdict changes-requested --points ${path.join(w.art
 const RECORDED = 'Start no reviewer: the run recorded changes-requested with that point.';
 const STOP = 'Blocked: needs a change to the build plan: add src/jobs/header.cjs to d-1.';
 
-test('the session runs built before the ledger check, and starts no reviewer on exit 1', () => {
+test('the session runs built before the ledger check, and starts no reviewer on a verdict', () => {
   const order = section(WORKFLOW, 'The order of the run');
   inOrder(order, '3. When `work-item show` printed a `run.id`, run ' +
     '`<skill folder>/checks.cjs go-back --inputs <inputs>` from the working folder:',
   // go-back comes first: a step that stopped on a criterion is also a session that built
   // nothing, or an open step, and each of those would end as a point run_again.
-  'With 1, run no `built`, start no reviewer, run no verdict, and end with the lines that ' +
-    '`go-back` printed before its last line.',
-  'With 0, run `<skill folder>/checks.cjs built --inputs <inputs>`. With 0, go on. With 1, ' +
-    'start no reviewer, run no verdict, and end with the first line that `built` printed.',
+  'With 1, or a last line that starts with "Start no reviewer", run no `built`, start no ' +
+    'reviewer, run no verdict, and end with the lines that `go-back` printed before its last ' +
+    'line.',
+  'Otherwise run `<skill folder>/checks.cjs built --inputs <inputs>`. With 1, or a last line ' +
+    'that starts with "Start no reviewer", start no reviewer, run no verdict, and end with the ' +
+    'first line that `built` printed. Otherwise, with 0, go on.',
   '4. Do "The ledger check".', '5. Do "The lock", then "The reviewers", then "The round".');
   // The session has a copy of the commit with no git folder, so no step runs lock --verify.
   assert.doesNotMatch(order, /checks\.cjs lock/);
@@ -1315,7 +1318,7 @@ test('built records changes-requested with one point when the last session built
   let { w, built } = builtWork([{ id: 'fix:p1', state: 'failed', report: `Change: none\n${STOP}` },
     { id: 'plan', state: 'done', pass: 2 }], '2', FEEDBACK);
   let result = built();
-  assert.equal(result.status, 1, result.out + result.err);
+  assert.equal(result.status, 0, result.out + result.err);
   const N1 = 'Nothing was built: the fix of the feedback "The export has no header row" needs ' +
     'a change to the build plan, which the run made for the next round.';
   assert.deepEqual(result.lines, [N1, RECORDED]);
@@ -1360,7 +1363,7 @@ test('go-back records changes-requested with a go_back point for each criterion,
     { id: 'fix:f1', state: 'failed', report: `${ANSWER_STOP}\n${SCREEN_STOP}\n${SCREEN_STOP}` }]);
   // With no stored criteria and no stored questions, the points quote neither.
   const bare = goBack(made);
-  assert.equal(bare.status, 1, bare.out + bare.err);
+  assert.equal(bare.status, 0, bare.out + bare.err);
   assert.deepEqual(bare.lines.slice(0, 2), ['An acceptance criterion cannot be met as ' +
     'approved: the export has no \'limit\' setting to read.',
   'The build cannot follow an answer of a member: the mail service sends no attachment.']);
@@ -1382,7 +1385,7 @@ test('go-back records changes-requested with a go_back point for each criterion,
       answer: { option: 'Send the export by mail' } }] }));
   const before = logOf(made.w).length;
   const result = goBack(made);
-  assert.equal(result.status, 1, result.out + result.err);
+  assert.equal(result.status, 0, result.out + result.err);
   const points = JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json'));
   assert.deepEqual(points, [
     { text: 'AC-2, "The export has at most the \'limit\' of rows", cannot be met as approved: ' +
@@ -1400,7 +1403,7 @@ test('go-back records changes-requested with a go_back point for each criterion,
   // The session of the review records no other verdict after it: built is not reached, and a
   // step that only fails stays a point run_again of built.
   const first = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);
-  assert.equal(goBack(first).status, 1);
+  assert.equal(goBack(first).status, 0);
   assert.equal(JSON.parse(read(first.w.artifacts, '.reports', 'go-back.json')).length, 1);
 });
 
@@ -1409,7 +1412,7 @@ test('go-back records one go_back point for the files that the plan does not lis
   const made = builtWork([{ id: 'deliverable:d-1', state: 'failed',
     report: `${['a', 'b', 'a', 'c', 'd'].map(line).join('\n')}\n` }]);
   const result = goBack(made);
-  assert.equal(result.status, 1, result.out + result.err);
+  assert.equal(result.status, 0, result.out + result.err);
   assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')), [{ text:
     'The change needs a file that the plan does not list: app/a.tsx, app/b.tsx, app/c.tsx, ' +
     'and 1 more.', action: 'go_back' }]);
@@ -1424,7 +1427,7 @@ test('go-back records one go_back point for a step at the limit of changes to th
     'the build plan.\nBlocked: needs a change to the build plan: the header needs `src/csv.cjs`.\n';
   const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report }]);
   const result = goBack(made);
-  assert.equal(result.status, 1, result.out + result.err);
+  assert.equal(result.status, 0, result.out + result.err);
   const points = JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json'));
   assert.equal(points.length, 1);
   assert.equal(points[0].action, 'go_back');
@@ -1454,7 +1457,7 @@ test('go-back goes on with no such line, and reads only the failed rows that bui
   }
   // Session 3 is the last one below the review: its line counts, and that of session 1 not.
   assert.equal(ran([stop, { id: 'fix:f1', state: 'done', session: 3 }]).status, 0);
-  assert.equal(ran([{ id: 'fix:f1', state: 'done' }, { ...stop, session: 3 }]).status, 1);
+  assert.equal(ran([{ id: 'fix:f1', state: 'done' }, { ...stop, session: 3 }]).status, 0);
 });
 
 test('go-back --screens records one go_back point for the screen files of the change', () => {
@@ -1465,7 +1468,7 @@ test('go-back --screens records one go_back point for the screen files of the ch
   fs.writeFileSync(list, `${['a', 'b', 'a', 'c', 'd', 'e'].map(line).join('\n')}\n` +
     'no screen rule matches: src/jobs/export.cjs\n');
   const result = goBack(made, '--screens', list);
-  assert.equal(result.status, 1, result.out + result.err);
+  assert.equal(result.status, 0, result.out + result.err);
   // The rows of the ledger do not count with --screens: step 3 read them before.
   assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')), [{ text:
     'The change alters a screen that has no demo in the acceptance criteria: ' +
@@ -1479,7 +1482,7 @@ test('go-back --screens records one go_back point for the screen files of the ch
   const named = (name) => 'needs a demo criterion for a screen change: ' +
     `example-org-web-12-1a2b3c4d: src/pages/${name}.html`;
   fs.writeFileSync(list, `${['a', 'b', 'c'].map(named).join('\n')}\n`);
-  assert.equal(goBack(made, '--screens', list).status, 1);
+  assert.equal(goBack(made, '--screens', list).status, 0);
   assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')), [{ text:
     'The change alters a screen that has no demo in the acceptance criteria: ' +
     'example-org-web-12-1a2b3c4d: src/pages/a.html, example-org-web-12-1a2b3c4d: ' +
@@ -1513,7 +1516,7 @@ test('built takes the rows of the highest session below the review, of this run 
   const done = { id: 'deliverable:d-1', state: 'done' };
   const ran = (rows, session = '4') => builtWork(rows, session).built();
   // Session 1 built a change and session 3 built nothing: the review of session 4 reads 3.
-  assert.equal(ran([done, { ...failed, session: 3 }]).status, 1);
+  assert.equal(ran([done, { ...failed, session: 3 }]).status, 0);
   // A row of this session or a later one is forged, and counts for none.
   for (const at of [4, 5]) {
     assert.deepEqual(ran([done, { ...failed, session: at }]).lines, ['Review the change: the ' +
@@ -1565,7 +1568,7 @@ test('built reads the first row of each folder against the commit of that folder
     base: 'd'.repeat(40), commit }];
   // The folder r-2 starts at its commit of the review: nothing was built.
   const inFolder = [failed, { ...failed, id: 'fix:f2', folder: 'r-2', base: other }];
-  assert.equal(ran(inFolder, entry(other)).status, 1);
+  assert.equal(ran(inFolder, entry(other)).status, 0);
   // A first row of the folder that did not start at its commit of the review, or a folder with
   // no entry: the session started elsewhere there, and the reviewers start.
   for (const repositories of [entry('e'.repeat(40)), null, []]) {
@@ -1575,8 +1578,8 @@ test('built reads the first row of each folder against the commit of that folder
     JSON.stringify(repositories));
   }
   // A row of the folder first: the working folder still reads its own commit.
-  assert.equal(ran([...inFolder].reverse(), entry(other)).status, 1);
-  assert.equal(ran([{ ...failed, folder: 'r-2', base: other }], entry(other)).status, 1);
+  assert.equal(ran([...inFolder].reverse(), entry(other)).status, 0);
+  assert.equal(ran([{ ...failed, folder: 'r-2', base: other }], entry(other)).status, 0);
 });
 
 // A failed fix of a non-blocking finding that needs a change to the build plan changes no plan,
@@ -1592,11 +1595,11 @@ test('a failed non-blocking fix that needs a plan change counts as neither done 
   for (const row of [{ severity: 'blocking' }, { severity: undefined },
     { report: 'Cause: the export test stays red.' }]) {
     ({ w, built } = builtWork([{ ...minor, ...row }]));
-    assert.equal(built().status, 1, JSON.stringify(row));
+    assert.equal(built().status, 0, JSON.stringify(row));
   }
   // Beside it, a failed blocking fix still makes a session that built nothing.
   ({ w, built } = builtWork([minor, { id: 'fix:f1', state: 'failed', report: STOP }]));
-  assert.equal(built().status, 1);
+  assert.equal(built().status, 0);
   says(section(WORKFLOW, 'The ledger check'), 'Leave out each `failed` row `fix:f<N>` whose ' +
     '`severity` is `non-blocking` and whose `report` has a line that starts with `Blocked: ' +
     'needs a change to the build plan:`');
@@ -1614,19 +1617,20 @@ test('built and go-back record changes-requested with no point when qory refuses
   const nothing = builtWork([{ id: 'fix:f1', state: 'failed', report: 'Change: none' }]);
   refuses(nothing.w);
   const built = nothing.built();
-  assert.deepEqual([built.status, built.lines.at(-1)], [1, LAST]);
+  assert.deepEqual([built.status, built.lines.at(-1)], [0, LAST]);
   assert.deepEqual(logOf(nothing.w).filter((one) => one.startsWith('run verdict')),
     [NOTHING(nothing.w), 'run verdict changes-requested']);
   const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: CRITERION_STOP }]);
   refuses(made.w);
   const back = goBack(made);
-  assert.deepEqual([back.status, back.lines.at(-1)], [1, LAST]);
+  assert.deepEqual([back.status, back.lines.at(-1)], [0, LAST]);
   assert.deepEqual(logOf(made.w).filter((one) => one.startsWith('run verdict')),
     [WENT_BACK(made.w), 'run verdict changes-requested']);
-  // When both fail, the line says so.
+  // When both fail, the line says so, and the exit is 1: the run has no verdict.
   fs.writeFileSync(made.w.qory, `#!/bin/sh\nexit 1\n`);
-  assert.equal(goBack(made).lines.at(-1), 'Start no reviewer: qory run verdict failed, so ' +
-    'the run ends with no verdict.');
+  const none = goBack(made);
+  assert.deepEqual([none.status, none.lines.at(-1)], [1, 'Start no reviewer: qory run ' +
+    'verdict failed, so the run ends with no verdict.']);
 });
 
 test('built ends with no verdict when qory run verdict fails, and exits 2 and 3', () => {

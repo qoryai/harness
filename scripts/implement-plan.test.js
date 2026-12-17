@@ -1887,7 +1887,7 @@ test('step begin refuses the fourth change to the build plan of one run', () => 
   assert.equal(plans().length, 4);
   // go-back of the review session reads the row and writes the point.
   const back = session(w, first, '6')('go-back', '--inputs', w.inputs);
-  assert.equal(back.status, 1, back.out + back.err);
+  assert.equal(back.status, 0, back.out + back.err);
   assert.deepEqual(JSON.parse(read(path.join(w.artifacts, '.reports', 'go-back.json'))),
     [{ text: 'Qory could not change the build plan for the planned change d-2, "Start the ' +
       'export with a header line", so it is not built.', action: 'go_back' }]);
@@ -2073,7 +2073,7 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   const last = call('end', w.artifacts, '--inputs', buildInputs(w));
   assert.doesNotMatch(last.out, /Not committed: |outside-files/, last.out);
   const back = session(w, call, '2')('go-back', '--inputs', w.inputs);
-  assert.equal(back.status, 1, back.out + back.err);
+  assert.equal(back.status, 0, back.out + back.err);
   assert.deepEqual(JSON.parse(read(path.join(w.artifacts, '.reports', 'go-back.json'))),
     [{ text: 'The change needs a file that the plan does not list: app/orders/page.tsx.',
       action: 'go_back' }]);
@@ -2559,7 +2559,7 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
   // The rows keep the lines, so go-back of the review session, the next session of the run,
   // makes one point of each.
   const back = session(w, call, '2')('go-back', '--inputs', w.inputs);
-  assert.equal(back.status, 1, back.out + back.err);
+  assert.equal(back.status, 0, back.out + back.err);
   assert.deepEqual(JSON.parse(read(path.join(w.artifacts, '.reports', 'go-back.json')))
     .map((one) => [one.action, one.text.replace(/^[^:]*: /, '')]), [
     ['go_back', 'the export cannot write a line for an order with no id.'],
