@@ -4580,7 +4580,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   when the guard looks for a locked file beside an opaque command, so `git status; cat
   <locked file>` passes. Only a plain call has such reads: a call with a `$` other than that
   of `$QORY_HARNESS_HOME`, a backtick, a pipe, a here-document, `coproc` or a redirect to a
-  file descriptor above 2 keeps every command, and the guard also reads it as a whole. So
+  file descriptor above 2 keeps every command, and its variable settings count too. So
   does a read inside quotes, a group or a command substitution, and a command that sets
   variables or the arguments of the shell, such as `export` or `set`. `lock --verify` finds
   a change made through a file in one call.

@@ -2811,9 +2811,10 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   // when the call names QORY_HARNESS_HOME nowhere else, so nothing in it sets the variable.
   const homeless = command.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '');
   const plain = homeless.includes('QORY_HARNESS_HOME') ? command : homeless;
-  // A call that is not plain is read as a whole too, so that a path in a variable setting
-  // with no command, as in `X=<file>; node y.js "$X"`, counts.
-  const read = PASSES_ON.test(plain) ? [...all, { text: command, words: [], cwds: [cwd] }]
+  // In a call that is not plain, a variable setting with no command counts too, as in
+  // `X=<file>; node y.js "$X"`.
+  const sets = command.match(/(?:^|[\s;&|()])[A-Za-z_]\w*=[^;&|\n]*/g) || [];
+  const read = PASSES_ON.test(plain) ? [...all, { text: sets.join('\n'), words: [], cwds: [cwd] }]
     : all.filter((one) => !readsQuietly(one));
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {
