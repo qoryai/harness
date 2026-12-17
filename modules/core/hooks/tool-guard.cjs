@@ -313,6 +313,57 @@ const PREFIXES = { env: ['-u', '--unset', '-C', '--chdir', '-S', '--split-string
     '--max-args', '--max-procs', '--max-chars', '--max-lines', '--replace', '--eof'],
   doas: ['-u', '-C'], ionice: ['-c', '-n', '-p', '-P', '-u', '--class', '--classdata'],
   busybox: [] };
+// The subcommands of git that read files and write none, each with the options that keep it
+// so, as READ_ONLY lists them. git reads only after an optional -C <folder>. Any other option
+// keeps git opaque: -c, --output, --ext-diff, --textconv and grep -O run a command or write
+// a file.
+const GIT_REVS = ['oneline', 'format', 'pretty', 'stat', 'numstat', 'shortstat', 'name-only',
+  'name-status', 'patch', 'no-patch', 'graph', 'decorate', 'no-decorate', 'all', 'tags',
+  'max-count', 'skip', 'since', 'after', 'until', 'before', 'author', 'committer', 'grep',
+  'all-match', 'invert-grep', 'regexp-ignore-case', 'merges', 'no-merges', 'first-parent',
+  'reverse', 'follow', 'date', 'relative-date', 'topo-order', 'date-order', 'diff-filter',
+  'find-renames', 'no-renames', 'unified', 'word-diff', 'color', 'no-color', 'abbrev', 'raw',
+  'summary', 'full-index', 'ignore-all-space', 'ignore-space-change', 'ignore-blank-lines',
+  'no-ext-diff', 'no-textconv', 'exit-code', 'quiet', 'not', 'left-right', 'parents',
+  'source', 'full-history', 'ancestry-path', 'relative', 'text', 'check'];
+const GIT_DIFF = ['cached', 'staged', 'name-only', 'name-status', 'stat', 'numstat',
+  'shortstat', 'dirstat', 'summary', 'patch', 'no-patch', 'unified', 'raw', 'minimal',
+  'patience', 'histogram', 'diff-algorithm', 'word-diff', 'color', 'no-color', 'no-renames',
+  'find-renames', 'find-copies', 'diff-filter', 'text', 'ignore-space-at-eol',
+  'ignore-space-change', 'ignore-all-space', 'ignore-blank-lines', 'ignore-cr-at-eol',
+  'function-context', 'exit-code', 'quiet', 'no-ext-diff', 'no-textconv', 'no-prefix',
+  'relative', 'full-index', 'abbrev', 'check', 'merge-base', 'no-index', 'ours', 'theirs',
+  'base'];
+const GIT_READS = new Map(Object.entries({
+  status: { short: 'sbuvz', valued: 'u', long: ['short', 'porcelain', 'long', 'verbose',
+    'untracked-files', 'ignored', 'ignore-submodules', 'ahead-behind', 'no-ahead-behind',
+    'renames', 'no-renames', 'find-renames', 'null', 'show-stash'] },
+  log: { short: 'pnsSGLUiEFPMCz0123456789', valued: 'nSGLUMC', long: GIT_REVS },
+  show: { short: 'pnsSGLUiEFPMCz0123456789', valued: 'nSGLUMC',
+    long: [...new Set([...GIT_REVS, ...GIT_DIFF])] },
+  diff: { short: 'pusUzMCBDRabw0123', valued: 'UMCB', long: GIT_DIFF },
+  'ls-files': { short: 'cdmoiskuvftzxX', valued: 'xX', long: ['cached', 'deleted', 'modified',
+    'others', 'ignored', 'stage', 'killed', 'unmerged', 'directory', 'no-empty-directory',
+    'eol', 'deduplicate', 'exclude', 'exclude-from', 'exclude-per-directory',
+    'exclude-standard', 'error-unmatch', 'full-name', 'recurse-submodules', 'abbrev',
+    'format'] },
+  'rev-parse': { short: 'q', long: ['verify', 'quiet', 'short', 'abbrev-ref', 'show-toplevel',
+    'show-prefix', 'show-cdup', 'git-dir', 'git-common-dir', 'absolute-git-dir',
+    'is-inside-work-tree', 'is-inside-git-dir', 'symbolic', 'symbolic-full-name', 'all', 'tags', 'sq',
+    'revs-only', 'no-revs', 'flags', 'no-flags', 'path-format', 'git-path'] },
+  blame: { short: 'bclLsSetfnMCwp', valued: 'LSMC', long: ['root', 'show-stats', 'porcelain',
+    'line-porcelain', 'incremental', 'show-name', 'show-number', 'show-email', 'abbrev',
+    'date', 'reverse', 'first-parent', 'contents', 'ignore-rev', 'ignore-revs-file',
+    'minimal', 'encoding'] },
+  grep: { short: 'aiIvwhHlLnNcoqzEGFPfeABCmWp0123456789', valued: 'efABCm', long: ['cached',
+    'no-index', 'untracked', 'exclude-standard', 'no-exclude-standard', 'recurse-submodules',
+    'text', 'no-textconv', 'ignore-case', 'word-regexp', 'invert-match', 'full-name',
+    'extended-regexp', 'basic-regexp', 'perl-regexp', 'fixed-strings', 'line-number',
+    'column', 'files-with-matches', 'name-only', 'files-without-match', 'null',
+    'only-matching', 'count', 'color', 'no-color', 'break', 'heading', 'show-function',
+    'context', 'after-context', 'before-context', 'function-context', 'max-count',
+    'max-depth', 'threads', 'and', 'or', 'not', 'all-match', 'quiet', 'regexp', 'file'] },
+}));
 // The commands that write only their last path, as cp writes the copy and reads the rest.
 const LAST_WRITTEN = new Set(Object.keys(COPY_FORMS)
   .filter((one) => !COPY_FORMS[one].move && one !== 'link'));
@@ -1325,7 +1376,8 @@ function escaped(text, which, put) {
 // `$(cp a b)` reads as its command, each as { text, words, cwds, lost, dots }. words are the
 // words that commandWords keeps; cwds the known folders that the command can run in, as
 // folders finds them from cwd; lost whether even cwds may lack its folder, as walk finds it;
-// and dots whether a wildcard matches a leading dot.
+// dots whether a wildcard matches a leading dot; and feeds whether a pipe, a group or a
+// command substitution takes its output.
 function segments(command, cwd = process.cwd()) {
   const texts = commands(dropBodies(command)).map((one) => {
     // An escaped parenthesis, as in `find . \( -name a \) -delete`, is a word of the command.
@@ -1362,10 +1414,11 @@ function segments(command, cwd = process.cwd()) {
   // A wildcard matches a leading dot only after the shell is set to: dotglob in bash,
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
-  return parts.map(({ text, words, dirs, outputs, lost, vars, blind }) => {
+  return parts.map(({ text, words, dirs, outputs, lost, vars, blind, before, after }) => {
     const known = [...dirs, ...toolDirs(words)].filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
-    return { text, words, outputs, cwds, lost, vars, blind, dots };
+    const feeds = link(after) === '|' || /[()`]/.test(before + after);
+    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds };
   });
 }
 
@@ -2453,7 +2506,8 @@ const SED_READS = /^(?:[\d,$]*[pdq=]?|\/[^/]*\/[pd]?|s(.)(?:(?!\1).)*\1(?:(?!\1)
 // opaque reports whether segment, a simple command, can write files that the guard does not
 // read: a command with a prefix option that commandWords marks blind is; otherwise it is no
 // write that the guard reads, and no command of READ_ONLY with only the
-// options that readsOnly allows, with a subcommand of SUB_WRITERS, which subWrites reads, or
+// options that readsOnly allows or a git read of GIT_READS, with a subcommand of SUB_WRITERS,
+// which subWrites reads, or
 // of SHAPES, after the words of CONDITIONS. A shell with -c and a quoted text, which
 // commands reads, is not opaque, and sed is not with scripts that SED_READS matches. find is
 // opaque when a command of its -exec is.
@@ -2477,6 +2531,7 @@ function opaque(segment) {
   // A variable can change what a read-only command runs, as RIPGREP_CONFIG_PATH, LESSOPEN,
   // PAGER or GREP_OPTIONS do: such a command with a variable setting is opaque.
   if (segment.vars && (READ_ONLY.has(name) || name === 'sed') && !CD.has(name)) return true;
+  if (name === 'git') return Boolean(segment.vars) || !gitReads(rest);
   if (name === 'sed') {
     const scripts = [];
     let file = false;
@@ -2506,8 +2561,8 @@ function opaque(segment) {
 // readsOnly reports whether words, a command of READ_ONLY named name and its words, have only
 // the options of READ_ONLY. A word after -- or that does not start with - is no option, nor
 // is the value of an option that takes one.
-function readsOnly(name, words) {
-  const { short = '', valued = '', long = [] } = READ_ONLY.get(name);
+function readsOnly(name, words, list = READ_ONLY.get(name)) {
+  const { short = '', valued = '', long = [] } = list;
   if (short === '*') return true;
   charge(1 + (words.length >> 6));
   for (let at = 1; at < words.length; at += 1) {
@@ -2536,6 +2591,30 @@ function readsOnly(name, words) {
     }
   }
   return true;
+}
+
+// gitReads reports whether words, a git command and its words, run a subcommand of GIT_READS
+// with only its options, after an optional -C <folder>.
+function gitReads(words) {
+  const at = words[1] === '-C' ? 3 : 1;
+  const list = GIT_READS.get(words[at]);
+  return Boolean(list) && readsOnly(words[at], words.slice(at), list);
+}
+
+// readsQuietly reports whether one, a simple command, only reads, as a command of READ_ONLY
+// or a git read of GIT_READS with only their options, with no variable setting, and sends its
+// output to the terminal or to a redirect, which the guard reads as a write: no pipe, group
+// or command substitution takes it.
+function readsQuietly(one) {
+  if (one.feeds || one.blind || one.vars) return false;
+  const words = plainWords(one.words);
+  let at = 0;
+  while (at < words.length && CONDITIONS.has(words[at])) at += 1;
+  const name = path.basename(words[at] || '');
+  if (name === 'git') return gitReads(words.slice(at));
+  // The command without its text has no redirect, so that opaque reads its options.
+  const bare = { ...one, text: '', outputs: [] };
+  return READ_ONLY.has(name) && !segmentWrites(bare) && !opaque(bare);
 }
 
 // reaches returns the first word of the texts of parts that reaches one of files or a folder
@@ -2672,8 +2751,12 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const file = files.find((full) => hit(full, false));
   if (file) return lockedReason(file, root, what, retry);
   // A command whose writes the guard does not read: a locked file or .qory/build/ in the text
-  // of the call denies it.
-  const reached = dark && reaches(all, files, path.join(root, BUILD), root, how);
+  // of the call denies it. A command that readsQuietly finds counts for nothing there: a
+  // change to a locked file that the call makes through a file, as `printf ... > s.sh; sh
+  // s.sh` does, is one that lock --verify finds, as it finds one made over two calls. A line
+  // of a here-document is no command, so a call with one keeps every command.
+  const read = command.includes('<<') ? all : all.filter((one) => !readsQuietly(one));
+  const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {
     const shown = under(reached.file, root) ? path.relative(root, reached.file) : reached.file;
     const fed = FED.exec(dark.text);

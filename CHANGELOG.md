@@ -4564,6 +4564,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The tool guard reads `git status`, `log`, `show`, `diff`, `ls-files`, `rev-parse`,
+  `blame` and `grep`, after an optional `-C <folder>`, as reads, each with its own option
+  list. Any other option, such as `-c`, `--output`, `--ext-diff`, `--textconv` or `grep
+  -O`, and a variable setting keep git opaque. A read whose output goes to the terminal or
+  to a redirect no longer counts when the guard looks for a locked file beside an opaque
+  command, so `git status; cat <locked file>` passes. A read that a pipe, a group, a command
+  substitution or a here-document feeds to another command still counts. `lock --verify`
+  finds a change made through a file in one call.
 - The stop line of "Any other case" reads "<The work> did not finish: <the cause>.". The
   work is what the person asked for, such as "Change d-2, Send the refund", and the cause is
   what it means for the person, in at most 15 words, with no file, folder, lock, store, step

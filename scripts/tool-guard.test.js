@@ -405,6 +405,36 @@ test('a command whose writes the guard does not read is denied when it reaches a
     }
   });
 
+test('a read of git and a read beside an opaque command pass, and a read that feeds one does not',
+  () => {
+    const opaque = 'Run the checks with no file path or `checks.cjs run locked`; read a locked ' +
+      'file with `cat <file>`.';
+    const file = CHECK_PATH;
+    const checks = '$QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs';
+    // git reads with their options, and a read that sends its output to the terminal or to a
+    // file beside an opaque command.
+    for (const command of ['git ls-files checks', `git -C . log --oneline -5 -- ${file}`,
+      `git diff --stat HEAD -- ${file}`, `git show HEAD:${file}`, `git blame -L 1,5 ${file}`,
+      `git grep -n x -- checks`, `git status && cat ${file}`, `git status; cat ${file}`,
+      `printf '%s\\n' ${file} > .notes/developer-files.txt && ${checks} notes ` +
+      'software-developer --files .notes/developer-files.txt',
+      `cat ${file} > .notes/copy.txt; node x.js`]) {
+      assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
+    }
+    // Any other option of git, a variable setting, and a read whose output another command
+    // takes, through a pipe, a command substitution or a here-document, stay opaque.
+    for (const command of [`X=1 git -c a=b log ${file}`, `git diff --output=${file}`,
+      `git diff --ext-diff ${file}`, `git show --textconv HEAD:${file}`, 'git grep -O x checks',
+      `GIT_EXTERNAL_DIFF=x git diff ${file}`, `git --no-pager log ${file}`,
+      `printf 'rm ${file}' | bash`, 'echo checks | xargs rm -rf', 'node x.js $(echo checks)',
+      `node x.js \`cat ${file}\``, `xargs rm -rf <<'EOF'\nls checks\nEOF`,
+      `python3 <<'EOF'\nopen('${file}', 'w')\nEOF`, 'node x.js {c..c}hecks']) {
+      const reason = guard(codex('Bash', { command }, 'implementer'));
+      assert.ok(typeof reason === 'string' && [opaque, 'Leave the locked file as it is']
+        .some((one) => reason.startsWith(one)), `${command}: ${reason}`);
+    }
+  });
+
 // ---- The lift of a changed check ---------------------------------------------------------------
 
 const WRITER = 'harness:acceptance-check-writer';
