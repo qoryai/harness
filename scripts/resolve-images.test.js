@@ -103,7 +103,7 @@ test('a top-level Dockerfile gives its images, and skips an ARG with no value', 
     'example-org/assets:2 from Dockerfile line 6',
     'node:22 from Dockerfile line 5',
     'postgres:16 from Dockerfile line 7',
-    'skipped arg TOOLS from Dockerfile line 13',
+    'skipped arg TOOLS in Dockerfile line 13',
     ''].join('\n'));
   assert.equal(done.stderr, '');
 });
@@ -151,12 +151,13 @@ test('invalid YAML stops with its file and line, in each form of compose', () =>
   'Fix db/compose.yaml line 3: it is not valid YAML.');
 });
 
-test('another error of compose stops with its last line, with paths from the checkout', () => {
+test('another error of compose stops with its file and its last line, with paths from the checkout', () => {
   stopped(resolve({ 'compose.yaml': 'services: {}\n' }, { bin: { error: (dir) =>
     'level=warning msg="a warning"\nvalidating ' +
     `${path.join(dir, 'checkout/compose.yaml')}: services.web additional properties 'imag' ` +
     'not allowed\n' } }),
-  'validating compose.yaml: services.web additional properties \'imag\' not allowed');
+  'Fix compose.yaml: validating compose.yaml: services.web additional properties \'imag\' not ' +
+  'allowed');
 });
 
 test('a remote include is skipped, and compose gets no variable of the run and no remote', () => {
@@ -217,9 +218,66 @@ test('compose: images, builds, .env and defaults; a name with no value is skippe
     'example-org/docs:1 from compose.yaml line 16',
     'node:22 from Dockerfile line 3',
     'postgres:16 from compose.yaml line 10',
-    'skipped variable API_TAG from compose.yaml line 18',
-    'skipped arg TOOLS from Dockerfile line 4',
+    'skipped variable API_TAG in compose.yaml line 18',
+    'skipped arg TOOLS in Dockerfile line 4',
     ''].join('\n'));
+});
+
+test('a .env or a local include outside the checkout stops before compose reads it', () => {
+  const outside = 'inside the checkout: the resolver reads only the checkout\'s files.';
+  const compose = 'services:\n  web:\n    image: postgres:16\n';
+  // A stand-in docker that fails every docker compose config: the stop comes before it.
+  const bin = { error: 'unexpected config\n' };
+  stopped(resolve({ 'compose.yaml': compose }, { bin, prepare: (dir) => {
+    fs.writeFileSync(path.join(dir, 'env'), 'DATABASE_PASSWORD=secret-value\n');
+    fs.symlinkSync(path.join(dir, 'env'), path.join(dir, 'checkout/.env'));
+  } }), `Keep .env ${outside}`);
+  stopped(resolve({ 'compose.yaml': `include:\n  - db/compose.yaml\n  - path: ../shared/compose.yaml\n${
+    compose}` }, { bin }), `Keep ../shared/compose.yaml ${outside}`);
+  stopped(resolve({ 'compose.yaml': `include: [../shared/compose.yaml]\n${compose}` }, { bin }),
+    `Keep ../shared/compose.yaml ${outside}`);
+  stopped(resolve({ 'compose.yaml': `include:\n  - path: db/compose.yaml\n    env_file: ../.env\n${
+    compose}` }, { bin }), `Keep ../.env ${outside}`);
+});
+
+test('compose: a file of COMPOSE_FILE in the .env outside the checkout stops', { skip: NO_COMPOSE }, () => {
+  stopped(resolve({ 'compose.yaml': 'services:\n  web:\n    image: postgres:16\n',
+    '.env': 'COMPOSE_FILE=compose.yaml:../shared/compose.yaml\n' }, { prepare: (dir) => {
+    fs.mkdirSync(path.join(dir, 'shared'));
+    fs.writeFileSync(path.join(dir, 'shared/compose.yaml'), 'services: {}\n');
+  } }),
+  'Keep ../shared/compose.yaml inside the checkout: the resolver reads only the checkout\'s ' +
+    'files.');
+});
+
+test('compose: a required name with no value is skipped, and one in the .env is read', { skip: NO_COMPOSE }, () => {
+  const files = {
+    'compose.yaml': [
+      'services:',
+      '  web:',
+      '    image: example-org/web:${TAG:?set TAG}',
+      '  db:',
+      '    image: example-org/db:${DB_TAG:-1}',
+      '    environment:',
+      '      POSTGRES_PASSWORD: ${DB:?set DB}',
+      '  app:',
+      '    build:',
+      '      context: .',
+      '      args:',
+      '        NPM_TOKEN: ${NPM_TOKEN:?}',
+      ''].join('\n'),
+    Dockerfile: 'ARG NPM_TOKEN\nFROM node:22\nFROM example-org/tools:${NPM_TOKEN}\n',
+  };
+  const done = resolve(files);
+  assert.equal(done.status, 0, done.stderr);
+  assert.deepEqual(done.images, ['example-org/db:1', 'node:22']);
+  assert.deepEqual(done.skipped, [
+    { kind: 'arg', name: 'NPM_TOKEN', file: 'Dockerfile', line: 3 },
+    { kind: 'variable', name: 'TAG', file: 'compose.yaml', line: 3 }]);
+  const set = resolve({ ...files, '.env': 'TAG=3\n' });
+  assert.equal(set.status, 0, set.stderr);
+  assert.deepEqual(set.images, ['example-org/db:1', 'example-org/web:3', 'node:22']);
+  assert.ok(!set.stdout.includes('unused') && !done.stdout.includes('unused'));
 });
 
 test('compose: a build context outside the checkout stops, with the fix first', { skip: NO_COMPOSE }, () => {

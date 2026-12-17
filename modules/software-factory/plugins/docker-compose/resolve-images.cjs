@@ -14,16 +14,12 @@
 //
 // docker compose reads the compose file, with the compose plugin and no daemon. It gets only
 // PATH and HOME, so it reads only the copy's .env and the defaults of the file, and fetches
-// no remote include. A name that only another field requires, such as ${PASSWORD:?}, gets a
-// stand-in value.
+// no remote include. A name that the file requires, such as ${PASSWORD:?}, and that has no
+// value gets a stand-in value, so that compose reads the rest; the resolver skips it.
 //
 // It stops with exit status 1 and one line on stderr, the fix, and prints nothing else:
-// with no compose plugin, on invalid YAML, on a Dockerfile outside the checkout, and with
-// the last line of compose's error on another error of compose.
-// shortcut: only the files that the resolver reads itself are checked to be inside the
-// checkout, not a local include that compose reads; check those too when a project has one.
-// shortcut: a name that an image or a build requires, such as ${TAG:?}, with no value in the
-// copy stops with compose's error; skip it too when a project needs it.
+// with no compose plugin, on invalid YAML, on a file outside the checkout (a Dockerfile, the
+// .env, a local include or a file of COMPOSE_FILE), and on another error of compose.
 // shortcut: with a remote include, compose reads no service, so images.json is empty and the
 // app pulls every image after it starts; read the other services when a project needs it.
 'use strict';
@@ -44,6 +40,10 @@ const REFERENCE = /\$\$|\$\{([A-Za-z_][A-Za-z0-9_]*)([^}]*)\}|\$([A-Za-z_][A-Za-
 // A remote source of an include: an OCI artifact or a git repository.
 const REMOTE = new RegExp('^\\s*(?:-\\s+)?(?:path:\\s+)?(?:-\\s+)?["\']?' +
   '((?:oci|git|ssh|https?)://[^\\s"\']+|git@[^\\s"\']+)["\']?\\s*$');
+const REMOTE_SOURCE = /^(?:(?:oci|git|ssh|https?):\/\/|git@)/;
+// A line inside the top-level include: an item, or a path, env_file or project_directory.
+const INCLUDE_ITEM = new RegExp('^\\s*(?:-\\s+)?(?:(?:path|env_file|project_directory)' +
+  '\\s*:\\s*)?(?:-\\s+)?(.*?)\\s*(?:#.*)?$');
 
 class Stop extends Error {}
 
@@ -51,6 +51,26 @@ class Stop extends Error {}
 function lineOf(text, needle) {
   const index = text.split('\n').findIndex((line) => line.includes(needle));
   return index < 0 ? null : index + 1;
+}
+
+// includes returns the local paths of the top-level include of text, a compose file: each
+// item, and each value of path, env_file and project_directory.
+function includes(text) {
+  const values = [];
+  let inside = false;
+  for (const line of text.split('\n')) {
+    if (/^\S/.test(line)) {
+      inside = /^include\s*:/.test(line);
+      const flow = /^include\s*:\s*\[(.*)\]\s*$/.exec(line);
+      if (flow) values.push(...flow[1].split(','));
+      continue;
+    }
+    const item = inside && INCLUDE_ITEM.exec(line);
+    if (!item || !item[1]) continue;
+    values.push(...(/^\[(.*)\]$/.exec(item[1]) || [null, item[1]])[1].split(','));
+  }
+  return values.map((value) => value.trim().replace(/^(["'])(.*)\1$/, '$2'))
+    .filter((value) => value && !value.endsWith(':') && !REMOTE_SOURCE.test(value));
 }
 
 // expand returns { value } of text with each reference replaced from vars, or { missing }, the
@@ -196,28 +216,36 @@ class Resolver {
       this.failed(shown, text, done.stderr || '');
       return null;
     };
-    const raw = config(['--no-interpolate', '--format', 'json']);
-    if (raw === null) return;
-    const services = JSON.parse(raw).services || {};
-    // A name that a field other than an image or a build requires, such as ${PASSWORD:?},
-    // gets a stand-in value, so that compose interpolates the rest. Its value is not read.
-    const fields = Object.values(services).flatMap((service) => (service.build
-      ? [service.build.context, service.build.dockerfile,
-        ...Object.values(service.build.args || {})] : [service.image]))
-      .filter((value) => typeof value === 'string');
-    const strings = (value) => (typeof value === 'string' ? [value]
-      : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
-    for (const value of strings(services)) {
-      for (const [, name, modifier] of value.matchAll(REFERENCE)) {
-        if (name && /^:?\?/.test(modifier) && !fields.some((field) => field.includes(name))) {
-          env[name] = 'unused';
-        }
+    // compose reads the .env and the local includes before any of its output.
+    if (fs.existsSync(path.join(this.root, '.env'))) this.shown(path.join(this.root, '.env'));
+    for (const value of includes(text)) this.shown(path.resolve(this.root, value));
+    // The variables that compose interpolates with: the copy's .env, PATH and HOME.
+    const listed = config(['--no-interpolate', '--environment']);
+    if (listed === null) return;
+    const vars = Object.fromEntries(listed.split('\n').filter(Boolean)
+      .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+    if (vars.COMPOSE_FILE) {
+      for (const name of vars.COMPOSE_FILE.split(vars.COMPOSE_PATH_SEPARATOR || path.delimiter)) {
+        this.shown(path.resolve(this.root, name));
       }
     }
+    const model = JSON.parse(config(['--no-interpolate', '--format', 'json']));
+    const services = model.services || {};
+    // A required name with no value, such as ${PASSWORD:?}, gets a stand-in value, so that
+    // compose interpolates the rest. vars does not have it, so the resolver skips it.
+    const strings = (value) => (typeof value === 'string' ? [value]
+      : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
+    const standIns = new Set();
+    for (const value of strings(model)) {
+      for (const [, name, modifier] of value.matchAll(REFERENCE)) {
+        if (name && /^:?\?/.test(modifier) && !vars[name]) standIns.add(name);
+      }
+    }
+    for (const name of standIns) {
+      env[name] = 'unused';
+      delete vars[name];
+    }
     const resolved = JSON.parse(config(['--format', 'json']));
-    // The variables that compose interpolates with: the copy's .env, PATH and HOME.
-    const vars = Object.fromEntries(config(['--environment']).split('\n').filter(Boolean)
-      .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
     // unset returns the names of the references of value that have no value.
     const unset = (value) => {
       const names = [];
@@ -273,8 +301,8 @@ class Resolver {
       const last = yaml.at(-1);
       throw new Stop(`Fix ${file} line ${last[1] || last[2]}: it is not valid YAML.`);
     }
-    throw new Stop((lines.at(-1) || PLUGIN).replaceAll(`${this.root}${path.sep}`, '')
-      .replaceAll(`${this.real}${path.sep}`, ''));
+    throw new Stop(`Fix ${shown}: ${lines.at(-1).replaceAll(`${this.root}${path.sep}`, '')
+      .replaceAll(`${this.real}${path.sep}`, '')}`);
   }
 }
 
@@ -301,7 +329,7 @@ function main() {
   const at = ({ file, line }) => (line === null ? file : `${file} line ${line}`);
   const lines = [
     ...images.map((ref) => `${ref} from ${at(resolver.images.get(ref))}`),
-    ...skipped.map((entry) => `skipped ${entry.kind} ${entry.name} from ${at(entry)}`),
+    ...skipped.map((entry) => `skipped ${entry.kind} ${entry.name} in ${at(entry)}`),
   ];
   if (lines.length) process.stdout.write(`${lines.join('\n')}\n`);
 }
