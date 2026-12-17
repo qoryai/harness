@@ -2633,6 +2633,12 @@ function readsQuietly(one) {
   return READ_ONLY.has(name) && !segmentWrites(bare) && !opaque(bare);
 }
 
+// The parts of a call that can pass a word of one command on to another: a $, a backtick, a
+// pipe, a here-document, coproc, and a redirect to or from a file descriptor above 2, as in
+// 3> or >&"$fd".
+const PASSES_ON =
+  /[$`|]|<<|\bcoproc\b|(?:^|[^0-9])(?:[3-9]|[0-9]{2,})[<>]|>&\s*(?:[3-9]|[0-9]{2,}|["'])/;
+
 // The commands that set variables or the arguments of the shell: no read of readsQuietly.
 const SETTERS = new Set(['export', 'set', 'unset', 'declare', 'typeset', 'readonly', 'local']);
 
@@ -2798,10 +2804,16 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   // A command whose writes the guard does not read: a locked file or .qory/build/ in the text
   // of the call denies it. A command that readsQuietly finds counts for nothing there: a
   // change to a locked file that the call makes through a file, as `printf ... > s.sh; sh
-  // s.sh` does, is one that lock --verify finds, as it finds one made over two calls. A call
-  // with a pipe, a here-document or $_, the last word of the command before, keeps every
-  // command: a pipe after a group or a loop, a line of a here-document and $_ pass words on.
-  const read = /<<|\||\$\{?_/.test(command) ? all
+  // s.sh` does, is one that lock --verify finds, as it finds one made over two calls. Only a
+  // plain call has quiet reads: one with a $, a backtick, a pipe, a here-document, coproc or
+  // a redirect to a file descriptor above 2 keeps every command, as each can pass a word of
+  // one command on to another. $QORY_HARNESS_HOME, the path of the checks script, is plain
+  // when the call names QORY_HARNESS_HOME nowhere else, so nothing in it sets the variable.
+  const homeless = command.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '');
+  const plain = homeless.includes('QORY_HARNESS_HOME') ? command : homeless;
+  // A call that is not plain is read as a whole too, so that a path in a variable setting
+  // with no command, as in `X=<file>; node y.js "$X"`, counts.
+  const read = PASSES_ON.test(plain) ? [...all, { text: command, words: [], cwds: [cwd] }]
     : all.filter((one) => !readsQuietly(one));
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {

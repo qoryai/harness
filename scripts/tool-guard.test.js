@@ -437,6 +437,20 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `git log -1 \${X:---output=${file}}`, `git diff \${X:---ext-diff} -- ${file}`,
       `set -- --output=${file}; git log -1 "$@"`, `export X=--output=${file}; git log -1 $X`,
       `git log -1 [-]*/* -- ${file}`, `git -C \${X:-.\${IFS}log\${IFS}--output=${file}} log -1`,
+      // A $ other than that of $QORY_HARNESS_HOME, coproc and a redirect to a file
+      // descriptor above 2 pass words on, and so does a setting of QORY_HARNESS_HOME.
+      `coproc sh; echo rm ${file} >&"\${COPROC[1]}"`,
+      `coproc sh; echo rm ${file} >&"\${COPROC[1]}"; wait`,
+      `ls ${file}; x=_; node y.js "\${!x}"`, `ls ${file}; node y.js "\${!a:-_}"`,
+      `echo "$'";ls ${file};node y.js "'"`, `echo '$';ls ${file};node y.js`,
+      `declare -n r=_; ls ${file}; node y.js "$r"`, `typeset -n r=_; ls ${file}; node y.js "$r"`,
+      `declare x=_; ls ${file}; node y.js "\${!x}"`,
+      `QORY_HARNESS_HOME=${file}; ls x; node y.js "$QORY_HARNESS_HOME"`,
+      `X=${file}; node y.js "$X"`,
+      `export QORY_HARNESS_HOME=${file}; ls x; node y.js "$QORY_HARNESS_HOME"`,
+      `printf -v QORY_HARNESS_HOME %s ${file}; node y.js "$QORY_HARNESS_HOME"`,
+      `declare -n r=QORY_HARNESS_HOME; ls ${file}; node y.js "$r"`,
+      `ls ${file}; node y.js "\${QORY_HARNESS_HOME:-_}"`,
       // A pipe after a group or a loop takes the output of each command in it.
       `{ echo rm ${file}; } | sh`, `if true; then echo rm ${file}; fi | sh`,
       `for f in x; do echo rm ${file}; done | sh`, `while false; do :; done; echo ${file} | sh`,

@@ -4578,10 +4578,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   opaque. A textconv filter or an external diff that the settings of git name still runs on
   such a read. A read whose output goes to the terminal or to a redirect no longer counts
   when the guard looks for a locked file beside an opaque command, so `git status; cat
-  <locked file>` passes. Every command still counts in a call with a pipe, a here-document
-  or `$_`, and so does a read inside quotes, a group or a command substitution, and a
-  command that sets variables or the arguments of the shell, such as `export` or `set`.
-  `lock --verify` finds a change made through a file in one call.
+  <locked file>` passes. Only a plain call has such reads: a call with a `$` other than that
+  of `$QORY_HARNESS_HOME`, a backtick, a pipe, a here-document, `coproc` or a redirect to a
+  file descriptor above 2 keeps every command, and the guard also reads it as a whole. So
+  does a read inside quotes, a group or a command substitution, and a command that sets
+  variables or the arguments of the shell, such as `export` or `set`. `lock --verify` finds
+  a change made through a file in one call.
 - The stop line of "Any other case" reads "<The work> did not finish: <the cause>.". The
   work is what the person asked for, such as `Change d-2, "Send the refund",`, and the cause
   is what it means for the person, in at most 15 words, with no file, folder, lock, store,
