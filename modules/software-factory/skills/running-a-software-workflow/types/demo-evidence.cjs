@@ -1,7 +1,7 @@
 // The check of the type demo-evidence: scenario-<N>.json, one artifact per demo scenario,
 // against schemas/demo-evidence.schema.json and the newest demo script of the scenario. A push
-// from a session of another workflow than Record demos, by QORY_SESSION_WORKFLOW, is refused;
-// a push with no such variable is not.
+// from a session whose QORY_SESSION_WORKFLOW is not Record demos is refused; a push with no
+// such variable is not.
 'use strict';
 
 module.exports = (lib) => {
