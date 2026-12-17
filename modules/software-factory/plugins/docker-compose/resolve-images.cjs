@@ -14,13 +14,16 @@
 //
 // docker compose reads the compose file, with the compose plugin and no daemon. It gets only
 // PATH and HOME, so it reads only the copy's .env and the defaults of the file, and fetches
-// no remote include.
+// no remote include. A name that only another field requires, such as ${PASSWORD:?}, gets a
+// stand-in value.
 //
 // It stops with exit status 1 and one line on stderr, the fix, and prints nothing else:
 // with no compose plugin, on invalid YAML, on a Dockerfile outside the checkout, and with
 // the last line of compose's error on another error of compose.
 // shortcut: only the files that the resolver reads itself are checked to be inside the
 // checkout, not a local include that compose reads; check those too when a project has one.
+// shortcut: a name that an image or a build requires, such as ${TAG:?}, with no value in the
+// copy stops with compose's error; skip it too when a project needs it.
 // shortcut: with a remote include, compose reads no service, so images.json is empty and the
 // app pulls every image after it starts; read the other services when a project needs it.
 'use strict';
@@ -157,7 +160,8 @@ class Resolver {
         for (const pair of rest) {
           const [key, ...value] = pair.split('=');
           vars[key] = Object.hasOwn(args, key) ? args[key]
-            : value.length ? value.join('=').replace(/^(["'])(.*)\1$/, '$2') : undefined;
+            : value.length ? expand(value.join('=').replace(/^(["'])(.*)\1$/, '$2'), vars).value
+              : undefined;
         }
       } else if (keyword === 'FROM') {
         started = true;
@@ -166,7 +170,6 @@ class Resolver {
         if (words.length >= 3 && words[1].toUpperCase() === 'AS') {
           stages.add(words[2].toLowerCase());
         }
-        stages.add(String(stages.size));
       } else if (keyword === 'COPY') {
         const from = rest.map((part) => /^--from=(.+)$/.exec(part)).find(Boolean);
         if (from && !/^\d+$/.test(from[1])) take(from[1], line);
@@ -195,6 +198,22 @@ class Resolver {
     };
     const raw = config(['--no-interpolate', '--format', 'json']);
     if (raw === null) return;
+    const services = JSON.parse(raw).services || {};
+    // A name that a field other than an image or a build requires, such as ${PASSWORD:?},
+    // gets a stand-in value, so that compose interpolates the rest. Its value is not read.
+    const fields = Object.values(services).flatMap((service) => (service.build
+      ? [service.build.context, service.build.dockerfile,
+        ...Object.values(service.build.args || {})] : [service.image]))
+      .filter((value) => typeof value === 'string');
+    const strings = (value) => (typeof value === 'string' ? [value]
+      : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
+    for (const value of strings(services)) {
+      for (const [, name, modifier] of value.matchAll(REFERENCE)) {
+        if (name && /^:?\?/.test(modifier) && !fields.some((field) => field.includes(name))) {
+          env[name] = 'unused';
+        }
+      }
+    }
     const resolved = JSON.parse(config(['--format', 'json']));
     // The variables that compose interpolates with: the copy's .env, PATH and HOME.
     const vars = Object.fromEntries(config(['--environment']).split('\n').filter(Boolean)
@@ -209,7 +228,6 @@ class Resolver {
       }
       return names;
     };
-    const services = JSON.parse(raw).services || {};
     for (const [service, before] of Object.entries(services)) {
       const after = resolved.services[service];
       if (!before.build) {

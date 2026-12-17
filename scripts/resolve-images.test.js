@@ -81,7 +81,8 @@ test('app-images.json names the resolver and the files of a project it reads', (
 test('a top-level Dockerfile gives its images, and skips an ARG with no value', () => {
   const done = resolve({ Dockerfile: [
     '# syntax=docker/dockerfile:1',
-    'ARG BASE=node:22',
+    'ARG VERSION=22',
+    'ARG BASE=node:${VERSION}',
     'ARG TOOLS',
     'FROM --platform=linux/amd64 ${BASE} AS build',
     'COPY --from=example-org/assets:2 /assets /assets',
@@ -96,13 +97,13 @@ test('a top-level Dockerfile gives its images, and skips an ARG with no value', 
   assert.equal(done.status, 0, done.stderr);
   assert.deepEqual(done.images, ['docker/dockerfile:1', 'example-org/assets:2', 'node:22',
     'postgres:16']);
-  assert.deepEqual(done.skipped, [{ kind: 'arg', name: 'TOOLS', file: 'Dockerfile', line: 12 }]);
+  assert.deepEqual(done.skipped, [{ kind: 'arg', name: 'TOOLS', file: 'Dockerfile', line: 13 }]);
   assert.equal(done.stdout, [
     'docker/dockerfile:1 from Dockerfile line 1',
-    'example-org/assets:2 from Dockerfile line 5',
-    'node:22 from Dockerfile line 4',
-    'postgres:16 from Dockerfile line 6',
-    'skipped arg TOOLS from Dockerfile line 12',
+    'example-org/assets:2 from Dockerfile line 6',
+    'node:22 from Dockerfile line 5',
+    'postgres:16 from Dockerfile line 7',
+    'skipped arg TOOLS from Dockerfile line 13',
     ''].join('\n'));
   assert.equal(done.stderr, '');
 });
@@ -192,7 +193,7 @@ test('compose: images, builds, .env and defaults; a name with no value is skippe
       '  db:',
       '    image: postgres:16',
       '    environment:',
-      '      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}',
+      '      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set the password}',
       '  cache:',
       '    image: example-org/cache:${TAG}',
       '  docs:',
@@ -234,6 +235,7 @@ test('compose: every image goes to images.json, and at most 20 skipped names', {
   const many = resolve({ 'compose.yaml': services(21, (index) => `example-org/web:${index}`) });
   assert.equal(many.status, 0, many.stderr);
   assert.equal(many.images.length, 21);
+  assert.deepEqual(many.skipped, []);
   const unset = resolve({ 'compose.yaml':
     services(22, (index) => `example-org/web:\${T${index}}`) });
   assert.equal(unset.status, 0, unset.stderr);
