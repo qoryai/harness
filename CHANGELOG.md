@@ -4547,6 +4547,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `changes` makes a full run when HEAD does not descend from the commit of the acceptance
+  lock, such as a commit that a run stored before its push failed. Before, the run compared
+  with that lock and kept locked checks that no checkout had.
 - After its push, a run whose questions or replies are not pushed ends with "The run pushed
   the <output>, but not its questions or replies." Before, it said that the run stopped
   after the push, though the run went on to the verdict.

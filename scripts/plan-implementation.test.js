@@ -2354,7 +2354,7 @@ function withPlan(w) {
 // criteria, in the artifact folder of w.
 function withLock(w, criteria = 1) {
   const lock = { criteria: { version: criteria }, start_commit: 'a'.repeat(40),
-    commit: 'b'.repeat(40),
+    commit: git(w.repo, w.env, 'rev-parse', 'HEAD'),
     checks: [{ criterion: 'ac-1', path: 'tests/part-1.test.ts',
       command: 'npm test -- tests/part-1.test.ts', format: 'junit', failed_with: 1, sha256: H,
       criterion_sha256: H }],

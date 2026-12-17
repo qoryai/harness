@@ -21,7 +21,8 @@ const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 
 const C1 = '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e';
-const C2 = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+// C2, the commit of LOCK, is the commit that withLockCommit makes.
+const C2 = 'f0dd3d49487e82733743f688c9094f12e56f0eeb';
 const LOCKED = '2026-11-15T09:00:00Z';
 const LATER = '2026-11-15T11:00:00Z';
 const LATEST = '2026-11-15T12:00:00Z';
@@ -196,6 +197,20 @@ function criteriaVersion(root, number, fields, edit = null) {
   if (edit) edit(doc);
   writeJson(file, doc);
   return root;
+}
+
+// withLockCommit makes C2, a commit with no files, the HEAD of the repository at dir, and
+// returns dir.
+function withLockCommit(dir) {
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL:
+    'sam@example.com', GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com',
+    GIT_AUTHOR_DATE: LOCKED, GIT_COMMITTER_DATE: LOCKED };
+  const made = childProcess.execFileSync('git', ['-C', dir, '-c', 'commit.gpgSign=false',
+    'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'The commit of the lock'],
+  { env, encoding: 'utf8' }).trim();
+  assert.equal(made, C2);
+  childProcess.execFileSync('git', ['-C', dir, 'update-ref', 'HEAD', C2]);
+  return dir;
 }
 
 // working returns a new working folder, the top folder of a new repository, with the locked
@@ -4668,8 +4683,8 @@ function planned(root, plan = null) {
 }
 
 // changes runs changes in a new working folder with root as the artifact folder.
-function changes(root, qory = fakeQory(), extra = []) {
-  const work = working();
+function changes(root, qory = fakeQory(), extra = [], commit = true) {
+  const work = commit ? withLockCommit(working()) : working();
   const result = call({ cwd: work, artifacts: [root], env: qory.env }, ['changes', ...extra]);
   const file = path.join(work, '.qory', 'build', 'changes.json');
   return { ...result, calls: qory.calls(), record: fs.existsSync(file) ? readJson(file) : null };
@@ -4845,6 +4860,18 @@ test('changes is a full run with no lock, no build plan or no approved criteria'
     index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version = null;
   });
   no(unapproved, 'no version of the acceptance criteria is approved', {});
+});
+
+test('changes is a full run when the checkout lacks the commit of the lock', () => {
+  // Catches: a lock whose commit a run stored before its push failed, which the next run
+  // compares with, so that it keeps locked checks that no checkout has.
+  const reason = 'HEAD does not descend from the commit of acceptance-lock version 1, so ' +
+    'every criterion is new';
+  const lacks = changes(planned(twoRoot(MIXED)), fakeQory(), [], false);
+  exitsWith(lacks, 0);
+  assert.deepEqual(lacks.lines, [`Full run: ${reason}.`]);
+  assert.deepEqual(lacks.record, { mode: 'full', reason, target: 2 });
+  assert.equal(changes(planned(twoRoot(MIXED))).record.mode, 'changes');
 });
 
 test('changes in a run pulls the criteria version of the lock', () => {
