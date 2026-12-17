@@ -4564,6 +4564,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run-artifacts` defines "Pull" in a skill as `qory artifact pull`, never the pull of
+  another tool: qory brings the working folder up to date before the session.
 - `step end` takes `--inputs <path>`, once, as `step begin` does. Before, a call with it was
   refused.
 - `run-artifacts` runs `/qory/qory artifact pull` and, when the shell cannot find that file,

@@ -44,6 +44,9 @@ Each version of an artifact there is a folder `<type>/main/v<N>/`, and `index.js
 every version. The newest version of a type has the largest `<N>`; a type with no folder has
 none yet.
 
+"Pull" in a skill means this command, never the pull of another tool: qory brought the
+working folder up to date before the session.
+
 Outside a run, the pull prints a line that starts with "Nothing pulled" and ends with a
 local folder: without the full stop, that is the artifact folder, with no version to read.
 If the pull fails, push nothing, and end with its error line.
