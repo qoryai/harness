@@ -36,10 +36,9 @@ const CLOSE_STATES = ['fixed', 'dismissed'];
 const REASON = [1, 1000];
 const FINDING_MEMBERS = ['id', 'severity', 'quote', 'problem', 'fix', 'proof', 'point', 'file',
   'line'];
-// The forms of a proof; a blocking finding has one of the first two. The character after the
-// colon and space is not an ASCII space, as \s of the format's Go pattern matches only those.
+// The forms of a proof. The character after the colon and space is not an ASCII space, as \s
+// of the format's Go pattern matches only those.
 const PROOF = /^(failing check|failing input|broken rule): [^\t\n\f\r ]/u;
-const BLOCKING_PROOF = /^(failing check|failing input): /u;
 // The members of a finding that are text, with their least and most characters.
 const TEXTS = { quote: [1, 2000], problem: [1, 2000], fix: [1, 2000], proof: [0, 1000],
   point: [1, 500], file: [1, 300] };
@@ -132,9 +131,6 @@ function reportProblem(data, name, known) {
     if (!PROOF.test(finding.proof)) {
       return `${which} has a proof that starts with none of failing check, failing input and ` +
         'broken rule';
-    }
-    if (finding.severity === 'blocking' && !BLOCKING_PROOF.test(finding.proof)) {
-      return `${which} is blocking with a proof that is a broken rule`;
     }
     for (const key of ['point', 'file']) {
       if (finding[key] !== undefined && OFF_LINE.test(finding[key])) {

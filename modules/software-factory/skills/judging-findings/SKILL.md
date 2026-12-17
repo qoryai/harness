@@ -9,7 +9,8 @@ Load ${qory:skills/reviewing-changes} first.
 
 ## A blocking finding
 
-> a bug, a security hole, data loss, a broken acceptance criterion or a failing test; every other finding is non-blocking
+A blocking finding is as "Severity" of `reviewing-changes` lists: what the work item asks for
+is its acceptance criteria. A failing test is a failed required check.
 
 ## The values of the review
 

@@ -109,6 +109,8 @@ test('the schema fails a result word, an unknown member and each bad finding', (
   broken((report) => { report.findings[0].id = 'x1'; }, 'an id of another form');
   broken((report) => { report.findings[0].id = 'f0'; }, 'an id of 0');
   broken((report) => { report.findings[0].line = 0; }, 'a line of 0');
+  // shortcut: qory's schema at the pin still fails a blocking finding on a broken rule, which
+  // the harness allows; move this case to the fine ones when qory's schema allows it.
   broken((report) => { report.findings[0].proof = 'broken rule: the naming rule.'; },
     'a blocking finding on a broken rule');
   // The same finding on a broken rule is fine when it is non-blocking, and a point of 500
@@ -194,8 +196,9 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
 });
 
 test('judging-findings defines a blocking finding word for word, and lists the values', () => {
-  assert.ok(JUDGING.includes('a bug, a security hole, data loss, a broken acceptance criterion ' +
-    'or a failing test; every other finding is non-blocking'));
+  assert.ok(JUDGING.replace(/\s+/g, ' ').includes('A blocking finding is as "Severity" of ' +
+    '`reviewing-changes` lists: what the work item asks for is its acceptance criteria. A ' +
+    'failing test is a failed required check.'));
   for (const name of ['commit', 'commit_folder', 'diff', 'suite_result', 'previous_findings',
     'build_report', 'report']) {
     assert.match(JUDGING, new RegExp(`^- \`${name}\`: `, 'm'), name);
@@ -756,6 +759,16 @@ test('findings round: a blocking finding exits 1, prints its proof and writes no
   assert.deepEqual(fs.readdirSync(dir).sort(), ['code-reviewer.json', 'test-reviewer.json']);
 });
 
+test('findings round: a blocking finding with a broken rule proof exits 1', () => {
+  const proof = 'broken rule: a security hole, "Severity" of reviewing-changes; line 3 reads ' +
+    'any row.';
+  const { dir, suite } = sessionFolder({
+    'code-reviewer': { reviewer: 'code-reviewer', findings: [{ ...REVIEWED, proof }] } });
+  const got = round(dir, suite, ['code-reviewer']);
+  assert.equal(got.status, 1, got.out);
+  assert.equal(got.lines[1], `  Proof: ${proof}`);
+});
+
 test('findings round: only non-blocking findings exit 0', () => {
   const { dir, suite } = sessionFolder({
     'code-reviewer': { reviewer: 'code-reviewer', findings: [LATER] } });
@@ -775,9 +788,6 @@ test('findings round: a missing or invalid report is one blocking finding', () =
       'Reviewer code-reviewer wrote a report for the reviewer test-reviewer.'],
     [{ reviewer: name, findings: [], verdict: 'passed' }, 'Reviewer code-reviewer wrote a ' +
       'report that does not match the report format: it has the member verdict.'],
-    [{ reviewer: name, findings: [{ ...REVIEWED, proof: 'broken rule: style.' }] },
-      'Reviewer code-reviewer wrote a report that does not match the report format: finding ' +
-      '1 is blocking with a proof that is a broken rule.'],
     [{ reviewer: name, findings: [{ ...REVIEWED, point: '\ufffc' }] }, 'Reviewer ' +
       'code-reviewer wrote a report that does not match the report format: finding 1 has a ' +
       'point that is not one line with a character that shows.'],
