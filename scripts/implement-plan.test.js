@@ -1030,13 +1030,6 @@ test('the session ends a step failed after its third red attempt, and starts no 
 // d-2 checks.
 const D2_RED = [['src/orders.cjs', LINES], ['tests/header.test.cjs', HEADER_TEST]];
 
-// endsWithPoint checks the end of a session whose step failed and that ran no step end done:
-// the session stashes the files of the failed step, so that qory commits none of them and the
-// review of the next round starts; points.json has one run_again point, the line after "End
-// with" of "A step that fails" for the step; the session records changes-requested with it, as
-// "Points" of running-a-workflow lists for a run that goes round; the end check then finds
-// that verdict of the run and sends no second one; and no pull-request output exists. qory
-// takes only run_again points on changes-requested.
 // openIn runs findings open on file while work-item show prints a work item in the stage
 // review, the stage of the findings that the tests write.
 function openIn(w, call, file) {
@@ -1049,6 +1042,13 @@ function openIn(w, call, file) {
   }
 }
 
+// endsWithPoint checks the end of a session whose step failed and that ran no step end done:
+// the session stashes the files of the failed step, so that qory commits none of them and the
+// review of the next round starts; points.json has one run_again point, the line after "End
+// with" of "A step that fails" for the step; the session records changes-requested with it, as
+// "Points" of running-a-workflow lists for a run that goes round; the end check then finds
+// that verdict of the run and sends no second one; and no pull-request output exists. qory
+// takes only run_again points on changes-requested.
 function endsWithPoint(w, call, step) {
   const failed = oneLine(section(WORKFLOW, 'A step that fails'));
   const line = /End with "(The run stopped, because [^"]+)"/.exec(failed)[1];
