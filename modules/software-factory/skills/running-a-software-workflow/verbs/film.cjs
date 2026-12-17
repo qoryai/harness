@@ -41,7 +41,7 @@
 //                         folder and the version of that script, or with evidence of the class
 //                         setup, and the pushed artifacts to withdraw, those of a scenario that
 //                         the approved demo scenarios removed.
-//   film record <scenario> --review <file> [--media <N>]
+//   film record <scenario> --review <file> [--media <N>] [--film]
 //   film record <scenario> --class <class> --cause <text> [--step <N>]
 //                         writes <folder>/<scenario>.json, the demo evidence of the scenario
 //                         for the commit of the working folder and the newest demo script that
@@ -52,14 +52,17 @@
 //                         is the version of the demo-video or the screenshot that the session
 //                         pushed; a run that failed in a step (exit 5 of film) takes no --media,
 //                         and the report fails that step and does not reach the later ones.
-//                         The second form records a scenario with no film: the steps
-//                         before step N passed, step N, the last by default, failed with the
-//                         cause as its finding, and the later steps were not reached.
+//                         The evidence is that of the script; --film records the film of a
+//                         script with the evidence pictures. The second form records a
+//                         scenario with no film: the steps before step N passed, step N, the
+//                         last by default, failed with the cause as its finding, and the later
+//                         steps were not reached.
 //   film steps            runs in the step film of the acceptance lock, which qory runs
 //                         before the session of record-demos with the app that it started.
 //                         It films each demo script of QORY_STEP_INPUTS/demo-script/ as film
-//                         <scenario> does, against QORY_APP_ADDRESS, and starts nothing. A film
-//                         over the limit gets film recode, and a film film frames. It copies
+//                         <scenario> --film does, against QORY_APP_ADDRESS, and starts
+//                         nothing; a script with the evidence pictures gets its pictures too.
+//                         A film over the limit gets film recode, then film frames. It copies
 //                         the film, its captions, the pictures, the frames and failed.json of
 //                         each scenario to QORY_STEP_OUTPUT/<scenario>/, and writes what each
 //                         call printed and its status to STEP_RESULT in the working folder.
@@ -683,13 +686,13 @@ module.exports = (lib) => {
       throw new Missing(`Push the demo script of ${id}, then run film ${id} again.\nThe artifact ` +
         `folder has no demo script named ${id} that counts.`);
     }
-    return shoot(io, root, { id, serve, script, film: given.film });
+    return shoot(io, root, { id, serve, script, film: given.film, pictures: false });
   }
 
   // shoot runs script, the demo script of scenario id, against the app of serve, and stores its
   // film or its pictures in .film/<id>/ of root: a film with film, else the evidence of the
   // script.
-  function shoot(io, root, { id, serve, script, film }) {
+  function shoot(io, root, { id, serve, script, film, pictures }) {
     const began = Date.now();
     const keyFix = `Remove the key from the demo scripts, then run film ${id} again.`;
     checks.typedKey(io, script, keyFix);
@@ -713,7 +716,7 @@ module.exports = (lib) => {
     browserOf(io);
     const dir = freshFolder(root, id);
     return cleaned(dir, () => {
-      const capture = { kind, dir, name: id };
+      const capture = { kind, dir, name: id, pictures };
       const shorter = { ...io, preflight: { ...io.preflight,
         maxMs: Math.min((io.preflight || {}).maxMs || RUN_BUDGET_MS, RUN_BUDGET_MS) } };
       const again = kind === 'film' ? 'film it' : 'run it';
@@ -735,7 +738,8 @@ module.exports = (lib) => {
         if (size > limitOf(io)) return over(io, dir, run.capture, id, size);
         dropFrames(dir, run.capture);
         io.print([], `Filmed ${id}: ${plural(script.steps.length, 'step')} in ` +
-          `${path.join(FOLDER, id, `${id}.mp4`)}, with the captions ${id}.vtt.`);
+          `${path.join(FOLDER, id, `${id}.mp4`)}, with the captions ${id}.vtt` +
+          `${pictures ? ', and a picture after each step' : ''}.`);
       } else {
         io.print([], `Took ${plural(run.capture.files.length, 'picture')} of ${id} in ` +
           `${path.join(FOLDER, id)}/, one for each step.`);
@@ -962,8 +966,10 @@ module.exports = (lib) => {
         return 1;
       }
       if (!stopped) {
-        evidence = regular(path.join(dir, `${id}.mp4`)) ? 'film'
-          : regular(path.join(dir, `${id}-step-1.png`)) ? 'pictures' : null;
+        // A film of a scenario with the evidence pictures counts only with --film.
+        const want = given.film || script.evidence === 'film' ? 'film' : 'pictures';
+        evidence = regular(path.join(dir, want === 'film' ? `${id}.mp4` : `${id}-step-1.png`))
+          ? want : null;
         if (!evidence) {
           throw new Missing(`Run film ${id}, then run film record ${id} again.\n` +
             `${path.join(FOLDER, id)} has no film and no pictures.`);
@@ -1067,9 +1073,12 @@ module.exports = (lib) => {
     try {
       for (const script of scripts) {
         const id = script.scenario;
-        let got = printed(io, () => shoot(io, work, { id, serve, script, film: false }));
+        // Each scenario gets a film, and one with the evidence pictures its pictures too, so
+        // that record-demos has the film of a step that a picture cannot show.
+        let got = printed(io, () => shoot(io, work, { id, serve, script, film: true,
+          pictures: script.evidence === 'pictures' }));
         if (got.status === 4) got = printed(io, () => recodeOf(io, id, work));
-        if (script.evidence === 'film' && [0, 5].includes(got.status)) {
+        if ([0, 5].includes(got.status)) {
           const frames = printed(io, () => framesOf(io, id, work));
           if (frames.status !== 0) got = frames;
         }
@@ -1198,7 +1207,7 @@ module.exports = (lib) => {
     film: {
       usage: ['film <scenario> [--film] [--inputs <path>] [--artifacts <folder>]',
         'film recode <scenario>', 'film frames <scenario>', 'film todo',
-        'film record <scenario> --review <file> [--media <N>]',
+        'film record <scenario> --review <file> [--media <N>] [--film]',
         'film record <scenario> --class <class> --cause <text> [--step <N>]',
         'film steps', 'film result <scenario>',
         'film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]'],
@@ -1206,7 +1215,9 @@ module.exports = (lib) => {
         const given = options([what, ...rest].filter((one) => one !== undefined));
         if (given.problem) return given.problem;
         const [first, ...paths] = given.rest;
-        if (given.film && !(given.rest.length === 1 && ID.test(first))) return USAGE;
+        if (given.film && !(given.rest.length === 1 && ID.test(first)) && first !== 'record') {
+          return USAGE;
+        }
         if (first === 'pages' ? paths.length > 0 : given.rest.length === 1 && ID.test(first)) {
           return null;
         }
@@ -1228,7 +1239,9 @@ module.exports = (lib) => {
         if (first === 'todo') return todoOf(io);
         if (first === 'steps') return stepsOf(io);
         if (first === 'result') return resultOf(io, paths[0]);
-        if (first === 'record') return recordOf(io, paths[0], recordOptions(paths.slice(1)));
+        if (first === 'record') {
+          return recordOf(io, paths[0], { ...recordOptions(paths.slice(1)), film: given.film });
+        }
         return first === 'pages' ? pagesOf(io, paths, given) : filmOf(io, first, given);
       },
     },

@@ -343,7 +343,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:468-471`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:694-695`, `:1147-1148`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:697-698`, `:1156-1157`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:410-412`,
 `skills/running-a-software-workflow/lib/preflight.cjs:552-554`).
@@ -351,7 +351,7 @@ machine (`skills/running-a-software-workflow/verbs/film.cjs:694-695`, `:1147-114
 ## The size of a film
 
 Pass 1 caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:171-181`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:174-184`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:154-160` asserts 300 at 535 s and 274 at
@@ -376,11 +376,12 @@ The step has `harness: true`, so qory gives it the composed harness home, read-o
 
 Its command, `film steps`, starts no app. It reads the newest version of each script under
 `QORY_STEP_INPUTS/demo-script/`, films it against `QORY_APP_ADDRESS` in a temporary
-folder, and copies the film, captions and frames, or the pictures, of each scenario to
-`QORY_STEP_OUTPUT/<id>/`. It writes the status and output of each scenario to
-`.qory/film-steps.json`, the step's result file
-(`skills/running-a-software-workflow/verbs/film.cjs:1056-1085`). In `record-demos`,
-`film result <id>` prints that output and exits with that status (`:1089-1124`), and
+folder, and copies the film, captions and frames of each scenario to
+`QORY_STEP_OUTPUT/<id>/`, and for the evidence `pictures` the pictures too. When
+demo-reviewer finds a step that a picture cannot show, `record-demos` pushes that film. It
+writes the status and output of each scenario to `.qory/film-steps.json`, the step's result
+file (`skills/running-a-software-workflow/verbs/film.cjs:1062-1094`). In `record-demos`,
+`film result <id>` prints that output and exits with that status (`:1098-1136`), and
 `film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
 
 ## The verb screens

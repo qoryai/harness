@@ -1188,8 +1188,13 @@ test('film result and film record read the film of the step film in qory.step_re
   const steps = next('steps');
   const step = path.join(steps, 'first', 'film');
   fs.mkdirSync(path.join(step, 'output'), { recursive: true });
-  fs.renameSync(path.join(here.root, '.film', 'scenario-1'), path.join(step, 'output',
-    'scenario-1'));
+  const output = path.join(step, 'output', 'scenario-1');
+  fs.renameSync(path.join(here.root, '.film', 'scenario-1'), output);
+  // The step films a scenario with the evidence pictures too.
+  fs.writeFileSync(path.join(output, 'scenario-1.mp4'), 'x');
+  fs.writeFileSync(path.join(output, 'scenario-1.vtt'), filmVerb.captions(
+    { steps: [{ title: 'Step 1 of scenario-1.' }, { title: 'Step 2 of scenario-1.' }] },
+    { starts: [0, 2000], end: 4000 }));
   fs.writeFileSync(path.join(step, 'result.json'), '{}');
   const printed = 'Took 2 pictures of scenario-1 in .film/scenario-1/, one for each step.\n';
   fs.writeFileSync(path.join(step, 'result'), JSON.stringify({ scenarios: [
@@ -1202,6 +1207,16 @@ test('film result and film record read the film of the step film in qory.step_re
     here.review('Step 1: passed', 'Step 2: passed'), '--media', '1'], deps);
   assert.equal(done.status, 0, done.out + done.err);
   assert.equal(here.written().evidence, 'pictures');
+  // After "Needs film:", the session pushes the film of the step and records it with --film.
+  const filmedToo = call(['film', 'record', 'scenario-1', '--review',
+    here.review('Step 1: passed', 'Step 2: passed'), '--media', '2', '--film'], deps);
+  assert.equal(filmedToo.status, 0, filmedToo.out + filmedToo.err);
+  const data = here.written();
+  assert.deepEqual([data.planned, data.evidence], ['pictures', 'film']);
+  assert.deepEqual(data.media, { type: 'demo-video', name: 'scenario-1', version: 2 });
+  assert.deepEqual(data.steps[1].frames, [{ at: 'start', time_ms: 2000 },
+    { at: 'reached', time_ms: 3960 }]);
+  assert.equal(here.pushed().status, 0, here.pushed().out);
   // An app that did not start is a setup fault, with qory's line first.
   fs.writeFileSync(path.join(steps, 'first', 'start.json'), JSON.stringify({ pass: 'first',
     result: 'failed', cause: 'Fix the start command: it exited with 1.' }));
@@ -1718,16 +1733,18 @@ function section(name) {
 
 test('the skill: a setup fault ends changes-requested with points, and no other end returns the work item', () => {
   // Verify's entry record-demos has a return key to Build, so changes-requested returns the
-  // work item. Only a setup fault, which a change to the repository repairs, and a scenario
-  // that needs a film record it, with the points that Build reads.
+  // work item. Only a setup fault, which a change to the repository repairs, records it, and
+  // with the points that Build reads.
   const POINTS = '--points <folder>/points.json';
   const setup = section('A setup fault');
   assert.ok(setup.includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
   assert.ok(setup.includes('after `check points`'));
-  assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 2);
-  // A picture that cannot show a step returns the work item too, with its point.
-  assert.ok(section('A needed film')
-    .includes(`\`<qory> run verdict changes-requested ${POINTS}\``));
+  assert.equal(WORKFLOW.match(/run verdict changes-requested/g).length, 1);
+  // A step that a picture cannot show takes the film of the step film: no return, no re-film.
+  const review = section('The review').replace(/\s+/g, ' ');
+  assert.ok(review.includes('When the report has "Needs film:" and the evidence is `pictures`, ' +
+    'take the evidence `film`'));
+  assert.ok(review.includes('add `--film` to `film record`'));
   assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
   // A cause that no change to the repository repairs goes to a member, not to Build.
   const outside = section('An outside cause');

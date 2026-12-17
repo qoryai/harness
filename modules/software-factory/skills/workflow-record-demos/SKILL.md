@@ -19,8 +19,8 @@ skill. `<inputs>` is the input file. `<id>` is a scenario id, such as `scenario-
 the `demo-script` named `<id>` in `<folder>/index.json` with no `cancelled` set to `true`.
 `<title>` is the `title` in `<folder>/demo-script/<id>/v<V>/<id>.json`. Before the session,
 the step `film` filmed each scenario against the app. `<film>` is the folder
-`first/film/output/<id>` in the folder that `qory.step_results` of `<inputs>` names: the film,
-the frames or the pictures of `<id>`.
+`first/film/output/<id>` in the folder that `qory.step_results` of `<inputs>` names: the film
+and its frames of `<id>`, and with the evidence `pictures`, its pictures.
 
 ## The order of the run
 
@@ -37,7 +37,7 @@ the frames or the pictures of `<id>`.
    scenario."
 4. With "To film: none", go to "The end".
 5. Do "One scenario" for each `<id>` of "To film", in order, until an end of "A setup
-   fault", "A needed film" or "An outside cause".
+   fault" or "An outside cause".
 6. Do "The end".
 
 ## One scenario
@@ -86,7 +86,9 @@ the frames or the pictures of `<id>`.
 3. When its report ends `blocked`, end as "Failures" lists, with "The review of the frames
    of <id>, "<title>", did not finish, because <its Blocked: line, in plain words>, so the
    run pushed no demo evidence for it."
-4. When the report has "Needs film:", do "A needed film".
+4. When the report has "Needs film:" and the evidence is `pictures`, take the evidence
+   `film` for the scenario: do this section again with the frames of `film`, push the film
+   as step 4 of "One scenario" lists for `film`, and add `--film` to `film record`.
 5. When the report has a failed step with the class `setup`, do "A setup fault" with the
    finding of the first failed step, and record the scenario with its step `<k>`.
 
@@ -107,15 +109,6 @@ the frames or the pictures of `<id>`.
    `film result` the first two lines of the output and its first line. Cut it to 500 characters.
    With one scenario, write "1 demo scenario has no film". The `<ids>` are the scenarios of
    "To film" that have no film pushed, joined by ", ".
-
-## A needed film
-
-1. Write `<folder>/points.json` as "Points" of `running-a-workflow` lists, with one
-   `run_again` point, whose `text` is "The demo of <id>, "<title>", needs a film: a picture
-   cannot show step <the steps of Needs film:>.", and its `fix` "Set the Evidence line of
-   <id> to film in the demo scenarios."
-2. Run `<qory> run verdict changes-requested --points <folder>/points.json`, after
-   `check points`, and end with the text of the point.
 
 ## The film point
 

@@ -2137,10 +2137,14 @@ test('film steps: films the demo scripts of the inputs against the running app, 
       await new Promise((resolve) => { setTimeout(resolve, 100); });
     }
     const inputs = path.join(tmp, `inputs-${++folders}`);
-    const one = scenario('scenario-1', 'film', ...CLOCK);
-    const file = path.join(inputs, 'demo-script', 'scenario-1', 'v1', 'scenario-1.json');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(one));
+    // A scenario with the evidence pictures gets a film too, for a step that a picture
+    // cannot show.
+    for (const one of [scenario('scenario-1', 'film', ...CLOCK),
+      scenario('scenario-2', 'pictures', ...ORDERS)]) {
+      const file = path.join(inputs, 'demo-script', one.scenario, 'v1', `${one.scenario}.json`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(one));
+    }
     const output = path.join(tmp, `output-${++folders}`);
     fs.mkdirSync(output);
     const done = call(['film', 'steps'], { ...here.deps, env: { ...here.deps.env,
@@ -2148,13 +2152,18 @@ test('film steps: films the demo scripts of the inputs against the running app, 
     assert.equal(done.status, 0, done.out + done.err);
     const result = JSON.parse(fs.readFileSync(path.join(here.dir, '.qory', 'film-steps.json'),
       'utf8'));
-    assert.equal(result.scenarios.length, 1);
-    assert.equal(result.scenarios[0].status, 0, result.scenarios[0].output);
-    assert.match(result.scenarios[0].output, /^Filmed scenario-1: 2 steps in /);
+    assert.deepEqual(result.scenarios.map((one) => [one.scenario, one.status]),
+      [['scenario-1', 0], ['scenario-2', 0]], done.out);
+    assert.match(result.scenarios[0].output, /^Filmed scenario-1: 2 steps in .*\.vtt\.\n/);
+    assert.match(result.scenarios[1].output, /, and a picture after each step\.\n/);
     const film = path.join(output, 'scenario-1');
     assert.deepEqual(fs.readdirSync(film).sort(), ['frames', 'scenario-1.mp4', 'scenario-1.vtt']);
     assert.deepEqual(fs.readdirSync(path.join(film, 'frames')).sort(), ['step-1-reached.png',
       'step-1-start.png', 'step-2-reached.png', 'step-2-start.png']);
+    const pictures = path.join(output, 'scenario-2');
+    assert.deepEqual(fs.readdirSync(pictures).sort(), ['frames', 'scenario-2-step-1.png',
+      'scenario-2.mp4', 'scenario-2.vtt']);
+    assert.ok(probe(path.join(pictures, 'scenario-2.mp4')).seconds > 0);
   } finally {
     app.kill();
   }

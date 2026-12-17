@@ -458,9 +458,8 @@ the work item has `demo-scenarios`, then `verify-implementation`, then `review-v
 `record-demos` and `review-verification` each have the return key
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:172`, `:177`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
-entry. `record-demos` ends so after a setup fault, and when a picture cannot show a step
-of a scenario (`skills/workflow-record-demos/SKILL.md`, "A setup fault" and "A needed
-film"). Qory Apiary counts the returns of each
+entry. `record-demos` ends so after a setup fault
+(`skills/workflow-record-demos/SKILL.md:105`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -515,7 +514,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:29-38`, `:137`).
+  (`skills/workflow-record-demos/SKILL.md:29-38`, `:130`).
 
 ## Folders of a run
 

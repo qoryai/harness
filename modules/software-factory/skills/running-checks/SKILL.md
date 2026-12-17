@@ -171,7 +171,7 @@ Before the session of `record-demos`, the step `film` of the acceptance lock fil
 scenario against the app that qory started. `<skill folder>/checks.cjs film result <id>`
 prints what the step printed for one scenario, and exits with its status. The files are in
 `<film>`, the folder `first/film/output/<id>` of `qory.step_results`: `<id>.mp4`, `<id>.vtt`
-and `frames/` for a film, or `<id>-step-<N>.png` for pictures. On exit 5, a step failed:
+and `frames/` for each scenario, and `<id>-step-<N>.png` for pictures. On exit 5, a step failed:
 push no file of it. A finding that ends with "Kind: outside" has a cause that no change to
 the repository repairs, and "Kind: setup" one that a change repairs. Push the files of the
 scenario once, with the type that fits its evidence:

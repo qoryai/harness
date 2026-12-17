@@ -5,7 +5,8 @@
 //   runs before, so no frame has it. finish returns { kind, frames, starts, end }: the
 //   time of each frame, the start of each step and the end of the film, in ms from the start
 //   of step 1. The film ends HOLD_MS after its last frame, which the page has after the last
-//   action, so that its last result shows.
+//   action, so that its last result shows. With pictures, it also takes the PNG
+//   <name>-step-<N>.png of the page after each step, and finish returns them as files.
 // - pictures: the PNG <name>-step-<N>.png of the page after each step.
 // - pages: with widths, the PNG pages-<N>-<width>.png of the page after each step, at each
 //   width, then at the width of the window again.
@@ -33,8 +34,9 @@ const frameName = (number) => `f${String(number).padStart(6, '0')}.jpg`;
 // put writes data to a new file of dir: it fails for a name that exists, a link included.
 const put = (dir, file, data) => fs.writeFileSync(path.join(dir, file), data, { flag: 'wx' });
 
-async function startFilm(page, dir) {
+async function startFilm(page, dir, { name: scenario, pictures }) {
   const frames = [];
+  const files = [];
   const starts = [];
   let t0 = 0;
   let stop = null;
@@ -56,7 +58,12 @@ async function startFilm(page, dir) {
       frames[0].at = 0;
       stop = await page.screencast(frame);
     },
-    async end() {},
+    async end(place) {
+      if (!pictures) return;
+      const file = `${scenario}-step-${place + 1}.png`;
+      put(dir, file, await page.screenshot());
+      files.push(file);
+    },
     async stop() {
       const done = stop;
       stop = null;
@@ -66,7 +73,8 @@ async function startFilm(page, dir) {
       await this.stop();
       frame(await page.screenshot('jpeg'));
       frames.sort((a, b) => a.at - b.at);
-      return { kind: 'film', frames, starts, end: frames[frames.length - 1].at + HOLD_MS };
+      return { kind: 'film', frames, starts, end: frames[frames.length - 1].at + HOLD_MS,
+        ...(pictures ? { files } : {}) };
     },
   };
 }
@@ -94,10 +102,12 @@ function startPictures(page, dir, { kind, name: scenario, widths }) {
 
 // capture returns { begin(place), end(place), stop(), finish() } for page. begin runs before
 // the actions of step place + 1, end after them, and stop ends a film that did not finish.
-// spec is { kind: 'film' | 'pictures' | 'pages', dir, name, widths }: name is the scenario of
-// a film or of pictures, and widths the widths of pages.
+// spec is { kind: 'film' | 'pictures' | 'pages', dir, name, widths, pictures }: name is the
+// scenario of a film or of pictures, widths the widths of pages, and pictures true for a film
+// that also takes the pictures.
 function capture(page, spec) {
-  return spec.kind === 'film' ? startFilm(page, spec.dir) : startPictures(page, spec.dir, spec);
+  return spec.kind === 'film' ? startFilm(page, spec.dir, spec)
+    : startPictures(page, spec.dir, spec);
 }
 
 // The codes of a write that failed for the disk of the machine, not for the page or the script.
