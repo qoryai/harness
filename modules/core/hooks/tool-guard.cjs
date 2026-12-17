@@ -2603,11 +2603,12 @@ function readsOnly(name, words, list = READ_ONLY.get(name)) {
 
 // gitReads reports whether words, a git command and its words, run a subcommand of GIT_READS
 // with only its options, after an optional -C <folder>. A word before -- that the shell can
-// expand, with a $, a backtick or a wildcard, can become any option, so it makes git opaque.
+// expand, with a $, a backtick or a wildcard, the folder of -C included, can become any
+// option, so it makes git opaque.
 function gitReads(words) {
   const at = words[1] === '-C' ? 3 : 1;
-  const end = words.indexOf('--', at);
-  if (words.slice(at, end < 0 ? undefined : end).some((word) => /[$`*?[{]/.test(word))) {
+  const end = words.indexOf('--', 1);
+  if (words.slice(1, end < 0 ? undefined : end).some((word) => /[$`*?[{]/.test(word))) {
     return false;
   }
   const list = GIT_READS.get(words[at]);

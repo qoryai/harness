@@ -436,7 +436,7 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       // A word that the shell expands before git reads it can be any option.
       `git log -1 \${X:---output=${file}}`, `git diff \${X:---ext-diff} -- ${file}`,
       `set -- --output=${file}; git log -1 "$@"`, `export X=--output=${file}; git log -1 $X`,
-      `git log -1 [-]*/* -- ${file}`,
+      `git log -1 [-]*/* -- ${file}`, `git -C \${X:-.\${IFS}log\${IFS}--output=${file}} log -1`,
       // A pipe after a group or a loop takes the output of each command in it.
       `{ echo rm ${file}; } | sh`, `if true; then echo rm ${file}; fi | sh`,
       `for f in x; do echo rm ${file}; done | sh`, `while false; do :; done; echo ${file} | sh`,
