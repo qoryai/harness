@@ -4576,6 +4576,49 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run-artifacts` defines "Pull" in a skill as `qory artifact pull`, and pulls nothing else
+  into the working folder: qory brings it up to date before the session.
+- `step end` takes `--inputs <path>`, once, as `step begin` does. Before, a call with it was
+  refused.
+- `run-artifacts` runs `/qory/qory artifact pull` and, when the shell cannot find that file,
+  `qory artifact pull`. Before, it asked to check whether `/qory/qory` exists, a read
+  outside the working folder that the session's settings can refuse.
+- The tool guard reads `git status`, `log`, `show`, `diff`, `ls-files`, `rev-parse`,
+  `blame` and `grep`, after an optional `-C <folder>`, as reads, each with a list of the
+  options it allows. Any other option, such as `-c`, `--output`, `--ext-diff`, `--textconv`
+  or `grep -O`, a word before `--` that the shell expands, and a variable setting keep git
+  opaque. A textconv filter or an external diff that the settings of git name still runs on
+  such a read. A read whose output goes to the terminal or to a redirect no longer counts
+  when the guard looks for a locked file beside an opaque command, so `git status; cat
+  <locked file>` passes. Only a plain call has such reads. In a plain call, the first word
+  of each command has only letters, digits and `_ . / + -`, after `$QORY_HARNESS_HOME`,
+  and that word is a read the guard knows or a program that is no builtin of bash or zsh.
+  `test` is the one builtin that stays plain, as it only compares; `printf -v` is not
+  plain. A plain call also has no other `$`, backtick, pipe, here-document, `coproc` or
+  redirect to a file descriptor above 2. Any other call keeps every command, and the guard
+  reads every variable setting in it. A command whose first word has another character is
+  opaque, whatever feeds it. A function definition, or a command that starts
+  with a setting of `PATH` or another variable that changes what a command name runs, such
+  as `PATH=…`, makes the call's first command opaque. A read inside quotes, a
+  subshell or a command substitution, and a command that sets variables or the arguments
+  of the shell, such as `export` or `set`, also count. `lock --verify` finds a change made
+  through a file in one call.
+- The stop line of "Any other case" reads "<The work> did not finish: <the cause>.". The
+  work is what the person asked for, such as `Change "Send the refund"`, and the cause is
+  what it means for the person, in at most 15 words, with no file, folder, lock, store,
+  step or agent. Before, the line passed the agent's `Blocked:` line on. `implement-plan`
+  and `analyze-request` use the new line, and `record-demos` reads `The review of the demo
+  of "<title>" did not finish: <the cause>.`.
+- The check writer takes each value that a test asserts, such as a version, a number or a
+  limit, from the newest approved criterion, or from the build plan, never from an existing
+  file or an older lock. A changed criterion keeps its locked check only when the check
+  asserts each value of its new words. The check reviewer marks a value that differs from
+  its criterion as a finding marked `writer`, `no direction` and `break`.
+- In Build, `run locked` counts a lock whose commit the checkout lacks as no lock, as the
+  check writer does: it exits with 3 and "Write the acceptance checks again". Before, it
+  judged the checkout's old check files against that lock. Verify is unchanged.
+  `implement-plan` then ends with `changes-requested` and a `go_back` point, and its entry
+  in `process.yaml` has the return key, so Build starts again and writes the checks.
 - `reviewing-changes` reads the earlier findings of an agent hook from
   `qory.hook_session.previous_findings`, so a hook's next red run repeats or closes them
   by `id` and raises none twice.

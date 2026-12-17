@@ -65,6 +65,8 @@ reports.
   criteria plan no demo for, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the
   finding as `<path>`. A `file` `<name>: <path>` of another folder keeps its name there.
+- If `run locked` exits with 3 and its first line starts with `Write the acceptance
+  checks again`, report `Blocked: needs the acceptance checks written again`.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
 
 ## Expected output

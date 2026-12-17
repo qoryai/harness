@@ -85,6 +85,8 @@ in the line "Pages:" of your report, so that the session runs `film pages` for t
 - In implement-fast-track, if a point of feedback asks for more than the kind of the first
   line of `## Track`, change no file, and report
   `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
+- If `run locked` exits with 3 and its first line starts with `Write the acceptance
+  checks again`, report `Blocked: needs the acceptance checks written again`.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
 
 ## Expected output

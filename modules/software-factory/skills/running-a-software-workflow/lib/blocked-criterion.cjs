@@ -16,12 +16,12 @@
 //
 // Where a later run of the plan can make the change, the run asks no member: the stage goes
 // back to its first workflow (running-a-software-workflow, "Back to the plan"). GO_BACK lists
-// the workflows and their roles. A session of write-acceptance-checks records the go_back
-// point of its check writer, so the check at the end asks for that point in place of the
-// answer point. A session of implement-plan records no verdict, and
-// the next session, of review-implementation, records the point with the verb go-back, so neither
-// check asks for a point for a line of a developer or the debugger there. In a session of any
-// other workflow, or of one that the checks cannot read, each line keeps its question.
+// the workflows and their roles. A session of write-acceptance-checks records the go_back point
+// of its check writer, so the check at the end asks for that point in place of the answer
+// point. For the other causes, a session of implement-plan records no verdict, and the next
+// session, of review-implementation, records the point with the verb go-back, so neither check
+// asks for a point for a line of a developer or the debugger there. In a session of any other
+// workflow, or of one that the checks cannot read, each line keeps its question.
 'use strict';
 
 const fs = require('node:fs');
