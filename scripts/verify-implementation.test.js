@@ -2733,3 +2733,25 @@ test('the texts of Verify take a work item with no acceptance criteria, and no o
     assert.ok(checking.includes(phrase), phrase);
   }
 });
+
+test('matrix: an app that did not start for the locked checks shows its cause', () => {
+  // Catches: a reason that names a missing result, which sends a member to look for a fault
+  // of qory, when the app of the checks did not start.
+  const green = { records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 };
+  const cause = 'Fix the image resolver: it exited with 1.';
+  for (const [pass, words] of [['first', 'the locked checks'],
+    ['second', 'the second run of the locked checks']]) {
+    const wk = work(green);
+    write(path.join(wk.steps, pass, 'start.json'), JSON.stringify({ pass, result: 'failed',
+      seconds: 3, cause, exit: 1, signal: null, skipped: [], pulled: [] }));
+    assert.equal(matrix(wk).status, 0);
+    assert.equal(reasonOf4(wk), `The app did not start for ${words}. ${cause}`);
+  }
+  // An app that started changes nothing.
+  const wk = work(green);
+  write(path.join(wk.steps, 'first', 'start.json'), JSON.stringify({ pass: 'first',
+    result: 'started', seconds: 3, cause: null, exit: null, signal: null, skipped: [],
+    pulled: [] }));
+  assert.equal(matrix(wk).status, 0);
+  assert.equal(stateOf4(wk), 'met', reasonOf4(wk));
+});

@@ -65,6 +65,32 @@ function regular(file, most) {
   }
 }
 
+// qoryLine returns line, a first line that qory or a test tool wrote, with each control
+// character escaped and cut to at most 100 characters, so that it stays one line of the
+// output.
+function qoryLine(line) {
+  const chars = [...printable(line.trim())];
+  return chars.length <= 100 ? chars.join('') : `${chars.slice(0, 97).join('')}...`;
+}
+
+// appStart returns the cause of the app start of pass, first or second, in steps, the folder
+// of the step results, when the app did not start: the cause of the start.json that qory
+// wrote there, which starts with its fix, as qoryLine cuts it. It returns null when the app
+// started, and when qory wrote no start.json, as for a step manifest with no start.
+function appStart(steps, pass) {
+  const bytes = regular(path.join(steps, pass, 'start.json'), MAX_STEP_BYTES);
+  if (!bytes) return null;
+  let data = null;
+  try {
+    data = JSON.parse(bytes.toString('utf8'));
+  } catch {
+    // A start.json that is no JSON has no cause, below.
+  }
+  if (data && data.result === 'started') return null;
+  return data && typeof data.cause === 'string' && data.cause.trim() ? qoryLine(data.cause)
+    : 'Report to a member: the app did not start, and qory wrote no cause.';
+}
+
 // readers is the table of lib/result-readers.cjs, which only a test replaces.
 module.exports = (lib, readers = require('./result-readers.cjs')) => {
   const { quote } = lib;
@@ -523,14 +549,6 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       `not run.${log ? ` Its output is in .reports/runs/${log}.` : ''}`];
   }
 
-  // qoryLine returns line, a first line that qory or a test tool wrote, with each control
-  // character escaped and cut to at most 100 characters, so that it stays one line of the
-  // output.
-  function qoryLine(line) {
-    const chars = [...printable(line.trim())];
-    return chars.length <= 100 ? chars.join('') : `${chars.slice(0, 97).join('')}...`;
-  }
-
   // readStep returns the judgement of a locked check of criterion from its result in dir,
   // <step results>/<pass>/<id>/, which qory wrote when it ran the check in a step container
   // before the session: { state, findings, reasons, counts, result, sha256, changed, stopped,
@@ -558,11 +576,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // and installFailed true, with the lines of installLines, and its install.log copied to
   // installLog, which the result has, or null when it cannot. The hashes of the locked files
   // count then too. Its install of another form is red as a result.json of another form.
-  // secretsOf returns the secret values of the run, as judge takes it.
+  // secretsOf returns the secret values of the run, as judge takes it. app is the cause of an
+  // app start of the pass that failed (appStart): the check is then red with no result.
   function readStep({
     dir, place, id, pass, criterion, resultFile, format, minutes, fromLock, locked, what, log,
     committed = null, unread = null, foreign = null, installs = [], installLog = null,
-    secretsOf = () => [],
+    secretsOf = () => [], app = null,
   }) {
     const check = lockedWords(criterion);
     const Check = `The locked check of ${criterion}`;
@@ -587,6 +606,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     const none = { exit: null, signal: null, timedOut: false, ms: 0 };
     const red = (finding, more) => ({ state: 'red', counts: null, result: none, sha256: null,
       changed: [], log: null, unknown: true, ...found([finding]), ...more });
+    if (app) {
+      return red([app, `The app did not start, so the locked check of ${criterion} did not ` +
+        'run.'], { noResult: true });
+    }
     const bytes = regular(path.join(dir, 'result.json'), MAX_STEP_BYTES);
     if (!bytes) {
       let found = true;
@@ -738,3 +761,4 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
 module.exports.MAX_STEP_BYTES = MAX_STEP_BYTES;
 module.exports.regular = regular;
 module.exports.printable = printable;
+module.exports.appStart = appStart;

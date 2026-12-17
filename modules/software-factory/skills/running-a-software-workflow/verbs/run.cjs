@@ -37,6 +37,7 @@ const path = require('node:path');
 const git = require('../lib/git.cjs');
 
 const { limits, takeInputs, takeValue } = require('../lib/limits.cjs');
+const { appStart } = require('../lib/runner.cjs');
 const repositorySettings = require('../lib/repository-settings.cjs');
 const secrets = require('../lib/secrets.cjs');
 const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
@@ -655,10 +656,11 @@ module.exports = (lib) => {
   // secondRuns.stepIds. Each entry of results has the id as step and the SHA-256 of the
   // result.json that it judged as result_sha256, which matrix compares with the step
   // results. The hashes of the locked files come from read_only of each result.json: the file
-  // of the check must be listed. swapped has every finding on them. The
-  // limit of a check is the minutes of its step in the step manifest, else minutes, its
-  // Result file the result_file of that step, relative to the folder of the step's
-  // repository, which qory copied, and its format the one that the lock has for the check.
+  // of the check must be listed. swapped has every finding on them. Each check is red with no
+  // result when the app of pass did not start (appStart of lib/runner.cjs). The limit of a
+  // check is the minutes of its step in the step manifest, else minutes, its Result file the
+  // result_file of that step, relative to the folder of the step's repository, which qory
+  // copied, and its format the one that the lock has for the check.
   // A check whose Result file the commit under review has is red (committedOf), and so is a
   // check whose Result file git cannot look up, or whose step has a repository with no locked
   // file (foreignOf), with no result. A check whose install failed is red with no result, and
@@ -670,6 +672,7 @@ module.exports = (lib) => {
       secondRuns.manifestOf(lock);
     const shown = (file) => secrets.shown(file, values);
     const installs = install.map((one) => ({ ...one, command: shown(String(one.command)) }));
+    const app = appStart(steps, pass);
     const swapped = [];
     const byCheck = [];
     const lost = [];
@@ -698,7 +701,7 @@ module.exports = (lib) => {
         what: lock.what,
         locked: locked.map((file) => ({ ...file, required: file.entry === check })),
         log: record.log(place), installs, installLog: record.log(`${place}-install`),
-        secretsOf: () => values });
+        secretsOf: () => values, app });
       byCheck[place] = got.findings;
       lost[place] = Boolean(got.unknown);
       swapped.push(...got.changed);

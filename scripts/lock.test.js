@@ -5869,3 +5869,32 @@ test('lock --verify reads the resolver at the lock\'s commit, also in Verify', (
     }
   }
 });
+
+test('run locked in Verify reads an app that did not start as no result of each check', () => {
+  // Catches: a failed app start read as a missing result of a step, which sends a member to
+  // look for a fault of qory, and a second run with no app that shows a check as failing
+  // without the change.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const written = readJson(lock(servedRoot(), work, draft, homeRun(servedRoot())).file);
+  const root = servedRoot();
+  stored(root, 1, written);
+  const { qory, steps } = verifyOf(root, work);
+  const run = (argv) => call({ cwd: work, artifacts: [root], env: qory.env }, argv);
+  const cause = 'Fix the image resolver: it exited with 1.';
+  const started = (pass, result) => writeJson(path.join(steps, pass, 'start.json'), { pass,
+    result, seconds: 3, cause: result === 'started' ? null : cause, exit: null, signal: null,
+    skipped: [], pulled: [] });
+  started('first', 'failed');
+  const first = run(['run', 'locked']);
+  exitsWith(first, 1);
+  assert.deepEqual(first.lines.slice(0, 2), [cause, '  The app did not start, so the locked ' +
+    'check of ac-4 did not run.']);
+  started('first', 'started');
+  exitsWith(run(['run', 'locked']), 0, /: 1 green, 0 red\.$/);
+  started('second', 'timed_out');
+  const again = run(['run', 'locked', '--second-run']);
+  exitsWith(again, 1, /: 0 same, 0 different, 1 with no result\.$/);
+  assert.equal(again.lines[0], cause);
+});
