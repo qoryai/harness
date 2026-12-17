@@ -156,8 +156,19 @@ test('another error of compose stops with its file and its last line, with paths
     'level=warning msg="a warning"\nvalidating ' +
     `${path.join(dir, 'checkout/compose.yaml')}: services.web additional properties 'imag' ` +
     'not allowed\n' } }),
-  'Fix compose.yaml: validating compose.yaml: services.web additional properties \'imag\' not ' +
-  'allowed');
+  'Fix compose.yaml: services.web additional properties \'imag\' not allowed');
+  // An error in an included file names that file, and one with no name the compose file.
+  const files = { 'compose.yaml': 'include: [db/compose.yaml]\n', 'db/compose.yaml': '' };
+  stopped(resolve(files, { bin: { error: (dir) =>
+    `validating ${path.join(dir, 'checkout/db/compose.yaml')}: services must be a mapping\n` } }),
+  'Fix db/compose.yaml: services must be a mapping');
+  stopped(resolve(files, { bin: { error: 'service "web" has neither an image nor a build\n' } }),
+    'Fix compose.yaml: service "web" has neither an image nor a build');
+});
+
+test('a compose error with no line on stderr stops with the compose file to fix', () => {
+  stopped(resolve({ 'compose.yaml': 'services: {}\n' }, { bin: { error: '' } }),
+    'Fix compose.yaml: docker compose config failed.');
 });
 
 test('a remote include is skipped, and compose gets no variable of the run and no remote', () => {
@@ -223,7 +234,7 @@ test('compose: images, builds, .env and defaults; a name with no value is skippe
     ''].join('\n'));
 });
 
-test('a .env or a local include outside the checkout stops before compose reads it', () => {
+test('a file that compose reads outside the checkout stops before compose runs', () => {
   const outside = 'inside the checkout: the resolver reads only the checkout\'s files.';
   const compose = 'services:\n  web:\n    image: postgres:16\n';
   // A stand-in docker that fails every docker compose config: the stop comes before it.
@@ -241,16 +252,25 @@ test('a .env or a local include outside the checkout stops before compose reads 
     stopped(resolve({ 'compose.yaml': `${include}${compose}` }, { bin }),
       `Keep ${file} ${outside}`);
   }
-});
-
-test('compose: a file of COMPOSE_FILE in the .env outside the checkout stops', { skip: NO_COMPOSE }, () => {
-  stopped(resolve({ 'compose.yaml': 'services:\n  web:\n    image: postgres:16\n',
-    '.env': 'COMPOSE_FILE=compose.yaml:../shared/compose.yaml\n' }, { prepare: (dir) => {
-    fs.mkdirSync(path.join(dir, 'shared'));
-    fs.writeFileSync(path.join(dir, 'shared/compose.yaml'), 'services: {}\n');
-  } }),
-  'Keep ../shared/compose.yaml inside the checkout: the resolver reads only the checkout\'s ' +
-    'files.');
+  // An include of an include, an include of a file of COMPOSE_FILE, and a missing file of
+  // COMPOSE_FILE.
+  stopped(resolve({ 'compose.yaml': `include:\n  - db/compose.yaml\n${compose}`,
+    'db/compose.yaml': 'include:\n  - ../../shared/compose.yaml\n' }, { bin }),
+  `Keep ../shared/compose.yaml ${outside}`);
+  stopped(resolve({ 'compose.yaml': compose, 'web.yaml': 'include: [../shared/compose.yaml]\n',
+    '.env': 'COMPOSE_FILE=compose.yaml:web.yaml\n' }, { bin }),
+  `Keep ../shared/compose.yaml ${outside}`);
+  stopped(resolve({ 'compose.yaml': compose,
+    '.env': 'COMPOSE_FILE=compose.yaml:../shared/compose.yaml\n' }, { bin }),
+  `Keep ../shared/compose.yaml ${outside}`);
+  // The file of an extends, as a block and as a flow mapping, also in an included file.
+  // The included file is in db/, so its path goes up two folders.
+  for (const extend of ['extends:\n      file: ../../shared/compose.yaml\n      service: web',
+    'extends: {service: web, file: "../../shared/compose.yaml"}']) {
+    stopped(resolve({ 'compose.yaml': `include: [db/compose.yaml]\n${compose}`,
+      'db/compose.yaml': `services:\n  db:\n    ${extend}\n` }, { bin }),
+    `Keep ../shared/compose.yaml ${outside}`);
+  }
 });
 
 test('compose: a required name with no value is skipped, and one in the .env is read', { skip: NO_COMPOSE }, () => {

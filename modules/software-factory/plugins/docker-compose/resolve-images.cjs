@@ -19,7 +19,8 @@
 //
 // It stops with exit status 1 and one line on stderr, the fix, and prints nothing else:
 // with no compose plugin, on invalid YAML, on a file outside the checkout (a Dockerfile, the
-// .env, a local include or a file of COMPOSE_FILE), and on another error of compose.
+// .env, a file of COMPOSE_FILE, a local include or an extends file), and on another error of
+// compose.
 // shortcut: with a remote include, compose reads no service, so images.json is empty and the
 // app pulls every image after it starts; read the other services when a project needs it.
 'use strict';
@@ -69,9 +70,36 @@ function includes(text) {
     if (!item || !item[1]) continue;
     values.push(...(/^\[(.*)\]$/.exec(item[1]) || [null, item[1]])[1].split(','));
   }
-  return values.map((value) => value.trim().replace(/^(["'])(.*)\1$/, '$2'))
+  return paths(values);
+}
+
+// extendsFiles returns the local paths of the file of each extends of text, a compose file.
+function extendsFiles(text) {
+  const values = [];
+  let indent = null;
+  for (const line of text.split('\n')) {
+    const flow = /^\s*extends\s*:\s*\{([^}]*)\}/.exec(line);
+    const block = /^(\s*)extends\s*:\s*(?:#.*)?$/.exec(line);
+    if (flow) values.push((/\bfile\s*:\s*([^,}]+)/.exec(flow[1]) || [])[1]);
+    if (flow || block) {
+      indent = block ? block[1].length : null;
+      continue;
+    }
+    if (indent === null || !line.trim() || /^\s*#/.test(line)) continue;
+    if (line.length - line.trimStart().length <= indent) indent = null;
+    else values.push((/^\s*file\s*:\s*(.+?)\s*(?:#.*)?$/.exec(line) || [])[1]);
+  }
+  return paths(values);
+}
+
+// paths returns the values with no quotes and no space at either end, with no empty value and
+// no remote source.
+function paths(values) {
+  return values.filter(Boolean).map((value) => unquote(value.trim()))
     .filter((value) => value && !value.endsWith(':') && !REMOTE_SOURCE.test(value));
 }
+
+const unquote = (value) => value.replace(/^(["'])(.*)\1$/, '$2');
 
 // expand returns { value } of text with each reference replaced from vars, or { missing }, the
 // first name with no value. ${NAME:-word} and ${NAME-word} take word, and ${NAME:+word} and
@@ -197,10 +225,43 @@ class Resolver {
     }
   }
 
+  // reached stops when a file that compose reads is outside the checkout: the .env, and from
+  // the compose files that COMPOSE_FILE of the .env or file names, each local include and
+  // extends file, at any depth.
+  reached(file) {
+    const dotEnv = path.join(this.root, '.env');
+    let start = [file];
+    if (fs.existsSync(dotEnv)) {
+      this.shown(dotEnv);
+      const text = fs.readFileSync(dotEnv, 'utf8');
+      const value = (name) => {
+        const found = new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=\\s*(.*?)\\s*$`, 'm').exec(text);
+        return found && unquote(found[1]);
+      };
+      const listed = value('COMPOSE_FILE');
+      if (listed) start = listed.split(value('COMPOSE_PATH_SEPARATOR') || path.delimiter);
+    }
+    const seen = new Set();
+    const queue = start.filter(Boolean).map((name) => path.resolve(this.root, name));
+    while (queue.length) {
+      const at = queue.shift();
+      if (seen.has(at)) continue;
+      seen.add(at);
+      this.shown(at);
+      if (!fs.existsSync(at) || !fs.statSync(at).isFile()) continue;
+      const text = fs.readFileSync(at, 'utf8');
+      for (const value of [...includes(text), ...extendsFiles(text)]) {
+        queue.push(path.resolve(path.dirname(at), value));
+      }
+    }
+  }
+
   // compose reads the compose file named file with docker compose, and adds the images of its
   // services.
   compose(file) {
     const shown = this.shown(path.join(this.root, file));
+    // Each file that compose reads before any of its output.
+    this.reached(file);
     const text = fs.readFileSync(path.join(this.root, file), 'utf8');
     const env = { PATH: process.env.PATH, COMPOSE_EXPERIMENTAL_GIT_REMOTE: 'false',
       COMPOSE_EXPERIMENTAL_OCI_REMOTE: 'false' };
@@ -216,19 +277,11 @@ class Resolver {
       this.failed(shown, text, done.stderr || '');
       return null;
     };
-    // compose reads the .env and the local includes before any of its output.
-    if (fs.existsSync(path.join(this.root, '.env'))) this.shown(path.join(this.root, '.env'));
-    for (const value of includes(text)) this.shown(path.resolve(this.root, value));
     // The variables that compose interpolates with: the copy's .env, PATH and HOME.
     const listed = config(['--no-interpolate', '--environment']);
     if (listed === null) return;
     const vars = Object.fromEntries(listed.split('\n').filter(Boolean)
       .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
-    if (vars.COMPOSE_FILE) {
-      for (const name of vars.COMPOSE_FILE.split(vars.COMPOSE_PATH_SEPARATOR || path.delimiter)) {
-        this.shown(path.resolve(this.root, name));
-      }
-    }
     const model = JSON.parse(config(['--no-interpolate', '--format', 'json']));
     const services = model.services || {};
     // A required name with no value, such as ${PASSWORD:?}, gets a stand-in value, so that
@@ -301,8 +354,16 @@ class Resolver {
       const last = yaml.at(-1);
       throw new Stop(`Fix ${file} line ${last[1] || last[2]}: it is not valid YAML.`);
     }
-    throw new Stop(`Fix ${shown}: ${lines.at(-1).replaceAll(`${this.root}${path.sep}`, '')
-      .replaceAll(`${this.real}${path.sep}`, '')}`);
+    if (!lines.length) throw new Stop(`Fix ${shown}: docker compose config failed.`);
+    const line = lines.at(-1).replaceAll(`${this.root}${path.sep}`, '')
+      .replaceAll(`${this.real}${path.sep}`, '');
+    // A line that names a file of the checkout first, such as "validating db/compose.yaml:
+    // <error>", names that file once.
+    const named = /^(?:[a-z]+ )?([^\s:]+): (.+)$/.exec(line);
+    if (named && fs.existsSync(path.join(this.root, named[1]))) {
+      throw new Stop(`Fix ${named[1]}: ${named[2]}`);
+    }
+    throw new Stop(`Fix ${shown}: ${line}`);
   }
 }
 

@@ -1024,9 +1024,10 @@ test('preflight: SIGTERM while the runner waits for the app stops the app', asyn
 test('preflight: a serve command gets 12 s to stop after SIGTERM, more than Docker gives a container', async () => {
   const here = checkout();
   const port = await freePort();
-  // The command writes its mark 11 s after SIGTERM, past Docker's stop timeout of 10 s.
+  // The command writes its mark 10.5 s after SIGTERM: past Docker's stop timeout of 10 s,
+  // and 1.5 s before the SIGKILL.
   const spec = appSpec(here, port, port);
-  spec.serve.command = `trap 'sleep 11; echo stopped > stopped.txt; exit 0' TERM; ` +
+  spec.serve.command = `trap 'sleep 10.5; echo stopped > stopped.txt; exit 0' TERM; ` +
     `${spec.serve.command} & wait`;
   const ran = await runner(spec);
   assert.equal(ran.status, 0);
