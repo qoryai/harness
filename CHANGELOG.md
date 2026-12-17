@@ -4547,6 +4547,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `writing-acceptance-checks` names the file of a run's record, `.reports/runs/<id>.json`,
+  and its output file. Before, it gave only the record's id, so the writer searched for it.
 - A session reads each file, `index.json` too, whole with its file read tool, with no shell
   command, script or `node -e`. Before, the skill said to read what it needs from
   `index.json`, so a session pulled out fields with `node -e`, which the run denied.
