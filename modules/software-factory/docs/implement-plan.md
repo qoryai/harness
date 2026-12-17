@@ -1,5 +1,8 @@
 # Implement plan
 
+Implement plan's sessions get a Docker daemon (`docker: true` in the stack), so `serve` may
+start the app with Docker. Review sessions and Verify get none.
+
 This file covers why `implement-plan` loads the skill `scripting-demos` by its name.
 
 Paths are relative to `modules/software-factory/`. `qory <path>` is a file of qory at

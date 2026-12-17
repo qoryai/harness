@@ -8,6 +8,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Implement plan gets a Docker daemon, so a project that starts with `docker compose up`
+  runs in its sessions. Its run needs an image that allows Docker.
 - The software factory's `process.yaml` has `type_settings`: the type settings of each
   session need `full_suite`, true or false.
 - `checks.cjs notes` adds the notes of the enrich hooks of the run to an agent's start,
