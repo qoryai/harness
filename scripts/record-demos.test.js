@@ -1747,13 +1747,12 @@ test('the skill: the points of a setup fault of film and of a review pass the ch
 });
 
 test('the skill: the point of a review that did not finish passes the check of points', () => {
-  const BLOCKED = 'The review of the frames of <id>, "<title>", did not finish, because <its ' +
-    'Blocked: line, in plain words>, so the run pushed no demo evidence for it.';
+  const BLOCKED = 'The review of the frames of <id>, "<title>", did not finish: <the cause>.';
   assert.ok(section('The review').includes(`"${BLOCKED}"`));
   const one = script('scenario-1');
   const check = pointCheck(one);
   const fill = (title) => BLOCKED.replace('<id>', 'scenario-1').replace(', "<title>"', title)
-    .replace('<its Blocked: line, in plain words>', 'the frames of step 1 were missing');
+    .replace('<the cause>', 'the frames of step 1 were missing');
   const fix = 'Check the frames of the demo.';
   const checked = check(fill(`, "${one.title}"`), fix);
   assert.equal(checked.status, 0, checked.out + checked.err);

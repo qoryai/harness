@@ -955,8 +955,8 @@ function failedEnd(w, call, written, cause, earlier = false) {
   assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).state, 'failed');
   contains(section(WORKFLOW, 'A step that fails'), `"${cause}"`);
   const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: `The change did not finish, because ${cause}, ` +
-    'so the run pushed no build report.', action: 'run_again' }]));
+  fs.writeFileSync(points, JSON.stringify([{ text: `The change did not finish: ${cause}.`,
+    action: 'run_again' }]));
   const checked = call('check', 'points', points);
   assert.equal(checked.status, 0, checked.out + checked.err);
   const ended = call('end', w.artifacts, '--inputs', withOutput(w));
@@ -2281,9 +2281,8 @@ function blockedEnd(w, call, step) {
   const verdicts = () => logOf(w).filter((one) => one.startsWith('run verdict'));
   const before = verdicts().length;
   const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: 'The change did not finish, because it ' +
-    'stopped with "the button needs a change to criterion ac-1", so the run pushed no build ' +
-    'report.', action: 'run_again' }]));
+  fs.writeFileSync(points, JSON.stringify([{ text: 'The change did not finish: the button ' +
+    'needs a change to its criterion.', action: 'run_again' }]));
   const checked = call('check', 'points', points);
   assert.equal(checked.status, 0, checked.out + checked.err);
   const ended = call('end', w.artifacts, '--inputs', withOutput(w));

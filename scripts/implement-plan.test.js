@@ -2587,15 +2587,15 @@ test('the session ends on another blocked report as "Failures" lists, with no re
   const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
   assert.deepEqual([row.state, row.attempts.length], ['failed', 1]);
   const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: 'The change of the step did not finish, ' +
-    'because it stopped with "writing the file of the step failed, because the disk is full", ' +
-    'so the run pushed no change.', action: 'run_again' }]));
+  fs.writeFileSync(points, JSON.stringify([{ text: 'Change d-1, Write the order lines did not ' +
+    'finish: the disk of the run is full.', action: 'run_again' }]));
   assert.equal(call('check', 'points', points).status, 0);
   const ended = call('end', w.artifacts, '--inputs', w.inputs);
   assert.equal(ended.status, 0, ended.out);
   assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
     [`run verdict escalate --points ${points}`]);
 });
+
 test('a lock whose commit the checkout lacks stops run locked, and the run goes back to the plan',
   () => {
     const w = work();
@@ -2639,7 +2639,6 @@ test('a lock whose commit the checkout lacks stops run locked, and the run goes 
     assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
       [`run verdict changes-requested --points ${points}`]);
   });
-
 
 // brokenDraft writes a review-comments draft that is no JSON at the top of the artifact folder
 // of w, so that each end check fails on it alone, with one point.
