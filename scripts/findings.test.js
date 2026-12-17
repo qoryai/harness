@@ -233,15 +233,27 @@ test('no skill or agent has a step that uses the removed verbs', () => {
 
 // ---- findings open ------------------------------------------------------------------------
 
+// A qory whose work-item show prints the file ITEM, which show writes: by default a work item
+// in the stage build, the stage of the findings of ledger.
+const BIN = path.join(tmp, 'bin');
+const ITEM = path.join(BIN, 'work-item.json');
+fs.mkdirSync(BIN);
+fs.writeFileSync(path.join(BIN, 'qory'), `#!/bin/sh\ncase "$*" in\n'work-item show') cat ` +
+  `'${ITEM}';;\n*) exit 9;;\nesac\n`, { mode: 0o755 });
+const show = (item = { stage: { id: 'build' } }) => fs.writeFileSync(ITEM,
+  typeof item === 'string' ? item : JSON.stringify(item));
+show();
+
 // call runs checks.cjs with argv and the plugin folder plugin, by default the one with the
-// skill of software-factory.
-function call(argv, plugin = path.join(tmp, 'plugin')) {
+// skill of software-factory, and the artifact folder artifacts.
+function call(argv, plugin = path.join(tmp, 'plugin'), artifacts = tmp) {
   let out = '';
   let err = '';
   const first = watch();
   const status = main(argv, {
     cwd: tmp,
-    artifacts: [tmp],
+    env: { ...process.env, PATH: `${BIN}${path.delimiter}${process.env.PATH}` },
+    artifacts: [artifacts],
     plugin,
     out: { write: (text) => { out += text; } },
     err: { write: (text) => { err += text; } },
@@ -279,31 +291,94 @@ const OTHER = {
 const ROUND = ledger(2, [{ reviewer: 'code-reviewer', findings: [FINDING] },
   { reviewer: 'security-reviewer', findings: [OTHER] }]);
 
-test('findings open: a file with 2 findings prints 2 Fix first lines and exits 0', () => {
+test('findings open: a blocking finding of the stage is Fix first, the other is Left unfixed', () => {
   const result = call(['findings', 'open', put(ROUND)]);
   assert.equal(result.status, 0, result.out);
   assert.deepEqual(result.lines, [
     'Fix first: f3 (blocking, from code-reviewer, src/main.ts:12): <what is wrong in the first ' +
       'finding>',
-    'Fix first: f4 (non-blocking, from security-reviewer): <what is wrong in the second finding>',
+    'Left unfixed: f4 (non-blocking, open, stage build, from security-reviewer): <what is wrong ' +
+      'in the second finding>',
     expectedLast(2, 1, 1),
   ]);
 });
 
-const expectedLast = (count, blocking, non, name = /open-\d+\.json/) => {
-  const text = `Checked open-${files}.json: round 2 has ${count} open findings, ${blocking} ` +
-    `blocking and ${non} non-blocking. Open the files each finding points to; fix those ` +
-    'that are true, the non-blocking ones too.';
+const expectedLast = (round, first, left, name = /open-\d+\.json/) => {
+  const text = `Checked open-${files}.json: round ${round} has ${first} ` +
+    `finding${first === 1 ? '' : 's'} to fix first and ${left} left unfixed.`;
   assert.match(text, name);
   return text;
 };
 
-test('findings open: only non-blocking findings are printed too, with the round', () => {
+test('findings open: only non-blocking findings are Left unfixed and exit 0, with the round', () => {
   const file = put(ledger(5, [{ reviewer: 'code-reviewer', findings: [OTHER] }]));
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0);
-  assert.equal(result.lines.length, 2);
-  assert.match(result.lines[1], /^Checked open-\d+\.json: round 5 has 1 open finding, 0 blocking and 1 non-blocking\./);
+  assert.equal(result.lines.length, 2, result.out);
+  assert.match(result.lines[0], /^Left unfixed: f4 \(non-blocking, open, stage build, /);
+  assert.equal(result.lines[1], expectedLast(5, 0, 1));
+});
+
+test('findings open: a blocking finding of a stage that returned the work item is Fix first', () => {
+  const store = path.join(tmp, 'returned');
+  fs.mkdirSync(store);
+  fs.writeFileSync(path.join(store, 'index.json'), JSON.stringify({ version: 1, artifacts: [
+    { type: 'verdict', name: 'main', newest_version: 1,
+      versions: [{ id: 'av_5', number: 1, stage_id: 'verify', files: [] }] }] }));
+  show({ stage: { id: 'build' }, inputs: [{ type: 'verdict', required: false,
+    version: { id: 'av_5', number: 1 }, from: 'return' }] });
+  const data = ledger(2, [{ reviewer: 'code-reviewer', findings: [FINDING] }]);
+  data.findings.push({ ...data.findings[0], id: 'f5', stage: 'verify' },
+    { ...data.findings[0], id: 'f6', stage: 'plan' });
+  try {
+    const result = call(['findings', 'open', put(data)], undefined, store);
+    assert.equal(result.status, 0, result.out);
+    assert.deepEqual(result.lines.map((line) => line.split(' (')[0]),
+      ['Fix first: f3', 'Fix first: f5', 'Left unfixed: f6', expectedLast(2, 2, 1)]);
+  } finally {
+    show();
+  }
+});
+
+test('findings open: an accepted finding is Left unfixed, and a closed one is not printed', () => {
+  const data = ledger(4, [{ reviewer: 'plan-reviewer', findings: [
+    { ...FINDING, id: 'f7', state: 'accepted', stage: 'plan' },
+    { ...OTHER, id: 'f8', state: 'fixed' }] }]);
+  const result = call(['findings', 'open', put(data)]);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines, [
+    'Left unfixed: f7 (blocking, accepted, stage plan, from plan-reviewer, src/main.ts:12): ' +
+      '<what is wrong in the first finding>',
+    expectedLast(4, 0, 1),
+  ]);
+});
+
+test('findings open: a work item that cannot be looked up exits 3', () => {
+  try {
+    for (const item of ['no json', '[]']) {
+      show(item);
+      const result = call(['findings', 'open', put(ROUND)]);
+      assert.equal(result.status, 3, result.out);
+      assert.equal(result.out.split('\n')[0], 'Run findings open again, and end as a failure ' +
+        'when it prints this again.');
+      assert.match(result.out, /work-item show printed no JSON object\./);
+    }
+    // A return that is no version of verdict in index.json.
+    show({ stage: { id: 'build' }, inputs: [{ type: 'verdict', version: { id: 'av_9',
+      number: 9 }, from: 'return' }] });
+    fs.writeFileSync(path.join(tmp, 'index.json'), JSON.stringify({ version: 1, artifacts: [] }));
+    const result = call(['findings', 'open', put(ROUND)]);
+    assert.equal(result.status, 3, result.out);
+    assert.match(result.out, /^Run findings open again after a pull, and end as a failure when it /);
+    assert.match(result.out, /is no version of verdict in index\.json\./);
+    // With no open blocking finding, open looks up nothing.
+    const left = call(['findings', 'open', put(ledger(1, [{ reviewer: 'code-reviewer',
+      findings: [OTHER] }]))]);
+    assert.equal(left.status, 0, left.out);
+  } finally {
+    fs.rmSync(path.join(tmp, 'index.json'), { force: true });
+    show();
+  }
 });
 
 test('findings open: a missing file or a round with no finding exits 0', () => {
@@ -315,7 +390,8 @@ test('findings open: a missing file or a round with no finding exits 0', () => {
   assert.equal(missing.err, `no open findings file at ${quoted(absent)}\n`);
   const empty = call(['findings', 'open', put(ledger(3, []))]);
   assert.equal(empty.status, 0);
-  assert.match(empty.out, /^Checked open-\d+\.json: round 3 has no open finding\.\n$/);
+  assert.match(empty.out,
+    /^Checked open-\d+\.json: round 3 has 0 findings to fix first and 0 left unfixed\.\n$/);
   const none = call(['findings', 'open',
     put(ledger(3, [{ reviewer: 'code-reviewer', findings: [] }]))]);
   assert.equal(none.status, 0);
@@ -399,7 +475,7 @@ const many = (count, change = () => ({})) => ledger(1, [{ reviewer: 'code-review
   findings: Array.from({ length: count }, (_, at) => ({ ...FINDING, id: `f${at + 1}`,
     point: `Fix the point ${at + 1}.`, ...change(at) })) }]);
 
-test('findings open: 201 findings print 200, blocking first, and one line that counts the rest', () => {
+test('findings open: 201 findings print 200, Fix first first, and one line that counts the rest', () => {
   // Finding 201 is the only blocking one; the others are non-blocking.
   const file = put(many(201, (at) => ({ severity: at === 200 ? 'blocking' : 'non-blocking' })));
   const result = call(['findings', 'open', file]);
@@ -407,10 +483,10 @@ test('findings open: 201 findings print 200, blocking first, and one line that c
   assert.equal(result.lines.length, 202, result.out);
   assert.match(result.lines[0],
     /^Fix first: f201 \(blocking, from code-reviewer, src\/main\.ts:12\): Fix the point 201\./);
-  assert.match(result.lines[1], /^Fix first: f1 \(non-blocking/);
-  assert.match(result.lines[199], /^Fix first: f199 /);
-  assert.equal(result.lines[200], `Fix first: 1 more findings in ${quoted(file)}`);
-  assert.match(result.lines[201], /^Checked open-\d+\.json: round 1 has 201 open findings, 1 blocking and 200 non-blocking\./);
+  assert.match(result.lines[1], /^Left unfixed: f1 \(non-blocking, open, stage build, /);
+  assert.match(result.lines[199], /^Left unfixed: f199 /);
+  assert.equal(result.lines[200], `Left unfixed: 1 more findings in ${quoted(file)}`);
+  assert.equal(result.lines[201], expectedLast(1, 1, 200));
   assert.equal(result.lines.filter((line) => line.includes('Fix the point 200.')).length, 0);
 });
 
@@ -1280,8 +1356,9 @@ test('findings open: only open findings print, with their source and a dispute',
   assert.deepEqual(result.lines.slice(0, 2), [
     'Fix first: f1 (blocking, from code-reviewer, disputed, src/main.ts:12): <what is wrong ' +
       'in the first finding>',
-    'Fix first: f2 (non-blocking, from criterion AC-3): <what is wrong in the second finding>']);
-  assert.match(result.lines[2], /round 3 has 2 open findings, 1 blocking and 1 non-blocking\./);
+    'Left unfixed: f2 (non-blocking, open, stage verify, from criterion AC-3): <what is wrong ' +
+      'in the second finding>']);
+  assert.match(result.lines[2], /round 3 has 1 finding to fix first and 1 left unfixed\./);
 });
 
 test('findings open: the five kinds of a source print with the labels of software-factory', () => {
@@ -1294,7 +1371,8 @@ test('findings open: the five kinds of a source print with the labels of softwar
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0, result.out + result.err);
   assert.deepEqual(result.lines.slice(0, 5), kinds.map(([, , shown], at) =>
-    `Fix first: f${at + 1} (non-blocking, from ${shown}): <what is wrong in the second finding>`));
+    `Left unfixed: f${at + 1} (non-blocking, open, stage build, from ${shown}): <what is ` +
+    'wrong in the second finding>'));
 });
 
 test('findings open: with core alone, a finding of the kind criterion exits 3', () => {

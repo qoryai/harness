@@ -40,13 +40,13 @@ the planner and the plan reviewer.
    plan, so the run changed no code." and its `fix` is "Run Plan implementation, so that a
    run pushes the build plan."
 3. Do "The facts of the steps", then "Removed demo scenarios".
-4. Do "A step" for each deliverable that is not built, in the order of the plan, as the
-   step `deliverable:<id>`, such as `deliverable:d-2`, and after each one that ends done,
-   run `<skill folder>/checks.cjs hooks after-deliverable`; then do "Demo scripts"; then
-   each feedback point, then the `blocking` open findings, the findings of Verify and the
-   `non-blocking` open findings, each in the order printed, as the step `fix:<id>`, such as
-   `fix:p2` or `fix:f3`. A step that ends otherwise than done ends the steps, unless it
-   fixes a `non-blocking` finding and needs a change to the build plan.
+4. Do "A step" for each deliverable that is not built, in the order of the plan, as the step
+   `deliverable:<id>`, such as `deliverable:d-2`, and after each one that ends done, run
+   `<skill folder>/checks.cjs hooks after-deliverable`; then do "Demo scripts"; then each
+   feedback point, then each `Fix first` finding, the findings of Verify, and each `open`
+   `Left unfixed` finding that you choose to fix, in the order printed, as the step
+   `fix:<id>`, such as `fix:p2` or `fix:f3`. A step that ends otherwise than done ends the
+   steps, unless it fixes a `non-blocking` finding and needs a change to the build plan.
 5. Do "The end".
 
 ## The facts of the steps
@@ -60,7 +60,8 @@ the planner and the plan reviewer.
 - **Check paths:** a Check cell is a check path when it is a relative path with no space and
   no `.` or `..` part, whose file name has an extension.
 - **Open findings:** run `findings open <in>/open-findings.json`. Each line `Fix first:
-  <id>` is one open finding. With more than 200, read the rest from the file.
+  <id>` or `Left unfixed: <id>` is one finding. With more than 200, read the rest from the
+  file.
 - **Feedback points:** run `<skill folder>/checks.cjs feedback points`. Each line `Fix
   first: p<N>: <change>` is one feedback point, with the id `p<N>` and the change to make.
   Take no other line. With 2 or 3, end as "Failures" lists for the checks script. The file
@@ -156,8 +157,9 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
    2. Start `<agent>` with the input file's path, the artifact folder, the line "Working
       folder: read", the path of the build plan, the run's number, the notes, the line
       "Further repositories: yes" or "no", the step's id, and the row of the deliverable, or
-      the finding quoted: its `Fix first:` line or text, the `replies` and `disputed` of an
-      open finding, the path of its file, and the line of "The files of a change request".
+      the finding quoted: its `Fix first:` or `Left unfixed:` line or text, the `replies`
+      and `disputed` of an open finding, the path of its file, and the line of "The files of
+      a change request".
       From the second attempt on, also pass the lines of each red call before, quoted, and
       the last report of each earlier attempt.
    3. Check its report, `<folder>/.reports/<agent>-<n>.md`. The line `Blocked: needs a

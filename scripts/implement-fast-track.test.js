@@ -86,6 +86,7 @@ test('the session reads the approved proposal, starts the developer once and com
   inOrder(order, 'Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume` once',
     'whose `id` is its `approved_version`', '`<start>/proposal/main/v<N>/proposal.md`',
     'the first line of `## Track`', '`findings open <in>/open-findings.json`',
+    'Each line `Fix first: <id>` or `Left unfixed: <id>` is one finding.',
     '`<skill folder>/checks.cjs feedback points`', 'do "The step".',
     'Do "A point of feedback" for each open point of step 4',
     'Do "The submission", then "The end".');
@@ -1796,10 +1797,11 @@ function laterSession(w) {
 }
 
 // openFinding writes open-findings.json of the inputs folder of w with one blocking finding of
-// the review, as qory writes it before the session of the next round, and returns its path.
+// the review in the stage of the work item, as qory writes it before the session of the next
+// round, and returns its path.
 function openFinding(w) {
   const open = path.join(w.in, 'open-findings.json');
-  fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [{ id: 'f1', stage: 'review',
+  fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [{ id: 'f1', stage: 'st_6ns22c4pav',
     source: { kind: 'reviewer', name: 'code-reviewer' }, severity: 'blocking', state: 'open',
     quote: '"checkout.go": "OK"', point: 'The German label reads "OK", and the ticket asks for ' +
       '"Okay" there.', problem: 'The German file has the English word.',

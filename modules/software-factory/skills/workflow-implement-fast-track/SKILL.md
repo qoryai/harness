@@ -34,7 +34,8 @@ Give the line "Working folder: read" at each start of the developer.
    `.qory/change-requests/<name>`: each `<name>` of an entry of `qory.change_requests` with
    `why` `source` is a folder of the change. Type none of the commands of `## Commands`.
 3. Run `findings open <in>/open-findings.json`, as "Open findings of a review" of
-   `running-a-workflow` lists. Each line `Fix first: <id>` is one open finding.
+   `running-a-workflow` lists. Each line `Fix first: <id>` or `Left unfixed: <id>` is one
+   finding.
 4. Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: p<N>: <change>` is
    one open point of feedback, and the line after it, `Words of p<N>: <words>`, has the
    words of the member. With 2 or 3, end as "Failures" lists for the checks script. With a
@@ -62,8 +63,8 @@ Give the line "Working folder: read" at each start of the developer.
 3. Start the developer with the input file's path, the artifact folder, the line "Working
    folder: read", the path of the proposal, the run's number, the notes file, the line
    "Further repositories: yes" or "no", the step's id, and the first line of `## Track` with
-   its "Reason:" line, quoted. For each open finding, also pass its `Fix first:` line, its
-   `replies` and `disputed`, and the path of `open-findings.json`.
+   its "Reason:" line, quoted. For each open finding, also pass its `Fix first:` or
+   `Left unfixed:` line, its `replies` and `disputed`, and the path of `open-findings.json`.
 4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. A
    `Blocked:` line that starts with `Blocked: the note asks for more than the Fast track:`
    ends the step as "A step that fails" lists. One that starts with `Blocked: needs a

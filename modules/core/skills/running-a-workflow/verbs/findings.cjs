@@ -1,7 +1,8 @@
-// findings open: the findings that the next session fixes first. qory writes the open findings
-// of every stage to open-findings.json in the inputs folder of the session. open prints one
-// line per open finding, and exits 0 also when there is one. It reads the file and writes
-// nothing.
+// findings open: the findings that the next session fixes first, and those left unfixed. qory
+// writes the open and accepted findings of every stage to open-findings.json in the inputs
+// folder of the session. open prints a line Fix first: for each open blocking finding of the
+// work item's stage or of a stage that returned it, and a line Left unfixed: for each other
+// one, and exits 0. It reads the file and the work item, and writes nothing.
 //
 // findings round <reports> --reviewers <names> [--suite <file>] [--previous <file>]: the
 // findings that are open after the round of a review session. It reads <reports>/<name>.json
@@ -29,9 +30,13 @@ const {
 const {
   FINDINGS_BYTES, FINDINGS_FIX, readOpen, reportProblem,
 } = require('../lib/findings.cjs');
+const { lookup } = require('./fixes.cjs');
 
-// Each line that open prints for a finding starts with this.
+// Each line that open prints for a finding starts with one of these.
 const FIX_FIRST = 'Fix first: ';
+const LEFT = 'Left unfixed: ';
+// The fix of a work item that open cannot look up.
+const OPEN_AGAIN = 'Run findings open again, and end as a failure when it prints this again.';
 
 // A fault of the file's path. The verb prints it, because checks.cjs cuts each line of a
 // Missing at 200 characters and the path is printed whole. lines: the fix, then the cause.
@@ -59,10 +64,11 @@ function readLimited(full, name, size, most = MAX_BYTES, raw = false) {
 }
 
 // open returns { lines, last, absent } for the open-findings.json at file: the line of each
-// finding, blocking ones first and then in the order of the file, at most MAX_FINDING_LINES of
-// them with one line that counts the rest, and one line on what it checked. A file that does
-// not exist has no finding, and absent is its path. A link or a folder exits 3: qory writes a
-// regular file, and so does a file over FINDINGS_BYTES.
+// finding, those to fix first and then those left unfixed, each in the order of the file, at
+// most MAX_FINDING_LINES of them with a line that counts the rest of each, and one line on what
+// it checked. Only an open blocking finding needs the stages of the work item, so only then
+// does open look them up. A file that does not exist has no finding, and absent is its path. A
+// link or a folder exits 3: qory writes a regular file, and so does a file over FINDINGS_BYTES.
 function open(io, file) {
   const full = path.resolve(io.cwd, file);
   const name = short(plain(path.basename(full)), 40);
@@ -87,25 +93,33 @@ function open(io, file) {
   const data = parseJson(readLimited(full, name, stat.size, FINDINGS_BYTES), name);
   const read = readOpen(data, name, io.registry().finding_kinds);
   const { round } = read;
-  const findings = read.findings.filter((one) => one.state === 'open');
-  const ranked = [...findings.filter((one) => one.severity === 'blocking'),
-    ...findings.filter((one) => one.severity !== 'blocking')];
-  const lines = ranked.slice(0, MAX_FINDING_LINES).map((one) => {
-    const where = one.file ? `, ${one.file}${one.line ? `:${one.line}` : ''}` : '';
-    return `${FIX_FIRST}${one.id} (${one.severity}, from ${one.from}` +
-      `${one.disputed ? ', disputed' : ''}${where}): ${one.point}`;
-  });
-  if (ranked.length > lines.length) {
-    lines.push(`${FIX_FIRST}${ranked.length - lines.length} more findings in ${fullQuote(full)}`);
+  const findings = read.findings.filter((one) => ['open', 'accepted'].includes(one.state));
+  const blocking = findings.filter((one) => one.state === 'open' && one.severity === 'blocking');
+  let first = [];
+  if (blocking.length) {
+    const { stage, returns } = lookup(io, 'findings open', OPEN_AGAIN);
+    const stages = new Set([stage, ...returns.map(({ listed }) => listed.found.stage_id)]);
+    first = blocking.filter((one) => stages.has(one.stage));
   }
-  const blocking = findings.filter((one) => one.severity === 'blocking').length;
-  if (!findings.length) {
-    return { lines, last: `Checked ${name}: round ${round} has no open finding.` };
+  const left = findings.filter((one) => !first.includes(one));
+  const tail = (one) => `${one.disputed ? ', disputed' : ''}` +
+    `${one.file ? `, ${one.file}${one.line ? `:${one.line}` : ''}` : ''}): ${one.point}`;
+  const shown = Math.min(first.length, MAX_FINDING_LINES);
+  const lines = [
+    ...first.slice(0, shown).map((one) =>
+      `${FIX_FIRST}${one.id} (${one.severity}, from ${one.from}${tail(one)}`),
+    ...left.slice(0, MAX_FINDING_LINES - shown).map((one) => `${LEFT}${one.id} ` +
+      `(${one.severity}, ${one.state}, stage ${one.stage}, from ${one.from}${tail(one)}`),
+  ];
+  if (first.length > shown) {
+    lines.push(`${FIX_FIRST}${first.length - shown} more findings in ${fullQuote(full)}`);
   }
-  return { lines, last: `Checked ${name}: round ${round} has ${plural(findings.length, 'open ' +
-    'finding')}, ${blocking} blocking and ${findings.length - blocking} non-blocking. ` +
-    'Open the files each finding points to; fix those that are true, the non-blocking ones ' +
-    'too.' };
+  if (left.length > MAX_FINDING_LINES - shown) {
+    lines.push(`${LEFT}${left.length - MAX_FINDING_LINES + shown} more findings in ` +
+      fullQuote(full));
+  }
+  return { lines, last: `Checked ${name}: round ${round} has ${plural(first.length, 'finding')} ` +
+    `to fix first and ${left.length} left unfixed.` };
 }
 
 // The entry of the finding of a full suite that failed or did not run, as qory names it.

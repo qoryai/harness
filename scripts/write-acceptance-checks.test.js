@@ -605,6 +605,10 @@ case "$1 $2" in
   exit 0;;
 'run verdict')
   exit 0;;
+'work-item show')
+  [ -f '${w.bin}/show.json' ] || exit 9
+  cat '${w.bin}/show.json'
+  exit 0;;
 esac
 exit 9
 `, { mode: 0o755 });
@@ -1289,8 +1293,9 @@ test('with no criterion changed since the lock, the skill ends before any plan s
     says(oneLine(text), line);
   }
   // Build's developer gets each open finding as a fix step, those of Verify included.
-  says(oneLine(skill('workflow-implement-plan')), 'each in the order printed, as the step ' +
-    '`fix:<id>`');
+  says(oneLine(skill('workflow-implement-plan')), 'each `Fix first` finding, the findings of ' +
+    'Verify, and each `open` `Left unfixed` finding that you choose to fix, in the order ' +
+    'printed, as the step `fix:<id>`');
 });
 
 test('a pick of the second option of a record of a check is a cause until its fix is built',
@@ -1691,7 +1696,10 @@ test('a kept check of a cause needs a review of the session, and its finding sta
     for (const file of opens) {
       assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).findings, [finding]);
     }
+    // work-item show prints a work item in the stage of the finding.
+    fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ stage: { id: 'verify' } }));
     const left = call('findings', 'open', opens[1]);
+    fs.rmSync(path.join(w.bin, 'show.json'));
     assert.equal(left.status, 0, left.out);
     assert.ok(left.lines.includes(line), left.out);
     // The next session has the finding still open, and needs a review of that session: the
@@ -1718,8 +1726,9 @@ test('a kept check of a cause needs a review of the session, and its finding sta
     says(oneLine(text), said);
   }
   // Build's developer gets each open finding as a fix step, those of Verify included.
-  says(oneLine(skill('workflow-implement-plan')), 'each in the order printed, as the step ' +
-    '`fix:<id>`');
+  says(oneLine(skill('workflow-implement-plan')), 'each `Fix first` finding, the findings of ' +
+    'Verify, and each `open` `Left unfixed` finding that you choose to fix, in the order ' +
+    'printed, as the step `fix:<id>`');
 });
 
 test('a claim that the start commit meets a criterion needs a review before the step ends', () => {

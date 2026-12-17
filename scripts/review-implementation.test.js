@@ -495,6 +495,10 @@ case "$1 $2" in
     { echo "qory refuses --points with $3" >&2; exit 2; };;
   esac
   exit 0;;
+'work-item show')
+  [ -f '${w.bin}/show.json' ] || exit 9
+  cat '${w.bin}/show.json'
+  exit 0;;
 esac
 exit 9
 `, { mode: 0o755 });
@@ -737,8 +741,11 @@ test('a change in another folder counts for panel, notes and screens, and its fi
   assert.equal(roundOf(w, call, names, previous).lines[0], 'Blocking finding f1 of ' +
     'data-reviewer, web-35-1a2b3c4d: db/migrations/2.sql:1, open and not in its report: ' +
     DEFECT_FINDING.point);
+  // work-item show prints a work item in the stage of the finding.
+  fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ stage: { id: 'review' } }));
   assert.equal(call('findings', 'open', previous).lines[0], 'Fix first: f1 (blocking, from ' +
     `data-reviewer, web-35-1a2b3c4d: db/migrations/2.sql:1): ${DEFECT_FINDING.point}`);
+  fs.rmSync(path.join(w.bin, 'show.json'));
 });
 
 // written returns the files of the session's folders that no reviewer writes: the checkout's

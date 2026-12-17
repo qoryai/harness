@@ -29,31 +29,31 @@ const linesOf = (points, action) => (Array.isArray(points) ? points : [])
   .filter(Boolean)
   .map((text) => FIX_FIRST + cut(text, POINT_TEXT));
 
-// returned returns { id, lines, file } of the verdict that returned the work item item to the
-// start of its stage, or null when no such verdict counts. Qory Apiary lists that verdict in
-// inputs with from: return until the gate of the stage passes, so a verdict passed of a later
-// session, such as one that sorts feedback first, does not hide its points. It counts when its
-// version has the stage of the work item and it is changes-requested: a verdict of another
-// stage has findings in place of points, and an escalate verdict that a member moved back has
-// points for that member. lines are its points go_back, then its points run_again, and file
-// the path of its verdict.json, which fixes pulls. An entry that fixes cannot read throws, so
-// that no round goes on without the points of the return.
-function returned(io, qory, item, stage) {
+// stopOf returns the Missing of a verdict that returned the work item and that verb cannot
+// look up, for reason.
+const stopOf = (verb) => (reason) => new Missing(`Run ${verb} again after a pull, and end as ` +
+  `a failure when it prints this again.\nThe verdict that returned the work item ${reason}.`);
+
+// returnsOf returns each verdict entry of the inputs of the work item item with from: return,
+// as { version, listed }: listed.found is its version in index.json, with its stage_id, and
+// listed.name the name of its artifact. Qory Apiary lists such an entry until the gate of its
+// stage passes. With no entry, it reads no index.json. An entry that cannot be looked up
+// throws stop.
+function returnsOf(io, item, stop) {
   const entries = (Array.isArray(item.inputs) ? item.inputs : [])
     .filter((one) => isObject(one) && one.type === 'verdict' && one.from === 'return');
-  if (!entries.length) return null;
-  const stop = (reason) => new Missing('Run fixes again after a pull, and end as a failure ' +
-    `when it prints this again.\nThe verdict that returned the work item ${reason}.`);
+  if (!entries.length) return [];
   if (entries.some(({ version }) => !isObject(version) || typeof version.id !== 'string' ||
       !Number.isInteger(version.number) || version.number < 1)) {
     throw stop('has no version with an id and a number in inputs');
   }
-  const folder = artifactFolder(io);
   let artifacts;
   try {
-    artifacts = JSON.parse(fs.readFileSync(path.join(folder, 'index.json'), 'utf8')).artifacts
+    artifacts = JSON.parse(fs.readFileSync(path.join(artifactFolder(io), 'index.json'), 'utf8'))
+      .artifacts
       .filter((one) => isObject(one) && one.type === 'verdict' && Array.isArray(one.versions));
-  } catch {
+  } catch (error) {
+    if (error instanceof Missing) throw error;
     throw stop('cannot be looked up: index.json cannot be read');
   }
   // inputs lists the newest return of each stage that the work item came back from, the
@@ -73,9 +73,45 @@ function returned(io, qory, item, stage) {
   if (new Set(stages).size !== stages.length) {
     throw stop('is not the only one of its stage in inputs');
   }
+  return all;
+}
+
+// lookup returns { qory, item, stage, returns } for verb: the work item that `work-item show`
+// prints, through the cache of lib/lock-cache.cjs, the id of its stage or null, and its
+// returns as returnsOf lists them. A run of work-item show that fails throws Missing with the
+// fix skip; a return that cannot be looked up throws as returnsOf does.
+function lookup(io, verb, skip) {
+  const qory = qoryPath();
+  const { ran: show, item } = lockCache.workItem(io, verb,
+    () => workItemShow(qory, io.env, io.spawn));
+  if (show.error) {
+    throw new Missing(`${skip}\n${qory} work-item show could not run: ${show.error.message}.`);
+  }
+  if (show.status !== 0) {
+    throw new Missing(`${skip}\n${qory} work-item show exited with ${show.status}.`);
+  }
+  if (!isObject(item)) {
+    throw new Missing(`${skip}\n${qory} work-item show printed no JSON object.`);
+  }
+  const stage = isObject(item.stage) ? item.stage.id : null;
+  return { qory, item, stage, returns: returnsOf(io, item, stopOf(verb)) };
+}
+
+// returned returns { id, lines, file } of the verdict that returned the work item to the
+// start of its stage, or null when no such verdict counts. all is the returns of the work item,
+// as returnsOf lists them, so that a verdict passed of a later session, such as one that sorts
+// feedback first, does not hide the points of a return. It counts when its version has the
+// stage of the work item and it is changes-requested: a verdict of another stage has findings
+// in place of points, and an escalate verdict that a member moved back has points for that
+// member. lines are its points go_back, then its points run_again, and file the path of its
+// verdict.json, which fixes pulls. An entry that fixes cannot read throws, so that no round
+// goes on without the points of the return.
+function returned(io, qory, all, stage) {
   const own = all.find(({ listed }) => typeof stage === 'string' && stage &&
     listed.found.stage_id === stage);
   if (!own) return null;
+  const stop = stopOf('fixes');
+  const folder = artifactFolder(io);
   // read returns { file, body } of the verdict of one entry.
   const read = ({ version, listed }) => {
     const inStore = (store) => path.join(store, 'verdict', listed.name, `v${version.number}`,
@@ -121,21 +157,9 @@ function returned(io, qory, item, stage) {
 // io.spawn, when a caller sets it, replaces spawnSync. In a run, it reads the work item through
 // the cache of lib/lock-cache.cjs.
 function fixes(io) {
-  const qory = qoryPath();
   const skip = 'Go on with no point to fix first.\n';
-  const { ran: show, item } = lockCache.workItem(io, 'fixes',
-    () => workItemShow(qory, io.env, io.spawn));
-  if (show.error) {
-    throw new Missing(`${skip}${qory} work-item show could not run: ${show.error.message}.`);
-  }
-  if (show.status !== 0) {
-    throw new Missing(`${skip}${qory} work-item show exited with ${show.status}.`);
-  }
-  if (!isObject(item)) {
-    throw new Missing(`${skip}${qory} work-item show printed no JSON object.`);
-  }
-  const stage = isObject(item.stage) ? item.stage.id : null;
-  const back = returned(io, qory, item, stage);
+  const { qory, item, stage, returns } = lookup(io, 'fixes', skip.trim());
+  const back = returned(io, qory, returns, stage);
   const sum = (lines, last) => {
     return { lines: back ? [...back.lines, WENT_BACK + plainLine(back.file), ...lines] : lines,
       last: back
@@ -188,6 +212,7 @@ function verdictOfStage(io, id, stage) {
 }
 
 module.exports = {
+  lookup,
   verbs: {
     fixes: {
       usage: ['fixes'],
