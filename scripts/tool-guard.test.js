@@ -2008,7 +2008,8 @@ let sessions = 0;
 // hookArgs writes env as the session's environment of the harness home of script, a hook at
 // <home>/hooks/, as Forager and qory write it in a run: to a new file, whose path goes to
 // qory.session_env of <home>/inputs.json. The hook reads its environment from that file alone.
-// It returns the arguments of node for the hook: on Claude Code, also the project folder, which
+// inputs.json is replaced through a rename, so a hook that starts at the same time reads a whole
+// file. It returns the arguments of node for the hook: on Claude Code, also the project folder, which
 // the command gives as an argument.
 function hookArgs(script, env = process.env) {
   const home = path.dirname(path.dirname(script));
@@ -2017,7 +2018,9 @@ function hookArgs(script, env = process.env) {
   const file = path.join(tmp, `session-env-${sessions += 1}.json`);
   fs.writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(env)
     .filter(([, value]) => typeof value === 'string'))));
-  fs.writeFileSync(inputs, JSON.stringify({ ...data, qory: { ...data.qory, session_env: file } }));
+  fs.writeFileSync(`${file}.inputs`, JSON.stringify({ ...data,
+    qory: { ...data.qory, session_env: file } }));
+  fs.renameSync(`${file}.inputs`, inputs);
   return script.endsWith('-claude.cjs') ? [script, env.CLAUDE_PROJECT_DIR || ''] : [script];
 }
 

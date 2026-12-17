@@ -22,8 +22,8 @@ environment of the hook and of every program that it starts:
 qory writes the absolute path of `node` for `$QORY_NODE`, and of the home for
 `$QORY_HARNESS_HOME`, into each command. The path `/usr/bin/env` is absolute, so that no
 `env` earlier in `PATH` replaces it. On a Linux host where `node` needs `LD_LIBRARY_PATH` to
-start, the hooks stop. On Claude Code and Codex, every file write, shell command and agent
-start in a run is then blocked.
+start, the hooks stop. On Codex, every file write, shell command and agent start in a run is
+then blocked, and on Claude Code, every one in or outside a run.
 
 ## How each runtime starts a hook
 
@@ -35,7 +35,9 @@ start in a run is then blocked.
 - **Codex, Gemini CLI, Cursor and Copilot CLI** start a hook command through a shell:
   `/usr/bin/env -i "$QORY_NODE" "$QORY_HARNESS_HOME/hooks/<name>.cjs"`. Codex runs it with
   the system's shell, Gemini CLI with `bash -c`, Cursor with `bash -ilc` and Copilot CLI with
-  `bash`. The shell reads the session's environment before `env -i` runs.
+  `bash`. The shell reads the session's environment before `env -i` runs. The PreToolUse
+  command of Codex keeps its `case` on `QORY_RUN_ID` and its fallback that exits 2, so a
+  guard that fails blocks the call on Codex.
 
 ## The variables that the shell reads
 
@@ -106,3 +108,6 @@ two things:
 A check of the harness runs these hooks on a real Gemini CLI when `gemini` is on `PATH`, and
 fails on any version but 0.68.0. CI installs no `gemini`, so that check skips there. After
 a change to `settings/gemini/settings.json`, run it on a machine with Gemini CLI 0.68.0.
+
+A check of the harness runs the guard in a real Claude Code session when `claude` is on
+`PATH`. CI installs no `claude`, so that check skips there.
