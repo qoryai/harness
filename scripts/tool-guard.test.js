@@ -5025,7 +5025,7 @@ test('the agent file of walkthrough-writer lists walkthrough.md in its writes ke
   assert.equal(writesOf(home, 'none', WORK), null);
 });
 
-test('the guard passes the restore of a screen file in implement-plan', () => {
+test('the guard passes the git commands of a step of implement-plan, but the restore is none', () => {
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/workflow-implement-plan/SKILL.md'), 'utf8');
   // The two commands that list the paths of a step, with .qory left out in brackets, as the
@@ -5040,18 +5040,12 @@ test('the guard passes the restore of a screen file in implement-plan', () => {
       assert.equal(guard(claude('Bash', { command }, agent)), null, `${command} ${agent}`);
     }
   }
+  // The restore of a screen file is a call of the checks script, with no git command.
   const screen = skill.slice(skill.indexOf('## A screen file with no demo'));
   const block = /```\n([\s\S]*?)\n *```/.exec(screen);
   assert.ok(block, 'no block');
-  const commands = block[1].split('\n').map((one) => one.trim().replace('<base>', 'a'.repeat(40))
-    .replace("'<path>'...", "'app/[id]/page.tsx' app/i/page.tsx"));
-  assert.equal(commands.length, 2);
-  for (const command of commands) {
-    assert.match(command, /^git --literal-pathspecs (add|restore) /);
-    for (const agent of [undefined, 'software-developer', 'software-debugger']) {
-      assert.equal(guard(claude('Bash', { command }, agent)), null, `${command} ${agent}`);
-    }
-  }
+  assert.equal(block[1].trim(),
+    "<skill folder>/checks.cjs paths restore '<checkout>' <base> '<path>'...");
 });
 
 test('the guard passes the git commands of a step of implement-plan in another folder', () => {
@@ -5064,15 +5058,10 @@ test('the guard passes the git commands of a step of implement-plan in another f
   const step = skill.slice(skill.indexOf('## A step '), skill.indexOf('## A step that fails'));
   const lists = [...step.matchAll(/`(git -c core\.quotePath=false [^`]+)`/g)]
     .map((one) => inFolder(one[1].replace('<base>', 'a'.repeat(40))));
-  const screen = skill.slice(skill.indexOf('## A screen file with no demo'));
-  const restores = [...screen.matchAll(/(git --literal-pathspecs (?:add|restore) [^\n]*?'<path>'\.\.\.)/g)]
-    .slice(0, 2).map((one) => inFolder(one[1].replace('<base>', 'a'.repeat(40))
-      .replace("'<path>'...", 'app/orders/page.tsx')));
   const stash = /`(git -C \.qory\/change-requests\/<name> stash push [^`]+)`/.exec(skill);
   assert.ok(stash, 'no stash in a folder');
-  const commands = [...lists, ...restores,
-    stash[1].replace('<name>', 'web-12-1a2b3c4d')];
-  assert.equal(commands.length, 5, commands.join('\n'));
+  const commands = [...lists, stash[1].replace('<name>', 'web-12-1a2b3c4d')];
+  assert.equal(commands.length, 3, commands.join('\n'));
   for (const command of commands) {
     assert.match(command, new RegExp(`^git -C ${folder} `));
     assert.equal(guard(claude('Bash', { command })), null, command);

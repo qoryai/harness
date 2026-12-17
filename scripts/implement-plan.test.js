@@ -1085,6 +1085,17 @@ function buildInputs(w, extra = {}) {
 
 // shell runs command in the checkout of w with no git identity in the environment and an
 // empty folder as HOME.
+// restoreCall runs the call of "A screen file with no demo" that restores paths, with call,
+// in the checkout, from the commit at, and returns its lines.
+function restoreCall(call, checkout, at, ...paths) {
+  const block = /```\n([\s\S]*?)\n *```/.exec(section(WORKFLOW, 'A screen file with no demo'));
+  const argv = block[1].trim().replace('<skill folder>/checks.cjs ', '').split(' ').slice(0, -1)
+    .map((one) => ({ "'<checkout>'": checkout, '<base>': at }[one] || one));
+  const ran = call(...argv, ...paths);
+  assert.equal(ran.status, 0, ran.out);
+  return ran.lines;
+}
+
 const shell = (w, command) => childProcess.spawnSync('/bin/sh', ['-c', command], { cwd: w.repo,
   env: { PATH: process.env.PATH, HOME: fresh('home'), GIT_CONFIG_NOSYSTEM: '1' },
   encoding: 'utf8' });
@@ -2006,11 +2017,10 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   // commands of the section restore it, and leave the other changes as they are.
   const block = /```\n([\s\S]*?)\n *```/.exec(screen);
   assert.ok(block, screen);
-  for (const command of block[1].split('\n').map((one) => one.trim())) {
-    const ran = shell(w, command.replace('<base>', base).replace("'<path>'...",
-      'app/orders/page.tsx'));
-    assert.equal(ran.status, 0, ran.stderr);
-  }
+  const restore = (at, ...given) => restoreCall(call, '.', at, ...given);
+  // A path that the checkout does not have is left, and the call goes on.
+  assert.deepEqual(restore(base, 'app/orders/page.tsx', 'app/gone.tsx'),
+    ['Left app/gone.tsx: the checkout has no such path.', 'Restored 1 path.']);
   assert.equal(fs.existsSync(path.join(w.repo, 'app/orders/page.tsx')), false);
   assert.equal(read(w.repo, 'src/orders.cjs'), LINES);
   assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--', 'app'), '');
@@ -2027,10 +2037,7 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Add the page');
   const later = git(w.repo, w.env, 'rev-parse', 'HEAD');
   writeFile(w, 'app/orders/page.tsx', 'export default function Orders() { return 1; }\n');
-  for (const command of block[1].split('\n').map((one) => one.trim())) {
-    assert.equal(shell(w, command.replace('<base>', later).replace("'<path>'...",
-      'app/orders/page.tsx')).status, 0);
-  }
+  restore(later, 'app/orders/page.tsx');
   assert.equal(read(w.repo, 'app/orders/page.tsx'),
     'export default function Orders() { return null; }\n');
   // Each path is read as it is: the restore of app/[id]/page.tsx leaves app/i/page.tsx, which
@@ -2042,11 +2049,7 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   const pages = git(w.repo, w.env, 'rev-parse', 'HEAD');
   writeFile(w, 'app/[id]/page.tsx', 'export default function Order() { return 1; }\n');
   writeFile(w, 'app/i/page.tsx', 'export default function Index() { return 1; }\n');
-  for (const command of block[1].split('\n').map((one) => one.trim())) {
-    const ran = shell(w, command.replace('<base>', pages).replace("'<path>'...",
-      "'app/[id]/page.tsx'"));
-    assert.equal(ran.status, 0, ran.stderr);
-  }
+  restore(pages, 'app/[id]/page.tsx');
   assert.equal(read(w.repo, 'app/[id]/page.tsx'),
     'export default function Order() { return null; }\n');
   assert.equal(read(w.repo, 'app/i/page.tsx'), 'export default function Index() { return 1; }\n');
@@ -2262,8 +2265,7 @@ test('screens: a path of another folder is matched, covered and shown in that fo
 
 test('screens lists the paths outside the Files first, and the session restores them all', () => {
   const screen = oneLine(section(WORKFLOW, 'A screen file with no demo'));
-  contains(screen, 'When `git add` exits with 128, run the two for each path alone, and leave ' +
-    'a path whose `git add` exits with 128.');
+  contains(screen, 'It leaves a path that the checkout does not have.');
   contains(screen, 'Then do step 2.4 of "A step" again, and this step for each new path ' +
     'outside the Files.');
   const w = work();
@@ -2294,20 +2296,16 @@ test('screens lists the paths outside the Files first, and the session restores 
   assert.equal(found.status, 0, found.lines.join('\n'));
   assert.deepEqual(found.lines.slice(0, 3), [...pages, views[0]].map(screenLine));
   assert.equal(found.lines[20], '2 more screen files with no demo criterion.');
-  const block = /```\n([\s\S]*?)\n *```/.exec(section(WORKFLOW, 'A screen file with no demo'));
-  for (const command of block[1].split('\n').map((one) => one.trim())) {
-    const ran = shell(w, command.replace('<base>', base).replace("'<path>'...", pages.join(' ')));
-    assert.equal(ran.status, 0, ran.stderr);
-  }
+  restoreCall(call, '.', base, ...pages);
   // Run again, screens prints no path outside the Files: the session keeps the views.
   const again = screens(stepPaths(w).file);
   assert.equal(again.status, 0);
   assert.deepEqual(again.lines.slice(0, 20), views.map(screenLine));
   assert.equal(again.lines.some((line) => line.includes('app/')), false);
-  // A path that differs from the path of the file stops git add with 128, and restores none.
-  const odd = shell(w, block[1].split('\n')[0].trim().replace("'<path>'...",
-    `${views[0]} app/no-such/page.tsx`));
-  assert.equal(odd.status, 128);
+  // A path that the checkout does not have is left, and the other paths are restored.
+  assert.deepEqual(restoreCall(call, '.', base, views[0], 'app/no-such/page.tsx'),
+    ['Left app/no-such/page.tsx: the checkout has no such path.', 'Restored 1 path.']);
+  assert.equal(read(w.repo, views[0]), 'export default function View() { return null; }\n');
   assert.equal(git(w.repo, w.env, 'diff', '--cached', '--name-only'), '');
 });
 
@@ -3073,15 +3071,11 @@ test('a plan with rows in two folders builds both, and a fix in the folder of it
     [screenLine(`${WEB}: app/orders/page.tsx`)]);
   assert.equal(read(w.artifacts, '.reports', 'outside-files.md'), 'Blocked: needs a file that ' +
     `the plan does not list: ${WEB}: app/orders/page.tsx\n`);
-  const block = /```\n([\s\S]*?)\n *```/.exec(section(WORKFLOW, 'A screen file with no demo'));
   const row = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1);
   assert.deepEqual([row.id, row.folder, row.base], [id, WEB, start]);
   const line = found.lines[0];
   const file = line.slice(line.indexOf(`${WEB}: `) + WEB.length + 2);
-  for (const command of block[1].split('\n').map((one) => one.trim())) {
-    const ran = shell(w, inWeb(command.replace('<base>', row.base).replace("'<path>'...", file)));
-    assert.equal(ran.status, 0, ran.stderr);
-  }
+  restoreCall(call, WEB_FOLDER, row.base, file);
   assert.equal(fs.existsSync(path.join(folder, 'app/orders/page.tsx')), false);
   assert.deepEqual(webPaths(w), [`${WEB}: src/page.cjs`, `${WEB}: tests/page.test.cjs`]);
   assert.equal(judged(webPaths(w)).status, 0);

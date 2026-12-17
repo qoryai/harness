@@ -15,7 +15,8 @@ load the rules it needs, so it changed no code."
 
 `<inputs>` is the input file, and `<start>` its `qory.start_artifacts`, or the artifact
 folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.
-Give each Bash call of `run` the timeout 3600000 ms, alone in its call. Give the line
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. Give each Bash call of `run` the timeout 3600000 ms, alone in its call. Give the line
 "Working folder: read" at each start of the questions writer and the developer,
 ${qory:agents/developer}. `<agent>` is the developer's name without the prefix of the
 runtime.
@@ -47,10 +48,10 @@ qory commits each merge.
 
 ## A merge
 
-1. `<files>` are the paths after the first line of this command, which exits with 1:
+1. `<files>` are the paths that this command prints before its last line:
 
    ```
-   git -C '<checkout>' -c core.quotePath=false -c attr.tree=<merge start>^1 merge-tree --write-tree --name-only --no-messages <merge start>^1 <merge start>^2
+   <skill folder>/checks.cjs paths conflicts '<checkout>' <merge start>
    ```
 
    In another checkout than `.`, and on the Fast track, `<before>` are the paths that these
@@ -79,11 +80,11 @@ qory commits each merge.
 
 3. Check its report, as "Check each report" lists. With `blocked`, take the merge back. For
    an item under "Changed:", do "A change an agent made".
-4. Each line that this command prints is red, and with `<before>`, each path that its two
-   commands now print that neither `<files>` nor `<before>` has:
+4. Each line that this command prints before its last line is red, and with `<before>`,
+   each path that its two commands now print that neither `<files>` nor `<before>` has:
 
    ```
-   git -C '<checkout>' --literal-pathspecs grep -nE '^(<<<<<<<|>>>>>>>)( |$)' -- '<file>'...
+   <skill folder>/checks.cjs paths markers '<checkout>' '<file>'...
    ```
 
 5. With no red line, the merge is resolved in another checkout than `.`; in a named change

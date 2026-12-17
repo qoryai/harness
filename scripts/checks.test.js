@@ -5634,7 +5634,7 @@ test('each module file that uses <skill folder>/ says once that it is running-a-
     assert.doesNotMatch(flat, /is the checks script of `running-a-workflow`/,
       path.relative(MODULES, file));
   }
-  assert.equal(users, 18);
+  assert.equal(users, 19);
 });
 
 // Grep prints no text for a match on a line that is too long: in runs, an agent searched a

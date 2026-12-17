@@ -263,11 +263,18 @@ const of = (pattern) => {
   assert.ok(found, String(pattern));
   return found[1];
 };
-const FILES = of(/(git -C '<checkout>' [^\n]+ merge-tree [^\n]+)\n/);
+const FILES = of(/<skill folder>\/checks\.cjs (paths conflicts [^\n]+)\n/);
 const CHANGED = of(/(git -C '<checkout>' \S+ \S+ diff --name-only --no-renames <merge start> -- ':[^\n]+\n *git -C '<checkout>' \S+ \S+ ls-files [^\n]+)\n/);
-const LEFT = of(/(git -C '<checkout>' --literal-pathspecs grep [^\n]+)\n/);
+const LEFT = of(/<skill folder>\/checks\.cjs (paths markers [^\n]+)\n/);
 const BASE = of(/`(git -C '<checkout>' show [^`]+)`/);
 const BACK = of(/(git -C '<checkout>' reset -q\ngit -C '<checkout>' stash push [^\n]+)\n/);
+// paths runs command, a call of checks.cjs paths, in dir, with the quotes of the shell
+// removed. It returns its status and the lines before its last line, and its last line.
+const paths = (dir, command) => {
+  const got = call(dir, fresh('artifacts'), ...command.replaceAll("'", '').split(' '));
+  const lines = got.out.split('\n').filter(Boolean);
+  return { status: got.status, out: lines.slice(0, -1), last: lines.at(-1) };
+};
 const at = (command, checkout, more = {}) => Object.entries({ '<checkout>': checkout, ...more })
   .reduce((text, [name, value]) => text.replaceAll(name, value), command);
 
@@ -278,19 +285,22 @@ test('the commands find the conflicts, find each marker, and take the merge back
       : (fs.mkdirSync(path.join(top, checkout), { recursive: true }), path.join(top, checkout)));
     // The session runs each command from the working folder.
     const run = (command, more) => shell(top, at(command, checkout, more));
-    const listed = run(FILES, { '<merge start>': m.start });
-    assert.deepEqual([listed.status, listed.out.split('\n').slice(1)], [1, CONFLICTS]);
+    const listed = paths(top, at(FILES, checkout, { '<merge start>': m.start }));
+    assert.deepEqual(listed, { status: 0, out: CONFLICTS,
+      last: `${CONFLICTS.length} files conflict.` });
     assert.equal(run(BASE, { '<merge start>': m.start }).out,
       'Merge branch main, with conflict markers');
 
     write(m.dir, TEXTS[1], 'both\n');
     const files = { "'<file>'...": CONFLICTS.join(' ') };
-    assert.match(run(LEFT, files).out, /src\/list\.txt:1:<<<<<<< /);
+    const left = () => paths(top, at(LEFT, checkout, files));
+    assert.match(left().out.join('\n'), /src\/list\.txt:1:<<<<<<< /);
     // One marker of a half-resolved conflict is red too.
     write(m.dir, 'src/list.txt', 'both\n>>>>>>> main\n');
-    assert.match(run(LEFT, files).out, /^src\/list\.txt:2:>>>>>>> main$/);
+    assert.deepEqual(left(), { status: 0, out: ['src/list.txt:2:>>>>>>> main'],
+      last: '1 line with a conflict marker.' });
     write(m.dir, 'src/list.txt', 'both\n');
-    assert.deepEqual([run(LEFT, files).status, run(LEFT, files).out], [1, '']);
+    assert.deepEqual(left(), { status: 0, out: [], last: 'No conflict marker.' });
     assert.equal(sh(m.dir, 'git rev-parse MERGE_HEAD'), m.tip);
 
     // Taken back, also with a file of the base that the session changed.
@@ -316,8 +326,7 @@ test('a later session of a merge finds every conflict', () => {
     fs.rmSync(path.join(m.dir, 'old.txt'));
     unfinished(m);
     assert.equal(sh(m.dir, 'git ls-files -u'), '');
-    const listed = shell(m.dir, at(FILES, '.', { '<merge start>': m.start }));
-    assert.deepEqual(listed.out.split('\n').slice(1), CONFLICTS);
+    assert.deepEqual(paths(m.dir, at(FILES, '.', { '<merge start>': m.start })).out, CONFLICTS);
   }
 });
 
@@ -364,7 +373,7 @@ test('the commands find each path that only the session changed, with no conflic
       assert.equal(ran.status, 0, ran.err);
       return ran.out.split('\n').filter(Boolean);
     });
-    const files = shell(top, at(FILES, checkout, { '<merge start>': m.start })).out.split('\n').slice(1);
+    const files = paths(top, at(FILES, checkout, { '<merge start>': m.start })).out;
     // The setup of the run changed two files of the target, and left one. Git ignores no
     // path below .qory/.
     write(dir, '.gitignore', '');

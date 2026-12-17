@@ -288,17 +288,15 @@ criterion for a screen change: `, or the path of the writer's "Blocked:" line.
 - **Inside the Files:** a path below a Files cell that ends in `/`, of the deliverable of
   the step, or of any deliverable for a fix. Go on with the step.
 - **Outside the Files:** any other path of a line of `screens`.
-  1. Restore each such path as `scope` states it, at the top of the checkout, with
-     `<base>` of step 2.4 of "A step":
+  1. Restore each such path as `scope` states it, with `<base>` of step 2.4 of "A step",
+     and `<checkout>` `.`, or the folder of the step:
 
      ```
-     git --literal-pathspecs add -- '<path>'...
-     git --literal-pathspecs restore -s <base> -SW -- '<path>'...
+     <skill folder>/checks.cjs paths restore '<checkout>' <base> '<path>'...
      ```
 
-     When `git add` exits with 128, run the two for each path alone, and leave a path whose
-     `git add` exits with 128. Then do step 2.4 of "A step" again, and this step for each
-     new path outside the Files.
+     It leaves a path that the checkout does not have. Then do step 2.4 of "A step" again,
+     and this step for each new path outside the Files.
   2. Run `step end <id> failed --report <folder>/.reports/outside-files.md`, with one
      `--attempt` per start of an attempt of the step.
   3. Run `git stash push --include-untracked -- ':/' ':!/.qory'`, and end as steps 2 and 3

@@ -4547,6 +4547,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `checks.cjs paths` runs the git commands whose exit other than 0 is a result, and exits 0
+  with it: `paths conflicts` lists the conflicting files of a merge, `paths markers` the
+  lines with a conflict marker, and `paths restore` restores paths from a commit and leaves a
+  path that the checkout does not have. `resolve-conflicts` and `implement-plan` use it in
+  place of `git merge-tree`, `git grep` and `git add`, whose exit 1 or 128 showed as a failed
+  call.
 - `write-acceptance-checks` sets `full_suite: false` in `process.yaml`, so no full suite runs
   after it. Its new checks fail by design, so the suite was always red, and it took time.
 - `changes` makes a full run when HEAD does not descend from the commit of the acceptance
