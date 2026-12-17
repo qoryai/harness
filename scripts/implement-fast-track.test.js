@@ -956,8 +956,8 @@ function failedEnd(w, call, written, cause, earlier = false) {
   assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1).state, 'failed');
   contains(section(WORKFLOW, 'A step that fails'), `"${cause}"`);
   const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: `The change did not finish, because ${cause}, ` +
-    'so the run pushed no build report.', action: 'run_again' }]));
+  fs.writeFileSync(points, JSON.stringify([{ text: `The change did not finish: ${cause}.`,
+    action: 'run_again' }]));
   const checked = call('check', 'points', points);
   assert.equal(checked.status, 0, checked.out + checked.err);
   const ended = call('end', w.artifacts, '--inputs', withOutput(w));
@@ -1416,7 +1416,7 @@ test('a red freeze ends the session with the cause of its lines', () => {
   assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
     ['run build', 0], ['freeze small-change', 0]]);
   assert.equal(ran[3][1].lines[0], 'Commit the change, then freeze again.');
-  failedEnd(stray, call, written, 'a check changed a file after the run committed the change');
+  failedEnd(stray, call, written, 'a check changed the code after the run committed it');
   // A key in a text that the product shows passes the proof, and the scan of freeze finds it.
   const key = work();
   call = session(key);
@@ -1898,7 +1898,7 @@ test('a session of round 2 that fixes no finding ends its step as done, with no 
   assert.equal(fs.existsSync(path.join(w.artifacts, 'points.json')), false);
 });
 
-test('a later session with no commit and no open finding fails its step: the session changed no file', () => {
+test('a later session with no commit and no open finding fails its step: the run changed nothing', () => {
   const w = work();
   passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
     'Change the label "Go" to "OK"');
@@ -1915,7 +1915,7 @@ test('a later session with no commit and no open finding fails its step: the ses
   const ran = checks(w, call);
   assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0]]);
   assert.equal(ran[0][1].lines[0], NO_COMMIT);
-  failedEnd(w, call, written, 'the session changed no file', true);
+  failedEnd(w, call, written, 'the run changed nothing', true);
   assert.equal(versions(w, 'build-report'), 1);
 });
 
@@ -2283,9 +2283,8 @@ function blockedEnd(w, call, step) {
   const verdicts = () => logOf(w).filter((one) => one.startsWith('run verdict'));
   const before = verdicts().length;
   const points = path.join(w.artifacts, 'points.json');
-  fs.writeFileSync(points, JSON.stringify([{ text: 'The change did not finish, because it ' +
-    'stopped with "the button needs a change to criterion ac-1", so the run pushed no build ' +
-    'report.', action: 'run_again' }]));
+  fs.writeFileSync(points, JSON.stringify([{ text: 'The change did not finish: the button ' +
+    'needs a change to its criterion.', action: 'run_again' }]));
   const checked = call('check', 'points', points);
   assert.equal(checked.status, 0, checked.out + checked.err);
   const ended = call('end', w.artifacts, '--inputs', withOutput(w));

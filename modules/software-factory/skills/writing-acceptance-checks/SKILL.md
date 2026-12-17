@@ -31,6 +31,9 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 - For each criterion of the row, at least one test states the criterion's outcome as an
   assertion. Name the test by the criterion, such as `AC-4: each customer with the old hours
   gets a corrected reply`.
+- Take each value that a test asserts, such as a version, a number or a limit, from the
+  newest approved criterion, or from the build plan where the criterion has none. A value in
+  an existing file or an older lock counts for nothing.
 - Call the code through its public functions, routes or commands, where the build plan puts
   it, with that area's test framework and helpers.
 - A check has no skip, xfail or only mark of any runtime.
@@ -150,7 +153,8 @@ start the draft from the newest lock in
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each other criterion of "Checks to write:", write the check and add its entry. A
   helper that another check imports keeps its path and content.
-- A criterion of "Changed:" whose locked check still tests its new words keeps it as is.
+- A criterion of "Changed:" keeps its locked check only when the check asserts each value of
+  the new words; otherwise write the check again.
 - A line "Write the check of <ac-N> again: <cause>" can name the check of a criterion that
   did not change. Write that check again to fail on the start commit. When the
   line says that the check did not fail on the start commit, and the code of the start

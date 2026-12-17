@@ -521,6 +521,14 @@ module.exports = (lib) => {
         'no lock.' : 'Pull the artifacts, then run locked again.\nindex.json lists no ' +
         `${def.type} version that counts.`);
     }
+    // In Build, a lock whose commit HEAD does not descend from counts as none, as for the
+    // writer (verb changes): its files count for nothing, and Build writes the checks again.
+    // Verify judges the checks that qory ran, and its second run restores the commit.
+    if (!steps && !again && !lock.differs &&
+      !git.descends(work.top, io.env, lock.data.commit, work.commit)) {
+      throw new Missing('Write the acceptance checks again: the checkout lacks the commit of ' +
+        `${lock.what}.`);
+    }
     const unknown = lock.differs ? [] : criteria.filter((one) =>
       !lock.data.checks.some((check) => check.criterion === one));
     if (unknown.length) {

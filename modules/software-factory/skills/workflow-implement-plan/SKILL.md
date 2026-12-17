@@ -166,8 +166,9 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       change to the build plan:` ends the step as "A change to the build plan" lists,
       `Blocked: needs a demo criterion for a screen change:` as "A screen file with no
       demo" lists, and `Blocked: needs a change to criterion` or `Blocked: needs a change to
-      the answer of` as "A plan that must change" lists. Any other `blocked` report ends
-      the run as "Failures" lists.
+      the answer of` as "A plan that must change" lists. `Blocked: needs the acceptance
+      checks written again` ends it as "Lost acceptance checks" lists. Any other `blocked`
+      report ends the run as "Failures" lists.
    4. Write to `<folder>/.notes/step-files.txt` the lines that
       `git -c core.quotePath=false diff --name-only --no-renames <base>` and
       `git -c core.quotePath=false ls-files --others --exclude-standard --
@@ -181,7 +182,9 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       `<skill folder>/checks.cjs scope <id> --inputs <inputs>`, `run lint --inputs
       <inputs>`, `run types --inputs <inputs>`, `run build --inputs <inputs>`, and the
       targeted checks of the step. A call that exits with 1, a `scope` whose last line
-      starts with "Checked", or a `run` whose last line says red, is red.
+      starts with "Checked", or a `run` whose last line says red, is red. A `run locked`
+      that exits with 3 and whose first line starts with `Write the acceptance checks
+      again` ends the step as "Lost acceptance checks" lists.
    6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
       With exit 1, or a last line that starts with "Froze nothing", the attempt is red; with
       exit 0 and another last line, it is green.
@@ -226,6 +229,14 @@ End with "The run stopped, because the checks still fail after 3 changes to <the
 change d-2, "Send the refund"`, for a deliverable, "the fix of a review finding" for a
 finding of the review, "the fix of a finding of Verify" for a finding of Verify, and `the
 fix of the feedback "<words>"` for a feedback point, with its line `Words of p<N>: <words>`.
+
+## Lost acceptance checks
+
+Run `step end <id> failed --report <file>`, with the newest report of the agent and one
+`--attempt` per start of an attempt of the step. Skip "The submission", run `git stash push
+--include-untracked -- ':/' ':!/.qory'`, and end as "Points" of `running-a-workflow` lists,
+with `changes-requested` and one `go_back` point: "The approved acceptance checks were
+lost."
 
 ## A change to the build plan
 
@@ -394,6 +405,8 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 ## Failures
 
 A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
-"Failures" of `running-a-workflow` lists, with "The change of the step" as the work, and
-"the build report" as the step of `report-build`. After `step begin` and before `step end`,
-run `step end <id> failed` first.
+"Failures" of `running-a-workflow` lists. For a deliverable, the work is `Change "<its
+title>"`, with the Change cell of the deliverable as its title, such as `Change "Send the
+refund"`. For a fix, the work is `<the step>` of "A step that fails", with a capital first
+letter, and outside a step it is "The change". The step of `report-build` is "the build
+report". After `step begin` and before `step end`, run `step end <id> failed` first.

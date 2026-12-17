@@ -64,7 +64,9 @@ that an earlier run left is such a finding.
    direction` and `break`.
 3. Each check states the outcome of its criterion as an assertion. A test of another
    outcome, a test that passes whatever the code does, and a test that reads a private
-   detail are findings.
+   detail are findings. A value that a check asserts and that differs from its criterion is
+   a finding marked `writer`, `no direction` and `break`: the check does not test the
+   criterion.
 4. Each check fails on the start commit because the outcome is missing, as the log of its
    record shows. A green run and a failure from an error of the check itself are findings
    marked `break`. A check that opens the app fails at the freeze because no app runs:

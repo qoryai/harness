@@ -18,7 +18,7 @@ with the mark of the check. So a process left running by accident does not chang
 during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-15`).
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks and
-their commands, as `skills/checking-acceptance-checks/SKILL.md:26-85` lists. It reads
+their commands, as `skills/checking-acceptance-checks/SKILL.md:26-87` lists. It reads
 files and no run, so no check here looks at what code under test does to a locked file
 during a check.
 
@@ -104,7 +104,7 @@ another folder of the run is the head of that folder when the checks were locked
   and a step container of qory in Verify. Each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:447-448`), and a check whose state
   differs from the first run is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:950-951`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:958-959`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. A lock that records no `build_plan` fails `lock --verify` with "Lock the checks
   again: the lock records no build plan."
@@ -120,5 +120,5 @@ check of Verify reads the lock from the server, so a forged cache cannot pass Ve
 
 - A bare `qory artifact push` inside a program that the guard can name, such as `node`,
   resets no cache, and the guard reads the new lock within 5 minutes
-  (`modules/core/hooks/tool-guard.cjs:760-762`). `lock` and `lock --verify` refresh the
+  (`modules/core/hooks/tool-guard.cjs:813-815`). `lock` and `lock --verify` refresh the
   cache themselves.
