@@ -89,12 +89,12 @@ folder and the Files that start with `<name>: `. Run them from the working folde
 fast track and with no build plan, `run targeted` with no path runs the `test` command once,
 with no rerun: its exit status is the result.
 
-In Implement plan, with a `serve` row and an App address in the build plan, `run targeted`
-starts the app in the top folder of the checkout before the checks, also with `--folder`,
-and stops it after; an app that already answers at the address is used and left running.
-No other workflow's `run` starts the app. Each check gets `QORY_APP_ADDRESS`, the
-App address's host and port as `http://<host>:<port>/`. When the app does not start, no
-check runs and `run` exits 3 with the cause; its output is in
+In a session with a Docker daemon (Implement plan), with a `serve` row and an App address in
+the build plan, `run targeted` starts the app in the top folder of the checkout before the
+checks, also with `--folder`, and stops it after; an app that already answers at the
+address is used and left running. A session with no daemon starts no app. Each check gets
+`QORY_APP_ADDRESS`, the App address's host and port as `http://<host>:<port>/`. When the
+app does not start, no check runs and `run` exits 3 with the cause; its output is in
 `.reports/preflight/serve.log` of the artifact folder.
 
 ## The locked checks
@@ -105,8 +105,9 @@ check runs and `run` exits 3 with the cause; its output is in
 1. Each locked file must have the SHA-256 of the lock, before and during the call, or the
    call is red and no further check runs: restore the file.
 2. Each check runs once, in the top folder of its repository, with the command of its
-   targeted row and the limit of the targeted checks. In Implement plan, with a `serve` row in
-   the build plan, the app runs for the checks, as for `run targeted`.
+   targeted row and the limit of the targeted checks. In a session with a Docker daemon
+   (Implement plan), with a `serve` row in the build plan, the app runs for the checks, as for
+   `run targeted`.
 3. A check is green only when its command exits 0 and writes the Result file of its row
    anew, with 1 test or more, none skipped or failed.
 4. `run locked --second-run`, which Verify runs after `run locked`, runs every locked check

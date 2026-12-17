@@ -1,9 +1,10 @@
 # Implement plan
 
 Implement plan's sessions get a Docker daemon (`docker: true` in the stack), so `serve` may
-start the app with Docker. Review sessions and Verify get none. So only Implement plan's
-`run targeted` and `run locked` start the app for the checks (`APP_WORKFLOW` of
-`skills/running-a-software-workflow/verbs/run.cjs`).
+start the app with Docker. Review sessions and Verify get none. `run targeted` and `run
+locked` start the app for the checks only when the session's Docker socket takes a
+connection (`hasDaemon` of `skills/running-a-software-workflow/verbs/run.cjs`), so a later
+workflow with `docker: true` needs no change of the harness.
 
 This file covers why `implement-plan` loads the skill `scripting-demos` by its name.
 
