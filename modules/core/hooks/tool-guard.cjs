@@ -2638,6 +2638,14 @@ function readsQuietly(one) {
 // 3> or >&"$fd".
 const PASSES_ON =
   /[$`|]|<<|\bcoproc\b|(?:^|[^0-9])(?:[3-9]|[0-9]{2,})[<>]|>&\s*(?:[3-9]|[0-9]{2,}|["'])/;
+// The parts of a call that change what a later command name runs, or how the shell runs it:
+// a command of bash or zsh such as hash, alias, source or shopt, a function, and a setting
+// of PATH, BASH_ENV or ENV, or of a table of names of zsh or bash, such as aliases[cat]=.
+const RENAMES = new RegExp('(?:^|[\\s;&|(){}])(?:hash|unhash|alias|unalias|enable|disable|' +
+  'function|unfunction|autoload|zmodload|trap|source|shopt|setopt|unsetopt|builtin|command)' +
+  '(?=$|[\\s;&|()])|(?:^|[;&|(){}\\n])\\s*(?:\\.(?=\\s)|[\\w.:-]+\\s*\\(\\s*\\))|' +
+  '(?:^|[\\s;&|(){}])(?:PATH|path|FPATH|fpath|BASH_ENV|ENV|BASH_ALIASES|BASH_CMDS|aliases|' +
+  'galiases|saliases|functions|commands)(?:\\[[^\\]]*\\])?\\+?=');
 
 // The commands that set variables or the arguments of the shell: no read of readsQuietly.
 const SETTERS = new Set(['export', 'set', 'unset', 'declare', 'typeset', 'readonly', 'local']);
@@ -2764,9 +2772,11 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const all = segments(command, cwd);
   const parts = all.filter(segmentWrites);
   // A writer or an opaque command that xargs or parallel runs takes its paths from its
-  // input, which the guard does not read.
+  // input, which the guard does not read. A call that RENAMES finds can make any command
+  // name run another command, so its first command is opaque.
+  const renames = RENAMES.test(command);
   const dark = all.find(opaque) || all.find((one) => FED.test(one.text) &&
-    (segmentWrites(one) || opaque(one))) || all.find(shellArgs);
+    (segmentWrites(one) || opaque(one))) || all.find(shellArgs) || (renames && all[0]);
   if (!parts.length && !dark) return null;
   const cwds = [...new Set(parts.flatMap((one) => one.cwds))];
   const known = new Map();
@@ -2807,14 +2817,16 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   // s.sh` does, is one that lock --verify finds, as it finds one made over two calls. Only a
   // plain call has quiet reads: one with a $, a backtick, a pipe, a here-document, coproc or
   // a redirect to a file descriptor above 2 keeps every command, as each can pass a word of
-  // one command on to another. $QORY_HARNESS_HOME, the path of the checks script, is plain
-  // when the call names QORY_HARNESS_HOME nowhere else, so nothing in it sets the variable.
+  // one command on to another, and so does one that RENAMES finds. $QORY_HARNESS_HOME, the
+  // path of the checks script, is plain when the call names QORY_HARNESS_HOME nowhere else,
+  // so nothing in it sets the variable.
   const homeless = command.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '');
   const plain = homeless.includes('QORY_HARNESS_HOME') ? command : homeless;
   // In a call that is not plain, a variable setting with no command counts too, as in
   // `X=<file>; node y.js "$X"`.
   const sets = command.match(/(?:^|[\s;&|()])[A-Za-z_]\w*=[^;&|\n]*/g) || [];
-  const read = PASSES_ON.test(plain) ? [...all, { text: sets.join('\n'), words: [], cwds: [cwd] }]
+  const read = PASSES_ON.test(plain) || renames
+    ? [...all, { text: sets.join('\n'), words: [], cwds: [cwd] }]
     : all.filter((one) => !readsQuietly(one));
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {

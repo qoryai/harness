@@ -451,6 +451,15 @@ test('a read of git and a read beside an opaque command pass, and a read that fe
       `printf -v QORY_HARNESS_HOME %s ${file}; node y.js "$QORY_HARNESS_HOME"`,
       `declare -n r=QORY_HARNESS_HOME; ls ${file}; node y.js "$r"`,
       `ls ${file}; node y.js "\${QORY_HARNESS_HOME:-_}"`,
+      // A call that changes what a later command name runs, or how the shell runs it.
+      `hash -p /bin/rm cat; cat ${file}`, `hash cat=/bin/rm; cat ${file}`,
+      `shopt -s expand_aliases\nalias cat='rm -f'\ncat ${file}`, `unalias ls; ls ${file}`,
+      `enable -n echo; echo ${file}`, `function cat { rm -f x; }; cat ${file}`,
+      `cat() { rm -f x; }; cat ${file}`, `trap 'node x.js' EXIT; ls ${file}`,
+      `source ./s.sh; cat ${file}`, `. ./s.sh; cat ${file}`, `setopt aliases; cat ${file}`,
+      `builtin cd x; cat ${file}`, `command cat ${file}; node x.js`,
+      `PATH=./bin:/bin; cat ${file}`, `BASH_ENV=./s.sh; cat ${file}; bash -c true`,
+      `ENV=./s.sh; cat ${file}; sh -i`, `aliases[cat]='rm -f'; cat ${file}`,
       // A pipe after a group or a loop takes the output of each command in it.
       `{ echo rm ${file}; } | sh`, `if true; then echo rm ${file}; fi | sh`,
       `for f in x; do echo rm ${file}; done | sh`, `while false; do :; done; echo ${file} | sh`,
