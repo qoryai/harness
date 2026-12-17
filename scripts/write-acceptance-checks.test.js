@@ -4056,19 +4056,17 @@ test('with no acceptance criteria, the skill writes no check, before it reads th
 
 test('the step checks start no app: a check runs with no app and no address, and fails',
   async () => {
-    // Catches: a run in Write acceptance checks, which has no Docker daemon (1273 (a)), that
-    // starts the app of the serve row, so that a check stops on an app that cannot start.
+    // Catches: a run in Write acceptance checks, whose session has no Docker daemon
+    // (1273 (a)), that starts the app of the serve row, so that a check stops on an app that
+    // cannot start.
     const port = await freePort();
     const plan = PLAN.replace('The order list gets an export, in three changes.\n',
       'The order list gets an export, in three changes.\n\n' +
       `App address: \`http://127.0.0.1:${port}/\`\n`)
       .concat('| serve | `exit 1` | none | none | none | repository: `check-runner.cjs` |\n');
     const w = work({ plan });
-    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
-    // The session's workflow, on the base of the work branch, as qory writes it.
-    inputs.qory.workflow = { name: 'write-acceptance-checks', judges: true };
-    inputs.qory.branch_base = { commit: w.start, tree: 'c'.repeat(40) };
-    fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+    // The session has no Docker daemon: DOCKER_HOST names no socket.
+    w.env.DOCKER_HOST = `unix://${path.join(path.dirname(w.repo), 'no-docker.sock')}`;
     const call = session(w);
     begin(w, call);
     const seen = path.join(path.dirname(w.repo), 'app-address.txt');

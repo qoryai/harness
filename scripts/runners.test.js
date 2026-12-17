@@ -11600,19 +11600,22 @@ const APP_CHECK = "const fs = require('fs');\n" +
   ".then((t) => process.stdout.write(t))\"], { encoding: 'utf8' });\n" +
   "if (got !== 'ok') throw new Error('app');\n";
 
-// sessionEnv returns the env of a session of the workflow name in a run on dir, on the base of
-// its work branch, whose qory on PATH serves the lock of dir, as run locked in a run pulls it.
-function sessionEnv(dir, name) {
-  const run = verifyRun(dir, { steps: false, source: null });
-  const file = path.join(run.home, 'inputs.json');
-  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
-  inputs.qory.workflow = { name, judges: false };
-  inputs.qory.branch_base = { commit: sh(dir, 'rev-parse', 'HEAD'), tree: 'c'.repeat(40) };
-  fs.writeFileSync(file, JSON.stringify(inputs));
-  const env = { ...run.env, FAKE_MODE: 'real' };
-  delete env.QORY_RUN_ID;
-  return env;
+// standIn resolves to { env, close } of a session with a Docker daemon: env has DOCKER_HOST
+// with a unix socket that a stand-in listens on, which takes the connection of run's probe,
+// and close stops it.
+let standIns = 0;
+async function standIn() {
+  standIns += 1;
+  const socket = path.join(tmp, `docker-${standIns}.sock`);
+  const server = require('node:net').createServer((one) => one.end());
+  await new Promise((resolve) => { server.listen(socket, resolve); });
+  return { env: { DOCKER_HOST: `unix://${socket}`, FAKE_MODE: 'real' },
+    close: () => new Promise((resolve) => { server.close(resolve); }) };
 }
+
+// NO_DAEMON is the env of a session with no Docker daemon: its DOCKER_HOST names no socket.
+const NO_DAEMON = { DOCKER_HOST: `unix://${path.join(tmp, 'no-docker.sock')}`,
+  FAKE_MODE: 'real' };
 
 // freePort resolves to a port that nothing listens on.
 const freePort = () => new Promise((resolve) => {
@@ -11646,22 +11649,26 @@ function appCheckout(port, command = `node tool/serve.js ${port}`) {
 
 test('run targeted and run locked start the app of the serve row, and stop it after',
   async () => {
-    // Catches: a check that finds no app in Implement plan, an address other than the App
-    // address's host and port, and an app left running after the call.
+    // Catches: a check that finds no app in a session with a Docker daemon, an address other
+    // than the App address's host and port, and an app left running after the call.
     const port = await freePort();
     const dir = appCheckout(port);
-    const env = sessionEnv(dir, 'implement-plan');
-    const got = call(dir, ['run', 'targeted', 'tests/app.test.js', ...homeInputs(env)], { env });
-    assert.equal(got.status, 0, got.out);
-    assert.equal(fs.readFileSync(path.join(dir, 'out/address.txt'), 'utf8'),
-      `http://127.0.0.1:${port}/`);
-    assert.equal(await answers(port), false);
-    lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/app.test.js',
-      command: 'node tool/runner.js tests/app.test.js' }] }]);
-    const locked = call(dir, ['run', 'locked'], { env: sessionEnv(dir, 'implement-plan') });
-    assert.equal(locked.status, 0, locked.out);
-    assert.equal(lastRecord(dir).checks[0].state, 'green');
-    assert.equal(await answers(port), false);
+    const daemon = await standIn();
+    try {
+      const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: daemon.env });
+      assert.equal(got.status, 0, got.out);
+      assert.equal(fs.readFileSync(path.join(dir, 'out/address.txt'), 'utf8'),
+        `http://127.0.0.1:${port}/`);
+      assert.equal(await answers(port), false);
+      lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/app.test.js',
+        command: 'node tool/runner.js tests/app.test.js' }] }]);
+      const locked = call(dir, ['run', 'locked'], { env: daemon.env });
+      assert.equal(locked.status, 0, locked.out);
+      assert.equal(lastRecord(dir).checks[0].state, 'green');
+      assert.equal(await answers(port), false);
+    } finally {
+      await daemon.close();
+    }
   });
 
 test('run targeted uses an app that already answers, and stops on an app that does not start',
@@ -11670,44 +11677,42 @@ test('run targeted uses an app that already answers, and stops on an app that do
     // count as failing, with no app.
     const port = await freePort();
     const dir = appCheckout(port);
-    const env = sessionEnv(dir, 'implement-plan');
+    const daemon = await standIn();
     const app = childProcess.spawn(process.execPath, ['tool/serve.js', String(port)],
       { cwd: dir, stdio: 'ignore' });
     try {
       while (!await answers(port)) await new Promise((resolve) => { setTimeout(resolve, 50); });
-      const got = call(dir, ['run', 'targeted', 'tests/app.test.js', ...homeInputs(env)],
-        { env });
+      const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: daemon.env });
       assert.equal(got.status, 0, got.out);
       assert.equal(await answers(port), true);
     } finally {
       app.kill();
     }
     const broken = appCheckout(port, 'exit 1');
-    const brokenEnv = sessionEnv(broken, 'implement-plan');
-    const got = call(broken, ['run', 'targeted', 'tests/app.test.js', ...homeInputs(brokenEnv)],
-      { env: brokenEnv });
-    assert.equal(got.status, 3, got.out);
-    assert.equal(got.lines[0], 'Make the app start with the serve command, then run targeted ' +
-      'again.');
-    assert.deepEqual(got.lines.slice(1, 3), [`  The app did not start at ` +
-      `http://127.0.0.1:${port}/: the command exited with 1 before the address of the app ` +
-      'returned a response.', `  Its output is in ${path.join(broken,
-      '.qory/artifacts/.reports/preflight/serve.log')}.`]);
-    assert.equal(fs.existsSync(path.join(broken, 'out/address.txt')), false);
+    try {
+      const got = call(broken, ['run', 'targeted', 'tests/app.test.js'], { env: daemon.env });
+      assert.equal(got.status, 3, got.out);
+      assert.equal(got.lines[0], 'Make the app start with the serve command, then run ' +
+        'targeted again.');
+      assert.deepEqual(got.lines.slice(1, 3), [`  The app did not start at ` +
+        `http://127.0.0.1:${port}/: the command exited with 1 before the address of the app ` +
+        'returned a response.', `  Its output is in ${path.join(broken,
+        '.qory/artifacts/.reports/preflight/serve.log')}.`]);
+      assert.equal(fs.existsSync(path.join(broken, 'out/address.txt')), false);
+    } finally {
+      await daemon.close();
+    }
   });
 
-test('run starts no app in another workflow than Implement plan', async () => {
+test('run starts no app in a session with no Docker daemon', async () => {
   // Catches: a run in Write acceptance checks or Resolve conflicts, whose session has no Docker
   // daemon, that starts the app of the serve row and stops on an app that cannot start.
   const port = await freePort();
   const dir = appCheckout(port, 'exit 1');
-  for (const name of ['write-acceptance-checks', 'resolve-conflicts']) {
-    const env = sessionEnv(dir, name);
-    const got = call(dir, ['run', 'targeted', 'tests/app.test.js', ...homeInputs(env)], { env });
-    assert.equal(got.status, 0, `${name}: ${got.out}`);
-    assert.match(got.lines.at(-1), /: red, /, `${name}: ${got.out}`);
-    assert.equal(fs.readFileSync(path.join(dir, 'out/address.txt'), 'utf8'), 'undefined', name);
-    assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/preflight/serve.log')),
-      false, name);
-  }
+  const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: NO_DAEMON });
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /: red, /, got.out);
+  assert.equal(fs.readFileSync(path.join(dir, 'out/address.txt'), 'utf8'), 'undefined');
+  assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/preflight/serve.log')),
+    false);
 });

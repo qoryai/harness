@@ -9,10 +9,10 @@
 // empty start_artifacts, a run with no store, reads the artifact folder of the session. The
 // records go to the artifact
 // folder of the session. See running-checks (SKILL.md) for when a session and an agent run
-// each kind. In Implement plan (APP_WORKFLOW), with a serve row and an App address in the
-// build plan, run targeted and run locked start the app for the checks, or use the one that
-// answers at the address, and give each check QORY_APP_ADDRESS (withApp); in Verify, qory
-// starts it before the session.
+// each kind. In a session with a Docker daemon (Implement plan), with a serve row and an App
+// address in the build plan, run targeted and run locked start the app for the checks, or use
+// the one that answers at the address, and give each check QORY_APP_ADDRESS (withApp); in
+// Verify, qory starts it before the session.
 // With --folder <name>, which needs --inputs, run targeted, lint, types and build run in the
 // checkout of the folder of that name in qory.change_requests of inputs.json (namedFolder of
 // lib/start.cjs), with the rows of ## Commands in <name> of the build plan, or the commands of
@@ -34,6 +34,7 @@
 // session and before any command runs.
 'use strict';
 
+const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -51,11 +52,12 @@ const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
 const KINDS = { targeted: 'targeted_checks', lint: 'fast_checks', types: 'fast_checks',
   build: 'fast_checks', locked: 'targeted_checks' };
 const FULL = 'full_suite';
-// APP_WORKFLOW is the one workflow whose run targeted and run locked start the app of the
-// serve row: implement-plan, the entry with docker: true in stacks/software/qory-stack.yaml,
-// whose session has the Docker daemon that a serve command may need. Write acceptance checks
-// and every other workflow start none (1273 (a)): Verify proves the checks that need the app.
-const APP_WORKFLOW = 'implement-plan';
+// The socket of a Docker daemon where the docker command looks first, as qory's nested Docker
+// gives it to a session of a workflow with docker: true, unless DOCKER_HOST names another
+// unix:// path.
+const DOCKER_SOCKET = '/var/run/docker.sock';
+// The most time a probe of the socket takes.
+const PROBE_MS = 5000;
 
 // A criterion as the lock has it.
 const { CRITERION_ID: CRITERION } = require('../lib/criterion.cjs');
@@ -104,14 +106,27 @@ module.exports = (lib) => {
   const branches = require('../lib/branch-commits.cjs')(lib);
   const rewrites = require('../lib/rewrites.cjs')(lib);
   const preflights = require('../lib/preflight.cjs')(lib);
-  const { sessionWorkflow } = require('../lib/roles.cjs')(lib);
+
+  // hasDaemon reports whether the session of env has a Docker daemon: whether its socket, the
+  // unix:// path of DOCKER_HOST or DOCKER_SOCKET, takes a connection within PROBE_MS. Only a
+  // session with one can start an app that runs in Docker; qory gives one only to a workflow
+  // with docker: true, such as Implement plan, and none to Write acceptance checks (1273 (a)).
+  function hasDaemon(env) {
+    const host = String(env.DOCKER_HOST || '');
+    const socket = host.startsWith('unix://') ? host.slice('unix://'.length) : DOCKER_SOCKET;
+    if (!fs.existsSync(socket)) return false;
+    return childProcess.spawnSync(process.execPath, ['-e', "require('node:net')" +
+      ".connect(process.argv[1]).on('connect', () => process.exit(0))" +
+      ".on('error', () => process.exit(1));", socket],
+    { env: {}, stdio: 'ignore', timeout: PROBE_MS }).status === 0;
+  }
 
   // appOf returns { command, url } of the app of the session of io for the checks: the command
   // of the serve row of ## Commands of the build plan that planOf returns, as readPlan returns
-  // it, and its App address. It returns null in a session of another workflow than
-  // APP_WORKFLOW, where it reads no plan, and for a plan with neither.
+  // it, and its App address. It returns null in a session with no Docker daemon (hasDaemon),
+  // where it reads no plan, and for a plan with neither.
   const appOf = (io, planOf) => {
-    if (sessionWorkflow(io) !== APP_WORKFLOW) return null;
+    if (!hasDaemon(io.env)) return null;
     const plan = planOf();
     const row = plan.address ? lib.oneRow(plan.commands, 'serve') : undefined;
     return row && row.command ? { command: row.command, url: plan.address } : null;

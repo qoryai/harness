@@ -1,6 +1,5 @@
 // The agent that fills a role of one agent, as roles.json of the harness home binds it. qory
 // writes that file at the compose, and a checkout or a stack may bind a role to another agent.
-// Also the workflow of the session, from inputs.json of the same home.
 'use strict';
 
 const fs = require('node:fs');
@@ -71,21 +70,5 @@ module.exports = (lib) => {
     return row ? row.agent : fallback;
   }
 
-  // sessionWorkflow returns the workflow of the session, qory.workflow.name of the
-  // inputs.json in the harness home of the plugin of io, which no argument of a call sets, or
-  // null with no home, with an inputs.json that cannot be read, or with no such name, as
-  // outside a run and with a qory that writes no qory.workflow.
-  function sessionWorkflow(io) {
-    const home = homeOf(io.plugin);
-    if (!home) return null;
-    try {
-      const { name } = JSON.parse(fs.readFileSync(path.join(home, 'inputs.json'), 'utf8'))
-        .qory.workflow;
-      return typeof name === 'string' ? name : null;
-    } catch {
-      return null;
-    }
-  }
-
-  return { READ, agentOf, homeOf, sessionWorkflow };
+  return { READ, agentOf, homeOf };
 };
