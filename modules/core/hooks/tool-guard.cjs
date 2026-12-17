@@ -374,6 +374,9 @@ const LAST_WRITTEN = new Set(Object.keys(COPY_FORMS)
 const FED_TOOLS = ['xargs', 'parallel'];
 const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
   .filter((name) => FED_TOOLS.includes(ALIASES[name]))].join('|')})(?=\\s|$)`);
+// fedText returns text, a simple command, with each word as the shell unquotes it, so that
+// FED finds x''args and \xargs as it finds xargs.
+const fedText = (text) => text.trim().split(/\s+/).map(unquote).join(' ');
 // readsOnlyCall reports whether each simple command of command, from cwd, is a command of
 // READ_ONLY with only the options of its list, and writes no file, as in `ls .reports` or
 // `tail .reports/runs/<n>.log`, so that the call reads and writes nothing. It reads the
@@ -381,7 +384,7 @@ const FED = new RegExp(`(^|[\\s/])(${[...FED_TOOLS, ...Object.keys(ALIASES)
 function readsOnlyCall(command, cwd) {
   return segments(inertQuoted(command), cwd).every((one) => !one.words.length ||
     (READ_ONLY.has(path.basename(plainWords(one.words)[0] || '')) && !segmentWrites(one) &&
-      !opaque(one) && !FED.test(one.text)));
+      !opaque(one) && !FED.test(fedText(one.text))));
 }
 
 // inertQuoted returns command with each ; & | < > ( ) ` and line break inside single quotes
@@ -2274,7 +2277,7 @@ function pathHits(segment, full, folder, how) {
   const copies = LAST_WRITTEN.has(tool) && !archives(words);
   const parts = copies ? copyParts(segment.words) : {};
   const { dest } = parts;
-  const fed = segment.found || FED.test(segment.text);
+  const fed = segment.found || FED.test(fedText(segment.text));
   const sources = parts.sources && fed ? [...parts.sources, ''] : parts.sources;
   if (copies) {
     const into = contentsInto(words) || COPY_FORMS[tool].contents === true;
@@ -2673,16 +2676,15 @@ const SETTERS = new Set(['export', 'set', 'unset', 'declare', 'typeset', 'readon
 // letters, digits and _ . / + -, after $QORY_HARNESS_HOME when home holds it, so that the
 // shell neither expands nor unquotes it, and that word is a read of READ_ONLY other than a
 // setting, or a program that is no builtin or reserved word of the shell. printf -v sets a
-// variable, so it is not plain, in any quoting of -v. The first word and a setting stay as
+// variable, so it is not plain, in any quoting of -v; -v is its only option, so it comes
+// first, and a -v after the format or after -- is printed. The first word and a setting stay as
 // the call writes them: a quoted name is neither a builtin nor a setting.
 function oddHead(heads, home) {
   return heads.find(({ first, words }) => {
     const word = home ? first.replace(/\$(?:QORY_HARNESS_HOME\b|\{QORY_HARNESS_HOME\})/g, '')
       : first;
     if (!/^[A-Za-z0-9_./+-]+$/.test(word)) return true;
-    if (word === 'printf' && plainWords(words).slice(1).some((one) => one.startsWith('-v'))) {
-      return true;
-    }
+    if (word === 'printf' && (plainWords(words)[1] || '').startsWith('-v')) return true;
     return SHELL_WORDS.has(word) && !(READ_ONLY.has(word) && !SETTERS.has(word));
   })?.first;
 }
@@ -2818,7 +2820,7 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const odd = oddHead(all.heads, named);
   const renames = DEFINITION.test(command) || all.heads.some(({ first }) =>
     NAME_TABLES.has((/^([A-Za-z_]\w*)(?:\[[^\]]*\])?\+?=/.exec(first) || [])[1]));
-  const dark = all.find(opaque) || all.find((one) => FED.test(one.text) &&
+  const dark = all.find(opaque) || all.find((one) => FED.test(fedText(one.text)) &&
     (segmentWrites(one) || opaque(one))) || all.find(shellArgs) || (renames && all[0]);
   if (!parts.length && !dark) return null;
   const cwds = [...new Set(parts.flatMap((one) => one.cwds))];
@@ -2874,7 +2876,7 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {
     const shown = under(reached.file, root) ? path.relative(root, reached.file) : reached.file;
-    const fed = FED.exec(dark.text);
+    const fed = FED.exec(fedText(dark.text));
     const name = `${fed ? `${fed[2]} ` : ''}${path.basename(dark.words[0])}`;
     const head = reached.file === path.join(root, BUILD) ? BUILT : OPAQUE;
     return `${head}The guard cannot tell ` +
