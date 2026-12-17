@@ -88,6 +88,7 @@ const SCRIPT_DOC = {
     step: place + 1, title, expected,
     actions: [{ do: 'click', target: 'text=Delayed order' }],
   })),
+  variables: ['AGENT_DEMO_PASSWORD'],
 };
 
 const EVIDENCE_DOC = {

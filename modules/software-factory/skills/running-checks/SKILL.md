@@ -33,14 +33,14 @@ section "Checks" of `running-a-workflow` describes, with these forms:
 <skill folder>/checks.cjs revert-attempt --base <commit>
     | --inputs <path> [--folder <name>] [--due]
 <skill folder>/checks.cjs preflight [--inputs <path>] [--artifacts <folder>]
-<skill folder>/checks.cjs film <id> [--inputs <path>] [--artifacts <folder>]
+<skill folder>/checks.cjs film result <id>
 <skill folder>/checks.cjs demo run <id> [--inputs <path>] [--artifacts <folder>]
 <skill folder>/checks.cjs command <name> [<argument>...] --inputs <path> [--folder <name>]
 ```
 
 In a run, the prompt contains the path of the run's inputs, a file that ends in
 `/in/inputs.json`. Pass that path as `--inputs <path>` to each call of `run`, `scope`,
-`freeze`, `probe`, `preflight`, `film`, `demo run` and `command`. In a run, give no
+`freeze`, `probe`, `preflight`, `film pages`, `demo run` and `command`. In a run, give no
 `--artifacts` and no `--base`: the inputs hold the build plans and the start commit.
 `run locked` reads only `$QORY_HARNESS_HOME/inputs.json`: give it no `--inputs`, or that
 file. `--plan` checks against the Files of every deliverable.
@@ -69,7 +69,7 @@ with "A new check must fail a test before the build."
 ## When each check runs
 
 1. In a Build workflow, the session runs `preflight` right before a scenario script runs
-   for the first time. In Verify, the session runs `preflight` first, before any film.
+   for the first time. In Verify, the step `film` films the scenarios before the session.
 2. The agent that changes code runs `run targeted` with the paths of the test files of its
    change, after each change, until they are green.
 3. After each agent of a step, the session runs `scope <step>`, then `run lint`,
@@ -167,17 +167,18 @@ that starts with `Cause:` contains the cause, in the words of the line that ends
 
 ## Film
 
-`<skill folder>/checks.cjs film <id> --inputs <inputs>` stores the evidence of one scenario in
-`<folder>/.film/<id>/`: `<id>.mp4` and `<id>.vtt` for a film, or `<id>-step-<N>.png` for
-pictures. On exit 4, the film is over the limit: run `film recode <id>`. On exit 5, a step
-failed: push no file of it. A finding that ends with "Kind: outside" has a cause that no
-change to the repository repairs, and "Kind: setup" one that a change repairs. Push the
-files of the scenario once, with the type that fits its evidence:
+Before the session of `record-demos`, the step `film` of the acceptance lock films each
+scenario against the app that qory started. `<skill folder>/checks.cjs film result <id>`
+prints what the step printed for one scenario, and exits with its status. The files are in
+`<film>`, the folder `first/film/output/<id>` of `qory.step_results`: `<id>.mp4`, `<id>.vtt`
+and `frames/` for each scenario, and `<id>-step-<N>.png` for pictures. On exit 5, a step failed:
+push no file of it. A finding that ends with "Kind: outside" has a cause that no change to
+the repository repairs, and "Kind: setup" one that a change repairs. Push the files of the
+scenario once, with the type that fits its evidence:
 
 ```
-<qory> artifact push demo-video --name <id> \
-  <folder>/.film/<id>/<id>.mp4 <folder>/.film/<id>/<id>.vtt
-<qory> artifact push screenshot --name <id> <folder>/.film/<id>/<id>-step-*.png
+<qory> artifact push demo-video --name <id> <film>/<id>.mp4 <film>/<id>.vtt
+<qory> artifact push screenshot --name <id> <film>/<id>-step-*.png
 ```
 
 ## Red and green
@@ -225,7 +226,8 @@ time, probe a test file that runs faster, or raise `command_limits_minutes.targe
 Run each call of `run`, `probe` and `command` with a tool timeout of at least 3600 s. A
 locked check that the call has no time left for is red: run fewer checks per call.
 
-Run each call of `preflight`, `demo run` and `film` with a tool timeout of at least 600 s.
+Run each call of `preflight`, `demo run` and `film pages` with a tool timeout of at least
+600 s.
 
 ## Change commands
 

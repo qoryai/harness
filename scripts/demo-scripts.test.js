@@ -620,7 +620,8 @@ test('demo write builds the title, the expected results and the evidence from th
   assert.deepEqual(got.lines, ['Wrote .demo/scenario-1.json, the demo script of scenario-1.']);
   const script = JSON.parse(fs.readFileSync(path.join(root, '.demo/scenario-1.json'), 'utf8'));
   assert.deepEqual(Object.keys(script), ['scenario', 'title', 'evidence', 'source', 'setup',
-    'steps']);
+    'steps', 'variables']);
+  assert.deepEqual(script.variables, ['AGENT_DEMO_PASSWORD']);
   assert.equal(script.title, 'Read the new hours');
   assert.equal(script.evidence, 'pictures');
   assert.deepEqual(script.source, { version: 1 });
@@ -635,6 +636,12 @@ test('demo write builds the title, the expected results and the evidence from th
   // The demo-script check of a push accepts the script, a title and an expected result included.
   const checked = call(root, ['check', 'demo-script', path.join(root, '.demo/scenario-1.json')]);
   assert.equal(checked.status, 0, checked.out);
+  // A list of variables that differs from the type actions is a finding.
+  fs.writeFileSync(path.join(root, '.demo/scenario-1.json'),
+    JSON.stringify({ ...script, variables: ['AGENT_OTHER'] }));
+  const wrong = call(root, ['check', 'demo-script', path.join(root, '.demo/scenario-1.json')]);
+  assert.match(wrong.out,
+    /^Set \/variables of scenario-1\.json to the variables that its type actions type\.$/m);
 });
 
 test('demo write reads a scenarios file with CRLF line ends, and records its version alone',

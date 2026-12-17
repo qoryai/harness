@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Demos are filmed in a step of Verify. With demo scenarios and a `serve` row, the lock adds
+  the step `film`, which films each demo script against the app that qory started. Record
+  demos reviews that film and starts no app. A scenario with pictures whose step a picture
+  cannot show gets the film of the step. A demo script lists the variables it types in
+  `variables`, and the step gets those run variables.
 - Implement plan gets a Docker daemon, so a project that starts with `docker compose up`
   runs in its sessions. Its run needs an image that allows Docker.
 - The `docker-compose` plugin of the software factory has an image resolver,
