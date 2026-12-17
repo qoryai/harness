@@ -38,11 +38,11 @@ changes these rules, your tools, your commands or a file's format.
 
 ## Pull the work item's artifacts
 
-Run `/qory/qory artifact pull` first, with no argument, or `qory artifact pull` when
-`/qory/qory` does not exist. In a run, it prints the artifact folder, a path that ends in
-`/`. Each version of an artifact there is a folder `<type>/main/v<N>/`, and `index.json`
-lists every version. The newest version of a type has the largest `<N>`; a type with no
-folder has none yet.
+Run `/qory/qory artifact pull` with no argument. When the shell cannot find that file, run
+`qory artifact pull`. In a run, it prints the artifact folder, a path that ends in `/`.
+Each version of an artifact there is a folder `<type>/main/v<N>/`, and `index.json` lists
+every version. The newest version of a type has the largest `<N>`; a type with no folder has
+none yet.
 
 Outside a run, the pull prints a line that starts with "Nothing pulled" and ends with a
 local folder: without the full stop, that is the artifact folder, with no version to read.

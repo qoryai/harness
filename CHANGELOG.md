@@ -4564,6 +4564,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run-artifacts` runs `/qory/qory artifact pull` and, when the shell cannot find that file,
+  `qory artifact pull`. Before, it asked to check whether `/qory/qory` exists, a read
+  outside the working folder that the session's settings can refuse.
 - The tool guard reads `git status`, `log`, `show`, `diff`, `ls-files`, `rev-parse`,
   `blame` and `grep`, after an optional `-C <folder>`, as reads, each with its own option
   list. Any other option, such as `-c`, `--output`, `--ext-diff`, `--textconv` or `grep
