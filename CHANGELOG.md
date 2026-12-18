@@ -8,6 +8,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A check whose output says that a variable is not set runs once more, on the start commit:
+  `run <kind> --start` runs it in a copy of the checkout outside the working folder, with the
+  files that git ignores, and removes the copy. When it is red there too for the same
+  variables, Implement plan and the fast track end the step with one `run_again` point whose
+  member `variables` has the names, which `report-build --variables <names>` writes, such as
+  "SITE_URL is not set.". The commit of the change stays, and the next run goes on from it.
+  The developer runs such a check no more, and no agent takes a value from `.env.example` or
+  guesses one.
+- `check points` accepts the member `variables` on a `run_again` point only: 1 to 32
+  different names of letters, digits and `_`, not first a digit.
 - Demos are filmed in a step of Verify. With demo scenarios and a `serve` row, the lock adds
   the step `film`, which films each demo script against the app that qory started. Record
   demos reviews that film and starts no app. A scenario with pictures whose step a picture

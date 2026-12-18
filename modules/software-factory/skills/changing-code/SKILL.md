@@ -55,6 +55,10 @@ line "Folder: <name> at <folder>", add `--folder <name>` after it to each `run` 
 3. Before you report, run `run lint`, `run types` and `run build` the same way, and fix each
    red line that your change causes.
 
+When the output of a red check says that a variable is not set, such as `Missing required env
+var: SITE_URL`, run that check no more: quote those lines of its output under `Checks:` of your
+report, and go on.
+
 When a check stays red after 5 runs and you find no cause, report its last line.
 
 ## The list of what you left out

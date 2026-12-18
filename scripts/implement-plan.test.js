@@ -1390,6 +1390,87 @@ test('a later run whose first new step fails ends with a point, though an earlie
   endsWithPoint(w, call, 'the planned change d-2, "Start the export with a header line"');
 });
 
+// NEEDS_URL is a build command that fails while SITE_URL is not set.
+const NEEDS_URL = 'node -e "if (!process.env.SITE_URL) { console.log(\'Missing required env ' +
+  'var: SITE_URL\'); process.exit(1); }"';
+
+test('a build that needs a variable that is not set ends the step with a point, and the next ' +
+  'run builds the step from the pushed commit', () => {
+  const w = work();
+  const data = JSON.parse(read(w.inputs));
+  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
+    commands: { build: NEEDS_URL } } }));
+  const call = session(w);
+  lockFirst(w, call);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  call.env.SITE_URL = 'http://localhost:3000';
+  const first = doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES, [], LOCKED_1);
+  delete call.env.SITE_URL;
+  // d-2: the build is red for the variable, also at the start commit.
+  assert.equal(call('step', 'begin', 'deliverable:d-2', 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w)).status, 0);
+  for (const [file, text] of [['src/orders.cjs', HEADER], ['tests/header.test.cjs', HEADER_TEST]]) {
+    writeFile(w, file, text);
+  }
+  const written = report(w, 'software-developer', writerReport(['src/orders.cjs',
+    'tests/header.test.cjs'], 'The export starts with a header line.'));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  assert.equal(checksOf(w, call, 'deliverable:d-2', TARGETED_2), false);
+  const text = section(WORKFLOW, 'A variable that is not set');
+  contains(text, 'take none from `.env.example`, and guess none');
+  const atStart = call('run', 'build', '--inputs', w.inputs, '--start');
+  assert.equal(atStart.status, 0, atStart.out);
+  assert.match(atStart.lines.at(-1), /^Ran build on the start commit [0-9a-f]{12}: red\.$/);
+  assert.equal(call('step', 'end', 'deliverable:d-2', 'failed', '--report', written,
+    '--attempt', DEVELOPER).status, 0);
+  assert.equal(commitChanges(w, 'Start the export with a header line').status, 0);
+  const pushed = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  contains(text, '`<skill folder>/checks.cjs report-build --variables <names> --inputs ' +
+    '<inputs>`');
+  const built = call('report-build', '--variables', 'SITE_URL', '--inputs', w.inputs);
+  assert.equal(built.status, 0, built.out + built.err);
+  const points = path.join(w.artifacts, 'points.json');
+  assert.deepEqual(JSON.parse(read(points)), [{ text: 'SITE_URL is not set.',
+    action: 'run_again', variables: ['SITE_URL'] }]);
+  assert.equal(call('check', 'points', points).status, 0);
+  const ended = call('end', w.artifacts, '--inputs', buildInputs(w));
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
+    [`run verdict escalate --points ${points}`]);
+  assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
+  // The next run starts at the pushed commit, with the variable set.
+  const next = JSON.parse(read(w.inputs));
+  fs.writeFileSync(w.inputs, JSON.stringify({ ...next, qory: { ...next.qory,
+    start_commits: [{ path: w.repo, commit: pushed }] } }));
+  const again = session(w);
+  again.env.SITE_URL = 'http://localhost:3000';
+  assert.equal(qory(w, again, 'artifact', 'pull').status, 0);
+  assert.equal(again('resume').status, 0);
+  const begun = again('step', 'begin', 'deliverable:d-2', 'implement-plan', '--inputs',
+    w.inputs, ...stepFiles(w));
+  assert.equal(begun.status, 0, begun.out);
+  assert.equal(begun.lines.at(-1), 'Run deliverable:d-2 as pass 2: start its agent, then run ' +
+    'step end.');
+  // The change is there already, so the developer changes no file.
+  const kept = report(w, 'software-developer', writerReport(['src/orders.cjs',
+    'tests/header.test.cjs'], 'The export starts with a header line.'));
+  assert.equal(again('report', 'software-developer', kept).status, 0);
+  assert.equal(checksOf(w, again, 'deliverable:d-2', TARGETED_2), true);
+  const frozen = again('freeze', 'deliverable:d-2', '--inputs', w.inputs);
+  assert.equal(frozen.status, 0, frozen.out);
+  assert.match(frozen.lines.at(-1), /^Froze no new commit for deliverable:d-2: no change; /);
+  const done = again('step', 'end', 'deliverable:d-2', 'done', '--report', kept, '--attempt',
+    DEVELOPER);
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((one) =>
+    [one.id, one.pass, one.state]), [['deliverable:d-1', 1, 'done'],
+    ['deliverable:d-2', 1, 'failed'], ['deliverable:d-2', 2, 'done']]);
+  // The pull request has the commit of d-1 as its step; the commit of d-2 is on the branch.
+  const { handoff } = submit(w, again);
+  assert.deepEqual(JSON.parse(read(handoff)).steps, [{ commit: first, step: 'deliverable:d-1' }]);
+});
+
 test('the session withdraws the demo script of removed scenario-2 once', () => {
   const w = work();
   const call = session(w);

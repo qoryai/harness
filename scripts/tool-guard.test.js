@@ -173,6 +173,14 @@ test('an edit from the main session is denied, on Claude Code and on Codex', () 
   assert.equal(guard(claude('Bash', { command: 'echo x > src/reply.ts' })), null);
 });
 
+test('the main session runs a check on the start commit, which writes outside the working ' +
+  'folder, on Claude Code and on Codex', () => {
+  const command = '"$QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs" run ' +
+    'build --inputs /tmp/qory-artifacts/in/inputs.json --start';
+  assert.equal(guard(claude('Bash', { command })), null);
+  assert.equal(guard(codex('Bash', { command })), null);
+});
+
 test('a write to a locked path is denied, on Claude Code and on Codex', () => {
   const start = 'Leave the locked file as it is: acceptance-lock version 1 locks it.';
   for (const agent of [undefined, 'implementer']) {

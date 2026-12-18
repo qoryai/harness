@@ -25,6 +25,10 @@
 // ended, a changed file in a sensitive area or any other finding of the proof. It reads no
 // submission.md, writes no output file and removes an earlier one. With no cause it prints the
 // first line "No case.", writes no file, removes an earlier output file, and exits 0.
+// report-build --variables <names>, with or without --fast before it, writes points.json with one
+// point run_again for a check that is red because the variables of <names>, one name or more
+// split by commas, are not set, with the names as its member variables. It writes no other file
+// and removes an earlier output file: the change waits for the variables.
 //
 // The output file is <outbox>/pull-request/pull-request.json, as JSON
 // { title, text, steps }. <outbox> is qory.outbox of the inputs.json of --inputs, an
@@ -52,7 +56,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('../lib/git.cjs');
-const { takeInputs } = require('../lib/limits.cjs');
+const { takeInputs, takeValue } = require('../lib/limits.cjs');
 const { SCHEMAS, sizeLimit } = require('../lib/template.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
@@ -67,8 +71,8 @@ const POINTS = 'points.json';
 const SHOWN = `<outbox>/${TYPE}/${TYPE}.json`;
 
 module.exports = (lib) => {
-  const { Context, Missing, OUTBOX_FIX, artifactFolder, outboxFolder, outboxLinked, plural,
-    schema, short } = lib;
+  const { Context, MAX_VARIABLES, Missing, OUTBOX_FIX, VARIABLE_NAME, artifactFolder,
+    outboxFolder, outboxLinked, plural, schema, short } = lib;
   const SCHEMA = schema.load(SCHEMAS, 'pull-request');
   const starts = require('../lib/start.cjs')(lib);
 
@@ -389,6 +393,22 @@ module.exports = (lib) => {
     return status;
   }
 
+  // notSet returns the text of the point of names: "A is not set.", "A and B are not set." or
+  // "A, B and C are not set.".
+  const notSet = (names) => (names.length === 1 ? `${names[0]} is not set.`
+    : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} are not set.`);
+
+  // waitFor writes points.json with the one point of names, the variables that are not set,
+  // after it removed an earlier output file: qory sends no pull request for this session.
+  function waitFor(io, inputs, names) {
+    if (dropOutput(io, inputs) === 'failed') return 3;
+    const point = { text: notSet(names), action: 'run_again', variables: names };
+    writeAll([{ target: path.join(artifactFolder(io), POINTS),
+      body: `${JSON.stringify([point], null, 2)}\n` }]);
+    io.print([], `Wrote ${POINTS}: ${point.text}`);
+    return 0;
+  }
+
   // drop removes the output file and nothing else, for an end of a session that is not
   // ready, after an earlier report-build wrote the file.
   function drop(io, inputs) {
@@ -399,34 +419,56 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // parse returns { dropping, fast, escalating, inputs, other } of the arguments of the verb:
-  // --fast is the first argument, as --drop is, and the verb takes only one of them.
-  // --escalate comes right after --fast.
+  // parse returns { dropping, fast, escalating, variables, inputs, other } of the arguments of
+  // the verb: --fast is the first argument, as --drop is, and the verb takes only one of them.
+  // --escalate comes right after --fast. variables is the list of names of --variables, null
+  // when it has no value or one that is not a list of names, else undefined.
   function parse(what, rest) {
     const dropping = what === '--drop';
     const fast = what === '--fast';
     const escalating = fast && rest[0] === '--escalate';
-    const { inputs, rest: other } = takeInputs(
-      (dropping || fast ? rest.slice(escalating ? 1 : 0) : [what, ...rest])
-        .filter((one) => one !== undefined));
-    return { dropping, fast, escalating, inputs, other };
+    const { value, rest: more } = takeValue((dropping || fast
+      ? rest.slice(escalating ? 1 : 0) : [what, ...rest]).filter((one) => one !== undefined),
+    '--variables');
+    const names = typeof value === 'string' ? value.split(',') : [];
+    const variables = value === undefined ? undefined : names.length <= MAX_VARIABLES &&
+      names.every((one, at) => VARIABLE_NAME.test(one) && names.indexOf(one) === at)
+      ? names : null;
+    const { inputs, rest: other } = takeInputs(more);
+    return { dropping, fast, escalating, variables, inputs, other };
+  }
+
+  // wrong returns the line of wrong arguments, as parse returns them, or null.
+  function wrong({ dropping, escalating, variables, inputs, other }) {
+    if (inputs === null) return INPUTS_USAGE;
+    if (variables === null) {
+      return `Give --variables once, with 1 to ${MAX_VARIABLES} different names of letters, ` +
+        'digits and _, split by commas.';
+    }
+    if (variables && (dropping || escalating)) {
+      return 'Give --variables without --drop and --escalate.';
+    }
+    if (variables && inputs === undefined) return 'Give --variables with --inputs <path>.';
+    if (!other.length) return null;
+    return dropping ? 'Give report-build --drop only --inputs, with a path.'
+      : 'Give report-build only --inputs, with a path, or --fast or --drop first, then --inputs.';
   }
 
   return {
     'report-build': {
       usage: ['report-build --inputs <path>', 'report-build --fast --inputs <path>',
-        'report-build --fast --escalate --inputs <path>', 'report-build --drop --inputs <path>'],
+        'report-build --fast --escalate --inputs <path>',
+        'report-build [--fast] --variables <name>[,<name>...] --inputs <path>',
+        'report-build --drop --inputs <path>'],
       args: (io, what, rest) => {
-        const { dropping, inputs, other } = parse(what, rest);
-        const why = inputs === null ? INPUTS_USAGE : other.length && (dropping
-          ? 'Give report-build --drop only --inputs, with a path.'
-          : 'Give report-build only --inputs, with a path, or --fast or --drop first, then ' +
-            '--inputs.');
-        if (why) dropOutput(io, inputs, true);
-        return why || null;
+        const parsed = parse(what, rest);
+        const why = wrong(parsed);
+        if (why) dropOutput(io, parsed.inputs, true);
+        return why;
       },
       run: (io, what, rest) => {
-        const { dropping, fast, escalating, inputs } = parse(what, rest);
+        const { dropping, fast, escalating, variables, inputs } = parse(what, rest);
+        if (variables) return waitFor(io, inputs, variables);
         return dropping ? drop(io, inputs) : run(io, inputs, fast, escalating);
       },
     },

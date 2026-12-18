@@ -608,8 +608,8 @@ module.exports = (lib) => {
 
   // clone writes a clone of the repository at source, at commit, to target, which shares the
   // objects of source: git then reads a commit of source in it, and writes nothing in source.
-  function clone(io, source, target, commit) {
-    const fix = 'Run run locked --second-run again';
+  // fix is the start of the fix line of a failure.
+  function clone(io, source, target, commit, fix = 'Run run locked --second-run again') {
     fs.mkdirSync(target, { recursive: true });
     // The clone reads source by a path, which git counts as the file transport.
     git.ok(Missing, source, ['clone', '-q', '--shared', '--no-checkout', '--', source, target],
@@ -689,8 +689,9 @@ module.exports = (lib) => {
   }
 
   // removeCopy removes the copy at folder, also when a check left a read-only folder in it,
-  // and returns null, or the line of what stays when the removal fails.
-  function removeCopy(folder) {
+  // and returns null, or the line of what stays when the removal fails: who is what made the
+  // copy.
+  function removeCopy(folder, who = 'the second run') {
     try {
       fs.rmSync(folder, { recursive: true, force: true });
       return null;
@@ -701,7 +702,7 @@ module.exports = (lib) => {
       fs.rmSync(folder, { recursive: true, force: true });
       return null;
     } catch (error) {
-      return fit((one) => `Remove ${one} by hand: the second run left its copy there ` +
+      return fit((one) => `Remove ${one} by hand: ${who} left its copy there ` +
         `(${error.code || 'error'}).`, folder);
     }
   }
@@ -918,7 +919,7 @@ module.exports = (lib) => {
     return findings.length || !reason ? { findings } : { reason };
   }
 
-  return { FOLDERS_FILE, layout, dirtyOf, writeReview, makeCopy, firstRun, secondRun, linkedRuns,
-    readOf, unproven, manifestOf, lockBases, sourceOf, stepIds, againOf, putBackText, binaryText,
-    configText, unreadText, removeCopy, folderOf, printable, brief, fit };
+  return { FOLDERS_FILE, layout, dirtyOf, writeReview, clone, makeCopy, firstRun, secondRun,
+    linkedRuns, readOf, unproven, manifestOf, lockBases, sourceOf, stepIds, againOf, putBackText,
+    binaryText, configText, unreadText, removeCopy, folderOf, printable, brief, fit };
 };
