@@ -185,8 +185,9 @@ Set no value of the variable: take none from `.env.example`, and guess none.
    1. Run `step end <step> failed --report <file>`, with the report of the developer and
       `--attempt <agent>,developer,thinking`.
    2. Run `<skill folder>/checks.cjs revert-attempt --base <base>`, with the `base` of the
-      last row of `steps` in `<folder>/.reports/build-ledger.json`. qory pushes the commit
-      and its revert, and the next run does the step again as its next pass.
+      last row of `steps` in `<folder>/.reports/build-ledger.json`, in the checkout of the
+      `--folder` of that `run` if it has one. qory pushes the commit and its revert, and the
+      next run does the step again as its next pass.
    3. Run `<skill folder>/checks.cjs report-build --fast --variables <names> --inputs
       <inputs>`, with the names of those variables split by commas, such as
       `SITE_URL,API_KEY`. With 2, 3 or 4, end as "Failures" lists for the checks script.
