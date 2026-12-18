@@ -120,8 +120,8 @@ function variablesCheck(run, variables, which, action) {
   }
   const bad = variables.find((one) => typeof one !== 'string' || !VARIABLE_NAME.test(one));
   if (bad !== undefined) {
-    run.find(`Set each variable of ${which} to a name of letters, digits and _, not first a ` +
-      `digit.\n${valueText(bad)} is not one.`);
+    run.find(`Set each variable of ${which} to a name of at most 128 letters, digits and _, ` +
+      `not first a digit.\n${valueText(bad)} is not one.`);
   }
   const twice = variables.find((one, at) => variables.indexOf(one) !== at);
   if (twice !== undefined) {
@@ -166,6 +166,6 @@ const pointsType = { type: 'points', main: 'points.json', check: pointsCheck };
 
 module.exports = {
   pointsType,
-  POINT_TEXT, MAX_POINTS, MAX_VARIABLES, VARIABLE_NAME, pointCheck, openQuestions, pointsCheck,
+  POINT_TEXT, MAX_POINTS, pointCheck, openQuestions, pointsCheck,
   registryOf,
 };

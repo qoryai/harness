@@ -1390,6 +1390,15 @@ test('a later run whose first new step fails ends with a point, though an earlie
   endsWithPoint(w, call, 'the planned change d-2, "Start the export with a header line"');
 });
 
+// buildsOn returns the commits of the records of run build in the artifact folder.
+const buildsOn = (artifacts) => {
+  const folder = path.join(artifacts, '.reports', 'runs');
+  return (fs.existsSync(folder) ? fs.readdirSync(folder) : [])
+    .filter((one) => one.endsWith('.json'))
+    .sort().map((one) => JSON.parse(fs.readFileSync(path.join(folder, one), 'utf8')))
+    .filter((one) => one.kind === 'build').map((one) => one.commit);
+};
+
 // NEEDS_URL is a build command that fails while SITE_URL is not set.
 const NEEDS_URL = 'node -e "if (!process.env.SITE_URL) { console.log(\'Missing required env ' +
   'var: SITE_URL\'); process.exit(1); }"';
@@ -1426,12 +1435,21 @@ test('a build that needs a variable that is not set ends the step with a point, 
     '"Ran 1 test."\n- run build: red; "Missing required env var: SITE_URL"\n'));
   const quoted = call('report', 'software-developer', written);
   assert.equal(quoted.status, 0, quoted.out + quoted.err);
-  assert.equal(checksOf(w, call, 'deliverable:d-2', TARGETED_2), false);
+  // The session runs the calls before run build, and does the section in place of run build.
+  contains(oneLine(WORKFLOW), 'When the report of the agent quotes such lines of such a `run`, ' +
+    'do that section in place of that `run`.');
+  for (const argv of [['scope', 'deliverable:d-2'], ['run', 'lint'], ['run', 'types']]) {
+    assert.equal(call(...argv, '--inputs', w.inputs).status, 0, argv.join(' '));
+  }
+  const builds = buildsOn(w.artifacts);
   const text = section(WORKFLOW, 'A variable that is not set');
   contains(text, 'take none from `.env.example`, and guess none');
   const atStart = call('run', 'build', '--inputs', w.inputs, '--start');
   assert.equal(atStart.status, 0, atStart.out);
   assert.match(atStart.lines.at(-1), /^Ran build on the start commit [0-9a-f]{12}: red\.$/);
+  // The start commit is the base of the first row in the build ledger, that of d-1.
+  const start = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps[0].base;
+  assert.deepEqual(buildsOn(w.artifacts), [...builds, start]);
   assert.equal(call('step', 'end', 'deliverable:d-2', 'failed', '--report', written,
     '--attempt', DEVELOPER).status, 0);
   assert.equal(commitChanges(w, 'Start the export with a header line').status, 0);

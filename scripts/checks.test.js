@@ -4161,7 +4161,7 @@ test('points: a run_again point may have variables, 1 to 32 different names', ()
   fails(checkPoints([{ ...ONE, variables: 'SITE_URL' }]), /^Set the variables of point 1 to a list of 1 to 32 names\. The variables of point 1 are a string\.$/);
   fails(checkPoints([{ ...ONE, variables: ['SITE_URL', 'SITE_URL'] }]), /^Name each variable of point 1 once\. "SITE_URL" is there twice\.$/);
   for (const bad of ['1ST', 'SITE-URL', '', 'A B', 7]) {
-    fails(checkPoints([{ ...ONE, variables: ['SITE_URL', bad] }]), /^Set each variable of point 1 to a name of letters, digits and _, not first a digit\./);
+    fails(checkPoints([{ ...ONE, variables: ['SITE_URL', bad] }]), /^Set each variable of point 1 to a name of at most 128 letters, digits and _, not first a digit\./);
   }
 });
 

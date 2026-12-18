@@ -71,7 +71,7 @@ const POINTS = 'points.json';
 const SHOWN = `<outbox>/${TYPE}/${TYPE}.json`;
 
 module.exports = (lib) => {
-  const { Context, MAX_VARIABLES, Missing, OUTBOX_FIX, VARIABLE_NAME, artifactFolder,
+  const { Context, Missing, OUTBOX_FIX, artifactFolder,
     outboxFolder, outboxLinked, plural, schema, short } = lib;
   const SCHEMA = schema.load(SCHEMAS, 'pull-request');
   const starts = require('../lib/start.cjs')(lib);
@@ -421,8 +421,8 @@ module.exports = (lib) => {
 
   // parse returns { dropping, fast, escalating, variables, inputs, other } of the arguments of
   // the verb: --fast is the first argument, as --drop is, and the verb takes only one of them.
-  // --escalate comes right after --fast. variables is the list of names of --variables, null
-  // when it has no value or one that is not a list of names, else undefined.
+  // --escalate comes right after --fast. variables is the list of names of --variables, empty
+  // when it has no value, so that check points refuses the point, else undefined.
   function parse(what, rest) {
     const dropping = what === '--drop';
     const fast = what === '--fast';
@@ -430,28 +430,9 @@ module.exports = (lib) => {
     const { value, rest: more } = takeValue((dropping || fast
       ? rest.slice(escalating ? 1 : 0) : [what, ...rest]).filter((one) => one !== undefined),
     '--variables');
-    const names = typeof value === 'string' ? value.split(',') : [];
-    const listed = names.length > 0 && names.length <= MAX_VARIABLES &&
-      names.every((one, at) => VARIABLE_NAME.test(one) && names.indexOf(one) === at);
-    const variables = value === undefined ? undefined : listed ? names : null;
+    const variables = value === undefined ? undefined : (value ? value.split(',') : []);
     const { inputs, rest: other } = takeInputs(more);
     return { dropping, fast, escalating, variables, inputs, other };
-  }
-
-  // wrong returns the line of wrong arguments, as parse returns them, or null.
-  function wrong({ dropping, escalating, variables, inputs, other }) {
-    if (inputs === null) return INPUTS_USAGE;
-    if (variables === null) {
-      return `Give --variables once, with 1 to ${MAX_VARIABLES} different names of letters, ` +
-        'digits and _, split by commas.';
-    }
-    if (variables && (dropping || escalating)) {
-      return 'Give --variables without --drop and --escalate.';
-    }
-    if (variables && inputs === undefined) return 'Give --variables with --inputs <path>.';
-    if (!other.length) return null;
-    return dropping ? 'Give report-build --drop only --inputs, with a path.'
-      : 'Give report-build only --inputs, with a path, or --fast or --drop first, then --inputs.';
   }
 
   return {
@@ -461,10 +442,13 @@ module.exports = (lib) => {
         'report-build [--fast] --variables <name>[,<name>...] --inputs <path>',
         'report-build --drop --inputs <path>'],
       args: (io, what, rest) => {
-        const parsed = parse(what, rest);
-        const why = wrong(parsed);
-        if (why) dropOutput(io, parsed.inputs, true);
-        return why;
+        const { dropping, inputs, other } = parse(what, rest);
+        const why = inputs === null ? INPUTS_USAGE : other.length && (dropping
+          ? 'Give report-build --drop only --inputs, with a path.'
+          : 'Give report-build only --inputs, with a path, or --fast or --drop first, then ' +
+            '--inputs.');
+        if (why) dropOutput(io, inputs, true);
+        return why || null;
       },
       run: (io, what, rest) => {
         const { dropping, fast, escalating, variables, inputs } = parse(what, rest);

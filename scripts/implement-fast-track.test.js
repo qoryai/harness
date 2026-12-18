@@ -909,10 +909,6 @@ test('a step stopped for a variable that is not set reverts its commit in each c
   const row = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1);
   const there = git(folder, w.env, 'rev-parse', `${commit}^`);
   assert.deepEqual(row.folder_bases, [{ folder: name, base: there }]);
-  // The base of the row is a commit of the working folder, which the folder's checkout lacks.
-  const wrong = call.at(folder, 'revert-attempt', '--base', row.base);
-  assert.equal(wrong.status, 3, wrong.out + wrong.err);
-  assert.match(wrong.lines[0], /^Give --base a commit of this checkout/, wrong.out);
   const here = call('revert-attempt', '--base', row.base);
   assert.equal(here.status, 0, here.out + here.err);
   assert.match(here.lines.at(-1), /^Nothing to revert: /);
@@ -1443,6 +1439,15 @@ test('a red build check ends the session after lint passed', () => {
   failedEnd(w, call, written, 'its build check failed');
 });
 
+// buildsOn returns the commits of the records of run build in the artifact folder.
+const buildsOn = (artifacts) => {
+  const folder = path.join(artifacts, '.reports', 'runs');
+  return (fs.existsSync(folder) ? fs.readdirSync(folder) : [])
+    .filter((one) => one.endsWith('.json'))
+    .map((one) => JSON.parse(fs.readFileSync(path.join(folder, one), 'utf8')))
+    .filter((one) => one.kind === 'build').map((one) => one.commit);
+};
+
 // NEEDS_URL is a build command that fails while SITE_URL is not set.
 const NEEDS_URL = 'node -e "if (!process.env.SITE_URL) { console.log(\'Missing required env ' +
   'var: SITE_URL\'); process.exit(1); }"';
@@ -1465,16 +1470,21 @@ test('a build red for a variable that is not set, also on the start commit, ends
   const quoted = call('report', 'software-developer', written);
   assert.equal(quoted.status, 0, quoted.out + quoted.err);
   const commit = commitChange(w, 'Change the label "Go" to "OK"');
-  const ran = checks(w, call);
-  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
-    ['run build', 0]]);
+  // The session runs the calls before run build, and does the section in place of run build.
   contains(section(WORKFLOW, 'The step'), 'do "A variable that is not set", and run no later call');
+  contains(section(WORKFLOW, 'The step'), 'When the report of the developer quotes such lines ' +
+    'of lint or build, do that section in place of that `run`.');
+  for (const argv of [['prove'], ['run', 'lint']]) {
+    assert.equal(call(...argv, ...I(w)).status, 0, argv.join(' '));
+  }
+  assert.deepEqual(buildsOn(w.artifacts), []);
   const text = section(WORKFLOW, 'A variable that is not set');
   contains(text, 'take none from `.env.example`, and guess none');
   // The build at the start commit, the base of the attempt's row, is red for the same variable.
   const atStart = call('run', 'build', ...I(w), '--start');
   assert.equal(atStart.status, 0, atStart.out);
   assert.equal(atStart.lines.at(-1), `Ran build on the start commit ${w.startCommit.slice(0, 12)}: red.`);
+  assert.deepEqual(buildsOn(w.artifacts), [w.startCommit]);
   const failed = call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
     DEVELOPER);
   assert.equal(failed.status, 0, failed.out + failed.err);

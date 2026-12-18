@@ -18,7 +18,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pushed commits. The developer runs such a check no more, and no agent takes a value from
   `.env.example` or guesses one.
 - `check points` accepts the member `variables` on a `run_again` point only: 1 to 32
-  different names of letters, digits and `_`, not first a digit.
+  different names of at most 128 letters, digits and `_`, not first a digit.
 - Demos are filmed in a step of Verify. With demo scenarios and a `serve` row, the lock adds
   the step `film`, which films each demo script against the app that qory started. Record
   demos reviews that film and starts no app. A scenario with pictures whose step a picture

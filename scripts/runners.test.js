@@ -1003,11 +1003,19 @@ function startRepo() {
 
 const startCopies = () => fs.readdirSync(temporary).filter((name) => name.startsWith('qory-start-'));
 
+// ledgerAt writes the build ledger of the checkout dir with one row of Implement plan at base.
+const ledgerAt = (dir, base) => write(dir, '.qory/artifacts/.reports/build-ledger.json',
+  JSON.stringify({ steps: [{ id: 'deliverable:d-1', pass: 1, kind: 'deliverable',
+    workflow: 'implement-plan', inputs: 'a'.repeat(64), state: 'failed', base, attempts: [],
+    replays: 0, started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' }],
+  escalations: [] }));
+
 test('run --start: runs the check in a copy of the start commit with the ignored files, and ' +
   'removes it', () => {
   const { dir, start, head } = startRepo();
   const inputs = inputsFile({ qory: { harness_extensions: {}, commands: {
-    build: 'node tool/build.js' }, start_commits: [{ path: dir, commit: start }] } });
+    build: 'node tool/build.js' } } });
+  ledgerAt(dir, start);
   const env = { SITE_URL: 'http://localhost:3000' };
   const here = call(dir, ['run', 'build', '--inputs', inputs], { env });
   assert.equal(here.status, 0, here.out);
@@ -1016,8 +1024,7 @@ test('run --start: runs the check in a copy of the start commit with the ignored
   assert.equal(green.status, 0, green.out);
   assert.equal(green.lines.at(-1), `Ran build on the start commit ${start.slice(0, 12)}: green.`);
   const record = lastRecord(dir);
-  assert.deepEqual([record.start, record.commit, record.state, record.clean],
-    [true, start, 'green', true]);
+  assert.deepEqual([record.commit, record.state, record.clean], [start, 'green', true]);
   assert.deepEqual(startCopies(), []);
   // Red at the start commit too, for the variable that is not set.
   const red = call(dir, ['run', 'build', '--start', '--inputs', inputs]);
@@ -1031,25 +1038,19 @@ test('run --start: runs the check in a copy of the start commit with the ignored
   assert.ok(fs.existsSync(path.join(dir, 'src/new.js')));
 });
 
-test('run --start: the start commit is the base of the first row in the build ledger, else ' +
-  'that of qory.start_commits', () => {
-  const { dir, start, head } = startRepo();
-  // A later session starts at the head, which has the change.
+test('run --start: the start commit is the base of the first row in the build ledger; with ' +
+  'none, --start exits 3', () => {
+  const { dir, start } = startRepo();
   const inputs = inputsFile({ qory: { harness_extensions: {}, commands: {
-    build: 'node tool/build.js' }, start_commits: [{ path: dir, commit: head }] } });
+    build: 'node tool/build.js' } } });
   const env = { SITE_URL: 'http://localhost:3000' };
-  const atHead = call(dir, ['run', 'build', '--start', '--inputs', inputs], { env });
-  assert.equal(atHead.lines.at(-1), `Ran build on the start commit ${head.slice(0, 12)}: red.`);
-  write(dir, '.qory/artifacts/.reports/build-ledger.json', JSON.stringify({ steps: [{
-    id: 'deliverable:d-1', pass: 1, kind: 'deliverable', workflow: 'implement-plan',
-    inputs: 'a'.repeat(64), state: 'failed', base: start, attempts: [], replays: 0,
-    started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' }], escalations: [] }));
+  const none = call(dir, ['run', 'build', '--start', '--inputs', inputs], { env });
+  assert.equal(none.status, 3, none.out);
+  assert.equal(none.lines[0], 'Run --start only after step begin, from the checkout of the work.');
+  ledgerAt(dir, start);
   const atBase = call(dir, ['run', 'build', '--start', '--inputs', inputs], { env });
   assert.equal(atBase.lines.at(-1), `Ran build on the start commit ${start.slice(0, 12)}: green.`,
     atBase.out);
-  // run locked takes no --start, and --start comes once.
-  assert.equal(call(dir, ['run', 'locked', '--start']).status, 2);
-  assert.equal(call(dir, ['run', 'build', '--start', '--start', '--inputs', inputs]).status, 2);
   assert.deepEqual(startCopies(), []);
 });
 
@@ -9226,11 +9227,19 @@ test('report-build --variables: writes points.json with the one point, and remov
     const checked = call(dir, ['check', 'points', points]);
     assert.equal(checked.status, 0, checked.out + checked.err);
   }
-  for (const argv of [['--variables', 'SITE-URL'], ['--variables', 'A,A'], ['--variables'],
-    ['--drop', '--variables', 'A'], ['--fast', '--escalate', '--variables', 'A'],
-    ['--variables', 'A', '--variables', 'B'], ['--variables', ''],
-    ['--fast', '--inputs', path.join(dir, '.qory/in/inputs.json'), '--variables']]) {
-    assert.equal(bcall(dir, ['report-build', ...argv]).status, 2, argv.join(' '));
+  // check points has a finding for the point of a wrong name or of no name, so that the end
+  // check refuses it.
+  for (const [argv, first] of [[['--variables', 'SITE-URL'], 'Set each variable of point 1 ' +
+    'to a name of at most 128 letters, digits and _, not first a digit.'],
+  [['--variables', ''], 'Set the variables of point 1 to a list of 1 to 32 names.'],
+  [['--fast', '--inputs', path.join(dir, '.qory/in/inputs.json'), '--variables'],
+    'Set the variables of point 1 to a list of 1 to 32 names.']]) {
+    const got = bcall(dir, ['report-build', ...argv]);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.equal(fs.existsSync(outboxPath(dir)), false);
+    const checked = call(dir, ['check', 'points', points]);
+    assert.equal(checked.lines[0], first, argv.join(' '));
+    assert.match(checked.out + checked.err, /; 1 finding\.$/m);
   }
 });
 

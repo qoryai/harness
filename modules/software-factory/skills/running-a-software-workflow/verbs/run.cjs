@@ -21,10 +21,10 @@
 //
 // With --start, run targeted, lint, types and build run the same command in a copy of the
 // checkout at its start commit, outside the working folder, and remove the copy after
-// (startCopy): the base of the attempt's first row in the build ledger, else the commit of
-// qory.start_commits (startOf). The copy has the entries of the checkout that git ignores, such
-// as installed dependencies, but none under .qory. The record has start true, and the last line
-// says red or green as for the checkout. run locked takes no --start.
+// (startCopy). The start commit is the base of the attempt's first row in the build ledger on
+// the fast track, and the base of the folder's first row on another track (startOf). The copy
+// has the entries of the checkout that git ignores, such as installed dependencies, but none
+// under .qory. The last line says red or green as for the checkout.
 //
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. In Verify, qory runs each locked check in
@@ -301,7 +301,7 @@ module.exports = (lib) => {
         : { command: groups.length ? group(groups[0]).command : row.command }),
       paths: paths.map(shown), commit: work.commit,
       clean: changed.length === 0 && !work.excluded, build_plan: plan.version,
-      at: new Date().toISOString(), ...(toStart ? { start: true } : {}),
+      at: new Date().toISOString(),
     };
     const done = finish(io, record, base);
     const where = `on ${toStart ? 'the start commit ' : ''}${short(work.commit)}` +
@@ -408,10 +408,9 @@ module.exports = (lib) => {
   }
 
   // startOf returns the start commit of here, the checkout of the folder name of the run, for
-  // run --start: on the fast track the base of the attempt's first row in the build ledger
-  // (attemptBase of lib/feedback.cjs), on another track the base of the folder's first row,
-  // else the commit of qory.start_commits for the checkout in read, the read of --inputs. HEAD
-  // descends from it. With none, it exits 3.
+  // run --start, with read the read of --inputs: on the fast track the base of the attempt's
+  // first row in the build ledger (attemptBase of lib/feedback.cjs), on another track the base
+  // of the folder's first row. HEAD descends from it. With none, it exits 3.
   function startOf(io, read, here, name) {
     const ok = (commit) => typeof commit === 'string' &&
       git.descends(here.top, io.env, commit, here.commit);
@@ -427,18 +426,8 @@ module.exports = (lib) => {
       ? lib.attemptBase(steps, name, here.commit, lib.TRACK_STEP)
       : (steps.find((row) => folderOf(row) === name && ok(row.base)) || {}).base;
     if (ok(first)) return first;
-    const top = fs.realpathSync(here.top);
-    const listed = read && read.commits ? read.commits.find((one) => {
-      try {
-        return fs.realpathSync(one.path) === top;
-      } catch {
-        return false;
-      }
-    }) : null;
-    if (listed && ok(listed.commit)) return listed.commit;
-    throw new Missing('Run --start only in a run, from the checkout of the work.',
-      ['The build ledger and qory.start_commits of inputs.json have no start commit of ' +
-        'this checkout that HEAD descends from.']);
+    throw new Missing('Run --start only after step begin, from the checkout of the work.',
+      ['The build ledger has no start commit of this checkout that HEAD descends from.']);
   }
 
   // startCopy writes a copy of the checkout at top, at commit, to a new folder of the system's
@@ -455,7 +444,7 @@ module.exports = (lib) => {
       { env: io.env }).split('\0').filter(Boolean).map((one) => one.replace(/\/$/, ''));
       for (const rel of ignored.filter((one) => one !== '.qory' && !one.startsWith('.qory/'))) {
         fs.cpSync(path.join(top, rel), path.join(folder, rel), { recursive: true,
-          verbatimSymlinks: true, filter: (one) => path.basename(one) !== '.git' });
+          verbatimSymlinks: true });
       }
       return folder;
     } catch (error) {
@@ -1217,12 +1206,9 @@ module.exports = (lib) => {
           return 'Give --folder with --inputs <path>.';
         }
         const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
-        const { set: atStart, rest: left } = takeFlag(more, '--start');
-        const { again, rest: paths } = takeAgain(left);
+        const { again, rest: paths } = takeAgain(more.filter((one) => one !== '--start'));
         if (inputs === null) return INPUTS_USAGE;
         if (artifacts === null) return ARTIFACTS_USAGE;
-        if (atStart === null) return 'Give --start once.';
-        if (atStart && kind === 'locked') return 'Give run locked no --start.';
         if (again === null) return 'Give --second-run once.';
         if (again && kind !== 'locked') return 'Give --second-run only to run locked.';
         if (again && paths.length) {
