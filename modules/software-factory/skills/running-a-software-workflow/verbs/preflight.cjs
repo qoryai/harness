@@ -50,8 +50,11 @@ module.exports = (lib) => {
         ['The artifact folder has no demo script, and the build plan has a serve command.',
           'Cause: no demo script exists for the app.']);
     }
+    // With no serve command, a harness with no demo surface has no tool to check.
+    const surface = serve ? lib.surfaceOf(io.plugin, 'preflight')
+      : io.plugin && lib.pluginHome(io.plugin) && lib.readDemoSurface(io.plugin, 'preflight');
     const done = checks.preflight(io, artifactFolder(io), { serve, scripts,
-      replay: serve ? lib.surfaceOf(io.plugin, 'preflight').replay : null });
+      replay: surface ? surface.replay : null });
     io.print(done.findings, done.last);
     return done.status;
   }

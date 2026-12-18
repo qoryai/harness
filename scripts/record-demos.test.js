@@ -108,6 +108,12 @@ function checkout(scripts) {
 const FAKE_RUNNER = path.join(tmp, 'film-runner.cjs');
 fs.writeFileSync(FAKE_RUNNER, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+// With no serve, the film looks only for the browser, which the fake has.
+if (!spec.serve) {
+  fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: false, ran: false,
+    why: null }, signIns: [], part: 'the browser' }));
+  process.exit(0);
+}
 const dir = spec.runs[0].capture.dir;
 const files = ['f000001.jpg', 'f000002.jpg'];
 for (const file of files) fs.writeFileSync(dir + '/' + file, 'x');

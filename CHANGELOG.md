@@ -2828,9 +2828,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `none` no address, and `pattern` a value that the pattern matches whole. A `serve` row
   needs no `address` in the schema.
 - The replay program looks for the browser, not `preflight`: with no browser, `demo run` and
-  `film` print "Add a browser to .devcontainer/devcontainer.json, then run preflight again.",
-  and `film` keeps no earlier film of the scenario. A `preflight` with no serve command
-  checks no part.
+  `film` print "Add a browser to .devcontainer/devcontainer.json, then run preflight again.".
+  `film` and a `preflight` with no serve command start it with no serve, so that it only
+  looks for the browser: `film` keeps the earlier film, as before.
 - Each track in `process.yaml` has a one-line `description` of at most 80 characters and
   an optional `hint` of at most 300, which Qory Apiary shows behind an icon. The schema
   types the tracks. The reason for a track is one short sentence of about 12 words.

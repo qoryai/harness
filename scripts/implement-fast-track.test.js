@@ -1589,6 +1589,12 @@ function screenPlugin(screen) {
 const PAGES_RUNNER = path.join(tmp, 'pages-runner.cjs');
 fs.writeFileSync(PAGES_RUNNER, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+// With no serve, the film looks only for the browser, which the fake has.
+if (!spec.serve) {
+  fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: false, ran: false,
+    why: null }, signIns: [], part: 'the browser' }));
+  process.exit(0);
+}
 const top = spec.serve.cwd;
 fs.writeFileSync(top + '/dev.log', 'started');
 fs.appendFileSync(top + '/README.md', 'Served.');

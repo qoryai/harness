@@ -15,6 +15,7 @@
 
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const { NEW_WINDOW } = require('./browser.cjs');
@@ -314,9 +315,9 @@ module.exports = (lib) => {
   // stop throws that Missing. The program writes the result to a file next to the log of the
   // serve command, which waited removes on each exit, so that a long list of frames needs no
   // larger buffer. io.preflight.runner, which only a test sets, is another script.
-  function waited(io, spec, past, program) {
+  function waited(io, spec, past, program, folder = path.dirname(spec.serve.log)) {
     const limitMs = spec.limitMs + STOP_MS;
-    const file = path.join(path.dirname(spec.serve.log), `result-${process.pid}.json`);
+    const file = path.join(folder, `result-${process.pid}.json`);
     fs.rmSync(file, { force: true });
     const names = credentials(io);
     let ran;
@@ -526,18 +527,40 @@ module.exports = (lib) => {
     return found;
   }
 
+  // toolCheck starts replay, the replay program of the demo surface, with no serve: it only
+  // looks for the tool of the surface, such as a browser, and starts no app. It returns
+  // { part, missing } of its result. The result file is in a new temporary folder, so the
+  // call writes nothing in the artifact folder.
+  function toolCheck(io, replay) {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'qory-tool-'));
+    try {
+      const result = waited(io, { serve: null, browsers: (io.preflight || {}).browsers,
+        setups: [], limitMs: MORE_MS }, null, replay, folder);
+      return { part: result.part, missing: result.missing || null };
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  }
+
+  // missingOf returns the found part of missing, the result of a replay program for a machine
+  // that lacks the tool of the surface, with the point run_again that it gives.
+  const missingOf = ({ part, first, why, text, fix }) =>
+    ({ kind: 'missing', part, first, why, point: { text, action: 'run_again', fix } });
+
   // preflight checks the parts and returns { status, findings, last, points }. root is the
   // artifact folder of the session, which gets points.json and the log of the serve command.
   // serve is null, or { command, url, cwd } of the build plan. scripts are the demo scripts.
-  // replay is the replay program of the demo surface. With no serve, it checks no part.
+  // replay is null, or the replay program of the demo surface. With no serve, it checks only
+  // the tool of the surface, with toolCheck, and with no replay either, no part.
   // io.preflight may set browsers, the paths and names to look for, the times startMs,
   // actionMs, signedInMs, browserMs and maxMs, the most for the runner, and proc, the folder
   // of the process table for the runner.
   function preflight(io, root, { serve, scripts, replay }) {
     if (!serve) {
-      clearPoints(root);
-      return { status: 0, findings: [], points: [], last: 'Checked no part: the build plan has ' +
-        'no serve command, so no demo runs.' };
+      const tool = replay ? toolCheck(io, replay) : { part: null, missing: null };
+      return ended(root, tool.part ? [tool.part] : [], tool.missing ? [missingOf(tool.missing)]
+        : [], tool.part ? ', and no app or sign-in: the build plan has no serve command'
+        : ': the build plan has no serve command, and the harness has no demo surface');
     }
     const options = io.preflight || {};
     const setups = signInSetups(scripts);
@@ -562,10 +585,7 @@ module.exports = (lib) => {
       proc: options.proc,
     }, null, replay);
     if (result.part) did.push(result.part);
-    if (result.missing) {
-      const { part, first, why, text, fix } = result.missing;
-      found.push({ kind: 'missing', part, first, why, point: { text, action: 'run_again', fix } });
-    }
+    if (result.missing) found.push(missingOf(result.missing));
     did.push('the app');
     if (!result.app.started) {
       found.push({ kind: 'app', part: 'the app', value: serve.command, why: `${result.app.why}.` +
@@ -576,13 +596,23 @@ module.exports = (lib) => {
       found.push(...signInFound(setups, results).map((one) => (one.kind === 'outside'
         ? { ...one, value: { address: serve.url, origin: one.value.origin } } : one)));
     }
+    return ended(root, did, found, !setups.length
+      ? ', and no sign-in: no demo script types a variable in its setup' : '');
+  }
+
+  // ended returns the result of preflight for did, the parts that it checked, and found, what
+  // it found missing: with nothing found, it clears points.json, and its last line ends with
+  // passed, else it writes a point for each found part.
+  function ended(root, did, found, passed) {
+    if (!did.length) {
+      clearPoints(root);
+      return { status: 0, findings: [], points: [], last: `Checked no part${passed}.` };
+    }
     const checked = `Checked ${joined(did)}`;
     if (!found.length) {
       clearPoints(root);
-      const signIn = !setups.length
-        ? ', and no sign-in: no demo script types a variable in its setup' : '';
       return { status: 0, findings: [], points: [], last: `${checked}: each part is there` +
-        `${signIn}.` };
+        `${passed}.` };
     }
     const points = found.map((one) => one.point || pointOf(one.kind, one.value));
     savePoints(root, points);
@@ -649,7 +679,7 @@ module.exports = (lib) => {
     return { app: result.app, run: run || null, log };
   }
 
-  return { preflight, runScript, typedKey, scriptLimitMs, serveOf, serveStart, demoScripts,
+  return { preflight, runScript, toolCheck, typedKey, scriptLimitMs, serveOf, serveStart, demoScripts,
     appStarted,
     pointOf, joined, signInMs, withCause, moduleFolders, MAX_MS, RUN_BUDGET_MS, STOP_MS };
 };

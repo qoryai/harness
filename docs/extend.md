@@ -294,7 +294,9 @@ A demo surface is the part of the product that the demo scripts of Build run on,
   its spec as JSON on stdin and writes its result to `resultFile`, as
   `lib/preflight-run.cjs:1-48` of `running-a-software-workflow` describes. It looks for the
   tool of the surface first: with none, its result has `missing`, `{ part, first, why, text,
-  fix }`, and a run of a script starts no app. A run with `capture` stores its frames or
+  fix }`, and a run of a script starts no app. With `serve` null it only looks for its tool:
+  `film` asks so before it clears the folder of its film, and `preflight` with no serve
+  command. A run with `capture` stores its frames or
   pictures in `capture.dir`.
 - The action words that the checks read are shared by every surface: a secret is typed only
   as `{"do": "type", "variable": "<NAME>"}`, a wait is `{"do": "wait", "timeout_ms": <ms>}`,

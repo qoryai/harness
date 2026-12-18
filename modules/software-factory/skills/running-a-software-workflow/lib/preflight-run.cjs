@@ -7,7 +7,8 @@
 //   lib/browser.cjs, that exists and runs. Its result has part, the words of that check, "the
 //   browser". With none, its result has missing, { part, first, why, text, fix }: the first
 //   line of the finding, the cause, and the text and the fix of the point run_again. A run of
-//   runs then starts no app, and the setups of a preflight do not run.
+//   runs then starts no app, and the setups of a preflight do not run. With serve null, it
+//   only looks for the browser: app is { started: false, ran: false, why: null }.
 // - serve is { command, url, cwd, log }. First it sends a GET to url: when a response comes,
 //   another process already serves that address, and the app counts as not started. Else it
 //   runs `sh -c '<command>'` in cwd, in a new process group, with the mark of
@@ -384,8 +385,9 @@ async function main() {
     // The start of the app, of the browser and the sign-in of a script run share the time
     // startMs from the start of the runner: allowance.until is the end of it.
     allowance.until = spec.runs && spec.runs.length ? started + spec.startMs : Infinity;
-    result.app = result.missing && spec.runs && spec.runs.length
-      ? { started: false, ran: false, why: NO_BROWSER.why }
+    result.app = !spec.serve ? { started: false, ran: false, why: null }
+      : result.missing && spec.runs && spec.runs.length
+        ? { started: false, ran: false, why: NO_BROWSER.why }
       : await start(spec.serve, spec.startMs, proc, typed, spec.credentials,
         Math.min(allowance.until, Date.now() + spec.startMs));
     if (spec.hold) {

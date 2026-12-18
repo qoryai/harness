@@ -380,15 +380,24 @@ module.exports = (lib) => {
     }
   }
 
+  // lacking returns the Missing of missing, the result of a replay program on a machine that
+  // lacks the tool of the demo surface, such as a browser.
+  const lacking = (missing) => caused('outside', `${missing.fix.replace(/\.$/, '')}, then run ` +
+    'preflight again.', missing.why);
+
+  // toolOf throws, before a call makes its folder, the Missing of a machine that lacks the tool
+  // that replay, the replay program of the demo surface, needs: the earlier folder stays.
+  function toolOf(io, replay) {
+    const { missing } = checks.toolCheck(io, replay);
+    if (missing) throw lacking(missing);
+  }
+
   // ended throws the Missing of a run that has no result, or of a machine that lacks the tool
-  // of the demo surface, such as a browser, or returns the result run. again is the command
-  // that the fix repeats. With late, a function that returns the Missing of a
-  // run whose START_MS ran out before the browser started, that Missing is thrown for it.
+  // of the demo surface, or returns the result run. again is the command that the fix repeats.
+  // With late, a function that returns the Missing of a run whose START_MS ran out before the
+  // browser started, that Missing is thrown for it.
   function ended(ran, serve, again, late) {
-    if (ran.missing) {
-      throw caused('outside', `${ran.missing.fix.replace(/\.$/, '')}, then run preflight ` +
-        'again.', ran.missing.why);
-    }
+    if (ran.missing) throw lacking(ran.missing);
     if (!ran.app.started && !serve.command) {
       throw caused('setup', `Make the app answer at ${short(serve.url, 60)}, then run ${again} ` +
         'again.', `The app did not answer: ${ran.app.why}.`);
@@ -716,6 +725,7 @@ module.exports = (lib) => {
         `Install ffmpeg: the film of ${id} needs it.`);
     }
     const { replay } = lib.surfaceOf(io.plugin, 'film');
+    toolOf(io, replay);
     const dir = freshFolder(root, id);
     return cleaned(dir, () => {
       const capture = { kind, dir, name: id, pictures };
@@ -1166,6 +1176,7 @@ module.exports = (lib) => {
     const keyFix = 'Remove the key from the demo scripts, then run film pages again.';
     checks.typedKey(io, script, keyFix);
     const { replay } = lib.surfaceOf(io.plugin, 'film pages');
+    toolOf(io, replay);
     const dir = freshFolder(root, 'pages');
     // On the fast track the commit of the change comes after the pictures, so what the app
     // writes in the checkout is put back; the line of those paths follows the other lines.

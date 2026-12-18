@@ -319,27 +319,45 @@ test('preflight: an app whose address does not respond in time is missing', () =
   assert.equal(points(here.root)[0].text, P02_TEXT);
 });
 
-test('preflight: no browser writes the point of the browser, and with no serve checks no part', async () => {
+test('preflight: no browser writes the point of the browser, and with no serve checks no app', () => {
+  // As on main: with no serve command the replay program still looks for the browser.
   const here = checkout();
-  const port = await freePort();
-  const done = run(here, { serve: { command: 'node app/server.cjs',
-    url: `http://127.0.0.1:${port}/`, cwd: here.dir }, scripts: [script('scenario-1', SIGN_IN)] },
-  { browsers: [path.join(tmp, 'no-browser')], env: { APP_PORT: String(port) } });
+  const done = run(here, { serve: null, scripts: [script('scenario-1', SIGN_IN)] },
+    { browsers: [path.join(tmp, 'no-browser')] });
   assert.equal(done.status, 1);
   assert.equal(done.findings[0].split('\n')[0],
     'End the session with points.json: the dev container has no browser.');
   assert.equal(done.findings[0].split('\n')[2], `The fix of its point: ${P01.fix}`);
   assert.equal(done.findings[0].split('\n')[3], 'Kind: outside');
-  assert.match(done.last, /^Checked the browser and the app: 1 of 2 parts is missing/);
+  assert.match(done.last, /^Checked the browser: 1 of 1 part is missing/);
   assert.deepEqual(points(here.root), [P01]);
   assert.equal(call(['check', 'points', path.join(here.root, 'points.json')],
     { cwd: here.dir }).status, 0);
-  // With no serve command, no demo runs, so the preflight runs no replay program.
-  const passed = run(checkout(), { serve: null, replay: path.join(tmp, 'no-program.cjs') });
+  // With a browser and no serve command, the preflight passes.
+  const passed = run(checkout(), { serve: null }, { browsers: [process.execPath] });
   assert.equal(passed.status, 0);
-  assert.equal(passed.last, 'Checked no part: the build plan has no serve command, so no demo ' +
-    'runs.');
+  assert.equal(passed.last, 'Checked the browser: each part is there, and no app or sign-in: ' +
+    'the build plan has no serve command.');
+  // A harness with no demo surface has no tool to check.
+  const none = run(checkout(), { serve: null, replay: null });
+  assert.equal(none.status, 0);
+  assert.equal(none.last, 'Checked no part: the build plan has no serve command, and the ' +
+    'harness has no demo surface.');
 });
+
+test('preflight: with no browser, the app of the serve command still starts and is checked',
+  async () => {
+    const here = checkout();
+    const port = await freePort();
+    const done = run(here, { serve: { command: 'node app/server.cjs',
+      url: `http://127.0.0.1:${port}/`, cwd: here.dir },
+    scripts: [script('scenario-1', SIGN_IN)] },
+    { browsers: [path.join(tmp, 'no-browser')], env: { APP_PORT: String(port) } });
+    assert.equal(done.status, 1);
+    assert.equal(done.findings.length, 1);
+    assert.match(done.last, /^Checked the browser and the app: 1 of 2 parts is missing/);
+    assert.deepEqual(points(here.root), [P01]);
+  });
 
 test('preflight: a missing browser and a stopped app write two points, and keep the earlier ones', () => {
   const here = checkout();
@@ -2348,6 +2366,12 @@ test('film: the encode of a film of 480 s at 56 frames a second ends within the 
 const FAKE_RUNNER = path.join(tmp, 'film-runner.cjs');
 fs.writeFileSync(FAKE_RUNNER, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+// With no serve, the film looks only for the browser, which the fake has.
+if (!spec.serve) {
+  fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: false, ran: false,
+    why: null }, signIns: [], part: 'the browser' }));
+  process.exit(0);
+}
 const mode = process.env.FILM_FAKE;
 const dir = spec.runs[0].capture.dir;
 let capture = null;
@@ -2518,8 +2542,11 @@ test('film: a start deadline with under 1 s left says the time ran out, not "did
   assert.doesNotMatch(one.why, /did not start within/);
 });
 
-test('film: on a machine with no browser, the replay program of browser-screens stops the film and leaves no folder', async () => {
+test('film: a machine with no browser exits before it makes the folder, and the earlier film stays', async () => {
   const here = await faked('ok', FAKE_FFMPEG, ['/nonexistent/browser']);
+  const earlier = path.join(here.film, 'scenario-1');
+  fs.mkdirSync(earlier, { recursive: true });
+  fs.writeFileSync(path.join(earlier, 'scenario-1.mp4'), 'earlier film');
   // No runner of a test: the replay program of the demo surface looks for the browser.
   const deps = { ...here.deps, preflight: { ...here.deps.preflight, runner: undefined } };
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
@@ -2527,7 +2554,8 @@ test('film: on a machine with no browser, the replay program of browser-screens 
   assert.deepEqual(done.out.split('\n').slice(0, 3), [
     'Add a browser to .devcontainer/devcontainer.json, then run preflight again.',
     '  No browser such as /usr/bin/chromium exists on this machine.', '  Kind: outside']);
-  assert.deepEqual(fs.readdirSync(here.film), []);
+  assert.equal(fs.readFileSync(path.join(earlier, 'scenario-1.mp4'), 'utf8'), 'earlier film');
+  assert.deepEqual(fs.readdirSync(here.film), ['scenario-1']);
   const pages = call(['film', 'pages', '/orders', '--artifacts', here.plan], deps);
   assert.equal(pages.status, 3, pages.out + pages.err);
   assert.equal(fs.existsSync(path.join(here.film, 'pages')), false);
