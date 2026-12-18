@@ -2887,10 +2887,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A file of a further repository is named by the repository's path below
   `.qory/repositories`, where qory clones it, such as `example-org/web: src/cart.ts`, and
   `sources.json` gives that path as `container`. Proposals, specs, decision records and
-  mockups write it so. `check proposal` reads a fact of the code explorer under
-  `.qory/repositories` as a file of the repository whose clone is there, or in `end
-  --offline` of a repository that `sources.json` or `QORY_RUN_REPOSITORIES` names, and in a
-  run with folders it refuses a repository path under `## Track` with no clone.
+  mockups write it so. In a run with folders, `check proposal` refuses a repository path
+  under `## Track` with no clone.
 - `review-implementation` reviews a screen file and a locked check in another folder of the
   run. The session gives `screens` each path of another folder as `<name>: <path>`:
   `screens` matches the surface rules by the path, judges it by the Files of that folder's
