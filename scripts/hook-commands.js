@@ -23,7 +23,8 @@ const MODULES = path.join(__dirname, '..', 'modules');
 // hookCommands returns each command that a fragment under dir (a settings/ folder) registers as
 // a hook, as { file, command }, or { file, command, args } for a command that the runtime
 // starts with no shell, where file is the path of the fragment below dir: each file of each
-// folder <runtime>/ of dir whose name does not start with a dot. A fragment whose name ends in
+// folder <runtime>/ of dir, or link to a folder, as qory reads it, whose name does not start
+// with a dot. A fragment whose name ends in
 // .toml registers a command as a line `command = "..."`, and a TOML basic string reads as a
 // JSON string. Any other fragment is JSON, whose member hooks names a shell command `command`
 // or, on Copilot CLI, `bash`. The path of each fragment that cannot be read so goes to
@@ -44,8 +45,15 @@ function hookCommands(dir, unreadable = []) {
       }
     }
   };
-  const runtimes = fs.readdirSync(dir, { withFileTypes: true }).filter((one) => one.isDirectory())
-    .map((one) => one.name).sort();
+  const isFolder = (folder) => {
+    try {
+      return fs.statSync(folder).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  const runtimes = fs.readdirSync(dir)
+    .filter((name) => !name.startsWith('.') && isFolder(path.join(dir, name))).sort();
   for (const runtime of runtimes) {
     const entries = fs.readdirSync(path.join(dir, runtime), { withFileTypes: true })
       .filter((one) => !one.name.startsWith('.')).sort((a, b) => (a.name < b.name ? -1 : 1));

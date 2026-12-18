@@ -180,6 +180,23 @@ test('the checks read the fragments of each module', () => {
       'missing.']);
 });
 
+test('a runtime folder that is a link to a folder is read, and its commands are checked', () => {
+  const extra = next();
+  const name = path.basename(extra);
+  const target = path.join(extra, 'claude-settings');
+  fs.mkdirSync(target, { recursive: true });
+  fs.mkdirSync(path.join(extra, 'settings'));
+  fs.symlinkSync(target, path.join(extra, 'settings', 'claude'));
+  const command = GOOD.replace('tool-guard-claude', 'tool-guard-linked');
+  fs.writeFileSync(path.join(target, 'settings.json'),
+    JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command }] }] } }));
+  const { commands, findings } = hooks.check([CORE, extra], { required: false });
+  assert.deepEqual(commands.filter((one) => one.file.startsWith(`${name}/`)),
+    [{ file: `${name}/settings/claude/settings.json`, command }]);
+  assert.deepEqual(findings, [`${name}/settings/claude/settings.json: the command runs ` +
+    'hooks/tool-guard-linked.cjs, which is missing.']);
+});
+
 test('a hidden settings file is skipped, and a file or folder that is no fragment is a finding',
   () => {
     const core = copyCore();
