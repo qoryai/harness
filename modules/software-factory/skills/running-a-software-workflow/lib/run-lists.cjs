@@ -14,8 +14,8 @@
 // The names of the variables of a run's credentials are the union of three lists: the floor,
 // from denied-variables.json of this skill; the file credential-variables.json in the folder
 // of each module, in which a module of a runtime or a vendor lists its names; and
-// qory.credential_variables of inputs.json, which qory is to write with the names of the
-// runtime and those that the deployment adds. Each file of a module is
+// qory.credential_variables of inputs.json, which qory writes in every run with the names of
+// the runtime and those that the deployment adds. Each file of a module is
 // {"credential_variables": [...]}, and an entry of a list is the exact name of a variable, or
 // a prefix that ends in *, such as QORY_*: the form of the entries of the floor, which runKey
 // of secrets.cjs matches. The folders of the modules are the module of the skill, those of

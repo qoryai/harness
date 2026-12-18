@@ -24,6 +24,12 @@ const reportsGuard = require(path.join(HOOKS, 'reports-guard.cjs'));
 const SHELL_START = reportsGuard.SHELL_REASON.split('\n')[0];
 const { lockedFiles, patchPaths, budget, writesOf } = guardModule;
 const { shSpawn } = require('./sh-fakes.js');
+// The runtime adapters, by the name that a test passes as runtime. A call with no runtime, or
+// with a runtime that has no adapter, reads the tools of both runtimes and has no agent names.
+const ADAPTERS = { claude: require(path.join(HOOKS, 'runtime-claude.cjs')),
+  codex: require(path.join(HOOKS, 'runtime-codex.cjs')) };
+const NO_ROUTE = { ...ADAPTERS.claude, agentName: () => null };
+const adapterOf = (runtime) => ADAPTERS[runtime] || NO_ROUTE;
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'tool-guard-test-')));
 // The folders of the checks go a few at a time: some hold 50,000 files, and the removal of a
@@ -40,7 +46,8 @@ const RUN_FOLDER = path.join(tmp, 'qory-artifacts');
 // viaSh starts each fake qory in tmp through /bin/sh; see scripts/sh-fakes.js. A test that
 // sets spawn replaces it.
 const viaSh = shSpawn(tmp);
-const decide = (args) => guardModule.decide({ runFolder: RUN_FOLDER, spawn: viaSh, ...args });
+const decide = (args) => guardModule.decide({ runFolder: RUN_FOLDER, spawn: viaSh, ...args,
+  adapter: adapterOf(args.runtime) });
 
 let folders = 0;
 const next = (name) => path.join(tmp, `${name}-${++folders}`);
@@ -2344,7 +2351,7 @@ test('the guard denies a write to a locked check in the folder of a change reque
   assert.equal(guarded([]), null);
 });
 
-test('each adapter prints the deny of its runtime', () => {
+test('each entry file prints the deny of its runtime', () => {
   const home = harnessHome();
   const env = { ...fakeQory(server()), QORY_HARNESS_HOME: home };
   delete env.CLAUDE_PROJECT_DIR;
@@ -2399,7 +2406,7 @@ test('each adapter prints the deny of its runtime', () => {
 });
 
 // hookRun returns a folder that stands for the working folder of a run, a harness home, and
-// hook(runtime, input), which runs the adapter of runtime on input and returns its deny
+// hook(runtime, input), which runs the entry file of runtime on input and returns its deny
 // reason, or null. Claude Code ends a step with PostToolBatch, whose tool_calls list every
 // call of the step; Codex starts a step with PreModelRequest.
 function hookRun(root = next('hooks')) {
@@ -2858,11 +2865,12 @@ test('in a run, hook input that is not JSON denies the call', () => {
 });
 
 test('a guard that throws denies the call and asks the agent to report the error', () => {
-  // An adapter whose check before the guard throws.
+  // An entry file whose check before the guard throws.
   const script = path.join(next('adapter'), 'tool-guard-broken.js');
   fs.mkdirSync(path.dirname(script));
   fs.writeFileSync(script, `require(${JSON.stringify(path.join(HOOKS, 'tool-guard.cjs'))})` +
-    ".run({ runtime: 'codex', before: () => { throw new Error('a fault of the guard'); } });\n");
+    `.run(require(${JSON.stringify(path.join(HOOKS, 'runtime-codex.cjs'))}), ` +
+    "{ before: () => { throw new Error('a fault of the guard'); } });\n");
   const ran = childProcess.spawnSync(process.execPath, [script], { encoding: 'utf8',
     input: JSON.stringify(codex('Bash', { command: 'ls' })),
     env: { ...process.env, QORY_RUN_ID: 'run-1', CLAUDE_PROJECT_DIR: next('crash') } });
@@ -3491,6 +3499,7 @@ test('many commands with paths end in linear time in under 300 MB of heap', () =
   const script = `
     const assert = require('node:assert/strict');
     const guard = require(${JSON.stringify(path.join(HOOKS, 'tool-guard.cjs'))});
+    const adapter = require(${JSON.stringify(path.join(HOOKS, 'runtime-claude.cjs'))});
     const [root, locked, runFolder] = process.argv.slice(1);
     const cpuMs = ${cpuMs};
     ${linearTime}
@@ -3503,7 +3512,7 @@ test('many commands with paths end in linear time in under 300 MB of heap', () =
           const input = { tool_name: 'Bash', tool_input: { command: command(scale) }, cwd: root,
             ...(agent ? { agent_id: 'a1', agent_type: agent } : {}) };
           return () => guard.decide({ input, env: { QORY_RUN_ID: 'r', HOME: process.env.HOME },
-            locked: () => ({ what: 'lock', files: [locked] }), root, runFolder });
+            locked: () => ({ what: 'lock', files: [locked] }), root, runFolder, adapter });
         });
         count += 1;
       }
@@ -3666,7 +3675,7 @@ test('a disk that ignores case reads U+017F as s and U+212A as k: the guard does
   }
 });
 
-test('a call nested 3,000 levels deep is decided like any other call, and denied when it hides a .reports JSON path, on each of the three adapters; a throw of decide blocks the call', () => {
+test('a call nested 3,000 levels deep is decided like any other call, and denied when it hides a .reports JSON path, on each of the three entry files; a throw of decide blocks the call', () => {
   const home = harnessHome();
   const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home };
   // run starts the real adapter as a process, and kills it after HANG_MS.
@@ -4093,7 +4102,8 @@ test('the session runs panel and findings round with the earlier findings of the
 });
 
 test('reportName reads harness:<name> on Claude Code and a role of the home on Codex', () => {
-  const { reportName } = guardModule;
+  const reportName = (type, runtime, home) => guardModule.reportName(type, adapterOf(runtime),
+    home);
   const { home } = sessionSetup();
   fs.mkdirSync(path.join(home, 'codex', 'agents', 'dir-reviewer.toml'));
   assert.equal(reportName(REVIEWER, 'claude', home), 'code-reviewer');

@@ -2702,7 +2702,8 @@ function guarded(next, call, tool, args) {
       plugin: PLUGIN }),
     input: { session_id: 's-1', transcript_path: '/t.jsonl', cwd: next.repo,
       permission_mode: 'dontAsk', hook_event_name: 'PreToolUse', tool_name: tool,
-      tool_input: args, tool_use_id: 'toolu_1' } });
+      tool_input: args, tool_use_id: 'toolu_1' },
+    adapter: require(path.join(CORE, 'hooks', 'runtime-claude.cjs')) });
 }
 
 // The guard keeps the lock it read in the cache of the run. A program that the guard can name,
@@ -2717,7 +2718,7 @@ test('a lock pushed through a node call refuses the next write to a locked file'
     PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   const plugin = composed.pluginAt(w.home, PLUGIN);
   const guard = (tool, args) => GUARD.decide({ env, root: w.repo, runFolder: w.artifacts,
-    script: GUARD_SCRIPT, runtime: 'claude',
+    script: GUARD_SCRIPT, adapter: require(path.join(CORE, 'hooks', 'runtime-claude.cjs')),
     locked: (args2) => GUARD.lockedFiles({ ...args2, artifacts: [w.artifacts], plugin }),
     input: { session_id: 's-1', agent_id: 'a1', agent_type: 'implementer', cwd: w.repo,
       hook_event_name: 'PreToolUse', tool_name: tool, tool_input: args, tool_use_id: 't1' } });

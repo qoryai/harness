@@ -99,6 +99,9 @@ exits with status 3. Give the entry another name.
 [Extending a stack](https://github.com/qoryai/qory/blob/main/contracts/harness/v1/README.md#extending-a-stack)
 in qory's compose format specification defines these rules.
 
+If a tool of your module uses a credential, list its variable in the module, as the end of
+[Use a plugin of the software factory](#use-a-plugin-of-the-software-factory) describes.
+
 ## Use a plugin of the software factory
 
 This repository exports ten plugins of the software factory, one per tool: `typescript`,
@@ -137,6 +140,26 @@ offer check commands for a checkout that tracks
 `pnpm-lock.yaml`, `package-lock.json` or `yarn.lock`. A command of your repository wins
 over a module's command for its kind. The `README.md` of each module, linked from
 [Stacks and modules](../README.md#stacks-and-modules), lists what the module ships.
+
+If the tool of a module uses a credential, such as a token of a package registry, list the
+variable in `credential-variables.json` at the top of the module folder, as
+`{"credential_variables": ["NPM_TOKEN", "NPM_AUTH_*"]}`. An entry is the exact name of a
+variable or a prefix that ends in `*`. An entry matches a name in any case, and a prefix
+matches every name that starts with it, so keep a prefix narrow. Do not list a setting that
+the app needs, such as a database password, or the app starts without it.
+
+- `preflight`, `demo run`, `film` and `film pages` start the serve command of the app with
+  no listed variable in its environment.
+- Each of the four exits 3 before the app starts when a demo script types a listed variable.
+  `preflight` with a `serve` command checks the setups of the scripts; the other three
+  check the setups and the steps.
+- In a run without a wall, the app can still read a listed variable from the environment
+  of its parent process, so only the wall keeps a credential from the app.
+
+The comment at the top of [`run-lists.cjs`][lists] describes the full list of credential
+names: the floor, the file of each module, and the names that qory adds for the run.
+
+[lists]: ../modules/software-factory/skills/running-a-software-workflow/lib/run-lists.cjs
 
 ## Add a test tool
 

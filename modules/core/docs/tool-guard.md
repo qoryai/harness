@@ -47,7 +47,24 @@ A change to a locked file still fails Verify's `lock --verify --version <N>`.
 
 qory links each module of the home to its source, so in a linked compose the file that the
 `writes` key is read from is the file of the module source
-(`hooks/tool-guard.cjs:3114-3122`). A session that runs with no wall can write that file by
+(`hooks/tool-guard.cjs:3213-3222`). A session that runs with no wall can write that file by
 its real path, as its user can. A walled run, or a run that hides the harness, copies the
 modules into the home, where the guard keeps them.
 
+## Add a runtime to the guard
+
+The guard reads each fact of a runtime from its runtime adapter,
+`hooks/runtime-<runtime>.cjs`. `hooks/tool-guard.cjs:3460-3481` lists the members of a
+runtime adapter. To add a runtime:
+
+1. Add `hooks/runtime-<runtime>.cjs`. If the runtime sends and reads the same fields as
+   Claude Code, take the reader of calls, the step events and the deny from
+   `hooks/tool-calls.cjs`.
+2. Add the entry files `hooks/tool-guard-<runtime>.cjs` and `hooks/end-gate-<runtime>.cjs`,
+   which call `load` of `hooks/hook-env.cjs` first and pass the runtime adapter to
+   `tool-guard.cjs` and `end-gate.cjs`.
+3. Add the settings `settings/<runtime>/<file>`, whose hooks run the entry files.
+4. Run the conformance suite of the runtime adapters, in `scripts/` of the harness source.
+   The suite runs its 8 rules on each runtime adapter that has an entry file
+   `tool-guard-<runtime>.cjs`, with the inputs in `fixtures` of the runtime adapter. Add a
+   case to the suite only for a fact that no rule reads.

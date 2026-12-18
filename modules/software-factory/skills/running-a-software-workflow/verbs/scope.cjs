@@ -274,7 +274,7 @@ module.exports = (lib) => {
   // says what each commit counts from.
   function inScope(io, verb, given) {
     const place = placeOf(io, verb, given);
-    const work = git.checkout(Missing, { ...io, cwd: place.cwd });
+    const work = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
     const start = starts.readStart(io.cwd, given.inputs, io.env, undefined, undefined,
       place.folder);
     const planned = starts.planIo(io, given.artifacts, start);
@@ -446,7 +446,7 @@ module.exports = (lib) => {
   // the start commit of inputs.json. verb is scope or freeze, for the lines.
   function scopeFast(io, given, track, verb = 'scope') {
     const place = placeOf(io, verb, given);
-    const work = git.checkout(Missing, { ...io, cwd: place.cwd });
+    const work = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
     const start = starts.readStart(io.cwd, given.inputs, io.env, undefined, undefined,
       place.folder);
     const base = starts.baseOf(io, verb, work, given.base, start);

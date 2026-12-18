@@ -27,6 +27,7 @@ write to a report file of the checks. Every stack of this harness has this modul
 | [`reply-writer`][] | agent | Writes the replies to open review comments. |
 | [End check][hooks] | hooks | Checks the texts of a run before a session ends. |
 | [Tool guard][hooks] | hooks | Claude Code, Codex: blocks writes to protected files. |
+| [Runtime adapters][hooks] | hooks | The facts of each runtime that the guard reads. |
 | [Reports guard][hooks] | hooks | Gemini CLI, Cursor, Copilot CLI: blocks report writes. |
 | [`settings/`][settings] | settings | The hooks and permissions of the five runtimes. |
 | [`push-check.cjs`][] | script | Checks questions and replies before qory pushes them. |
@@ -57,7 +58,7 @@ write to a report file of the checks. Every stack of this harness has this modul
 | [`settings.md`][] | The deny rules of the Claude Code settings. |
 | [`end-check.md`][] | What the end check does on each runtime. |
 | [`hook-environment.md`][] | The variables that a hook gets. |
-| [`tool-guard.md`][] | Limits and measurements of the tool guard. |
+| [`tool-guard.md`][] | Limits and measurements of the tool guard; how to add a runtime. |
 | [`reports-guard.md`][] | Reasons behind the reports guard. |
 | [`workflows.md`][] | How deep one workflow follows another. |
 | [`simple-communication/README.md`][sc-readme] | Why its rules are all in `SKILL.md`. |

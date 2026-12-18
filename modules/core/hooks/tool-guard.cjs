@@ -1,10 +1,10 @@
-// The guard of a run's tool calls that the adapters for Claude Code and Codex share. Each
-// runtime runs tool-guard-<runtime>.cjs before each call of a tool that kindOf reads, and at
-// the end of each step of an agent, which releases the hold of the cache of the lock. Only
-// in a run, when QORY_RUN_ID is set, decide denies:
-// - an agent started in the background, on Claude Code: an Agent or Task call with
-//   run_in_background true. Codex starts every agent with spawn_agent, which returns at
-//   once and has no such key, so decide lets spawn_agent run;
+// The guard of a run's tool calls that the entry files tool-guard-<runtime>.cjs share. Each
+// runtime with a runtime adapter runtime-<runtime>.cjs runs its entry file before each call of
+// a tool that call of the adapter reads, and at the end of each step of an agent, which
+// releases the hold of the cache of the lock; run lists the members of a runtime adapter.
+// Only in a run, when QORY_RUN_ID is set, decide denies:
+// - an agent started in the background: a call of kind agent with background, as call of the
+//   adapter reads it;
 // - a write to a path under .qory/build/, where lib/lock-cache.cjs keeps the cache of the
 //   lock, and a chmod, chown, chgrp or chflags of .qory/ or a folder above it;
 // - a write to a path that the lock lists, as checks.cjs lock --verify reads the lock, through
@@ -13,31 +13,29 @@
 //   runs from and reads the file of each agent;
 // - a write of .reports/*.json and a shell command whose text names .reports/, other than
 //   checks.cjs alone and a command of read-only commands, as readsOnlyCall reads it, by the
-//   rules of reports-guard.cjs, which Claude Code's settings and Codex lack;
-// - a write from the main session, a call whose input has no agent_id, outside the
-//   artifact folder. Both runtimes set agent_id only in a call of an agent that the session
-//   started. A reviewer of a change and the agent of a hook, which qory starts as the main
-//   agent of its session with qory.review or qory.hook_session in
+//   rules of reports-guard.cjs;
+// - a write from the main session, a call for which agent of the adapter returns null,
+//   outside the artifact folder. A reviewer of a change and the agent of a hook, which qory
+//   starts as the main agent of its session with qory.review or qory.hook_session in
 //   $QORY_HARNESS_HOME/inputs.json, write their report outside the artifact folder, so this
 //   rule does not apply there.
-// An agent writes its own report file, <artifacts>/.reports/<agent>-<n>.md, with a Write or an
-// apply_patch of reportPatch's form, past the writes key of its file, as ownReport reads the
-// call, and no report file of another agent. A reviewer, an agent whose name ends in -reviewer,
-// writes only its reports, as an agent whose writes key lists no file does: also its step
-// report and its report of a review session, as reviewerReport reads them.
-// A write is a call of Write, Edit, MultiEdit or NotebookEdit, or a Codex apply_patch, with
-// the paths of its file_path, notebook_path or patch; or a shell command whose text
-// contains the path and writes, as WRITERS reads it. The guard gives a clear message for
-// each form in which a locked path or .qory/build/ appears literally in the call, also
-// after the shell removes quotes, expands braces and expands a ~ or ~/ at the start of a
-// word to $HOME. It reads a shell command as text and runs no shell, so a write whose path
-// only a variable, $HOME, ${HOME}, a ~user, a $( ... ), a backtick or eval makes passes, as
-// in `D=lock; echo x > ${D}ed/f`. Verify's `lock --verify --version <N>` keeps the lock for
-// that write. No rule covers qory.yaml, .qory/ outside .qory/build/ and the harness home, the
-// hooks or the modules outside a harness home below the working folder: agents may change
-// them.
+// An agent writes its own report file, <artifacts>/.reports/<agent>-<n>.md, with a write of
+// form file or a patch of reportPatch's form, past the writes key of its file, as ownReport
+// reads the call, and no report file of another agent. A reviewer, an agent whose name ends in
+// -reviewer, writes only its reports, as an agent whose writes key lists no file does: also
+// its step report and its report of a review session, as reviewerReport reads them.
+// A write is a call of kind write, with the paths that call of the adapter reads from its input
+// or its patch; or a shell command whose text contains the path and writes, as WRITERS reads
+// it. The guard gives a clear message for each form in which a locked path or .qory/build/
+// appears literally in the call, also after the shell removes quotes, expands braces and
+// expands a ~ or ~/ at the start of a word to $HOME. It reads a shell command as text and
+// runs no shell, so a write whose path only a variable, $HOME, ${HOME}, a ~user, a $( ... ),
+// a backtick or eval makes passes, as in `D=lock; echo x > ${D}ed/f`. Verify's
+// `lock --verify --version <N>` keeps the lock for that write. No rule covers qory.yaml,
+// .qory/ outside .qory/build/ and the harness home, the hooks or the modules outside a harness
+// home below the working folder: agents may change them.
 //
-// The adapter lies at <home>/hooks/, and checks.cjs at
+// The entry file lies at <home>/hooks/, and checks.cjs at
 // <home>/modules/core/skills/running-a-workflow/checks.cjs, as end-gate.cjs lists.
 'use strict';
 
@@ -49,11 +47,6 @@ const reportsGuard = require('./reports-guard.cjs');
 
 const { foldCase } = reportsGuard;
 
-// The tools that write files, with the keys of their input that contain a path.
-const WRITE_TOOLS = { Write: ['file_path'], Edit: ['file_path'], MultiEdit: ['file_path'],
-  NotebookEdit: ['notebook_path'] };
-// The tools that start an agent on Claude Code.
-const AGENT_TOOLS = new Set(['Agent', 'Task', 'spawn_agent']);
 // The white space that Codex's patch parser trims from a line, as Rust's trim does: the
 // characters of Unicode's White_Space. JavaScript's \s lacks U+0085 and adds U+FEFF.
 const PATCH_SPACE = '\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f' +
@@ -469,24 +462,25 @@ function patchPath(line) {
   return from < end ? line.slice(from, end) : '';
 }
 
-// kindOf returns { kind, paths } of a call: kind is 'write', 'shell', 'agent' or null.
-function kindOf(name, input) {
-  const args = input !== null && typeof input === 'object' ? input : {};
-  if (Object.hasOwn(WRITE_TOOLS, name)) {
-    return { kind: 'write', paths: WRITE_TOOLS[name].map((key) => args[key])
-      .filter((one) => typeof one === 'string' && one !== '') };
+// callFolder returns dir, the folder of a call as cwd of the adapter returns it, or the folder
+// of the hook process when dir is no string or is empty.
+const callFolder = (dir) => (typeof dir === 'string' && dir ? dir : process.cwd());
+
+// callOf returns the call of input, a tool call of the hook's input, as call of adapter reads
+// it, with paths: the paths that a write writes, those of its patch for form patch, and the
+// paths of a patch in a shell command, which apply_patch also takes through the shell. kind is
+// write, shell, agent or other; an agent has reason, the deny of an agent in the background.
+function callOf(adapter, input) {
+  const call = adapter.call(input);
+  if (call.kind === 'write' && call.form === 'patch') {
+    return { ...call, paths: patchPaths(call.patch) };
   }
-  if (name === 'apply_patch') return { kind: 'write', paths: patchPaths(args.command || '') };
-  if (name === 'Bash') {
-    // Codex runs `apply_patch <<'EOF' ...` through its shell tool, as Bash in the input.
-    const command = String(args.command || '');
-    return { kind: 'shell', command, paths: command.includes(PATCH) ? patchPaths(command) : [] };
+  if (call.kind === 'shell') {
+    const command = String(call.command || '');
+    return { ...call, command, paths: command.includes(PATCH) ? patchPaths(command) : [] };
   }
-  if (AGENT_TOOLS.has(name)) {
-    const background = args.run_in_background === true || args.run_in_background === 'true';
-    return { kind: 'agent', reason: background ? BACKGROUND : null };
-  }
-  return { kind: null };
+  if (call.kind === 'agent') return { ...call, reason: call.background ? BACKGROUND : null };
+  return call;
 }
 
 // The longest path that the system opens: a longer one fails with ENAMETOOLONG.
@@ -804,9 +798,6 @@ function lockTypeOf(args) {
   }
 }
 
-// agentOf returns the agent_id of input, or '' for the main session.
-const agentOf = (input) => (typeof input.agent_id === 'string' ? input.agent_id : '');
-
 // pushing reports whether command, a shell command, may push an artifact or set the verdict,
 // and so change the lock that counts or the work item, in a way that sets no cache of them: a
 // checks.cjs call alone with the verb lock, which pushes the lock, and any other command with
@@ -854,27 +845,32 @@ function cacheOf(script) {
   return fs.existsSync(file) ? require(file) : null;
 }
 
-// ownerOf returns the session and the agent of input, as the hold file of the cache keeps them.
-const ownerOf = (input) => ({ session: typeof input.session_id === 'string' ? input.session_id
-  : '', agent: agentOf(input) });
+// ownerOf returns the session and the agent of input, as session and agent of adapter read
+// them, as the hold file of the cache keeps them: '' for no session and for the main session.
+function ownerOf(adapter, input) {
+  const session = adapter.session(input);
+  const who = adapter.agent(input);
+  return { session: typeof session === 'string' ? session : '', agent: who ? who.id : '' };
+}
 
 // holdLock writes the hold file of the cache of the lock below root for the session and the
-// agent of input, as lib/lock-cache.cjs does, when the call is a shell command that may push,
-// as pushing reads it. Until the step of that agent ends, as releaseLock reads it, each read
-// of the lock pulls and keeps no cache, so a newer lock that the push makes counts at once.
-function holdLock(input, root, env, script) {
-  const call = kindOf(input.tool_name, input.tool_input);
+// agent of input, read with adapter, as lib/lock-cache.cjs does, when the call is a shell
+// command that may push, as pushing reads it. Until the step of that agent ends, as
+// releaseLock reads it, each read of the lock pulls and keeps no cache, so a newer lock that
+// the push makes counts at once.
+function holdLock(adapter, input, root, env, script) {
+  const call = callOf(adapter, input);
   if (call.kind !== 'shell') return;
-  const cwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd();
+  const cwd = callFolder(adapter.cwd(input));
   const cache = cacheOf(script);
-  if (cache && pushing(call.command, env, script, cwd)) cache.hold(root, ownerOf(input));
+  if (cache && pushing(call.command, env, script, cwd)) cache.hold(root, ownerOf(adapter, input));
 }
 
 // releaseLock removes the hold file of the cache of the lock below root at the end of a step
 // of the agent of the session that wrote it, and invalidates the cache.
-function releaseLock(input, root, script) {
+function releaseLock(adapter, input, root, script) {
   const cache = cacheOf(script);
-  if (cache) cache.release(root, ownerOf(input));
+  if (cache) cache.release(root, ownerOf(adapter, input));
 }
 
 // liftedLock returns lock without the files that `lock.writable` of the type of the lock returns,
@@ -2349,9 +2345,9 @@ function names(full, cwds, root) {
   return [...out];
 }
 
-// decide returns the reason to deny a call, or null to let it run. input is the hook's input:
-// tool_name, tool_input, cwd and, in an agent's call, agent_id; cwd only resolves the paths
-// of the call. root is the working folder of the run, as rootOf of end-gate.cjs finds it;
+// decide returns the reason to deny a call, or null to let it run. input is the hook's input,
+// read with adapter, the runtime adapter: the call, the agent and cwd, which only resolves the
+// paths of the call. root is the working folder of the run, as rootOf of end-gate.cjs finds it;
 // with no root, decide denies each write and shell command. locked returns the files of the
 // lock, as lockedFiles does; it runs only for a write below root. lockKind returns the type of
 // the lock, as lockTypeOf does. runFolder is the artifact
@@ -2377,39 +2373,40 @@ function decide(args) {
 
 // decideCall returns the answer of decide, and spends from spend.
 function decideCall({ input, env = process.env, script = process.argv[1], locked, lockKind,
-  root: start, spend, until, now, spawn, runFolder, runtime }) {
+  root: start, spend, until, now, spawn, runFolder, adapter }) {
   if (!env.QORY_RUN_ID) return null;
-  const call = kindOf(input.tool_name, input.tool_input);
+  const call = callOf(adapter, input);
+  const who = adapter.agent(input);
   if (call.kind === 'agent') {
     // An agent whose writes the guard confines, as confined reads it, starts no agent. Any
     // other session and agent start one, and an agent in the background is denied.
     if (call.reason) return call.reason;
-    return confined(input, runtime, env, start) ? `${CONFINED_NO_AGENT}The agent type is ` +
-      `${reviewShown(input.agent_type)}.` : null;
+    return confined(who, adapter, env, start) ? `${CONFINED_NO_AGENT}The agent type is ` +
+      `${reviewShown(who.type)}.` : null;
   }
   if (call.kind !== 'write' && call.kind !== 'shell') return null;
   // reports-guard.cjs denies a write of .reports/*.json and a shell command that names
   // .reports/ other than checks.cjs alone, with the same reasons on each runtime. It reads a
   // shell command without the bodies that dropBodies finds to be text, which no command runs.
-  const args = input.tool_name === 'apply_patch' ? { paths: call.paths }
-    : call.kind === 'shell' ? { command: dropBodies(call.command) } : input.tool_input;
-  // The files of a patch that the shell call runs are checked as those of apply_patch, as
+  const args = call.form === 'patch' ? { paths: call.paths }
+    : call.kind === 'shell' ? { command: dropBodies(call.command) } : call.input;
+  // The files of a patch that the shell call runs are checked as those of a patch write, as
   // dropBodies drops the patch, a body that apply_patch reads.
   // A shell command of read-only commands only reads .reports/, as a reader of a locked file.
-  const reads = call.kind === 'shell' && readsOnlyCall(call.command,
-    typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd());
+  const given = adapter.cwd(input);
+  const reads = call.kind === 'shell' && readsOnlyCall(call.command, callFolder(given));
   const reports = (reads ? null : reportsGuard.decide({ kind: call.kind, env, script, args })) ||
     (call.kind === 'shell' && call.paths.length
       ? reportsGuard.decide({ kind: 'write', env, script, args: { paths: call.paths } }) : null);
   if (reports) return reports;
   if (typeof start !== 'string' || start === '') return NO_ROOT;
-  const cwd = real(typeof input.cwd === 'string' && input.cwd ? input.cwd : process.cwd());
+  const cwd = real(callFolder(given));
   const root = real(start);
   const build = path.join(root, BUILD);
   const nocase = caseless(root);
   const fold = (full) => (nocase ? foldCase(full) : full);
   const inside = (full, dir) => under(fold(full), fold(dir));
-  const agent = typeof input.agent_id === 'string' && input.agent_id !== '';
+  const agent = who !== null;
   let typed;
   const typeOf = () => {
     if (typed === undefined) typed = (lockKind || lockTypeOf)({ root, env, script });
@@ -2425,7 +2422,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
           spawn });
         lock = liftedLock(lock, { io: () => lockSetup({ root, env, script, until, now, spawn }).io,
           fold, type: agent ? typeOf() : null,
-          name: agent ? reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME) : null });
+          name: agent ? reportName(who.type, adapter, env.QORY_HARNESS_HOME) : null });
       };
       if (spend && spend.waiting) spend.waiting(read);
       else read();
@@ -2436,13 +2433,13 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const paths = walked.map((one) => one.real);
   const home = homeBelow(env.QORY_HARNESS_HOME, root);
   const artifacts = artifactFolder(root, env, runFolder);
-  const name = agent ? reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME) : null;
+  const name = agent ? reportName(who.type, adapter, env.QORY_HARNESS_HOME) : null;
   const reviewer = /-reviewer$/.test(name || '');
   // An agent writes its report file past the limits of its type, as ownReport reads the call,
   // and a reviewer its other report, as reviewerReport reads it.
   const own = agent && call.kind === 'write' &&
-    (ownReport({ call, input, env, runtime, cwd, artifacts, fold }) ||
-    (reviewer && reviewerReport({ call, input, env, name, cwd, artifacts, fold })));
+    (ownReport({ call, who, env, adapter, cwd, artifacts, fold }) ||
+    (reviewer && reviewerReport({ call, env, name, cwd, artifacts, fold })));
   // No agent writes the report file of another, so the report check reads what its agent wrote.
   // A path as written counts too, so a link at the place of a report file is no way around.
   const other = agent && !own && call.kind === 'write' ? reportFileOf([...paths,
@@ -2450,7 +2447,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     path.join(root, '.qory', 'artifacts')], fold) : null;
   if (other) return `${REPORT_KEPT}The call writes ${other}.`;
   // An agent whose file has a writes key writes those files of the artifact folder only.
-  const scope = agent && !own ? scopeOf(input, runtime, env, root) : null;
+  const scope = agent && !own ? scopeOf(who, adapter, env, root) : null;
   if (scope !== null) {
     const refused = scopedDeny({ call, scope, artifacts, walked, reads, fold });
     if (refused !== null) return refused;
@@ -2458,7 +2455,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // The type of the lock judges each shell command, of the main session too.
   const refusedStart = call.kind === 'shell' ? refusedShell(typeOf(), {
     command: call.command, main: !agent,
-    agent: agent ? reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME) : null,
+    agent: agent ? reportName(who.type, adapter, env.QORY_HARNESS_HOME) : null,
     io: () => lockSetup({ root, env, script, until, now, spawn }).io,
     words: () => segments(call.command, cwd).map((one) => plainWords(one.words)),
   }) : null;
@@ -3160,18 +3157,20 @@ function reviewerSession(env) {
 const CONFINED_NO_AGENT = 'Start no agent: report in your text what an agent would do.\n' +
   'The guard limits the files that this agent writes, and an agent that it starts would ' +
   'have no such limit. ';
-// confined reports whether input is a call of an agent whose writes the guard limits in every
-// session: an agent with a writes key, as scopeOf reads it.
-const confined = (input, runtime, env, root) =>
-  scopeOf(input, runtime, env, typeof root === 'string' && root !== '' ? real(root) : '') !== null;
+// confined reports whether who, the agent of a call as agent of adapter returns it, is an agent
+// whose writes the guard limits in every session: an agent with a writes key, as scopeOf reads
+// it.
+const confined = (who, adapter, env, root) =>
+  scopeOf(who, adapter, env, typeof root === 'string' && root !== '' ? real(root) : '') !== null;
 
-// scopeOf returns the files that the agent of input writes, as the writes key of its agent
-// file lists them, each a path below the artifact folder, or null for an agent with no such
-// key. The agent file is the one that reportName finds by the agent type, read as writesOf
-// reads it, so an agent of the project with the same name has no scope.
-function scopeOf(input, runtime, env, root) {
-  if (typeof input.agent_id !== 'string' || input.agent_id === '') return null;
-  const name = reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME);
+// scopeOf returns the files that who, the agent of a call, writes, as the writes key of its
+// agent file lists them, each a path below the artifact folder, or null for an agent with no
+// such key and for the main session, with who null. The agent file is the one that reportName
+// finds by the agent type, read as writesOf reads it, so an agent of the project with the same
+// name has no scope.
+function scopeOf(who, adapter, env, root) {
+  if (who === null) return null;
+  const name = reportName(who.type, adapter, env.QORY_HARNESS_HOME);
   if (name === null) return null;
   return writesOf(env.QORY_HARNESS_HOME, name, root);
 }
@@ -3332,27 +3331,14 @@ const reviewShown = (text, size = 60) => String(text).replace(/[^\x20-\x7e]/g, '
 
 // The form of the name of an agent's report file.
 const REPORT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
-// The prefix of an agent of the harness's Claude Code plugin in agent_type.
-const PLUGIN = 'harness:';
 
-// reportName returns the name of the agent of agentType, the name of its report file, on
-// runtime, with home the harness home. On Claude Code the type is harness: and the name, as
-// Claude Code sends an agent of the harness's plugin; a bare name can be an agent of the
-// working folder. On Codex it is the name of a role that the composed home defines, as a
-// regular file <home>/codex/agents/<name>.toml, where qory writes each role. It returns null
-// for any other type or runtime, and for a name that does not match REPORT_NAME.
-function reportName(agentType, runtime, home) {
+// reportName returns the name of the agent of agentType, the name of its report file, as
+// agentName of adapter reads it with home, the harness home, and the stat of disk. It returns
+// null for a type with no name and for a name that does not match REPORT_NAME.
+function reportName(agentType, adapter, home) {
   if (typeof agentType !== 'string') return null;
-  let name = null;
-  if (runtime === 'claude' && agentType.startsWith(PLUGIN)) {
-    name = agentType.slice(PLUGIN.length);
-  } else if (runtime === 'codex' && typeof home === 'string' && path.isAbsolute(home)) {
-    name = agentType;
-  }
-  if (name === null || !REPORT_NAME.test(name)) return null;
-  if (runtime === 'claude') return name;
-  const role = disk.stat(path.join(home, 'codex', 'agents', `${name}.toml`));
-  return role && role.isFile() ? name : null;
+  const name = adapter.agentName(agentType, home, disk.stat);
+  return name === null || !REPORT_NAME.test(name) ? null : name;
 }
 
 // checksVerb returns the words after the file of the checks script in command, or null when
@@ -3364,15 +3350,15 @@ function checksVerb(command, env, script) {
   return words.slice(words[0] === 'node' ? 2 : 1);
 }
 
-// reportPath returns the path that call writes, in the two forms that write a report: a Write
-// with one path, or an apply_patch of the form of reportPatch. It returns null for any other
-// call and for a path with a .. part.
-function reportPath(call, input, cwd) {
+// reportPath returns the path that call writes, in the two forms that write a report: a write
+// of form file with one path, or a write of form patch of the form of reportPatch. It returns
+// null for any other call and for a path with a .. part.
+function reportPath(call, cwd) {
   let given = null;
-  if (call.kind === 'write' && input.tool_name === 'Write' && call.paths.length === 1) {
+  if (call.kind === 'write' && call.form === 'file' && call.paths.length === 1) {
     given = joined(cwd, call.paths[0]);
-  } else if (call.kind === 'write' && input.tool_name === 'apply_patch') {
-    given = reportPatch((input.tool_input || {}).command);
+  } else if (call.kind === 'write' && call.form === 'patch') {
+    given = reportPatch(call.patch);
   }
   return given === null || given.split(path.sep).includes('..') ? null : given;
 }
@@ -3387,12 +3373,13 @@ const REPORT_KEPT = 'Write only your own report file, .reports/<your name>-<n>.m
   'file write tool.\nOnly its agent writes a report file. ';
 
 // ownReport reports whether call is the write of the report file of its agent:
-// <artifacts>/.reports/<name>-<n>.md, with name as reportName reads it, by a Write with one
-// path or an apply_patch of reportPatch's form, through no link, where the file, when it
-// exists, is a regular file with one link. fold compares the paths.
-function ownReport({ call, input, env, runtime, cwd, artifacts, fold }) {
-  const name = reportName(input.agent_type, runtime, env.QORY_HARNESS_HOME);
-  const given = reportPath(call, input, cwd);
+// <artifacts>/.reports/<name>-<n>.md, with name as reportName reads it for who, the agent of
+// the call, by a write of form file with one path or a patch of reportPatch's form, through no
+// link, where the file, when it exists, is a regular file with one link. fold compares the
+// paths.
+function ownReport({ call, who, env, adapter, cwd, artifacts, fold }) {
+  const name = reportName(who.type, adapter, env.QORY_HARNESS_HOME);
+  const given = reportPath(call, cwd);
   if (name === null || given === null || !artifacts) return false;
   const match = AGENT_REPORT.exec(path.basename(given));
   if (!match || match[1] !== name) return false;
@@ -3407,11 +3394,11 @@ const STEP_REPORT = /^[0-9a-f]{64}\.json$/;
 
 // reviewerReport reports whether call, of the reviewer name, writes its step report,
 // <artifacts>/.step-reports/<name>/<sha256>.json, or in a review session its report,
-// <qory.review_session.reports>/<name>.json: by a Write with one path or an apply_patch of
-// reportPatch's form, through no link, where the file, when it exists, is a regular file with
-// one link. fold compares the paths.
-function reviewerReport({ call, input, env, name, cwd, artifacts, fold }) {
-  const given = reportPath(call, input, cwd);
+// <qory.review_session.reports>/<name>.json: by a write of form file with one path or a patch
+// of reportPatch's form, through no link, where the file, when it exists, is a regular file
+// with one link. fold compares the paths.
+function reviewerReport({ call, env, name, cwd, artifacts, fold }) {
+  const given = reportPath(call, cwd);
   if (given === null) return false;
   const above = walkPath(path.dirname(given));
   const file = path.basename(given);
@@ -3459,61 +3446,80 @@ function readHookInput(text) {
   }
 }
 
-// deny returns the JSON that Claude Code and Codex read from a PreToolUse hook on stdout to
-// deny a call: the reason goes to the model as the tool's error.
-const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse',
-  permissionDecision: 'deny', permissionDecisionReason: reason } });
-
-// run reads the hook's input and acts on its event. On PreToolUse it decides and prints the
-// deny, or nothing to let the call run: first before, a check that the caller may pass, then
-// decide. Before that, holdLock holds the cache of the lock for a call that may push. On
-// PostToolBatch, the end of a Claude Code step, and PreModelRequest, the start of a Codex
-// step, it releases a hold of the agent and prints nothing. A guard that throws on PreToolUse
-// denies the call with the error, so a fault never opens the lock. In a run, input that is
-// not JSON denies the call too. failed is the error of load of hook-env.cjs: the guard reads its
-// input as in a run, and denies the call with it as with a crash.
-function run({ runtime, before, failed } = {}) {
+// run reads the hook's input with adapter, the runtime adapter of the entry file, and acts on
+// its event. On a call it decides and prints the deny, or what lets the call run: first
+// before, a check that the caller may pass, then decide. Before that, holdLock holds the cache
+// of the lock for a call that may push. At the end or the start of a step it releases a hold
+// of the agent and prints what lets the runtime go on. A guard that throws on a call denies
+// the call with the error, so a fault never opens the lock. In a run, input that is not JSON
+// denies the call too. failed is the error of load of hook-env.cjs: the guard reads its input
+// as in a run, and denies the call with it as with a crash.
+//
+// A runtime adapter, hooks/runtime-<name>.cjs, exports the facts of one runtime, so this file
+// reads no field of the hook's input and has no table of tools.
+// shortcut: these texts and checks of this file name Claude Code and Codex or their tools, on
+// every runtime: NO_ROOT, BACKGROUND (run_in_background), SCOPED and SCOPED_SHELL (Write and
+// apply_patch), the reader of an apply_patch patch in any shell command (PATCH, patchPaths,
+// READERS) and the Codex Add File rule of reportPatch. reports-guard.cjs gets the input of a
+// call and skips the input keys of TEXT_KEYS, and its .env denies name Gemini CLI (ENV_REASON,
+// ENV_SHELL_REASON). end-gate.cjs reads CLAUDE_PROJECT_DIR, which its comment ties to Claude
+// Code. Changing them changes the denies, so they stay as they are. The members:
+// - event(input): call, stepEnd or stepStart, the event of the hook's input;
+// - call(input): { name, input, kind, form, paths, patch, command, background } of a tool
+//   call: the tool's name, its input and the call's id as the hook got them, and kind write,
+//   shell, agent or other; a write has form file, edit or patch, with paths or patch, a shell
+//   call command, and an agent background;
+// - cwd(input): the folder from which the relative paths of the call resolve, or no string
+//   for the folder of the hook process; session(input): the id of the session;
+// - agent(input): { id, type } of the agent of the call, or null for the main session;
+//   agentName(type, home, stat): the agent's name in the harness, or null;
+// - root(env, start): the working folder, from the environment or start, the folder of the
+//   hook process; rootSource: { env } or { cwd: true }, where root reads it;
+// - deny(reason) and pass(): { stdout, exitCode } that deny the call or let it run;
+// - fixtures: the inputs of the runtime for the conformance suite of the harness source.
+function run(adapter, { before, failed } = {}) {
   const env = failed ? { QORY_RUN_ID: 'unknown' } : process.env;
+  const print = (reason) => {
+    const out = reason ? adapter.deny(reason) : adapter.pass();
+    if (out.stdout) process.stdout.write(out.stdout);
+    process.exitCode = out.exitCode;
+  };
   const stdin = reportsGuard.readStdin(env);
   if (stdin.reason) {
-    process.stdout.write(`${JSON.stringify(deny(stdin.reason))}\n`);
-    process.exitCode = 0;
+    print(stdin.reason);
     return;
   }
   const input = readHookInput(stdin.text);
   if (input === null) {
-    if (env.QORY_RUN_ID) process.stdout.write(`${JSON.stringify(deny(NOT_JSON))}\n`);
-    process.exitCode = 0;
+    print(env.QORY_RUN_ID ? NOT_JSON : null);
     return;
   }
   const script = process.argv[1];
-  const stepEnd = input.hook_event_name === 'PostToolBatch' ||
-    input.hook_event_name === 'PreModelRequest';
+  const event = adapter.event(input);
+  const stepEnd = event === 'stepEnd' || event === 'stepStart';
   if (failed) {
     const text = `${CRASHED}${failed.stack || String(failed)}`;
     if (stepEnd) process.stderr.write(`${text}\n`);
-    else process.stdout.write(`${JSON.stringify(deny(text))}\n`);
-    process.exitCode = 0;
+    print(stepEnd ? null : text);
     return;
   }
-  const root = rootOf(runtime, env);
+  const root = rootOf(adapter, env);
   if (!root) {
     // With no working folder, a run denies each call, and a step end releases nothing.
-    if (env.QORY_RUN_ID && !stepEnd) process.stdout.write(`${JSON.stringify(deny(NO_ROOT))}\n`);
-    process.exitCode = 0;
+    print(env.QORY_RUN_ID && !stepEnd ? NO_ROOT : null);
     return;
   }
   if (stepEnd) {
     try {
-      releaseLock(input, root, script);
+      releaseLock(adapter, input, root, script);
     } catch (error) {
       process.stderr.write(`${CRASHED}${error && error.stack ? error.stack : String(error)}\n`);
     }
-    process.exitCode = 0;
+    print(null);
     return;
   }
   try {
-    holdLock(input, root, env, script);
+    holdLock(adapter, input, root, env, script);
   } catch {
     // A hold that cannot be written: its folder keeps no cache either, as lock-cache.cjs
     // reads it.
@@ -3521,12 +3527,11 @@ function run({ runtime, before, failed } = {}) {
   let reason;
   try {
     const deadline = Date.now() + TIME_LIMIT;
-    reason = (before && before(input)) || decide({ input, env, script, root, deadline, runtime });
+    reason = (before && before(input)) || decide({ input, env, script, root, deadline, adapter });
   } catch (error) {
     reason = `${CRASHED}${error && error.stack ? error.stack : String(error)}`;
   }
-  if (reason) process.stdout.write(`${JSON.stringify(deny(reason))}\n`);
-  process.exitCode = 0;
+  print(reason);
 }
 
 // The fixed texts that start a deny, for the check of their first lines.
@@ -3534,5 +3539,5 @@ const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI,
   TOO_MUCH, OPAQUE, LOST, LINK_MADE, UNSURE, NOT_JSON, CONFINED_NO_AGENT,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
-module.exports = { decide, budget, lockedFiles, patchPaths, deny, run, reportName, writesOf,
+module.exports = { decide, budget, lockedFiles, patchPaths, callOf, run, reportName, writesOf,
   linkedAll, LINKED_MOST, throughHome, REASONS };

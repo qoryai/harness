@@ -61,7 +61,7 @@ Only Claude Code and Codex were checked in a real session:
   `codex exec` turn going, and `QORY_HARNESS_HOME` reaches the hook. Such a hook runs only
   when its hash is trusted, as `settings/codex/config.toml:5-11` explains.
 
-The adapters of Gemini CLI, Cursor and Copilot CLI follow the documentation of each
+The entry files of Gemini CLI, Cursor and Copilot CLI follow the documentation of each
 runtime:
 
 - Cursor: the [hooks page](https://cursor.com/docs/hooks) does not say whether these hooks

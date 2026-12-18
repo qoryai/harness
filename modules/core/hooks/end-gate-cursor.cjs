@@ -1,8 +1,8 @@
 // The end check for Cursor, run by the stop hook of settings/cursor/hooks.json. Cursor
 // reads JSON on stdout: a non-empty followup_message is sent as the next user message, so the
-// session goes on. With none, the session ends. The adapter checks only a stop with the
+// session goes on. With none, the session ends. The entry file checks only a stop with the
 // status completed: a session that the user stopped, or that failed, ends with no check.
-// When the check itself fails, the adapter prints the text on stderr and lets the session
+// When the check itself fails, the entry file prints the text on stderr and lets the session
 // end.
 'use strict';
 

@@ -47,7 +47,8 @@ The documentation of each runtime says this about a hook that fails:
 - Copilot CLI: a command hook of `preToolUse` that errors denies the call, with "Denied by
   preToolUse hook (hook errored)".
 
-So each adapter of Gemini CLI, Cursor and Copilot CLI calls `safeDecide`
-(`hooks/reports-guard.cjs:423-425`). When `decide` throws, the adapter prints the deny of
-its runtime and exits with the code that blocks there: 2 on Cursor. The adapter cannot catch
-a crash outside `decide`, such as running out of memory or an error before `safeDecide`.
+So each entry file of Gemini CLI, Cursor and Copilot CLI calls `safeDecide`
+(`hooks/reports-guard.cjs:423-425`). When `decide` throws, the entry file prints the deny
+of its runtime and exits with the code that blocks there: 2 on Cursor. The entry file cannot
+catch a crash outside `decide`, such as running out of memory or an error before
+`safeDecide`.

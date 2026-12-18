@@ -34,7 +34,7 @@ does not match these calls:
 - a word that the shell builds, such as `$p add`;
 - a program that starts another, such as `<launcher> <program> add`, unless the launcher
   is a prefix that the core guard strips, such as `env`, `sudo` or `timeout`
-  (`modules/core/hooks/tool-guard.cjs:306-315`);
+  (`modules/core/hooks/tool-guard.cjs:301-310`);
 - a spelling that no row lists;
 - a script that runs the command, such as `<tool> run <script>`, or a script file.
 
@@ -121,7 +121,7 @@ only on such a row, and lets step end only drop entries
 `ignore` setting of each submodule, so they miss a change that the setting hides
 (`skills/running-a-software-workflow/lib/ledger.cjs:148-168`, `:424`, `:701`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
-(`skills/running-a-software-workflow/lib/git.cjs:180-183`).
+(`skills/running-a-software-workflow/lib/git.cjs:187-190`).
 
 ## Information lines among the findings
 
@@ -155,10 +155,20 @@ build plan probes it before qory pulls it. With `--inputs`, `probe` reads the fo
 
 In a checkout of another user, git exits with "dubious ownership", and each verb exits 3
 with the fix `OWNER`: run the check as the user of the checkout
-(`skills/running-a-software-workflow/lib/git.cjs:119-134`). This is a duty of qory's push
+(`skills/running-a-software-workflow/lib/git.cjs:120-135`). This is a duty of qory's push
 step: it must run the check as the user that made the clean clone. qory runs it as the uid
 and gid of the qory process, which made the clone
 (`qory internal/pushcheck/scope.go:108-113`).
+
+## Lines that qory writes to .git/info/exclude
+
+Outside a run, the verbs pass each line of `.git/info/exclude` that `exclude_lines` of
+`.qory/harness-report.json` lists, such as `/.claude/agents` for a link
+(`skills/running-a-software-workflow/lib/git.cjs:297-303`). In a run, they read no such
+list, because the agent can write the report
+(`skills/running-a-software-workflow/lib/git.cjs:545-552`). A walled run and a run from a
+run code write no link line, so only a person's unwalled `qory run` in a linked checkout
+stops on them.
 
 ## The commits around a merge of the base
 
@@ -238,9 +248,9 @@ The changes that count:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:45-54`, `:100-111`).
 - A change is a path that `git status` lists, outside `.qory/`: a tracked, staged or
   untracked file that git does not ignore, or a submodule whose commit or files changed,
-  whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:169-199`).
+  whatever its `ignore` setting (`skills/running-a-software-workflow/lib/git.cjs:176-206`).
   A file that the index marks skip-worktree or assume-unchanged counts when its content
-  differs (`skills/running-a-software-workflow/lib/git.cjs:236-244`).
+  differs (`skills/running-a-software-workflow/lib/git.cjs:243-251`).
 - A checkout where qory's merge of the base is in progress has no such change: qory commits
   it after the session. The merge is in progress when `MERGE_HEAD` is the second parent of a
   `merge_start` of `qory`, or of an entry of `qory.change_requests`
@@ -347,6 +357,13 @@ machine (`skills/running-a-software-workflow/verbs/film.cjs:702-703`, `:1168-116
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:410-412`,
 `skills/running-a-software-workflow/lib/preflight.cjs:552-554`).
+
+The credential list keeps its variables only from the environment of the serve command
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:165-174`). The command can still
+read the environment of its parent process, the runner of the check, and of other processes
+of the same user, such as in `/proc/$PPID/environ` on Linux or with `ps eww` on macOS. In a
+walled run, those processes have only placeholders of the gateway. In a run without a wall,
+they have the real values, so only the wall keeps a credential from the app.
 
 ## The size of a film
 
