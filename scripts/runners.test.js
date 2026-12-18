@@ -4077,7 +4077,9 @@ test('every verb in a run: a line in exclude_lines of the report is the finding'
     ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js', ...inputs],
     ['scope', 'deliverable:d-1', ...inputs], ['freeze', 'deliverable:d-1', ...inputs]]) {
     const got = call(dir, argv, { plugin });
-    assert.notEqual(got.status, 0, `${argv.join(' ')}: ${got.out}`);
+    // scope <step> and freeze <step> exit 0 with a finding, which their lines show.
+    if (['scope', 'freeze'].includes(argv[0])) assert.equal(got.status, 0, got.out);
+    else assert.notEqual(got.status, 0, `${argv.join(' ')}: ${got.out}`);
     assert.deepEqual(got.lines.slice(0, 2), EXCLUDED_LINK, argv.join(' '));
   }
   // run locked in Verify, which reads the results of the steps that qory ran.
