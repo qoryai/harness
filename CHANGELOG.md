@@ -757,9 +757,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   accepts, and Build goes back to its plan. See the skill `checking-acceptance`.
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
-  new criterion and the steps of its demo in `proposal`, two parts with a blank line between
-  them, and `Undo the screen change` with no `proposal`. Its `context` has the paragraphs
-  `**Why:**` and `**Checked:**`, and its `about` is the acceptance criteria with no `item`.
+  new criterion in `proposal`, and `Undo the screen change` with no `proposal`. Its `context`
+  has the paragraphs `**Why:**` and `**Checked:**`, and its `about` is the acceptance
+  criteria with no `item`.
 - The triager sorts an answer to that question by the option that the member picked:
   `Add AC-N` as a `criterion-change` of `acceptance-criteria` with no item, and
   `Undo the screen change` as a `fix`. The check of `feedback` fails a new answer with no
@@ -4623,6 +4623,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The Playwright docs no longer say that a failed test of a `targeted` run never runs
+  again alone: `run targeted` takes its file from the `classname` and runs it.
 - A review in a session of its own reads `previous_findings` from `qory.hook_session`, where
   qory writes it. Before, `judging-findings` sent it to `qory.review`, which has no such value.
 - On the fast track, a session with no commit and no open finding fails with the one cause

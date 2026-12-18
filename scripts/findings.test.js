@@ -212,7 +212,9 @@ test('judging-findings defines a blocking finding word for word, and lists the v
   }
   assert.match(JUDGING, /\$\{qory:skills\/reviewing-changes\}/);
   // The values come from qory.review, or from qory.review_session in a review session.
-  assert.match(JUDGING, /Read each value from `qory\.review`\./);
+  // previous_findings of a review alone is in qory.hook_session, where qory writes it.
+  assert.ok(JUDGING.includes('Read each value from `qory.review`, and `previous_findings` from ' +
+    '`qory.hook_session`.'));
   assert.match(JUDGING, /Read each value from `qory\.review_session`, which qory writes:/);
   assert.match(JUDGING, /`report`\s+is `<reports>\/<your agent name>\.json`, where `<reports>` is/);
   // The words that core may not contain are in this skill, which is why it is in software-factory.
