@@ -231,7 +231,7 @@ The sessions it checks:
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
 - The second case is the Build sessions of `plan-implementation`, `write-acceptance-checks`
-  and `implement-plan` on the standard track (`process.yaml:107-126`). A session of
+  and `implement-plan` on the standard track (`process.yaml:102-121`). A session of
   `analyze-feedback` is in the stage of Analyze feedback, which has no `pull-request`. Not
   checked: which other fast-track sessions match, since that depends on the members that
   qory writes.

@@ -2190,8 +2190,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it read with the result "clean".
   `report` requires that record from `proposal-reviewer`. Otherwise the proposal takes the
   standard track before the push. `workflow-analyze-request` gives `proposal-reviewer` the
-  code explorer's report, unchanged, and a changed file outside the places of that report
-  is a finding on the fast track.
+  code explorer's report, unchanged.
 - Each sensitive area of `short-path.json` has file patterns, globs from the repository
   root, such as `**/migrations/**` or `**/*.pem`. `checks.cjs` refuses the fast track with a
   changed file that matches a pattern, and names the file, the area and the pattern.
@@ -2787,6 +2786,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Each track in `process.yaml` has a one-line `description` of at most 80 characters and
+  an optional `hint` of at most 300, which Qory Apiary shows behind an icon. The schema
+  types the tracks. The reason for a track is one short sentence of about 12 words.
 - The tool guard reads each runtime's events, tools, agents and working folder from its
   runtime adapter, `modules/core/hooks/runtime-<runtime>.cjs`, in place of most code for
   Claude Code and Codex in the shared hooks. Claude Code and Codex decide each call as before;
@@ -2893,10 +2895,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A file of a further repository is named by the repository's path below
   `.qory/repositories`, where qory clones it, such as `example-org/web: src/cart.ts`, and
   `sources.json` gives that path as `container`. Proposals, specs, decision records and
-  mockups write it so. `check proposal` reads a fact of the code explorer under
-  `.qory/repositories` as a file of the repository whose clone is there, or in `end
-  --offline` of a repository that `sources.json` or `QORY_RUN_REPOSITORIES` names, and in a
-  run with folders it refuses a repository path under `## Track` with no clone.
+  mockups write it so. In a run with folders, `check proposal` refuses a repository path
+  under `## Track` with no clone.
 - `review-implementation` reviews a screen file and a locked check in another folder of the
   run. The session gives `screens` each path of another folder as `<name>: <path>`:
   `screens` matches the surface rules by the path, judges it by the Files of that folder's
@@ -4612,6 +4612,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `check proposal` no longer refuses the fast track when no fact of the code explorer's
+  report names a changed file. The writer makes the call, and the review judges it.
 - In a linked checkout, the lines of `.git/info/exclude` that qory lists in `exclude_lines`
   of `.qory/harness-report.json`, such as `/.claude/agents`, no longer stop `scope`,
   `freeze`, `run`, `diff`, `probe` and `revert-attempt`. In a run, and with no such list,
