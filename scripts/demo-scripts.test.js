@@ -827,7 +827,7 @@ test('demo surface prints the demo surface, and exits 1 with the fix when there 
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual(got.lines, ['Surface: browser-screens, from the module browser-screens.',
     'Address: url.', 'Actions: browser-screens/schemas/browser-actions.schema.json',
-    'Replay: software-factory/skills/running-a-software-workflow/lib/preflight-run.cjs', LOAD]);
+    'Replay: software-factory/replay/browser.cjs', LOAD]);
   const none = call(artifacts(), ['demo', 'surface'], withoutScreens());
   assert.equal(none.status, 1, none.out);
   assert.deepEqual(none.lines, [NO_MODULE, '  No module of the composed harness has ' +
@@ -1128,7 +1128,10 @@ function surfaceHome(change, files = {}) {
   const module = path.join(root, 'modules', 'browser-screens');
   fs.unlinkSync(module);
   fs.cpSync(path.join(MODULES, 'browser-screens'), module, { recursive: true });
-  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(module, name), text);
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(module, name)), { recursive: true });
+    fs.writeFileSync(path.join(module, name), text);
+  }
   const file = path.join(module, 'surface-rules.json');
   const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
   change(rules.demo_surface);
@@ -1304,29 +1307,51 @@ test('a stale draft that equals the done row does not hide a changed pushed scri
     'Review the change to the demo script of scenario-1 with check-reviewer.');
 });
 
-test('demo run on a surface whose address is none gives the replay program no address', () => {
-  // The replay program of the surface writes the serve part of its spec beside the checkout,
-  // and a run whose steps pass.
-  const replay = `const fs = require('fs');
+// NONE_REPLAY is a replay program that writes the serve part of its spec beside the checkout,
+// and a run whose steps pass.
+const NONE_REPLAY = `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
 fs.writeFileSync(spec.serve.cwd + '/../serve.json', JSON.stringify(spec.serve));
 fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: true, why: null },
   signIns: [], runs: [{ ok: true, step: null, why: null, outside: null }], unfinished: null }));
 `;
-  const plugin = surfaceHome((demo) => {
-    demo.address = { kind: 'none' };
-    demo.replay = 'browser-screens/replay.cjs';
-  }, { 'replay.cjs': replay });
-  const root = drafted();
-  plan(root, 'http://localhost:3000');
+
+// noneCheckout returns a new git checkout in a folder of its own.
+function noneCheckout() {
   const git = path.join(fs.mkdtempSync(path.join(tmp, 'none-')), 'checkout');
   fs.mkdirSync(git);
   execFileSync('git', ['init', '-q'], { cwd: git });
-  const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { cwd: git });
+  return git;
+}
+
+test('demo run on a surface whose address is none gives the replay program no address', () => {
+  const plugin = surfaceHome((demo) => { demo.address = { kind: 'none' }; });
+  const runner = path.join(fs.mkdtempSync(path.join(tmp, 'runner-')), 'replay.cjs');
+  fs.writeFileSync(runner, NONE_REPLAY);
+  const root = drafted();
+  plan(root, 'http://localhost:3000');
+  const git = noneCheckout();
+  const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { cwd: git,
+    preflight: { runner } });
   assert.equal(got.status, 0, got.out + got.err);
   assert.match(got.lines.at(-1), /^Ran scenario-1 with video off: 2 steps passed\./);
   const serve = JSON.parse(fs.readFileSync(path.join(git, '..', 'serve.json'), 'utf8'));
   assert.deepEqual([serve.command, serve.url], ['node app/server.cjs', null]);
+});
+
+test('demo run runs no replay program outside a folder replay that the harness trusts', () => {
+  const plugin = surfaceHome((demo) => { demo.replay = 'browser-screens/replay/run.cjs'; },
+    { 'replay/run.cjs': NONE_REPLAY });
+  const root = drafted();
+  plan(root, 'http://localhost:3000');
+  const git = noneCheckout();
+  const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { cwd: git });
+  assert.equal(got.status, 3, got.out);
+  assert.equal(got.lines[0], 'Fix the surface rules of a module, then compose the harness with ' +
+    'qory again.');
+  // The cause names the surface rules of browser-screens and the replay, cut to fit a line.
+  assert.match(got.lines[1], /browser-screens\/surface-rules\.json has a demo_surface whose replay /);
+  assert.ok(!fs.existsSync(path.join(git, '..', 'serve.json')));
 });
 
 test('demo run exits 3 with the fix when the machine has no browser', () => {

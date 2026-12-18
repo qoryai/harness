@@ -6,6 +6,6 @@
       "kind": "url"
     },
     "script_schema": "browser-screens/schemas/browser-actions.schema.json",
-    "replay": "software-factory/skills/running-a-software-workflow/lib/preflight-run.cjs"
+    "replay": "software-factory/replay/browser.cjs"
   }
 }

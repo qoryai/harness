@@ -100,7 +100,7 @@ test('the demo surface of browser-screens resolves in a composed home', () => {
     assert.equal(demo.module, 'browser-screens');
     assert.deepEqual(demo.address, { kind: 'url' });
     assert.equal(fs.realpathSync(demo.replay),
-      fs.realpathSync(path.join(SOFTWARE, 'lib/preflight-run.cjs')));
+      fs.realpathSync(path.join(MODULES, 'software-factory/replay/browser.cjs')));
     assert.equal(fs.realpathSync(demo.scriptSchema),
       fs.realpathSync(path.join(MODULES, 'browser-screens/schemas/browser-actions.schema.json')));
     // The demo author loads the skill that step-roles.json starts for the script step.

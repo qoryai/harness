@@ -131,6 +131,10 @@ script loads a reader only from a folder whose hash `trusted-checks.json` of cor
 a module of a repository ships none. [Add a test tool](extend.md#add-a-test-tool) describes
 the file.
 
+The replay program of a demo surface, `replay/<name>.cjs`, has the same rule: the checks run
+it only from a folder `replay` whose hash that list has. [Add a demo
+surface](extend.md#add-a-demo-surface) describes it.
+
 The schemas are `check-commands.schema.json`, `change-commands.schema.json` and
 `app-images.schema.json` in `schemas/` of `running-a-software-workflow`, and
 `surface-rules.schema.json` in `schemas/` of `running-a-workflow`.

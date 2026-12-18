@@ -92,12 +92,14 @@ function readRules(plugin) {
 
 // readDemoSurface returns the demo surface of the composed harness, the demo_surface of the one
 // file of readFiles that has it, as { module, surface, skill, address, scriptSchema, replay,
-// references }, with scriptSchema and replay as absolute paths in <home>/modules, and
-// references { scriptSchema, replay } as the file has them, or null when no file has one.
-// verb is the verb of the line for a call with no home. Two files with demo_surface, a
-// reference that is no regular file, a skill with no SKILL.md in the module, and a pattern
-// that is no regular expression throw a Missing.
-function readDemoSurface(plugin, verb) {
+// references }, with scriptSchema and replay as absolute paths, and references
+// { scriptSchema, replay } as the file has them, or null when no file has one. replay is the
+// file that moduleFiles of lib/registry.cjs lists in the folder replay of its module, with
+// trusted the hashes that moduleFiles takes, by default core's list: the program that runs is
+// the stack's own. verb is the verb of the line for a call with no home. Two files with
+// demo_surface, a reference that is no regular file, a replay in no trusted folder, a skill
+// with no SKILL.md in the module, and a pattern that is no regular expression throw a Missing.
+function readDemoSurface(plugin, verb, trusted) {
   const { home, files } = readFiles(plugin, verb);
   const held = files.filter(({ data }) => data.demo_surface);
   if (!held.length) return null;
@@ -121,7 +123,13 @@ function readDemoSurface(plugin, verb) {
     return full;
   };
   const scriptSchema = regular(demo.script_schema);
-  const replay = regular(demo.replay);
+  const [owner, , program] = demo.replay.split('/');
+  // registry.cjs requires this file, so it is required here, once both are loaded.
+  const trustedReplay = require('./registry.cjs').moduleFiles(plugin, 'replay', trusted)
+    .find((one) => one.module === owner && `${one.name}.cjs` === program);
+  if (!trustedReplay) {
+    throw fault(`replay ${demo.replay} is no file of a folder replay that the harness trusts`);
+  }
   if (!fs.existsSync(path.join(folder, 'skills', demo.skill, 'SKILL.md'))) {
     throw fault(`skill ${demo.skill} has no SKILL.md in the module ${module}`);
   }
@@ -133,7 +141,7 @@ function readDemoSurface(plugin, verb) {
     }
   }
   return { module, surface: demo.surface, skill: demo.skill, address: { ...demo.address },
-    scriptSchema, replay, references: { scriptSchema: demo.script_schema, replay: demo.replay } };
+    scriptSchema, replay: trustedReplay.file, references: { scriptSchema: demo.script_schema, replay: demo.replay } };
 }
 
 // reach returns { reached, unknown } for the paths of a change. For each module, the first of

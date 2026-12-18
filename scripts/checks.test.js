@@ -5378,28 +5378,38 @@ test('surfaces: readRules returns no screens for a file without screens', () => 
 // DEMO is a demo_surface whose references are files of the module example-term, which
 // demoSetup writes.
 const DEMO = { surface: 'terminal-screens', skill: 'scripting-terminal', address: { kind: 'none' },
-  script_schema: 'example-term/actions.schema.json', replay: 'example-term/replay.cjs' };
+  script_schema: 'example-term/actions.schema.json', replay: 'example-term/replay/run.cjs' };
 
-// demoSetup returns surfaceSetup of rules, with the files that DEMO names in example-term.
+// demoSetup returns surfaceSetup of rules, with the files that DEMO names in example-term, and
+// as trusted core's list with the hash of its folder replay.
 function demoSetup(rules) {
   const setup = surfaceSetup({ files: ['a.ts'], rules });
   const folder = path.join(setup.home, 'modules', 'example-term');
-  fs.mkdirSync(path.join(folder, 'skills', 'scripting-terminal'), { recursive: true });
-  for (const name of ['actions.schema.json', 'replay.cjs', 'skills/scripting-terminal/SKILL.md']) {
+  for (const name of ['skills/scripting-terminal', 'replay']) {
+    fs.mkdirSync(path.join(folder, name), { recursive: true });
+  }
+  for (const name of ['actions.schema.json', 'replay/run.cjs', 'skills/scripting-terminal/SKILL.md']) {
     fs.writeFileSync(path.join(folder, name), '{}');
   }
-  return setup;
+  return { ...setup, trusted: [...readTrusted(), treeHash(path.join(folder, 'replay'))] };
 }
 
 test('surfaces: a file with only demo_surface passes, and readRules skips it', () => {
-  const { deps, home } = demoSetup({ 'example-term': { demo_surface: DEMO },
+  const { deps, home, trusted } = demoSetup({ 'example-term': { demo_surface: DEMO },
     'example-web': WEB_RULES });
   assert.deepEqual(readRules(deps.plugin).map(({ module }) => module), ['example-web']);
-  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check'), { module: 'example-term',
+  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check', trusted), { module: 'example-term',
     surface: 'terminal-screens', skill: 'scripting-terminal', address: { kind: 'none' },
     scriptSchema: path.join(home, 'modules', 'example-term', 'actions.schema.json'),
-    replay: path.join(home, 'modules', 'example-term', 'replay.cjs'),
+    replay: fs.realpathSync(path.join(home, 'modules', 'example-term', 'replay', 'run.cjs')),
     references: { scriptSchema: DEMO.script_schema, replay: DEMO.replay } });
+  // A replay program in a folder replay whose hash core's list lacks is none.
+  assert.throws(() => readDemoSurface(deps.plugin, 'demo check'), (error) => {
+    assert.deepEqual(error.more, [`${path.join(home, 'modules', 'example-term',
+      'surface-rules.json')} has a demo_surface whose replay example-term/replay/run.cjs is no ` +
+      'file of a folder replay that the harness trusts.']);
+    return true;
+  });
   assert.equal(readDemoSurface(surfaceSetup({ files: ['a.ts'] }).deps.plugin, 'demo check'), null);
 });
 
@@ -5410,23 +5420,27 @@ test('surfaces: a demo_surface in another form stops with exit 3', () => {
     [{ ...DEMO, replay: 'example-term/../core/x.cjs' }, /breaks its schema:$/],
     [{ ...DEMO, address: { kind: 'pattern' } }, /breaks its schema:$/],
     [{ ...DEMO, address: { kind: 'url', pattern: '^x' } }, /breaks its schema:$/],
-    [{ ...DEMO, replay: 'example-term/missing.cjs' },
-      /whose reference example-term\/missing\.cjs is no regular file\.$/],
+    [{ ...DEMO, replay: 'example-term/lib/run.cjs' }, /breaks its schema:$/],
+    [{ ...DEMO, replay: 'example-term/replay/missing.cjs' },
+      /whose replay example-term\/replay\/missing\.cjs is no file of a folder replay that /],
+    [{ ...DEMO, script_schema: 'example-term/missing.schema.json' },
+      /whose reference example-term\/missing\.schema\.json is no regular file\.$/],
     [{ ...DEMO, skill: 'other-skill' },
       /whose skill other-skill has no SKILL\.md in the module example-term\.$/],
     [{ ...DEMO, address: { ...pattern, pattern: '(' } },
       /whose address pattern is no regular expression\.$/],
   ]) {
-    const { deps } = demoSetup({ 'example-term': { demo_surface: demo } });
-    assert.throws(() => readDemoSurface(deps.plugin, 'demo check'), (error) => {
+    const { deps, trusted } = demoSetup({ 'example-term': { demo_surface: demo } });
+    assert.throws(() => readDemoSurface(deps.plugin, 'demo check', trusted), (error) => {
       assert.equal(error.message,
         'Fix the surface rules of a module, then compose the harness with qory again.');
       assert.match(error.more[0], cause);
       return true;
     }, JSON.stringify(demo));
   }
-  const { deps } = demoSetup({ 'example-term': { demo_surface: { ...DEMO, address: pattern } } });
-  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check').address, pattern);
+  const { deps, trusted } = demoSetup({ 'example-term': { demo_surface: { ...DEMO,
+    address: pattern } } });
+  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check', trusted).address, pattern);
 });
 
 test('surfaces: two modules with demo_surface stop with exit 3 and name both', () => {
@@ -15011,13 +15025,13 @@ test('registry: the folders beside the plugin folder count only in the modules o
 });
 
 test('registry: the list that core ships has the hash of each skill with workflow-checks.cjs, ' +
-  'and of each result-readers folder', () => {
+  'and of each result-readers and replay folder', () => {
   const folders = moduleDirs(MODULES).flatMap(({ folder: module }) => {
     const skills = path.join(module, 'skills');
-    const readers = path.join(module, 'result-readers');
+    const more = ['result-readers', 'replay'].map((name) => path.join(module, name));
     return [...fs.existsSync(skills) ? fs.readdirSync(skills).map((skill) => path.join(skills, skill))
       .filter((folder) => fs.existsSync(path.join(folder, 'workflow-checks.cjs'))) : [],
-    ...fs.existsSync(readers) ? [readers] : []];
+    ...more.filter((folder) => fs.existsSync(folder))];
   });
   assert.ok(folders.length > 0);
   const wanted = folders.map(treeHash).sort();

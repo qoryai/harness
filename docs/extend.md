@@ -262,7 +262,7 @@ A demo surface is the part of the product that the demo scripts of Build run on,
 {"demo_surface": {"surface": "browser-screens", "skill": "scripting-demos",
   "address": {"kind": "url"},
   "script_schema": "browser-screens/schemas/browser-actions.schema.json",
-  "replay": "software-factory/skills/running-a-software-workflow/lib/preflight-run.cjs"}}
+  "replay": "software-factory/replay/browser.cjs"}}
 ```
 
 - `surface` is the name of the surface, and `skill` the skill of the module that the demo
@@ -282,12 +282,15 @@ A demo surface is the part of the product that the demo scripts of Build run on,
   The proposal of the fast track and `film pages` still need an http or https App address.
   The lock starts the app of Verify, and adds the step `film`, only with an http or https App
   address, so on a `none` surface Verify films no demo.
-- `script_schema` and `replay` are references `<module>/<path>` of files in the modules folder
-  of the harness home, with no `.` or `..` part. `script_schema` is the JSON Schema of one
+- `script_schema` is a reference `<module>/<path>` of a file in the modules folder of the
+  harness home, with no `.` or `..` part: the JSON Schema of one
   action of a demo script: the checks put it in the place of `$defs/action` of
   `demo-script.schema.json` (`scriptSchema` of `lib/demo-script.cjs` of
   `running-a-software-workflow`). Its `$defs` must not define `step` or `action`.
-- `replay` is the program that `preflight`, `demo run` and `film` start with node. It reads
+- `replay` is the program that `preflight`, `demo run` and `film` start with node, a
+  reference `<module>/replay/<name>.cjs`. The folder `replay` of the module must have its hash
+  in core's `trusted-checks.json`, as a `result-readers` folder does, or the checks stop with
+  exit 3 and run nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). It reads
   its spec as JSON on stdin and writes its result to `resultFile`, as
   `lib/preflight-run.cjs:1-48` of `running-a-software-workflow` describes. It looks for the
   tool of the surface first: with none, its result has `missing`, `{ part, first, why, text,
