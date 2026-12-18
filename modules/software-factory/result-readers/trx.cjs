@@ -7,7 +7,7 @@
 'use strict';
 
 const { attributes, plain, startTag } =
-  require('../skills/running-a-software-workflow/lib/junit.cjs');
+  require('./lib/junit.cjs');
 
 const FAILED = new Set(['Failed', 'Error', 'Timeout', 'Aborted']);
 

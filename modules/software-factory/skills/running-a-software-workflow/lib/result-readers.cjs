@@ -2,8 +2,9 @@
 // states it, picks the reader that judge of lib/runner.cjs reads the file with. A module ships
 // the reader of a format as result-readers/<format>.cjs at the top of its folder, beside its
 // check-commands.json; the file base is the format, of lower-case letters, digits and hyphens.
-// readersOf finds the readers of the composed modules, in the folders that moduleFolders of
-// core returns. Each reader exports name, the name of the format in a finding; empty, the
+// readersOf finds the readers of the composed modules with moduleFiles of core, which reads
+// only the folders whose hash core's trusted-checks.json lists: a reader is code that judges a
+// run, so only the stack's modules add one, and a module of the repository adds none. Each reader exports name, the name of the format in a finding; empty, the
 // words for a file in which counts finds no result; failureSkipsFile, true when a failure can
 // skip the other tests of its file, as vitest does after a beforeAll throws; and counts(text),
 // which returns null for such a file, else { tests, failed, skipped, failures, cases, mismatch
@@ -15,9 +16,6 @@
 // template, and a probe of a check under a {folder} row proves nothing with a case of no file.
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
-
 const FOLDER = 'result-readers';
 // A format: the schemas of check-commands.json and of a lock have the same pattern.
 const FORMAT = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -25,7 +23,7 @@ const FORMAT = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const LINE = 100;
 
 module.exports = (lib) => {
-  const { Missing, moduleFolders } = lib;
+  const { Missing, moduleFiles } = lib;
   const loaded = new Map();
 
   // load returns the reader of file, the result-readers/<format>.cjs of the module name, or
@@ -42,30 +40,22 @@ module.exports = (lib) => {
   }
 
   // readersOf returns { formats, readerOf } of the composed modules of plugin, the plugin
-  // folder: formats lists the formats with a reader, sorted, and readerOf(format) returns the
-  // reader of format, or null. Two modules that ship one format exit 3 with both names.
-  function readersOf(plugin) {
-    const folders = moduleFolders(plugin);
-    const id = JSON.stringify(folders);
+  // folder, with trusted the hashes that moduleFiles takes, by default core's list: formats
+  // lists the formats with a reader, sorted, and readerOf(format) returns the reader of
+  // format, or null. Two modules that ship one format exit 3 with both names.
+  function readersOf(plugin, trusted) {
+    const files = moduleFiles(plugin, FOLDER, trusted);
+    const id = JSON.stringify(files);
     if (loaded.has(id)) return loaded.get(id);
     const found = new Map();
-    for (const { name, folder } of folders) {
-      let entries;
-      try {
-        entries = fs.readdirSync(path.join(folder, FOLDER), { withFileTypes: true });
-      } catch {
-        continue;
+    for (const { module: name, name: format, file } of files) {
+      if (!FORMAT.test(format)) continue;
+      const other = found.get(format);
+      if (other) {
+        throw new Missing(`Remove ${FOLDER}/${format}.cjs from the module ${other.name} or ` +
+          `the module ${name}.`, [`Both modules ship a reader of the format ${format}.`]);
       }
-      for (const entry of entries) {
-        const format = entry.name.replace(/\.cjs$/, '');
-        if (!entry.isFile() || format === entry.name || !FORMAT.test(format)) continue;
-        const other = found.get(format);
-        if (other) {
-          throw new Missing(`Remove ${FOLDER}/${format}.cjs from the module ${other.name} or ` +
-            `the module ${name}.`, [`Both modules ship a reader of the format ${format}.`]);
-        }
-        found.set(format, { name, file: path.join(folder, FOLDER, entry.name) });
-      }
+      found.set(format, { name, file });
     }
     const readers = new Map([...found].sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([format, { name, file }]) => [format, load(file, format, name)]));

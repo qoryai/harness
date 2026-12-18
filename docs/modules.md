@@ -122,9 +122,11 @@ commit of the locked checks has one of `files` at its top folder. Two modules th
 stop the lock. `docker-compose` has one for Docker Compose. Another tool's resolver is
 another module with this file.
 
-A module may also ship `result-readers/<format>.cjs`, the reader of a format of a Result
-file, such as `gotest`, which a `targeted` row names in `format`. [Add a test
-tool](extend.md#add-a-test-tool) describes the file.
+A module of the harness may also ship `result-readers/<format>.cjs`, the reader of a format
+of a Result file, such as `gotest`, which a `targeted` row names in `format`. The checks
+script loads a reader only from a folder whose hash `trusted-checks.json` of core lists, so
+a module of a repository ships none. [Add a test tool](extend.md#add-a-test-tool) describes
+the file.
 
 The schemas are `check-commands.schema.json`, `change-commands.schema.json` and
 `app-images.schema.json` in `schemas/` of `running-a-software-workflow`, and

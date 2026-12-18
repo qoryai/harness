@@ -173,7 +173,7 @@ The checks read the Result file of a `targeted` command by its `format`, with th
 that format. `software-factory` ships the readers of `junit` (JUnit XML), `gotest` (the
 output of `go test -json`), `libtest` (the text of `cargo test`), `tap` (TAP 13 and 14)
 and `trx` (the XML of `dotnet test --logger trx`). A tool that writes another format needs
-a reader in its module:
+a reader in a module of the harness:
 
 1. Write `result-readers/<format>.cjs` at the top of the module folder, beside
    `check-commands.json`. The file base is the format: lower-case letters, digits and
@@ -182,6 +182,10 @@ a reader in its module:
    no result, and `counts(text)`, with the contract at the top of
    [`lib/result-readers.cjs`][readers].
 3. Set `format` of the module's `targeted` rows to the format.
+4. Add the hash of the folder `result-readers` to
+   `modules/core/skills/running-a-workflow/trusted-checks.json`, as `treeHash` of
+   `lib/registry.cjs` of core computes it. The checks script loads no reader of a folder
+   that the list lacks, so a module of a repository adds none: a reader judges the run.
 
 A `targeted` row may have `rerun`, the command that runs one failed test alone, such as
 `go test -json -run '^{name}$' {classname} > out/go.json`. The run fills `{file}`,

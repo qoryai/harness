@@ -15,6 +15,7 @@ const runIds = require('./run-id.cjs');
 const { results } = require('./reports.cjs');
 const points = require('../types/points.cjs');
 const { findingKinds } = require('./findings.cjs');
+const { moduleFolders } = require('./module-folders.cjs');
 const questions = require('../types/questions.cjs');
 const reviewComments = require('../types/review-comments.cjs');
 
@@ -115,7 +116,8 @@ const LIBRARY = Object.freeze({
   FINDINGS_BYTES: require('./findings.cjs').FINDINGS_BYTES,
   FINDINGS_FIX: require('./findings.cjs').FINDINGS_FIX,
   pointCheck: points.pointCheck, MAX_POINTS: points.MAX_POINTS,
-  moduleFolders: require('./module-folders.cjs').moduleFolders,
+  moduleFolders,
+  moduleFiles,
   globs: require('./globs.cjs'),
   hasTarget: require('./run-target.cjs').hasTarget,
   registryOf: points.registryOf,
@@ -242,6 +244,32 @@ function trustedFile(skillFolder, trusted) {
     throw refused();
   }
   return file;
+}
+
+// moduleFiles returns { module, name, file } of each .cjs file right in <module>/<folder> of
+// each composed module of pluginFolder, by module and then by name: name is the file name
+// without .cjs, and file is its real path. It reads a folder only when its real folder has a
+// hash of trusted, by default the list of TRUSTED, so the code it returns is the stack's own:
+// the folder of any other module, such as one of the repository, gives no file.
+function moduleFiles(pluginFolder, folder, trusted = readTrusted()) {
+  const files = [];
+  for (const { name: module, folder: home } of moduleFolders(pluginFolder)) {
+    let real;
+    let entries;
+    try {
+      real = fs.realpathSync(path.join(home, folder));
+      if (!trusted.includes(treeHash(real))) continue;
+      entries = fs.readdirSync(real, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (!entry.isFile() || !entry.name.endsWith('.cjs')) continue;
+      files.push({ module, name: entry.name.slice(0, -'.cjs'.length),
+        file: path.join(real, entry.name) });
+    }
+  }
+  return files;
 }
 
 // skillsFolders returns the folders of skills whose workflow-checks.cjs the registry loads:
@@ -413,5 +441,5 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
 }
 
 module.exports = {
-  FILE, LIBRARY, TRUSTED, loadRegistry, readTrusted, treeHash,
+  FILE, LIBRARY, TRUSTED, loadRegistry, moduleFiles, readTrusted, treeHash,
 };

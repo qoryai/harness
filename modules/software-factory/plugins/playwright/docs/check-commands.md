@@ -59,5 +59,5 @@ The command sets the reporters and the result file, so the project needs no chan
   takes the file of a failed test from the `file` attribute only. So a failed test of a
   `targeted` run does not run once more alone, as `run targeted` does for a tool that writes
   the attribute. Code:
-  `modules/software-factory/skills/running-a-software-workflow/lib/junit.cjs:174-176` and
+  `modules/software-factory/result-readers/lib/junit.cjs:174-176` and
   `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs:368-377`.

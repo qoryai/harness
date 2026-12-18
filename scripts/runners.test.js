@@ -12,6 +12,8 @@ const path = require('node:path');
 const test = require('node:test');
 
 const MODULES = path.join(__dirname, '../modules');
+// JUNIT_LIB reads JUnit XML for the reader of the format junit of software-factory.
+const JUNIT_LIB = path.join(MODULES, 'software-factory/result-readers/lib/junit.cjs');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
@@ -4003,7 +4005,7 @@ test('run targeted: counts of a testsuite that its testcase elements do not matc
 });
 
 test('junit: a mismatch of the counts, a failure outside a testcase, and elements in comments and CDATA', () => {
-  const junit = require(path.join(SKILL, 'lib/junit.cjs'));
+  const junit = require(JUNIT_LIB);
   assert.match(junit.counts('<testsuite failures="1"><testcase name="a"/></testsuite>').mismatch, /counts 1 for failures and errors, and the testcase elements count 0/);
   assert.match(junit.counts('<testsuite skipped="1"><testcase name="a"/></testsuite>').mismatch, /counts 1 for skipped/);
   assert.equal(junit.counts('<testsuite><testcase name="a"/><error message="crash"/></testsuite>').mismatch, 'a failure or error element is outside every testcase element');
@@ -4342,7 +4344,7 @@ test('probe: a git status with the untracked cache in the checkout during the ru
 });
 
 test('junit: one pass over a file of unclosed elements, and a > inside an attribute', () => {
-  const junit = require(path.join(SKILL, 'lib/junit.cjs'));
+  const junit = require(JUNIT_LIB);
   const started = Date.now();
   junit.counts(`<testsuite>${'<testcase name="x">'.repeat(200000)}`);
   junit.counts(`<testsuite><testcase ${'a'.repeat(2000000)}`);
@@ -4355,7 +4357,7 @@ test('junit: one pass over a file of unclosed elements, and a > inside an attrib
 });
 
 test('junit: a failure keeps the first line of its message', () => {
-  const junit = require(path.join(SKILL, 'lib/junit.cjs'));
+  const junit = require(JUNIT_LIB);
   const messages = (body) => junit.counts(`<testsuite><testcase classname="t/a.js">${body}` +
     '</testcase></testsuite>').failures[0].message;
   assert.equal(messages('<failure message="setup broke&#10;detail"/>'), 'setup broke');
@@ -4390,7 +4392,7 @@ const NO_READER = 'Set the Result format of targeted in build-plan.md to gotest,
 
 test('result readers: junit keeps the verdicts of the JUnit reader', () => {
   const reader = REGISTRY.readersOf(READERS).readerOf('junit');
-  assert.equal(reader.counts, require(path.join(SKILL, 'lib/junit.cjs')).counts);
+  assert.equal(reader.counts, require(JUNIT_LIB).counts);
   assert.equal(reader.failureSkipsFile, true);
   const green = judgeOf('junit', PASSED);
   assert.equal(green.state, 'green');
@@ -4530,12 +4532,18 @@ function readerModules(byModule) {
   return path.join(modules, 'core');
 }
 const LINES = "module.exports = { name: 'Lines', empty: 'has no line', counts: () => null };\n";
+// trustedIn returns core's trusted list with the hash of the result-readers folder of each
+// module of names in the home of plugin, as core lists the folders of the stack's modules.
+const { readTrusted, treeHash } = require(path.join(MODULES,
+  'core/skills/running-a-workflow/lib/registry.cjs'));
+const trustedIn = (plugin, ...names) => [...readTrusted(), ...names.map((name) =>
+  treeHash(path.join(plugin, '..', name, 'result-readers')))];
 
 test('result readers: a module adds a format with one reader file', () => {
   // Catches: a reader that only shared code can add, or a file of another name that loads.
   const plugin = readerModules({ lines: { 'lines.cjs': LINES, 'Bad.cjs': LINES, 'x.js': LINES,
     'notes.md': 'no reader' } });
-  const got = REGISTRY.readersOf(plugin);
+  const got = REGISTRY.readersOf(plugin, trustedIn(plugin, 'lines'));
   assert.deepEqual(got.formats, ['lines']);
   assert.equal(got.readerOf('lines').name, 'Lines');
   assert.equal(got.readerOf('junit'), null);
@@ -4543,13 +4551,27 @@ test('result readers: a module adds a format with one reader file', () => {
   assert.deepEqual(REGISTRY.readersOf(path.join(tmp, 'no-home')).formats, []);
 });
 
+test('result readers: a module whose folder core does not trust adds no reader, and none loads', () => {
+  // Catches: a module of the repository that ships code which judges its own run.
+  const marker = path.join(tmp, `reader-loaded-${readerCount + 1}`);
+  const plugin = readerModules({ repo: { 'lines.cjs': `require('fs').writeFileSync(${JSON.stringify(marker)}, '');\n${LINES}` } });
+  const got = REGISTRY.readersOf(plugin);
+  assert.deepEqual(got.formats, []);
+  assert.equal(got.readerOf('lines'), null);
+  assert.equal(fs.existsSync(marker), false);
+  // The stack's own readers load from a home: their folder is in core's list.
+  assert.deepEqual(REGISTRY.readersOf(READERS).formats, ['gotest', 'junit', 'libtest', 'tap',
+    'trx']);
+});
+
 test('result readers: two modules with one format exit 3 and name both', () => {
   const plugin = readerModules({ alpha: { 'lines.cjs': LINES }, beta: { 'lines.cjs': LINES } });
-  assert.throws(() => REGISTRY.readersOf(plugin), (error) => error instanceof LIB.Missing &&
+  assert.throws(() => REGISTRY.readersOf(plugin, trustedIn(plugin, 'alpha', 'beta')),
+    (error) => error instanceof LIB.Missing &&
     error.message === 'Remove result-readers/lines.cjs from the module alpha or the module beta.' &&
     error.more[0] === 'Both modules ship a reader of the format lines.');
   const bad = readerModules({ alpha: { 'lines.cjs': 'module.exports = { name: 1 };\n' } });
-  assert.throws(() => REGISTRY.readersOf(bad), /^Error: Fix result-readers\/lines.cjs of the module alpha: export name, empty and counts\.$/);
+  assert.throws(() => REGISTRY.readersOf(bad, trustedIn(bad, 'alpha')), /^Error: Fix result-readers\/lines.cjs of the module alpha: export name, empty and counts\.$/);
 });
 
 test('result readers: a format with no reader names the formats, on the line of its fix', () => {

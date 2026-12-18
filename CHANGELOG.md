@@ -14,7 +14,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and `trx` (`dotnet test --logger trx`). The schemas of `check-commands.json` and of the
   lock take any format name, and the build plan check, `check-commands.json`, the lock and
   the run check that a composed module reads it: the finding lists the formats that the
-  modules read. Two modules that ship one format stop the run with exit 3.
+  modules read. Two modules that ship one format stop the run with exit 3. A reader loads
+  only from a folder whose hash core's `trusted-checks.json` lists, so a module of a
+  repository adds none.
 - A targeted row of `check-commands.json` and of the build plan's `## Commands` has a
   rerun template: `rerun`, and the column `Rerun` after `Result format`, a command or
   `none`. Each failed test runs once more alone with the template, filled with its `{file}`,

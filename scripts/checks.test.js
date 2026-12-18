@@ -14942,12 +14942,14 @@ test('registry: the folders beside the plugin folder count only in the modules o
   assert.match(usage, /<type> is one of notes-alpha, questions, review-comments,/);
 });
 
-test('registry: the list that core ships has the hash of each skill with workflow-checks.cjs', () => {
+test('registry: the list that core ships has the hash of each skill with workflow-checks.cjs, ' +
+  'and of each result-readers folder', () => {
   const folders = moduleDirs(MODULES).flatMap(({ folder: module }) => {
     const skills = path.join(module, 'skills');
-    if (!fs.existsSync(skills)) return [];
-    return fs.readdirSync(skills).map((skill) => path.join(skills, skill))
-      .filter((folder) => fs.existsSync(path.join(folder, 'workflow-checks.cjs')));
+    const readers = path.join(module, 'result-readers');
+    return [...fs.existsSync(skills) ? fs.readdirSync(skills).map((skill) => path.join(skills, skill))
+      .filter((folder) => fs.existsSync(path.join(folder, 'workflow-checks.cjs'))) : [],
+    ...fs.existsSync(readers) ? [readers] : []];
   });
   assert.ok(folders.length > 0);
   const wanted = folders.map(treeHash).sort();
