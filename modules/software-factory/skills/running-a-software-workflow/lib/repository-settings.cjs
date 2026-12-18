@@ -477,5 +477,5 @@ function commands({ inputs, top, env, folder = '.' }) {
 
 module.exports = {
   INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, paths, read, readInputs, readQory,
-  parseQory, setting, kindOf, isMap, entryExtensions, commands,
+  parseQory, readJson, setting, kindOf, isMap, entryExtensions, commands,
 };

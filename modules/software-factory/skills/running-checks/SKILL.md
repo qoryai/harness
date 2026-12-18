@@ -193,8 +193,9 @@ A check is green only when its result shows it. These are red:
   stop.
 - A lint, types or build command that exits with a status other than 0.
 - A result file whose counts do not match its testcase elements.
-- A pattern in `.git/info/exclude` other than `/.qory` or `/.qory/…`: remove the line that
-  the finding shows.
+- A pattern in `.git/info/exclude` other than `/.qory`, `/.qory/…` or, outside a run, a
+  line that `exclude_lines` of `.qory/harness-report.json` lists: remove the line that the
+  finding shows.
 
 A failed test runs once more alone before it counts as failed. When it passes alone, the run
 is green, and a line shows the file to fix. `run lint`, `run types` or `run build` of a kind

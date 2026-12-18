@@ -1,10 +1,11 @@
-// The hook commands that the fragments of modules/core/settings/ register, and the checks of
+// The hook commands that the settings fragments of the modules register, and the checks of
 // scripts/check.sh on them: each shell command parses with sh and bash and passes shellcheck,
 // each command with args names its program by an absolute path, and each command runs a file
-// of modules/core/hooks/ that passes `node --check`.
+// of the hooks/ folders of the modules that passes `node --check`.
 //
-// Usage: node scripts/hook-commands.js [CORE_DIR]
-// CORE_DIR is a folder with settings/ and hooks/; the default is modules/core. The script
+// Usage: node scripts/hook-commands.js [MODULE_DIR]
+// MODULE_DIR is a folder with settings/ and hooks/; the default is each folder of modules/. A
+// fragment is each file settings/<runtime>/<file> of a module. The script
 // prints one line per finding to stderr and exits 1 on a finding. The checks need no package.
 // Without shellcheck on the PATH, the script skips shellcheck with a message and exits 0,
 // unless the environment variable CI is set: GitHub Actions sets it, and there a missing
@@ -16,38 +17,62 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// hookCommands returns each command that a fragment under dir (a settings/ folder, with one
-// folder per runtime) registers as a hook, as { file, command }, or { file, command, args } for
-// a command that the runtime starts with no shell, where file is the path of the fragment below
-// dir. Copilot CLI names a shell command `bash`; the other JSON fragments name it `command`.
-// Codex registers it as a line `command = "..."` of its TOML, and a TOML basic string reads as
-// a JSON string.
-function hookCommands(dir) {
+// The folder of the modules.
+const MODULES = path.join(__dirname, '..', 'modules');
+
+// hookCommands returns each command that a fragment under dir (a settings/ folder) registers as
+// a hook, as { file, command }, or { file, command, args } for a command that the runtime
+// starts with no shell, where file is the path of the fragment below dir: each file of each
+// folder <runtime>/ of dir, or link to a folder, as qory reads it, whose name does not start
+// with a dot. A fragment whose name ends in
+// .toml registers a command as a line `command = "..."`, and a TOML basic string reads as a
+// JSON string. Any other fragment is JSON, whose member hooks names a shell command `command`
+// or, on Copilot CLI, `bash`. The path of each fragment that cannot be read so goes to
+// unreadable, when it is given.
+function hookCommands(dir, unreadable = []) {
   const found = [];
-  const walk = (file, value) => {
-    if (Array.isArray(value)) value.forEach((one) => walk(file, one));
+  const walk = (file, value, into) => {
+    if (Array.isArray(value)) value.forEach((one) => walk(file, one, into));
     else if (value !== null && typeof value === 'object') {
       if (typeof value.command === 'string' && Array.isArray(value.args)) {
-        found.push({ file, command: value.command, args: value.args });
+        into.push({ file, command: value.command, args: value.args });
         return;
       }
       for (const [key, one] of Object.entries(value)) {
         if (typeof one === 'string' && (key === 'command' || key === 'bash')) {
-          found.push({ file, command: one });
-        } else walk(file, one);
+          into.push({ file, command: one });
+        } else walk(file, one, into);
       }
     }
   };
-  for (const runtime of fs.readdirSync(dir).sort()) {
-    for (const name of fs.readdirSync(path.join(dir, runtime)).sort()) {
-      const file = `${runtime}/${name}`;
-      const text = fs.readFileSync(path.join(dir, file), 'utf8');
-      if (name.endsWith('.json')) walk(file, JSON.parse(text).hooks);
-      else if (name.endsWith('.toml')) {
-        for (const [, quoted] of text.matchAll(/^command = (".*")$/gm)) {
-          found.push({ file, command: JSON.parse(quoted) });
-        }
+  const isFolder = (folder) => {
+    try {
+      return fs.statSync(folder).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  const runtimes = fs.readdirSync(dir)
+    .filter((name) => !name.startsWith('.') && isFolder(path.join(dir, name))).sort();
+  for (const runtime of runtimes) {
+    const entries = fs.readdirSync(path.join(dir, runtime), { withFileTypes: true })
+      .filter((one) => !one.name.startsWith('.')).sort((a, b) => (a.name < b.name ? -1 : 1));
+    for (const entry of entries) {
+      const file = `${runtime}/${entry.name}`;
+      const commands = [];
+      try {
+        if (!entry.isFile()) throw new Error('no file');
+        const text = fs.readFileSync(path.join(dir, file), 'utf8');
+        if (entry.name.endsWith('.toml')) {
+          for (const [, quoted] of text.matchAll(/^command = (".*")$/gm)) {
+            commands.push({ file, command: JSON.parse(quoted) });
+          }
+        } else walk(file, JSON.parse(text).hooks, commands);
+      } catch {
+        unreadable.push(file);
+        continue;
       }
+      found.push(...commands);
     }
   }
   return found;
@@ -96,12 +121,17 @@ function checkCommands(commands, { shellcheck }) {
   return findings;
 }
 
-// checkHookFiles returns one finding string for each file of hooksDir with the extension .cjs
-// that fails `node --check`, and for each file that a command runs from hooks/ and that is
-// missing there.
-function checkHookFiles(hooksDir, commands) {
+// checkHookFiles returns one finding string for each file of the folder hooksDirs, or of the
+// folders of that list, with the extension .cjs that fails `node --check`, and for each file
+// that a command runs from hooks/ and that is missing in all of them: the compose puts the
+// hooks of every module in one folder hooks/. With more than one folder, a finding names the
+// module of its file.
+function checkHookFiles(hooksDirs, commands) {
+  const dirs = [].concat(hooksDirs);
   const findings = [];
-  const files = new Set(fs.readdirSync(hooksDir).filter((one) => one.endsWith('.cjs')));
+  const listed = dirs.map((dir) => fs.readdirSync(dir).filter((one) => one.endsWith('.cjs'))
+    .sort());
+  const files = new Set(listed.flat());
   for (const { file, command, args } of commands) {
     const names = args
       ? args.map((arg) => /\/hooks\/([A-Za-z0-9._-]+)$/.exec(arg)).filter(Boolean)
@@ -110,10 +140,13 @@ function checkHookFiles(hooksDir, commands) {
       if (!files.has(name)) findings.push(`${file}: the command runs hooks/${name}, which is missing.`);
     }
   }
-  for (const name of [...files].sort()) {
-    const ran = run(process.execPath, ['--check', path.join(hooksDir, name)]);
-    if (ran.status !== 0) findings.push(`hooks/${name}: node --check fails.\n${ran.text}`);
-  }
+  dirs.forEach((dir, at) => {
+    const shown = dirs.length > 1 ? `${path.basename(path.dirname(dir))}/hooks` : 'hooks';
+    for (const name of listed[at]) {
+      const ran = run(process.execPath, ['--check', path.join(dir, name)]);
+      if (ran.status !== 0) findings.push(`${shown}/${name}: node --check fails.\n${ran.text}`);
+    }
+  });
   return findings;
 }
 
@@ -164,12 +197,23 @@ function checkExec(commands) {
   return findings;
 }
 
-// check runs every check on the core folder and returns { findings, skipped }, where skipped
-// is the text of a check that did not run, or ''. A missing shellcheck is a finding when
-// required is true.
-function check(core, { required }) {
-  const commands = hookCommands(path.join(core, 'settings'));
-  const findings = [];
+// check runs every check on folders, a module folder or a list of them, and returns
+// { commands, findings, skipped }, where skipped is the text of a check that did not run, or
+// ''. With more than one folder, the file of a command starts with its module and settings/. A
+// missing shellcheck is a finding when required is true.
+function check(folders, { required }) {
+  const dirs = [].concat(folders);
+  const has = (dir, name) => fs.existsSync(path.join(dir, name));
+  const shown = (dir, file) => (dirs.length > 1 ? `${path.basename(dir)}/settings/${file}` : file);
+  const unreadable = [];
+  const commands = dirs.filter((dir) => has(dir, 'settings')).flatMap((dir) => {
+    const bad = [];
+    const found = hookCommands(path.join(dir, 'settings'), bad);
+    unreadable.push(...bad.map((file) => shown(dir, file)));
+    return found.map((one) => ({ ...one, file: shown(dir, one.file) }));
+  });
+  const hooksDirs = dirs.filter((dir) => has(dir, 'hooks')).map((dir) => path.join(dir, 'hooks'));
+  const findings = unreadable.map((file) => `${file}: not a JSON or TOML file of hooks.`);
   let skipped = '';
   const shellcheck = hasShellcheck();
   if (!shellcheck) {
@@ -180,14 +224,16 @@ function check(core, { required }) {
   const shell = commands.filter((one) => !one.args);
   findings.push(...checkCommands(shell, { shellcheck }));
   findings.push(...checkExec(commands.filter((one) => one.args)));
-  findings.push(...checkHookFiles(path.join(core, 'hooks'), commands));
+  findings.push(...checkHookFiles(hooksDirs, commands));
   findings.push(...checkCommandNames(shell));
   return { commands, findings, skipped };
 }
 
 function main(argv) {
-  const core = argv[0] || path.join(__dirname, '..', 'modules', 'core');
-  const { commands, findings, skipped } = check(core, { required: Boolean(process.env.CI) });
+  const folders = argv[0] ? [argv[0]] : fs.readdirSync(MODULES).sort()
+    .map((name) => path.join(MODULES, name))
+    .filter((dir) => fs.statSync(dir).isDirectory());
+  const { commands, findings, skipped } = check(folders, { required: Boolean(process.env.CI) });
   if (skipped !== '') process.stderr.write(`SKIP  ${skipped}\n`);
   for (const finding of findings) process.stderr.write(`${finding}\n`);
   if (findings.length > 0) return 1;

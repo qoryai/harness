@@ -218,7 +218,7 @@ module.exports = (lib) => {
     const from = given(flag, rest);
     const { base, exit, cwd = io.cwd, began } = from.base ? from : baseOfRun(io, from);
     if (exit !== undefined) return exit;
-    const work = git.checkout(Missing, { ...io, cwd });
+    const work = git.checkout(Missing, { ...io, cwd }, lib.runId);
     if (work.excluded) throw new Missing(work.excluded);
     // A commit during a rebase would land on the detached HEAD of the rebase.
     for (const state of ['rebase-merge', 'rebase-apply']) {

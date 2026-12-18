@@ -2789,6 +2789,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Each track in `process.yaml` has a one-line `description` of at most 80 characters and
   an optional `hint` of at most 300, which Qory Apiary shows behind an icon. The schema
   types the tracks. The reason for a track is one short sentence of about 12 words.
+- The tool guard reads each runtime's events, tools, agents and working folder from its
+  runtime adapter, `modules/core/hooks/runtime-<runtime>.cjs`, in place of most code for
+  Claude Code and Codex in the shared hooks. Claude Code and Codex decide each call as before;
+  the hooks of Gemini CLI, Cursor and Copilot CLI are unchanged. `scripts/hook-commands.js`
+  checks the settings fragments of every module, and reports a file in a module's settings
+  fragments folder that is not a fragment.
 - A finding is `blocking` only when it breaks an acceptance criterion, loses data, opens a
   security hole or fails a required check, such as a failing test. A bug that breaks no
   acceptance criterion is `non-blocking`. A change to an agent settings file, such as
@@ -3676,6 +3682,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session except the run's credential list and the variables that a demo script types. The
   workspace sets a typed variable as AGENT_<NAME>. A test command of a check runs with the
   session's environment.
+  - "Use a plugin of the software factory" in `docs/extend.md` shows how a module lists the
+    credential variables of its tool, so the app's serve command starts without them. It
+    also warns not to list a setting the app needs to start.
 - The check of the type `walkthrough` replaces the sections `## Summary` and one
   `## AC-<N>` section per criterion with the layout that the entry "The walkthrough has this
   layout" lists. The walkthrough states no state of a criterion: the Evidence cell links to
@@ -4605,6 +4614,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `check proposal` no longer refuses the fast track when no fact of the code explorer's
   report names a changed file. The writer makes the call, and the review judges it.
+- In a linked checkout, the lines of `.git/info/exclude` that qory lists in `exclude_lines`
+  of `.qory/harness-report.json`, such as `/.claude/agents`, no longer stop `scope`,
+  `freeze`, `run`, `diff`, `probe` and `revert-attempt`. In a run, and with no such list,
+  only `/.qory` and the lines that start with `/.qory/` pass, as before.
 - `run-artifacts` defines "Pull" in a skill as `qory artifact pull`, and pulls nothing else
   into the working folder: qory brings it up to date before the session.
 - `step end` takes `--inputs <path>`, once, as `step begin` does. Before, a call with it was

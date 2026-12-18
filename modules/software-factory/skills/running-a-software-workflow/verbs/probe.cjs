@@ -222,7 +222,7 @@ module.exports = (lib) => {
     const [picked] = (plan.commands.targeted || []).some((one) => one.command)
       ? lib.rowsFor(plan, [{ path: check }], true) : [];
     const row = picked && picked.row;
-    const work = git.checkout(Missing, { ...io, cwd: place.cwd });
+    const work = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
     const values = secrets.secretValues(io.env);
     const shown = (text) => quote(secrets.shown(text, values));
     // named returns a path for the first line of a finding, cut in the middle to size

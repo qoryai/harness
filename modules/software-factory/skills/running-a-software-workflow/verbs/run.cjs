@@ -219,7 +219,7 @@ module.exports = (lib) => {
     // fit returns a finding whose first line names section, cut as folderLines cuts it.
     const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
     const plan = lib.readPlan(pinned, { none: true, folder: place.name });
-    const work = git.checkout(Missing, { ...io, cwd: place.cwd });
+    const work = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
     // targeted takes the test command of qory.yaml, which covers each path.
@@ -493,7 +493,7 @@ module.exports = (lib) => {
       }
       return tables.get(name);
     });
-    const work = git.checkout(Missing, io);
+    const work = git.checkout(Missing, io, lib.runId);
     // A record under .reports/ that git tracks is no record of this call, and matrix ignores
     // it; the call refuses a commit that tracks one, so the writer learns it at once.
     const held = git.ok(Missing, work.top, ['ls-files', '-z', '--', '.reports'],

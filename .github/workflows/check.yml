@@ -73,15 +73,17 @@ jobs:
       # blocking `broken rule` proof. It reads the `docker` key of the implement-plan entry
       # in stacks/software/qory-stack.yaml, and its step manifest takes the `start`, and the
       # `inputs`, `harness` and `variables` of the step film, that the acceptance lock writes.
+      # It writes qory.credential_variables to each inputs.json, and the compose's
+      # exclude_lines to .qory/harness-report.json.
       # Move to a release when one has them.
-      QORY_COMMIT: deb5f88c87d46aee915cbbdc2af07a4b81588670
+      QORY_COMMIT: 3fb0298e25c10be357f60fa92a4df8823e9740ec
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
       # QORY_SOURCE to the folder of that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: deb5f88c87d46aee915cbbdc2af07a4b81588670
+      QORY_CONTRACTS_COMMIT: 3fb0298e25c10be357f60fa92a4df8823e9740ec
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

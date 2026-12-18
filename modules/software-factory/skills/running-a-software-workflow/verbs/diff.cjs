@@ -37,14 +37,14 @@ module.exports = (lib) => {
   // checkoutOf returns the checkout of the folder name of the run, as homeFolders lists it, or
   // of the working folder when name is undefined.
   function checkoutOf(io, name) {
-    if (name === undefined) return git.checkout(Missing, io);
+    if (name === undefined) return git.checkout(Missing, io, lib.runId);
     const found = starts.homeFolders(io, 'diff').find((one) => one.name === name);
     if (!found) {
       throw new Missing('Give --folder the name of a folder of the run, then run diff again.',
         [`qory.change_requests in inputs.json lists no folder ${name}.`]);
     }
     const top = starts.folderTop(io, git.top(Missing, io.cwd, io.env), found.folder);
-    return git.checkout(Missing, { ...io, cwd: top });
+    return git.checkout(Missing, { ...io, cwd: top }, lib.runId);
   }
 
   function run(io, flag, [given, second, name]) {

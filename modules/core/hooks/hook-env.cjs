@@ -1,4 +1,4 @@
-// The environment of a runtime hook. Each adapter, such as tool-guard-claude.cjs, calls load
+// The environment of a runtime hook. Each entry file, such as tool-guard-claude.cjs, calls load
 // first, so that the hook and every program that it starts read the session's environment as
 // Forager wrote it when the session started, never a variable that the agent set later.
 //
@@ -6,7 +6,7 @@
 // when <home>/inputs.json and the file that its qory.session_env names both load: Forager's
 // file of the session's environment, one JSON object of names and values. Else the hook runs
 // as outside a run, with an empty environment. An inputs.json or a file of the session's
-// environment that is no JSON is an error, which load returns for the adapter to report.
+// environment that is no JSON is an error, which load returns for the entry file to report.
 'use strict';
 
 const fs = require('node:fs');

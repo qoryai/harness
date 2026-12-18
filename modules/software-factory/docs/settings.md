@@ -19,7 +19,7 @@ for its report (`modules/core/skills/running-a-workflow/SKILL.md:27`).
   agent's report before it. No qory run was tested.
 - With the variable set to `1`, Claude Code has no `run_in_background` key for an agent.
   The tool guard also denies an `Agent` or `Task` call with `run_in_background` set to true
-  (`modules/core/hooks/tool-guard.cjs:5-7`).
+  (`modules/core/hooks/tool-guard.cjs:6-7`, `modules/core/hooks/tool-calls.cjs:42-44`).
 - Other runtimes have no such setting, so the rule in the skill stays.
 - Tests: rule 6 of `scripts/check.sh` checks the key in the settings file
   (`rule_background`, `scripts/check.sh:1020-1027`) and in the compose report

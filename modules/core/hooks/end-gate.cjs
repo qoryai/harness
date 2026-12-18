@@ -1,5 +1,5 @@
-// The part of the end check that every runtime's adapter shares: it picks the artifact
-// folder and runs `checks.cjs end` on it. Each adapter, end-gate-<runtime>.cjs, turns the
+// The part of the end check that every runtime's entry file shares: it picks the artifact
+// folder and runs `checks.cjs end` on it. Each entry file, end-gate-<runtime>.cjs, turns the
 // result into what its runtime reads from a hook that runs when the session tries to end.
 //
 // The artifact folder is /tmp/qory-artifacts in a run, when QORY_RUN_ID is set and the
@@ -7,12 +7,12 @@
 // has .qory/artifacts, from CLAUDE_PROJECT_DIR up when it is set, else from the working
 // folder up, up to the folder with .git or /. So a session in a subfolder of the checkout
 // checks the checkout's folder. Claude Code gives the project folder as the hook's argument,
-// and its adapters set CLAUDE_PROJECT_DIR to it. checks.cjs end checks nothing outside a run,
+// and its entry files set CLAUDE_PROJECT_DIR to it. checks.cjs end checks nothing outside a run,
 // when the harness home has no inputs.json, so a /tmp/qory-artifacts left from an earlier run
 // never stops a session outside a run.
 //
-// The adapter lies at <home>/hooks/, where <home> is the composed harness. hook-env.cjs sets
-// QORY_HARNESS_HOME to <home>, from the adapter's path.
+// The entry file lies at <home>/hooks/, where <home> is the composed harness. hook-env.cjs
+// sets QORY_HARNESS_HOME to <home>, from the entry file's path.
 // checks.cjs lies at <home>/modules/core/skills/running-a-workflow/checks.cjs.
 //
 // In a run, qory writes a copy of the run's inputs.json at $QORY_HARNESS_HOME/inputs.json.
@@ -259,7 +259,7 @@ function endedOnPoints(root) {
 // check runs `checks.cjs end` through RUNNER and returns { status, text }. status is that of
 // checks.cjs: 0 when the session may end, 1 while it must go on with text; CRASHED when the
 // script threw; any other number, or null when the script could not run, for another
-// failure of the check itself. Every status but 0 and 1 ends the session in each adapter.
+// failure of the check itself. Every status but 0 and 1 ends the session in each entry file.
 // For a check that crashed, or exited 2 or 3, it also writes fault.json to the outbox folder,
 // when inputs.json gives one, endedOnVerdict finds no verdict of the session and endedOnPoints
 // no points.json of it, and adds a line on it to text.
@@ -286,18 +286,13 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   return { status: ran.status, text };
 }
 
-// rootOf returns the working folder of the run, read through its links and in the case of
-// its name on the disk, or null when none is known. It never reads the cwd of the hook's
-// input, which on Codex is the folder that the model gives a shell call
-// (core/src/tools/handlers/unified_exec/exec_command.rs:349-364 of Codex 0.167.2):
-// - on Claude Code, CLAUDE_PROJECT_DIR, which the adapter sets from the hook's argument;
-// - on Codex, start, the folder that the hook process runs in. Codex runs every hook in the
-//   folder of the session (core/src/hook_runtime.rs:264-269,
-//   hooks/src/engine/command_runner.rs:281).
-function rootOf(runtime, env, start = process.cwd()) {
-  let dir = null;
-  if (runtime === 'claude') dir = env.CLAUDE_PROJECT_DIR;
-  else if (runtime === 'codex') dir = start;
+// rootOf returns the working folder of the run, as root of adapter, the runtime adapter, reads
+// it from env or start, the folder that the hook process runs in, read through its links and
+// in the case of its name on the disk, or null when none is known. It never reads the cwd of
+// the hook's input, which on Codex is the folder that the model gives a shell call
+// (core/src/tools/handlers/unified_exec/exec_command.rs:349-364 of Codex 0.167.2).
+function rootOf(adapter, env, start = process.cwd()) {
+  const dir = adapter.root(env, start);
   if (typeof dir !== 'string' || dir === '') return null;
   try {
     return fs.realpathSync.native(dir);

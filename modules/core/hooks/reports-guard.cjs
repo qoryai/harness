@@ -1,4 +1,4 @@
-// The part of the guard of .reports/*.json that the adapters for Gemini CLI, Cursor and
+// The part of the guard of .reports/*.json that the entry files for Gemini CLI, Cursor and
 // Copilot CLI share. Only checks.cjs writes the JSON files under .reports/ of the artifact
 // folder: the report checks, the start counts and the count of failed end checks. On Claude
 // Code and Codex, tool-guard.cjs runs decide for each call; the other runtimes run
@@ -24,14 +24,14 @@
 // that takes its size past 8 MiB, before it reads any text: the size is the length of each
 // string, the length of each key plus 16 for each entry of an object, 8 for each item of an
 // array. In a run, a child process, with no NODE_OPTIONS in its environment, reads stdin and
-// stops at 16 MiB + 1 byte, so the adapters deny an input of more than 16 MiB before they parse
-// it, an input that does not end by 8 s with the 8 s deny, and an input that is not a JSON
-// object. The adapters of Gemini CLI, Cursor and Copilot CLI call
+// stops at 16 MiB + 1 byte, so the entry files deny an input of more than 16 MiB before they
+// parse it, an input that does not end by 8 s with the 8 s deny, and an input that is not a
+// JSON object. The entry files of Gemini CLI, Cursor and Copilot CLI call
 // safeDecide, which denies a call for which decide throws. A guard that runs past the timeout
 // of its hook lets the command run on Cursor and Copilot CLI. Outside a run decide denies
 // nothing, as checks.cjs end checks nothing there.
 //
-// The adapter lies at <home>/hooks/, and checks.cjs at
+// The entry file lies at <home>/hooks/, and checks.cjs at
 // <home>/modules/core/skills/running-a-workflow/checks.cjs, as end-gate.cjs lists.
 'use strict';
 
@@ -421,11 +421,11 @@ function decide({ kind, args, env = process.env, script = process.argv[1] }) {
 const FAILED_REASON = 'Send a smaller call: the guard failed on this call and blocks it.\n';
 
 // safeDecide returns what decide returns for call, or, when decide throws in a run, a deny with
-// FAILED_REASON and the error. The adapters call it, so that a call that the guard cannot read
+// FAILED_REASON and the error. The entry files call it, so that a call that the guard cannot read
 // is blocked.
 // HOOK_MS is the time from the start of a hook process after which safeDecide denies a call
-// before it reads it: the hook has 10 s, and the adapter of Copilot CLI calls safeDecide once
-// for each string argument of a typing tool.
+// before it reads it: the hook has 10 s, and the entry file of Copilot CLI calls safeDecide
+// once for each string argument of a typing tool.
 const HOOK_MS = 8000;
 // HOOK_CHARS is the number of characters of text, in all the strings of all the calls of one hook
 // process, over which safeDecide denies the call that crosses it: one call of 55 MB or more ran
@@ -486,10 +486,10 @@ function readStdin(env = process.env) {
   return { text: read.status === 0 ? read.stdout.toString('utf8') : '', reason: null };
 }
 
-// readGuardInput returns { input, reason } for the adapters: input is the JSON object on stdin,
+// readGuardInput returns { input, reason } for the entry files: input is the JSON object on stdin,
 // or {} when there is none. In a run, reason is the reason of readStdin for an input over the
 // limit or one that does not end in time, and UNREADABLE_REASON for stdin that is not a JSON
-// object, and the adapter denies the call with it. Outside a run, reason is null and an input that cannot be read is {}.
+// object, and the entry file denies the call with it. Outside a run, reason is null and an input that cannot be read is {}.
 function readGuardInput(env = process.env) {
   const { text, reason } = readStdin(env);
   if (reason) return { input: {}, reason };
