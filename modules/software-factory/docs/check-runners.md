@@ -60,7 +60,7 @@ show an upgrade notice when it finds such a variable.
 
 The serve command, which `preflight`, `demo` and `film` start, runs without these variables
 too. `serveEnv` also removes the run's credentials and the variables that a demo script
-types (`skills/running-a-software-workflow/lib/preflight-run.cjs:157-170`).
+types (`skills/running-a-software-workflow/lib/preflight-run.cjs:181-194`).
 
 ## The ledger steps
 
@@ -333,7 +333,7 @@ and `run targeted` its `test` command, which covers any path
 ## Secrets typed in demo scripts
 
 The replay of a setup gets only the variables that the setup types
-(`skills/running-a-software-workflow/lib/preflight-run.cjs:16-18`). A demo script must not
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:25-26`). A demo script must not
 type a variable of the run's credentials, such as `QORY_RUN_KEY`, `ANTHROPIC_API_KEY`,
 `GITLAB_TOKEN` or `BITBUCKET_TOKEN`. An entry of `denied-variables.json` matches a name, or
 a prefix such as `QORY_*`, in any case
@@ -342,7 +342,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:535-541`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:543-546`, `:610-616`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -351,15 +351,15 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:468-471`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:537-546`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:702-703`, `:1168-1169`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:699-700`, `:1166-1167`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:410-412`,
-`skills/running-a-software-workflow/lib/preflight.cjs:552-554`).
+(`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
+`skills/running-a-software-workflow/lib/preflight.cjs:628-630`).
 
 The credential list keeps its variables only from the environment of the serve command
-(`skills/running-a-software-workflow/lib/preflight-run.cjs:165-174`). The command can still
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:181-194`). The command can still
 read the environment of its parent process, the runner of the check, and of other processes
 of the same user, such as in `/proc/$PPID/environ` on Linux or with `ps eww` on macOS. In a
 walled run, those processes have only placeholders of the gateway. In a run without a wall,
@@ -399,7 +399,7 @@ folder, and copies the film, captions and frames of each scenario to
 `QORY_STEP_OUTPUT/<id>/`, and for the evidence `pictures` the pictures too. When
 demo-reviewer finds a step that a picture cannot show, `record-demos` pushes that film. It
 writes the status and output of each scenario to `.qory/film-steps.json`, the step's result
-file (`skills/running-a-software-workflow/verbs/film.cjs:1067-1106`). In `record-demos`,
+file (`skills/running-a-software-workflow/verbs/film.cjs:1065-1104`). In `record-demos`,
 `film result <id>` prints that output and exits with that status (`:1110-1148`), and
 `film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
 

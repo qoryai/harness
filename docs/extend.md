@@ -272,14 +272,16 @@ A demo surface is the part of the product that the demo scripts of Build run on,
   each `serve` row of `check-commands.json` follow (`demoAddress` and `fitsAddress` of
   `lib/check-commands.cjs` of `running-a-software-workflow`):
   - `url`: an http or https App address. A harness with no demo surface keeps this rule.
-  - `none`: no App address and no `address` of a `serve` row. `preflight`, `demo run` and
-    `film` give the replay program the serve command with `url` null, and the program starts
-    the app.
+  - `none`: no App address and no `address` of a `serve` row. `serveOf` of
+    `lib/preflight.cjs`, which `preflight`, `demo run` and `film` read the serve command with,
+    gives the replay program the serve command with `url` null, and the program starts the
+    app.
   - `pattern`: an App address, in backticks or not, that `pattern` matches whole. The verbs
     that start the app still read it as an http or https URL.
 
+  The proposal of the fast track and `film pages` still need an http or https App address.
   The lock starts the app of Verify, and adds the step `film`, only with an http or https App
-  address, so on a `none` or `pattern` surface Verify films no demo.
+  address, so on a `none` surface Verify films no demo.
 - `script_schema` and `replay` are references `<module>/<path>` of files in the modules folder
   of the harness home, with no `.` or `..` part. `script_schema` is the JSON Schema of one
   action of a demo script: the checks put it in the place of `$defs/action` of
@@ -287,7 +289,7 @@ A demo surface is the part of the product that the demo scripts of Build run on,
   `running-a-software-workflow`). Its `$defs` must not define `step` or `action`.
 - `replay` is the program that `preflight`, `demo run` and `film` start with node. It reads
   its spec as JSON on stdin and writes its result to `resultFile`, as
-  `lib/preflight-run.cjs:1-49` of `running-a-software-workflow` describes. It looks for the
+  `lib/preflight-run.cjs:1-48` of `running-a-software-workflow` describes. It looks for the
   tool of the surface first: with none, its result has `missing`, `{ part, first, why, text,
   fix }`, and a run of a script starts no app. A run with `capture` stores its frames or
   pictures in `capture.dir`.
