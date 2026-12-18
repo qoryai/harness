@@ -2840,6 +2840,16 @@ test('commands: a serve row of a module has the address that the demo surface ta
   assert.deepEqual(none.lines.slice(0, 2), ['Remove /0/address from check-commands.json of ' +
     'the module nextjs.', '  The demo surface browser-screens has no address, and the address is ' +
     '"http://localhost:3000".']);
+  // On a none surface, a serve row with no address passes, and its line names no address.
+  const plugin = surfaceHome({ kind: 'none' });
+  const rows = path.join(plugin, '..', 'example-serve');
+  fs.mkdirSync(rows);
+  fs.writeFileSync(path.join(rows, 'check-commands.json'), JSON.stringify([
+    { kind: 'serve', when: ['pnpm-lock.yaml'], command: 'node app/server.cjs' }]));
+  const plain = call({ cwd, artifacts: [], plugin }, ['commands']);
+  assert.equal(plain.status, 0, plain.out);
+  assert.ok(plain.lines.some((line) => line.startsWith('serve | node app/server.cjs')), plain.out);
+  assert.ok(!/App address|undefined/.test(plain.out), plain.out);
   const pattern = commands({ kind: 'pattern', pattern: 'tcp://.+' });
   assert.equal(pattern.status, 3, pattern.out);
   assert.equal(pattern.lines[0], 'Set /0/address of check-commands.json of the module nextjs ' +
