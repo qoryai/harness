@@ -762,12 +762,10 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
   const declared = /\n {2}tracks:\n((?: {4}.*\n| {6}.*\n| {8}.*\n)+) {2}processes:\n/.exec(yaml);
   assert.ok(declared, 'tracks sits before processes');
   assert.equal(declared[1].replace(/\s+/g, ' ').trim(),
-    '- id: standard name: Standard description: >- Shape writes a spec and acceptance ' +
-    'criteria. Build then plans, tests and reviews the change. ' +
-    '- id: fast-track name: Fast track description: >- For a small change to a text, a ' +
-    'button name or the look (colour, typography, spacing, borders, corner radius or ' +
-    'shadows) that keeps what the product does. The work item skips Shape and Verify\'s ' +
-    'run. One session makes the change, and one short review reads it.');
+    '- id: standard name: Standard description: Spec, plan, build, tests and review. ' +
+    '- id: fast-track name: Fast track description: A small change to a text or the look. ' +
+    'hint: Colour, spacing and the like, keeping what the product does. Skips Shape and ' +
+    'Verify\'s run, with one short review.');
   const gates = yaml.split('\n').filter((line) => /^ {10}gate: /.test(line));
   // Build's gate has kind none: Qory Apiary records its approval with no member. So do the
   // one stages of Resolve conflicts, Analyze feedback, Fix failed checks and Update from base,

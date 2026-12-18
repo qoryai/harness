@@ -326,8 +326,8 @@ test('Explore states the limit of 300 characters for the reason of the standard 
   // check reads first, so the text states the limit.
   const text = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
     'workflow-analyze-request/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(text.includes('On the standard track, it is one sentence of at most 300 ' +
-    'characters on why the change is not a small change'));
+  assert.ok(text.includes('On the standard track, it is one short sentence of about 12 ' +
+    'words, at most 300 characters, on why the change is not a small change'));
 });
 
 // withCommands returns a fast-track proposal fixture whose ## Commands has rows.

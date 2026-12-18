@@ -140,9 +140,9 @@ file: this report file is the one exception."
 
    `<id>` is `fast-track` for "Fast track: …" in `## Track` of `proposal.md`, and `standard`
    for "Standard track.". On the fast track, `<reason>` is the text after "Reason: " in
-   `## Track`, unchanged. On the standard track, it is one sentence of at most 300
-   characters on why the change is not a small change. In the double quotes, write a `\`
-   before each double quote, dollar sign, backtick and backslash of `<reason>`.
+   `## Track`, unchanged. On the standard track, it is one short sentence of about 12 words,
+   at most 300 characters, on why the change is not a small change. In the double quotes,
+   write a `\` before each double quote, dollar sign, backtick and backslash of `<reason>`.
 
 ## Module commands
 
