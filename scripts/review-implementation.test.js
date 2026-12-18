@@ -178,14 +178,14 @@ test('the session runs screens and passes the line of the files that the script 
     'as `file`, in the form that `judging-findings` lists.');
   assert.doesNotMatch(rest, /step 7/);
   // An earlier finding of the script follows the lines of the prompt; a judged one is judged
-  // again in a review session, and a session for this review alone gets no line, so it stays
+  // again in a review session, and the session of a hook's agent gets no line, so it stays
   // open.
   says(steps, 'In a review session, close an earlier finding of this step whose proof is a ' +
     '`failing check` as `dismissed`.');
   says(steps, 'Judge the `file` of each other earlier finding of this step from the diff ' +
     'again, and repeat it or close it as `fixed`.');
-  says(steps, 'In a session that qory starts for this review alone, neither repeat nor close ' +
-    'an earlier finding of this step: it stays open.');
+  says(steps, 'In the session of a hook\'s agent, neither repeat nor close an earlier finding ' +
+    'of this step: it stays open.');
   says(section(checking, 'Earlier findings'), 'for the findings of your role, except a ' +
     'finding of step 7 that stays open as that step lists.');
   const judging = skill('judging-findings');

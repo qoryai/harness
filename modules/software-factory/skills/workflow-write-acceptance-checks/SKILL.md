@@ -29,9 +29,10 @@ reviewer and the questions writer.
    again", and run no later step. With "Full run: the work item has no acceptance
    criteria", do "No check to write" with "No acceptance checks: the work item has no
    acceptance criteria.", and run no later step.
-2. Read `<folder>/build-plan/main/v<N>/build-plan.md`, with `<N>` the `newest_version` of
-   `build-plan`, and `<folder>/acceptance-criteria/main/v<M>/acceptance-criteria.json`, with
-   `<M>` the `number` of the version that `approved_version` of `acceptance-criteria` names.
+2. Read `<folder>/build-plan/main/v<N>/build-plan.md` and
+   `<folder>/acceptance-criteria/main/v<M>/acceptance-criteria.json`. In `index.json`, `<N>`
+   is the `newest_version` of `build-plan`, and `<M>` the `number` of the version that
+   `approved_version` of `acceptance-criteria` names.
 
    A check path is a relative path with no space and no `.` or `..` part, whose file name
    has an extension. Take these facts:
