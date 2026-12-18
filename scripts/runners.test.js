@@ -4078,7 +4078,8 @@ test('every verb in a run: a line in exclude_lines of the report is the finding'
     ['scope', 'deliverable:d-1', ...inputs], ['freeze', 'deliverable:d-1', ...inputs]]) {
     const got = call(dir, argv, { plugin });
     // scope <step> and freeze <step> exit 0 with a finding, which their lines show.
-    if (['scope', 'freeze'].includes(argv[0])) assert.equal(got.status, 0, got.out);
+    if (argv[0] === 'freeze') answered(got);
+    else if (argv[0] === 'scope') assert.equal(got.status, 0, got.out);
     else assert.notEqual(got.status, 0, `${argv.join(' ')}: ${got.out}`);
     assert.deepEqual(got.lines.slice(0, 2), EXCLUDED_LINK, argv.join(' '));
   }
