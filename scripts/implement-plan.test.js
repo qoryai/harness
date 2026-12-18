@@ -1435,6 +1435,13 @@ test('a build that needs a variable that is not set ends the step with a point, 
   assert.equal(call('step', 'end', 'deliverable:d-2', 'failed', '--report', written,
     '--attempt', DEVELOPER).status, 0);
   assert.equal(commitChanges(w, 'Start the export with a header line').status, 0);
+  contains(text, 'then run `<skill folder>/checks.cjs revert-attempt --base <base>`');
+  const base = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1).base;
+  assert.equal(base, first);
+  const reverted = call('revert-attempt', '--base', base);
+  assert.equal(reverted.status, 0, reverted.out + reverted.err);
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD^{tree}'),
+    git(w.repo, w.env, 'rev-parse', `${first}^{tree}`));
   const pushed = git(w.repo, w.env, 'rev-parse', 'HEAD');
   contains(text, '`<skill folder>/checks.cjs report-build --variables <names> --inputs ' +
     '<inputs>`');
@@ -1462,24 +1469,28 @@ test('a build that needs a variable that is not set ends the step with a point, 
   assert.equal(begun.status, 0, begun.out);
   assert.equal(begun.lines.at(-1), 'Run deliverable:d-2 as pass 2: start its agent, then run ' +
     'step end.');
-  // The change is there already, so the developer changes no file.
+  // The developer makes the change again, and freeze commits it.
+  for (const [file, code] of [['src/orders.cjs', HEADER], ['tests/header.test.cjs', HEADER_TEST]]) {
+    writeFile(w, file, code);
+  }
   const kept = report(w, 'software-developer', writerReport(['src/orders.cjs',
     'tests/header.test.cjs'], 'The export starts with a header line.'));
   assert.equal(again('report', 'software-developer', kept).status, 0);
   assert.equal(checksOf(w, again, 'deliverable:d-2', TARGETED_2), true);
   const frozen = again('freeze', 'deliverable:d-2', '--inputs', w.inputs);
   assert.equal(frozen.status, 0, frozen.out);
-  assert.equal(frozen.lines.length, 1, frozen.out);
-  assert.match(frozen.lines[0], /^Froze no new commit for deliverable:d-2: no change; /);
+  assert.match(frozen.lines.at(-1), /^Froze deliverable:d-2 as commit [0-9a-f]{40}: /);
+  const redone = git(w.repo, w.env, 'rev-parse', 'HEAD');
   const done = again('step', 'end', 'deliverable:d-2', 'done', '--report', kept, '--attempt',
     DEVELOPER);
   assert.equal(done.status, 0, done.out + done.err);
   assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((one) =>
     [one.id, one.pass, one.state]), [['deliverable:d-1', 1, 'done'],
     ['deliverable:d-2', 1, 'failed'], ['deliverable:d-2', 2, 'done']]);
-  // The pull request has the commit of d-1 as its step; the commit of d-2 is on the branch.
+  // The pull request has the commit of each step.
   const { handoff } = submit(w, again);
-  assert.deepEqual(JSON.parse(read(handoff)).steps, [{ commit: first, step: 'deliverable:d-1' }]);
+  assert.deepEqual(JSON.parse(read(handoff)).steps, [{ commit: first, step: 'deliverable:d-1' },
+    { commit: redone, step: 'deliverable:d-2' }]);
 });
 
 test('the session withdraws the demo script of removed scenario-2 once', () => {

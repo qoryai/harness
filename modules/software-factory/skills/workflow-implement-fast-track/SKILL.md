@@ -184,12 +184,14 @@ Set no value of the variable: take none from `.env.example`, and guess none.
 2. When its last line says red and its output says that the same variables are not set:
    1. Run `step end <step> failed --report <file>`, with the report of the developer and
       `--attempt <agent>,developer,thinking`.
-   2. Run `<skill folder>/checks.cjs report-build --fast --variables <names> --inputs
+   2. Run `<skill folder>/checks.cjs revert-attempt --base <base>`, with the `base` of the
+      last row of `steps` in `<folder>/.reports/build-ledger.json`. qory pushes the commit
+      and its revert, and the next run does the step again as its next pass.
+   3. Run `<skill folder>/checks.cjs report-build --fast --variables <names> --inputs
       <inputs>`, with the names of those variables split by commas, such as
       `SITE_URL,API_KEY`. With 2, 3 or 4, end as "Failures" lists for the checks script.
-   3. End as "Points" of `running-a-workflow` lists, from its `check points` on, with the
-      `points.json` of step 2.2, and no other point. The commit of step 6 stays, and qory
-      pushes it.
+   4. End as "Points" of `running-a-workflow` lists, from its `check points` on, with the
+      `points.json` of step 2.3, and no other point.
 3. Otherwise, do "A step that fails" for that `run`, with its lines or the lines that the
    developer quotes.
 

@@ -487,6 +487,12 @@ accepts `variables` only with `run_again`: 1 to 32 different names, each of the 
 (`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`). The pattern
 stands in for the pattern of qory's verdict schema, which does not state one yet.
 
+Before `report-build`, the session commits the step's change and runs `revert-attempt --base`
+with the `base` of the step's row, on both tracks. qory pushes both commits, and the next run
+starts on the revert: `step begin` runs the step as its next pass, its change is a new commit
+that the proof and `steps` of `pull-request.json` take, and the change of the stopped pass is
+in no step.
+
 ## The changed files of every folder
 
 `files` lists the change of the working folder, then the change of each other folder of

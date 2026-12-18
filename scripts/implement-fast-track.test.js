@@ -1412,7 +1412,7 @@ const NEEDS_URL = 'node -e "if (!process.env.SITE_URL) { console.log(\'Missing r
   'var: SITE_URL\'); process.exit(1); }"';
 
 test('a build red for a variable that is not set, also on the start commit, ends the step ' +
-  'with one point of its names, and keeps the commit', () => {
+  'with one point of its names, and the next session does the step again', () => {
   const w = work({ build: true });
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
@@ -1442,6 +1442,14 @@ test('a build red for a variable that is not set, also on the start commit, ends
   const failed = call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
     DEVELOPER);
   assert.equal(failed.status, 0, failed.out + failed.err);
+  // The session reverts the commit to the base of the step's row.
+  contains(text, 'Run `<skill folder>/checks.cjs revert-attempt --base <base>`, with the `base` ' +
+    'of the last row of `steps`');
+  const base = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1).base;
+  assert.equal(base, w.startCommit);
+  const reverted = call('revert-attempt', '--base', base);
+  assert.equal(reverted.status, 0, reverted.out + reverted.err);
+  assert.match(reverted.lines.at(-1), /^Reverted to the tree of [0-9a-f]{12} in commit /);
   contains(text, '`<skill folder>/checks.cjs report-build --fast --variables <names> --inputs ' +
     '<inputs>`');
   const built = call('report-build', '--fast', '--variables', 'SITE_URL', ...I(w));
@@ -1455,8 +1463,26 @@ test('a build red for a variable that is not set, also on the start commit, ends
   assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
     [`run verdict escalate --points ${points}`]);
   assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
-  // The commit stays for qory's push.
-  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), commit);
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD^'), commit);
+  // The next session starts at the pushed revert, with the variable set, and does the step as
+  // pass 2: the change, the four checks, the report and the output file.
+  const next = laterSession(w);
+  next.env.SITE_URL = 'http://localhost:3000';
+  const begun = begin(w, next);
+  assert.equal(begun.lines.at(-1), 'Run small-change as pass 2: start its agent, then run ' +
+    'step end.');
+  const again = changed(w, next, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]]);
+  const redone = commitChange(w, 'Change the label "Go" to "OK"');
+  assert.deepEqual(checks(w, next).map(([verb, got]) => [verb, got.status, got.lines.at(-1)]),
+    [['prove', 0, `Passed: 2 changed paths prove "${TEXT_KIND}".`],
+      ['run lint', 0, `Ran lint on ${redone.slice(0, 12)}: green.`],
+      ['run build', 0, `Ran build on ${redone.slice(0, 12)}: green.`],
+      ['freeze small-change', 0, `Passed: 2 changed paths prove "${TEXT_KIND}", 1 commit with ` +
+        'no key.']]);
+  assert.equal(next('step', 'end', 'small-change', 'done', '--report', again, '--attempt',
+    DEVELOPER).status, 0);
+  const { handoff } = submit(w, next);
+  assert.deepEqual(JSON.parse(read(handoff)).steps, [{ commit: redone, step: 'small-change' }]);
 });
 
 test('a red freeze ends the session with the cause of its lines', () => {
