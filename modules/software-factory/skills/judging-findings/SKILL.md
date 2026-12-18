@@ -16,7 +16,7 @@ points of feedback. A failing test is a failed required check.
 ## The values of the review
 
 - In a session for this review alone, `inputs.json` has `qory.review`.
-  Read each value from `qory.review`.
+  Read each value from `qory.review`, and `previous_findings` from `qory.hook_session`.
 - In a session of `review-implementation`, `inputs.json` has `qory.review_session`.
   Read each value from `qory.review_session`, which qory writes: `commit`,
   `commit_folder`, `diff`, `suite_result` and, when qory writes them, `repositories`,

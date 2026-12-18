@@ -4623,6 +4623,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A review in a session of its own reads `previous_findings` from `qory.hook_session`, where
+  qory writes it. Before, `judging-findings` sent it to `qory.review`, which has no such value.
+- On the fast track, a session with no commit and no open finding fails with the one cause
+  "the run changed nothing". Before, the skill also gave "the session changed no file".
 - The points "The feedback ... changes the approved criteria." and "The run wrote no text
   of the change, because ..." no longer claim what a member or qory will do next.
 - The Add AC-N option of the question about a screen change with no demo proposes the
