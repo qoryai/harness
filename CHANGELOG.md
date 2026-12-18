@@ -15,6 +15,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   lock take any format name, and the build plan check, `check-commands.json`, the lock and
   the run check that a composed module reads it: the finding lists the formats that the
   modules read. Two modules that ship one format stop the run with exit 3.
+- A targeted row of `check-commands.json` and of the build plan's `## Commands` has a
+  rerun template: `rerun`, and the column `Rerun` after `Result format`, a command or
+  `none`. Each failed test runs once more alone with the template, filled with its `{file}`,
+  `{classname}` and `{name}` as arguments of the shell, under the limits of the reruns by
+  file. Every `## Commands` table of a build plan and a proposal has the column.
 - A check whose output says that a variable is not set runs once more, on the start commit:
   `run <kind> --start` runs it in a copy of the checkout outside the working folder, with the
   files that git ignores, and removes the copy. When it is red there too for the same

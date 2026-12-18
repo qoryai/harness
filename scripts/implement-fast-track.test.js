@@ -339,9 +339,9 @@ Reason: only the words that a person reads change.
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-${serve ? `| serve | \`node app.cjs\` | none | none | none | repository: \`package.json:15\` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+${serve ? `| serve | \`node app.cjs\` | none | none | none | none | repository: \`package.json:15\` |
 
 App address: \`${serve}\`
 ` : ''}`;
@@ -802,8 +802,8 @@ function inFolder(w, name) {
   fs.writeFileSync(path.join(folder, 'locales/en.json'), EN('Go'));
   fs.writeFileSync(path.join(folder, 'tool/lint.cjs'), LINT.replace("['src', 'locales']",
     "['locales']"));
-  const table = ['| Kind | Command | Test files | Result file | Result format | Source |',
-    '|---|---|---|---|---|---|'].join('\n');
+  const table = ['| Kind | Command | Test files | Result file | Result format | Rerun | Source |',
+    '|---|---|---|---|---|---|---|'].join('\n');
   for (const root of [w.artifacts, w.store, w.start]) {
     const file = path.join(root, 'proposal/main/v1/proposal.md');
     fs.writeFileSync(file, `${read(file)}\n## Commands in ${name}\n\n${table}\n`);

@@ -174,18 +174,18 @@ App address: \`http://localhost:3000/\`
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`qory.yaml\` |
-| serve | \`npm run dev\` | none | none | none | found: \`package.json:6\` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | none | repository: \`qory.yaml\` |
+| serve | \`npm run dev\` | none | none | none | none | found: \`package.json:6\` |
 `;
 
 // OLD_ROWS are the rows of the kinds that a build plan had before the repository's qory.yaml
 // set lint, types, build and the full suite.
-const OLD_ROWS = ['| full | `npm test` | none | `reports/junit.xml` | junit | found: `package.json:12` |',
-  '| lint | none | none | none | none | The storefront has no linter. |',
-  '| types | `npx tsc --noEmit` | none | none | none | found: `package.json:9` |',
-  '| build | none | none | none | none | `package.json` has no build script. |'];
+const OLD_ROWS = ['| full | `npm test` | none | `reports/junit.xml` | junit | none | found: `package.json:12` |',
+  '| lint | none | none | none | none | none | The storefront has no linter. |',
+  '| types | `npx tsc --noEmit` | none | none | none | none | found: `package.json:9` |',
+  '| build | none | none | none | none | none | `package.json` has no build script. |'];
 
 const section = (title) => `## ${title}\n\nNone.\n`;
 const REPORT_FULL = ['Summary', 'Steps', 'Review rounds', 'Replies', 'Checks', 'Counts',
@@ -2767,14 +2767,14 @@ test('build-plan: in the session, the scenario of a row shows each of its criter
 test('build-plan: each kind of command once, its source, and serve for a Demo criterion', () => {
   fails(push(fixture(), 'build-plan', planFile(`${PLAN}| style | none | none | none | none | No style. |\n`)),
     /^Set the kind "style" in ## Commands of build-plan.md to one of the 2 kinds\. The kinds are targeted, serve\.$/);
-  fails(push(fixture(), 'build-plan', planFile(`${PLAN}| serve | \`npm start\` | none | none | none | found: \`package.json:7\` |\n`)),
+  fails(push(fixture(), 'build-plan', planFile(`${PLAN}| serve | \`npm start\` | none | none | none | none | found: \`package.json:7\` |\n`)),
     /^Give the kind serve one row in ## Commands of build-plan.md\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('found: `package.json:6`', 'package.json'))),
     /^Write the Source of serve in build-plan.md in one of its four forms\. The forms are "repository: <file>", "module: <name>", "found: <file>:<line>" and "plan: d-<N>"\. The Source is "package.json"\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace(/\| serve .*\n/, ''))),
     /^Add the kind serve to ## Commands of build-plan.md\. A criterion is planned as Demo\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace(/\| serve .*\n/,
-    '| serve | none | none | none | none |  |\n'))),
+    '| serve | none | none | none | none | none |  |\n'))),
   /^Write in Source why serve has no command in build-plan.md\.$/);
 });
 
@@ -2819,7 +2819,7 @@ test('build-plan: a plan with a serve row has the address of the app in its Summ
     .replace(/\| serve .*\n/, '')));
   assert.ok(!noServe.lines.some((line) => /App address/.test(line)), noServe.out);
   // A serve row with the command none starts no app, so it needs no address either.
-  const SERVE_NONE = '| serve | none | none | none | none | The job has no screen. |\n';
+  const SERVE_NONE = '| serve | none | none | none | none | none | The job has no screen. |\n';
   const noCommand = push(fixture(), 'build-plan', planFile(PLAN.replace(`${ADDRESS}\n`, '')
     .replace(/\| serve .*\n/, SERVE_NONE)));
   assert.ok(!noCommand.lines.some((line) => /App address/.test(line)), noCommand.out);
@@ -2860,14 +2860,14 @@ test('build-plan: a targeted row, and the rows of an older plan count for nothin
 
 // ---- The cells of ## Commands ---------------------------------------------------------------
 
-const TARGETED = '| targeted | `npm test --` | `**` | `reports/junit.xml` | junit | repository: `qory.yaml` |';
+const TARGETED = '| targeted | `npm test --` | `**` | `reports/junit.xml` | junit | none | repository: `qory.yaml` |';
 // targetedRows returns PLAN with rows in place of its targeted row.
 const targetedRows = (...rows) => {
   assert.ok(PLAN.includes(TARGETED));
   return PLAN.replace(TARGETED, rows.join('\n'));
 };
-const unit = (tests) => `| targeted | \`npm test --\` | ${tests} | \`reports/junit.xml\` | junit | repository: \`qory.yaml\` |`;
-const e2e = (tests, command = 'npm run e2e {path}') => `| targeted | \`${command}\` | ${tests} | \`reports/e2e.xml\` | junit | found: \`package.json:9\` |`;
+const unit = (tests) => `| targeted | \`npm test --\` | ${tests} | \`reports/junit.xml\` | junit | none | repository: \`qory.yaml\` |`;
+const e2e = (tests, command = 'npm run e2e {path}') => `| targeted | \`${command}\` | ${tests} | \`reports/e2e.xml\` | junit | none | found: \`package.json:9\` |`;
 
 // softwareLibrary returns the library of core with the three libraries of
 // running-a-software-workflow that read the commands of a plan.
@@ -2924,7 +2924,7 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
   }
   // A second row with no command, and ${path} of a shell, are no finding.
   passes(push(fixture(), 'build-plan', planFile(targetedRows(
-    '| targeted | none | none | none | none | The tool runs no folder. |',
+    '| targeted | none | none | none | none | none | The tool runs no folder. |',
     e2e('`e2e/**`', 'OUT=${path} npm run e2e')))), 'build-plan');
   // In a checkout, a tracked file that the Test files of both rows match is a finding too,
   // with the rows as the table numbers them.
@@ -2937,7 +2937,7 @@ test('build-plan: a targeted row per test tool, and no tracked file of two rows'
   passes(push(fixture(), 'build-plan', planFile(two)), 'build-plan');
   // Another kind keeps one row.
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve |',
-    '| serve | none | none | none | none | No app. |\n| serve |'))),
+    '| serve | none | none | none | none | none | No app. |\n| serve |'))),
   /^Give the kind serve one row in ## Commands of build-plan.md\.$/);
 });
 
@@ -2952,8 +2952,8 @@ test('build-plan: the targeted lines of the vitest and playwright modules pass t
   }
   const plugin = path.join(home, 'modules', 'core');
   const asRow = (line) => {
-    const [kind, command, tests, result, format, source] = line.split(' | ');
-    return `| ${kind} | \`${command}\` | ${tests} | \`${result}\` | ${format} | ${source} |`;
+    const [kind, command, tests, result, format, rerun, source] = line.split(' | ');
+    return `| ${kind} | \`${command}\` | ${tests} | \`${result}\` | ${format} | ${rerun} | ${source} |`;
   };
   const targeted = (cwd, name) => {
     const verb = call({ cwd, artifacts: [], plugin }, ['commands']);
@@ -3010,7 +3010,7 @@ test('build-plan: the Test files of a row are globs in backticks, or none', () =
   exactly(push(fixture(), 'build-plan', planFile(serve('`src/**`'))),
     'Write none in the Test files of serve in build-plan.md: only targeted has test files.');
   // A row with no command has none in each cell.
-  const off = (cells) => targetedRows(`| targeted | none | ${cells} | The repository has ` +
+  const off = (cells) => targetedRows(`| targeted | none | ${cells} | none | The repository has ` +
     'no runner. |');
   passes(push(fixture(), 'build-plan', planFile(off('none | none | none'))), 'build-plan');
   for (const cell of ['`**`', '**']) {
@@ -3021,6 +3021,28 @@ test('build-plan: the Test files of a row are globs in backticks, or none', () =
     'Write none in the Result file of targeted in build-plan.md: the row has no command.');
   exactly(push(fixture(), 'build-plan', planFile(off('none | none | tap'))),
     'Write none in the Result format of targeted in build-plan.md: the row has no Result file.');
+});
+
+test('build-plan: a Rerun is none, or a targeted command that names the failed test', () => {
+  const targeted = (cell) => PLAN.replace('| `reports/junit.xml` | junit | none | repository:',
+    `| \`reports/junit.xml\` | junit | ${cell} | repository:`);
+  assert.notEqual(targeted('x'), PLAN);
+  for (const cell of ["`npm test -- -t '{name}'`", '`npx vitest run {file}`']) {
+    passes(push(fixture(), 'build-plan', planFile(targeted(cell))), 'build-plan');
+  }
+  exactly(push(fixture(), 'build-plan', planFile(targeted('`npm test`'))), 'Write {file}, ' +
+    '{classname} or {name} in the Rerun of targeted in build-plan.md.\nA rerun command runs one ' +
+    'failed test, so it names the test.');
+  exactly(push(fixture(), 'build-plan', planFile(targeted('`npm test -- {path}`'))), 'Remove ' +
+    '{path} and {folder} from the Rerun of targeted in build-plan.md.\nA rerun command runs one ' +
+    'failed test, by {file}, {classname} or {name}.');
+  exactly(push(fixture(), 'build-plan', planFile(targeted(''))), 'Write a command or none in the ' +
+    'Rerun of targeted in build-plan.md: the cell is empty.');
+  const serve = PLAN.replace('| serve | `npm run dev` | none | none | none | none |',
+    '| serve | `npm run dev` | none | none | none | `x {name}` |');
+  assert.notEqual(serve, PLAN);
+  exactly(push(fixture(), 'build-plan', planFile(serve)), 'Write none in the Rerun of serve in ' +
+    'build-plan.md: only targeted has a rerun command.');
 });
 
 test('build-plan: the Result format of a row with a Result file has a reader', () => {
@@ -3079,7 +3101,7 @@ test('build-plan: a targeted command has one placeholder at most, another kind n
 
 test('build-plan: a locked row and a table with four columns are findings', () => {
   exactly(push(fixture(), 'build-plan', planFile(PLAN.replace('| serve |',
-    '| locked | `npm test -- tests/acceptance` | none | `reports/junit.xml` | junit | repository: `qory.yaml` |\n| serve |'))),
+    '| locked | `npm test -- tests/acceptance` | none | `reports/junit.xml` | junit | none | repository: `qory.yaml` |\n| serve |'))),
   'Remove the locked row from ## Commands of build-plan.md: the table has no kind locked.\n' +
     'The command of a locked check comes from a targeted row of the build plan.');
   const old = PLAN.replace(/(## Commands\n\n)[^]*$/, '$1| Kind | Command | Result file | Source |\n' +
@@ -3087,15 +3109,15 @@ test('build-plan: a locked row and a table with four columns are findings', () =
   assert.notEqual(old, PLAN);
   const result = push(fixture(), 'build-plan', planFile(old));
   assert.equal(result.status, 1, result.out);
-  assert.deepEqual(result.lines.slice(0, 2), ['Put a table with these 6 columns in ' +
+  assert.deepEqual(result.lines.slice(0, 2), ['Put a table with these 7 columns in ' +
     '## Commands of build-plan.md.', '  The columns are Kind, Command, Test files, Result ' +
-    'file, Result format, Source.']);
+    'file, Result format, Rerun, Source.']);
 });
 
 test('the plan reader returns the rows of each kind, and rowsFor the rows of the paths', () => {
   const lib = softwareLibrary();
   const md = targetedRows(unit('`**/*.test.ts`, `**/*.test.tsx`'), e2e('`e2e/**`'),
-    '| targeted | `go test ./{folder}/...` | `**/*_test.go` | `reports/go.xml` | junit | found: `go.mod:1` |');
+    '| targeted | `go test ./{folder}/...` | `**/*_test.go` | `reports/go.xml` | junit | none | found: `go.mod:1` |');
   const commands = lib.commandsOf(md);
   assert.deepEqual(commands.targeted.map((row) => [row.row, row.command, row.tests,
     row.resultFile, row.format]), [
@@ -3104,7 +3126,7 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
     [3, 'go test ./{folder}/...', ['**/*_test.go'], 'reports/go.xml', 'junit'],
   ]);
   assert.deepEqual(commands.serve, [{ row: 4, command: 'npm run dev', tests: null,
-    resultFile: null, format: null, source: 'found: `package.json:6`' }]);
+    resultFile: null, format: null, rerun: null, source: 'found: `package.json:6`' }]);
   assert.equal(lib.oneRow(commands, 'serve').command, 'npm run dev');
   assert.equal(lib.oneRow(commands, 'locked'), undefined);
   // Catches: the stop of one targeted row, which no caller needs: oneRow returns the
@@ -3112,7 +3134,7 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.equal(lib.oneRow(commands, 'targeted').row, 1);
   assert.equal(lib.oneRow(lib.commandsOf(targetedRows(e2e('`e2e/**`'))), 'targeted').command,
     'npm run e2e {path}');
-  const reason = '| targeted | none | none | none | none | The tool runs no folder. |';
+  const reason = '| targeted | none | none | none | none | none | The tool runs no folder. |';
   // A row with a command after a row with none is the row, and ${path} of a shell is no
   // placeholder.
   const second = lib.oneRow(lib.commandsOf(targetedRows(reason,
@@ -3149,7 +3171,7 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.equal(lib.fill('tool src/{folder}/x', ['.']), 'tool src/x');
   // A row with the Command none and Test files matches as any row, with the command null.
   const idle = lib.rowsFor({ version: 4, commands: lib.commandsOf(targetedRows(
-    '| targeted | none | `docs/**` | none | none | The tool runs no folder. |')) },
+    '| targeted | none | `docs/**` | none | none | none | The tool runs no folder. |')) },
   [{ path: 'docs/a.md' }]);
   assert.deepEqual(idle.map((one) => [one.row.row, one.row.command, one.values]),
     [[1, null, ['docs/a.md']]]);
@@ -3194,8 +3216,8 @@ test('the schema of check-commands.json and the table read one placeholder rule'
 });
 
 test('build-plan: a Source of the form plan: d-<N> cites a step of the plan', () => {
-  const rows = ['| serve | `npm run dev` | none | none | none | found: `package.json:6` |',
-    '| targeted | `npm test --` | `**` | `reports/junit.xml` | junit | repository: `qory.yaml` |'];
+  const rows = ['| serve | `npm run dev` | none | none | none | none | found: `package.json:6` |',
+    '| targeted | `npm test --` | `**` | `reports/junit.xml` | junit | none | repository: `qory.yaml` |'];
   const cite = (id, to = rows) => to.reduce((plan, row) => plan.replace(row,
     row.replace(/\| [^|]* \|$/, `| plan: ${id} |`)), PLAN);
   assert.notEqual(cite('d-1'), PLAN);
@@ -3220,7 +3242,7 @@ test('build-plan: the columns of both tables', () => {
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| Files |', '| Paths |'))),
     /^Put a table with the columns Id, Change, Criteria, Files, Check in ## Deliverables/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| Source |', '| From |'))),
-    /^Put a table with these 6 columns in ## Commands of build-plan\.md\. The columns are Kind, Command, Test files, Result file, Result format, Source\.$/);
+    /^Put a table with these 7 columns in ## Commands of build-plan\.md\. The columns are Kind, Command, Test files, Result file, Result format, Rerun, Source\.$/);
 });
 
 test('build-plan: one table in each section that the check reads', () => {
@@ -3238,8 +3260,8 @@ test('build-plan: one table in each section that the check reads', () => {
       'Put the rows of ## Deliverables of build-plan.md in one table: it has 2 tables.');
   }
   // A second table in ## Commands with a second lint row.
-  const commands = `${PLAN}\n| Kind | Command | Test files | Result file | Result format | Source |\n|---|---|---|---|---|---|\n` +
-    '| lint | `npm run lint` | none | none | none | repository: `package.json` |\n';
+  const commands = `${PLAN}\n| Kind | Command | Test files | Result file | Result format | Rerun | Source |\n|---|---|---|---|---|---|---|\n` +
+    '| lint | `npm run lint` | none | none | none | none | repository: `package.json` |\n';
   exactly(push(fixture(), 'build-plan', planFile(commands)),
     'Put the rows of ## Commands of build-plan.md in one table: it has 2 tables.');
   // A third table, with other columns, gets the line to remove it.
@@ -3249,7 +3271,7 @@ test('build-plan: one table in each section that the check reads', () => {
     assert.deepEqual(result.lines.slice(0, -1), [
       'Remove the table with the columns "a" from ## Commands of build-plan.md.',
       '  The check reads only the table with the columns Kind, Command, Test files, Result ' +
-        'file, Result format, Source.',
+        'file, Result format, Rerun, Source.',
       'Put the rows of ## Commands of build-plan.md in one table: it has 2 tables.',
     ], result.out);
   }

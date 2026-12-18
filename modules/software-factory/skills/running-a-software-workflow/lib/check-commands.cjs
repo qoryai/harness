@@ -38,9 +38,13 @@ const BY_TESTS = new Set(['targeted']);
 // A placeholder of a command: {path} or {folder} with no $ directly before it. The schema of
 // check-commands.json has the same pattern, and the code that fills a command reads it here.
 const PLACEHOLDER = /(?<!\$)\{(?:path|folder)\}/g;
+// The fields of a failed test that a rerun template of a targeted row takes, in the order of
+// their positional parameters, and a placeholder of one, by the rule of PLACEHOLDER.
+const RERUN_FIELDS = Object.freeze(['file', 'classname', 'name']);
+const RERUN_PLACEHOLDER = /(?<!\$)\{(?:file|classname|name)\}/g;
 // The columns of the table ## Commands of a build plan and of a proposal.
 const COMMAND_COLUMNS = ['Kind', 'Command', 'Test files', 'Result file', 'Result format',
-  'Source'];
+  'Rerun', 'Source'];
 
 module.exports = (lib) => {
   const { Missing, cut, globs, moduleFolders, plainLine, quote, readFile, schema, short } = lib;
@@ -328,12 +332,18 @@ module.exports = (lib) => {
   }
 
   // lineText returns the line of a command as the verb prints it: the kind, the command, the
-  // globs of tests, each in backticks, the result file, its format and the module, with none
-  // for a member that the row lacks. The App address of serve is on the line after it.
+  // globs of tests, each in backticks, the result file, its format, the rerun template and the
+  // module, with none for a member that the row lacks. The App address of serve is on the line
+  // after it.
   const lineText = ({ kind, module, row }) => [kind, row.command,
     row.tests ? row.tests.map((glob) => `\`${glob}\``).join(', ') : 'none',
     row.result ? row.result.file : 'none', row.result ? row.result.format : 'none',
-    `module: ${module}`].join(' | ') + (row.address ? `\nApp address: ${row.address}` : '');
+    row.rerun || 'none', `module: ${module}`].join(' | ') +
+    (row.address ? `\nApp address: ${row.address}` : '');
+
+  // rerunFields returns each placeholder of template, a rerun template, in order, such as
+  // ['{name}'].
+  const rerunFields = (template) => template.match(RERUN_PLACEHOLDER) || [];
 
   // offeredCommands returns { lines, findings } of the modules of plugin for the checkout whose
   // top folder is top, with the picks of settings, the object software-factory. A failed git
@@ -418,7 +428,8 @@ module.exports = (lib) => {
   return {
     offeredCommands, lineText, moduleSource, checkoutFiles, isTop, sharedFile, placeholders,
     testsRule,
-    testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
+    testFiles, COMMAND_COLUMNS, PLACEHOLDER, RERUN_FIELDS, rerunFields, moduleRows, applies,
+    listed,
     CHANGE_FILE, APP_IMAGES_FILE, fileLabel,
     // The kinds whose row has Test files and whose command may have a placeholder, in words
     // with a verb, as kindWords returns them.

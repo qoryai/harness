@@ -262,13 +262,13 @@ The export.
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| lint | none | none | none | none | The repository has no linter. |
-| types | none | none | none | none | The repository has no types. |
-| build | none | none | none | none | The repository has no build. |
-| targeted | \`true {path}\` | \`tests/**\` | \`out/junit.xml\` | junit | repository: Makefile |
-| full | \`true\` | none | \`out/junit.xml\` | junit | repository: Makefile |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| lint | none | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | none | The repository has no types. |
+| build | none | none | none | none | none | The repository has no build. |
+| targeted | \`true {path}\` | \`tests/**\` | \`out/junit.xml\` | junit | none | repository: Makefile |
+| full | \`true\` | none | \`out/junit.xml\` | junit | none | repository: Makefile |
 `;
 
 test('the commands of the skill keep a fix inside the plan and take one outside it back', () => {

@@ -101,9 +101,67 @@ when the ticket, the spec or an answer asks for it.
   or `{folder}` where their folder goes. Test files are globs in backticks; no file matches
   the globs of two targeted rows. Result format is the format of the Result file, such as
   `junit` for JUnit XML, as the line of the module in `checks.cjs commands` has it. No `#`,
-  `;` or `&&`.
-- **serve:** `none` in Test files, Result file and Result format.
-- **none:** For a kind with no such command, write `none` in Command and in the three cells
+  `;` or `&&`. Rerun is the command that runs one failed test alone, with `{file}`,
+  `{classname}` or `{name}` where the test's file, class or name goes, such as
+  `go test -json -run '^{name}
+- **Source:** in one of four forms: `repository: <file>`, `module: <name>`,
+  `found: <file>:<line>`, or `plan: d-<N>` when `d-<N>` creates the command.
+
+## Module commands
+
+When no command of the repository meets "The commands" for a kind, copy the module line of
+that kind that the session gives you,
+`<kind> | <command> | <test files> | <result file> | <format> | <rerun> | module: <name>`, with
+`module: <name>` as Source. Copy each `targeted`
+line into a separate row, with its `{path}` or `{folder}` unchanged, and narrow its Test
+files to the files that the tool's config runs, such as its include list or test folder. A
+line `App address: <url>` after the `serve` line gives the address.
+
+## No full test suite
+
+When the repository has no full test suite, make the first deliverable, `d-1`, create it and
+set `commands.test` in the repository's `qory.yaml` to the command that runs every test, and
+`commands.install` when the tests need an install, so that later runs run it. Write the
+`targeted` rows with its commands, and `plan: d-1` as their Source. The plan sets the
+command, so never ask a person for it.
+
+## The app address
+
+With a `serve` command, the Summary has the line `App address: <url>`, outside a code block,
+with an `http` or `https` address in backticks. The Commands table keeps its six columns.
+
+## An example
+
+```markdown
+## Summary
+
+The saved reply lists the new support hours, and a job sends a corrected reply.
+
+App address: `http://localhost:3000/`
+
+## Deliverables
+
+| Id | Change | Criteria | Files | Check |
+|---|---|---|---|---|
+| d-1 | Change the hours in the saved reply. | AC-1, "The saved reply for delayed orders lists the support hours as 8:00 to 20:00"; AC-2, "The reply states that the hours apply every day, on weekends and public holidays too" | `replies/delayed-order.md` | scenario-1 |
+| d-2 | State the closed day in the saved reply. | AC-3, "The reply states that support is closed on 25 December" | `replies/delayed-order.md` | scenario-2 |
+| d-3 | Send a corrected reply from a job in a new file. | AC-4, "Each customer who got the reply with the old hours receives a corrected reply that lists the new hours" | `jobs/corrected-reply.ts`, `tests/` | `tests/corrected-reply.test.ts` |
+
+## Commands
+
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | `npm test --` | `tests/**` | `reports/junit.xml` | `junit` | none | found: `package.json:7` |
+| serve | `npm run dev` | none | none | none | none | found: `package.json:6` |
+```
+
+## Notes and review comments
+
+Apply each note and each line that starts with "Fix first:" that concerns the plan.
+ {classname} > out/go.json`, or `none`: a failed test then runs
+  again by its file.
+- **serve:** `none` in Test files, Result file, Result format and Rerun.
+- **none:** For a kind with no such command, write `none` in Command and in the four cells
   after it, and the reason in Source.
 - **Source:** in one of four forms: `repository: <file>`, `module: <name>`,
   `found: <file>:<line>`, or `plan: d-<N>` when `d-<N>` creates the command.

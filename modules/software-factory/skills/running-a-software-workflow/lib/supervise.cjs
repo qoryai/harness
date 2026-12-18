@@ -1,6 +1,7 @@
 // The supervisor of one command of a check, which lib/runner.cjs starts with node and waits
-// for. It reads { command, paths, cwd, limitMs, log, proc } as JSON on stdin, runs
-// `sh -c '<command> "$@"' sh <paths>` in a new process group, with stdout and stderr in the
+// for. It reads { command, paths, args, cwd, limitMs, log, proc } as JSON on stdin, runs
+// `sh -c '<command> "$@"' sh <paths>`, or with args `sh -c '<command>' sh <args>`, so that the
+// command reads args as $1, $2 and on, in a new process group, with stdout and stderr in the
 // file log, and stops the whole group at limitMs: SIGTERM, then SIGKILL 5 seconds later. When
 // the command exits, it stops what the command left running in the group.
 //
@@ -151,7 +152,9 @@ function main() {
       process.exit(1);
     });
   }
-  child = childProcess.spawn('/bin/sh', ['-c', `${spec.command} "$@"`, 'sh', ...spec.paths], {
+  const shell = spec.args ? ['-c', spec.command, 'sh', ...spec.args]
+    : ['-c', `${spec.command} "$@"`, 'sh', ...spec.paths];
+  child = childProcess.spawn('/bin/sh', shell, {
     cwd: spec.cwd, detached: true, stdio: ['ignore', out, out],
     env: commandEnv(process.env, value),
   });

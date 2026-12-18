@@ -360,7 +360,7 @@ module.exports = (lib) => {
         const deadline = Date.now() + minutes * (io.minuteMs || 60000);
         return groups.map((one, at) => runner.targeted({ cwd: work.top,
           command: one.row.command, values: one.values, resultFile: files[at],
-          format: one.row.format || 'none', minutes, deadline,
+          format: one.row.format || 'none', rerun: one.row.rerun, minutes, deadline,
           logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
           allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep,
           minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin }));
@@ -379,16 +379,19 @@ module.exports = (lib) => {
         minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     }
     const { counts } = result;
-    const alone = result.reruns.filter((one) => one.state === 'green').map((one) => one.file);
-    // A file that passed only alone gets a separate line before the last line.
+    // A rerun is of a file, or of a test with a rerun template.
+    const unit = result.reruns.some((one) => one.test !== undefined) ? 'test' : 'file';
+    const alone = result.reruns.filter((one) => one.state === 'green')
+      .map((one) => one.file ?? one.test);
+    // A file or test that passed only alone gets a separate line before the last line.
     const flaky = result.state === 'green' && alone.length
-      ? [`Make ${alone.length === 1 ? 'one file' : `${alone.length} files`} pass when run with ` +
-        `the other tests.\n${alone.slice(0, 3).map((one) => quote(shown(one))).join(', ')}` +
-        `${alone.length > 3 ? ` and ${alone.length - 3} more files` : ''} passed only when ` +
-        'run alone.'] : [];
+      ? [`Make ${alone.length === 1 ? `one ${unit}` : `${alone.length} ${unit}s`} pass when ` +
+        `run with the other tests.\n${alone.slice(0, 3).map((one) => quote(shown(one)))
+          .join(', ')}${alone.length > 3 ? ` and ${alone.length - 3} more ${unit}s` : ''} ` +
+        'passed only when run alone.'] : [];
     const told = [
       counts ? `, ${plural(counts.tests, 'test')}` : '',
-      flaky.length ? `, ${plural(alone.length, 'file')} green only alone` : '',
+      flaky.length ? `, ${plural(alone.length, unit)} green only alone` : '',
     ].join('');
     // A red run that the checks step needs prints no finding: its failed test is the result
     // that the step needs.

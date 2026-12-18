@@ -1496,9 +1496,9 @@ function pinnedPlan(summary, command) {
   fs.writeFileSync(path.join(plan, 'build-plan.md'), ['## Summary', '', 'One deliverable.',
     '', ...summary, '', '## Deliverables', '', '| Id | Change | Criteria | Files | Check |',
     '|---|---|---|---|---|', '| d-1 | Add the date. | ac-1 | `src/a.js` | scenario-1 |', '',
-    '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '|---|---|---|---|---|---|',
-    '| targeted | `node --test` | `**` | `out/junit.xml` | junit | repository: `package.json` |',
-    `| serve | \`${command}\` | none | none | none | repository: \`package.json\` |`, ''].join('\n'));
+    '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Rerun | Source |', '|---|---|---|---|---|---|---|',
+    '| targeted | `node --test` | `**` | `out/junit.xml` | junit | none | repository: `package.json` |',
+    `| serve | \`${command}\` | none | none | none | none | repository: \`package.json\` |`, ''].join('\n'));
   return dir;
 }
 

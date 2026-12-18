@@ -354,9 +354,9 @@ function commandLines(...files) {
 
 const vitestLine = (run) => `${run} vitest run --reporter=default --reporter=junit ` +
   '--outputFile.junit=node_modules/.cache/qory/junit.xml';
-const JUNIT = 'node_modules/.cache/qory/junit.xml | junit';
+const JUNIT = 'node_modules/.cache/qory/junit.xml | junit | none';
 const TESTS = '`**/*.test.ts`, `**/*.test.tsx`';
-const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRIGHT_JUNIT} | junit`;
+const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRIGHT_JUNIT} | junit | none`;
 
 // expectedLines returns the lines of the verb for the package manager whose commands start
 // with run. The targeted lines come in the order of the modules in qory.yaml: playwright, then
@@ -364,7 +364,7 @@ const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRI
 const expectedLines = (run) => [
   `targeted | ${playwrightLine(run)} | ${SPECS} | module: playwright`,
   `targeted | ${vitestLine(run)} | ${TESTS} | ${JUNIT} | module: vitest`,
-  `serve | ${run} next dev | none | none | none | module: nextjs`,
+  `serve | ${run} next dev | none | none | none | none | module: nextjs`,
   'App address: http://localhost:3000',
 ];
 

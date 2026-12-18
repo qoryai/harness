@@ -94,14 +94,14 @@ ${rows.join('\n')}
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | ${source('repository: `qory.yaml`')} |
-| full | \`npm test\` | none | \`reports/junit.xml\` | junit | ${source('found: `package.json:12`')} |
-| lint | none | none | none | none | The storefront has no linter. |
-| types | \`npx tsc --noEmit\` | none | none | none | found: \`package.json:9\` |
-| build | none | none | none | none | \`package.json\` has no build script. |
-| serve | \`npm run dev\` | none | none | none | found: \`package.json:6\` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | none | ${source('repository: `qory.yaml`')} |
+| full | \`npm test\` | none | \`reports/junit.xml\` | junit | none | ${source('found: `package.json:12`')} |
+| lint | none | none | none | none | none | The storefront has no linter. |
+| types | \`npx tsc --noEmit\` | none | none | none | none | found: \`package.json:9\` |
+| build | none | none | none | none | none | \`package.json\` has no build script. |
+| serve | \`npm run dev\` | none | none | none | none | found: \`package.json:6\` |
 `;
 }
 

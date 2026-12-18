@@ -496,10 +496,10 @@ const freeze = (run, ...more) => call(run.dir, ['freeze', ...more, '--inputs', r
 
 // COMMANDS is the ## Commands table of a proposal on the fast track, which freeze reads, as run
 // does, for the result files of the checks.
-const COMMANDS = '\n## Commands\n\n| Kind | Command | Test files | Result file | Result format | Source |\n|---|---|---|---|---|---|\n' +
-  '| lint | none | none | none | none | The repository has no linter. |\n' +
-  '| build | none | none | none | none | The repository has no build. |\n' +
-  '| full | `node test.js` | none | `out/junit.xml` | junit | repository: package.json:3 |\n';
+const COMMANDS = '\n## Commands\n\n| Kind | Command | Test files | Result file | Result format | Rerun | Source |\n|---|---|---|---|---|---|---|\n' +
+  '| lint | none | none | none | none | none | The repository has no linter. |\n' +
+  '| build | none | none | none | none | none | The repository has no build. |\n' +
+  '| full | `node test.js` | none | `out/junit.xml` | junit | none | repository: package.json:3 |\n';
 
 test('freeze: on the fast track it proves the commits, needs no build plan and commits nothing', () => {
   const run = scene(BASE, DOCUMENT, fastTrack(DOCUMENT) + COMMANDS);

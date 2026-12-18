@@ -17,7 +17,6 @@ const MODULES = path.join(ROOT, 'modules');
 const CORE = path.join(MODULES, 'core');
 const SOFTWARE = path.join(MODULES, 'software-factory');
 const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
-const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const CORE_PUSH = path.join(CORE, 'scripts/push-check.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
@@ -25,6 +24,18 @@ const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plan-implementation-test-')));
+// PUSH is the push check of software-factory in a home with the modules core and
+// software-factory, as qory runs it from the home: the readers of the Result formats are in
+// its modules.
+const PUSH = (() => {
+  const modules = path.join(tmp, 'push-home', 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  return path.join(modules, 'software-factory/skills/running-a-software-workflow',
+    'workflow-checks.cjs');
+})();
 // viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
 const viaSh = shSpawn(tmp);
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -414,7 +425,7 @@ test('software-factory declares the scope check of build-plan, the plan of each 
   assert.deepEqual(SCOPE_CHECK,
     ['skills/running-a-software-workflow/workflow-checks.cjs', 'scope', '--plan']);
   assert.deepEqual(manifestScopeCheck('proposal'), SCOPE_CHECK);
-  assert.equal(path.join(SOFTWARE, SCOPE_CHECK[0]), PUSH);
+  assert.equal(path.join(SOFTWARE, SCOPE_CHECK[0]), fs.realpathSync(PUSH));
   assert.ok(fs.statSync(PUSH).isFile());
 });
 
@@ -587,10 +598,10 @@ const CHANGES = [
 
 const COMMANDS = `## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| serve | none | none | none | none | The repository has no app. |
-| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`package.json\` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| serve | none | none | none | none | none | The repository has no app. |
+| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | none | repository: \`package.json\` |
 `;
 
 // planOf returns a build plan of count deliverables, each with its test file in its Files. A
@@ -2839,7 +2850,7 @@ test('the example plan of planning-builds passes the check of build-plan, with i
   assert.match(EXAMPLE, /\n\| serve \| `[^`]+` \| none \| /);
   // The Commands table keeps its six columns.
   assert.ok(EXAMPLE.includes('| Kind | Command | Test files | Result file | Result format | ' +
-    'Source |\n|---|---|---|---|---|---|\n'));
+    'Rerun | Source |\n|---|---|---|---|---|---|---|\n'));
   // Each Criteria cell is the id and the quoted first sentence, never a bare id.
   const rows = EXAMPLE.split('\n').filter((line) => /^\| d-\d+ /.test(line));
   assert.equal(rows.length, 3);
@@ -3011,7 +3022,7 @@ test('build-plan: each folder of a row has its section of commands, and only suc
   assert.ok(bare.out.includes(`The section is ## Commands in ${WEB} of build-plan.md.`), bare.out);
   const section = COMMANDS.replace('## Commands', `## Commands in ${WEB}`);
   const empty = check(folderPlan().replace(section, section.replace(
-    '| serve | none | none | none | none |', '| serve | none | none |  | none |')));
+    '| serve | none | none | none | none | none |', '| serve | none | none |  | none |')));
   assert.equal(empty.status, 0, empty.out);
   assert.ok(findingOf(empty, 'Write a path or none in the Result file of serve in the folder\'s ' +
     'section: the cell is empty.') >= 0, empty.out);

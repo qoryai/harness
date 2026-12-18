@@ -71,6 +71,13 @@
           }
         }
       },
+      "rerun": {
+        "description": "The rerun template: the command that runs one failed test alone, with {file}, {classname} or {name}, which the run fills from the result file as arguments, never as shell text. Only targeted has it.",
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^(?=.*(?<!\\$)\\{(?:file|classname|name)\\})(?!.*(?<!\\$)\\{(?:path|folder)\\})[^|`]+$",
+        "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+      },
       "address": {
         "description": "The http or https address of the app after the command starts it. Only serve has it.",
         "type": "string",
@@ -130,6 +137,9 @@
         "then": {
           "properties": {
             "tests": {
+              "not": {}
+            },
+            "rerun": {
               "not": {}
             }
           }

@@ -4,13 +4,15 @@
 // timeout, a
 // process of the command that still runs after the stop, no result file, a result file that
 // the run did not write, zero tests, a skipped test, or a mismatch in the file that the reader
-// of its format finds. A failed test of the targeted checks runs once more alone, by its file,
-// before it counts as failed, when the result file has its file, that file is one that the
-// caller allows, at most 10 files fail, and the limit of the call has time left: the first run
-// and the reruns share one limit. A file passes alone only when its run alone is green and
-// passes each test that failed, matched by the key of the test in the format of the result
-// file, such as classname and name in JUnit XML. The run alone has the command of the same
-// row, filled with that file, or with its folder for a row with {folder}. In Verify, readStep
+// of its format finds. A failed test of the targeted checks runs once more alone before it
+// counts as failed, while the limit of the call has time left: the first run and the reruns
+// share one limit. With no rerun template, it runs by its file: when the result file has its
+// file, that file is one that the caller allows and at most 10 files fail, with the command of
+// the same row filled with that file, or with its folder for a row with {folder}. With a rerun
+// template, each failed test runs alone, when at most 10 fail and each has the fields that the
+// template names, with the template filled from its fields. A run alone passes only when it is
+// green and passes each test that it runs again, matched by the key of the test in the format
+// of the result file, such as classname and name in JUnit XML. In Verify, readStep
 // judges a locked check from the result that qory wrote before the session.
 'use strict';
 
@@ -33,8 +35,8 @@ const SUPERVISOR = path.join(__dirname, 'supervise.cjs');
 const CAP_MS = 60 * 60 * 1000;
 const RESERVE_MS = 60 * 1000;
 const WAIT_MS = 10 * 1000;
-// The most files of failed tests that run once more alone, and the most bytes of a result
-// file that the check reads.
+// The most files, or tests with a rerun template, that run once more alone, and the most bytes
+// of a result file that the check reads.
 const MAX_RERUNS = 10;
 const MAX_RESULT_BYTES = 16 * 1024 * 1024;
 // The most bytes of a result.json or source.json of the step results, and of a log that the
@@ -104,11 +106,13 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     }
   };
 
-  // execute runs command with paths in cwd for at most limitMs, with its output in log. proc
-  // replaces /proc, the process table that the supervisor reads, only in a test.
-  function execute({ cwd, command, paths, limitMs, log, env, proc }) {
+  // execute runs command with paths, or with args as its positional parameters, in cwd for at
+  // most limitMs, with its output in log, as lib/supervise.cjs takes them. proc replaces
+  // /proc, the process table that the supervisor reads, only in a test.
+  function execute({ cwd, command, paths, args, limitMs, log, env, proc }) {
     const ran = childProcess.spawnSync(process.execPath, [SUPERVISOR], {
-      input: JSON.stringify({ command, paths, cwd, limitMs, log, proc }), env, encoding: 'utf8',
+      input: JSON.stringify({ command, paths, args, cwd, limitMs, log, proc }), env,
+      encoding: 'utf8',
       timeout: limitMs + WAIT_MS, killSignal: 'SIGTERM',
     });
     try {
@@ -355,7 +359,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
 
   // targeted runs command, the command of one targeted row, once, filled with values as fill
   // of lib/plan.cjs fills it, and once more for each file of a failed test, filled with that
-  // file alone, all within one limit, which ends at deadline, and judges each run by the
+  // file alone, or with rerun, the rerun template of the row, once more for each failed test,
+  // filled as rerunCommand of lib/plan.cjs fills it, all within one limit, which ends at
+  // deadline, and judges each run by the
   // reader of format. allowed(file) reports whether a file may run alone, and tests lists the
   // paths of the run, or with none the files that git tracks. With repeat false, a file whose
   // run alone is the first run again does not run again. It returns { state,
@@ -367,7 +373,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // as judge takes it.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
-    repeat = true, minuteMs = 60000,
+    repeat = true, minuteMs = 60000, rerun = null,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
     plugin,
   }) {
@@ -377,16 +383,16 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const values = secrets.secretValues(env);
     const shown = (file) => quote(secrets.shown(file, values));
     const file = path.join(cwd, resultFile);
-    const once = (args, at) => {
+    // once runs text, a filled command, with args as its positional parameters, if any.
+    const once = (text, at, args = undefined) => {
       const log = logOf(at);
       const before = stamp(file);
       const limitMs = Math.max(deadline - Date.now(), 1);
-      const result = execute({ cwd, command: lib.fill(command, args), paths: [], limitMs, log,
-        env, proc });
+      const result = execute({ cwd, command: text, paths: [], args, limitMs, log, env, proc });
       return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
         minutes, capped, only: inFile, secretsOf: () => values, plugin }) };
     };
-    const first = once(given, 0);
+    const first = once(lib.fill(command, given), 0);
     const out = { ...first, reruns: [], logs: [first.log],
       timedOut: Boolean(first.result.timedOut) };
     const failures = first.counts ? first.counts.failures : [];
@@ -408,23 +414,52 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       const ends = tests.filter((one) => one.endsWith(`/${named}`));
       return ends.length === 1 ? ends[0] : null;
     };
-    const files = [...new Set(failures.map(fileOf))];
-    if (files.includes(null)) {
-      return noRerun('The result file has no file below the checkout for a failed test.');
+    const outside = 'The result file has a failed test in a file that is not a path of the ' +
+      'run, or that git does not track.';
+    // runs lists each run alone: { name, tests, text, args }, with name its file or the name of
+    // its test, and tests the failed tests that it runs again.
+    let runs;
+    if (rerun) {
+      const filled = lib.rerunCommand(rerun);
+      const valueOf = (test, field) => (field === 'file' ? fileOf(test) : test[field]);
+      const lacking = filled.fields.find((field) => failures.some((test) =>
+        typeof valueOf(test, field) !== 'string'));
+      if (lacking) {
+        return noRerun(`The result file has no ${lacking} for a failed test, and the Rerun ` +
+          `command has {${lacking}}.`);
+      }
+      if (failures.length > MAX_RERUNS) {
+        return noRerun(`${failures.length} tests failed, and at most ${MAX_RERUNS} tests run ` +
+          'again.');
+      }
+      // A failed test runs alone only from a path of the run, when the result file or
+      // the template gives its file.
+      if (failures.some((test) => (test.file || filled.fields.includes('file')) &&
+        !allowed(fileOf(test)))) {
+        return noRerun(outside);
+      }
+      runs = failures.map((test) => ({ name: test.name, tests: [test], text: filled.command,
+        args: lib.RERUN_FIELDS.map((field) => (filled.fields.includes(field)
+          ? valueOf(test, field) : '')) }));
+    } else {
+      const files = [...new Set(failures.map(fileOf))];
+      if (files.includes(null)) {
+        return noRerun('The result file has no file below the checkout for a failed test.');
+      }
+      if (files.length > MAX_RERUNS) {
+        return noRerun(`Tests failed in ${files.length} files, and at most ${MAX_RERUNS} files ` +
+          'run again.');
+      }
+      if (!files.every((one) => allowed(one))) return noRerun(outside);
+      if (!repeat && files.every((one) =>
+        lib.fill(command, lib.valuesOf(command, [one])) === lib.fill(command, given))) {
+        return out;
+      }
+      runs = files.map((one) => ({ name: one, tests: failures.filter((test) => fileOf(test) ===
+        one), text: lib.fill(command, lib.valuesOf(command, [one])) }));
     }
-    if (files.length > MAX_RERUNS) {
-      return noRerun(`Tests failed in ${files.length} files, and at most ${MAX_RERUNS} files ` +
-        'run again.');
-    }
-    if (!files.every((one) => allowed(one))) {
-      return noRerun('The result file has a failed test in a file that is not a path of the ' +
-        'run, or that git does not track.');
-    }
-    if (!repeat && files.every((one) =>
-      lib.fill(command, lib.valuesOf(command, [one])) === lib.fill(command, given))) {
-      return out;
-    }
-    for (const [at, one] of files.entries()) {
+    const unit = rerun ? 'test' : 'file';
+    for (const [at, run] of runs.entries()) {
       if (Date.now() >= deadline) {
         out.timedOut = true;
         const fix = minutes < MOST && !capped
@@ -435,26 +470,28 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
           `${minutes} minutes ran out before the failed tests ran again alone.`;
         return finish([...first.findings, [fix, why]]);
       }
-      const again = once(lib.valuesOf(command, [one]), at + 1);
+      const again = once(run.text, at + 1, run.args);
       out.logs.push(again.log);
       if (again.result.timedOut) out.timedOut = true;
       const passed = new Set(again.counts ? again.counts.cases
         .filter((test) => test.state === 'passed').map((test) => test.key) : []);
-      const same = failures.filter((test) => fileOf(test) === one)
-        .every((test) => passed.has(test.key));
-      out.reruns.push({ file: secrets.shown(one, values),
+      const same = run.tests.every((test) => passed.has(test.key));
+      out.reruns.push({ [unit]: secrets.shown(run.name, values),
         state: again.state === 'green' && same ? 'green' : 'red' });
     }
     if (out.reruns.every((one) => one.state === 'green')) {
       out.state = 'green';
       return finish([]);
     }
-    const still = out.reruns.filter((one) => one.state !== 'green').map((one) => one.file);
-    return finish([[`Fix the failed tests of ${still.length === 1 ? 'one file'
-      : `${still.length} files`}, then run targeted again.`, 'The tests of ' +
-      `${still.slice(0, 3).map(shown).join(', ')}` +
-      `${still.length > 3 ? ` and ${still.length - 3} more files` : ''} failed again when run ` +
-      'alone.']]);
+    const still = out.reruns.filter((one) => one.state !== 'green').map((one) => one[unit]);
+    const listed = `${still.slice(0, 3).map(shown).join(', ')}` +
+      `${still.length > 3 ? ` and ${still.length - 3} more ${unit}s` : ''}`;
+    return finish([rerun
+      ? [`Fix ${still.length === 1 ? 'the failed test' : `the ${still.length} failed tests`}, ` +
+        'then run targeted again.', `The test${still.length === 1 ? '' : 's'} ${listed} ` +
+        'failed again when run alone.']
+      : [`Fix the failed tests of ${still.length === 1 ? 'one file' : `${still.length} files`}, ` +
+        'then run targeted again.', `The tests of ${listed} failed again when run alone.`]]);
   }
 
   // fast runs the command of a fast check, lint, types or build, or the test command on the

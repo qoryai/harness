@@ -889,14 +889,14 @@ App address: \`${address}\`
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| targeted | none | none | none | none | The repository has no tests. |
-| lint | none | none | none | none | The repository has no linter. |
-| types | none | none | none | none | The repository has no type check. |
-| build | none | none | none | none | The repository has no build. |
-| full | none | none | none | none | The repository has no tests. |
-${command ? `| serve | \`${command}\` | none | none | none | repository: \`app/server.cjs\` |\n` : ''}`);
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | none | none | none | none | none | The repository has no tests. |
+| lint | none | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | none | The repository has no build. |
+| full | none | none | none | none | none | The repository has no tests. |
+${command ? `| serve | \`${command}\` | none | none | none | none | repository: \`app/server.cjs\` |\n` : ''}`);
   const file = path.join(root, 'index.json');
   const index = JSON.parse(fs.readFileSync(file, 'utf8'));
   index.artifacts.push(listing('build-plan', 'main', 1));

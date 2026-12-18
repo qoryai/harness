@@ -150,21 +150,22 @@ round. When a finding on the track stays open, write "Standard track.", with no
 ## The commands
 
 On the fast track, write `## Commands` after `## Track`: one table with the columns `Kind`,
-`Command`, `Test files`, `Result file`, `Result format` and `Source`, with a row `serve` when
-a report, a file or a module line shows the command that starts the app, else no row. Lint,
+`Command`, `Test files`, `Result file`, `Result format`, `Rerun` and `Source`, with a row
+`serve` when a report, a file or a module line shows the command that starts the app, else no
+row. Lint,
 build and the full suite run the commands of the repository's `qory.yaml`: write no row,
 part or point on them, and no change to those commands, also when the ticket or an answer
 asks for it.
 
-- **Test files, Result file, Result format:** `none`.
+- **Test files, Result file, Result format, Rerun:** `none`.
 - **Command:** one that the code explorer's report, a file or a module line shows.
 - **Source:** `repository: <file>`, `module: <name>` or `found: <file>:<line>`: the file
   that declares the command, the module line that offers it, or the file and line that state
   it.
 
 The session may give you module lines, of the form
-`<kind> | <command> | <test files> | <result file> | <format> | module: <name>`. A command
-of the repository wins when it meets the rules above. Else copy the `serve` module line into
+`<kind> | <command> | <test files> | <result file> | <format> | <rerun> | module: <name>`. A
+command of the repository wins when it meets the rules above. Else copy the `serve` module line into
 the row.
 
 The session may also give you module points: the module pick for a kind of check in

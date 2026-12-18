@@ -19,7 +19,7 @@ const path = require('node:path');
 module.exports = (lib) => {
   const {
     COMMAND_COLUMNS, Context, Missing, artifactFolder, brief, globs, isObject, isRow, lines,
-    PLACEHOLDER, placeholders, plainLine, quote, readFile, rowNumbers, sections,
+    PLACEHOLDER, RERUN_FIELDS, placeholders, plainLine, quote, readFile, rowNumbers, sections,
     table, testFiles,
   } = lib;
 
@@ -349,9 +349,9 @@ module.exports = (lib) => {
 
   // commandsOf returns the rows of the table ## Commands of text by their kind, each kind a
   // list in the order of the table, or of ## Commands in <name> for folder, the name of a
-  // folder of the run. A row is { row, command, tests, resultFile, format, source }: row is
-  // its number in the table, from 1, tests is the list of the globs of Test files, and none
-  // is null.
+  // folder of the run. A row is { row, command, tests, resultFile, format, rerun, source }: row
+  // is its number in the table, from 1, tests is the list of the globs of Test files, and
+  // none is null.
   function commandsOf(text, lack, folder = '.') {
     const commands = {};
     sectionRows(text, commandsTitle(folder), COMMAND_COLUMNS, lack).forEach((row, at) => {
@@ -361,7 +361,7 @@ module.exports = (lib) => {
       commands[kind].push({
         row: at + 1, command: none(row.Command), tests: testFiles(row['Test files']) || null,
         resultFile: none(row['Result file']), format: none(row['Result format']),
-        source: row.Source.trim(),
+        rerun: none(row.Rerun), source: row.Source.trim(),
       });
     });
     return commands;
@@ -403,6 +403,41 @@ module.exports = (lib) => {
       else if (out.length) out.pop();
     }
     return out.join('').trim();
+  }
+
+  // rerunCommand returns { command, fields } of template, the rerun template of a targeted
+  // row: command is template with each placeholder of RERUN_FIELDS in place of the positional
+  // parameter of its field, $1 for {file}, $2 for {classname} and $3 for {name}, as the quotes
+  // around it need: "$1" outside quotes, ${1} inside double quotes and '"$1"' inside single
+  // quotes. fields lists the fields that template names. The run passes the values of a failed
+  // test as those parameters, so the shell never reads a value as shell text. A placeholder
+  // with a $ directly before it stays, as in fill.
+  function rerunCommand(template) {
+    let command = '';
+    let quoted = null;
+    const fields = new Set();
+    for (let at = 0; at < template.length;) {
+      const char = template[at];
+      const field = template[at - 1] === '$' ? undefined
+        : RERUN_FIELDS.find((one) => template.startsWith(`{${one}}`, at));
+      if (char === '\\' && quoted !== '\'') {
+        command += template.slice(at, at + 2);
+        at += 2;
+      } else if ((char === '\'' && quoted !== '"') || (char === '"' && quoted !== '\'')) {
+        quoted = quoted ? null : char;
+        command += char;
+        at += 1;
+      } else if (field) {
+        const number = RERUN_FIELDS.indexOf(field) + 1;
+        command += { '"': `\${${number}}`, '\'': `'"$${number}"'` }[quoted] || `"$${number}"`;
+        fields.add(field);
+        at += field.length + 2;
+      } else {
+        command += char;
+        at += 1;
+      }
+    }
+    return { command, fields: RERUN_FIELDS.filter((one) => fields.has(one)) };
   }
 
   // rowsFor returns { row, values } for each targeted row of plan, as readPlan returns it,
@@ -641,6 +676,6 @@ module.exports = (lib) => {
     plainCell, isPath, appAddress, appPort, planAddress,
     readPlan, writeScope, changesOf, STEP,
     planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
-    commandsTitle, deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill,
+    commandsTitle, deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill, rerunCommand,
   };
 };

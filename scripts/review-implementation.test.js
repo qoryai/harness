@@ -388,13 +388,13 @@ The export keeps at most the limit of rows.
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| targeted | none | none | none | none | The repository has no runner. |
-| lint | none | none | none | none | The repository has no linter. |
-| types | none | none | none | none | The repository has no type check. |
-| build | none | none | none | none | The repository has no build. |
-| full | none | none | none | none | The repository has no runner. |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | none | none | none | none | none | The repository has no runner. |
+| lint | none | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | none | The repository has no build. |
+| full | none | none | none | none | none | The repository has no runner. |
 `;
 
 function git(repo, env, ...argv) {

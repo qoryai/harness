@@ -194,13 +194,14 @@ A check is green only when its result shows it. These are red:
 - A command that runs past its time limit, or a process of it that still runs after the
   stop.
 - A lint, types or build command that exits with a status other than 0.
-- A result file whose counts do not match its testcase elements.
+- A result file whose counts do not match its tests.
 - A pattern in `.git/info/exclude` other than `/.qory`, `/.qory/…` or, outside a run, a
   line that `exclude_lines` of `.qory/harness-report.json` lists: remove the line that the
   finding shows.
 
-A failed test runs once more alone before it counts as failed. When it passes alone, the run
-is green, and a line shows the file to fix. `run lint`, `run types` or `run build` of a kind
+A failed test runs once more alone before it counts as failed: by the Rerun command of its
+row, or else by its file. When it passes alone, the run is green, and a line shows the file
+or test to fix. `run lint`, `run types` or `run build` of a kind
 that `qory.yaml` does not set runs nothing and exits 0.
 
 `run targeted` runs each path with the `targeted` row of the plan whose Test files match
