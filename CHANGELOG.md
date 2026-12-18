@@ -1619,7 +1619,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A build plan has no `locked` row in `## Commands`: each locked check runs with the command
   of the `targeted` row of its path, and `{folder}` in a `targeted` command covers a tool
   that runs a folder. A plan with a `locked` row gets the finding "Remove the locked row
-  from ## Commands of build-plan.md: the targeted rows replace it."
+  from ## Commands of build-plan.md: the table has no kind locked."
 - The tool guard knows a review session: a session whose `inputs.json` has
   `qory.review_session` as an object. There it allows agent starts, and an agent whose type
   ends in `-reviewer` writes only `<reports>/<agent>.json`, with a name of lower-case
