@@ -2190,8 +2190,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it read with the result "clean".
   `report` requires that record from `proposal-reviewer`. Otherwise the proposal takes the
   standard track before the push. `workflow-analyze-request` gives `proposal-reviewer` the
-  code explorer's report, unchanged, and a changed file outside the places of that report
-  is a finding on the fast track.
+  code explorer's report, unchanged.
 - Each sensitive area of `short-path.json` has file patterns, globs from the repository
   root, such as `**/migrations/**` or `**/*.pem`. `checks.cjs` refuses the fast track with a
   changed file that matches a pattern, and names the file, the area and the pattern.
