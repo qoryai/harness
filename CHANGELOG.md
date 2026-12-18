@@ -8,6 +8,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A module adds a Result format with one file: `result-readers/<format>.cjs` at the top of
+  its folder, beside `check-commands.json`. `software-factory` ships the readers of `junit`,
+  `gotest` (`go test -json`), `libtest` (the text of `cargo test`), `tap` (TAP 13 and 14)
+  and `trx` (`dotnet test --logger trx`). The schemas of `check-commands.json` and of the
+  lock take any format name, and the build plan check, `check-commands.json`, the lock and
+  the run check that a composed module reads it: the finding lists the formats that the
+  modules read. Two modules that ship one format stop the run with exit 3.
 - A check whose output says that a variable is not set runs once more, on the start commit:
   `run <kind> --start` runs it in a copy of the checkout outside the working folder, with the
   files that git ignores, and removes the copy. When it is red there too for the same

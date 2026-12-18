@@ -43,7 +43,8 @@ const COMMAND_COLUMNS = ['Kind', 'Command', 'Test files', 'Result file', 'Result
   'Source'];
 
 module.exports = (lib) => {
-  const { Missing, cut, globs, moduleFolders, plainLine, readFile, schema, short } = lib;
+  const { Missing, cut, globs, moduleFolders, plainLine, quote, readFile, schema, short } = lib;
+  const readers = require('./result-readers.cjs')(lib);
 
   const loaded = new Map();
   // rowSchema returns the schema of the file base, check-commands.json, change-commands.json
@@ -68,7 +69,8 @@ module.exports = (lib) => {
   // moduleRows returns { name, rows } of each module with a file base, check-commands.json,
   // change-commands.json or app-images.json, in the order of moduleFolders. A file that is no regular file,
   // has more than MAX_BYTES or breaks the schema of base exits 3, with each finding of the
-  // schema.
+  // schema, and so does a row of check-commands.json with a Result format that no composed
+  // module reads.
   function moduleRows(plugin, base = FILE) {
     const found = [];
     for (const { name, folder } of moduleFolders(plugin)) {
@@ -112,6 +114,18 @@ module.exports = (lib) => {
         return [first, `The file is ${label}.`, ...more].join('\n');
       });
       if (errors.length) throw new Missing(errors[0], errors.slice(1), true);
+      const { formats, readerOf } = base === FILE ? readers.readersOf(plugin) : {};
+      const at = base === FILE ? data.findIndex((row) => row.result && !readerOf(row.result.format))
+        : -1;
+      if (at !== -1) {
+        // A finding with a cut name gets the whole path on its second line, as above.
+        const make = (shown) => readers.noReader(`Set /${at}/result/format of ${shown} to`,
+          quote(data[at].result.format), formats);
+        const fit = fitted(name, make);
+        const [first, ...more] = fit.split('\n');
+        throw new Missing(fit === make(label) ? fit
+          : [first, `The file is ${label}.`, ...more].join('\n'));
+      }
       found.push({ name, rows: data });
     }
     return found;

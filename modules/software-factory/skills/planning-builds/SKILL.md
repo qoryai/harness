@@ -99,7 +99,9 @@ when the ticket, the spec or an answer asks for it.
 
 - **targeted:** one row per test tool. Write `{path}` where the paths of the test files go,
   or `{folder}` where their folder goes. Test files are globs in backticks; no file matches
-  the globs of two targeted rows. Result format `junit` is JUnit XML. No `#`, `;` or `&&`.
+  the globs of two targeted rows. Result format is the format of the Result file, such as
+  `junit` for JUnit XML, as the line of the module in `checks.cjs commands` has it. No `#`,
+  `;` or `&&`.
 - **serve:** `none` in Test files, Result file and Result format.
 - **none:** For a kind with no such command, write `none` in Command and in the three cells
   after it, and the reason in Source.

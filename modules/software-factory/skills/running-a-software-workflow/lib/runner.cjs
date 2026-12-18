@@ -1,6 +1,7 @@
 // The run of one check and its judgement, which run and probe use. A check is green only when
 // its result file and its exit status show a pass; whatever is unknown is red: a missing
-// tool, a format of the result file with no reader in lib/result-readers.cjs, a timeout, a
+// tool, a format of the result file that no composed module reads (lib/result-readers.cjs), a
+// timeout, a
 // process of the command that still runs after the stop, no result file, a result file that
 // the run did not write, zero tests, a skipped test, or a mismatch in the file that the reader
 // of its format finds. A failed test of the targeted checks runs once more alone, by its file,
@@ -92,10 +93,9 @@ function appStart(steps, pass) {
       'gave no cause.';
 }
 
-// readers is the table of lib/result-readers.cjs, which only a test replaces.
-module.exports = (lib, readers = require('./result-readers.cjs')) => {
+// readers is the registry of lib/result-readers.cjs, which only a test replaces.
+module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   const { quote } = lib;
-  const { FORMATS, readerOf } = readers;
   // needFormat throws when format is no text or is empty: every caller passes the format of
   // the result file, so a missing one is a fault of the code, not of the check.
   const needFormat = (format) => {
@@ -165,9 +165,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     noFile: (file) => [`Make the ${name} command write its results to its Result file, as the ` +
       'build plan states.', `The Result file is ${file}. This run wrote no such file, so no ` +
       'test counts.'],
-    noReader: (format) => [`Set the Result format of ${name} in build-plan.md to a format ` +
-      `that the harness reads: ${FORMATS.join(', ')}.`,
-      `The harness has no reader for ${quote(format)}.`],
+    noReader: (format, formats) => readers.noReader(`Set the Result format of ${name} in ` +
+      'build-plan.md to', quote(format), formats).split(/\n(.*)/s).slice(0, 2),
     noSuite: (file, reader) => [`Make the ${name} command write ${reader.name} to its Result ` +
       'file.', `The Result file ${file} ${reader.empty}, so no test counts.`],
     mismatch: (file, why, reader) => [`Fix the ${reader.name} that the ${name} command writes ` +
@@ -277,18 +276,20 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // With only, a test of a file path, the run is judged by the testcases whose file only
   // accepts, and its exit status counts for nothing, since the other tests of the run decide
   // it too: a testcase with no file makes the run red with unnamed set, as no testcase can be
-  // told apart. secretsOf returns the secret values of the run, which no line shows.
+  // told apart. secretsOf returns the secret values of the run, which no line shows. plugin
+  // is the plugin folder, whose composed modules have the readers.
   function judge({
     result, before, after, resultFile, format, minutes, words = planWords('targeted'),
-    capped = false, only = null, secretsOf = () => [],
+    capped = false, only = null, secretsOf = () => [], plugin,
   }) {
     needFormat(format);
     const unknown = (finding, counts = null) => ({ state: 'red', counts, unknown: true,
       ...found([finding]) });
     const reason = exitReason(words, result, minutes, capped);
     if (reason) return unknown(reason);
+    const { formats, readerOf } = readers.readersOf(plugin);
     const reader = readerOf(format);
-    if (!reader) return unknown(words.noReader(format));
+    if (!reader) return unknown(words.noReader(format, formats));
     const fresh = after &&
       (!before || after.time !== before.time || after.sha256 !== before.sha256);
     if (!fresh) return unknown(words.noFile(resultFile));
@@ -299,10 +300,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       return { ...unknown(words.unnamed()), unnamed: true };
     }
     const counts = only ? narrowed(all, only) : all;
-    // A skipped test of a file with a failed test did not run because of that failure, as
-    // vitest skips each test of a file whose beforeAll throws. Only the other skips are skips,
-    // and the line of failed tests prints only when another test failed too.
-    const fileOf = (one) => one.file || one.classname;
+    // With a reader whose failureSkipsFile is true, a skipped test of a file with a failed test
+    // did not run because of that failure, as vitest skips each test of a file whose beforeAll
+    // throws. Only the other skips are skips, and the line of failed tests prints only when
+    // another test failed too.
+    const fileOf = (one) => (reader.failureSkipsFile ? one.file || one.classname : null);
     const failedIn = new Map();
     for (const one of counts.failures) {
       if (fileOf(one) && !failedIn.has(fileOf(one))) failedIn.set(fileOf(one), one);
@@ -361,11 +363,13 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // found returns them: timedOut is true when a run ran past the deadline, or the deadline
   // came before the reruns. With only, a test file below cwd, each run is judged by the
   // testcases of that file alone, as judge does with only. minuteMs is the milliseconds of a
-  // minute, and proc the process table: only a test sets them.
+  // minute, and proc the process table: only a test sets them. plugin is the plugin folder,
+  // as judge takes it.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
     repeat = true, minuteMs = 60000,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
+    plugin,
   }) {
     const inFile = only === null ? null : (one) => relative(cwd, one) === only;
     const capped = cap < limitEnd;
@@ -380,7 +384,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       const result = execute({ cwd, command: lib.fill(command, args), paths: [], limitMs, log,
         env, proc });
       return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
-        minutes, capped, only: inFile, secretsOf: () => values }) };
+        minutes, capped, only: inFile, secretsOf: () => values, plugin }) };
     };
     const first = once(given, 0);
     const out = { ...first, reruns: [], logs: [first.log],
@@ -478,10 +482,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // minutes, and judges it by resultFile, the Result file of targeted in the build plan, read
   // by the reader of format, as a targeted run: green only when the command exits 0 and wrote
   // resultFile with 1 test or more, none skipped or failed. It returns { state, findings,
-  // reasons, counts, result, log }.
+  // reasons, counts, result, log }. plugin is the plugin folder, as judge takes it.
   function locked({
     cwd, criterion, command, resultFile, format, minutes, log, env, minuteMs = 60000,
-    cap = Infinity, proc,
+    cap = Infinity, proc, plugin,
   }) {
     needFormat(format);
     const file = path.join(cwd, resultFile);
@@ -492,7 +496,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
     return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
       minutes, words: lockedWords(criterion), capped,
-      secretsOf: () => secrets.secretValues(env) }) };
+      secretsOf: () => secrets.secretValues(env), plugin }) };
   }
 
   const sha256Of = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -578,11 +582,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
   // installLog, which the result has, or null when it cannot. The hashes of the locked files
   // count then too. Its install of another form is red as a result.json of another form.
   // secretsOf returns the secret values of the run, as judge takes it. app is the cause of an
-  // app start of the pass that failed (appStart): the check is then red with no result.
+  // app start of the pass that failed (appStart): the check is then red with no result. plugin
+  // is the plugin folder, as judge takes it.
   function readStep({
     dir, place, id, pass, criterion, resultFile, format, minutes, fromLock, locked, what, log,
     committed = null, unread = null, foreign = null, installs = [], installLog = null,
-    secretsOf = () => [], app = null,
+    secretsOf = () => [], app = null, plugin,
   }) {
     const check = lockedWords(criterion);
     const Check = `The locked check of ${criterion}`;
@@ -701,7 +706,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')) => {
     const after = text && sha256Of(text) === data.result_file.sha256
       ? { time: '', sha256: data.result_file.sha256, text: text.toString('utf8') } : null;
     return { ...judge({ result, before: null, after, resultFile, format, minutes, words,
-      secretsOf }),
+      secretsOf, plugin }),
       ...kept, changed };
   }
 

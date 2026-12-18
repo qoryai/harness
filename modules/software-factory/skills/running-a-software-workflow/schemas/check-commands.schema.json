@@ -65,10 +65,9 @@
             "pattern": "^(?!(?:.*/)?\\.\\.(?:/|$))[^/\\s|`][^\\s|`]*$"
           },
           "format": {
-            "description": "The form of the file: junit, for JUnit XML.",
-            "enum": [
-              "junit"
-            ]
+            "description": "The format of the file, which a composed module reads: the base of its result-readers/<format>.cjs, such as junit for JUnit XML.",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
           }
         }
       },

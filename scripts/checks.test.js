@@ -395,9 +395,8 @@ test('proposal: the cells of a row of ## Commands follow the rules of a build pl
   // finds reports that the push of a proposal with rows has the finding text, as one line.
   const finds = (rows, text) => fails(push(withCommands(...rows, ...address), 'proposal'),
     new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
-  finds([serve('none | `out.xml` | tap')], 'Set the Result format of serve in ' +
-    'proposal.md to a format that the harness reads. The formats are junit. The harness ' +
-    'has no reader for tap.');
+  finds([serve('none | `out.xml` | xunit')], 'Set the Result format of serve in ' +
+    'proposal.md to gotest, junit, libtest, tap or trx. The harness has no reader for "xunit".');
   finds([serve('`src/**` | none | none')], 'Write none in the Test files of serve in ' +
     'proposal.md: only targeted has test files.');
   finds(['| serve | `npm run dev {path}` | none | none | none | found: `package.json:6` |'],
@@ -5962,8 +5961,10 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     [targeted(['x']).map((row) => ({ ...row,
       result: { file: 'reports/../junit.xml', format: 'junit' } })),
     starts('Write /0/result/file of FILE so that it matches its pattern.')],
-    [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml', format: 'tap' } })),
-      starts('Set /0/result/format of FILE to a value that the schema lists.')],
+    [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml', format: 'J Unit' } })),
+      starts('Write /0/result/format of FILE so that it matches its pattern.')],
+    [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml', format: 'xunit' } })),
+      starts('Set /0/result/format of FILE to a format that a module reads.')],
     [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml' } })),
       /^Add the member format to \/0\/result of check-commands\.json of the module vitest\.$/],
   ];
@@ -6133,7 +6134,7 @@ test('commands: each first line that names a module file keeps at most 100 chara
     [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of .* to a value that the schema lists\.$/],
     [targeted({}), /^Add the member result to \/0 of /],
     [targeted({ result: { file: 'a.xml' } }), /^Add the member format to \/0\/result of /],
-    [targeted({ result: { file: 'a.xml', format: 'tap' } }), /^Set \/0\/result\/format of /],
+    [targeted({ result: { file: 'a.xml', format: 'xunit' } }), /^Set \/0\/result\/format of /],
     [targeted({ result: { file: '../a.xml', format: 'junit' } }), /^Write \/0\/result\/file of .* so that it matches its pattern\.$/],
     [serve({ when: [] }), /^Give \/0\/when of .* at least 1 entry\.$/],
     [serve({ command: 'a | b' }), /^Remove U\+007C from \/0\/command of /],
@@ -6151,6 +6152,18 @@ test('commands: each first line that names a module file keeps at most 100 chara
   assert.deepEqual(whole.lines.slice(0, 1),
     ['Add the member result to /0 of check-commands.json of the module vitest.']);
   assert.ok(!whole.out.includes('The file is'), whole.out);
+});
+
+test('commands: a row whose Result format no module reads exits 3 with the formats', () => {
+  // Catches: a format that passes the schema's pattern and that no composed module reads.
+  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const rows = [{ kind: 'targeted', when: ['x'], command: 'x', tests: ['**/*.ts'],
+    result: { file: 'out/r.xml', format: 'xunit' } }];
+  const got = commands(commandModules({ vitest: rows }), checkout);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Set /0/result/format of check-commands.json of the ' +
+    'module vitest to a format that a module reads.', '  The formats are gotest, junit, ' +
+    'libtest, tap or trx. The harness has no reader for "xunit".']);
 });
 
 test('commands: the check before a push reads the picks of the run with --inputs', () => {

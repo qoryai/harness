@@ -45,6 +45,16 @@ const H = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const T = '2026-11-15T10:00:00Z';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'build-verify-test-')));
+// HOME_PLUGIN is the plugin folder of a home with the modules core and software-factory, whose
+// readers read the Result formats of a build plan; no other module adds its files.
+const HOME_PLUGIN = (() => {
+  const modules = path.join(tmp, 'home', 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  return path.join(modules, 'core');
+})();
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -469,7 +479,7 @@ function call(deps, argv) {
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: path.join(MODULES, 'core'),
+    plugin: HOME_PLUGIN,
     firstLine: first.firstLine,
     ...deps,
   });
@@ -3018,10 +3028,10 @@ test('build-plan: the Result format of a row with a Result file has a reader', (
     `| \`**\` | \`reports/junit.xml\` | ${value} |`);
   assert.notEqual(format('x'), PLAN);
   passes(push(fixture(), 'build-plan', planFile(format('`junit`'))), 'build-plan');
-  for (const [value, named] of [['tap', 'tap'], ['none', 'none'], ['', 'an empty cell']]) {
+  for (const [value, named] of [['xunit', '"xunit"'], ['none', '"none"'], ['', 'an empty cell']]) {
     exactly(push(fixture(), 'build-plan', planFile(format(value))),
-      'Set the Result format of targeted in build-plan.md to a format that the harness ' +
-      `reads.\nThe formats are junit. The harness has no reader for ${named}.`);
+      'Set the Result format of targeted in build-plan.md to gotest, junit, libtest, tap or ' +
+      `trx.\nThe harness has no reader for ${named}.`);
   }
   // serve has the cells of a row with no Result file.
   const cells = (result, value) => PLAN.replace(
@@ -3893,6 +3903,15 @@ test('build-plan: a link leaves the target at the approved version', () => {
   for (const decision of ['xx_1', 'gd_1']) {
     exactly(check(linkedTo(decision), 'build-plan', planFile(PLAN)), served(1, 2));
   }
+});
+
+test('acceptance-lock: a check whose format no module reads is a finding with the formats', () => {
+  // Catches: a lock whose format passes the schema's pattern and that no reader reads, so
+  // run locked and Verify would judge every check red.
+  const doc = { ...LOCK_DOC, checks: [{ ...LOCK_DOC.checks[0], format: 'xunit' }] };
+  exactly(check(fixture(), 'acceptance-lock', lockFile(doc)), 'Set the format of the check of ' +
+    'ac-4 in acceptance-lock.json to gotest, junit, libtest, tap or trx.\nThe harness has no ' +
+    'reader for "xunit".');
 });
 
 test('acceptance-lock: the criteria version is approved, and no newer than the approval', () => {

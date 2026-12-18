@@ -188,8 +188,8 @@ scenario once, with the type that fits its evidence:
 A check is green only when its result shows it. These are red:
 
 - A targeted run with zero tests, a skipped test, or a failed test.
-- A targeted run that writes no new result file in JUnit XML, at the path in the Result
-  file column of the plan.
+- A targeted run that writes no new result file in its Result format, at the path in the
+  Result file column of the plan.
 - A missing tool: the shell exits 127 or 126.
 - A command that runs past its time limit, or a process of it that still runs after the
   stop.

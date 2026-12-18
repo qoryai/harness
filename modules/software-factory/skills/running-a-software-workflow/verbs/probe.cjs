@@ -292,7 +292,7 @@ module.exports = (lib) => {
         format: row.format || 'none', values: picked.values, minutes, deadline, cap,
         allowed: (one) => one === check, only: folder ? check : null,
         logOf: (at) => record.log(`${name}-${at}`), env, minuteMs: io.minuteMs,
-        proc: io.proc });
+        proc: io.proc, plugin: io.plugin });
       // noProof writes the record of a probe that proves nothing for reason, the fix and the
       // cause, and prints it.
       const noProof = (data, reason) => {

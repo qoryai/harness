@@ -167,10 +167,26 @@ A module offers the commands of a test tool in `check-commands.json`, as [Comman
 surfaces of a module](modules.md#commands-and-surfaces-of-a-module) describes. A test tool
 is one `targeted` row of data: its command, the globs of its test files in `tests`, and its
 Result file. A repository may use the rows of two modules or more, while no tracked file
-matches the `tests` of two. The checks read the Result file of a `targeted` command by its
-`format`, and they read one format: `junit`, for JUnit XML. A tool that writes another
-format needs a reader in `lib/result-readers.cjs` of `running-a-software-workflow`, which
-is a change to the harness: a module adds no reader.
+matches the `tests` of two.
+
+The checks read the Result file of a `targeted` command by its `format`, with the reader of
+that format. `software-factory` ships the readers of `junit` (JUnit XML), `gotest` (the
+output of `go test -json`), `libtest` (the text of `cargo test`), `tap` (TAP 13 and 14)
+and `trx` (the XML of `dotnet test --logger trx`). A tool that writes another format needs
+a reader in its module:
+
+1. Write `result-readers/<format>.cjs` at the top of the module folder, beside
+   `check-commands.json`. The file base is the format: lower-case letters, digits and
+   hyphens.
+2. Export `name`, the name of the format in a finding, `empty`, the words for a file with
+   no result, and `counts(text)`, with the contract at the top of
+   [`lib/result-readers.cjs`][readers].
+3. Set `format` of the module's `targeted` rows to the format.
+
+A format that no composed module reads is red, and the finding lists the formats that the
+modules read. Two modules that ship one format stop the run with exit 3.
+
+[readers]: ../modules/software-factory/skills/running-a-software-workflow/lib/result-readers.cjs
 
 ## Mark the files that are screens
 

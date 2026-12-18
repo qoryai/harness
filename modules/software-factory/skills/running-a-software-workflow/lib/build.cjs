@@ -9,7 +9,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { ANOTHER, TITLE } = require('./ac-question.cjs');
-const { FORMATS } = require('./result-readers.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 // The kinds of a record of a change of this module, for a check with no registry.
@@ -25,6 +24,7 @@ module.exports = (lib) => {
   // The kinds of the rows of ## Commands that plans had before the repository's qory.yaml set
   // these commands: a stored plan may still have them, and no reader reads them.
   const REPOSITORY_KINDS = ['lint', 'types', 'build', 'full'];
+  const readers = require('./result-readers.cjs')(lib);
   // A full commit id, as qory's branch format has it: 40 or 64 lower-case hexadecimal digits.
   const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
@@ -305,8 +305,9 @@ module.exports = (lib) => {
   // rowCells finds, in the row of kind name of ## Commands of file, a Test files cell, a Result
   // file, a Result format or a placeholder that the row does not take. A row with the Command
   // none has none in each of the three cells. A Result file is a path or none, and an empty
-  // cell is neither. A row with a Result file has a Result format with a reader, and a row
-  // with none has the Result format none. It returns the globs of Test files, or null.
+  // cell is neither. A row with a Result file has a Result format that a composed module reads,
+  // and a row with none has the Result format none. It returns the globs of Test files, or
+  // null.
   function rowCells(run, file, name, { command, tests, result, format }) {
     const off = command === 'none';
     const rule = off ? 'none' : testsRule(name);
@@ -328,10 +329,12 @@ module.exports = (lib) => {
     } else if (result === 'none' && format !== 'none') {
       run.find(`Write none in the Result format of ${name} in ${file}: the row has no Result ` +
         'file.');
-    } else if (result !== 'none' && !FORMATS.includes(format)) {
-      run.find(`Set the Result format of ${name} in ${file} to a format that the harness ` +
-        `reads.\nThe formats are ${FORMATS.join(', ')}. The harness has no reader for ` +
-        `${brief(format || 'an empty cell', 40)}.`);
+    } else if (result !== 'none') {
+      const { formats, readerOf } = readers.readersOf(run.context.plugin);
+      if (!readerOf(format)) {
+        run.find(readers.noReader(`Set the Result format of ${name} in ${file} to`,
+          format ? quote(brief(format, 40)) : 'an empty cell', formats));
+      }
     }
     const count = placeholders(command).length;
     if (rule === 'needed' && count > 1) {

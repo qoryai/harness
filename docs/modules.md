@@ -122,6 +122,10 @@ commit of the locked checks has one of `files` at its top folder. Two modules th
 stop the lock. `docker-compose` has one for Docker Compose. Another tool's resolver is
 another module with this file.
 
+A module may also ship `result-readers/<format>.cjs`, the reader of a format of a Result
+file, such as `gotest`, which a `targeted` row names in `format`. [Add a test
+tool](extend.md#add-a-test-tool) describes the file.
+
 The schemas are `check-commands.schema.json`, `change-commands.schema.json` and
 `app-images.schema.json` in `schemas/` of `running-a-software-workflow`, and
 `surface-rules.schema.json` in `schemas/` of `running-a-workflow`.

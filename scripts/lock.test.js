@@ -35,6 +35,16 @@ const HELPER_PATH = 'check.config.js';
 const HELPER_TEXT = "module.exports = { roots: ['checks'] };\n";
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lock-test-')));
+// PUSH_SCRIPT is the checks script in a home with the modules core and software-factory, as qory
+// runs a push check from the home: the readers of the Result formats are in its modules.
+const PUSH_SCRIPT = (() => {
+  const modules = path.join(tmp, 'push-home', 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  return path.join(modules, 'core/skills/running-a-workflow/checks.cjs');
+})();
 // viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
 const viaSh = shSpawn(tmp);
 
@@ -243,7 +253,7 @@ function fakeQory({ run = false, server = null, store = null, pushStatus = 0, re
   const refused = refusal.map((line) => `printf '%s\\n' '${line}' >&2`).join('\n');
   const copy = server ? `cp -R '${server}/.' '${store}/'` : ':';
   const copyLater = later ? `cp -R '${later}/.' '${store}/'` : copy;
-  const checked = checkIn ? `out=$(cd '${checkIn}' && '${process.execPath}' '${SCRIPT}' push ` +
+  const checked = checkIn ? `out=$(cd '${checkIn}' && '${process.execPath}' '${PUSH_SCRIPT}' push ` +
     '"$3" "$4" 2>&1) || { printf \'%s\\n\' "$out" >&2; exit 6; }' : ':';
   fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh
 printf '%s\\n' "$*" >> '${calls}'
