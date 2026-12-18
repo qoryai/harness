@@ -47,14 +47,14 @@ A change to a locked file still fails Verify's `lock --verify --version <N>`.
 
 qory links each module of the home to its source, so in a linked compose the file that the
 `writes` key is read from is the file of the module source
-(`hooks/tool-guard.cjs:3213-3222`). A session that runs with no wall can write that file by
+(`hooks/tool-guard.cjs:3264-3273`). A session that runs with no wall can write that file by
 its real path, as its user can. A walled run, or a run that hides the harness, copies the
 modules into the home, where the guard keeps them.
 
 ## Add a runtime to the guard
 
 The guard reads each fact of a runtime from its runtime adapter,
-`hooks/runtime-<runtime>.cjs`. `hooks/tool-guard.cjs:3460-3481` lists the members of a
+`hooks/runtime-<runtime>.cjs`. `hooks/tool-guard.cjs:3511-3532` lists the members of a
 runtime adapter. To add a runtime:
 
 1. Add `hooks/runtime-<runtime>.cjs`. If the runtime sends and reads the same fields as

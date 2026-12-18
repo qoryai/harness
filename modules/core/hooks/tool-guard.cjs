@@ -11,9 +11,9 @@
 //   the cache of the run that lib/lock-cache.cjs keeps;
 // - a write below $QORY_HARNESS_HOME when it lies below the working folder, where the guard
 //   runs from and reads the file of each agent;
-// - a write of .reports/*.json and a shell command whose text names .reports/, other than
-//   checks.cjs alone and a command of read-only commands, as readsOnlyCall reads it, by the
-//   rules of reports-guard.cjs;
+// - a write of .reports/*.json, a shell command that writes into .reports/ and one that names
+//   .reports/ with a command whose writes the guard cannot read, other than checks.cjs, by the
+//   rules of reports-guard.cjs, which reads the command with writesInto;
 // - a write from the main session, a call for which agent of the adapter returns null,
 //   outside the artifact folder. A reviewer of a change and the agent of a hook, which qory
 //   starts as the main agent of its session with qory.review or qory.hook_session in
@@ -398,6 +398,51 @@ function shellArgs(segment) {
   // matchAll reads a copy of SHELL_C, so the lastIndex of SHELL_C stays 0 for other reads.
   const [match] = segment.text.matchAll(SHELL_C);
   return match !== undefined && segment.text.slice(match.index + match[0].length).trim() !== '';
+}
+
+// writesInto returns { how, tool } for the first simple command of command that reaches a
+// path that named matches, with tool the name of the command, or null. how is 'write' for a
+// command of WRITERS, a subcommand of SUB_WRITERS, sed -i, perl -i or a find that writes, with
+// named in its text, and for a redirect to such a path. how is 'opaque' for a command with
+// named in its text that opaque or shellArgs finds, unless skip returns true for its text, and
+// for a command that xargs or parallel runs in a call with named in its text. A call of
+// read-only commands, as readsOnlyCall reads it, reaches nothing.
+// A piece that segments marks inside is text of the command before it, unless the call has a
+// backtick or a ((, where the shell reads a quote other than segments does, as in
+// `cat \`cat 'b\` ; rm <path>`. A backslash before a line break outside the bodies that
+// dropBodies drops joins the lines, as the shell does. With no meter, the work spends from a
+// budget that ends at until, a time of the clock now.
+function writesInto(command, named, { skip = () => false, now = Date.now,
+  until = now() + TIME_LIMIT } = {}) {
+  const read = () => {
+    const text = dropBodies(command).replace(/(^|[^\\])((?:\\\\)*)\\\n/g, '$1$2 ');
+    if (readsOnlyCall(text, process.cwd())) return null;
+    const all = segments(text);
+    const nameOf = (one) => path.basename(plainWords(one.words).find(Boolean) || '');
+    const fed = all.find((one) => FED.test(fedText(one.text)) &&
+      (segmentWrites(one) || opaque(one)));
+    if (fed && named.test(text)) {
+      return { how: 'opaque', tool: `${FED.exec(fedText(fed.text))[2]} ${nameOf(fed)}` };
+    }
+    const groups = [];
+    const quotes = !/`|\(\(/.test(text);
+    for (const one of all) {
+      if (quotes && one.inside && groups.length) groups[groups.length - 1].push(one);
+      else groups.push([one]);
+    }
+    for (const [head, ...rest] of groups) {
+      const whole = head.text + rest.map((one) => one.before + one.text).join('');
+      if (!named.test(whole)) continue;
+      const tool = nameOf(head);
+      const writer = WRITERS.has(tool) || subWrites(head.words) || inPlace(tool, head.words) ||
+        findParts(head.words).writes;
+      const targets = [...redirectWords(whole).flatMap(braces), ...redirectTargets(head)];
+      if (writer || targets.some((one) => named.test(one))) return { how: 'write', tool };
+      if ((opaque(head) || shellArgs(head)) && !skip(head.text)) return { how: 'opaque', tool };
+    }
+    return null;
+  };
+  return meter ? read() : metered(budget(until, WAIT_LIMIT, now), read);
 }
 
 // The commands that make or move entries at a destination, any of which can be a link: a
@@ -1378,7 +1423,9 @@ function escaped(text, which, put) {
 // words that commandWords keeps; cwds the known folders that the command can run in, as
 // folders finds them from cwd; lost whether even cwds may lack its folder, as walk finds it;
 // dots whether a wildcard matches a leading dot; feeds whether a pipe, a group or a command
-// substitution takes its output; and quoted whether it starts or ends inside a quote.
+// substitution takes its output; quoted whether it starts or ends inside a quote; inside whether
+// it starts inside a quote other than after a $( or a backtick, so that it is text of the
+// command before it; and before the separator before it.
 function segments(command, cwd = process.cwd()) {
   const texts = commands(dropBodies(command)).map((one) => {
     // An escaped parenthesis, as in `find . \( -name a \) -delete`, is a word of the command.
@@ -1397,9 +1444,12 @@ function segments(command, cwd = process.cwd()) {
     let quote = null;
     for (let at = 0; at < pieces.length; at += 2) {
       const after = pieces[at + 1] || '';
+      const before = pieces[at - 1] || '';
       const open = quote !== null;
+      const runs = before.includes('`') ||
+        (before.startsWith('(') && /\$$/.test(pieces[at - 2] || ''));
       quote = quoteAfter(pieces[at] + after, quote);
-      out.push({ text: pieces[at], before: pieces[at - 1] || '', after,
+      out.push({ text: pieces[at], before, after, inside: open && !runs,
         quoted: open || quote !== null, first: pieces[at].trim().split(/\s+/)[0],
         ...commandWords(pieces[at].trim().split(/\s+/).filter(Boolean).flatMap(braces)) });
     }
@@ -1422,11 +1472,12 @@ function segments(command, cwd = process.cwd()) {
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
   const out = parts.map(({ text, words, dirs, outputs, lost, vars, blind, before, after,
-    quoted, first }) => {
+    quoted, inside, first }) => {
     const known = [...dirs, ...toolDirs(words)].filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
     const feeds = link(after) === '|' || /[()`]/.test(before + after);
-    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted, first };
+    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted, inside, before,
+      first };
   });
   // heads: the first word of each simple command as the call writes it, and its words, also
   // of a command that only sets variables.
@@ -2385,14 +2436,14 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
       `${reviewShown(who.type)}.` : null;
   }
   if (call.kind !== 'write' && call.kind !== 'shell') return null;
-  // reports-guard.cjs denies a write of .reports/*.json and a shell command that names
-  // .reports/ other than checks.cjs alone, with the same reasons on each runtime. It reads a
-  // shell command without the bodies that dropBodies finds to be text, which no command runs.
+  // reports-guard.cjs denies a write of .reports/*.json and a shell command that writes into
+  // .reports/, with the same reasons on each runtime. It reads a shell command without the
+  // bodies that dropBodies finds to be text, which no command runs.
   const args = call.form === 'patch' ? { paths: call.paths }
     : call.kind === 'shell' ? { command: dropBodies(call.command) } : call.input;
   // The files of a patch that the shell call runs are checked as those of a patch write, as
   // dropBodies drops the patch, a body that apply_patch reads.
-  // A shell command of read-only commands only reads .reports/, as a reader of a locked file.
+  // A shell command of read-only commands skips reports-guard.cjs, as a reader of a locked file.
   const given = adapter.cwd(input);
   const reads = call.kind === 'shell' && readsOnlyCall(call.command, callFolder(given));
   const reports = (reads ? null : reportsGuard.decide({ kind: call.kind, env, script, args })) ||
@@ -3540,4 +3591,4 @@ const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
 module.exports = { decide, budget, lockedFiles, patchPaths, callOf, run, reportName, writesOf,
-  linkedAll, LINKED_MOST, throughHome, REASONS };
+  linkedAll, LINKED_MOST, throughHome, writesInto, REASONS };

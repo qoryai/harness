@@ -33,8 +33,8 @@ questions of an `answer` point.
 
 `notes` writes the text of the role notes of an agent's start, and the notes of enrich hooks,
 to `.notes/<agent>-<k>.md` of the artifact folder (`verbs/notes.cjs:306-310`). The file is
-outside `.reports`, because the guard of `.reports` denies a shell command that reads a file
-there on some runtimes.
+outside `.reports`, because the guard of `.reports` denied a shell command that read a file
+there on some runtimes when `notes` was written.
 
 The record `.reports/note-starts.json` keeps the SHA-256 of each notes file
 (`verbs/notes.cjs:309-313`). The guard of `.reports` keeps agents from writing the record,
@@ -84,7 +84,7 @@ writes, decides which modules belong to the stack. These facts, read from qory a
 In a copy of a module, a file `qory-harness-home` at the top of its folder stops the checks
 that start there, unless the file contains the path of the home (`lib/plugin.cjs:49-54`).
 In a copy of `core`, the tool guard then finds no home and reads the lock as outside a run
-(`modules/core/hooks/tool-guard.cjs:733-734`): from the working folder, which the session
+(`modules/core/hooks/tool-guard.cjs:778-779`): from the working folder, which the session
 can change, in place of the run's lock.
 
 ## Files outside the folder of a skill
