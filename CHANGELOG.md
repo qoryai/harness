@@ -4617,8 +4617,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   one with `.reports` in its text and a program whose writes it cannot read, such as
   `python3 -c` or `sh`. Before, it denied every command that named `.reports` other than
   `checks.cjs` alone, so `checks.cjs ...; ls .reports` was denied, and its deny told the agent
-  to write its report with a file write tool. Each deny is one line that names the program or
-  the redirect, and a write deny points to the file tool.
+  to write its report with a file write tool. Each deny is one line that names what it found,
+  and a write deny points to the file tool.
 - `check proposal` no longer refuses the fast track when no fact of the code explorer's
   report names a changed file. The writer makes the call, and the review judges it.
 - In a linked checkout, the lines of `.git/info/exclude` that qory lists in `exclude_lines`

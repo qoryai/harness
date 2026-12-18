@@ -15,8 +15,8 @@
 //   BASH_ENV changes the hook. .env.example passes;
 // - a shell command that writes into a folder .reports, and one with .reports in its text and
 //   a command whose writes the guard cannot read, such as python3 -c or a script, as
-//   writesInto of tool-guard.cjs reads a write of a locked file, on every runtime. Reads such
-//   as cat, jq and ls pass, and so does checks.cjs of the harness with other commands before
+//   writesInto of tool-guard.cjs reads a write of a locked file, on every runtime. Plain reads
+//   such as cat, jq and ls pass, and so does checks.cjs of the harness with other commands before
 //   or after it: the first word, after node, is a path to checks.cjs, or to a copy with the
 //   same bytes. A redirect from checks.cjs into .reports is a write. decide reads that file
 //   only if it has the size of checks.cjs, and denies a first word that is a device, a pipe or
@@ -413,7 +413,7 @@ function decide({ kind, args, env = process.env, script = process.argv[1] }) {
     const command = args !== null && typeof args === 'object' ? args.command : undefined;
     if (typeof command !== 'string') return null;
     if (runsChecks(command, env, script)) return null;
-    const reports = reportsShell(command, env, script);
+    const reports = reportsShell(command, env, script, false);
     if (reports) return reports;
     const spelled = words(command).find(({ value }) => ENV_FILE.test(value));
     if (spelled !== undefined) {
@@ -427,9 +427,11 @@ function decide({ kind, args, env = process.env, script = process.argv[1] }) {
 
 // reportsShell returns the deny of command, a shell command in a run, that can write into
 // .reports/, as writesInto of tool-guard.cjs reads it, or null. checks.cjs alone passes, and
-// so does checks.cjs as a command of the call, as no command of it is dark.
-function reportsShell(command, env = process.env, script = process.argv[1]) {
-  if (!env.QORY_RUN_ID || !REPORTS.test(command) || runsChecks(command, env, script)) return null;
+// so does checks.cjs as a command of the call, as no command of it is dark. checks is whether
+// command is checks.cjs alone, when the caller has read it already.
+function reportsShell(command, env = process.env, script = process.argv[1], checks = undefined) {
+  if (!env.QORY_RUN_ID || !REPORTS.test(command)) return null;
+  if (checks ?? runsChecks(command, env, script)) return null;
   // tool-guard.cjs requires this file, so it loads here, after this file has loaded. The read
   // ends by HOOK_MS of the hook process. No entry file calls decide later, as safeDecide
   // denies first; another caller gets HOOK_MS from the call.
