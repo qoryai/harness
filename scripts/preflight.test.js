@@ -338,11 +338,18 @@ test('preflight: no browser writes the point of the browser, and with no serve c
   assert.equal(passed.status, 0);
   assert.equal(passed.last, 'Checked the browser: each part is there, and no app or sign-in: ' +
     'the build plan has no serve command.');
-  // A harness with no demo surface has no tool to check.
-  const none = run(checkout(), { serve: null, replay: null });
-  assert.equal(none.status, 0);
-  assert.equal(none.last, 'Checked no part: the build plan has no serve command, and the ' +
-    'harness has no demo surface.');
+  // Catches: a harness with no demo surface and no serve command that checks nothing, while
+  // main checked the browser there.
+  const bare = checkout();
+  const missing = run(bare, { serve: null, replay: null },
+    { browsers: [path.join(tmp, 'no-browser')] });
+  assert.equal(missing.status, 1);
+  assert.deepEqual(missing.findings, done.findings);
+  assert.equal(missing.last, done.last);
+  assert.deepEqual(points(bare.root), [P01]);
+  const found = run(checkout(), { serve: null, replay: null }, { browsers: [process.execPath] });
+  assert.equal(found.status, 0);
+  assert.equal(found.last, passed.last);
 });
 
 test('preflight: with no browser, the app of the serve command still starts and is checked',

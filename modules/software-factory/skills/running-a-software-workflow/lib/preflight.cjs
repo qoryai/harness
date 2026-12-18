@@ -10,7 +10,9 @@
 //    app's, and opens no new window.
 // With no serve command, it checks no app and no sign-in. The sign-in needs the browser and
 // the app, so with either missing it checks no sign-in. The replay program of the demo
-// surface of the stack, lib/preflight-run.cjs for browser-screens, runs the three parts.
+// surface of the stack, lib/preflight-run.cjs for browser-screens, runs the three parts. With
+// no demo surface, it looks for a browser itself: the first of BROWSERS of lib/browser.cjs
+// that exists, and that starts.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -18,7 +20,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { NEW_WINDOW } = require('./browser.cjs');
+const { NEW_WINDOW, findBrowser } = require('./browser.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS, STOP_MS } = require('./budget.cjs');
 const git = require('./git.cjs');
 const { ACTION_MS, SIGNED_IN_MS, signInSetups, variablesOf } = require('./replay.cjs');
@@ -52,7 +54,6 @@ const signInMs = (actions, actionMs, signedInMs) => PAGE_MS + signedInMs +
 // the words of its fallback when the value would break the rules of a point, as a value with
 // a line break does.
 const TEXTS = {
-  // A browser that failed during the sign-in.
   browser: () => ({
     text: 'The dev container has no browser, so the run could not open the app.',
     fix: 'Add a browser to .devcontainer/devcontainer.json.',
@@ -85,6 +86,7 @@ const TEXTS = {
 // The first line of the finding of each part: the step for the session, within 100
 // characters, where the fix of a point may be longer.
 const FIRST = {
+  browser: 'End the session with points.json: the dev container has no browser.',
   broken: 'End the session with points.json: the browser of the dev container failed.',
   app: 'End the session with points.json: the app did not start in the dev container.',
   signIn: 'End the session with points.json: the sign-in to the app failed.',
@@ -551,16 +553,21 @@ module.exports = (lib) => {
   // artifact folder of the session, which gets points.json and the log of the serve command.
   // serve is null, or { command, url, cwd } of the build plan. scripts are the demo scripts.
   // replay is null, or the replay program of the demo surface. With no serve, it checks only
-  // the tool of the surface, with toolCheck, and with no replay either, no part.
+  // the tool of the surface, with toolCheck, or with no replay, the browser.
   // io.preflight may set browsers, the paths and names to look for, the times startMs,
   // actionMs, signedInMs, browserMs and maxMs, the most for the runner, and proc, the folder
   // of the process table for the runner.
   function preflight(io, root, { serve, scripts, replay }) {
     if (!serve) {
-      const tool = replay ? toolCheck(io, replay) : { part: null, missing: null };
+      const none = ', and no app or sign-in: the build plan has no serve command';
+      if (!replay) {
+        return ended(root, ['the browser'], findBrowser(io.env, (io.preflight || {}).browsers)
+          ? [] : [{ kind: 'browser', part: 'the browser', why: 'No browser such as ' +
+            '/usr/bin/chromium exists on this machine.' }], none);
+      }
+      const tool = toolCheck(io, replay);
       return ended(root, tool.part ? [tool.part] : [], tool.missing ? [missingOf(tool.missing)]
-        : [], tool.part ? ', and no app or sign-in: the build plan has no serve command'
-        : ': the build plan has no serve command, and the harness has no demo surface');
+        : [], none);
     }
     const options = io.preflight || {};
     const setups = signInSetups(scripts);
