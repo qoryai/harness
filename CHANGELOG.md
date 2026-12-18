@@ -4623,6 +4623,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The family of a model id drops a prefix of dotted words, so the verification counts
+  `us.anthropic.claude-sonnet-4-5` as the family `claude`. Before, the family was
+  `us.anthropic.claude`.
 - The guard of `.reports` reads a shell command as the tool guard reads a write of a locked
   file, with `.reports/` as the target. It denies a command that writes into `.reports/`, and
   one with `.reports` in its text and a program whose writes it cannot read, such as

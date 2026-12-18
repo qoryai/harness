@@ -475,11 +475,12 @@ test('each finding of the rule for the question about a criterion has a first li
 
 // ---- The family line --------------------------------------------------------------------------
 
-test('familyOf: the text after any router, before the first hyphen, and unknown for no id', () => {
+test('familyOf: the text after any router and dotted prefix, before the first hyphen, and unknown for no id', () => {
   const cases = [
     ['claude-sonnet-5', 'claude'], ['deepseek-v4-pro', 'deepseek'],
     ['openrouter/deepseek-v4-pro', 'deepseek'], ['router/anthropic/claude-opus-5', 'claude'],
-    ['gpt5', 'gpt5'], ['unknown', 'unknown'], [undefined, 'unknown'], [null, 'unknown'],
+    ['us.anthropic.claude-sonnet-4-5', 'claude'], ['anthropic.claude-opus-5', 'claude'],
+    ['gpt5.1', 'gpt5.1'], ['gpt5', 'gpt5'], ['unknown', 'unknown'], [undefined, 'unknown'], [null, 'unknown'],
     ['', 'unknown'], ['-sonnet', 'unknown'], ['openrouter/', 'unknown'],
     ['has space-5', 'unknown'], [`${'a'.repeat(65)}-x`, 'unknown'], [42, 'unknown'],
   ];

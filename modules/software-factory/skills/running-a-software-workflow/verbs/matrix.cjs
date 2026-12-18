@@ -51,12 +51,13 @@ const VERSION = /^[1-9][0-9]{0,8}$/;
 const MODEL = /^[!-~]{1,100}$/;
 const MAX_FAMILY = 64;
 
-// familyOf returns the family of a model id: the text after the last `/`, up to the first `-`.
-// A missing, unknown or unreadable id gives unknown. No list of families exists, because no
-// mapping from a model id to its family does.
+// familyOf returns the family of a model id: the text after the last `/` and after a prefix of
+// dotted words, such as us.anthropic., up to the first `-`. A missing, unknown or unreadable
+// id gives unknown. No list of families exists, because no mapping from a model id to its
+// family does.
 function familyOf(id) {
   if (typeof id !== 'string' || !MODEL.test(id) || id === 'unknown') return 'unknown';
-  const family = id.slice(id.lastIndexOf('/') + 1).split('-')[0];
+  const family = id.slice(id.lastIndexOf('/') + 1).replace(/^(?:[a-z]+\.)+/, '').split('-')[0];
   return family && family.length <= MAX_FAMILY ? family : 'unknown';
 }
 
