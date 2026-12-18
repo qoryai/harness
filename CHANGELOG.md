@@ -4617,9 +4617,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Before, it denied every command that named `.reports` other than `checks.cjs` alone, so
   `checks.cjs ...; ls .reports` was denied, and its deny told the agent to write its report
   with a file write tool. Each deny is one line of at most 100 characters that names the
-  program or the redirect. All five runtimes read the command with the parser of the tool
-  guard, which reads a `#` at the start of a word as a comment, so a quote in a comment opens
-  no quote.
+  program or the redirect, or names none where the guard is unsure of it. All five runtimes
+  read the command with the parser of the tool guard, which reads each piece of a command for
+  a write on its own, also in a comment, a quote or a here-document.
 - `check proposal` no longer refuses the fast track when no fact of the code explorer's
   report names a changed file. The writer makes the call, and the review judges it.
 - In a linked checkout, the lines of `.git/info/exclude` that qory lists in `exclude_lines`

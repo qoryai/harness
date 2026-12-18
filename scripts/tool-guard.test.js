@@ -3080,6 +3080,11 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
     'This command writes into .reports/ with a redirect; only checks.cjs writes there.');
   assert.equal(reportsGuard.shellOpaqueReason('python3'),
     'python3 can write files the guard cannot read; read .reports/ with cat or jq.');
+  // Where the program is unsure, the line names none.
+  assert.equal(reportsGuard.shellWriteReason(null),
+    'This command writes into .reports/; only checks.cjs writes there.');
+  assert.equal(reportsGuard.shellOpaqueReason(null),
+    'This command can write files the guard cannot read; read .reports/ with cat or jq.');
   for (const text of [reportsGuard.shellWriteReason('rm'), reportsGuard.shellOpaqueReason('rm')]) {
     assert.doesNotMatch(text, /\n|Write tool|write_file|apply_patch|Edit tool/, text);
   }
@@ -3117,13 +3122,14 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
     for (const command of [`grep -n -I -- 'passed\\|failed (' ${log}`, `grep -n 'a\nb' ${log}`]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
     }
-    // A read with a quoted | or a line joined by a backslash, a pipe to a writer of another
-    // file, and a copy out of .reports/ reach no file in .reports/.
+    // A read with a quoted |, a pipe to a writer of another file, and a copy out of .reports/
+    // reach no file in .reports/. A line that a backslash joins is read on its own.
     for (const command of [`grep -n 'a|b' ${log} | tee copy.log`, `grep -n $'a|b' ${log}`,
-      `grep -n 'a|b' \\\n${log}`, `grep -n 'a|b' ${log}; echo "exit $?"`,
-      'cat .qory/artifacts/.reports/f.json > copy.json']) {
+      `grep -n 'a|b' ${log}; echo "exit $?"`, 'cat .qory/artifacts/.reports/f.json > copy.json']) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
     }
+    assert.equal(guard(make('Bash', { command: `grep -n 'a|b' \\\n${log}` }, 'implementer')),
+      reportsGuard.shellOpaqueReason(null));
     // A write that a backtick or a (( hides behind a quote is read, as the shell reads it.
     for (const [command, tool] of [[`cat \`cat 'b\` ; rm ${log} ; cat \`c' x\``, 'rm'],
       ["(( true ' )) ; rm -rf .qory/artifacts/.reports ; (( ' ))", 'rm'],
@@ -3144,20 +3150,29 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       `grep -n 'a|b' ${log} | head -$(echo 5)`]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
     }
-    // A quote in a comment opens no quote, so a write on a later line is read.
+    // Each piece is read for a write on its own: in a comment, a here-document body or a
+    // quoted word. A program in a quote is named only where the command is whole.
     for (const [command, tool] of [
       ["cat .reports/end.json  # don't edit by hand\necho '{\"passed\":true}' > .reports/end.json",
         'a redirect'],
       ["ls # what's there\ncd .reports && sed -i 's/false/true/' end.json", 'sed'],
       ["echo hi # it's done\ncp /tmp/x .reports/a.json", 'cp'],
-      ['ls # what"s there\ncp /tmp/x .reports/end.json', 'cp']]) {
+      ['ls # what"s there\ncp /tmp/x .reports/end.json', 'cp'],
+      ["cat <<'EOF' | sh\ncp /tmp/x .reports/a.json\nEOF", 'cp'],
+      ["cat <<'EOF' > /tmp/s.sh && sh /tmp/s.sh\ncp /tmp/x .reports/a.json\nEOF", 'cp'],
+      ['ls .reports # see \\\ncp /tmp/x .reports/a.json', 'cp'],
+      ['echo a\\ #b ; cp /tmp/x .reports/a.json', 'cp'], ['echo ${x/ #/y} ; cp /tmp/x .reports/a.json', 'cp'],
+      ['rm "x;ls" .reports/end.json # c', null]]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')),
         reportsGuard.shellWriteReason(tool), command);
     }
-    // A here-document body that a program other than a shell reads is named by that program.
     for (const [command, tool] of [
       ["python3 <<'PY'\nimport json\nprint(json.load(open('.reports/a.json')))\nPY", 'python3'],
-      ["node <<'EOF'\nrequire('fs').writeFileSync('.reports/a.json','x')\nEOF", 'node']]) {
+      ["node <<'EOF'\nrequire('fs').writeFileSync('.reports/a.json','x')\nEOF", 'node'],
+      ["cat <<'EOF' | python3\nopen('.reports/a.json','w')\nEOF", 'python3'],
+      ["ls # it's\npython3 -c \"open('.reports/a.json','w')\"", null],
+      ["python3 -c \"\ncat = '.reports/a.json'\nopen(cat,'w')\"", 'python3'],
+      ["grep 'a|b' $(rm -rf x) .qory/artifacts/.reports/x.log", null]]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')),
         reportsGuard.shellOpaqueReason(tool), command);
     }
@@ -3188,6 +3203,20 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
   }
   for (const command of [`tee ${report} <<'EOF'\n{}\nEOF`, `cat <<'EOF' >> ${report}\n{}\nEOF`]) {
     starts(guard(codex('Bash', { command }, 'implementer')), shell);
+  }
+});
+
+test('a call of 40,000 nested $( that names .reports is denied well before 8 s', () => {
+  const nest = (inner) => `${'$('.repeat(40000)}${inner}${')'.repeat(40000)}`;
+  for (const make of [claude, codex]) {
+    for (const command of [nest('rm .qory/artifacts/.reports/a.json'),
+      `echo "${nest('cat .qory/artifacts/.reports/a.json')}"`]) {
+      const start = process.hrtime.bigint();
+      const denied = guard(make('Bash', { command }, 'implementer'));
+      const ms = Number(process.hrtime.bigint() - start) / 1e6;
+      assert.ok(ms < 4000, `${ms} ms`);
+      assert.equal(typeof denied, 'string', command.slice(-20));
+    }
   }
 });
 

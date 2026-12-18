@@ -400,84 +400,217 @@ function shellArgs(segment) {
   return match !== undefined && segment.text.slice(match.index + match[0].length).trim() !== '';
 }
 
-// writesInto returns { how, tool } for the first simple command of command that reaches a
-// path that named matches, with tool the name of the command, or null. how is 'write' for a
-// command of WRITERS, a subcommand of SUB_WRITERS, sed -i, perl -i or a find that writes, with
-// named in its text, and 'redirect' for a redirect to such a path. how is 'opaque' for a
-// command with named in its text that opaque or shellArgs finds, unless skip returns true for
-// its text, and for a command that xargs or parallel runs in a call with named in its text.
-// A command that runs in a folder that named matches, after a cd, counts as one with named in
-// its text, and its redirect to a relative path as one to such a path. A call of read-only
-// commands, as readsOnlyCall reads it, reaches nothing.
-// A piece that segments marks inside is text of the command before it, unless the call has a
-// backtick, a (( or a $(, where a quote holds commands or the shell reads a quote other than
-// segments does, as in `cat \`cat 'b\` ; rm <path>`. Outside the bodies that dropBodies
-// drops, a backslash before a line break joins the lines, as the shell does. With no meter,
-// the work spends from a budget that ends at until, a time of the clock now.
+// writesInto returns { how, tool } for a simple command of command that reaches a path that
+// named matches, or null. how is 'write' for a command of WRITERS, a subcommand of
+// SUB_WRITERS, sed -i, perl -i or a find that writes; 'redirect' for a redirect to such a path;
+// and 'opaque' for a command that opaque or shellArgs finds, unless skip returns true for its
+// text, and for a command that xargs or parallel runs. Each needs named in its text, or a cd
+// into such a folder before it, after which a redirect to a relative path counts too; xargs
+// and parallel need named anywhere in the call. tool is the name of the command, or null where
+// the name is unsure.
+// First each piece of the call that segments returns is read for a write on its own, also
+// where it is part of a quoted word, a comment or a here-document body, with the words after
+// each > read as if the piece had no quotes. Then a call of read-only commands, as
+// readsOnlyCall reads it, reaches nothing. Otherwise the opaque verdicts come from the two
+// texts that quoteRead returns: in flat each command is whole, and in waived only the quotes
+// of a read-only command are joined to it. A call whose quotes quoteRead does not read is
+// denied as opaque when it names named and runs a command that is opaque. With no meter, the
+// work spends from a budget that ends at until, a time of the clock now.
 function writesInto(command, named, { skip = () => false, now = Date.now,
   until = now() + TIME_LIMIT } = {}) {
   const read = () => {
-    const kept = dropBodies(command);
-    const bodies = kept.includes('<<') ? bodyLines(kept) : new Map();
-    let text = kept;
-    if (bodies !== null) {
-      const lines = kept.split('\n');
-      text = lines.map((line, n) => (n + 1 < lines.length && !bodies.has(n) &&
-        /(?:^|[^\\])(?:\\\\)*\\$/.test(line) ? `${line.slice(0, -1)} ` : `${line}\n`))
-        .join('').slice(0, -1);
-    }
-    if (readsOnlyCall(text, process.cwd())) return null;
-    const all = segments(text);
-    const nameOf = (one) => path.basename(plainWords(one.words).find(Boolean) || 'sh');
+    const text = dropBodies(command);
     const base = process.cwd();
-    const fed = all.find((one) => FED.test(fedText(one.text)) &&
+    const runs = (one) => (opaque(one) || shellArgs(one)) && !skip(one.text);
+    const verdict = (one, form) => {
+      const moved = !named.test(base) && one.cwds.some((dir) => named.test(dir));
+      if (!moved && !named.test(one.text)) return null;
+      const tool = path.basename(plainWords(one.words)[0] || '');
+      if (WRITERS.has(tool) || subWrites(one.words) || inPlace(tool, one.words) ||
+        findParts(one.words).writes) return { how: 'write', tool: nameOf(one) };
+      const targets = [...redirectTargets(one), ...(form === 'raw' ? looseTargets(one.text) : [])];
+      if (targets.some((word) => named.test(word) || (moved && !/^['"]?[/~]/.test(word)))) {
+        return { how: 'redirect', tool: 'a redirect' };
+      }
+      if (form === 'raw' || !runs(one)) return null;
+      return { how: 'opaque', tool: form === 'flat' ? nameOf(one) : null };
+    };
+    const first = (list, form) => list.reduce((found, one) => found || verdict(one, form), null);
+    const raw = segments(text);
+    const write = first(raw, 'raw');
+    if (write) return write;
+    if (readsOnlyCall(text, process.cwd())) return null;
+    const fed = raw.find((one) => FED.test(fedText(one.text)) &&
       (segmentWrites(one) || opaque(one)));
     if (fed && named.test(text)) {
-      return { how: 'opaque', tool: `${FED.exec(fedText(fed.text))[2]} ${nameOf(fed)}` };
+      const tool = sure(fed, named) && nameOf(fed);
+      return { how: 'opaque', tool: tool ? `${FED.exec(fedText(fed.text))[2]} ${tool}` : null };
     }
-    // A piece inside a quote joins the group of the command at its level of $( and (, and a
-    // piece of a body with a quoted end word joins the program that reads the body, unless that
-    // is a shell. A call with a backtick, a ((, or a body that bodyLines cannot tell, is read
-    // piece by piece.
-    const groups = [];
-    const quotes = !/`|\(\(/.test(text) && bodies !== null;
-    const levels = new Map();
-    const groupOf = new Map();
-    for (const one of all) {
-      let group;
-      if (quotes && one.body) {
-        const owner = one.body.quoted &&
-          all.find((other) => other.line === one.body.at && other.text.includes('<<'));
-        if (owner && !SHELL_NAMES.test(nameOf(owner))) group = groupOf.get(owner);
-      } else if (quotes && one.inside) {
-        group = levels.get(one.level);
-      }
-      if (group) {
-        group.push(one);
-      } else {
-        group = [one];
-        groups.push(group);
-        levels.set(one.level, group);
-      }
-      groupOf.set(one, group);
+    const quotes = quoteRead(text);
+    if (quotes) {
+      return first(segments(quotes.flat), 'flat') || first(segments(quotes.waived), 'waived');
     }
-    for (const [head, ...rest] of groups) {
-      const whole = head.text + rest.map((one) => one.before + one.text).join('');
-      const moved = !named.test(base) && head.cwds.some((dir) => named.test(dir));
-      if (!moved && !named.test(whole)) continue;
-      const tool = nameOf(head);
-      const writer = WRITERS.has(tool) || subWrites(head.words) || inPlace(tool, head.words) ||
-        findParts(head.words).writes;
-      const targets = [...redirectWords(whole).flatMap(braces), ...redirectTargets(head)];
-      if (writer) return { how: 'write', tool };
-      if (targets.some((one) => named.test(one) || (moved && !/^['"]?[/~]/.test(one)))) {
-        return { how: 'redirect', tool };
-      }
-      if ((opaque(head) || shellArgs(head)) && !skip(head.text)) return { how: 'opaque', tool };
+    if (!named.test(text)) return null;
+    if (raw.some((one) => segmentWrites(one) || looseTargets(one.text).length)) {
+      return { how: 'write', tool: null };
     }
-    return null;
+    const opaques = raw.filter(runs);
+    if (!opaques.length) return null;
+    const tool = opaques.find((one) => sure(one, named) && nameOf(one));
+    return { how: 'opaque', tool: tool ? nameOf(tool) : null };
   };
   return meter ? read() : metered(budget(until, WAIT_LIMIT, now), read);
+}
+
+// sure reports whether segment, a piece of a command that segments returns, is likely a whole
+// command: it starts and ends outside quotes, as segments reads them, no ( ) or backtick
+// stands next to it, and its first word is no path that named matches.
+const sure = (segment, named) => !segment.quoted && !segment.feeds &&
+  !named.test(segment.words[0] || '');
+
+// nameOf returns the name of the program of segment, or null when its first word has a quote,
+// a $ or another character that makes the name unsure.
+function nameOf(segment) {
+  const [word] = segment.words;
+  return /^[\w./+\\-]+$/.test(word || '') ? path.basename(plainWords(segment.words)[0]) : null;
+}
+
+// looseTargets returns the word after each >, >>, >|, >& and <> of text, as the shell would
+// read it with no quotes in text, without its quotes and backslashes. A >& to a stream, as
+// in 2>&1, and a stream such as /dev/null, write no file.
+function looseTargets(text) {
+  return [...text.matchAll(/>>?[|&]?[ \t]*(\S*)/g)].map((match) => match[1].replace(/['"\\]/g, ''))
+    .filter((word) => !/^\d*-?$/.test(word) && !NO_FILE.test(word));
+}
+
+// The forms whose quotes quoteRead does not read: a backtick, ${, $[, $$, which can stand
+// before a quote, ((, a here-document, case, whose ) closes no (, and a # at the start of a
+// word, which can start a comment.
+const UNREAD = /`|\$[{[$]|\(\(|<<|\bcase\b|(?:^|[\s;&|()])#/;
+// The characters at which segments splits a command.
+const SPLITS = /[;&|\n()`]/;
+
+// quoteRead reads the quotes of text, a shell command, once from start to end, as the shell
+// reads them: '...', $'...' and "...", in which $( starts a command. It returns null for a
+// form of UNREAD, a ) with no (, or a quote or ( with no end. Otherwise it returns
+// { flat, waived }. flat has each simple command of text on a line of its own: in it each
+// character of SPLITS in a quote, or after a backslash, is _, and so are the ( and ) of each
+// command substitution or group, whose commands have lines of their own. waived is text with
+// the same _ in each quote that a command of READ_ONLY opens after its first word and that
+// ends on the line of that word, and with each $( ) in such a quote as _: so a piece inside
+// the quote is read as part of the command, and the commands of the $( ) are read in flat.
+function quoteRead(text) {
+  if (UNREAD.test(text)) return null;
+  charge(1 + (text.length >> 6));
+  const lines = [];
+  const waived = text.split('');
+  // runs counts, at each position, the ( that start and the ) that end a run of waived to
+  // change to _: one pass at the end keeps the work linear for nested runs.
+  const runs = new Int32Array(text.length + 1);
+  let line = 0;
+  // A command frame keeps its characters in out, and the first word in head: state 0 before
+  // it, 1 in it and 2 after it. unsure is true when the word has a quote, a ( or a backslash.
+  const fresh = (frame) => Object.assign(frame, { out: [], head: '', state: 0, unsure: false,
+    line });
+  const frames = [fresh({ kind: 'command' })];
+  const flush = (frame) => {
+    const one = frame.out.join('');
+    if (one.trim()) lines.push(one);
+    fresh(frame);
+  };
+  let dollar = -1;
+  for (let at = 0; at < text.length; at += 1) {
+    const ch = text[at];
+    const top = frames[frames.length - 1];
+    const cmd = top.kind === 'command' ? top : top.command;
+    const quoted = (spot) => {
+      const split = SPLITS.test(text[spot]);
+      cmd.out.push(split ? '_' : text[spot]);
+      if (split) top.spots.push(spot);
+      if (text[spot] === '\n') line += 1;
+    };
+    const open = (kind) => {
+      const read = cmd.state === 2 && !cmd.unsure && cmd.line === line &&
+        READ_ONLY.has(path.basename(cmd.head));
+      if (cmd.state < 2) Object.assign(cmd, { state: 1, unsure: true });
+      cmd.out.push(ch);
+      frames.push({ kind, command: cmd, read, line, spots: [], nested: [] });
+    };
+    const nest = () => {
+      if (cmd.state < 2) Object.assign(cmd, { state: 1, unsure: true });
+      cmd.out.push('_');
+      frames.push(fresh({ kind: 'command', paren: true, quote: top.kind === '"' ? top : null,
+        at }));
+    };
+    if (top.kind === "'" || top.kind === "$'" || top.kind === '"') {
+      if (ch === '\\' && top.kind !== "'") {
+        quoted(at);
+        if (at + 1 < text.length) quoted((at += 1));
+      } else if (ch === (top.kind === '"' ? '"' : "'")) {
+        cmd.out.push(ch);
+        frames.pop();
+        if (top.read && top.line === line) {
+          for (const spot of top.spots) waived[spot] = '_';
+          for (const [from, to] of top.nested) {
+            runs[from] += 1;
+            runs[to + 1] -= 1;
+          }
+        }
+      } else if (top.kind === '"' && ch === '$' && text[at + 1] === '(') {
+        cmd.out.push('$');
+        at += 1;
+        nest();
+      } else {
+        quoted(at);
+      }
+    } else if (ch === '\\') {
+      if (cmd.state < 2) Object.assign(cmd, { state: 1, unsure: true });
+      const next = text[at + 1];
+      if (next === '\n') {
+        cmd.out.push('  ');
+        line += 1;
+      } else if (next !== undefined) {
+        cmd.out.push('\\', SPLITS.test(next) ? '_' : next);
+      }
+      at += 1;
+    } else if (ch === "'" || ch === '"') {
+      open(ch === "'" && dollar === at - 1 ? "$'" : ch);
+    } else if (ch === '(') {
+      nest();
+    } else if (ch === ')') {
+      if (!top.paren) return null;
+      flush(top);
+      frames.pop();
+      const outer = frames[frames.length - 1];
+      (outer.kind === 'command' ? outer : outer.command).out.push('_');
+      if (top.quote) top.quote.nested.push([top.at, at]);
+    } else if (/[;&|\n]/.test(ch) && !(ch !== '\n' && /[<>]/.test(text[at - 1] || '')) &&
+      !(ch === '&' && text[at + 1] === '>')) {
+      flush(cmd);
+      if (ch === '\n') {
+        line += 1;
+        cmd.line = line;
+      }
+    } else {
+      if (ch === '$') dollar = at;
+      if (/\s/.test(ch)) {
+        if (cmd.state === 1) cmd.state = 2;
+      } else if (cmd.state < 2) {
+        if (cmd.state === 0) cmd.line = line;
+        cmd.state = 1;
+        cmd.head += ch;
+      }
+      cmd.out.push(ch);
+    }
+  }
+  if (frames.length !== 1) return null;
+  flush(frames[0]);
+  let depth = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    depth += runs[at];
+    if (depth > 0) waived[at] = '_';
+  }
+  return { flat: lines.join('\n'), waived: waived.join('') };
 }
 
 // The commands that make or move entries at a destination, any of which can be a link: a
@@ -1458,13 +1591,9 @@ function escaped(text, which, put) {
 // words that commandWords keeps; cwds the known folders that the command can run in, as
 // folders finds them from cwd; lost whether even cwds may lack its folder, as walk finds it;
 // dots whether a wildcard matches a leading dot; feeds whether a pipe, a group or a command
-// substitution takes its output; quoted whether it starts or ends inside a quote; inside whether
-// it starts inside a quote, as quoteAfter reads it, so that it is text of the command before
-// it; level the number of $( and ( open at its start; line the number of its line in command,
-// or -1 in the text of a shell -c; body, for a piece of a here-document body, its operator as
-// bodyLines gives it, else null; and before the separator before it.
+// substitution takes its output; and quoted whether it starts or ends inside a quote.
 function segments(command, cwd = process.cwd()) {
-  const texts = commands(dropBodies(command)).map((one, nested) => {
+  const texts = commands(dropBodies(command)).map((one) => {
     // An escaped parenthesis, as in `find . \( -name a \) -delete`, is a word of the command.
     // The & of a copy of a stream, as in 2>&1, <&3 or >&-, ends no command: the copy is a word
     // of the command, so `cp a /x 2>&1 /y` reads as one copy into /y. An escaped ; ends no
@@ -1477,30 +1606,14 @@ function segments(command, cwd = process.cwd()) {
       .map((piece) => piece.replace(/\u0001/g, '&').replace(/\u0002/g, ';'));
     const out = [];
     // The split also cuts at a separator inside quotes: a piece that starts or ends inside a
-    // quote is part of a longer word. A piece in a comment runs nothing and is left out. The
-    // lines of a here-document body are no shell text, so no quote of them stays open.
-    const bodies = nested || !one.includes('<<') ? new Map() : bodyLines(one) || new Map();
-    // A piece after the ) of a $( goes on with the words of the command before the $(.
-    let open = [];
-    let line = 0;
-    let closes = false;
+    // quote is part of a longer word.
+    let quote = null;
     for (let at = 0; at < pieces.length; at += 2) {
       const after = pieces[at + 1] || '';
-      const before = pieces[at - 1] || '';
-      line += (before.match(/\n/g) || []).length;
-      const body = bodies.get(line) || null;
-      const was = body ? [] : open;
-      const mid = body ? [] : quoteAfter(pieces[at], was, before.slice(-1));
-      open = body ? [] : quoteAfter(pieces[at] + after, was, before.slice(-1));
-      const goes = closes && /^\)+$/.test(before);
-      closes = mid[mid.length - 1] === '$(';
-      if (was[was.length - 1] === '#') continue;
-      const quote = (list) => list.some((mark) => QUOTE_MARKS.has(mark));
-      out.push({ text: pieces[at], before, after,
-        inside: goes || QUOTE_MARKS.has(was[was.length - 1]),
-        level: was.filter((mark) => mark.endsWith('(')).length, line: nested ? -1 : line, body,
-        quoted: quote(was) || quote(open),
-        first: pieces[at].trim().split(/\s+/)[0],
+      const open = quote !== null;
+      quote = quoteAfter(pieces[at] + after, quote);
+      out.push({ text: pieces[at], before: pieces[at - 1] || '', after,
+        quoted: open || quote !== null, first: pieces[at].trim().split(/\s+/)[0],
         ...commandWords(pieces[at].trim().split(/\s+/).filter(Boolean).flatMap(braces)) });
     }
     return out;
@@ -1522,12 +1635,11 @@ function segments(command, cwd = process.cwd()) {
   // globdots in zsh in any spelling, or GLOBIGNORE, which turns dotglob on.
   const dots = optionsIn(command, all, ['dotglob', 'globdots', 'globignore']);
   const out = parts.map(({ text, words, dirs, outputs, lost, vars, blind, before, after,
-    quoted, inside, level, line, body, first }) => {
+    quoted, first }) => {
     const known = [...dirs, ...toolDirs(words)].filter((dir) => !vague(dir));
     const cwds = from.map((one) => into(one, known));
     const feeds = link(after) === '|' || /[()`]/.test(before + after);
-    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted, inside, level,
-      line, body, before, first };
+    return { text, words, outputs, cwds, lost, vars, blind, dots, feeds, quoted, first };
   });
   // heads: the first word of each simple command as the call writes it, and its words, also
   // of a command that only sets variables.
@@ -1844,28 +1956,6 @@ function heredocs() {
     return done;
   };
   return { next, open: () => open, other: () => other };
-}
-
-// bodyLines returns a Map from the number of each line of a here-document body of text, its
-// end line included, to { at, quoted }: the line of its operator and whether its end word is
-// quoted. It returns null when heredocs cannot tell the lines of a body.
-function bodyLines(text) {
-  const out = new Map();
-  const pending = [];
-  let head = 0;
-  const scan = heredocs();
-  for (const [n, line] of text.split('\n').entries()) {
-    if (head < pending.length) {
-      const one = pending[head];
-      out.set(n, one);
-      if ((one.dash ? line.replace(/^\t+/, '') : line) === one.end) head += 1;
-      continue;
-    }
-    const found = scan.next(line);
-    if (!found) return null;
-    for (const { end, dash, quoted } of found) pending.push({ at: n, end, dash, quoted });
-  }
-  return out;
 }
 
 // The commands that change the folder of the commands after them.
@@ -2516,10 +2606,12 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     : call.kind === 'shell' ? { command: dropBodies(call.command) } : call.input;
   // The files of a patch that the shell call runs are checked as those of a patch write, as
   // dropBodies drops the patch, a body that apply_patch reads.
-  // A shell command of read-only commands skips reports-guard.cjs, as a reader of a locked file.
+  // A shell command of read-only commands skips reports-guard.cjs, as a reader of a locked
+  // file, unless it names .reports: writesInto then reads each piece of it for a write.
   const given = adapter.cwd(input);
   const reads = call.kind === 'shell' && readsOnlyCall(call.command, callFolder(given));
-  const reports = (reads ? null : reportsGuard.decide({ kind: call.kind, env, script, args })) ||
+  const skips = reads && !reportsGuard.REPORTS.test(args.command);
+  const reports = (skips ? null : reportsGuard.decide({ kind: call.kind, env, script, args })) ||
     (call.kind === 'shell' && call.paths.length
       ? reportsGuard.decide({ kind: 'write', env, script, args: { paths: call.paths } }) : null);
   if (reports) return reports;
@@ -2824,53 +2916,30 @@ function oddHead(heads, home) {
   })?.first;
 }
 
-// The items of quoteAfter that are quotes.
-const QUOTE_MARKS = new Set(["'", "$'", '"']);
-
-// quoteAfter returns what is open after text, a piece of a shell text, when open is open
-// before it, as a list whose last item is the innermost: ', " and $' for a quote of the form
-// $'...', in which a backslash escapes a quote; # for a comment, from a # at the start of a
-// word outside quotes to the next line break; and $( and ( for a command substitution and a
-// group, also inside double quotes. prev is the character before text: a # after white space,
-// ; & | or no character starts a word. Backticks stay text: a call with one is read piece by
-// piece.
-function quoteAfter(text, open, prev = '') {
-  const out = [...open];
+// quoteAfter returns the quote that is open after text, a piece of a shell text, when quote
+// is open before it: null, ', " or $' for a quote of the form $'...', in which a backslash
+// escapes a quote.
+function quoteAfter(text, quote) {
+  let open = quote;
   for (let at = 0; at < text.length; at += 1) {
     const ch = text[at];
-    const top = out[out.length - 1];
-    if (top === "'") {
-      if (ch === "'") out.pop();
-    } else if (top === '#') {
-      if (ch === '\n') out.pop();
-    } else if (top === "$'") {
+    if (open === "'") {
+      if (ch === "'") open = null;
+    } else if (open === "$'") {
       if (ch === '\\') at += 1;
-      else if (ch === "'") out.pop();
+      else if (ch === "'") open = null;
     } else if (ch === '\\') {
       at += 1;
-    } else if (top === '"') {
-      if (ch === '"') out.pop();
-      else if (ch === '$' && text[at + 1] === '(') {
-        out.push('$(');
-        at += 1;
-      }
-    } else if (ch === '#' && /^[\s;&|]?$/.test(at === 0 ? prev : text[at - 1])) {
-      out.push('#');
+    } else if (open === '"') {
+      if (ch === '"') open = null;
     } else if (ch === '$' && text[at + 1] === "'") {
-      out.push("$'");
+      open = "$'";
       at += 1;
     } else if (ch === "'" || ch === '"') {
-      out.push(ch);
-    } else if (ch === '$' && text[at + 1] === '(') {
-      out.push('$(');
-      at += 1;
-    } else if (ch === '(') {
-      out.push('(');
-    } else if (ch === ')' && (top === '(' || top === '$(')) {
-      out.pop();
+      open = ch;
     }
   }
-  return out;
+  return open;
 }
 
 // reaches returns the first word of the texts of parts that reaches one of files or a folder

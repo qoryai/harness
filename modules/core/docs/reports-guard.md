@@ -37,7 +37,20 @@ with `./` is relative to the current folder
   or the redirect, so `checks.cjs ... > .reports/a.json` is denied for its redirect.
 - Gemini CLI, Cursor and Copilot CLI run `reports-guard.cjs` without the tool guard, so
   `decide` loads `writesInto` from `hooks/tool-guard.cjs` when the command contains
-  `.reports`. All five runtimes read a command with one parser.
+  `.reports`. On Claude Code and Codex, a command of reads that contains `.reports` reaches
+  `reports-guard.cjs` too. All five runtimes read a command with one parser.
+- A first version joined the pieces of a command that it read as one word, a comment or a
+  here-document, and read only the joined text. Each wrong read of a quote then let a write
+  pass, as in `ls # it's` before a line that writes. So the guard reads each piece of a
+  command for a write on its own, and reads the word after a `>` as if the piece had no
+  quotes. Only a piece inside a quote of a read-only command, such as `grep 'a|b'`, on the
+  line of that command, is read as part of it for a program the guard cannot read. Where the
+  guard cannot read the quotes, as with a backtick, `${`, a comment or a here-document, it
+  denies a command with `.reports` that writes any file or runs such a program. Where the
+  program is unsure, the deny names none.
+- So some reads are denied: a path after the `)` of a `$(`, as in
+  `grep x $(echo a) .reports/b`, a line that a backslash joins, a quoted `>` after a `cd` into
+  `.reports`, and a quoted `|` beside a `${`.
 - A path that a variable or the output of another command builds passes, as in
   `D=.reports; rm $D/a.json` and `find .reports | while read f; do rm "$f"; done`: the guard
   reads the text of the command and runs no shell, as the tool guard does for a locked file.
@@ -47,10 +60,10 @@ with `./` is relative to the current folder
 - A call of 80 MB on Cursor, and a field of 40 MB before a `.reports` write on Copilot CLI,
   ran past the 10 s of the hook, although the guard read the 8 s clock before the call. So
   the guard adds up the length of the text before it reads any text, and denies a call past
-  8 MiB (`hooks/reports-guard.cjs:450-453`).
+  8 MiB (`hooks/reports-guard.cjs:453-456`).
 - `/dev/zero` as the first word of a command made the hook grow to 44.8 GB, and a FIFO would
   block it. So the guard reads that word as a file only when it is a regular file of the
-  size of `checks.cjs` (`hooks/reports-guard.cjs:233-238`).
+  size of `checks.cjs` (`hooks/reports-guard.cjs:236-241`).
 
 ## When a hook fails
 
@@ -64,7 +77,7 @@ The documentation of each runtime says this about a hook that fails:
   preToolUse hook (hook errored)".
 
 So each entry file of Gemini CLI, Cursor and Copilot CLI calls `safeDecide`
-(`hooks/reports-guard.cjs:443-445`). When `decide` throws, the entry file prints the deny
+(`hooks/reports-guard.cjs:446-448`). When `decide` throws, the entry file prints the deny
 of its runtime and exits with the code that blocks there: 2 on Cursor. The entry file cannot
 catch a crash outside `decide`, such as running out of memory or an error before
 `safeDecide`.

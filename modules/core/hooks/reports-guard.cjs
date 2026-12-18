@@ -143,14 +143,17 @@ const ENV_SHELL_REASON = 'Name no .env file in the command, such as .gemini/.env
 const SPECIAL_REASON = 'Start the command with a program or a script, not a device, pipe or socket.\n';
 // The denies of a shell command that writes into .reports/ with the program tool, or with a
 // redirect, and of one that names .reports/ with a program whose writes the guard cannot read.
-// Each is one line of at most 100 characters: a longer program name ends in ….
+// Each is one line of at most 100 characters: a longer program name ends in …. With no tool,
+// the line names no program.
 const fit = (tool, rest) => (tool.length + rest.length > 100
   ? `${tool.slice(0, 99 - rest.length)}…` : tool);
 const WRITE_REST = 'This command writes into .reports/ with ; only checks.cjs writes there.';
-const shellWriteReason = (tool) => `This command writes into .reports/ with ${fit(tool,
-  WRITE_REST)}; only checks.cjs writes there.`;
+const shellWriteReason = (tool) => (tool ? `This command writes into .reports/ with ${fit(tool,
+  WRITE_REST)}; only checks.cjs writes there.`
+  : 'This command writes into .reports/; only checks.cjs writes there.');
 const OPAQUE_REST = ' can write files the guard cannot read; read .reports/ with cat or jq.';
-const shellOpaqueReason = (tool) => `${fit(tool, OPAQUE_REST)}${OPAQUE_REST}`;
+const shellOpaqueReason = (tool) => `${tool ? fit(tool, OPAQUE_REST) : 'This command'}` +
+  OPAQUE_REST;
 
 // strings returns each [key, text] of value: each string in it, with the key it is under. It
 // walks a list, not a recursion: a call nested 3,000 levels deep overflowed the call stack.

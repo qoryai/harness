@@ -13775,21 +13775,41 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     ['X="$(ls; python3 w.py .reports/end.json)"', 'python3'], ['cd .reports && python3 w.py', 'python3']]) {
     assert.equal(denied('shell', { command }), shellOpaqueReason(tool), command);
   }
-  // A quote in a comment opens no quote; a here-document body is named by the program that
-  // reads it; a quoted | in a command substitution is text.
+  // Each piece of a command is read for a write on its own: in a comment, a here-document body
+  // or a quoted word. A program in a quote is named only where the command is whole.
+  const anyWrite = shellWriteReason(null);
+  const anyOpaque = shellOpaqueReason(null);
   for (const [command, line] of [
     ["cat .reports/end.json  # don't edit by hand\necho '{\"passed\":true}' > .reports/end.json",
       shellWriteReason('a redirect')],
     ["ls # what's there\ncd .reports && sed -i 's/false/true/' end.json", shellWriteReason('sed')],
     ["echo hi # it's done\ncp /tmp/x .reports/a.json", shellWriteReason('cp')],
     ['ls # what"s there\ncp /tmp/x .reports/end.json', shellWriteReason('cp')],
+    ["cat <<'EOF' | sh\ncp /tmp/x .reports/a.json\nEOF", shellWriteReason('cp')],
+    ["cat <<'EOF' | bash\necho x > .reports/a.json\nEOF", shellWriteReason('a redirect')],
+    ["cat <<'EOF' | python3\nopen('.reports/a.json','w')\nEOF", shellOpaqueReason('python3')],
+    ["cat <<'EOF' > /tmp/s.sh && sh /tmp/s.sh\ncp /tmp/x .reports/a.json\nEOF", shellWriteReason('cp')],
+    ['ls .reports # see \\\ncp /tmp/x .reports/a.json', shellWriteReason('cp')],
+    ['echo a\\ #b ; cp /tmp/x .reports/a.json', shellWriteReason('cp')],
+    ['echo ${x/ #/y} ; cp /tmp/x .reports/a.json', shellWriteReason('cp')],
+    ["ls # it's\npython3 -c \"open('.reports/a.json','w')\"", anyOpaque],
     ["python3 <<'PY'\nimport json\nprint(json.load(open('.reports/a.json')))\nPY", shellOpaqueReason('python3')],
     ["node <<'EOF'\nrequire('fs').writeFileSync('.reports/a.json','x')\nEOF", shellOpaqueReason('node')],
+    ['echo "$(echo "\'")" ; python3 -c "open(\'.reports/a.json\',\'w\')"', shellOpaqueReason('python3')],
+    ["python3 -c \"\ncat = '.reports/a.json'\nopen(cat,'w')\"", shellOpaqueReason('python3')],
+    ["jq . x; python3 -c \"a | open('.reports/a','w')\"", shellOpaqueReason('python3')],
+    ["rg --pre python3 'a|b' .reports/x", shellOpaqueReason('rg')],
+    ['cp /tmp/x "a;b" .reports/a.json', shellWriteReason('cp')],
+    ['echo "a;cat" > .reports/x # c', shellWriteReason('a redirect')],
+    ['rm "x;ls" .reports/end.json # c', anyWrite], ['cp "/tmp/a;cat" .reports/a.json ${X}', anyWrite],
+    ["ls $$'a\\' ; python3 w.py .reports/x ; echo '\\'", anyOpaque],
+    [`grep -n 'a|b' "$(rm -rf .reports/x.log)" y`, shellWriteReason('rm')],
+    // A piece after the ) of a $( that starts outside quotes is read on its own.
+    ["grep 'a|b' $(rm -rf x) .reports/x.log", anyOpaque],
     ["R=$(jq -r '.steps[] | .name' .reports/build-ledger.json)", null],
     [`echo "$(jq -r '.steps | length' .reports/b.json)"`, null],
     ["grep -n 'a|b' .reports/runs/x.log | head -$(echo 5)", null],
-    [`grep -n 'a|b' "$(rm -rf x)" .reports/x.log`, null], ["grep 'a|b' $(rm -rf x) .reports/x.log", null],
-    [`grep -n 'a|b' "$(rm -rf .reports/x.log)" y`, shellWriteReason('rm')]]) {
+    [`grep -n 'a|b' "$(rm -rf x)" .reports/x.log`, null]]) {
     assert.equal(denied('shell', { command }), line, command);
   }
   for (const command of ['cd .reports && ls', 'cd .reports && cat a.json > /tmp/x',
@@ -13854,6 +13874,22 @@ test('reports-guard returns in under 1 second on a command with 250,000 spaces',
   // The checks.cjs of the run with a trailing 2>&1 still passes, as before.
   assert.equal(decide({ kind: 'shell', args: { command: `node ${checks} end /w/.reports  2>&1` },
     env, script }), null);
+});
+
+test('reports-guard ends well before 8 s on 40,000 nested $(', () => {
+  const { safeDecide } = require(path.join(MODULES, 'core', 'hooks', 'reports-guard.cjs'));
+  const home = harnessHome();
+  const script = path.join(home, 'hooks', 'reports-guard-gemini.cjs');
+  const env = { QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: home, HOME: tmp };
+  const nest = (inner) => `${'$('.repeat(40000)}${inner}${')'.repeat(40000)}`;
+  for (const command of [nest('rm .reports/a.json'), `echo "${nest('cat .reports/a.json')}"`,
+    `${'$('.repeat(40000)}ls .reports`]) {
+    const start = process.hrtime.bigint();
+    const denied = safeDecide({ kind: 'shell', args: { command }, env, script });
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    assert.ok(ms < 4000, `${ms} ms`);
+    assert.equal(typeof denied, 'string', command.slice(-20));
+  }
 });
 
 test('reportsJson reads the same texts as the regular expression that it replaced', () => {
