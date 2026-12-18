@@ -7726,11 +7726,6 @@ test('questions: in a check with a Blocked: line on the criterion, a new questio
   passes(ask({ question: acQuestion() }));
 });
 
-// SCREEN_STEPS is the step table of a demo of the status filter, as a demo scenario has it.
-const SCREEN_STEPS = '| Step | Action | What the viewer sees | Screen |\n|---|---|---|---|\n' +
-  '| 1 | Pick the status Shipped in the filter of the order list. | The list shows only the ' +
-  'shipped orders. | `order-list` |';
-
 // screenQuestion returns a new question about a change of the order list that no criterion
 // plans a demo for, with changes, in the words that the question of Build has: Add AC-4 with
 // the criterion and its steps, or Keep.
@@ -7746,7 +7741,7 @@ function screenQuestion(changes = {}) {
         explanation: 'Build plans against the new criterion, and Verify records a demo of the ' +
           'order list. Recommended, because members see this change.', recommended: true,
         proposal: 'A member filters the order list by status, and the list shows only the ' +
-          `orders of that status.\n\n${SCREEN_STEPS}` },
+          'orders of that status.' },
       { title: 'Undo the screen change', explanation: 'Build undoes the change to ' +
         'app/orders/page.tsx in its next round, and adds no demo.' },
     ],
@@ -7774,16 +7769,8 @@ test('questions: a question about a screen change has Add AC-N with a proposal, 
     'Give q7 1 option with the title "Add AC-N".\n  q7 has 0.');
   const bare = { ...adds };
   delete bare.proposal;
-  exactly(add({ options: [bare, undo] }), 'Write the criterion and the steps of its demo in ' +
-    'proposal of option 1 of q7.\n  The option has no proposal.');
-  // The proposal has the criterion, a blank line, and the steps; a line of spaces counts.
-  const onePart = 'Write the steps of the demo after a blank line in proposal of option 1 of ' +
-    'q7.\n  The proposal has no blank line, so it has the criterion alone.';
-  const proposal = (text) => ({ options: [{ ...adds, proposal: text }, undo] });
-  exactly(add(proposal('A member filters the order list by status.')), onePart);
-  exactly(add(proposal(`A member filters the order list by status.\n${SCREEN_STEPS}`)), onePart);
-  exactly(add(proposal('A member filters the order list by status.\n\n \n')), onePart);
-  passes(add(proposal(`A member filters the order list by status.\n \t\n${SCREEN_STEPS}`)));
+  exactly(add({ options: [bare, undo] }), 'Write the criterion in proposal of option 1 of ' +
+    'q7.\n  The option has no proposal.');
   // The context has a paragraph **Why:** and one **Checked:**, as the question of a blocked
   // criterion has.
   exactly(add({ context: '**Checked:** the build plan.' }), 'Add a paragraph that starts with ' +

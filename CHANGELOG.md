@@ -4623,6 +4623,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The Add AC-N option of the question about a screen change with no demo proposes the
+  criterion alone. Before, it also proposed the steps of the demo, which a member approved
+  and no run kept.
 - `write-acceptance-checks` reads the approved acceptance criteria, as `changes`, the lock
   and the build plan do. Before, it read the newest version, which may be one that does not
   count.
