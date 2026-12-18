@@ -483,9 +483,8 @@ without `--fast`, writes `points.json` with one `run_again` point, such as `{"te
 earlier output file. It writes no build report
 (`skills/running-a-software-workflow/verbs/report-build.cjs:396-410`). `check points`
 accepts `variables` only with `run_again`: 1 to 32 different names, each of the pattern
-`VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]*$`
-(`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`). The pattern
-stands in for the pattern of qory's verdict schema, which does not state one yet.
+`VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, as qory's verdict schema states
+(`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`).
 
 Before `report-build`, on both tracks, the session commits the step's change and runs
 `revert-attempt --base` with the `base` of the step's row, in the checkout of the row's folder.

@@ -23,10 +23,10 @@ const MAX_POINTS = 20;
 
 const QUESTION_ID = /^[a-z0-9-]{1,32}$/;
 
-// A name of variables, and the most names of one point.
-// shortcut: the pattern of a variable name of Qory Apiary, until qory's verdict schema states
-// its own; then take the pattern and the most names from that schema.
-const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+// A name of variables, and the most names of one point, as qory's verdict.schema.json states
+// them: a letter or an underscore, then letters, digits and underscores, at most 128
+// characters.
+const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const MAX_VARIABLES = 32;
 
 // registryOf returns the registry of plugin, or one with no types and no ids, and only the
