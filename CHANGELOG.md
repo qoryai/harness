@@ -4625,8 +4625,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The Playwright docs no longer say that a failed test of a `targeted` run never runs
   again alone: `run targeted` takes its file from the `classname` and runs it.
-- A review in a session of its own reads `previous_findings` from `qory.hook_session`, where
-  qory writes it. Before, `judging-findings` sent it to `qory.review`, which has no such value.
+- A hook's reviewer reviews the work in the checkout and reads `previous_findings` from
+  `qory.hook_session`, where qory writes it. Before, `judging-findings`, `reviewing-changes`
+  and the Verify reviewers named `qory.review`, which qory does not write.
 - On the fast track, a session with no commit and no open finding fails with the one cause
   "the run changed nothing". Before, the skill also gave "the session changed no file".
 - The points "The feedback ... changes the approved criteria." and "The run wrote no text

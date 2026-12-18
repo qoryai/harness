@@ -178,7 +178,8 @@ test('the session runs screens and passes the line of the files that the script 
     'as `file`, in the form that `judging-findings` lists.');
   assert.doesNotMatch(rest, /step 7/);
   // An earlier finding of the script follows the lines of the prompt; a judged one is judged
-  // again in a review session, and a session of qory.review gets no line, so it stays open.
+  // again in a review session, and a session for this review alone gets no line, so it stays
+  // open.
   says(steps, 'In a review session, close an earlier finding of this step whose proof is a ' +
     '`failing check` as `dismissed`.');
   says(steps, 'Judge the `file` of each other earlier finding of this step from the diff ' +
@@ -301,9 +302,9 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   assert.equal(doc.match(/only Build's review and the tamper review read/g).length, 2);
 });
 
-test('each reviewer reads qory.review, or qory.review_session in a review session', () => {
+test('each reviewer reads qory.hook_session, or qory.review_session in a review session', () => {
   const judging = skill('judging-findings');
-  says(judging, 'In a session for this review alone, `inputs.json` has `qory.review`.');
+  says(judging, 'In the session of a hook\'s agent, `inputs.json` has `qory.hook_session`.');
   says(judging, 'In a session of `review-implementation`, `inputs.json` has ' +
     '`qory.review_session`.');
   says(judging, SESSION_VALUES);

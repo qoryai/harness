@@ -16,7 +16,6 @@ finding.
 - Write one file, the report, with Write or, on Codex, with `apply_patch` that adds that one
   file. Its path is the first of these that `inputs.json` has:
   - `qory.hook_session.report`;
-  - `qory.review.report`;
   - with `qory.review_session`: `<reports>/<your agent name>.json`, where `<reports>` is
     `qory.review_session.reports`.
 - If your session has a shell, run only commands that read.
