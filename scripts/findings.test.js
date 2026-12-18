@@ -825,7 +825,7 @@ function sessionFolder(reports, suite = SUITES.passed) {
 const round = (dir, suite, names) => call(['findings', 'round', dir, '--reviewers',
   names.join(','), '--suite', suite]);
 
-test('findings round: a blocking finding exits 1, prints its proof and writes no file', () => {
+test('findings round: a blocking finding exits 0, prints its proof and writes no file', () => {
   const { dir, suite } = sessionFolder({
     'code-reviewer': { reviewer: 'code-reviewer', findings: [LATER, REVIEWED] },
     'test-reviewer': { reviewer: 'test-reviewer', findings: [] } });

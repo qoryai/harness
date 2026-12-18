@@ -4706,8 +4706,16 @@ waiting('a guard hook in a run stops reading its input at 16 MiB and at the time
   const time = /^Send fewer or smaller arguments in one tool call\.\nThe guard of \.reports\/ used more than 8 seconds of the 10 seconds of its hook, and blocks the call\.$/;
   const files = ['reports-guard-gemini.cjs', 'reports-guard-cursor.cjs', 'reports-guard-copilot.cjs',
     'tool-guard-claude.cjs', 'tool-guard-codex.cjs'];
-  const reasonOf = (out) => {
-    const one = JSON.parse(out);
+  // reasonOf returns the reason of the deny of ran, the run of file, or fails with the exit
+  // code, stdout and stderr of a hook that printed no JSON.
+  const reasonOf = (ran, file) => {
+    let one;
+    try {
+      one = JSON.parse(ran.out);
+    } catch {
+      assert.fail(`${file}: exit ${ran.code}, stdout ${JSON.stringify(ran.out.slice(0, 500))}, ` +
+        `stderr ${JSON.stringify(ran.err.slice(0, 2000))}`);
+    }
     return one.reason || one.agent_message || one.permissionDecisionReason
       || (one.hookSpecificOutput && one.hookSpecificOutput.permissionDecisionReason);
   };
@@ -4717,17 +4725,19 @@ waiting('a guard hook in a run stops reading its input at 16 MiB and at the time
     const begun = Date.now();
     const env = { ...process.env, QORY_RUN_ID: 'run-1', QORY_HARNESS_HOME: where };
     const child = childProcess.spawn(process.execPath,
-      hookArgs(path.join(where, 'hooks', file), env), { env, stdio: ['pipe', 'pipe', 'ignore'] });
+      hookArgs(path.join(where, 'hooks', file), env), { env, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
+    let err = '';
     let ended = false;
     child.stdout.on('data', (data) => { out += data; });
+    child.stderr.on('data', (data) => { err += data; });
     child.stdin.on('error', () => {});
     const killer = setTimeout(() => child.kill('SIGKILL'), 10000);
     child.on('close', (code, signal) => {
       ended = true;
       clearTimeout(killer);
       child.stdin.destroy();
-      resolve({ out, ms: Date.now() - begun, killed: signal === 'SIGKILL', code });
+      resolve({ out, err, ms: Date.now() - begun, killed: signal === 'SIGKILL', code });
     });
     feed(child.stdin, () => ended);
   });
@@ -4745,12 +4755,13 @@ waiting('a guard hook in a run stops reading its input at 16 MiB and at the time
       stdin.write(rest);
     });
     assert.equal(slow.killed, false, `${file}: the hook waited for the end of its input`);
-    assert.match(reasonOf(slow.out), size, file);
+    assert.match(reasonOf(slow, file), size, `${file}: exit ${slow.code}\n${slow.err}`);
     // 1 KiB, then no more and no end of input: the hook denies at its time limit, which the
     // copy of the hooks sets to 1.5 s, before the kill at 10 s.
     const stalled = await drive(small, file, (stdin) => stdin.write(Buffer.alloc(1024, 'x')));
     assert.equal(stalled.killed, false, `${file}: the hook waited for a stalled writer`);
-    assert.match(reasonOf(stalled.out), time, file);
+    assert.match(reasonOf(stalled, file), time,
+      `${file}: exit ${stalled.code}\n${stalled.err}`);
     assert.ok(stalled.ms < 8000, `${file}: ${stalled.ms} ms`);
   }));
   const left = childProcess.spawnSync('ps', ['-axo', 'pid,command'], { encoding: 'utf8' })
