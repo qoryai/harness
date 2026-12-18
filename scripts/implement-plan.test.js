@@ -1400,6 +1400,13 @@ test('a build that needs a variable that is not set ends the step with a point, 
   const data = JSON.parse(read(w.inputs));
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
     commands: { build: NEEDS_URL } } }));
+  withBase(w, w.start);
+  contains(oneLine(agent('software-developer')), 'Set no value of a variable that is not set: ' +
+    'take none from `.env.example`, and guess none.');
+  contains(oneLine(skill('changing-code')), 'run that check no more: quote those lines of its ' +
+    'output under `Checks:` of your report');
+  contains(oneLine(skill('running-checks')), 'A red check whose output says that a variable is ' +
+    'not set runs once more, by the session, with `--start`');
   const call = session(w);
   lockFirst(w, call);
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
@@ -1413,9 +1420,12 @@ test('a build that needs a variable that is not set ends the step with a point, 
   for (const [file, text] of [['src/orders.cjs', HEADER], ['tests/header.test.cjs', HEADER_TEST]]) {
     writeFile(w, file, text);
   }
+  // The developer quotes the red lines of run build in its report.
   const written = report(w, 'software-developer', writerReport(['src/orders.cjs',
-    'tests/header.test.cjs'], 'The export starts with a header line.'));
-  assert.equal(call('report', 'software-developer', written).status, 0);
+    'tests/header.test.cjs'], 'The export starts with a header line.').replace('"Ran 1 test."\n',
+    '"Ran 1 test."\n- run build: red; "Missing required env var: SITE_URL"\n'));
+  const quoted = call('report', 'software-developer', written);
+  assert.equal(quoted.status, 0, quoted.out + quoted.err);
   assert.equal(checksOf(w, call, 'deliverable:d-2', TARGETED_2), false);
   const text = section(WORKFLOW, 'A variable that is not set');
   contains(text, 'take none from `.env.example`, and guess none');
@@ -1459,7 +1469,8 @@ test('a build that needs a variable that is not set ends the step with a point, 
   assert.equal(checksOf(w, again, 'deliverable:d-2', TARGETED_2), true);
   const frozen = again('freeze', 'deliverable:d-2', '--inputs', w.inputs);
   assert.equal(frozen.status, 0, frozen.out);
-  assert.match(frozen.lines.at(-1), /^Froze no new commit for deliverable:d-2: no change; /);
+  assert.equal(frozen.lines.length, 1, frozen.out);
+  assert.match(frozen.lines[0], /^Froze no new commit for deliverable:d-2: no change; /);
   const done = again('step', 'end', 'deliverable:d-2', 'done', '--report', kept, '--attempt',
     DEVELOPER);
   assert.equal(done.status, 0, done.out + done.err);

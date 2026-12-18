@@ -188,8 +188,8 @@ Set no value of the variable: take none from `.env.example`, and guess none.
       <inputs>`, with the names of those variables split by commas, such as
       `SITE_URL,API_KEY`. With 2, 3 or 4, end as "Failures" lists for the checks script.
    3. End as "Points" of `running-a-workflow` lists, from its `check points` on, with the
-      `points.json` of step 2.2, and no other point. The commit of step 6 stays: qory pushes
-      it, and the next run goes on from it.
+      `points.json` of step 2.2, and no other point. The commit of step 6 stays, and qory
+      pushes it.
 3. Otherwise, do "A step that fails" for that `run`, with its lines or the lines that the
    developer quotes.
 

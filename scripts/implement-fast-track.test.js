@@ -856,6 +856,11 @@ test('a fast-track change in another folder of the run is made, proved and froze
   const linted = call('run', 'lint', ...I(w), '--folder', name);
   assert.equal(linted.status, 0, linted.out + linted.err);
   assert.equal(linted.lines.at(-1), `Ran lint on ${commit.slice(0, 12)}: green.`);
+  // --start runs it on the folder's start commit, where the attempt began there.
+  const atStart = call('run', 'lint', ...I(w), '--folder', name, '--start');
+  assert.equal(atStart.status, 0, atStart.out + atStart.err);
+  assert.equal(atStart.lines.at(-1), 'Ran lint on the start commit ' +
+    `${git(folder, w.env, 'rev-parse', `${commit}^`).slice(0, 12)}: green.`);
   const built = call('run', 'build', ...I(w), '--folder', name);
   assert.equal(built.status, 0, built.out + built.err);
   fs.writeFileSync(path.join(folder, 'locales/en.json'), EN('OK FIXME'));
@@ -1414,7 +1419,15 @@ test('a build red for a variable that is not set, also on the start commit, ends
     commands: { ...data.qory.commands, build: NEEDS_URL } } }));
   const call = session(w);
   assert.equal(begin(w, call).status, 0);
-  const written = changed(w, call, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]]);
+  // The developer quotes the red lines of run build in its report.
+  for (const [name, text] of [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]]) {
+    writeFile(w, name, text);
+  }
+  const written = report(w, 'software-developer', developerReport(w, ['locales/en.json',
+    'locales/de.json']).replace('"Ran lint."\n', '"Ran lint."\n- run build: red; "Missing ' +
+    'required env var: SITE_URL"\n'));
+  const quoted = call('report', 'software-developer', written);
+  assert.equal(quoted.status, 0, quoted.out + quoted.err);
   const commit = commitChange(w, 'Change the label "Go" to "OK"');
   const ran = checks(w, call);
   assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],

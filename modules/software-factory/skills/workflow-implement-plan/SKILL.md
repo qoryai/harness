@@ -238,8 +238,9 @@ fix of the feedback "<words>"` for a feedback point, with its line `Words of p<N
 
 Set no value of the variable: take none from `.env.example`, and guess none.
 
-1. Run `<skill folder>/checks.cjs run <kind> --inputs <inputs> --start` once, with the kind,
-   the paths and the `--folder <name>` of that `run`. It runs the check on the start commit.
+1. Run `<skill folder>/checks.cjs run <kind> --inputs <inputs> --start` once in the step,
+   with the kind, the paths and the `--folder <name>` of that `run`. It runs the check on the
+   start commit. When an earlier attempt of the step ran it, take that result.
 2. When its last line says red and its output says that the same variables are not set:
    1. Run `step end <id> failed --report <file>`, with the newest report of the agent and
       one `--attempt` per start of an attempt of the step.
