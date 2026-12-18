@@ -268,8 +268,18 @@ A demo surface is the part of the product that the demo scripts of Build run on,
 - `surface` is the name of the surface, and `skill` the skill of the module that the demo
   author loads. `demo check` prints "Load the skill <skill> of module <module>.", and
   `implement-plan` loads that skill.
-- `address` is how the app of a demo is reached: `url`, the http or https App address of the
-  build plan; `none`, no address; or `pattern`, an address that matches `pattern`.
+- `address` is how the app of a demo is reached, which the build plan check and the check of
+  each `serve` row of `check-commands.json` follow (`demoAddress` and `fitsAddress` of
+  `lib/check-commands.cjs` of `running-a-software-workflow`):
+  - `url`: an http or https App address. A harness with no demo surface keeps this rule.
+  - `none`: no App address and no `address` of a `serve` row. `preflight`, `demo run` and
+    `film` give the replay program the serve command with `url` null, and the program starts
+    the app.
+  - `pattern`: an App address, in backticks or not, that `pattern` matches whole. The verbs
+    that start the app still read it as an http or https URL.
+
+  The lock starts the app of Verify, and adds the step `film`, only with an http or https App
+  address, so on a `none` or `pattern` surface Verify films no demo.
 - `script_schema` and `replay` are references `<module>/<path>` of files in the modules folder
   of the harness home, with no `.` or `..` part. `script_schema` is the JSON Schema of one
   action of a demo script: the checks put it in the place of `$defs/action` of

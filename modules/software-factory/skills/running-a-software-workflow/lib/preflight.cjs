@@ -182,8 +182,12 @@ module.exports = (lib) => {
   // inputs.json of given.inputs, else from the artifact folder of the session. In a run, whose
   // inputs.json in the harness home has qory.run_id, it comes from --inputs only, as startOnly
   // of lib/start.cjs reads it: the verbs that type a secret or start the app never read a build
-  // plan that a member of the run wrote. A serve row with a host that the browser cannot take,
-  // or with no address, throws Missing with the cause. The stops of serveStart come first.
+  // plan that a member of the run wrote. On a demo surface whose address kind is none, url is
+  // null: the replay program of the surface starts the app. Otherwise a serve row with a host
+  // that the browser cannot take, or with no address, throws Missing with the cause. The stops
+  // of serveStart come first.
+  // shortcut: a surface whose address kind is pattern gets the url rule here, since no replay
+  // program reads such an address yet; read the plain App address when one does.
   function serveOf(io, given, verb, workflow = 'Build') {
     const starts = startOf(lib);
     const start = serveStart(io, given, verb, workflow);
@@ -191,6 +195,9 @@ module.exports = (lib) => {
     const plan = withCause('the build plan is missing', () => lib.readPlan(pinned));
     const row = lib.oneRow(plan.commands, 'serve');
     if (!row || !row.command) return null;
+    if (lib.demoAddress(io.plugin, verb).kind === 'none') {
+      return { command: row.command, url: null, cwd: git.top(Missing, io.cwd, io.env) };
+    }
     if (plan.badHost !== null && plan.badHost !== undefined) {
       throw new Missing('Set the App address host to letters, digits, . and -, then push the ' +
         'build plan.', [`The App address of version ${plan.version} is ` +

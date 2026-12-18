@@ -79,9 +79,9 @@
         "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
       },
       "address": {
-        "description": "The http or https address of the app after the command starts it. Only serve has it.",
+        "description": "The address of the app after the command starts it, in the form that the address of the demo surface of the stack sets: an http or https URL for url, none for none, a match of its pattern for pattern. Only serve has it.",
         "type": "string",
-        "pattern": "^https?://[^\\s|`]+$"
+        "pattern": "^[^\\s|`]+$"
       }
     },
     "allOf": [
@@ -173,9 +173,6 @@
           }
         },
         "then": {
-          "required": [
-            "address"
-          ],
           "properties": {
             "result": {
               "not": {}

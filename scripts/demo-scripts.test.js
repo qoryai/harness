@@ -1121,13 +1121,14 @@ test('demo check refuses a step that opens an address outside the App address', 
 });
 
 // surfaceHome returns the plugin folder of a composed home whose browser-screens is a copy
-// with demo_surface changed by change.
-function surfaceHome(change) {
+// with demo_surface changed by change, and with the text of each name of files in its folder.
+function surfaceHome(change, files = {}) {
   const root = fs.mkdtempSync(path.join(tmp, 'surface-home-'));
   const plugin = homes.compose(root);
   const module = path.join(root, 'modules', 'browser-screens');
   fs.unlinkSync(module);
   fs.cpSync(path.join(MODULES, 'browser-screens'), module, { recursive: true });
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(module, name), text);
   const file = path.join(module, 'surface-rules.json');
   const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
   change(rules.demo_surface);
@@ -1301,6 +1302,31 @@ test('a stale draft that equals the done row does not hide a changed pushed scri
   assert.equal(copy.status, 0, copy.out);
   assert.equal(copy.lines.at(-1),
     'Review the change to the demo script of scenario-1 with check-reviewer.');
+});
+
+test('demo run on a surface whose address is none gives the replay program no address', () => {
+  // The replay program of the surface writes the serve part of its spec beside the checkout,
+  // and a run whose steps pass.
+  const replay = `const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+fs.writeFileSync(spec.serve.cwd + '/../serve.json', JSON.stringify(spec.serve));
+fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: true, why: null },
+  signIns: [], runs: [{ ok: true, step: null, why: null, outside: null }], unfinished: null }));
+`;
+  const plugin = surfaceHome((demo) => {
+    demo.address = { kind: 'none' };
+    demo.replay = 'browser-screens/replay.cjs';
+  }, { 'replay.cjs': replay });
+  const root = drafted();
+  plan(root, 'http://localhost:3000');
+  const git = path.join(fs.mkdtempSync(path.join(tmp, 'none-')), 'checkout');
+  fs.mkdirSync(git);
+  execFileSync('git', ['init', '-q'], { cwd: git });
+  const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { cwd: git });
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.match(got.lines.at(-1), /^Ran scenario-1 with video off: 2 steps passed\./);
+  const serve = JSON.parse(fs.readFileSync(path.join(git, '..', 'serve.json'), 'utf8'));
+  assert.deepEqual([serve.command, serve.url], ['node app/server.cjs', null]);
 });
 
 test('demo run exits 3 with the fix when the machine has no browser', () => {

@@ -413,12 +413,34 @@ module.exports = (lib) => {
     }
   }
 
-  // address finds, in a plan with a serve command, no line "App address: <url>" in ## Summary,
-  // one whose value is no http or https URL, or one whose host breaks the host rule of
-  // lib/plan.cjs: the preflight opens the app at that address.
+  // address finds, in a plan with a serve command, an App address in ## Summary that does not
+  // fit the address of the demo surface (demoAddress of lib/check-commands.cjs): on a surface
+  // whose kind is none, any line "App address:"; on one whose kind is pattern, no line or a
+  // value that the pattern does not match whole; on one whose kind is url, no line
+  // "App address: <url>", one whose value is no http or https URL, or one whose host breaks
+  // the host rule of lib/plan.cjs: the preflight opens the app at that address.
   function address(run, part) {
     run.did('app address');
-    const { value, url, badHost } = appAddress(part.lines);
+    const { value, plain, url, badHost } = appAddress(part.lines);
+    const demo = lib.demoAddress(run.context.plugin, 'check');
+    if (demo.kind === 'none') {
+      if (value !== null) {
+        run.find(`Remove the line App address from ## Summary of ${FILE}.\nThe demo surface ` +
+          `${demo.surface} has no address.`);
+      }
+      return;
+    }
+    if (demo.kind === 'pattern') {
+      if (value === null) {
+        run.find(`Add the line "App address: <address>" to ## Summary of ${FILE}.\nThe demo ` +
+          `surface ${demo.surface} needs an address that matches ${short(demo.pattern, 80)}.`);
+      } else if (!lib.fitsAddress(plain, demo)) {
+        run.find(`Set the App address in ## Summary of ${FILE} to an address of the demo ` +
+          `surface.\nThe demo surface ${demo.surface} needs an address that matches ` +
+          `${short(demo.pattern, 80)}. The value is ${short(value, 80)}.`);
+      }
+      return;
+    }
     if (value === null) {
       run.find(`Add the line "App address: <url>" to ## Summary of ${FILE}.\nThe preflight ` +
         'opens the app there. Write an http address in backticks: `http://localhost:3000/`.');

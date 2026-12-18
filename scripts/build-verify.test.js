@@ -2785,6 +2785,67 @@ test('build-plan: each kind of command once, its source, and serve for a Demo cr
   /^Write in Source why serve has no command in build-plan.md\.$/);
 });
 
+// surfaceHome returns the plugin folder of a home with core, software-factory and the modules
+// of more, as qory links them, and a copy of browser-screens whose demo surface has address.
+function surfaceHome(address, more = []) {
+  const modules = path.join(tmp, `surface-home-${++folders}`, 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory', ...more]) {
+    fs.symlinkSync(folderOf(name), path.join(modules, name));
+  }
+  const screens = path.join(modules, 'browser-screens');
+  fs.cpSync(folderOf('browser-screens'), screens, { recursive: true });
+  const file = path.join(screens, 'surface-rules.json');
+  const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
+  rules.demo_surface.address = address;
+  fs.writeFileSync(file, JSON.stringify(rules));
+  return path.join(modules, 'core');
+}
+
+test('build-plan: the App address follows the address kind of the demo surface', () => {
+  const ADDRESS = 'App address: `http://localhost:3000/`';
+  const checked = (address, md) => {
+    const root = fixture();
+    write(root, 'build-plan.md', md);
+    return call({ cwd: tmp, artifacts: [root], plugin: surfaceHome(address) },
+      ['check', 'build-plan', path.join(root, 'build-plan.md')]);
+  };
+  // none: the replay program starts the app, so the plan has no address.
+  const none = { kind: 'none' };
+  passes(checked(none, PLAN.replace(`${ADDRESS}\n`, '')), 'build-plan');
+  exactly(checked(none, PLAN), 'Remove the line App address from ## Summary of build-plan.md.\n' +
+    'The demo surface browser-screens has no address.');
+  // pattern: the whole value matches the pattern, in backticks or not.
+  const pattern = { kind: 'pattern', pattern: 'tcp://localhost:[0-9]+' };
+  for (const value of ['`tcp://localhost:7000`', 'tcp://localhost:7000']) {
+    passes(checked(pattern, PLAN.replace(ADDRESS, `App address: ${value}`)), 'build-plan');
+  }
+  exactly(checked(pattern, PLAN.replace(ADDRESS, 'App address: `tcp://localhost:7000/x`')),
+    'Set the App address in ## Summary of build-plan.md to an address of the demo surface.\n' +
+    'The demo surface browser-screens needs an address that matches "tcp://localhost:[0-9]+". ' +
+    'The value is "`tcp://localhost:7000/x`".');
+  exactly(checked(pattern, PLAN.replace(`${ADDRESS}\n`, '')), 'Add the line "App address: ' +
+    '<address>" to ## Summary of build-plan.md.\nThe demo surface browser-screens needs an ' +
+    'address that matches "tcp://localhost:[0-9]+".');
+});
+
+test('commands: a serve row of a module has the address that the demo surface takes', () => {
+  // nextjs offers serve rows with the address http://localhost:3000.
+  const cwd = checkoutOf(['pnpm-lock.yaml', 'next.config.js']);
+  const commands = (address) => call({ cwd, artifacts: [],
+    plugin: surfaceHome(address, ['nextjs']) }, ['commands']);
+  assert.equal(commands({ kind: 'url' }).status, 0);
+  const none = commands({ kind: 'none' });
+  assert.equal(none.status, 3, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Remove /0/address from check-commands.json of ' +
+    'the module nextjs.', '  The demo surface browser-screens has no address, and the address is ' +
+    '"http://localhost:3000".']);
+  const pattern = commands({ kind: 'pattern', pattern: 'tcp://.+' });
+  assert.equal(pattern.status, 3, pattern.out);
+  assert.equal(pattern.lines[0], 'Set /0/address of check-commands.json of the module nextjs ' +
+    'to an address of the demo surface.');
+});
+
 test('build-plan: a deliverable lists criteria of one kind of check', () => {
   // AC-1 to AC-3 are planned as Demo, with two titles, and AC-4 as Tests: a row with both
   // kinds has no one Check.

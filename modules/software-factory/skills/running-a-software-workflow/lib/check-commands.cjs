@@ -47,7 +47,8 @@ const COMMAND_COLUMNS = ['Kind', 'Command', 'Test files', 'Result file', 'Result
   'Rerun', 'Source'];
 
 module.exports = (lib) => {
-  const { Missing, cut, globs, moduleFolders, plainLine, quote, readFile, schema, short } = lib;
+  const { Missing, cut, globs, moduleFolders, plainLine, pluginHome, quote, readDemoSurface,
+    readFile, schema, short } = lib;
   const readers = require('./result-readers.cjs')(lib);
 
   const loaded = new Map();
@@ -70,13 +71,34 @@ module.exports = (lib) => {
       : whole;
   }
 
+  // demoAddress returns the address of the demo surface of the harness of plugin, as
+  // readDemoSurface of core reads it for verb, with the name of the surface as surface:
+  // { kind, pattern, surface }. With no plugin, no harness home or no demo surface, the kind is
+  // url, the rule of an app that a browser opens.
+  function demoAddress(plugin, verb) {
+    const surface = plugin && pluginHome(plugin) ? readDemoSurface(plugin, verb) : null;
+    return surface ? { ...surface.address, surface: surface.surface } : { kind: 'url' };
+  }
+
+  // fitsAddress reports whether value, an App address with no backticks or null for none,
+  // fits address, as demoAddress returns it: url needs an http or https URL, none no value,
+  // and pattern a value that the whole pattern matches.
+  function fitsAddress(value, address) {
+    if (address.kind === 'none') return value === null;
+    if (value === null) return false;
+    if (address.kind === 'pattern') return new RegExp(`^(?:${address.pattern})$`, 'u').test(value);
+    return /^https?:\/\//.test(value);
+  }
+
   // moduleRows returns { name, rows } of each module with a file base, check-commands.json,
-  // change-commands.json or app-images.json, in the order of moduleFolders. A file that is no regular file,
-  // has more than MAX_BYTES or breaks the schema of base exits 3, with each finding of the
-  // schema, and so does a row of check-commands.json with a Result format that no composed
-  // module reads.
+  // change-commands.json or app-images.json, in the order of moduleFolders. A file that is no
+  // regular file, has more than MAX_BYTES or breaks the schema of base exits 3, with each
+  // finding of the schema, and so does a row of check-commands.json with a Result format that
+  // no composed module reads, or a serve row whose address does not fit the address of the
+  // demo surface (fitsAddress).
   function moduleRows(plugin, base = FILE) {
     const found = [];
+    const demo = base === FILE ? demoAddress(plugin, 'commands') : null;
     for (const { name, folder } of moduleFolders(plugin)) {
       const file = path.join(folder, base);
       const label = fileLabel(name, base);
@@ -129,6 +151,22 @@ module.exports = (lib) => {
         const [first, ...more] = fit.split('\n');
         throw new Missing(fit === make(label) ? fit
           : [first, `The file is ${label}.`, ...more].join('\n'));
+      }
+      const wrong = demo ? data.findIndex((row) => row.kind === 'serve' &&
+        !fitsAddress(row.address === undefined ? null : row.address, demo)) : -1;
+      if (wrong !== -1) {
+        const given = data[wrong].address;
+        throw fail((shown) => {
+          if (demo.kind === 'none') return `Remove /${wrong}/address from ${shown}.`;
+          if (given === undefined) return `Add the member address to /${wrong} of ${shown}.`;
+          return `Set /${wrong}/address of ${shown} to ` +
+            `${demo.kind === 'url' ? 'an http or https URL' : 'an address of the demo surface'}.`;
+        },
+        [`${demo.surface ? `The demo surface ${demo.surface} ` : 'The browser '}` +
+          `${demo.kind === 'none' ? 'has no address'
+            : demo.kind === 'url' ? 'opens an http or https URL'
+              : `needs an address that matches ${short(demo.pattern, 80)}`}, and the address ` +
+          `is ${given === undefined ? 'missing' : quote(short(given, 80))}.`]);
       }
       found.push({ name, rows: data });
     }
@@ -426,7 +464,8 @@ module.exports = (lib) => {
   }
 
   return {
-    offeredCommands, lineText, moduleSource, checkoutFiles, isTop, sharedFile, placeholders,
+    demoAddress, fitsAddress, offeredCommands, lineText, moduleSource, checkoutFiles, isTop,
+    sharedFile, placeholders,
     testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, RERUN_FIELDS, rerunFields, moduleRows, applies,
     listed,

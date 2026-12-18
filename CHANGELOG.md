@@ -2822,6 +2822,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   write, fix or review, it prints "Load the skill <skill> of module <module>.", and
   `implement-plan` loads that skill. A script with an action that the demo surface refuses
   gets "Use only the actions of <surface> in <scenario>".
+- The App address of a build plan and the `address` of a `serve` row of `check-commands.json`
+  follow the address kind of the demo surface: `url` needs an http or https URL, as before,
+  `none` no address, and `pattern` a value that the pattern matches whole. A `serve` row
+  needs no `address` in the schema.
 - The replay program looks for the browser, not `preflight`: with no browser, `demo run` and
   `film` print "Add a browser to .devcontainer/devcontainer.json, then run preflight again.",
   and `film` keeps no earlier film of the scenario. A `preflight` with no serve command

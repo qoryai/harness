@@ -147,14 +147,14 @@ module.exports = (lib) => {
   // another host is none.
   const HOST = /^(?:(?!.*\.\.)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\])$/;
 
-  // appAddress returns { value, url, badHost } of the first line "App address:" of summary,
-  // the lines of ## Summary: value is the text after the colon, and url the http or https
-  // URL that it is, with a host that HOST matches, or null when it is none. badHost is true
-  // for an http or https URL whose host HOST does not match. value and url are null with no
-  // such line outside a code block.
+  // appAddress returns { value, plain, url, badHost } of the first line "App address:" of
+  // summary, the lines of ## Summary: value is the text after the colon, plain that text with
+  // no backticks around it, and url the http or https URL that it is, with a host that HOST
+  // matches, or null when it is none. badHost is true for an http or https URL whose host HOST
+  // does not match. value, plain and url are null with no such line outside a code block.
   function appAddress(summary) {
     const line = summary.find((one) => !one.fenced && ADDRESS.test(one.text.trim()));
-    if (!line) return { value: null, url: null, badHost: false };
+    if (!line) return { value: null, plain: null, url: null, badHost: false };
     const value = ADDRESS.exec(line.text.trim())[1].trim();
     const plain = value.replace(/^`([^`]*)`$/, '$1');
     let url = null;
@@ -168,7 +168,7 @@ module.exports = (lib) => {
     } catch {
       // No URL: url stays null.
     }
-    return { value, url, badHost };
+    return { value, plain, url, badHost };
   }
 
   // appPort returns the port of address, an App address: the one it names, else 80 for http and
