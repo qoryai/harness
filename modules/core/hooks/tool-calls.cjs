@@ -2,8 +2,7 @@
 // events, the deny and the pass of a PreToolUse hook that reads JSON on stdout, the form of an
 // agent's name, and reasonOf for the fixtures of the conformance suite. A runtime adapter
 // runtime-<name>.cjs exports these when its runtime sends and reads the same fields; this
-// file's name does not match runtime-*.cjs, so the suite and scripts/hook-commands.js read
-// no runtime adapter here.
+// file's name does not match runtime-*.cjs, so the suite reads no runtime adapter here.
 'use strict';
 
 // The tools that write a file, each with the form of its write and the keys of its input that
@@ -29,7 +28,7 @@ function call(input) {
   const args = input.tool_input !== null && typeof input.tool_input === 'object'
     ? input.tool_input : {};
   // The tool's name and its input as the hook got them, and the id of the call.
-  const call = { name, input: input.tool_input, id: input.tool_use_id };
+  const call = { name, input: input.tool_input };
   if (Object.hasOwn(FILE_TOOLS, name)) {
     const { form, keys } = FILE_TOOLS[name];
     return { ...call, kind: 'write', form, paths: keys.map((key) => args[key])

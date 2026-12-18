@@ -16,8 +16,7 @@
 //   rules of reports-guard.cjs;
 // - a write from the main session, a call for which agent of the adapter returns null,
 //   outside the artifact folder. A reviewer of a change and the agent of a hook, which qory
-//   starts as the main
-//   agent of its session with qory.review or qory.hook_session in
+//   starts as the main agent of its session with qory.review or qory.hook_session in
 //   $QORY_HARNESS_HOME/inputs.json, write their report outside the artifact folder, so this
 //   rule does not apply there.
 // An agent writes its own report file, <artifacts>/.reports/<agent>-<n>.md, with a write of
@@ -26,16 +25,15 @@
 // -reviewer, writes only its reports, as an agent whose writes key lists no file does: also
 // its step report and its report of a review session, as reviewerReport reads them.
 // A write is a call of kind write, with the paths that call of the adapter reads from its input
-// or its patch; or a shell command whose text
-// contains the path and writes, as WRITERS reads it. The guard gives a clear message for
-// each form in which a locked path or .qory/build/ appears literally in the call, also
-// after the shell removes quotes, expands braces and expands a ~ or ~/ at the start of a
-// word to $HOME. It reads a shell command as text and runs no shell, so a write whose path
-// only a variable, $HOME, ${HOME}, a ~user, a $( ... ), a backtick or eval makes passes, as
-// in `D=lock; echo x > ${D}ed/f`. Verify's `lock --verify --version <N>` keeps the lock for
-// that write. No rule covers qory.yaml, .qory/ outside .qory/build/ and the harness home, the
-// hooks or the modules outside a harness home below the working folder: agents may change
-// them.
+// or its patch; or a shell command whose text contains the path and writes, as WRITERS reads
+// it. The guard gives a clear message for each form in which a locked path or .qory/build/
+// appears literally in the call, also after the shell removes quotes, expands braces and
+// expands a ~ or ~/ at the start of a word to $HOME. It reads a shell command as text and
+// runs no shell, so a write whose path only a variable, $HOME, ${HOME}, a ~user, a $( ... ),
+// a backtick or eval makes passes, as in `D=lock; echo x > ${D}ed/f`. Verify's
+// `lock --verify --version <N>` keeps the lock for that write. No rule covers qory.yaml,
+// .qory/ outside .qory/build/ and the harness home, the hooks or the modules outside a harness
+// home below the working folder: agents may change them.
 //
 // The entry file lies at <home>/hooks/, and checks.cjs at
 // <home>/modules/core/skills/running-a-workflow/checks.cjs, as end-gate.cjs lists.
@@ -3465,9 +3463,9 @@ function readHookInput(text) {
 // READERS) and the Codex Add File rule of reportPatch. reports-guard.cjs gets the input of a
 // call and skips the input keys of TEXT_KEYS, and its .env denies name Gemini CLI (ENV_REASON,
 // ENV_SHELL_REASON). end-gate.cjs reads CLAUDE_PROJECT_DIR, which its comment ties to Claude
-// Code and Gemini CLI. Changing them changes the denies, so they stay as they are. The members:
+// Code. Changing them changes the denies, so they stay as they are. The members:
 // - event(input): call, stepEnd or stepStart, the event of the hook's input;
-// - call(input): { name, input, id, kind, form, paths, patch, command, background } of a tool
+// - call(input): { name, input, kind, form, paths, patch, command, background } of a tool
 //   call: the tool's name, its input and the call's id as the hook got them, and kind write,
 //   shell, agent or other; a write has form file, edit or patch, with paths or patch, a shell
 //   call command, and an agent background;

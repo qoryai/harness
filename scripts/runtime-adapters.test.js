@@ -1,9 +1,10 @@
 // The conformance suite of the runtime adapters, modules/core/hooks/runtime-<name>.cjs. It runs
-// the 8 rules of RULES, of the tool guard, on each runtime adapter that the guard runs: one with an entry file tool-guard-<name>.cjs beside it. Each rule runs through
-// that entry file, as the runtime runs it, with the inputs of the runtime adapter's fixtures,
-// so a new runtime adapter needs no change here. Each rule has a call that it lets run and a
-// call that it denies, and mutations: variants of the runtime adapter, written over its copy
-// in the harness home of the run, that break the facts the rule reads. The suite checks that
+// the 8 rules of RULES, of the tool guard, on each runtime adapter that the guard runs: one
+// with an entry file tool-guard-<name>.cjs beside it. Each rule runs through that entry file,
+// as the runtime runs it, with the inputs of the runtime adapter's fixtures, so a new runtime
+// adapter needs no change here. Each rule has a call that it lets run and a call that it
+// denies, and mutations: variants of the runtime adapter, written over its copy in the
+// harness home of the run, that break the facts the rule reads. The suite checks that
 // the rule fails on each variant. A rule or a mutation that reads a fact which a runtime does
 // not have, such as an agent in the background, is skipped on that runtime adapter, with the
 // reason. scripts/check.sh runs the suite.
@@ -158,9 +159,8 @@ echo '${pulled}'
   };
   const { fixtures } = adapter;
   // who returns the input fields of an agent of type type, or of the main session, by default
-  // agent 0 of session 0 with root as the folder of its calls.
-  const who = (type, { index = 0, session = 0, cwd = root } = {}) =>
-    fixtures.who(type, { index, session, cwd });
+  // with root as the folder of its calls.
+  const who = (type, { cwd = root } = {}) => fixtures.who(type, { cwd });
   return { adapter, fixtures, hook, log, root, home, who,
     artifacts: path.join(root, '.qory', 'artifacts'),
     named: (agent, options) => fixtures.named(agent, home, { cwd: root, ...options }) };

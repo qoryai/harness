@@ -39,11 +39,10 @@ function agentName(type, home, stat) {
 // the guard through tool-guard-codex.cjs.
 const fixtures = {
   // who returns the fields of the input of an agent of type type, or of the main session with
-  // no type, in the working folder cwd. index tells agents of one session apart, and session
-  // sessions apart.
-  who: (type, { index = 0, session = 0, cwd } = {}) => ({
-    session_id: `01a1df95-ebfe${session ? session : ''}`, turn_id: 'turn-1', cwd, model: 'gpt-5.5',
-    ...(type ? { agent_id: `01a1df95-000${index}`, agent_type: type } : {}) }),
+  // no type, in the working folder cwd.
+  who: (type, { cwd } = {}) => ({
+    session_id: '01a1df95-ebfe', turn_id: 'turn-1', cwd, model: 'gpt-5.5',
+    ...(type ? { agent_id: '01a1df95-0000', agent_type: type } : {}) }),
   // named returns who of the agent name of the harness: a role whose file qory writes in the
   // composed home, which named writes here.
   named(name, home, options) {

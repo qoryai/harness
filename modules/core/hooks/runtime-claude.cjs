@@ -23,10 +23,9 @@ const PLUGIN = 'harness:';
 // rule of the guard through tool-guard-claude.cjs.
 const fixtures = {
   // who returns the fields of the input of an agent of type type, or of the main session with
-  // no type, in the working folder cwd. index tells agents of one session apart, and session
-  // sessions apart.
-  who: (type, { index = 0, session = 0, cwd } = {}) => ({ session_id: `s-${1 + session}`, cwd,
-    ...(type ? { agent_id: `a380cc41002eba5f${8 + index}`, agent_type: type } : {}) }),
+  // no type, in the working folder cwd.
+  who: (type, { cwd } = {}) => ({ session_id: 's-1', cwd,
+    ...(type ? { agent_id: 'a380cc41002eba5f8', agent_type: type } : {}) }),
   // named returns who of the agent name of the harness, an agent of its Claude Code plugin.
   named: (name, home, options) => fixtures.who(`harness:${name}`, options),
   write: (file) => ({ tool_name: 'Write', tool_input: { file_path: file, content: 'x' },
