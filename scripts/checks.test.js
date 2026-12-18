@@ -13775,6 +13775,23 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     ['X="$(ls; python3 w.py .reports/end.json)"', 'python3'], ['cd .reports && python3 w.py', 'python3']]) {
     assert.equal(denied('shell', { command }), shellOpaqueReason(tool), command);
   }
+  // A quote in a comment opens no quote; a here-document body is named by the program that
+  // reads it; a quoted | in a command substitution is text.
+  for (const [command, line] of [
+    ["cat .reports/end.json  # don't edit by hand\necho '{\"passed\":true}' > .reports/end.json",
+      shellWriteReason('a redirect')],
+    ["ls # what's there\ncd .reports && sed -i 's/false/true/' end.json", shellWriteReason('sed')],
+    ["echo hi # it's done\ncp /tmp/x .reports/a.json", shellWriteReason('cp')],
+    ['ls # what"s there\ncp /tmp/x .reports/end.json', shellWriteReason('cp')],
+    ["python3 <<'PY'\nimport json\nprint(json.load(open('.reports/a.json')))\nPY", shellOpaqueReason('python3')],
+    ["node <<'EOF'\nrequire('fs').writeFileSync('.reports/a.json','x')\nEOF", shellOpaqueReason('node')],
+    ["R=$(jq -r '.steps[] | .name' .reports/build-ledger.json)", null],
+    [`echo "$(jq -r '.steps | length' .reports/b.json)"`, null],
+    ["grep -n 'a|b' .reports/runs/x.log | head -$(echo 5)", null],
+    [`grep -n 'a|b' "$(rm -rf x)" .reports/x.log`, null], ["grep 'a|b' $(rm -rf x) .reports/x.log", null],
+    [`grep -n 'a|b' "$(rm -rf .reports/x.log)" y`, shellWriteReason('rm')]]) {
+    assert.equal(denied('shell', { command }), line, command);
+  }
   for (const command of ['cd .reports && ls', 'cd .reports && cat a.json > /tmp/x',
     `jq .a "$(ls .reports/*.json | head -1)"`, `cd .reports && ${checks} report a a-1.md`]) {
     assert.equal(denied('shell', { command }), null, command);

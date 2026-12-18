@@ -4618,7 +4618,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `checks.cjs ...; ls .reports` was denied, and its deny told the agent to write its report
   with a file write tool. Each deny is one line of at most 100 characters that names the
   program or the redirect. All five runtimes read the command with the parser of the tool
-  guard.
+  guard, which reads a `#` at the start of a word as a comment, so a quote in a comment opens
+  no quote.
 - `check proposal` no longer refuses the fast track when no fact of the code explorer's
   report names a changed file. The writer makes the call, and the review judges it.
 - In a linked checkout, the lines of `.git/info/exclude` that qory lists in `exclude_lines`

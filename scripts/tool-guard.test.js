@@ -3132,12 +3132,36 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       assert.equal(guard(make('Bash', { command }, 'implementer')),
         reportsGuard.shellWriteReason(tool), command);
     }
-    // A command substitution keeps the strict reading, and so does a program whose writes the
-    // guard cannot read.
-    for (const command of [`grep -n 'a|b' "$(rm -rf x)" ${log}`,
-      `grep -n 'a|b' "\`rm -rf x\`" ${log}`, `grep -n 'a|b' $(rm -rf x) ${log}`]) {
-      assert.ok(guard(make('Bash', { command }, 'implementer')), command);
+    // A command substitution is read as a command of its own: its write into .reports/ is
+    // denied, and a read with a quoted | in it passes.
+    for (const command of [`grep -n 'a|b' "$(rm -rf ${log})" x`,
+      `grep -n 'a|b' "\`rm -rf ${log}\`" x`, `grep -n 'a|b' $(rm -rf ${log}) x`]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellWriteReason('rm'), command);
     }
+    for (const command of ["R=$(jq -r '.steps[] | .name' .qory/artifacts/.reports/build-ledger.json)",
+      `echo "$(jq -r '.steps | length' .qory/artifacts/.reports/b.json)"`,
+      `grep -n 'a|b' ${log} | head -$(echo 5)`]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
+    }
+    // A quote in a comment opens no quote, so a write on a later line is read.
+    for (const [command, tool] of [
+      ["cat .reports/end.json  # don't edit by hand\necho '{\"passed\":true}' > .reports/end.json",
+        'a redirect'],
+      ["ls # what's there\ncd .reports && sed -i 's/false/true/' end.json", 'sed'],
+      ["echo hi # it's done\ncp /tmp/x .reports/a.json", 'cp'],
+      ['ls # what"s there\ncp /tmp/x .reports/end.json', 'cp']]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellWriteReason(tool), command);
+    }
+    // A here-document body that a program other than a shell reads is named by that program.
+    for (const [command, tool] of [
+      ["python3 <<'PY'\nimport json\nprint(json.load(open('.reports/a.json')))\nPY", 'python3'],
+      ["node <<'EOF'\nrequire('fs').writeFileSync('.reports/a.json','x')\nEOF", 'node']]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellOpaqueReason(tool), command);
+    }
+    // A program whose writes the guard cannot read is denied.
     for (const [command, tool] of [['ls .qory/artifacts/.reports | xargs rm', 'xargs rm'],
       ['rg --pre rm x .qory/artifacts/.reports', 'rg'],
       ['sort -o .qory/artifacts/.reports/f.json x', 'sort']]) {
