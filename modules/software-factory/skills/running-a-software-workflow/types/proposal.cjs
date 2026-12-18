@@ -14,9 +14,9 @@ module.exports = (lib) => {
     factoryExtensions, filesCell, folderLines, lastingFolders, oneFolder, trackFiles,
     trackFolders,
     folderRef, isObject, jsonKind,
-    lexists, lines, markdownText, parseJson, paths, personRun, plainRef,
-    quote, readFile,
-    REPORT_FILE, same, sections, short,
+    lexists, lines, markdownText, parseJson, paths, personRun,
+    quote,
+    same, sections, short,
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
   } = lib;
 
@@ -52,9 +52,6 @@ module.exports = (lib) => {
   const REQUIRED_MEMBERS = ['kind', 'ref', 'why'];
 
   const SOURCE_KIND = /^[a-z][a-z0-9-]{0,31}$/;
-
-  // The agent whose reports name the places of a fast track under "Facts:".
-  const EXPLORER = 'code-explorer';
 
   // The most characters of the reason of the fast track, which the run sends as
   // --track-reason: qory run verdict counts its Unicode characters and refuses more than 300
@@ -207,73 +204,6 @@ module.exports = (lib) => {
     return { kind, change: form[2], lines: [first, reason[0].text.trim()], lists };
   }
 
-  // explorerPlaces returns the places of the fast track, which
-  // writing-proposals (SKILL.md:122: "refuses the fast track with a changed file that no line")
-  // lists: the set of each file that a line under "Facts:" of a report of the code explorer
-  // under .reports/ of the artifact folder names, by placeKey. A later start of the code
-  // explorer, such as one with more destinations, keeps the places of an earlier one. A push
-  // reads no report, and with no such report it returns null: the check then skips the places.
-  // isFurther tells a further repository by its path (furtherOf).
-  function explorerPlaces(context, isFurther) {
-    if (context.mode !== 'check') return null;
-    const dir = path.join(context.root, '.reports');
-    const names = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
-      .filter((name) => (REPORT_FILE.exec(name) || [])[1] === EXPLORER);
-    let places = null;
-    for (const name of names) {
-      const text = readFile(path.join(dir, name), name);
-      places = new Set([...places || [], ...factPlaces(text, isFurther)]);
-    }
-    return places;
-  }
-
-  // factPlaces returns the key of each file that a line under "Facts:" of a report of the code
-  // explorer names, as exploring-code writes a fact: "- <path>:<line>: <fact>", where a file of
-  // a destination is "<id>: <path>" and a file of a further repository is under
-  // .qory/repositories/<repository>/, where isFurther tells a further repository. Backticks
-  // around the path are read as none. The list ends at the first line that is no item and not
-  // indented.
-  function factPlaces(text, isFurther) {
-    const out = new Set();
-    let inFacts = false;
-    for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
-      if (/^Facts:\s*$/.test(line)) {
-        inFacts = true;
-        continue;
-      }
-      if (!inFacts || !line.trim()) continue;
-      if (!/^\s*[-*] /.test(line)) {
-        if (!/^\s/.test(line)) inFacts = false;
-        continue;
-      }
-      const item = line.replace(/^\s*[-*] +/, '').replace(/`/g, '');
-      const found = /^(?:([A-Za-z0-9][\w.-]*): )?(\S+?):(?:\d|\s)/.exec(item);
-      if (found) out.add(placeKey(found[1], found[2], isFurther));
-    }
-    return out;
-  }
-
-  // placeKey returns the key of a file in a place of a repository: "<container>: <path>", or
-  // the path alone for a file of the target, with the path as plainRef reads it. A path under
-  // .qory/repositories/<repository>/, where isFurther tells a further repository, is the file
-  // <path> of the container <repository>, the path of the repository at its host, such as
-  // example-org/web, as qory clones it (qory docs/run.md, "under
-  // `.qory/repositories/<path>`"). Such a path of no further repository is a path of no
-  // container.
-  function placeKey(container, ref, isFurther) {
-    if (container) return `${container}: ${plainRef(ref)}`;
-    const plain = plainRef(ref);
-    const parts = plain.startsWith(`${FURTHER}/`) ? plain.slice(FURTHER.length + 1).split('/')
-      : [];
-    for (let at = 1; at < parts.length; at += 1) {
-      const repository = parts.slice(0, at).join('/');
-      if (isFurther(repository)) {
-        return `${repository}: ${plainRef(parts.slice(at).join('/'))}`;
-      }
-    }
-    return plain;
-  }
-
   // FURTHER is the folder of the clones of the further repositories in the working folder.
   const FURTHER = '.qory/repositories';
 
@@ -292,17 +222,15 @@ module.exports = (lib) => {
 
   // furtherOf returns a function that reports whether a path is that of a further repository
   // of the run of context: one with a clone in the working folder (furtherRepository), or in
-  // end --offline, which reads no working folder, one that the run names: a container of
-  // named, the containers of sources.json, or an entry of QORY_RUN_REPOSITORIES after its
+  // end --offline, which reads no working folder, an entry of QORY_RUN_REPOSITORIES after its
   // first, the run's repository.
-  function furtherOf(context, named) {
+  function furtherOf(context) {
     if (!context.offline) {
       const top = topOf(context);
       return (repository) => furtherRepository(top, repository);
     }
-    const listed = String((context.env || {}).QORY_RUN_REPOSITORIES || '').split(',')
-      .map((one) => one.trim()).filter(Boolean).slice(1);
-    const names = new Set([...named, ...listed]);
+    const names = new Set(String((context.env || {}).QORY_RUN_REPOSITORIES || '').split(',')
+      .map((one) => one.trim()).filter(Boolean).slice(1));
     return (repository) => names.has(repository);
   }
 
@@ -414,8 +342,7 @@ module.exports = (lib) => {
         }
         const item = typeof entry.container === 'string' ? `${entry.container}: ${ref}` : ref;
         unlistedContainer(run, where, entry.container);
-        fileEntries.set(item, { ref, container: typeof entry.container === 'string' ?
-          entry.container : null });
+        fileEntries.set(item, { ref });
       }
     });
     if (fast) fastTrack(run, fast, fileEntries);
@@ -556,22 +483,16 @@ module.exports = (lib) => {
   // span, that a file of another folder, `<name>: <path>`, names a folder of the run
   // (runFolders), that sources.json lists each such file as a `file` entry, that no ref of a
   // changed file has a character of a glob, that no changed file is or may be a folder, as
-  // folderRef reads its ref, that no changed file matches a pattern of a sensitive area, that a
-  // line under "Facts:" of a report of the code explorer names each changed file, as
-  // explorerPlaces reads them. fileEntries maps each file of sources.json, as ## Sources lists
-  // it, to its ref, the path from the root of its repository, which the patterns match, and its
-  // container.
+  // folderRef reads its ref, and that no changed file matches a pattern of a sensitive area.
+  // fileEntries maps each file of sources.json, as ## Sources lists it, to its ref, the path
+  // from the root of its repository, which the patterns match.
   function fastTrack(run, fast, fileEntries) {
     const files = trackFiles(fast.change);
     if (!files.length) {
       run.find('Write each changed file in a code span in the change under ## Track of ' +
         'proposal.md.');
     }
-    // A fact is split by the containers too; a name of ## Track only by the run, as the
-    // containers come from the same writer.
-    const explored = explorerPlaces(run.context, furtherOf(run.context, [...fileEntries.values()]
-      .map((entry) => entry.container).filter((one) => typeof one === 'string')));
-    const isFurther = furtherOf(run.context, []);
+    const isFurther = furtherOf(run.context);
     const lasting = runFolders(run.context);
     for (const file of files) {
       const { folder, problem } = filesCell(file, true, true);
@@ -593,10 +514,6 @@ module.exports = (lib) => {
       if (!entry) {
         run.find('List each changed file in sources.json, or remove it from ## Track.\n' +
           `${quote(file)} is no file of sources.json.`);
-      } else if (explored && !explored.has(placeKey(entry.container, entry.ref))) {
-        run.find('Write "Standard track." in proposal.md: a changed file is in no fact of the ' +
-          `code explorer.\n${quote(file)} is in no line under "Facts:" of a report of the code ` +
-          'explorer in .reports/.');
       }
       const ref = entry ? entry.ref : file;
       if (/[*?{}[\]]/.test(ref)) {

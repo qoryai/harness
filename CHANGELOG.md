@@ -4603,6 +4603,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `check proposal` no longer refuses the fast track when no fact of the code explorer's
+  report names a changed file. The writer makes the call, and the review judges it.
 - `run-artifacts` defines "Pull" in a skill as `qory artifact pull`, and pulls nothing else
   into the working folder: qory brings it up to date before the session.
 - `step end` takes `--inputs <path>`, once, as `step begin` does. Before, a call with it was

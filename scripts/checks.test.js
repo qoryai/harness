@@ -496,12 +496,6 @@ test('proposal: a fast track names each changed file in a code span, as sources.
     /^List each changed file in sources\.json, .* "replies\/other\.md" is no file of sources\.json\.$/);
 });
 
-// explorerReport returns a report of the code explorer with each fact under "Facts:", or with
-// no "Facts:" for no fact.
-const explorerReport = (...facts) => ['What you searched:', '- reply in replies', '',
-  ...(facts.length ? ['Facts:', ...facts.map((one) => `- ${one}`), ''] : []),
-  'What the files cannot show:', '- The hours that the team wants.', '', 'done', ''].join('\n');
-
 // placed returns a fast-track proposal whose one changed file is item under ## Sources, with
 // the entry of sources.json that has the members of entry.
 function placed(item, entry) {
@@ -510,58 +504,6 @@ function placed(item, entry) {
   write(root, 'sources.json', { sources: [{ kind: 'file', why: 'Has the reply.', ...entry }] });
   return root;
 }
-
-test('proposal: check refuses a fast track with a changed file that no fact of the explorer names', () => {
-  const outside = (file) => new RegExp('^Write "Standard track\\." in proposal\\.md: a ' +
-    'changed file is in no fact of the code explorer\\. ' +
-    `"${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" is in no line under "Facts:" of a ` +
-    'report of the code explorer in \\.reports/\\.$');
-  const draft = () => fast(...fastLines(FAST_CHANGE));
-  // With no report of the code explorer, the check skips the places, and a push reads none.
-  passes(checkFiles(draft()));
-  // A report names the file, with backticks or without.
-  for (const fact of [`${FAST_FILE}:4: The reply states the hours.`,
-    `\`${FAST_FILE}:4-6\`: The reply states the hours.`]) {
-    const root = draft();
-    passes(reportIn(root, 'code-explorer', 'code-explorer-1.md', PICKED));
-    passes(reportIn(root, 'code-explorer', 'code-explorer-2.md', explorerReport(fact)));
-    passes(checkFiles(root));
-    // A later report keeps the places of an earlier one.
-    passes(reportIn(root, 'code-explorer', 'code-explorer-3.md', explorerReport()));
-    passes(checkFiles(root));
-  }
-  // A report that names another file, or that has no "Facts:", refuses the fast track.
-  const other = draft();
-  passes(reportIn(other, 'code-explorer', 'code-explorer-1.md',
-    explorerReport('replies/other.md:4: The other reply.')));
-  fails(checkFiles(other), outside(FAST_FILE));
-  passes(push(other, 'proposal'));
-  const none = draft();
-  passes(reportIn(none, 'code-explorer', 'code-explorer-1.md', explorerReport()));
-  fails(checkFiles(none), outside(FAST_FILE));
-  // A file of a further repository is under .qory/repositories/<path> in a fact, at the path
-  // of the repository, as qory clones it, and a file of a destination has its id.
-  const web = 'example-org/web';
-  const further = placed(`${web}: src/reply.ts`, { ref: 'src/reply.ts', container: web });
-  passes(reportIn(further, 'code-explorer', 'code-explorer-1.md',
-    explorerReport(`.qory/repositories/${web}/src/reply.ts:4: The reply.`)));
-  const cloned = fs.mkdtempSync(path.join(tmp, 'clones-'));
-  fs.mkdirSync(path.join(cloned, '.qory/repositories', web, '.git'), { recursive: true });
-  const checkIn = (cwd, root) => call({ cwd, artifacts: [root], plugin: checkPlugin },
-    ['check', 'proposal', ...FILES.proposal.map((f) => path.join(root, f))]);
-  passes(checkIn(cloned, further));
-  // With no clone there, the path is no file of the repository.
-  fails(checkIn(fs.mkdtempSync(path.join(tmp, 'none-')), further), outside(`${web}: src/reply.ts`));
-  const target = placed(`${web}: src/reply.ts`, { ref: 'src/reply.ts', container: web });
-  passes(reportIn(target, 'code-explorer', 'code-explorer-1.md',
-    explorerReport('src/reply.ts:4: The reply of the target.')));
-  fails(checkIn(cloned, target), outside(`${web}: src/reply.ts`));
-  const id = 'tg_8k2m4n6p8q0r2s4t';
-  const destination = placed(`${id}: src/reply.ts`, { ref: 'src/reply.ts', container: id });
-  passes(reportIn(destination, 'code-explorer', 'code-explorer-1.md',
-    explorerReport(`${id}: src/reply.ts:4: The reply.`)));
-  passes(checkFiles(destination));
-});
 
 test('proposal: a fast-track file of another folder names a folder of the run', () => {
   const name = 'web-12-1a2b3c4d';
@@ -15307,24 +15249,6 @@ function offlineFast(file) {
   write(run.artifacts, 'sources.json', { sources: [{ kind: 'file', ref: file, why: 'Has the text.' }] });
   return run;
 }
-
-// Catches end --offline, which reads no working folder, that splits no fact of a further
-// repository: the repositories that sources.json names split it.
-test('end --offline: a fact of a further repository is split by the containers of sources.json',
-  () => {
-  const web = 'example-org/web';
-  const run = offlineFast(`${web}: src/reply.ts`);
-  write(run.artifacts, 'sources.json', { sources: [{ kind: 'file', ref: 'src/reply.ts',
-    container: web, why: 'Has the text.' }] });
-  const report = path.join(run.artifacts, '.reports', 'code-explorer-1.md');
-  fs.writeFileSync(report, explorerReport(`.qory/repositories/${web}/src/reply.ts:4: The reply.`));
-  const ended = offline(run);
-  assert.equal(ended.status, 0, ended.out);
-  fs.writeFileSync(report, explorerReport('src/reply.ts:4: The reply of the target.'));
-  const outside = offline(run);
-  assert.equal(outside.status, 1, outside.out);
-  assert.match(outside.out, /a changed file is in no fact of the code explorer/);
-});
 
 test('end --offline: the lists of a fast track come from --inputs, else the report', () => {
   const end = (run, cwd, file) => call({ cwd, plugin: OFFLINE_PLUGIN,

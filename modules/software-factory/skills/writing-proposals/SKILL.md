@@ -119,10 +119,10 @@ The sensitive areas:
 The section "The track" of `checking-proposals` lists what each kind covers, and how
 `Extensions:` changes the lists.
 
-The checks script refuses the fast track with a changed file that no line under "Facts:" of
-the code explorer's report names, and with one in a sensitive area. Propose the standard
-track when the work fits no kind or more than one, touches a sensitive area, or leaves you
-unsure, and for a change of one line of code other than a comment.
+The checks script refuses the fast track with a changed file in a sensitive area. Read each
+changed file that the code explorer's report does not name. Propose the standard track when
+the work fits no kind or more than one, touches a sensitive area, or leaves you unsure, and
+for a change of one line of code other than a comment.
 
 Write `## Track` in one of two forms:
 
@@ -143,8 +143,8 @@ Write `## Track` in one of two forms:
 List each changed file as a `file` entry of `sources.json` and under `## Sources`, by its
 exact path, never a folder or a pattern. A change to a file with no extension takes the
 standard track. Write nothing else under `## Track`, and judge the track again in each
-round. When a finding on the track stays open, or `check proposal` refuses the fast track,
-write "Standard track.", with no `## Commands`.
+round. When a finding on the track stays open, write "Standard track.", with no
+`## Commands`.
 
 ## The commands
 
