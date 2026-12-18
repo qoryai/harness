@@ -10,7 +10,7 @@
 // The match uses no RegExp, whose backtracking takes seconds on a glob such as *a*a*a*a*b.
 // wild matches a list of tokens against a list of items with one point to go back to, so it
 // takes at most the product of the two lengths in steps: once on the characters of a part,
-// and once on the parts of the path.
+// and once on the parts of the path. matchesBelow runs it once per token of the glob.
 'use strict';
 
 // A token of the parts of a glob that matches any number of parts: a ** part.
@@ -51,7 +51,8 @@ function wild(tokens, items, star, one, same) {
 // partMatches reports whether the characters of a glob part, not **, match one part of a path.
 const partMatches = (chars, part) => wild(chars, Array.from(part), '*', '?', (a, b) => a === b);
 
-// compileGlob returns { matches(file) }, which reports whether glob matches file.
+// compileGlob returns { matches(file), matchesBelow(folder) }: whether glob matches file, and
+// whether it matches a path below folder, such as docs/guides for **/*.md.
 function compileGlob(glob) {
   const top = glob.startsWith('/') ? glob.slice(1) : glob;
   const whole = top.endsWith('/') ? `${top}**` : top;
@@ -69,8 +70,24 @@ function compileGlob(glob) {
       tokens.push(ANY_PARTS);
     }
   });
+  const matches = (some, parts) => wild(some, parts, ANY_PARTS, ONE_PART, partMatches);
   return {
-    matches: (file) => wild(tokens, file.split('/'), ANY_PARTS, ONE_PART, partMatches),
+    matches: (file) => matches(tokens, file.split('/')),
+    // A path below folder matches when the first tokens match the parts of folder and the
+    // others match one part or more: tokens are left, or the last of the first ones is a **
+    // part, which takes more parts. Each token left matches some part, unless it is the empty
+    // part of a //.
+    matchesBelow: (folder) => {
+      const parts = folder.split('/');
+      for (let at = 0; at <= tokens.length; at += 1) {
+        const rest = tokens.slice(at);
+        if ((rest.length > 0 || tokens[at - 1] === ANY_PARTS) &&
+          rest.every((token) => token.length !== 0) && matches(tokens.slice(0, at), parts)) {
+          return true;
+        }
+      }
+      return false;
+    },
   };
 }
 

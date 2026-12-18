@@ -3,6 +3,8 @@
 // declares. A run is on the fast track only when the member track of its inputs.json is
 // fast-track and that ## Track has a kind (lib/plan.cjs, approvedTrack).
 // The start commit is qory.start_commits of inputs.json (lib/start.cjs), never a flag.
+// After a merge of the base with conflicts, the changes of the base count as none
+// (git.countsFrom, netChanges).
 // Each proof reads the objects of the two commits, never the working tree, and runs no
 // program on a file of the repository, except the parsers of lib/proof-comments.cjs, which
 // parse and run nothing of it.
@@ -24,6 +26,7 @@
 'use strict';
 
 const git = require('./git.cjs');
+const { readQory } = require('./repository-settings.cjs');
 const secrets = require('./secrets.cjs');
 
 // The largest file that a proof reads, in bytes.
@@ -71,11 +74,39 @@ module.exports = (lib) => {
 
   // The context of a proof: the checkout, the two commits and the changes between them.
   // paths is each path that a commit since the base touches, as git.changedSince lists them;
-  // net is each file that differs between base and head, as { file, utf8, status, oldMode,
-  // mode, oldBlob, blob }, a deleted or an added file with the all-zero mode and blob.
+  // net is each file that differs between base and head, as fileChanges returns them.
+  // With ctx.merged, the commits since the base resolve the merge ctx.merge of the base, so
+  // net leaves the changes of the base out: it starts at the merge-start commit, or at ctx.base
+  // when that is a commit of the unfinished merge. A file that both the draft and the base
+  // change can have conflict markers there, so it is compared with the version of the base.
+  // Both change a file that the merge-start commit has as neither of them has it, or that each
+  // of them changes since their merge base. The second finds a file that the base deletes and
+  // the draft changes: the merge-start commit has it as the draft does, and one that HEAD keeps
+  // is a new file. A file under .qory counts only when a commit changes it (ctx.paths), as
+  // qory gives the commits of an unfinished merge the .qory of another commit.
   function netChanges(ctx) {
+    if (!ctx.merged) return fileChanges(ctx, ctx.base, ctx.head);
+    const { start, draft, tip, fork } = ctx.merge;
+    const files = (from, to) => new Set(fileChanges(ctx, from, to).map((one) => one.file));
+    const both = new Set([start, fork].flatMap((from) => {
+      const theirs = files(from, tip);
+      return [...files(from, draft)].filter((file) => theirs.has(file));
+    }));
+    const changes = fileChanges(ctx,
+      ctx.commits.some((one) => one.from[0] === start) ? start : ctx.base, ctx.head);
+    const changed = new Set(changes.map((one) => one.file));
+    return [...changes.filter((one) => !both.has(one.file)),
+      ...fileChanges(ctx, tip, ctx.head).filter((one) => both.has(one.file) &&
+        (one.status === 'A' || changed.has(one.file)))]
+      .filter((one) => !git.isQory(one.file) || ctx.paths.includes(one.file));
+  }
+
+  // fileChanges returns each file that differs between the commits from and to, as { file,
+  // utf8, status, oldMode, mode, oldBlob, blob }, a deleted or an added file with the all-zero
+  // mode and blob.
+  function fileChanges(ctx, from, to) {
     const out = git.names(git.ok(Missing, ctx.top, ['diff', '--raw', '-z', '--no-renames',
-      '--no-abbrev', ctx.base, ctx.head, '--'], FIX,
+      '--no-abbrev', from, to, '--'], FIX,
       { env: ctx.env, raw: true, timeout: objects.left(ctx) }));
     const found = [];
     for (let at = 0; at + 1 < out.length; at += 2) {
@@ -355,20 +386,23 @@ module.exports = (lib) => {
   // words for a member: no time left, a parser that is not installed, a git that is too old,
   // or too many files. The start commit is base, a full commit id, when given,
   // else qory.start_commits of the inputs.json at inputs; with both, they must be the same. A
-  // missing or bad input throws Missing.
+  // missing or bad input throws Missing. folder is the folder of the run whose branch_base
+  // counts, as readStart of lib/start.cjs takes it: '.', the working folder, by default.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
-    limits: bound = {} }) {
+    limits: bound = {}, folder = '.' }) {
     if ((inputs === undefined || inputs === null) && !given) {
       throw new Missing('Give --inputs, or --base, to say where the commits of the run start.',
         ['The proof reads the start commit from qory.start_commits of inputs.json, or from ' +
           '--base, the start commit that qory gives its push step.']);
     }
-    const start = starts.readStart(cwd, inputs === null ? undefined : inputs, env);
+    const start = starts.readStart(cwd, inputs === null ? undefined : inputs, env, undefined,
+      undefined, folder);
     const top = git.top(Missing, cwd, env);
     const head = git.head(top, env);
     if (!head) throw new Missing('Commit the change first: the checkout has no commit.');
     const io = { cwd, env };
     const base = starts.baseOf(io, 'the proof', { top, commit: head }, given, start);
+    const merge = git.baseMerge(top, env, start.merge);
     const found = [];
     // The proof needs git 2.44 or later: GIT_NO_LAZY_FETCH, which stops a partial clone from
     // fetching a missing object, is older than that in no git.
@@ -384,8 +418,9 @@ module.exports = (lib) => {
     const limits = { files: bound.files || MOST_FILES, ms: bound.ms || BUDGET_MS };
     const deadline = Date.now() + limits.ms;
     try {
-      objects.verifyHistory({ top, env, base, deadline });
-      return proveRange({ top, env, base, head, kind, lists, where, found, limits, deadline });
+      objects.verifyHistory({ top, env, base, merge, deadline });
+      return proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
+        deadline });
     } catch (error) {
       if (error instanceof Missing && /ETIMEDOUT/.test(error.message)) {
         found.push(finding('Propose the standard track: the proof ran out of time.',
@@ -411,12 +446,19 @@ module.exports = (lib) => {
 
   // proveRange proves the commits from base to head, once the objects that it reads match their
   // ids; it throws Forged for a blob that does not.
-  function proveRange({ top, env, base, head, kind, lists, where, found, limits, deadline }) {
-    const paths = git.changedSince(Missing, top, env, base, Math.max(1000, deadline - Date.now()));
-    const ctx = { top, env, base, head, paths, lists, values: secrets.secretValues(env),
-      net: null, left: false, limits, deadline, spent: false, areas: [], stopped: [],
+  function proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
+    deadline }) {
+    const left = () => Math.max(1000, deadline - Date.now());
+    const paths = git.changedSince(Missing, top, env, base, left(), merge);
+    const commits = merge ? git.commitsSince(Missing, top, env, base, merge, left()) : [];
+    const merged = commits.some(({ from }) => from[0] === merge.start ||
+      merge.unfinished.has(from[0]));
+    const ctx = { top, env, base, merge, merged, commits, head, paths, lists,
+      values: secrets.secretValues(env), net: null, left: false, limits, deadline,
+      spent: false, areas: [], stopped: [],
       parsers: { dir: where.dir || parsers.PARSERS, leave: Boolean(where.leave) } };
-    if (!paths.length) {
+    // A resolution may change nothing from the merge that qory started.
+    if (!paths.length && !merged) {
       found.push(finding('Commit the change of the fast track: the commits since the base ' +
         'change no file.', `HEAD is ${head.slice(0, 12)}, the start commit is ` +
         `${base.slice(0, 12)}, and no commit lies between them.`));
@@ -442,6 +484,35 @@ module.exports = (lib) => {
     PROOFS[kind](ctx, found);
     return { findings: found, count: paths.length, left: ctx.left, areas: ctx.areas,
       stopped: ctx.stopped };
+  }
+
+  // proveTrack returns what prove returns, for the commits of the fast track of track, as
+  // proposalTrack returns it, in each folder that it changes: '.', the working folder, as prove
+  // proves it from cwd with base, and each lasting folder of the run of inputs whose name a
+  // changed file of ## Track has before its path (lib.trackFolders), from its checkout as
+  // namedFolder of lib/start.cjs finds it, with its own start commit. A folder with no commit
+  // since its start counts as none while another one has a commit: the result is empty only
+  // when none has. A finding of another folder ends with the line "In the folder <name>.".
+  function proveTrack({ cwd, env, inputs, base, track, parsers: where }) {
+    const given = { env, inputs, kind: track.kind, lists: track.lists, parsers: where };
+    const got = inputs ? readQory(cwd, inputs, env) : { problem: true };
+    const lasting = got.problem ? null : lib.lastingFolders(got.qory);
+    const names = lasting ? lib.trackFolders(track.change, lasting) : [];
+    const all = [{ name: '.', done: prove({ ...given, cwd, base }) },
+      ...names.map((name) => {
+        const place = starts.namedFolder({ cwd, env }, inputs, name, 'the proof');
+        return { name, done: prove({ ...given, cwd: place.cwd, folder: place.folder }) };
+      })];
+    const some = all.filter((one) => one.done.empty !== true);
+    if (all.length === 1 || !some.length) return all[0].done;
+    return {
+      findings: some.flatMap(({ name, done }) => done.findings
+        .map((one) => (name === '.' ? one : `${one}\nIn the folder ${name}.`))),
+      count: some.reduce((sum, one) => sum + one.done.count, 0),
+      left: some.some((one) => one.done.left),
+      areas: some.flatMap((one) => one.done.areas || []),
+      stopped: some.flatMap((one) => one.done.stopped || []),
+    };
   }
 
   // fixes returns the lines of a Missing: its message and its lines after it.
@@ -472,8 +543,8 @@ module.exports = (lib) => {
       const track = proposalTrack(source, start && start.track);
       if (!track || !track.fast) return;
       run.did('proof of the fast track');
-      const done = prove({ cwd: context.workingFolder, env, inputs: context.inputs,
-        kind: track.kind, lists: track.lists, parsers: { leave: true } });
+      const done = proveTrack({ cwd: context.workingFolder, env, inputs: context.inputs, track,
+        parsers: { leave: true } });
       for (const one of done.findings) run.find(one);
       // The push step proves the files that need a parser that this machine lacks.
       if (done.left) {
@@ -486,7 +557,7 @@ module.exports = (lib) => {
     }
   }
 
-  return { prove, proposalTrack, checkTrack };
+  return { prove, proveTrack, proposalTrack, checkTrack };
 };
 
 module.exports.MAX_FILE = MAX_FILE;

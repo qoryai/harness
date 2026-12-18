@@ -1,0 +1,267 @@
+---
+name: workflow-implement-fast-track
+description: "Build the change of one ticket on the fast track, in a run of the workflow implement-fast-track."
+---
+
+# Implement (fast track)
+
+This workflow requires subagents.
+
+Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
+${qory:skills/running-a-software-workflow}. There, `<workflow>` is `implement-fast-track`,
+and `<output>` is `build-report`, in plain words "build report". Without one, start nothing
+and end with "The run could not load the rules it needs, so it changed no code."
+
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the input file, and `<in>` its folder. `<start>` is the folder in
+`qory.start_artifacts`. Give each Bash call of `run` the timeout 3600000 ms, and run no
+other command in the same call.
+
+The developer is ${qory:agents/developer}. In a report path, a `notes` call and `--attempt`,
+`<agent>` is the name of the agent that you start, without the prefix of the runtime.
+
+Give the line "Working folder: read" at each start of the developer.
+
+## The order of the run
+
+1. Pull, then run `<qory> work-item show`. Run the `find` of "Further repositories" of
+   `running-a-software-workflow`, then `<skill folder>/checks.cjs resume` once.
+2. In `<start>/index.json`, take the entry of `artifacts` whose `type` is `proposal`, and
+   `<N>`, the `number` of the version whose `id` is its `approved_version`. Read
+   `<start>/proposal/main/v<N>/proposal.md`. Take the first line of `## Track`, "Fast track:
+   <kind>. <exact change>", the line "Reason:" after it, and each path that the first line
+   has in a code span. A path `<name>: <path>` is in the folder
+   `.qory/change-requests/<name>`: each `<name>` of an entry of `qory.change_requests` with
+   `why` `source` is a folder of the change. Type none of the commands of `## Commands`.
+3. Run `findings open <in>/open-findings.json`, as "Open findings of a review" of
+   `running-a-workflow` lists. Each line `Fix first: <id>` or `Left unfixed: <id>` is one
+   finding.
+4. Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: p<N>: <change>` is
+   one open point of feedback, and the line after it, `Words of p<N>: <words>`, has the
+   words of the member. With 2 or 3, end as "Failures" lists for the checks script. With a
+   point, the file of the points is `<folder>/feedback/main/v<F>/feedback.json`, where `<F>`
+   is the largest `number` of the versions of `feedback` in `<folder>/index.json` with no
+   `cancelled` set to `true`.
+5. When `<folder>/.reports/build-ledger.json` has a row `small-change` with the `state`
+   `done` after its newest done row `revert` that qory pushed, and steps 3 and 4 found
+   nothing open, start no agent and begin no step. Do steps 2 to 4 of "The submission",
+   then "The end".
+6. Otherwise, or with an open finding, do "The step".
+7. Do "A point of feedback" for each open point of step 4, in order.
+8. Do "The submission", then "The end".
+
+`<step>` is `small-change` in "The step", and `fix:p<N>` in "A point of feedback".
+
+## The step
+
+1. Run `step begin small-change implement-fast-track --inputs <inputs> --notes <file>...`,
+   with the proposal and `<in>/open-findings.json` when it exists. With "Replay
+   small-change", skip the rest of this section. Otherwise, with an open finding, do the
+   first case of "Escalation" before step 2.
+2. Write each path of the `## Track` line to `<folder>/.notes/<agent>-files.txt`, and run
+   `notes <agent> --files <that file>`.
+3. Start the developer with the input file's path, the artifact folder, the line "Working
+   folder: read", the path of the proposal, the run's number, the notes file, the line
+   "Further repositories: yes" or "no", the step's id, and the first line of `## Track` with
+   its "Reason:" line, quoted. For each open finding, also pass its `Fix first:` or
+   `Left unfixed:` line, its `replies` and `disputed`, and the path of `open-findings.json`.
+4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. A
+   `Blocked:` line that starts with `Blocked: the note asks for more than the Fast track:`
+   ends the step as "A step that fails" lists. One that starts with `Blocked: needs a
+   change to the answer of` ends the run as "A blocked answer" of
+   `running-a-software-workflow` lists, with `step end <step> failed --report <file>` as its
+   step 1. Any other `blocked` report: run `step end <step> failed --report <file>`, then
+   end as "Failures" lists. When the report lists a change under "Changed:", do "A change
+   an agent made" of `running-a-software-workflow` before `step end <step> done`.
+5. Do "Pictures".
+6. Commit the change as "The end" lists, with the exact change as the message, in the
+   working folder and in each folder of the change. Make no commit in a checkout with no
+   change.
+7. Run these calls, each in a separate Bash call, in this order:
+   `<skill folder>/checks.cjs prove --inputs <inputs>`, `run lint --inputs <inputs>`,
+   `run build --inputs <inputs>` and `freeze <step> --inputs <inputs>`, then
+   `run lint --inputs <inputs> --folder <name>`, `run build --inputs <inputs> --folder
+   <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each folder of the
+   change.
+   - When the first line of `prove` starts with "Commit the change of the fast track", do
+     "A session with no commit", and run no later call.
+   - Any other `prove` that exits with 1: do "Escalation", and run no later call.
+   - Any other call that exits with 1, a `run` whose last line says red, or a red `freeze`,
+     whose last line starts with "Froze nothing" or "Checked": do "A step that fails", and
+     run no later call.
+   - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
+8. Run `step end <step> done --report <file>`, with the report of the developer and
+   `--attempt <agent>,developer,thinking`.
+
+## A point of feedback
+
+1. Run `step begin fix:p<N> implement-fast-track --inputs <inputs> <F file>`, where
+   `<F file>` is the `feedback.json` of step 4 of "The order of the run". With "Replay
+   fix:p<N>", take the next point.
+2. Do steps 2 to 8 of "The step", with `fix:p<N>` as `<step>`. In step 3, pass the developer
+   the `Fix first:` line of the point and its line `Words of`, unchanged, and the path of
+   the `feedback.json`, in place of the open findings.
+
+## Pictures
+
+No exit of a call of this section ends the run or fails the step.
+
+1. At the first step of this session, remove `<folder>/.film/pages/`. Write the paths that
+   the step changed to `<folder>/.notes/step-files.txt`, one per line: the lines that
+   `git -c core.quotePath=false diff --name-only --no-renames <base>` and
+   `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of
+   the checkout, where `<base>` is the `base` of the last row of `steps` in
+   `<folder>/.reports/build-ledger.json`. Run `<skill folder>/checks.cjs screens --inputs
+   <inputs> --files <folder>/.notes/step-files.txt`.
+   - With a last line that ends with "with no demo criterion.", go on with step 2.
+   - With another last line, exit 0 and a folder of the change not read yet, write the two
+     lists of that folder's checkout to the same file, each path with `<name>: ` before it,
+     with its commit in `qory.start_commits` as `<base>`, and run `screens` again.
+   - Otherwise write "The run took no picture of the changed pages: " and the last line of
+     `screens` with 0, or its first line, in your output, and skip the rest of this
+     section.
+2. With `Pages: none` in the report of the developer, or with no such line, write "The run
+   took no picture of the changed pages: the developer listed none." in your output, and
+   skip the rest of this section.
+3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder
+   <name>` for a folder of the change, with the first 3 address paths of that line, such as
+   `film pages /orders /settings --inputs <inputs>`, and a tool timeout of at least 600 s.
+   With an exit other than 0, write "The run took no picture of the changed pages: " and
+   the first line of `film pages` in your output, and skip the rest of this section.
+4. Push the pictures with
+   `<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png`. With 4,
+   push no more; with another failure, push again, at most twice more. After a push that
+   exits with 4, or a third push that fails, remove `<folder>/.film/pages/`, and write "The
+   run took pictures of the changed pages and could not push them: " and the first line of
+   the push in your output.
+
+## A session with no commit
+
+- In a step `fix:p<N>`, run `step end <step> done --report <file>`, with the report of the
+  developer and `--attempt <agent>,developer,thinking`, and take the next point.
+- With an open finding, run the same `step end`, skip "The submission", and do "The end",
+  with the line "The build report did not change, so the run pushed no new version."
+- With no open finding, do "A step that fails", with the cause "the session changed no
+  file".
+
+## A step that fails
+
+A red `freeze` with none of the two lines that this section lists for `freeze` goes to
+"Escalation" instead.
+
+Run `step end <step> failed --report <file>`, with the report of the developer and
+`--attempt <agent>,developer,thinking`. Start no agent again, skip "The submission", and run
+no call of the step again.
+
+End as "Failures" of `running-a-workflow` lists, with its line of the case "Any other case",
+where the work is "The change" and the cause is one of these clauses:
+
+- a red `prove` or `freeze` for which step 2 of "Escalation" prints the first line "No
+  case.", and a red `report-build --fast` of "The submission": "the change did not pass the
+  check of the Fast track";
+- a red `run lint`: "its lint check failed";
+- a red `run build`: "its build check failed";
+- a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
+  changed the code after the run committed it";
+- a red `freeze` whose line "Scanned ... for keys:" ends with 1 finding or more: "a commit
+  of the change did not pass the scan for keys";
+- a session with no commit and no open finding: "the run changed nothing";
+- a report of the developer whose `Blocked:` line starts with `Blocked: the note asks for
+  more than the Fast track:`: "your note asks for more than the Fast track allows".
+
+Print the lines of the red call, or the `Blocked:` line, before the last line.
+
+## Escalation
+
+Do this section in place of the rest of the run in the first of these cases:
+
+- an open finding: after step 1 of "The step", run step 2 of this section before any agent
+  starts, but not after "Replay small-change".
+  - With exit 0 and a first line other than "No case.", start no agent and change no file.
+    Run `step end small-change failed --escalated finding`, then do steps 2 to 4 of this
+    section.
+  - With the first line "No case.", go on with step 2 of "The step".
+- a red `prove` of step 7 of "The step" with any other first line than "Commit the change
+  of the fast track";
+- a red `freeze` with none of the two lines that "A step that fails" lists for it.
+
+1. Run `step end <step> failed --report <file>`, with the report of the developer and
+   `--attempt <agent>,developer,thinking`. Start no agent after it.
+2. Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs <inputs>`. It
+   writes `build-report.md` and `<folder>/points.json` with the one point.
+   - With the first line "No case." after a red `prove` or `freeze`, end as "A step that
+     fails" lists, without its `step end`, with the cause "the change did not pass the
+     check of the Fast track".
+   - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
+3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
+   <folder>/build-report.md`. With no finding, push the report as "Push only what changed"
+   and "Check before each push" of `running-a-workflow` list, with this call as the
+   `check`: `<qory> artifact push build-report <folder>/build-report.md`. When the push
+   fails, run steps 2 and 3 again, at most twice more. With findings, any other exit of the
+   check, or when the third push fails, push no report and go on.
+4. End as "Points" of `running-a-workflow` lists, from its `check points` on, with the
+   `points.json` of step 2, and no other point.
+
+## The submission
+
+Do this section after the last step of the session that ended done or replayed.
+
+1. Start ${qory:agents/submission-writer} in the foreground, with the input file's path,
+   `<folder>`, the path of the proposal, and each point of feedback of step 4 of "The order
+   of the run", as its two lines, unchanged. Check its report,
+   `<folder>/.reports/submission-writer-1.md`, as "Check each report" lists. A start that
+   fails and a report whose last word is `blocked` end the run as "Failures" of
+   `running-a-workflow` lists.
+2. Run `<skill folder>/checks.cjs report-build --fast --inputs <inputs>`.
+   - With exit 1 and a last line that starts with "Wrote no file: the proof", start no
+     agent. When the first line starts with "Commit the change of the fast track", write no
+     report, and do "The end", with the line "The build report did not change, so the run
+     pushed no new version." Otherwise end as "A step that fails" lists, without its `step
+     end`, with the cause "the change did not pass the check of the Fast track".
+   - With 0 and a last line that starts with "Wrote no file", start
+     ${qory:agents/submission-writer} again with each line that `report-build` printed
+     quoted, at most twice, check its report, and run `report-build --fast` again after each
+     start. When its last line still starts with "Wrote no file", end as "Points" of
+     `running-a-workflow` lists, with one `run_again` point: "The change is not ready,
+     because the text of the change still breaks the rules for it." Print the first line of
+     `report-build` in your output.
+   - With 0 and any other last line, go on with step 3.
+   - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
+3. Run `<skill folder>/checks.cjs check build-report --inputs <inputs>
+   <folder>/build-report.md`.
+   - With findings, start no agent. Run
+     `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, then end as "Points"
+     of `running-a-workflow` lists, with one `run_again` point: "The change is not ready,
+     because the build report differs from the records of the run." Print the first line
+     of the check in your output. When `--drop` exits with 3, end as "Failures" lists for
+     the checks script instead.
+   - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
+4. Push `build-report` as "Push only what changed" and "Check before each push" of
+   `running-a-workflow` list, with step 3 as the `check`:
+   `<qory> artifact push build-report <folder>/build-report.md`. When the push fails, run
+   steps 2 and 3 again, then push again, at most twice more. When the third push also
+   fails, run `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, then end
+   with "The run could not push its build report." as "Points" of `running-a-workflow`
+   lists. When `--drop` exits with 3, end as "Failures" lists for the checks script
+   instead.
+
+## The end
+
+Do "The end" of `running-a-workflow`, and run no verdict command. Write no `points.json`
+for an end of this section.
+
+Commit every change before you end. In each checkout with a change, run these two commands,
+with what changed as the message:
+
+```
+git add -A -- ':/' ':!/[.]qory' ':!/[.]qory/*'
+git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
+  -c commit.gpgSign=false commit -m "<what changed>" -- ':/' ':!/[.]qory' ':!/[.]qory/*'
+```
+
+## Failures
+
+A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
+"Failures" of `running-a-workflow` lists, with "The change" as the work, and "the build
+report" as the step of `report-build`. After `step begin`
+and before `step end`, run `step end <step> failed` first.

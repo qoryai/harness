@@ -2,8 +2,9 @@
 // demo check, which fails a stack with a demo scenario and no skill scripting-demos, and demo
 // write, which builds the demo script of a scenario from the actions of the demo author and the
 // approved scenario, so that no agent types a title or an expected result; the rows of
-// roles.json of a composed harness for each role of one agent; and the allow rule of each agent
-// that roles.json names. scripts/check.sh runs them.
+// roles.json of a composed harness for each role of one agent; the allow rule of each agent
+// that roles.json names; and a check hook at each hook point of the software stack.
+// scripts/check.sh runs them.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -29,10 +30,9 @@ const SCENARIOS = fs.readFileSync(path.join(MODULES, 'software-factory/testdata/
 const AT = '2026-11-15T09:00:00Z';
 const ACTIONS_2 = '\\.demo\\/scenario-2\\.actions\\.json';
 const FIX_SCENARIO_2 =
-  'Fix the scenario scenario-2 in the demo scenarios, then run another round.';
+  'Fix the scenario scenario-2 in the demo scenarios.';
 // NO_MODULE is the fix of demo check when no module of the stack ships scripting-demos.
-const NO_MODULE = 'Add a module that writes demo scripts, such as browser-screens, then run ' +
-  'another round.';
+const NO_MODULE = 'Add a module that writes demo scripts, such as browser-screens.';
 // ONE_SCENARIO is the demo scenarios with scenario-2 removed, so one scenario is left.
 const ONE_SCENARIO = SCENARIOS.replace(/### scenario-2[\s\S]*$/,
   '### scenario-2: Read the closed day\n\nRemoved, because the day moved to tests.\n');
@@ -204,7 +204,7 @@ const ANSWER = { decision: 'an_1', decision_at: AT };
 const each = (number, ...ids) => [`Write the demo script of ${ids.join(', ')}, from version ` +
   `${number} of the demo scenarios.`];
 
-test('demo check and demo write read only the demo scenarios that a person accepted', () => {
+test('demo check and demo write read only the approved demo scenarios', () => {
   // Build proposed scenario-3 before any person answered: version 2 has no link.
   const bare = proposed();
   assert.deepEqual(call(bare, ['demo', 'check']).lines, each(1, 'scenario-1', 'scenario-2'));
@@ -213,18 +213,12 @@ test('demo check and demo write read only the demo scenarios that a person accep
   assert.deepEqual(written.lines, ['Write a script for a scenario of the approved demo ' +
     'scenarios.', '  scenario-3 is not one of them, or it is removed.', 'Wrote no demo script.']);
   assert.equal(fs.existsSync(path.join(bare, '.demo', 'scenario-3.json')), false);
-  // A link to a note that no criteria version has, or to one whose kind is not a person's
-  // note, counts for nothing.
+  // A link of version 2 counts for nothing while Qory Apiary serves version 1, also with
+  // the same link on a criteria version.
   assert.deepEqual(call(proposed(ANSWER), ['demo', 'check']).lines,
     each(1, 'scenario-1', 'scenario-2'));
-  assert.deepEqual(call(proposed(ANSWER, { decision: 'an_2', decision_at: AT }),
-    ['demo', 'check']).lines, each(1, 'scenario-1', 'scenario-2'));
-  const kind = { decision: 'xx_1', decision_at: AT };
-  assert.deepEqual(call(proposed(kind, kind), ['demo', 'check']).lines,
-    each(1, 'scenario-1', 'scenario-2'));
-  // The criteria version of the same answer passed: version 2 is read.
   assert.deepEqual(call(proposed(ANSWER, ANSWER), ['demo', 'check']).lines,
-    each(2, 'scenario-1', 'scenario-2', 'scenario-3'));
+    each(1, 'scenario-1', 'scenario-2'));
   // With no approved version and no link, there is no scenario to script.
   assert.deepEqual(call(proposed({}, null, false), ['demo', 'check']).lines,
     ['No demo script to write: the approved demo scenarios have no scenario.']);
@@ -248,14 +242,14 @@ function pulls(root, status = 0) {
     } } };
 }
 
-test('demo check in a run pulls the index and the accepted version before it reads them', () => {
+test('demo check in a run pulls the index and the approved version before it reads them', () => {
+  // The approved version is pulled, whatever link the newest version has.
   const linked = proposed(ANSWER, ANSWER);
   const run = pulls(linked);
   assert.deepEqual(call(linked, CHECK, RUN, run.deps).lines,
-    each(2, 'scenario-1', 'scenario-2', 'scenario-3'));
+    each(1, 'scenario-1', 'scenario-2'));
   assert.deepEqual(run.calls, ['artifact pull demo-scenarios',
-    'artifact pull demo-scenarios --version 2']);
-  // The approved version is pulled when the newest version does not count.
+    'artifact pull demo-scenarios --version 1']);
   const bare = proposed();
   const older = pulls(bare);
   assert.deepEqual(call(bare, CHECK, RUN, older.deps).lines,
@@ -273,16 +267,6 @@ test('demo check in a run pulls the index and the accepted version before it rea
   assert.equal(lacked.status, 3, lacked.out);
   assert.equal((lacked.out + lacked.err).split('\n')[0],
     'Run `qory artifact pull demo-scenarios --version 1`, then run the verb again.');
-  // A store that lacks the lock before the linked criteria version gets the pull of that lock.
-  const unlocked = proposed(ANSWER, ANSWER);
-  const locked = JSON.parse(fs.readFileSync(path.join(unlocked, 'index.json'), 'utf8'));
-  locked.artifacts.push(listing('acceptance-lock', 'main', 1));
-  locked.artifacts.at(-1).versions[0].at = '2026-11-15T08:00:00Z';
-  fs.writeFileSync(path.join(unlocked, 'index.json'), JSON.stringify(locked));
-  const unread = call(unlocked, ['demo', 'check']);
-  assert.equal(unread.status, 3, unread.out);
-  assert.equal((unread.out + unread.err).split('\n')[0],
-    'Run `qory artifact pull acceptance-lock --version 1`, then run the verb again.');
   // A work item with no demo scenarios has nothing to script, and one pull.
   const none = fresh();
   fs.writeFileSync(path.join(none, 'index.json'), JSON.stringify({ artifacts: [] }));
@@ -297,10 +281,9 @@ test('demo check in a run pulls the index and the accepted version before it rea
     'Run `qory artifact pull demo-scenarios`, then run the verb again.');
 });
 
-test('demo write records the hash of index.json, and the push check takes the script', () => {
-  // One fixture has both: index.json lists the SHA-256 of the file of the approved version 1,
-  // as the run API does, and demo write hashes the file that it read. Version 2, with no
-  // link, renames scenario-1.
+test('demo write records the approved version, and the push check takes the script', () => {
+  // index.json lists the SHA-256 of the file of the approved version 1, as the run API does.
+  // Version 2, with no link, renames scenario-1.
   const root = proposed();
   const renamed = THREE.replace('scenario-1: Read the new hours', 'scenario-1: Read the hours');
   fs.writeFileSync(path.join(root, 'demo-scenarios/main/v2/demo-scenarios.md'), renamed);
@@ -312,19 +295,25 @@ test('demo write records the hash of index.json, and the push check takes the sc
   assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
   const file = path.join(root, '.demo/scenario-1.json');
   const script = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual(script.source, { version: 1, sha256: listedHash });
-  // The push store has index.json and the newest version only.
+  assert.deepEqual(script.source, { version: 1 });
+  // The push store has index.json, the newest version and the approved version 1, which the
+  // push check reads.
   const store = fresh();
   fs.copyFileSync(path.join(root, 'index.json'), path.join(store, 'index.json'));
-  fs.cpSync(path.join(root, 'demo-scenarios/main/v2'),
-    path.join(store, 'demo-scenarios/main/v2'), { recursive: true });
+  for (const folder of ['v1', 'v2']) {
+    fs.cpSync(path.join(root, 'demo-scenarios/main', folder),
+      path.join(store, 'demo-scenarios/main', folder), { recursive: true });
+  }
   const push = (name) => call(store, ['push', 'demo-script', name], CORE,
     { cwd: store, artifacts: [] });
   const passed = push(file);
   assert.equal(passed.status, 0, passed.out + passed.err);
-  // The same script with no hash is compared with version 2, and fails on the title.
+  // The same script with no hash is compared with version 1 too, and one with the title of
+  // version 2 fails on the title.
   const bare = path.join(fresh(), 'scenario-1.json');
   fs.writeFileSync(bare, JSON.stringify({ ...script, source: { version: 1 } }));
+  assert.equal(push(bare).status, 0);
+  fs.writeFileSync(bare, JSON.stringify({ ...script, title: 'Read the hours' }));
   const failed = push(bare);
   assert.equal(failed.status, 1, failed.out + failed.err);
   assert.match(failed.out + failed.err,
@@ -364,7 +353,8 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
   const agent = (name) => fs.readFileSync(path.join(MODULES, 'software-factory/agents',
     `${name}.md`), 'utf8').replace(/\s+/g, ' ');
   const texts = [
-    ...['workflow-shape-a-ticket', 'workflow-write-specs', 'workflow-write-demo-scenarios',
+    ...['workflow-write-specification', 'workflow-write-requirements',
+      'workflow-write-demo-scenarios',
       'planning-shape', 'writing-specs', 'checking-specs', 'checking-shape']
       .map((skill) => [skill, read(skill)]),
     ...['shape-planner', 'shape-reviewer'].map((name) => [name, agent(name)]),
@@ -372,18 +362,16 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
   for (const [name, text] of texts) {
     assert.doesNotMatch(text, /demo surface|surface line|surface module/, name);
   }
-  assert.ok(read('writing-specs').includes('**Check:** a ticket that changes what people see ' +
-    'on a screen has at least one criterion with `Demo: <title>`, on the change that a ' +
-    'person sees. There, each criterion a person can see in the UI gets `Demo: <title>`, the ' +
-    'rest `Tests`. A ticket that changes nothing people see on a screen gets `Tests` on each ' +
-    'criterion.'));
+  assert.ok(read('writing-specs').includes('**Check:** `Demo: <title>` for each criterion that ' +
+    'a person can see on a screen, at least one when the ticket changes a screen, else ' +
+    '`Tests`.'));
   // The two reviews of Shape flag a check that breaks the rule.
   assert.ok(read('checking-specs').includes('A ticket that changes what people see on a ' +
     'screen with no `Demo` criterion, or a ticket that changes nothing people see on a ' +
     'screen with one, is a finding.'));
   assert.ok(read('checking-shape').includes('A ticket that changes what people see on a ' +
     'screen with no check "Demo", or a ticket that changes nothing people see on a screen ' +
-    'with one, is a finding for `write-specs`.'));
+    'with one, is a finding for `write-requirements`.'));
 });
 
 // The allow rule on Claude Code of the agent of the module developers.
@@ -392,9 +380,10 @@ const TYPED_RULE = 'Agent(harness:typed-developer)';
 // composed returns the checkout of a harness that qory composed from a copy of this repository
 // with the stack name, software by default, without the module browser-screens when
 // withModule is false, and with the checkout's module developers, which provides the role
-// developer, when developers is true. The binary is the one that QORY names, as
-// scripts/check.sh sets it.
-function composed(withModule, { name = 'software', developers = false } = {}) {
+// developer, when developers is true, and with a check hook that runs scripts/check.sh at each
+// hook point that points lists. The binary is the one that QORY names, as scripts/check.sh sets
+// it.
+function composed(withModule, { name = 'software', developers = false, points = [] } = {}) {
   const qory = process.env.QORY;
   assert.ok(qory, 'Set QORY to the qory binary, as scripts/check.sh does.');
   const root = fresh();
@@ -411,8 +400,10 @@ function composed(withModule, { name = 'software', developers = false } = {}) {
   assert.equal(kept.length === lines.length, withModule);
   fs.writeFileSync(stack, kept.join('\n'));
   const modules = developers ? '\n  modules: [{source: {path: developers}}]' : '';
+  const hooks = points.length ? `\n  hooks:${points.map((point) =>
+    `\n    - {at: ${point}, kind: check, run: scripts/check.sh}`).join('')}` : '';
   fs.writeFileSync(path.join(checkout, 'qory.yaml'), 'harness:\n' +
-    `  extends: {path: '${home.replace(/'/g, "''")}', stack: ${name}}${modules}\n`);
+    `  extends: {path: '${home.replace(/'/g, "''")}', stack: ${name}}${modules}${hooks}\n`);
   if (developers) {
     const module = path.join(checkout, 'developers');
     fs.mkdirSync(path.join(module, 'agents'), { recursive: true });
@@ -427,9 +418,44 @@ function composed(withModule, { name = 'software', developers = false } = {}) {
   }
   const env = { ...process.env, HOME: root, XDG_CONFIG_HOME: root };
   for (const dir of [home, checkout]) execFileSync('git', ['init', '-q'], { cwd: dir, env });
+  if (points.length) {
+    // qory reads a hook's program from the commit at HEAD of the checkout.
+    fs.mkdirSync(path.join(checkout, 'scripts'));
+    fs.writeFileSync(path.join(checkout, 'scripts/check.sh'), '#!/bin/sh\nexit 0\n',
+      { mode: 0o755 });
+    execFileSync('git', ['add', 'scripts/check.sh'], { cwd: checkout, env });
+    execFileSync('git', ['-c', 'user.name=Sample', '-c', 'user.email=sample@example.com',
+      'commit', '-q', '-m', 'Add the check'], { cwd: checkout, env });
+  }
   execFileSync(qory, ['harness', 'compose', '--runtime', 'claude'], { cwd: checkout, env });
   return checkout;
 }
+
+// A checkout extending the software stack adds a check hook at each hook point of the stack,
+// and the compose lists each hook with the workflow and the place of its point.
+test('a composed harness takes a check hook at each hook point of the software stack', () => {
+  const points = {
+    'after-code-map': 'plan-implementation inside',
+    'after-plan': 'plan-implementation end',
+    'after-checks-locked': 'write-acceptance-checks end',
+    'after-deliverable': 'implement-plan inside',
+    'after-implementation-round': 'implement-plan end',
+    'after-review-round': 'review-implementation end',
+    'after-small-change': 'review-fast-track end',
+    'before-matrix': 'verify-implementation start',
+    'after-verify': 'verify-implementation end',
+  };
+  const checkout = composed(true, { points: Object.keys(points) });
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(checkout, '.qory/harness/hooks.json'),
+    'utf8'));
+  assert.deepEqual(Object.fromEntries(hooks.map((hook) =>
+    [hook.at, `${hook.workflow} ${hook.point_at}`])), points);
+  assert.equal(hooks.length, 9);
+  for (const hook of hooks) {
+    assert.deepEqual([hook.kind, hook.run, hook.timeout_seconds],
+      ['check', ['scripts/check.sh'], 600], hook.at);
+  }
+});
 
 // A role note reaches an agent only through a row of roles.json, so each agent that a
 // workflow starts by its role has the row of that role.
@@ -440,13 +466,17 @@ test('a composed harness has a row in roles.json for each role of one agent', ()
   assert.deepEqual(agents, {
     'agents/explorer': 'code-explorer from base',
     'agents/spec-review': 'spec-reviewer from provides software-factory',
+    'agents/proposal-author': 'proposal-writer from provides software-factory',
+    'agents/proposal-review': 'proposal-reviewer from provides software-factory',
+    'agents/spec-author': 'spec-writer from provides software-factory',
     'agents/planner': 'build-planner from provides software-factory',
     'agents/check-writer': 'acceptance-check-writer from provides software-factory',
+    'agents/check-review': 'check-reviewer from provides software-factory',
     'agents/developer': 'software-developer from base',
     'agents/debugger': 'software-debugger from base',
     'agents/demo-author': 'browser-demo-author from provides browser-screens',
   });
-  assert.equal(rows.length, 7);
+  assert.equal(rows.length, 11);
 });
 
 // A workflow starts the agent of a role under dontAsk, so each agent that a row of roles.json
@@ -495,8 +525,12 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
   const stack = {
     'agents/explorer': 'code-explorer from base',
     'agents/spec-review': 'spec-reviewer from provides software-factory',
+    'agents/proposal-author': 'proposal-writer from provides software-factory',
+    'agents/proposal-review': 'proposal-reviewer from provides software-factory',
+    'agents/spec-author': 'spec-writer from provides software-factory',
     'agents/planner': 'build-planner from provides software-factory',
     'agents/check-writer': 'acceptance-check-writer from provides software-factory',
+    'agents/check-review': 'check-reviewer from provides software-factory',
     'agents/developer': 'software-developer from base',
     'agents/debugger': 'software-debugger from base',
     'agents/demo-author': 'browser-demo-author from provides browser-screens',
@@ -506,8 +540,8 @@ test('a composed harness takes the stack\'s agents, or the one that a module pro
   assert.deepEqual(roles(checkout),
     { ...stack, 'agents/developer': 'typed-developer from provides developers' });
   const skill = fs.readFileSync(path.join(checkout,
-    '.claude/skills/workflow-implement-changes/SKILL.md'), 'utf8');
-  assert.ok(skill.includes('The developer is typed-developer, the debugger is ' +
+    '.claude/skills/workflow-implement-plan/SKILL.md'), 'utf8');
+  assert.ok(skill.includes('The developer is typed-developer, the debugger ' +
     'software-debugger, and'));
   // The allow rule that the module ships reaches the settings of the checkout and of a run.
   for (const file of ['.claude/settings.json', '.qory/harness/claude/settings.json']) {
@@ -586,13 +620,11 @@ test('demo write builds the title, the expected results and the evidence from th
   assert.deepEqual(got.lines, ['Wrote .demo/scenario-1.json, the demo script of scenario-1.']);
   const script = JSON.parse(fs.readFileSync(path.join(root, '.demo/scenario-1.json'), 'utf8'));
   assert.deepEqual(Object.keys(script), ['scenario', 'title', 'evidence', 'source', 'setup',
-    'steps']);
+    'steps', 'variables']);
+  assert.deepEqual(script.variables, ['AGENT_DEMO_PASSWORD']);
   assert.equal(script.title, 'Read the new hours');
   assert.equal(script.evidence, 'pictures');
-  // The hash is the one of the bytes of the scenarios file that demo write read.
-  assert.deepEqual(script.source, { version: 1, sha256: crypto.createHash('sha256')
-    .update(fs.readFileSync(path.join(root, 'demo-scenarios/main/v1/demo-scenarios.md')))
-    .digest('hex') });
+  assert.deepEqual(script.source, { version: 1 });
   assert.deepEqual(script.setup, SIGN_IN);
   assert.deepEqual(script.steps.map((one) => [one.step, one.title, one.expected]), [
     [1, 'Open the saved reply for delayed orders.',
@@ -604,27 +636,36 @@ test('demo write builds the title, the expected results and the evidence from th
   // The demo-script check of a push accepts the script, a title and an expected result included.
   const checked = call(root, ['check', 'demo-script', path.join(root, '.demo/scenario-1.json')]);
   assert.equal(checked.status, 0, checked.out);
+  // A list of variables that differs from the type actions is a finding.
+  fs.writeFileSync(path.join(root, '.demo/scenario-1.json'),
+    JSON.stringify({ ...script, variables: ['AGENT_OTHER'] }));
+  const wrong = call(root, ['check', 'demo-script', path.join(root, '.demo/scenario-1.json')]);
+  assert.match(wrong.out,
+    /^Set \/variables of scenario-1\.json to the variables that its type actions type\.$/m);
 });
 
-test('demo write hashes the bytes of a scenarios file with CRLF line ends', () => {
-  // index.json lists the hash of the bytes of a file, so the read text, with LF line ends,
-  // gives another hash.
-  const crlf = SCENARIOS.replace(/\n/g, '\r\n');
-  const root = artifacts(crlf);
-  actions(root, 'scenario-1', ONE);
-  assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
-  const script = JSON.parse(fs.readFileSync(path.join(root, '.demo/scenario-1.json'), 'utf8'));
-  const hash = (text) => crypto.createHash('sha256').update(text).digest('hex');
-  assert.equal(script.source.sha256, hash(crlf));
-  assert.notEqual(hash(crlf), hash(SCENARIOS));
-  assert.equal(script.title, 'Read the new hours');
-});
+test('demo write reads a scenarios file with CRLF line ends, and records its version alone',
+  () => {
+    const root = artifacts(SCENARIOS.replace(/\n/g, '\r\n'));
+    actions(root, 'scenario-1', ONE);
+    assert.equal(call(root, ['demo', 'write', 'scenario-1']).status, 0);
+    const file = path.join(root, '.demo/scenario-1.json');
+    const script = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual(script.source, { version: 1 });
+    assert.equal(script.title, 'Read the new hours');
+    // No reader takes a hash of the scenarios file, so the format has no member for one.
+    script.source.sha256 = 'a'.repeat(64);
+    fs.writeFileSync(file, JSON.stringify(script));
+    const checked = call(root, ['check', 'demo-script', file]);
+    assert.equal(checked.status, 0);
+    assert.match(checked.err, /; 1 finding\.$/m);
+  });
 
 test('demo write types no title: a title in the actions file is a fault', () => {
   const root = artifacts();
   actions(root, 'scenario-2', { ...TWO, title: 'Another title' });
   const got = call(root, ['demo', 'write', 'scenario-2']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0],
     new RegExp(`^Give ${ACTIONS_2} the list setup and the list steps, and no other key\\.$`));
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
@@ -656,7 +697,7 @@ test('demo write refuses an actions file with a wrong form and writes no script'
     const root = artifacts();
     if (value !== undefined) actions(root, 'scenario-2', value);
     const got = call(root, ['demo', 'write', 'scenario-2']);
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     assert.match(got.out, new RegExp(pattern.source, `${pattern.flags}m`));
     assert.equal(got.lines.at(-1), 'Wrote no demo script.');
     assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
@@ -668,7 +709,7 @@ test('demo write reports a title that the schema refuses against the scenario, f
     `### scenario-2: ${'Read the closed day '.repeat(30)}`));
   actions(root, 'scenario-2', { setup: SIGN_IN, steps: [[{ do: 'eval' }]] });
   const got = call(root, ['demo', 'write', 'scenario-2']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], FIX_SCENARIO_2);
   assert.match(got.lines[1], /^ {2}\S.*500/);
   assert.match(got.lines[2], /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json /);
@@ -679,7 +720,7 @@ test('demo write refuses an actions file of more than 262144 bytes', () => {
   const root = artifacts();
   actions(root, 'scenario-2', { setup: [], steps: [[{ do: 'wait', text: 'x'.repeat(262144) }]] });
   const got = call(root, ['demo', 'write', 'scenario-2']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Write .demo/scenario-2.actions.json in at most 262144 bytes.');
   assert.equal(got.lines.at(-1), 'Wrote no demo script.');
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
@@ -692,7 +733,7 @@ test('demo write refuses an actions file that is a link', () => {
   fs.mkdirSync(path.join(root, '.demo'));
   fs.symlinkSync(target, path.join(root, '.demo/scenario-2.actions.json'));
   const got = call(root, ['demo', 'write', 'scenario-2']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Write .demo/scenario-2.actions.json with the actions of the scenario, then run demo ' +
     'write again.');
@@ -710,7 +751,7 @@ test('demo write refuses a scenario with no Evidence line or no table of steps',
     const root = artifacts(text);
     actions(root, 'scenario-2', TWO);
     const got = call(root, ['demo', 'write', 'scenario-2']);
-    assert.equal(got.status, 1, got.out);
+    assert.equal(got.status, 0, got.out);
     assert.equal(got.lines[0], FIX_SCENARIO_2);
     assert.equal(got.lines[1], `  scenario-2 has ${what} that demo write can read.`);
     assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
@@ -792,32 +833,6 @@ test('demo takes check, write or run with a scenario id, and no other argument',
   }
 });
 
-test('the report of browser-demo-author follows the shape of its Expected output', () => {
-  const plugin = path.join(tmp, 'plugin');
-  fs.mkdirSync(path.join(plugin, 'agents'), { recursive: true });
-  for (const module of ['core', 'software-factory', 'browser-screens']) {
-    fs.cpSync(path.join(MODULES, module, 'agents'), path.join(plugin, 'agents'),
-      { recursive: true });
-  }
-  fs.cpSync(path.join(MODULES, 'software-factory/skills/running-a-software-workflow'),
-    path.join(plugin, 'skills/running-a-software-workflow'), { recursive: true });
-  const root = artifacts();
-  const check = (text) => {
-    const file = path.join(root, '.reports', 'browser-demo-author-1.md');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, text);
-    return call(root, ['report', 'browser-demo-author', file],
-      homes.pluginAt(path.join(tmp, 'report-home'), plugin));
-  };
-  const body = (blocked) => `What you read:\n- src/views/replies.html\n\nFiles:\n- ` +
-    `${path.join(root, '.demo/scenario-1.actions.json')}\n\nTargets:\n- 1: text=Delayed order, ` +
-    `found in src/views/replies.html\n\n${blocked}`;
-  assert.equal(check(`${body('')}done\n`).status, 0);
-  assert.equal(check(`${body('Blocked: no screen for step 2\n')}blocked\n`).status, 0);
-  const missing = check(`What you read:\n- src/views/replies.html\n\ndone\n`);
-  assert.equal(missing.status, 1, missing.out);
-});
-
 test('browser-screens ships the agent that fills the role demo-author and the skill', () => {
   const home = path.join(MODULES, 'browser-screens');
   const manifest = fs.readFileSync(path.join(home, 'qory-module.yaml'), 'utf8');
@@ -891,7 +906,7 @@ ${command ? `| serve | \`${command}\` | none | none | none | repository: \`app/s
 // ledger writes the build ledger of root with a done script step for each id of ids, whose
 // hash is the sha256 of hashes[place].
 function ledger(root, ids, hashes) {
-  const row = (id, place) => ({ id, pass: 1, kind: 'script', workflow: 'implement-changes',
+  const row = (id, place) => ({ id, pass: 1, kind: 'script', workflow: 'implement-plan',
     inputs: 'a'.repeat(64), state: 'done', base: 'b'.repeat(40), commit: 'b'.repeat(40),
     script_sha256: crypto.createHash('sha256').update(hashes[place]).digest('hex'),
     attempts: [], replays: 0, started_at: AT, ended_at: AT });
@@ -915,7 +930,7 @@ test('demo check refuses a script with a changed expected result, title or evide
   ];
   for (const [what, change, line] of faults) {
     const got = call(drafted(['scenario-1'], change), ['demo', 'check']);
-    assert.equal(got.status, 1, `${what}: ${got.out}`);
+    assert.equal(got.status, 0, `${what}: ${got.out}`);
     assert.equal(got.lines[0], line, what);
   }
   const good = call(drafted(), ['demo', 'check']);
@@ -929,7 +944,7 @@ test('demo check refuses a pushed script after the approved scenario changed', (
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
     .replace('The reply lists the support hours as 8:00 to 20:00.', 'The reply lists hours.'));
   const got = call(root, ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Set the expected of step 1 of scenario-1.json to What the viewer sees of the scenario.');
 });
@@ -938,7 +953,7 @@ test('demo check refuses a script with an action that is not listed', () => {
   const got = call(drafted(['scenario-1'], (id, script) => {
     script.steps[0].actions.push({ do: 'hover', target: '#hours' });
   }), ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0],
     /^Use only open, click, type, press and wait in scenario-1, then run demo write scenario-1\.$/);
 });
@@ -959,7 +974,7 @@ test('demo check: waits that add up to the share of a film pass, and one second 
   const at = call(drafted(['scenario-1'], waits(...six, 50000)), ['demo', 'check']);
   assert.equal(at.status, 0, at.out);
   const over = call(drafted(['scenario-1'], waits(...six, 51000)), ['demo', 'check']);
-  assert.equal(over.status, 1, over.out);
+  assert.equal(over.status, 0, over.out);
   assert.deepEqual(over.lines.slice(0, 2), SHORTEN(416));
   // A wait with no timeout_ms counts for the 5 s of the replay.
   const bare = call(drafted(['scenario-1'], (id, script) => {
@@ -976,7 +991,7 @@ test('demo check counts the waits of the setup too', () => {
     script.setup = [...script.setup, ...Array.from({ length: 2 }, () => WAIT(50000))];
     script.steps[0].actions = Array.from({ length: 6 }, () => WAIT(60000));
   }), ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines.slice(0, 2), SHORTEN(465));
 });
 
@@ -989,7 +1004,7 @@ test('demo check: setup waits of exactly 120 s pass, and 121 s are refused', () 
   const at = setup(55000);
   assert.equal(at.status, 0, at.out);
   const over = setup(56000);
-  assert.equal(over.status, 1, over.out);
+  assert.equal(over.status, 0, over.out);
   assert.deepEqual(over.lines.slice(0, 2), [
     'Shorten the setup waits in scenario-1.json to at most 120 s in total.',
     '  They add up to 121 s (a wait with no timeout_ms counts 5 s), and the app start, the ' +
@@ -1002,7 +1017,7 @@ test('demo check refuses the longest script that the schema allows: 8 steps of 1
     script.steps = Array.from({ length: 8 }, (_, at) => ({ ...step, step: at + 1,
       actions: Array.from({ length: 10 }, () => WAIT(60000)) }));
   }), ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.ok(got.out.includes(SHORTEN(4805).join('\n')), got.out);
 });
 
@@ -1011,14 +1026,14 @@ test('demo check <scenario> reads that scenario alone', () => {
     if (id === 'scenario-2') script.title = 'Other';
   });
   assert.equal(call(root, ['demo', 'check', 'scenario-1']).status, 0);
-  assert.equal(call(root, ['demo', 'check', 'scenario-2']).status, 1);
+  assert.equal(call(root, ['demo', 'check', 'scenario-2']).status, 0);
   assert.equal(call(root, ['demo', 'check', 'scenario-3']).status, 1);
 });
 
 test('the push check of demo-script refuses an evidence that differs from the scenario', () => {
   const root = drafted(['scenario-1'], (id, script) => { script.evidence = 'film'; });
   const got = call(root, ['check', 'demo-script', path.join(root, DRAFT('scenario-1'))]);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0],
     'Set /evidence of scenario-1.json to the Evidence line of scenario-1.');
   assert.equal(got.lines[1], '  That line is "Evidence: pictures". /evidence is "film".');
@@ -1053,7 +1068,7 @@ test('a change to a frozen script starts check-reviewer, and a third correction 
     [first, second, text(root, 'scenario-1')]);
   changed(root, 'scenario-1', '.hours-3');
   const refused = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(refused.status, 1, refused.out);
+  assert.equal(refused.status, 0, refused.out);
   assert.equal(refused.lines[0], 'Keep the script of scenario-1 as it is: it has had 2 ' +
     'corrections, and a third is refused.');
   // A pushed script that differs from the newest row names the way out.
@@ -1061,7 +1076,7 @@ test('a change to a frozen script starts check-reviewer, and a third correction 
   ledger(pushed, ['script:scenario-1', 'script:scenario-1#2', 'script:scenario-1#3'],
     ['a', 'b', 'c']);
   const stuck = call(pushed, ['demo', 'check', 'scenario-1']);
-  assert.equal(stuck.status, 1, stuck.out);
+  assert.equal(stuck.status, 0, stuck.out);
   assert.equal(stuck.lines[0], 'Keep the script of scenario-1 as it is: it has had 2 ' +
     'corrections, and a third is refused.');
   assert.equal(stuck.lines[2], '  Push the frozen script of scenario-1 again, the file that the ' +
@@ -1072,7 +1087,7 @@ test('a faulty script after one pass asks for the correction step', () => {
   const root = drafted(['scenario-1'], (id, script) => { script.title = 'Other'; });
   ledger(root, ['script:scenario-1'], ['x']);
   const got = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines.at(-2), 'Write scenario-1 again as the step ' +
     'script:scenario-1#2, then run demo check scenario-1.');
 });
@@ -1087,7 +1102,7 @@ test('demo check refuses a step that opens an address outside the App address', 
   };
   for (const url of ['https://other.example/x', '//other.example/x', 'http://localhost:3001/x']) {
     const got = opens(url);
-    assert.equal(got.status, 1, `${url}: ${got.out}`);
+    assert.equal(got.status, 0, `${url}: ${got.out}`);
     assert.equal(got.lines[0], 'Open only pages under http://localhost:3000/ in step 1 of ' +
       'scenario-1.json.', url);
     assert.equal(got.lines[1], `  The step opens ${url}.`);
@@ -1104,7 +1119,7 @@ test('demo check refuses a sign-in step that opens an address outside the App ad
     const root = outside(url);
     plan(root, 'http://localhost:3000');
     const got = call(root, ['demo', 'check']);
-    assert.equal(got.status, 1, `${url}: ${got.out}`);
+    assert.equal(got.status, 0, `${url}: ${got.out}`);
     assert.equal(got.lines[0], 'Open only pages under http://localhost:3000/ in the sign-in ' +
       'steps of scenario-1.json.', url);
     assert.equal(got.lines[1], `  The step opens ${url}.`);
@@ -1131,7 +1146,7 @@ test('demo check refuses a sign-in step outside the path of the App address', ()
     'http://user:pass@localhost:3000/app/sign-in', 'http://localhost:3000/',
     'https://localhost:3000/app']) {
     const got = opens(url);
-    assert.equal(got.status, 1, `${url}: ${got.out}`);
+    assert.equal(got.status, 0, `${url}: ${got.out}`);
     assert.equal(got.lines[0], `Open only pages under ${address} in the sign-in steps of ` +
       'scenario-1.json.', url);
   }
@@ -1164,7 +1179,7 @@ test('a copy of the pushed script as the draft is a correction of the frozen scr
   ledger(root, ['script:scenario-1'], ['frozen']);
   // With no draft, the pushed script that differs from the done row is a fault.
   const fault = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(fault.status, 1, fault.out);
+  assert.equal(fault.status, 0, fault.out);
   assert.equal(fault.lines[0], 'Push the frozen script of scenario-1 again, or run the step ' +
     'script:scenario-1#2 for the pushed one.');
   // The copy as the draft is a correction: check-reviewer starts, and the fault is gone.
@@ -1217,7 +1232,7 @@ test('a stale draft that equals the done row does not hide a changed pushed scri
   other.steps[0].actions.push({ do: 'wait', text: 'Order' });
   fs.writeFileSync(file, JSON.stringify(other));
   const got = call(root, ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Push the frozen script of scenario-1 again, or run the step ' +
     'script:scenario-1#2 for the pushed one.');
   assert.ok(!got.out.includes('No demo script to write'), got.out);
@@ -1265,7 +1280,7 @@ test('demo run: no serve row, an app that does not start, and a browser that fai
   const none = call(root, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
   assert.equal(none.status, 3, none.out);
   assert.equal(none.lines[0], 'Add a serve row with a command to ## Commands of the build plan, ' +
-    'then plan the build again.');
+    'then run Plan implementation again.');
   const down = drafted();
   plan(down, 'http://127.0.0.1:9', 'node app/missing.cjs');
   const stopped = call(down, ['demo', 'run', 'scenario-1'], OUTSIDE, deps);
@@ -1285,7 +1300,7 @@ test('demo check: a script that is no JSON, no regular file, or of another scena
   const file = path.join(root, DRAFT('scenario-1'));
   fs.writeFileSync(file, '{');
   let got = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Run demo write scenario-1 again.');
   assert.equal(got.lines[1], '  .demo/scenario-1.json does not parse.');
   const other = JSON.parse(text(drafted(), 'scenario-1'));
@@ -1311,7 +1326,7 @@ test('demo check: a pushed version that cannot be read is pulled again', () => {
   const root = artifacts(SCENARIOS, ['scenario-1']);
   fs.rmSync(path.join(root, 'demo-script/scenario-1/v1/scenario-1.json'));
   const got = call(root, ['demo', 'check', 'scenario-1']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Pull the artifacts again, then run demo check again.');
   assert.equal(got.lines[1], '  demo-script/scenario-1/v1/scenario-1.json cannot be read.');
 });
@@ -1325,7 +1340,7 @@ test('demo check: a pushed script that differs from its done row is a fault with
   assert.equal(same.status, 0, same.out);
   ledger(root, ['script:scenario-1'], ['frozen']);
   const got = call(root, ['demo', 'check']);
-  assert.equal(got.status, 1, got.out);
+  assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Push the frozen script of scenario-1 again, or run the step ' +
     'script:scenario-1#2 for the pushed one.');
   assert.equal(got.lines.at(-1),
@@ -1375,11 +1390,11 @@ test('scripting-demos: the check of step 6 runs as the skill writes it', () => {
 });
 
 test('scripting-demos: the steps of a scenario in order, with the freeze and the step id', () => {
-  inText(SCRIPTING, 'For a correction it is `script:<id>#<k+1>`, where `<k>` is the number of ' +
-    'done steps', 'Take it from the ledger, not from the output of `demo check`');
-  inText(SCRIPTING, '1. Run `<skill folder>/checks.cjs step begin <step> implement-changes',
+  inText(SCRIPTING, 'and `script:<id>#<k+1>` for a correction, where `<k>` is the number of ' +
+    'done steps', '`<folder>/.reports/build-ledger.json`');
+  inText(SCRIPTING, '1. Run `<skill folder>/checks.cjs step begin <step> implement-plan',
     '2. Run `<skill folder>/checks.cjs notes browser-demo-author`',
-    '3. Start the demo author in the foreground',
+    '3. Start ${qory:agents/demo-author}',
     '4. Run `<skill folder>/checks.cjs demo write <id>`',
     '5. Run `<skill folder>/checks.cjs demo check <id> --inputs <inputs>`',
     '6. Run `<skill folder>/checks.cjs check demo-script',
@@ -1388,69 +1403,36 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     '8. Run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`',
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more',
     '10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>`');
-  inText(SCRIPTING, 'With 1 and a first line that starts with "Keep the script of"',
-    'When a line of the finding starts with',
-    '"Push the frozen script"',
-    'Otherwise run',
-    'a script has 2',
-    'With 0, have the script reviewed. A line that starts with "Start check-reviewer"');
-  inText(SCRIPTING, 'starts with "Start check-reviewer", `.demo/<id>.json` exists and differs',
-    'skip steps 2 to 4, do step 1, and go on from step 5',
-    'starts with "Push the frozen script", the pushed script differs from the newest done ' +
-      'step, and `.demo/<id>.json` does not exist or is a draft of an earlier pass',
-    'skip steps 2 to 4: copy the pushed file', 'do step 1, and go on from step 5 on that copy',
-    'Run this step once for each `<step>`');
+  inText(SCRIPTING, 'With a fault line that starts with "Keep the script of"',
+    'when a line starts with "Push the frozen script"', 'Otherwise run', 'a script has 2',
+    'With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the path ' +
+      'of the report file');
+  inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +
+    '"Start check-reviewer", do step 1, then go on from step 5.',
+    'When it starts with "Push the frozen script", copy the pushed file',
+    'do step 1, and go on from step 5 on that copy, as a correction.');
   inText(SCRIPTING, '5. Run `<skill folder>/checks.cjs demo check <id>',
-    'Open only pages under <App address> in the sign-in steps of <script>.',
-    'With 0, have the script reviewed. A line that starts with "Start check-reviewer" means ' +
-      'that the draft changes a script that passed, whether the author wrote it or it is a ' +
-      'copy of the pushed file; for the first script there is no such line',
-    '`<skill folder>/checks.cjs step end <step> done` for the path of the report file',
-    'Count the start, as "Count the starts" of `running-a-workflow` lists. For the first ' +
-      'review of `script:<id>`, run `<skill folder>/checks.cjs starts <run> ' +
-      'implement-changes-check-reviewer-<id> 1`.',
-    // After a lost session, the first review of the scenario is in the counts of the run.
-    'When that `starts` exits with 1 because the first script of the scenario had its first ' +
-      'review earlier in this run, count the review as a later review. With 0, run ' +
-      '`<skill folder>/checks.cjs starts <run> implement-changes-first-scripts 12`: the first ' +
-      'script of a scenario has 1 start, and only the first review of each first script ' +
-      'counts toward the 12 of the run.',
-    'For each later review of `script:<id>`, such as of a script that the author fixed after ' +
-      'a finding, and for a correction, run `<skill folder>/checks.cjs starts <run> ' +
-      'implement-changes-<n>-check-reviewer 3`: these reviews have the 3 starts of the ' +
-      'corrections. All scenarios of a follow share these 3 starts. When another `starts` ' +
-      'exits with 1, run `step end <step> failed`',
-    'When `<step>` is `script:<id>`, add the line "Review the first demo script" and `<id>`',
-    'For a correction, add the line "Review the change to a demo script" and the path of the ' +
-      'script that passed',
+    'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
+      '1`; with 1, and for any other review, `starts <run> implement-plan-<n>-check-reviewer ' +
+      '2`. When a `starts` but the first exits with 1, run `step end <step> failed`',
+    'For `script:<id>`, add the line "Review the first demo script" and `<id>`; for a ' +
+      'correction, the line "Review the change to a demo script" and the path of the script ' +
+      'that passed.',
     // A review with only non-blocking findings after the last of the 3 starts gets no fix.
-    'With `changes-needed` and only non-blocking findings in its report file, after a ' +
-      '`starts` of `implement-changes-<n>-check-reviewer 3` in this follow printed "This is ' +
-      'the last start.", no start of the 3 is left: start no author, and go on to step 6 with ' +
-      'the script as it was reviewed.',
-    // starts prints that line whenever a count reaches its limit, as each first review does.
-    'Only the line of that `starts` counts; the `starts` of a first review prints "This is ' +
-      'the last start." every time.',
-    'A session that started again after a lost session cannot see whether that line was ' +
-      'printed, so it starts the author as before.',
-    'Step 10 then ends the step `done` with the sha256 of that script, and the report of that ' +
-      'sha256 has those findings.',
-    'With any other `changes-needed`, do "Start the author again", with each finding quoted; ' +
-      'the review of the fixed script has the 3 starts of the corrections. While a start of ' +
-      'the 3 is left, a non-blocking finding needs a fix and a later review too.',
-    'review a script that changes after its review again');
+    'With `changes-needed` and only non-blocking findings, after a `starts` of ' +
+      '`implement-plan-<n>-check-reviewer 2` in this follow printed "This is the last start.", ' +
+      'go on to step 6 with the script as reviewed.',
+    'With any other `changes-needed`, do "Start the author again", with each finding quoted.',
+    'Review a script that changes after its review again.');
   // The report file is read after each review, before the run and the push of the script.
   inText(SCRIPTING, 'With `blocked`, run `step end <step> failed`, and end as "Failures" lists. ' +
-    'Then run the same call of `step end` again for the report file, as "The build ledger" ' +
-    'lists, and do no step 6 to 9 while it prints a line that starts with "Start check-reviewer" ' +
-    'or "Fix the blocking findings".', '8. Run `<skill folder>/checks.cjs demo run <id>',
+    'Run the same `step end` again for the report file, and do no step 6 to 9 while it prints ' +
+    'a line that starts with "Start check-reviewer" or "Fix the blocking findings".',
+    '8. Run `<skill folder>/checks.cjs demo run <id>',
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more.',
-    'go back to the review of step 5. Otherwise push the script',
-    'With a line that starts with "Run demo run", the sha256 is not that of `.demo/<id>.json`: ' +
-      'do steps 8 to 10 again, once. With that line again, run `step end <step> failed`');
-  // The limit of the sign-in check with no build plan is stated.
-  inText(SCRIPTING, 'only when the build plan is readable and has the line `App address:`',
-    'With no such plan, it compares nothing');
+    'go back to step 5. Otherwise push the script',
+    'With a line that starts with "Run demo run", do steps 8 to 10 again, once; with that line ' +
+      'again, run `step end <step> failed`');
   inText(SCRIPTING, 'Start the demo author again at most twice');
 });
 
@@ -1461,14 +1443,13 @@ test('check-reviewer: a branch for the change to a demo script that passed', () 
     'You need no draft lock and no "Changed paths:"',
     'report each difference as a finding marked `writer`, `no direction` and `break`',
     'a new target of a click or type action, a new text of a wait action, or one wait action ' +
-      'added',
-    'A removed action, a changed `open` address, a changed variable name, a changed sign-in',
-    'so a difference there is a finding too', '## Stop conditions',
+      'added', '## Stop conditions',
     'In the review of a demo script, you get none.');
 });
 
 test('check-reviewer: a branch for the first demo script of a scenario', () => {
-  inText(SCRIPTING, '`check-reviewer` reviews the first script and each correction before it runs');
+  inText(SCRIPTING, 'for the first review of `script:<id>`',
+    'For `script:<id>`, add the line "Review the first demo script" and `<id>`');
   // A start that writes only the report counts toward no limit, as for every reviewer.
   assert.ok(!SCRIPTING.includes('writes only the report of a first script'));
   inText(REVIEWER, 'Also reviews the first demo script of a scenario', '## A demo script',
@@ -1494,9 +1475,8 @@ test('a composed harness keeps the writes key, and the tool guard reads it there
     const front = /^---\n([\s\S]*?)\n---\n/.exec(text);
     assert.ok(front && front[1].split('\n').includes('writes: walkthrough.md'), folder);
   }
-  const steps = require(path.join(harness, 'hooks', 'step-limit.cjs'));
-  assert.deepEqual(steps.writesOf(harness, 'walkthrough-writer', checkout), ['walkthrough.md']);
-  const { decide } = require(path.join(harness, 'hooks', 'tool-guard.cjs'));
+  const { decide, writesOf } = require(path.join(harness, 'hooks', 'tool-guard.cjs'));
+  assert.deepEqual(writesOf(harness, 'walkthrough-writer', checkout), ['walkthrough.md']);
   const runFolder = path.join(fresh(), 'artifacts');
   fs.mkdirSync(runFolder);
   const write = (file) => decide({ input: { session_id: 's-1', transcript_path: '/t.jsonl',

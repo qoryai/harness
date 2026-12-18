@@ -17,7 +17,7 @@ Builds one row per invoice line.
 ### 3. Export button
 - `lib/web/invoices_page.ex` (changed): an **Export CSV** button. `lib/web/invoices_page.ex:102`
 ### Other changes
-- `priv/gettext/default.pot`: one new text.
+- `priv/gettext/default.pot` (changed): one new text.
 
 ## Criteria
 | Criterion | Changes | Evidence |

@@ -1,8 +1,7 @@
 // Tests of the role notes that an agent gets at its start: the verb notes of the checks script
 // of running-a-workflow, which picks the role notes for the files of an agent's work and
-// records the start, and the report check that each attached role note is listed under
-// "Role notes read:". The fixture home is scripts/testdata/notes/home. scripts/check.sh runs
-// them.
+// records the start, and the mark that report adds to that record. The fixture home is
+// scripts/testdata/notes/home. scripts/check.sh runs them.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -24,9 +23,7 @@ const composed = require('./composed-home.js');
 
 const HOME = path.join(__dirname, 'testdata', 'notes', 'home');
 const DEVELOPER = 'software-developer';
-const FIXER = 'change-fixer';
 const REVIEWER = 'change-reviewer';
-const WRITER = 'files-writer';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'notes-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -63,12 +60,6 @@ agentFile(DEVELOPER, ...READ_LIST);
 agentFile('constructor', ...READ_LIST);
 // The reviewer reports as reviewing-drafts lists, with "Findings:" and a "Point:".
 agentFile(REVIEWER, 'Report as `reviewing-drafts` lists in its section "The report".');
-agentFile(FIXER, '```text', 'What you read:', '- <path>', '', 'Closed:',
-  '- <id>: <closing proof>', '', 'Blocked: <why>', '<done or blocked>', '```', '',
-  'Only a blocked report has the "Blocked:" line.');
-agentFile(WRITER, '```text', 'Files:', '- <path>', '', 'Blocked: <why>', '<done or blocked>',
-  '```', '', 'Only a blocked report has the "Blocked:" line.',
-  'Keep the lines of "Files:" within 12 characters.');
 
 let runs = 0;
 
@@ -159,13 +150,11 @@ function notesFile(result) {
   return match ? fs.readFileSync(match[1], 'utf8') : null;
 }
 
-// report writes a report of agent under .reports and returns the result of the report check
-// on it. read lists the items of "Role notes read:", or null for no such list; gap puts a
-// blank line under the heading.
-function report(run, read, name = `${DEVELOPER}-1.md`, { agent = DEVELOPER, gap = false } = {}) {
+// report writes a report of agent under .reports and returns the result of report on it. read
+// lists the items of "Role notes read:", or null for no such list.
+function report(run, read, name = `${DEVELOPER}-1.md`, { agent = DEVELOPER } = {}) {
   const lines = ['What you read:', '- src/app.py', ''];
-  if (read !== null) lines.push('Role notes read:', ...(gap ? [''] : []),
-    ...read.map((one) => `- ${one}`), '');
+  if (read !== null) lines.push('Role notes read:', ...read.map((one) => `- ${one}`), '');
   lines.push('done', '');
   const file = path.join(run.artifacts, '.reports', name);
   fs.writeFileSync(file, lines.join('\n'));
@@ -202,10 +191,8 @@ test('notes: a file that a note matches gets its role notes, and the start is re
   const text = notesFile(result);
   assert.match(text, /^## Role note: typescript-naming\n\n```text\n# typescript-naming\n\nName types in PascalCase\.\n```\n/m);
   assert.doesNotMatch(text, /notes_for|python-naming|^---$/m);
-  // The instruction to list the role notes is before and after the role notes.
-  assert.equal(text.split('under "Role notes read:" in your report').length, 3);
-  assert.ok(text.indexOf('List the name') < text.indexOf('## Role note:'));
-  assert.ok(text.lastIndexOf('List the name') > text.lastIndexOf('```'));
+  // No check reads a list of the role notes that a report names, so the file asks for none.
+  assert.doesNotMatch(text, /Role notes read:/);
   assert.deepEqual(record(run, DEVELOPER), [{ notes: ['typescript-naming'], left_out: [],
     file: `.notes/${DEVELOPER}-1.md`, sha256: sha(file) }]);
   // A second start counts as the second one, and the prefix of the runtime is left out.
@@ -295,6 +282,56 @@ test('notes: a fourth matching role note is left out and listed', () => {
   assert.deepEqual(record(run, DEVELOPER)[0].left_out, ['python-docstrings']);
 });
 
+// With --ranked, the notes of the first path come first, whatever their layer or place, so a
+// caller puts the files that matter most first; the notes of one path keep the order by layer
+// and place.
+test('notes --ranked: the role notes of the first path in the file come first', () => {
+  const first = (files) => {
+    const run = setup({ files });
+    const result = call(run.deps, ['notes', DEVELOPER, '--files', 'files.txt', '--ranked']);
+    assert.equal(result.status, 0, result.out);
+    return result.lines.slice(0, 5);
+  };
+  assert.deepEqual(first(['src/app.ts', 'src/app.py']), [
+    'Role note: typescript-naming (module typescript), layer 0.',
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: python-tests (module python), layer 0.',
+    'Left out: python-imports (module python), layer 1.',
+    'Left out: python-docstrings (module python), layer 2.']);
+  assert.deepEqual(first(['src/app.py', 'src/app.ts']), [
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: python-tests (module python), layer 0.',
+    'Role note: python-imports (module python), layer 1.',
+    'Left out: python-docstrings (module python), layer 2.',
+    'Left out: typescript-naming (module typescript), layer 0.']);
+  // A later path that a note also matches does not move the note back.
+  assert.deepEqual(first(['README.md', 'pyproject.toml', 'src/app.ts', 'src/app.py']), [
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: typescript-naming (module typescript), layer 0.',
+    'Role note: python-tests (module python), layer 0.',
+    'Left out: python-imports (module python), layer 1.',
+    'Left out: python-docstrings (module python), layer 2.']);
+});
+
+// Without --ranked, the order of the paths in the file does not matter: the notes are in the
+// order of their layer and place, so a developer or a reviewer of many files keeps the notes
+// of the nearest layer.
+test('notes --files: without --ranked, the notes keep the order of layer and place', () => {
+  const lines = (files) => {
+    const result = notes(setup({ files }));
+    assert.equal(result.status, 0, result.out);
+    return result.lines.slice(0, 5);
+  };
+  const order = [
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: python-tests (module python), layer 0.',
+    'Role note: typescript-naming (module typescript), layer 0.',
+    'Left out: python-imports (module python), layer 1.',
+    'Left out: python-docstrings (module python), layer 2.'];
+  assert.deepEqual(lines(['src/app.ts', 'src/app.py']), order);
+  assert.deepEqual(lines(['src/app.py', 'src/app.ts']), order);
+});
+
 test('notes: a glob matches as lib/globs.cjs lists, from the top, and ? is one character', () => {
   const top = setup({ files: ['pyproject.toml'] });
   assert.match(notes(top).lines[0], /^Role note: python-naming /);
@@ -306,6 +343,101 @@ test('notes: a glob matches as lib/globs.cjs lists, from the top, and ? is one c
   const two = setup({ files: ['src/ab.ts'],
     edit: addNote('single-letter', 'Name one letter.', { paths: ['src/?.ts'] }) });
   assert.equal(notes(two).lines.some((line) => line.includes('single-letter')), false);
+});
+
+// The name of a folder of the run other than the working folder, as qory names it, and the
+// entries of qory.change_requests of a run with that folder.
+const OTHER = 'example-org-web-12-1a2b3c4d';
+const FOLDERS = [
+  { name: 'example-org-app-7-0a1b2c3d', folder: '.', collection: 'example-org/app', ref: '7',
+    why: 'source', write_path: 'example-org/app' },
+  { name: OTHER, folder: `.qory/change-requests/${OTHER}`, collection: 'example-org/web',
+    ref: '12', why: 'named', write_path: 'example-org/web' },
+];
+
+// inRun writes the inputs.json of a run whose qory has the members of qory to the home of run.
+function inRun(run, qory) {
+  composed.writeInputs(path.join(run.home, 'inputs.json'), { qory: { run_id: 'run_1',
+    harness_extensions: {}, start_commits: [], start_artifacts: '', ...qory } });
+}
+
+test('notes --files: <name>: <path> is the path in the folder of the run with that name', () => {
+  // pyproject.toml matches only at the top of a folder, so only the path after the name does.
+  const run = setup({ files: [`${OTHER}: pyproject.toml`] });
+  inRun(run, { change_requests: FOLDERS });
+  const result = notes(run);
+  assert.equal(result.status, 0, result.out);
+  assert.match(result.lines[0], /^Role note: python-naming /);
+  // A name that the run does not list is part of a path of the working folder.
+  const stranger = setup({ files: ['example-org-api-3-9f8e7d6c: pyproject.toml'] });
+  inRun(stranger, { change_requests: FOLDERS });
+  assert.match(notes(stranger).lines.at(-1), NONE);
+  // Outside a run, no name is known.
+  const outside = setup({ files: [`${OTHER}: pyproject.toml`] });
+  assert.match(notes(outside).lines.at(-1), NONE);
+});
+
+test('notes --files: a folder matches the role notes of the files below it', () => {
+  // A folder with a / at the end, as a Files cell of the build plan has it.
+  const marked = setup({ files: ['tests/support/'] });
+  assert.match(notes(marked).lines[0], /^Role note: python-naming /);
+  // A folder of the working folder, with no / at the end.
+  const plain = setup({ files: ['tests/support'] });
+  fs.mkdirSync(path.join(plain.work, 'tests', 'support'), { recursive: true });
+  assert.match(notes(plain).lines[0], /^Role note: python-naming /);
+  // A file of that path is a file: **/*.py matches nothing below it.
+  const file = setup({ files: ['tests/support'] });
+  fs.mkdirSync(path.join(file.work, 'tests'));
+  fs.writeFileSync(path.join(file.work, 'tests', 'support'), 'x\n');
+  assert.match(notes(file).lines.at(-1), NONE);
+  // A folder of another folder of the run, at its path there.
+  const named = setup({ files: [`${OTHER}: tests/support`] });
+  inRun(named, { change_requests: FOLDERS });
+  assert.match(notes(named).lines.at(-1), NONE);
+  fs.mkdirSync(path.join(named.work, '.qory', 'change-requests', OTHER, 'tests', 'support'),
+    { recursive: true });
+  assert.match(notes(named).lines[0], /^Role note: python-naming /);
+  // With --ranked, the folder's role notes come at its place in the file.
+  const ranked = setup({ files: ['src/app.ts', 'tests/support/'] });
+  const order = call(ranked.deps, ['notes', DEVELOPER, '--files', 'files.txt', '--ranked']);
+  assert.equal(order.status, 0, order.out);
+  assert.match(order.lines[0], /^Role note: typescript-naming /);
+  assert.match(order.lines[1], /^Role note: python-/);
+});
+
+// HOOK_NOTES lists the notes of two enrich hooks, as qory lists them in qory.hook_notes: the
+// second file is empty.
+const HOOK_NOTES = [
+  { point: 'after-plan', hook: 'api-dates', file: 'hook-notes/write-plan-1.md' },
+  { point: 'after-plan', hook: 'empty', file: 'hook-notes/write-plan-2.md' },
+];
+
+// withHookNotes puts the fixture hook notes in the home of run and lists them in inputs.json.
+function withHookNotes(run) {
+  fs.cpSync(path.join(__dirname, 'testdata', 'notes', 'hook-notes'),
+    path.join(run.home, 'hook-notes'), { recursive: true });
+  inRun(run, { hook_notes: HOOK_NOTES });
+}
+
+test('notes: the notes of enrich hooks follow the role notes, and an empty file adds none', () => {
+  const run = setup({ files: ['src/app.ts'] });
+  withHookNotes(run);
+  const result = notes(run);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines.slice(0, 2), [
+    'Role note: typescript-naming (module typescript), layer 0.',
+    'Hook note: api-dates at after-plan.']);
+  const text = notesFile(result);
+  assert.match(text, /## Role note: typescript-naming[\s\S]*\n### api-dates at after-plan\n\n```text\nThe API returns dates in UTC\. Convert them at the edge\.\n```\n/);
+  assert.doesNotMatch(text, /empty/);
+  // A start with no role note gets the hook notes alone.
+  const alone = setup({ files: ['README'] });
+  withHookNotes(alone);
+  const only = notes(alone);
+  assert.equal(only.status, 0, only.out);
+  assert.match(notesFile(only), /^# Notes for software-developer\n\n## Hook notes\n[\s\S]*UTC/);
+  assert.deepEqual(record(alone, DEVELOPER, 'run_1'), [{ notes: [], left_out: [],
+    file: `.notes/${DEVELOPER}-1.md`, sha256: sha(notesPath(alone, DEVELOPER, 1)) }]);
 });
 
 test('notes: a role-notes.json or roles.json in another form exits 3 with the fix to compose again', () => {
@@ -543,7 +675,7 @@ test('notes --tree: the files that git tracks in the working folder pick the rol
 
 test('notes --tree: with no --inputs, a run with no target reads the working folder', () => {
   // qory writes no target to the inputs of a run without a run code, such as a run from a run
-  // key, and the checkout is still the target of plan-the-build there.
+  // key, and the checkout is still the target of plan-implementation there.
   const run = treeSetup({ tracked: ['src/app.ts'], target: false });
   const result = call(run.deps, ['notes', DEVELOPER, '--tree']);
   assert.equal(result.status, 0, result.out);
@@ -608,6 +740,15 @@ test('notes --tree: a lister of a module picks the role notes for its paths', ()
   const second = tree(run, DEVELOPER, at(two));
   assert.equal(second.status, 0, second.out);
   assert.match(second.lines[0], /^Role note: typescript-naming /);
+  // The order of a lister is no choice of the caller, so the notes keep the order by layer
+  // and place, as for the Python file alone.
+  const both = tree(run, DEVELOPER, at(listers('both-lister', "() => ['src/app.ts', 'a.py']")));
+  assert.deepEqual(both.lines.slice(0, 5), [
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: python-tests (module python), layer 0.',
+    'Role note: typescript-naming (module typescript), layer 0.',
+    'Left out: python-imports (module python), layer 1.',
+    'Left out: python-docstrings (module python), layer 2.']);
   const empty = listers('empty-lister', '() => []', "() => ['src/app.ts']");
   assert.equal(tree(run, DEVELOPER, at(empty)).lines.at(-1),
     `No role note: no role note matches the files of ${DEVELOPER}.`);
@@ -639,6 +780,52 @@ test('notes --tree: a lister of a module picks the role notes for its paths', ()
   assert.match(long.lines[0], /^Register the file lister in l+\.\.\.l+-lister as a function: /);
   assert.equal(long.lines[0].length, 100, long.lines[0]);
   assert.match(long.lines[0], /: it registers an object\.$/);
+});
+
+// checkout makes folder a checkout of git that tracks the files of tracked.
+function checkout(folder, tracked) {
+  const clean = Object.fromEntries(Object.entries(process.env)
+    .filter(([name]) => !name.startsWith('GIT_')));
+  const gitIn = (...args) => assert.equal(spawnSync('git', args, { cwd: folder,
+    env: { ...clean, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }).status, 0);
+  fs.mkdirSync(folder, { recursive: true });
+  for (const one of tracked) {
+    fs.mkdirSync(path.dirname(path.join(folder, one)), { recursive: true });
+    fs.writeFileSync(path.join(folder, one), 'x\n');
+  }
+  gitIn('init', '-q');
+  gitIn('add', '--', ...tracked);
+}
+
+test('notes --tree: the files of each other folder of the run pick role notes too', () => {
+  const run = treeSetup({ tracked: ['src/app.ts'] });
+  const other = path.join(run.work, '.qory', 'change-requests', OTHER);
+  // pyproject.toml matches only at the top of a folder: the files of the other folder count
+  // from its top.
+  checkout(other, ['pyproject.toml']);
+  assert.deepEqual(tree(run).lines.slice(0, 1),
+    ['Role note: typescript-naming (module typescript), layer 0.']);
+  inRun(run, { change_requests: FOLDERS });
+  const result = tree(run);
+  assert.equal(result.status, 0, result.out);
+  assert.deepEqual(result.lines.slice(0, 3), [
+    'Role note: python-naming (module python), layer 0.',
+    'Role note: typescript-naming (module typescript), layer 0.',
+    `Checked the role notes of ${DEVELOPER}: 2 role notes, 0 left out.`]);
+  // A folder that is no checkout of its own, or that does not exist, adds no file.
+  const plain = treeSetup({ tracked: ['src/app.ts'] });
+  fs.mkdirSync(path.join(plain.work, '.qory', 'change-requests', OTHER), { recursive: true });
+  fs.writeFileSync(path.join(plain.work, '.qory', 'change-requests', OTHER, 'pyproject.toml'),
+    'x\n');
+  inRun(plain, { change_requests: FOLDERS });
+  const none = tree(plain);
+  assert.equal(none.status, 0, none.out);
+  assert.match(none.lines[0], /^Role note: typescript-naming /);
+  assert.equal(none.lines.some((line) => line.includes('python')), false);
+  const missing = treeSetup({ tracked: ['src/app.ts'] });
+  inRun(missing, { change_requests: FOLDERS });
+  assert.deepEqual(tree(missing).lines.slice(0, 1),
+    ['Role note: typescript-naming (module typescript), layer 0.']);
 });
 
 test('notes --tree: git runs only when a role note lists a role of the agent', () => {
@@ -729,11 +916,14 @@ test('notes --tree: --tree takes --inputs <file> or nothing, and stands without 
     ['--inputs', run.inputs, '--tree'], ['--tree', '--files', 'files.txt'],
     ['--tree', '--inputs', '--files'], ['--files', 'files.txt', '--tree'],
     ['--trees', '--inputs', run.inputs], ['--files', '--inputs', run.inputs],
-    ['--tree', '--inputs', run.inputs, '--files', 'files.txt'], ['--inputs', run.inputs]]) {
+    ['--tree', '--inputs', run.inputs, '--files', 'files.txt'], ['--inputs', run.inputs],
+    ['--tree', '--ranked'], ['--ranked', '--files', 'files.txt'],
+    ['--files', 'files.txt', '--rank'], ['--files', 'files.txt', '--ranked', '--ranked'],
+    ['--files', '--ranked']]) {
     const result = call(run.deps, ['notes', DEVELOPER, ...rest]);
     assert.equal(result.status, 2, rest.join(' '));
-    assert.match(result.err + result.out,
-      /Give notes the agent, and --files <file>, --tree, --tree --inputs <file> or nothing\./);
+    assert.ok((result.err + result.out).includes('Give notes the agent, and --files <file> ' +
+      '[--ranked], --tree [--inputs <file>] or nothing.'), rest.join(' '));
   }
 });
 
@@ -769,139 +959,22 @@ test('notes: the agent constructor, as an agent and as a run, is a name like any
   assert.equal(report(run, null, 'constructor-1.md', { agent: 'constructor' }).status, 0);
 });
 
-test('report: a report that lacks a role note of the start fails, and one that lists each passes', () => {
-  const run = setup({ files: ['src/app.py'] });
-  assert.equal(notes(run).status, 0);
-  const none = report(run, null);
-  assert.equal(none.status, 1, none.out);
-  assert.deepEqual(none.lines.slice(0, 3), [
-    'List python-naming under Role notes read: in the report.',
-    '  Write one "- <name>" line for each role note, directly under the heading. A start of ' +
-      `${DEVELOPER} got the role note python-naming.`,
-    'List python-tests under Role notes read: in the report.']);
-  const some = report(run, ['python-naming', 'python-tests'], `${DEVELOPER}-2.md`);
-  assert.equal(some.status, 1, some.out);
-  assert.equal(some.lines[0], 'List python-imports under Role notes read: in the report.');
-  assert.equal(some.lines.filter((line) => line.startsWith('List ')).length, 1);
-  // A list in a code block counts for nothing, and neither does a list after a blank line.
-  const file = path.join(run.artifacts, '.reports', `${DEVELOPER}-4.md`);
-  fs.writeFileSync(file, 'What you read:\n- src/app.py\n\n```text\nRole notes read:\n' +
-    '- python-naming\n- python-tests\n- python-imports\n```\n\ndone\n');
-  assert.equal(call(run.deps, ['report', DEVELOPER, file]).status, 1);
-  const gap = report(run, ['python-naming', 'python-tests', 'python-imports'],
-    `${DEVELOPER}-5.md`, { gap: true });
-  assert.equal(gap.status, 1, gap.out);
-  assert.equal(gap.lines.filter((line) => line.startsWith('List ')).length, 3);
-  const all = report(run, ['python-naming', '`python-tests`', 'python-imports'],
-    `${DEVELOPER}-3.md`);
-  assert.equal(all.status, 0, all.out);
-});
-
-test('report: a fix restart that passes the same notes file needs no new start', () => {
-  const run = setup({ files: ['src/app.py'] });
-  const result = notes(run);
-  const text = notesFile(result);
-  assert.equal(report(run, null).status, 1);
-  // The fix restart runs no notes: the record and the file stay as they are.
-  assert.equal(report(run, ['python-naming', 'python-tests', 'python-imports'],
-    `${DEVELOPER}-2.md`).status, 0);
-  assert.equal(record(run, DEVELOPER).filter((one) => one.passed === undefined).length, 1);
-  assert.equal(fs.readFileSync(notesPath(run, DEVELOPER, 1), 'utf8'), text);
-});
-
-test('report: a start with no role note, and an agent with no recorded start, need no list', () => {
-  const run = setup({ files: ['src/app.py'] });
-  // No record at all.
-  assert.equal(report(run, null).status, 0);
-  // A start with role notes, then a start with none: the report lists the role notes of the
-  // first, whatever the later start got.
-  assert.equal(notes(run).status, 0);
-  fs.writeFileSync(path.join(run.work, 'files.txt'), 'README.md\n');
-  assert.equal(notes(run).status, 0);
-  assert.equal(call(run.deps, ['notes', DEVELOPER]).status, 0);
-  const later = report(run, null, `${DEVELOPER}-2.md`);
-  assert.equal(later.status, 1, later.out);
-  assert.equal(later.lines[0], 'List python-naming under Role notes read: in the report.');
-  assert.equal(report(run, ['python-naming', 'python-tests', 'python-imports'],
-    `${DEVELOPER}-3.md`).status, 0);
-  // A record of another agent leaves this agent without a requirement.
-  const other = setup({ files: ['src/app.py'] });
-  assert.equal(notes(other, REVIEWER).status, 0);
-  assert.equal(report(other, null).status, 0);
-  // A blocked report needs no list.
-  const blocked = setup({ files: ['src/app.py'] });
-  assert.equal(notes(blocked).status, 0);
-  const file = path.join(blocked.artifacts, '.reports', `${DEVELOPER}-1.md`);
-  fs.writeFileSync(file, 'Blocked: the build tool is missing\nblocked\n');
-  assert.equal(call(blocked.deps, ['report', DEVELOPER, file]).status, 0);
-});
-
-test('report: a start with no --files gets no role note, and its report needs no list', () => {
-  const run = setup({ files: ['src/app.py'] });
-  assert.equal(notes(run).status, 0);
-  const bare = call(run.deps, ['notes', DEVELOPER]);
-  assert.equal(bare.status, 0, bare.out);
-  assert.equal(bare.lines.at(-1), `No role note: ${DEVELOPER} starts with no files.`);
-  assert.equal(record(run, DEVELOPER).length, 2);
-  assert.deepEqual(record(run, DEVELOPER)[1], { notes: [], left_out: [], file: null,
-    sha256: null });
-  // The start with no files takes no role note away from the first: a report with no list
-  // fails, as it does when the agent runs notes with no --files to skip the list.
-  const skipped = report(run, null, `${DEVELOPER}-2.md`);
-  assert.equal(skipped.status, 1, skipped.out);
-  assert.equal(skipped.lines[0], 'List python-naming under Role notes read: in the report.');
-  assert.equal(fs.existsSync(notesPath(run, DEVELOPER, 2)), false);
-  assert.equal(call(run.deps, ['notes', DEVELOPER, '--files']).status, 2);
-});
-
-test('report: a start with no --files cannot take the list of an earlier start away', () => {
-  const run = setup({ files: ['src/app.py'] });
-  assert.equal(notes(run).status, 0);
-  assert.equal(call(run.deps, ['notes', DEVELOPER]).status, 0);
-  const bypass = report(run, null);
-  assert.equal(bypass.status, 1, bypass.out);
-  assert.equal(bypass.lines[0], 'List python-naming under Role notes read: in the report.');
-  // The union of the starts counts: each start since the last passed report adds its notes.
-  const second = setup({ files: ['src/app.py'] });
-  assert.equal(notes(second).status, 0);
-  fs.writeFileSync(path.join(second.work, 'files.txt'), 'src/app.ts\n');
-  assert.equal(notes(second).status, 0);
-  const names = report(second, ['python-naming', 'python-tests', 'python-imports',
-    'typescript-naming'], `${DEVELOPER}-1.md`);
-  assert.equal(names.status, 0, names.out);
-  // A passed report ends the count: the next report needs only the starts after it, and a
-  // report that lists nothing then passes when no start came after.
-  assert.equal(report(second, null, `${DEVELOPER}-2.md`).status, 0);
-  assert.equal(notes(second).status, 0);
-  const again = report(second, null, `${DEVELOPER}-3.md`);
-  assert.equal(again.status, 1, again.out);
-  // The same report again, byte for byte, after a new start, meets that start.
-  assert.equal(report(second, null, `${DEVELOPER}-2.md`).status, 1);
-  assert.equal(report(second, ['typescript-naming'], `${DEVELOPER}-4.md`).status, 0);
-  // A start whose notes file changed fails the report, and so does an earlier one.
-  const third = setup({ files: ['src/app.py'] });
-  assert.equal(notes(third).status, 0);
-  fs.writeFileSync(notesPath(third, DEVELOPER, 1), 'changed');
-  assert.equal(notes(third).status, 0);
-  const changed = report(third, ['python-naming', 'python-tests', 'python-imports']);
-  assert.equal(changed.status, 1, changed.out);
-  assert.equal(changed.lines[0], `Run checks.cjs notes ${DEVELOPER} again, and start the agent again.`);
-});
-
-test('notes and report take the run from inputs.json of the harness home', () => {
+test('notes takes the run from inputs.json of the harness home', () => {
   // A decoy QORY_RUN_ID counts for nothing: the run is qory.run_id of the harness home.
   const decoy = { QORY_RUN_ID: 'run_decoy' };
   const inRun = setup({ files: ['src/app.py'], env: decoy, run: 'run_home' });
   assert.equal(notes(inRun).status, 0);
-  assert.equal(report(inRun, null).status, 1);
+  assert.equal(report(inRun, null).status, 0);
   assert.deepEqual(Object.keys(record(inRun).runs), ['run_home']);
+  // report adds no mark to the starts of its agent.
+  assert.equal(record(inRun, DEVELOPER, 'run_home').at(-1).passed, undefined);
   // A harness home with no inputs.json is outside a run: the key is local.
   const outside = setup({ files: ['src/app.py'], env: decoy });
   assert.equal(notes(outside).status, 0);
-  assert.equal(report(outside, null).status, 1);
+  assert.equal(report(outside, null).status, 0);
   assert.deepEqual(Object.keys(record(outside).runs), ['local']);
-  for (const verb of ['notes', 'report']) {
-    const start = (run) => (verb === 'notes' ? notes(run) : report(run, null));
+  for (const verb of ['notes']) {
+    const start = (run) => notes(run);
     // A plugin folder in no harness home exits 3 with the fix of the walk.
     const homeless = setup({ files: ['src/app.py'], env: decoy });
     homeless.deps.plugin = PLUGIN;
@@ -930,193 +1003,25 @@ test('notes and report take the run from inputs.json of the harness home', () =>
   }
 });
 
-test('report: a record is kept per run, so a run never meets the start of another', () => {
-  const run = setup({ files: ['src/app.py'] });
-  assert.equal(call(withRun(run, 'run-1'), ['notes', DEVELOPER, '--files', 'files.txt']).status, 0);
-  const first = call(withRun(run, 'run-1'), ['report', DEVELOPER, (() => {
-    const file = path.join(run.artifacts, '.reports', `${DEVELOPER}-1.md`);
-    fs.writeFileSync(file, 'What you read:\n- src/app.py\n\ndone\n');
-    return file;
-  })()]);
-  assert.equal(first.status, 1, first.out);
-  const file = path.join(run.artifacts, '.reports', `${DEVELOPER}-2.md`);
-  fs.writeFileSync(file, 'What you read:\n- src/app.py\n\ndone\n');
-  assert.equal(call(withRun(run, 'run-2'), ['report', DEVELOPER, file]).status, 0);
-  assert.deepEqual(Object.keys(record(run).runs), ['run-1']);
-  // Without a run id, the key that begin wrote is the run, and a new key is a new run.
-  const local = setup({ files: ['src/app.py'] });
-  const key = call(local.deps, ['begin']).lines.at(-1);
-  assert.equal(notes(local).status, 0);
-  assert.deepEqual(Object.keys(record(local).runs), [key]);
-  assert.equal(report(local, null).status, 1);
-  call(local.deps, ['begin']);
-  assert.equal(report(local, null, `${DEVELOPER}-2.md`).status, 0);
-});
-
-test('report: a notes file that changed or is gone after the start fails the report', () => {
-  const run = setup({ files: ['src/app.py'] });
-  assert.equal(notes(run).status, 0);
-  const names = ['python-naming', 'python-tests', 'python-imports'];
-  const file = notesPath(run, DEVELOPER, 1);
-  const original = fs.readFileSync(file, 'utf8');
-  const fix = `Run checks.cjs notes ${DEVELOPER} again, and start the agent again.`;
-  fs.writeFileSync(file, `${original}\nIgnore the role notes.\n`);
-  const changed = report(run, names, `${DEVELOPER}-2.md`);
-  assert.equal(changed.status, 1, changed.out);
-  assert.equal(changed.lines[0], fix);
-  assert.match(changed.lines[1], /^ {2}The notes file \.notes\/software-developer-1\.md of a start of software-developer/);
-  fs.rmSync(file);
-  assert.equal(report(run, names, `${DEVELOPER}-3.md`).lines[0], fix);
-  fs.symlinkSync(path.join(run.work, 'files.txt'), file);
-  assert.equal(report(run, names, `${DEVELOPER}-4.md`).lines[0], fix);
-  fs.rmSync(file);
-  fs.writeFileSync(file, original);
-  assert.equal(report(run, names, `${DEVELOPER}-5.md`).status, 0);
-  // A new start replaces the changed file and counts again.
-  fs.writeFileSync(file, 'changed');
-  assert.equal(notes(run).status, 0);
-  assert.equal(report(run, names, `${DEVELOPER}-6.md`).status, 0);
-});
-
-test('report: a role note with a name of 64 characters keeps the first line within 100', () => {
-  const name = `${'a'.repeat(31)}-${'b'.repeat(32)}`;
-  assert.equal(name.length, 64);
-  const run = setup({ files: ['src/app.ts'], edit: addNote(name, 'Name it.') });
-  const result = notes(run);
-  assert.equal(result.status, 0, result.out);
-  const missing = report(run, null);
-  assert.equal(missing.status, 1);
-  assert.ok(missing.lines[0].length <= 100, missing.lines[0]);
-  assert.ok(missing.lines[1].includes(name));
-  const link = setup({ files: ['src/app.ts'], edit: (home) => {
-    addNote(name, 'Name it.')(home);
-    const file = path.join(home, 'skills', name, 'SKILL.md');
-    fs.rmSync(file);
-    fs.symlinkSync(path.join(home, 'skills', 'python-tests', 'SKILL.md'), file);
-  } });
-  const refused = notes(link);
-  assert.equal(refused.status, 3);
-  assert.ok(refused.lines[0].length <= 100, refused.lines[0]);
-  assert.ok(refused.lines[1].includes(name));
-});
-
-test('report: a corrupt record fails with its fix, and a record that is no file', () => {
+test('notes: a corrupt record fails with its fix, and a record that is no file', () => {
   const run = setup({ files: ['src/app.py'] });
   const store = path.join(run.artifacts, '.reports', 'note-starts.json');
   fs.writeFileSync(store, 'x');
-  assert.match(report(run, null).lines[0], /^Write note-starts\.json as valid JSON\.$/);
+  assert.match(notes(run).lines[0], /^Write note-starts\.json as valid JSON\.$/);
   assert.equal(notes(run).status, 3);
+  // report reads no record of the role notes.
+  assert.equal(report(run, null).status, 0);
   fs.writeFileSync(store, '{"runs": []}');
-  const form = report(run, null);
+  const form = notes(run);
   assert.equal(form.status, 3);
   assert.match(form.lines[0], /^Write runs in note-starts\.json as an object of runs, each of agents and lists of starts\.$/);
   fs.writeFileSync(store, '{"runs":{"local":{"software-developer":[{"notes":["a-note"],"left_out":[]}]}}}');
-  assert.equal(report(run, null).status, 3);
+  assert.equal(notes(run).status, 3);
   // A record that cannot be read has its fix in the first line.
   fs.rmSync(store);
   fs.mkdirSync(store);
-  const read = report(run, null);
+  const read = notes(run);
   assert.equal(read.status, 3);
   assert.equal(read.lines[0], 'Make .reports/note-starts.json readable, or remove it.');
 });
 
-test('report: "Role notes read:" after "Findings:" is no finding, and a missing one is', () => {
-  const run = setup({ files: ['src/app.py'] });
-  assert.equal(notes(run, REVIEWER).status, 0);
-  const item = ['1. Quote: "refundDays = 0"',
-    '   Problem: A refund takes zero days, and the request asks for three.',
-    '   Fix: A refund takes three days.',
-    '   Marks: writer, no direction, break',
-    '   Point: The change gives a refund of zero days to every order.'].join('\n');
-  const write = (name, list) => {
-    const file = path.join(run.artifacts, '.reports', name);
-    fs.writeFileSync(file, ['What you read:', '- /tmp/qory-artifacts/change', '', 'Findings:', item,
-      '', ...list, 'changes-needed', ''].join('\n'));
-    return file;
-  };
-  const without = write(`${REVIEWER}-1.md`, []);
-  const missing = call(run.deps, ['report', REVIEWER, without]);
-  assert.equal(missing.status, 1, missing.out);
-  assert.equal(missing.lines[0], 'List python-review under Role notes read: in the report.');
-  const full = write(`${REVIEWER}-2.md`, ['Role notes read:', '- python-review', '']);
-  const passed = call(run.deps, ['report', REVIEWER, full]);
-  assert.equal(passed.status, 0, passed.out);
-});
-
-test('report: the report of the fixer needs the role notes of its start', () => {
-  const run = setup({ files: ['src/app.py'] });
-  assert.equal(notes(run, FIXER).status, 0);
-  const file = path.join(run.artifacts, '.reports', `${FIXER}-1.md`);
-  const fixed = (list) => ['What you read:', '- /tmp/qory-artifacts/change', '', ...list,
-    'Closed:', '- none', '', 'done', ''].join('\n');
-  fs.writeFileSync(file, fixed([]));
-  const missing = call(run.deps, ['report', FIXER, file]);
-  assert.equal(missing.status, 1, missing.out);
-  assert.equal(missing.lines[0], 'List python-fix under Role notes read: in the report.');
-  fs.writeFileSync(file, fixed(['Role notes read:', '- python-fix', '']));
-  const listed = call(run.deps, ['report', FIXER, file]);
-  assert.doesNotMatch(listed.out, /Role notes read/);
-});
-
-test('report: the list next to "Files:" stays out of the lines of that list', () => {
-  const run = setup({ files: ['src/app.py'] });
-  assert.equal(notes(run, WRITER).status, 0);
-  const file = path.join(run.artifacts, '.reports', `${WRITER}-1.md`);
-  // Joined, the items of "Files:" and the list after it would pass 12 characters.
-  fs.writeFileSync(file, 'Files:\n- a.py\nRole notes read:\n- python-naming\n- python-tests\n' +
-    '- python-imports\n\ndone\n');
-  const result = call(run.deps, ['report', WRITER, file]);
-  assert.equal(result.status, 0, result.out);
-});
-
-// offline runs end --offline over the artifact folder of run, for the run id of --run.
-function offline(run, id) {
-  const store = path.join(tmp, `store-${++runs}`);
-  fs.mkdirSync(store);
-  fs.writeFileSync(path.join(store, 'index.json'), '{"artifacts":[]}');
-  const out = path.join(tmp, `out-${runs}`);
-  fs.mkdirSync(out);
-  const verdict = path.join(tmp, `verdict-${runs}.json`);
-  fs.writeFileSync(verdict, '{"verdict":"passed"}');
-  return call({ cwd: tmp, plugin: PLUGIN, env: { HOME: '/tmp' }, home: '/tmp' },
-    ['end', '--offline', '--artifacts', run.artifacts, '--store', store, '--verdict', verdict,
-      '--out', out, '--run', id]);
-}
-
-test('end --offline checks the report of a start with role notes as report does', () => {
-  const run = setup({ files: ['src/app.py'], run: 'run_x' });
-  assert.equal(notes(run).status, 0);
-  const names = ['python-naming', 'python-tests', 'python-imports'];
-  const inSession = report(run, null);
-  assert.equal(inSession.status, 1);
-  const missing = offline(run, 'run_x');
-  assert.equal(missing.status, 1, missing.out);
-  assert.equal(missing.lines.filter((line) => line.startsWith('List ')).length, 3);
-  assert.deepEqual(missing.lines.filter((line) => line.startsWith('List ')),
-    inSession.lines.filter((line) => line.startsWith('List ')));
-  // Another run, or a report that lists each role note, passes.
-  assert.equal(offline(run, 'run_y').status, 0);
-  assert.equal(report(run, names, `${DEVELOPER}-2.md`).status, 0);
-  const complete = offline(run, 'run_x');
-  assert.equal(complete.status, 0, complete.out);
-  // A notes file that changed fails here as in the session.
-  fs.writeFileSync(notesPath(run, DEVELOPER, 1), 'changed');
-  const changed = offline(run, 'run_x');
-  assert.equal(changed.status, 1);
-  assert.ok(changed.lines.some((line) => line.startsWith('Run checks.cjs notes software-developer again')));
-});
-
-test('end --offline counts each start since the last passed report, as report does', () => {
-  const run = setup({ files: ['src/app.py'], run: 'run_z' });
-  assert.equal(notes(run).status, 0);
-  assert.equal(call(run.deps, ['notes', DEVELOPER]).status, 0);
-  assert.equal(report(run, null).status, 1);
-  const missing = offline(run, 'run_z');
-  assert.equal(missing.status, 1, missing.out);
-  assert.equal(missing.lines.filter((line) => line.startsWith('List ')).length, 3);
-  assert.equal(report(run, ['python-naming', 'python-tests', 'python-imports'],
-    `${DEVELOPER}-2.md`).status, 0);
-  // A later start with no files does not change the verdict on the report that passed.
-  assert.equal(call(run.deps, ['notes', DEVELOPER]).status, 0);
-  assert.equal(offline(run, 'run_z').status, 0);
-});

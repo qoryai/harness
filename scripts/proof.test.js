@@ -89,16 +89,17 @@ function scene(base, kind = DOCUMENT, track = fastTrack(kind)) {
   fs.writeFileSync(path.join(folder, 'proposal.md'), track);
   fs.writeFileSync(path.join(artifacts, 'index.json'), approvedIndex());
   const made = { dir, base: first, artifacts, track: FAST };
-  // inputs writes the inputs.json of a run that starts at commit, with outputs and the outbox
-  // folder outbox when given, and returns its path.
+  // inputs writes the inputs.json of a run that starts at commit, with the outbox folder
+  // outbox when given, and outputs.json beside it with outputs, [] when not given, and
+  // returns the path of the inputs.
   made.inputs = (at = first, extensions = {}, outputs = undefined, outbox = undefined) => {
     count += 1;
     const file = path.join(tmp, `inputs-${count}`, 'inputs.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ ...(made.track === undefined ? {}
+    composed.writeInputs(file, { ...(made.track === undefined ? {}
       : { track: made.track }), qory: { harness_extensions: extensions,
       start_commits: [{ path: dir, commit: at }], start_artifacts: artifacts,
-      ...(outputs ? { outputs } : {}), ...(outbox ? { outbox } : {}) } }));
+      ...(outputs ? { outputs } : {}), ...(outbox ? { outbox } : {}) } });
     return file;
   };
   return made;
@@ -117,12 +118,20 @@ function call(dir, argv, deps = {}) {
     env: ENV,
     home: tmp,
     firstLine: first.firstLine,
+    // The end check pulls the lock and the build ledger: pullsOf answers with its folder.
+    ...(argv[0] === 'end' && path.isAbsolute(argv[1] || '')
+      ? { spawn: require('./sh-fakes.js').pullsOf(argv[1]) } : {}),
     ...deps,
   });
-  first.check(status, err);
+  // check, scope and freeze of a step, and prove of no commit answer the session: they exit 0
+  // with findings.
+  const answers = argv[0] === 'check'
+    || (['scope', 'freeze'].includes(argv[0]) && !argv.includes('--plan'))
+    || (argv[0] === 'prove' && out.startsWith('Commit the change of the fast track'));
+  first.check(status, err, status !== 0 || answers);
   const lines = (out + (['check', 'push', 'end'].includes(argv[0]) ? err.split('\n')[0] : ''))
     .split('\n').filter(Boolean);
-  return { status, out, err, lines };
+  return { status, out, err, lines, answers };
 }
 
 // prove runs the verb prove for the run of the scene, started at commit.
@@ -153,7 +162,7 @@ function passes(result) {
 }
 
 function fails(result, ...patterns) {
-  assert.equal(result.status, 1, result.out + result.err);
+  assert.equal(result.status, result.answers ? 0 : 1, result.out + result.err);
   firstLines(result);
   const found = findings(result);
   for (const pattern of patterns) {
@@ -444,6 +453,44 @@ test('the scope check of proposal runs as qory runs it, with --inputs before --b
   assert.match(standard.stdout, NO_PLAN);
 });
 
+test('the scope check of a folder runs as qory runs it, with --folder before --base and the merge members of its entry', () => {
+  // For a folder of a change request other than the working folder, qory runs the check in a
+  // clone of that folder, with --folder <name> after --inputs. The base moved under the draft:
+  // its head changes code, and qory's merge-start commit merges it with the draft.
+  const manifest = fs.readFileSync(path.join(MODULES, 'software-factory/qory-module.yaml'), 'utf8');
+  const entry = /\n {2}proposal: \[([^\]\n]*)\]\n/.exec(manifest.slice(manifest.indexOf('\nscope_checks:')));
+  const [program, ...args] = entry[1].split(',').map((word) => word.trim());
+  const run = scene(BASE);
+  sh(run.dir, 'checkout', '-q', '-b', 'tip');
+  const tip = commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' }, 'base');
+  sh(run.dir, 'checkout', '-q', 'main');
+  const draft = commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const tree = sh(run.dir, 'merge-tree', '--write-tree', draft, tip).split('\n')[0];
+  const start = sh(run.dir, 'commit-tree', tree, '-p', draft, '-p', tip, '-m', 'merge start');
+  sh(run.dir, 'reset', '-q', '--hard', sh(run.dir, 'commit-tree', tree, '-p', draft, '-p', tip, '-m', 'merge'));
+  // The members of the merge are in the entry of the folder alone, as in the session's file.
+  const inputs = path.join(tmp, `folder-inputs-${count += 1}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(inputs), { recursive: true });
+  composed.writeInputs(inputs, { track: FAST, qory: { harness_extensions: {},
+    start_commits: [{ path: run.dir, commit: run.base }], start_artifacts: run.artifacts,
+    change_requests: [{ name: 'r-1', folder: '.', why: 'source' }, { name: 'r-2',
+      folder: '.qory/change-requests/r-2', why: 'source', merge_start: start }] } });
+  const check = (...folder) => childProcess.spawnSync(process.execPath, [
+    path.join(MODULES, 'software-factory', program), ...args, '--inputs', inputs, ...folder,
+    '--base', run.base, '--artifacts', run.artifacts], { cwd: run.dir, env: ENV, encoding: 'utf8' });
+  const passed = check('--folder', 'r-2');
+  assert.equal(passed.status, 0, passed.stdout + passed.stderr);
+  assert.match(passed.stdout, /^Passed: 1 changed path prove "a document", 2 commits with no key\.$/m);
+  // Without --folder, the merge counts from each parent: the code of the base is in the change.
+  const working = check();
+  assert.equal(working.status, 1, working.stdout + working.stderr);
+  assert.match(working.stdout, /"src\/app\.js".*it is not a document file/);
+  commit(run.dir, { 'src/app.js': 'exports.a = 3;\n' });
+  const refused = check('--folder', 'r-2');
+  assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+  assert.match(refused.stdout, /"src\/app\.js".*it is not a document file/);
+});
+
 // freeze runs the verb freeze in the checkout of the run, with the inputs of the run.
 const freeze = (run, ...more) => call(run.dir, ['freeze', ...more, '--inputs', run.inputs()]);
 
@@ -501,7 +548,7 @@ test('scope <step>: on the fast track it proves the commits, and an uncommitted 
   // A change that no commit has is a finding: the proof would not read it.
   fs.writeFileSync(path.join(run.dir, 'README'), 'Hello again.\n');
   const open = step('small-change');
-  assert.equal(open.status, 1, open.out);
+  assert.equal(open.status, 0, open.out);
   assert.deepEqual(open.lines, ['Commit the change, then scope again.',
     '  On the fast track, scope reads only commits: it proves the commits since the start against the kind.',
     'Checked nothing: 1 changed path not committed.']);
@@ -531,7 +578,7 @@ test('scope and freeze small-change: off the fast track both exit 2 and judge no
       '  With no --inputs, the run is on the standard track.']);
     // A step of a build plan is still judged by the build plan, which this run has none of.
     const planned = call(standard.dir, [verb, 'fix:f1', '--inputs', standard.inputs()]);
-    assert.equal(planned.status, 1, planned.out);
+    assert.equal(planned.status, 0, planned.out);
     assert.match(planned.out, NO_PLAN);
   }
   // The usage of both verbs lists the step with its track.
@@ -540,12 +587,12 @@ test('scope and freeze small-change: off the fast track both exit 2 and judge no
   assert.deepEqual(lines(wrong), [
     'Give scope deliverable:d-<N>, fix:f<N>, fix:p<N>, checks, --plan or, fast track only, ' +
       'small-change.',
-    '  "small-change:a" is none of them, nor --base, --inputs or --artifacts.']);
+    '  "small-change:a" is none of them, nor --base, --inputs, --artifacts or --folder.']);
   // A fix is of a finding, f, or of a point of a member's feedback, p, numbered from 1.
   for (const id of ['fix:p0', 'fix:q1', 'fix:p', 'fix:fp1']) {
     const other = call(standard.dir, ['scope', id, '--inputs', standard.inputs()]);
     assert.deepEqual([other.status, lines(other)[1]],
-      [2, `  "${id}" is none of them, nor --base, --inputs or --artifacts.`]);
+      [2, `  "${id}" is none of them, nor --base, --inputs, --artifacts or --folder.`]);
   }
   // A step and --plan together, and neither, get the line of the two forms.
   for (const [verb, argv] of [['scope', ['fix:f1', '--plan']], ['freeze', []]]) {
@@ -763,7 +810,7 @@ test('prove: a comment in a file of another language has no proof yet', () => {
 const NOT_DOCUMENT =
   /^Take "src\/app\.js" out of the commits since the base: it is not a document file\./;
 
-// PULL_REQUEST is the schema of the type, as qory sends it in qory.outputs: qory keeps every
+// PULL_REQUEST is the schema of the type, as qory sends it in outputs.json: qory keeps every
 // keyword beside a primitive $ref and puts the resolved definition under allOf, so a member
 // { "$ref": "#/$defs/commit", "title": "Head" } arrives as
 // { "title": "Head", "allOf": [<commit>] }.
@@ -805,7 +852,6 @@ function pullRequest() {
     title: 'Add the sum helper',
     text: PARTS,
     steps: [{ commit: 'a'.repeat(40), step: 'deliverable:d-1' }],
-    draft: true,
   };
 }
 
@@ -834,7 +880,7 @@ function session(run, document = pullRequest()) {
 }
 
 // end runs the end check of the session, as the hook does: the output file in the outbox is
-// checked against the schema of qory.outputs and by the check of the module.
+// checked against the schema of outputs.json and by the check of the module.
 const end = (run, folder, outbox = outboxOf(folder)) => call(run.dir, ['end', folder,
   '--inputs', run.inputs(undefined, {}, OUTPUTS, outbox)], { artifacts: [folder],
   env: { ...ENV, QORY_RUN_ID: 'run_1' }, plugin: RUN_PLUGIN });
@@ -899,7 +945,7 @@ test('check: the proof of the fast track reads the harness home of the plugin fo
   // As the home of the plugin folder of the verb, the proof and the scan of the text both
   // stop on it.
   const got = check(ENV, { plugin: path.join(home, 'modules', 'core') });
-  assert.equal(got.status, 1, got.out + got.err);
+  assert.equal(got.status, 0, got.out + got.err);
   const fix = 'Start the run again with qory, which writes key-shapes.json: the scan for keys ' +
     'cannot run.';
   assert.equal(got.out.split('\n').filter((line) => line === fix).length, 2, got.out);
@@ -955,29 +1001,30 @@ test('end: the schema of the type as qory sends it checks the output file of a s
     fails(got, new RegExp(`^Remove the member ${member} from <outbox>/pull-request/` +
       'pull-request\\.json\\.'));
   }
-  const parts = end(run, session(run, { ...pullRequest(), text: '## Problem\n\nx' }));
-  fails(parts, /^Write \/text of pull-request\.json in four parts, in their order\./);
-  const missing = end(run, session(run, { title: 'Add the sum helper', draft: true }));
+  // The parts of the text are not checked.
+  passes(end(run, session(run, { ...pullRequest(), text: '## Problem\n\nx' })));
+  const missing = end(run, session(run, { title: 'Add the sum helper' }));
   fails(missing, /^Add the member text to <outbox>\/pull-request\/pull-request\.json\./,
     /^Add the member steps to /);
 });
 
 test('end: the output that report-build writes passes the end check', () => {
-  // report-build writes { title, text, steps, draft } on one line, with the text of
-  // submission.md after the title. The draft is always true.
+  // report-build writes { title, text, steps } on one line, with the text of submission.md
+  // after the title. The destination decides whether the change opens as a draft.
   const run = scene(BASE, DOCUMENT, proposal('Standard track.'));
   commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
   const steps = [{ commit: 'a'.repeat(40), step: 'deliverable:d-1' },
     { commit: 'b'.repeat(40), step: 'fix:f1' }];
   const folder = session(run);
-  const body = `${JSON.stringify({ title: 'Add the sum helper', text: PARTS, steps,
-    draft: true })}\n`;
+  const body = `${JSON.stringify({ title: 'Add the sum helper', text: PARTS, steps })}\n`;
   fs.writeFileSync(fileOf(folder), body);
   passes(end(run, folder));
   const refused = session(run);
-  fs.writeFileSync(fileOf(refused), body.replace('"draft":true', '"draft":false'));
+  const drafted = `${JSON.stringify({ title: 'Add the sum helper', text: PARTS, steps,
+    draft: true })}\n`;
+  fs.writeFileSync(fileOf(refused), drafted);
   fails(end(run, refused),
-    /^Set \/draft of <outbox>\/pull-request\/pull-request\.json to true\./);
+    /^Remove the member "draft" from <outbox>\/pull-request\/pull-request\.json\./);
 });
 
 // emptyStart writes the inputs.json of a run of the scene with an empty start_artifacts, a run
@@ -985,9 +1032,9 @@ test('end: the output that report-build writes passes the end check', () => {
 function emptyStart(run, folder) {
   const file = path.join(tmp, `inputs-${++count}`, 'inputs.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ track: FAST, qory: { harness_extensions: {},
+  composed.writeInputs(file, { track: FAST, qory: { harness_extensions: {},
     start_commits: [{ path: run.dir, commit: run.base }], start_artifacts: '',
-    outputs: OUTPUTS, outbox: outboxOf(folder) } }));
+    outputs: OUTPUTS, outbox: outboxOf(folder) } });
   return file;
 }
 
@@ -1024,11 +1071,10 @@ test('end: the check of the module passes with a qory.outbox through a link', ()
   assert.notEqual(fs.realpathSync(outbox), outbox);
   passes(end(run, folder, outbox));
   passes(end(run, folder, path.join(top, 'x', 'outbox')));
-  // The module check still runs through the link: a text of three parts fails.
+  // The module check still runs through the link: a text with a key fails.
   fs.writeFileSync(path.join(alias, 'x/outbox/pull-request/pull-request.json'),
-    JSON.stringify({ ...pullRequest(), text: '## Problem\n\nx' }));
-  fails(end(run, folder, outbox),
-    /^Write \/text of pull-request\.json in four parts, in their order\./);
+    JSON.stringify({ ...pullRequest(), text: `## Problem\n\nAKIA${'A'.repeat(16)}` }));
+  fails(end(run, folder, outbox), /^Remove .* from \/text of pull-request\.json\./);
 });
 
 test('end: a link in the outbox, its parent or the folder of the type is refused through an alias',
@@ -1384,6 +1430,132 @@ test('the ignorable code points of the deny list are those of Unicode', () => {
     const unicode = /\p{Default_Ignorable_Code_Point}/u.test(String.fromCodePoint(code));
     const ours = deny.IGNORABLE.some(([from, to]) => code >= from && code <= to);
     if (unicode !== ours) assert.fail(`U+${code.toString(16)}: Unicode ${unicode}, list ${ours}`);
+  }
+});
+
+// ---- the merge of the base -------------------------------------------------------------------
+
+// merged makes a scene of the kind with the files of base, where the draft has the files of
+// ours, and the base those of theirs, which conflict, and returns it with draft, tip and
+// start, the merge-start commit as qory makes it. on(parents, files) commits its tree with
+// files, and returns the commit; scope runs the call of qory's push step from a start commit,
+// with qory.merge_start and the commits of listed in qory.unfinished_merge_commits.
+function merged(base, ours, theirs, kind) {
+  const run = scene(base, kind);
+  const { dir } = run;
+  const tip = commit(dir, theirs, 'base');
+  sh(dir, 'checkout', '-q', '-b', 'work', run.base);
+  const draft = commit(dir, ours, 'draft');
+  const tree = childProcess.spawnSync('git', ['-C', dir, 'merge-tree', '--write-tree', draft, tip],
+    { encoding: 'utf8' });
+  assert.equal(tree.status, 1, tree.stderr);
+  const start = sh(dir, 'commit-tree', tree.stdout.split('\n')[0], '-p', draft, '-p', tip, '-m', 'm');
+  const on = (parents, files = {}) => {
+    sh(dir, 'read-tree', '--reset', '-u', start);
+    const last = commit(dir, files);
+    const made = sh(dir, 'commit-tree', `${last}^{tree}`, ...parents.flatMap((one) => ['-p', one]), '-m', 'm');
+    sh(dir, 'reset', '-q', '--hard', made);
+    return made;
+  };
+  return { ...run, draft, tip, start, on, scope: (from, listed = []) => {
+    const inputs = run.inputs(from);
+    const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+    Object.assign(data.qory, { merge_start: start, unfinished_merge_commits: listed });
+    fs.writeFileSync(inputs, JSON.stringify(data));
+    return call(dir, ['scope', '--plan', '--inputs', inputs, '--base', from, '--artifacts', run.artifacts]);
+  } };
+}
+
+test('scope --plan: after a merge of the base, the proof counts no change of the base', () => {
+  const m = merged(BASE, { 'docs/hours.md': 'Open from 9 to 20.\n' },
+    { 'docs/hours.md': 'Open from 8 to 21.\n', 'src/app.js': 'exports.a = 2;\n' }, DOCUMENT);
+  m.on([m.draft, m.tip], { 'docs/hours.md': 'Open from 9 to 21.\n' });
+  const got = m.scope(m.draft);
+  passes(got);
+  assert.match(got.lines.at(-1), /^Passed: 1 changed path prove "a document", 1 commit with no key\.$/);
+  // A change of code in the resolution still fails, and so does a merge that drops the base.
+  m.on([m.draft, m.tip], { 'docs/hours.md': 'Open from 9 to 21.\n', 'src/app.js': 'exports.a = 3;\n' });
+  fails(m.scope(m.draft), /^Take "src\/app\.js" out of the commits since the base: it is not a document file\./);
+});
+
+test('scope --plan: a resolved text is proved against the version of the base', () => {
+  const ours = { 'locales/en.json': reword(EN, (d) => { d.save = 'Save it'; }) };
+  const theirs = { 'locales/en.json': reword(EN, (d) => { d.save = 'Keep'; d.extra = 'Extra'; }),
+    'locales/de.json': reword(DE, (d) => { d.extra = 'Zusatz'; }), 'src/app.js': 'exports.a = 2;\n' };
+  const m = merged(LOCALES, ours, theirs, TEXT);
+  const both = { 'locales/en.json': reword(EN, (d) => { d.save = 'Keep it'; d.extra = 'Extra'; }) };
+  m.on([m.draft, m.tip], both);
+  passes(m.scope(m.draft));
+  // The same from a commit of an unfinished merge, which has the conflict markers.
+  const kept = m.on([m.draft]);
+  passes(m.scope(m.draft, [kept]));
+  m.on([kept, m.tip], both);
+  passes(m.scope(kept, [kept]));
+  passes(m.scope(m.draft, [kept]));
+  // A resolution that takes the version of the base, and one that drops a key of the base.
+  m.on([m.draft, m.tip], { 'locales/en.json': theirs['locales/en.json'] });
+  passes(m.scope(m.draft));
+  m.on([m.draft, m.tip], ours);
+  fails(m.scope(m.draft), /^Restore the keys of "locales\/en\.json" to those of the start commit\./);
+});
+
+test('scope --plan: after a merge, taking a deletion of the base is no change, and a kept file is new', () => {
+  // The file of run.sh has a conflict, so the merge stays open; old.sh is deleted on the base and
+  // changed on the draft.
+  const m = merged({ 'run.sh': '# one\nrun\n', 'old.sh': '# one\nold\n' },
+    { 'run.sh': '# two\nrun\n', 'old.sh': '# two\nold\n' },
+    { 'run.sh': '# three\nrun\n', 'old.sh': null }, COMMENT);
+  const solved = { 'run.sh': '# four\nrun\n' };
+  const added = /^Take "old\.sh" out of the commits since the base: it is a new file\./;
+  m.on([m.draft, m.tip], { ...solved, 'old.sh': null });
+  passes(m.scope(m.draft));
+  m.on([m.draft, m.tip], solved);
+  fails(m.scope(m.draft), added);
+  // The same from a commit of an unfinished merge, which keeps the file.
+  const kept = m.on([m.draft]);
+  m.on([kept, m.tip], solved);
+  fails(m.scope(kept, [kept]), added);
+  m.on([kept, m.tip], { ...solved, 'old.sh': null });
+  passes(m.scope(kept, [kept]));
+});
+
+test('scope --plan: the .qory files that qory gives the commits of an unfinished merge prove nothing', () => {
+  const m = merged({ 'run.sh': '# one\nrun\n', '.qory/a.sh': 'run 0\n' }, { 'run.sh': '# two\nrun\n' },
+    { 'run.sh': '# three\nrun\n', '.qory/a.sh': 'run 1\n' }, COMMENT);
+  const solved = { 'run.sh': '# four\nrun\n' };
+  // The unfinished commit has the .qory of the draft, and the merge that of the base.
+  const kept = m.on([m.draft], { '.qory/a.sh': 'run 0\n' });
+  passes(m.scope(m.draft, [kept]));
+  m.on([kept, m.tip], solved);
+  passes(m.scope(kept, [kept]));
+  passes(m.scope(m.draft, [kept]));
+  // A change of the run under .qory.
+  m.on([kept, m.tip], { ...solved, '.qory/a.sh': 'run 2\n' });
+  for (const from of [kept, m.draft]) {
+    fails(m.scope(from, [kept]), /^Take the change to code out of "\.qory\/a\.sh"/);
+  }
+});
+
+test('scope --plan: after a merge, a file that the base renamed is proved against the base', () => {
+  const body = (one, last) => `# ${one}\na\nb\nc\nd\ne\n${last}\n`;
+  const m = merged({ 'a.sh': body('one', 'f') }, { 'a.sh': body('two', 'f') },
+    { 'a.sh': null, 'b.sh': body('three', 'g') }, COMMENT);
+  m.on([m.draft, m.tip], { 'b.sh': body('four', 'g') });
+  passes(m.scope(m.draft));
+  m.on([m.draft, m.tip], { 'b.sh': body('four', 'h') });
+  fails(m.scope(m.draft), /^Take the change to code out of "b\.sh": only comments may change\./);
+});
+
+test('scope --plan: a forged tree of a commit that the merge of the base reads fails', () => {
+  for (const side of ['start', 'tip', 'base']) {
+    const m = merged(BASE, { 'docs/hours.md': 'Open from 9 to 20.\n' },
+      { 'docs/hours.md': 'Open from 8 to 21.\n', 'src/app.js': 'exports.a = 2;\n' }, DOCUMENT);
+    m.on([m.draft, m.tip], { 'docs/hours.md': 'Open from 9 to 21.\n' });
+    passes(m.scope(m.draft));
+    const blob = sh(m.dir, 'rev-parse', `${m.tip}:src/app.js`);
+    forge(m.dir, sh(m.dir, 'rev-parse', `${m[side]}^{tree}`), 'tree',
+      Buffer.concat([Buffer.from('100644 a.md\0'), Buffer.from(blob, 'hex')]));
+    fails(m.scope(m.draft), /^Rewrite the history: an object of the repository does not match its id\./);
   }
 });
 

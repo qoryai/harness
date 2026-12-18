@@ -13,13 +13,21 @@
 // with a secret name. The checkout is the nearest folder from the working folder upwards
 // with a .git entry; outside a checkout, each {{checkout}} address is a finding.
 //
+// A pack also checks what Qory Apiary does not: no page has a path of the machine the run is
+// on, each id in data-criteria is a criterion of the newest acceptance criteria of the
+// artifact folder that is not removed, each point "Mockup screen:" of the newest spec has
+// exactly one screen id, and each such screen has a page. It skips the checks of the criteria
+// and of the spec when their file is missing or unusable.
+//
 // Output: one finding per line on stdout, each starting with the fix, at most 200
 // characters, then one result line, such as `Packed nothing: 2 findings.`. Each `Dropped:`
 // line on stderr names a page, an address or a rule that the pack left out. A wrong argument
 // or folder, and a file that cannot be read, go to stderr.
 //
-// Exit status: 0 done, 1 findings, 2 a wrong argument or folder, 3 a file or folder that
-// exists cannot be read.
+// Exit status: 0 done, also for an unpack into a pages folder with pages, which prints the line
+// "The pages are already unpacked.", and with findings, whose result line then is such as
+// `Packed nothing: 2 findings.`, because the designer fixes the pages by them; 1 a crash, 2 a
+// wrong argument or folder, 3 a file or folder that exists cannot be read.
 'use strict';
 
 const fs = require('node:fs');
@@ -34,17 +42,20 @@ const DROPPED_MARK = '<!-- dropped -->';
 const PAGES_FOLDER = 'mockup-pages';
 const DRAFT_FOLDER = 'mockup-draft';
 const SCREENS = 'screens.json';
+// The answer of --unpack when the pages folder has pages: the session changes those pages.
+const PAGES_THERE = 'The pages are already unpacked.';
 const USAGE = 'Usage: pack-mockups.cjs --pages=<dir>/mockup-pages --out=<dir>/mockup-draft '
   + '--start=<screen id> | --unpack=<dir>/mockup/main/v<N> --pages=<dir>/mockup-pages '
   + '| --check=<dir>';
 
 // The limits of contract.md, which Qory Apiary checks too.
 const MAX_SCREENS = 9;
+// At most 10 files, the type's limit in Qory Apiary; readVersion reads no folder with more.
 const MAX_FILES = 10;
 const MAX_VERSION_BYTES = 10 * 1024 * 1024;
 const MAX_PAGE_BYTES = 1024 * 1024;
 const MAX_SCREENS_BYTES = 64 * 1024;
-// limitText writes a limit as SKILL.md does, such as 1 MiB (1,048,576 bytes).
+// limitText writes a limit, such as 1 MiB (1,048,576 bytes).
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const limitText = (bytes) => {
   const [unit, size] = bytes % (1024 * 1024) === 0 ? ['MiB', 1024 * 1024] : ['KiB', 1024];
@@ -71,7 +82,7 @@ const QUOTE = 80;
 // as null, so that thousands of findings cost no time to write.
 const MAX_FINDINGS = 50;
 
-// A finding that stops the pack or unpack: exit status 1.
+// A finding that stops the pack or unpack: exit status 0, with the result line of 1 finding.
 class Refusal extends Error {}
 // The sheets, pictures and fonts of a page pass a limit of a page. at and value, when set,
 // place the finding.
@@ -2238,6 +2249,13 @@ function packPage(page, ctx, report) {
     report(() => finding(error.message, where(error.at), error.value));
     return result;
   }
+  // Only in the page that the designer wrote: a sheet of the target that the pack puts in is
+  // no text of the designer.
+  const machinePath = machinePathOf(source, ctx.machine, tree.elements);
+  if (machinePath) {
+    report(() => finding('Remove the path of the machine the run is on', where(machinePath.at),
+      machinePath.found));
+  }
   const edits = [];
   const handled = [];
   const find = (offset, fix, value) => report(() => finding(fix, where(offset), value));
@@ -2472,6 +2490,8 @@ function packPage(page, ctx, report) {
       find(marks.start, 'List only ac-<N> in data-criteria', criterion);
     } else if (criteria.includes(criterion)) {
       find(marks.start, 'List each ac-<N> once in data-criteria', criterion);
+    } else if (ctx.criteria && !ctx.criteria.has(criterion)) {
+      find(marks.start, 'List only live criteria in data-criteria', criterion);
     } else {
       criteria.push(criterion);
     }
@@ -2717,9 +2737,226 @@ function artifactRoot(deps) {
   }
 }
 
+// ---- The criteria and the paths of the machine ---------------------------------------
+
+// machinePattern finds a path of the machine the run is on, with home the home folder of the
+// user. The pack script is in another skill folder, so it has a copy of machinePattern of
+// running-a-workflow (lib/markdown.cjs), which a test compares with this one.
+function machinePattern(home) {
+  const folder = typeof home === 'string' && path.isAbsolute(home)
+    ? path.posix.normalize(home).replace(/\/+$/, '') : '';
+  const parts = folder.split('/').filter(Boolean).length;
+  const own = parts >= 2 || folder === '/root'
+    ? `|${folder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/` : '';
+  return new RegExp(
+    `(^|[\\s\`'"(<[=:])((?:/private)?/tmp/qory-(?:artifacts|destinations)(?![\\w.-])|/qory/` +
+      '|/workspace/|~/' +
+      `|/Users/|/home/agent/${own}|(?:/private)?/var/folders/)` +
+      `|(^|[\\s\`'"(<[=:/])\\.qory/`,
+    'g',
+  );
+}
+
+const MACHINE_PATH_END = /[^\s`'"<>)\]]*/y;
+
+// The route exemption of machinePaths of running-a-workflow (lib/markdown.cjs), copied for the
+// same reason: a test compares ROUTE and machineRoutes with routes there.
+const ROUTE = /^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) \/\S*$/;
+
+// machineRoutes returns the path of each link address of text, and each of its leading parts
+// that ends before a /: for https://shop.example.com/home/orders, /home/orders and /home.
+function machineRoutes(text) {
+  const out = new Set();
+  for (const addr of text.match(/\bhttps?:\/\/[^\s<>()`'"\]]*/gi) || []) {
+    // A longer address breaks the link rule anyway, and its parts would take long to list.
+    if (addr.length > 2048) continue;
+    const after = addr.replace(/^https?:\/\/[^/?#]*/i, '').split(/[?#]/)[0].replace(/\/+$/, '');
+    for (let end = after.indexOf('/', 1); end > 0; end = after.indexOf('/', end + 1)) {
+      out.add(after.slice(0, end));
+    }
+    out.add(after);
+  }
+  return out;
+}
+
+// machinePathOf returns the offset and the text of the first path of the machine in the page
+// that the designer wrote, or null. As in a Markdown text, a path inside a <code> element is no
+// such path when the element is a method and the path, such as GET /home/orders, or a link
+// address of the page has the path. An address {{checkout}}/.qory/repositories/<repository>/
+// <path>, with the repository's path below .qory/repositories, such as example-org/web, is no
+// such path either, because the pack puts its file into the page.
+function machinePathOf(text, pattern, elements) {
+  const machines = new RegExp(pattern.source, pattern.flags);
+  const isCode = (el) => el.ns === 'html' && el.lname === 'code' && el.endStart !== undefined;
+  const codes = elements.filter(isCode);
+  // codeAt returns the <code> element around offset, or undefined. Of the last one that starts
+  // before offset, only an ancestor can contain offset when the element itself does not.
+  const codeAt = (offset) => {
+    let low = 0;
+    let high = codes.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if (codes[mid].tagEnd <= offset) low = mid + 1;
+      else high = mid - 1;
+    }
+    for (let el = codes[high]; el && el.kind === 'element'; el = el.parent) {
+      if (isCode(el) && el.tagEnd <= offset && offset < el.endStart) return el;
+    }
+    return undefined;
+  };
+  let shown = null;
+  // The end of a tag comes before text, as a space does in Markdown: <p>/workspace/x</p>.
+  const spaced = text.replace(/>/g, ' ');
+  for (let machine = machines.exec(spaced); machine; machine = machines.exec(spaced)) {
+    const start = machine.index + (machine[1] === undefined ? machine[3] : machine[1]).length;
+    if (text.slice(start - CHECKOUT_PATH.length, start) === CHECKOUT_PATH) continue;
+    MACHINE_PATH_END.lastIndex = start;
+    const found = MACHINE_PATH_END.exec(text)[0];
+    const code = codeAt(start);
+    if (code) {
+      shown = shown || machineRoutes(text);
+      const inner = trimWs(textOf(code).text);
+      if (ROUTE.test(inner)
+        || shown.has(found.replace(/[.,;:]+$/, '').replace(/\/+$/, ''))) continue;
+    }
+    return { at: start, found };
+  }
+  return null;
+}
+
+// inputText returns the text of file, a plain file under root of at most a page's limit, or
+// null when it is missing or cannot be used: a check that needs it is then skipped.
+function inputText(file, root) {
+  try {
+    if (!inside(file, [root]) || !isPlainFile(file)) return null;
+    const bytes = readPage(file);
+    return bytes.length > MAX_PAGE_BYTES ? null : utf8(bytes).replace(/^\uFEFF/, '');
+  } catch {
+    return null;
+  }
+}
+
+// newestNumber returns the number of the newest version of main of type in index, the parsed
+// index.json, or undefined when index lists no main of type, or null when it lists no version
+// that counts. As the checks of running-a-workflow find it (lib/context.cjs), that is the
+// version with the largest number that no cancelled run wrote, and none when it is a
+// withdrawal.
+function newestNumber(index, type) {
+  let newest;
+  for (const artifact of index.artifacts) {
+    if (!isObject(artifact) || artifact.type !== type || (artifact.name || 'main') !== 'main'
+      || !Array.isArray(artifact.versions)) continue;
+    if (newest === undefined) newest = null;
+    for (const version of artifact.versions) {
+      if (!isObject(version) || !Number.isInteger(version.number) || version.number < 1
+        || version.cancelled === true) continue;
+      if (!newest || version.number > newest.number) newest = version;
+    }
+  }
+  if (!newest) return newest;
+  return newest.withdrawn === true ? null : newest.number;
+}
+
+// highestFolder returns the largest <N> of a folder v<N> in dir, or null with none.
+function highestFolder(dir) {
+  let number = null;
+  try {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const match = entry.isDirectory() && /^v([1-9][0-9]{0,8})$/.exec(entry.name);
+      if (match) number = Math.max(number || 0, Number(match[1]));
+    }
+  } catch {
+    return null;
+  }
+  return number;
+}
+
+// newestFile returns { text, place } of file in the newest version of type in the artifact
+// folder, or null. The newest version is the one that index.json gives, as newestNumber finds
+// it. With no index.json, or one that lists no main of type, it is the highest version folder,
+// as lib/context.cjs finds it. An index.json that cannot be read or parsed gives none.
+function newestFile(folder, root, type, file) {
+  const indexFile = path.join(folder, 'index.json');
+  const indexText = inputText(indexFile, root);
+  let number;
+  if (indexText !== null) {
+    let index;
+    try {
+      index = JSON.parse(indexText);
+    } catch {
+      return null;
+    }
+    if (!isObject(index) || !Array.isArray(index.artifacts)) return null;
+    number = newestNumber(index, type);
+  } else {
+    try {
+      fs.lstatSync(indexFile);
+      return null;
+    } catch {
+      // No index.json: the highest version folder is the newest.
+    }
+  }
+  if (number === undefined) number = highestFolder(path.join(folder, type, 'main'));
+  if (number === null) return null;
+  const place = `${type}/main/v${number}/${file}`;
+  const text = inputText(path.join(folder, place), root);
+  return text === null ? null : { text, place };
+}
+
+// criteriaIds returns the ids of the criteria of the newest acceptance criteria that are not
+// removed, or null when there are none to read, so that the pack checks no id.
+function criteriaIds(folder, root) {
+  const file = newestFile(folder, root, 'acceptance-criteria', 'acceptance-criteria.json');
+  if (!file) return null;
+  let data;
+  try {
+    data = JSON.parse(file.text);
+  } catch {
+    return null;
+  }
+  if (!isObject(data) || !Array.isArray(data.criteria)
+    || !data.criteria.every((one) => isObject(one) && typeof one.id === 'string')) return null;
+  return new Set(data.criteria.filter((one) => one.removed === undefined).map((one) => one.id));
+}
+
+// A point "Mockup screen: <screen id>" of a spec, as writing-specs writes it, such as
+// "- Mockup screen: `export-replies`.": SPEC_POINT finds the point, and SPEC_SCREEN its one
+// id, which may have backticks and a full stop after it. The check of the spec
+// (types/spec.cjs of running-a-software-workflow, SCREEN_POINT) refuses any other form.
+const SPEC_POINT = /^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]+(Mockup screen:.*)$/;
+const SPEC_SCREEN = /^Mockup screen:[ \t]*(`?)([^`\s]*?)\1\.?[ \t]*$/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
+// specScreens returns { ids, wrong, place }: the screen ids of the points "Mockup screen:" of
+// the newest spec, outside code blocks, each once, the points that do not have exactly one
+// screen id, and the place of spec.md, or null with no spec to read.
+function specScreens(folder, root) {
+  const file = newestFile(folder, root, 'spec', 'spec.md');
+  if (!file) return null;
+  const ids = [];
+  const wrong = [];
+  let fence = null;
+  for (const line of file.text.split(/\r\n?|\n/)) {
+    const mark = FENCE.exec(line);
+    if (fence) {
+      if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length) fence = null;
+    } else if (mark) {
+      fence = mark[1];
+    } else {
+      const point = SPEC_POINT.exec(line);
+      if (!point) continue;
+      const screen = SPEC_SCREEN.exec(point[1]);
+      if (!screen || !SCREEN_ID.test(screen[2])) wrong.push(point[1].trim());
+      else if (!ids.includes(screen[2])) ids.push(screen[2]);
+    }
+  }
+  return { ids, wrong, place: file.place };
+}
+
 function pack(options, deps) {
   const root = artifactRoot(deps);
-  const checkout = checkoutOf(deps.cwd || process.cwd(), deps.home || homeFolder(deps));
+  const home = deps.home || homeFolder(deps);
+  const checkout = checkoutOf(deps.cwd || process.cwd(), home);
   // First of all, because a refusal must leave no page of an earlier pack to push.
   const out = underRoot(options.out, root, '--out', { name: DRAFT_FOLDER, create: true });
   clearOutput(out);
@@ -2730,8 +2967,11 @@ function pack(options, deps) {
     throw new ArgumentError(`Set --start to one of: ${[...ids].join(' ')}.`);
   }
   const findings = [];
+  // The artifact folder of the run, which has the pages folder in it.
+  const folder = path.dirname(pagesDir);
   const ctx = {
     checkout, roots: checkout ? [checkout, root] : [root], ids,
+    criteria: criteriaIds(folder, root), machine: machinePattern(home),
     dropped: (text) => deps.errors(`Dropped: ${cut(text, LINE)}`),
   };
   const packed = pages.map((page) => packPage(page, ctx, (make) => collect(findings, make)));
@@ -2746,6 +2986,15 @@ function pack(options, deps) {
     for (const id of unreachable(packed, options.start, linksOf)) {
       findings.push(finding(reachFix(id, options.start), `${id}.html`));
     }
+  }
+  const spec = specScreens(folder, root);
+  // Only the spec writer changes the spec, so the designer stops on such a point.
+  for (const point of spec ? spec.wrong : []) {
+    collect(findings, () => finding('Stop with "Blocked: needs spec": this point of the spec '
+      + 'does not have exactly one screen id', spec.place, point));
+  }
+  for (const id of spec ? spec.ids.filter((one) => !ids.has(one)) : []) {
+    collect(findings, () => finding('Add a page for this screen of the spec', spec.place, id));
   }
   if (findings.length) return { findings };
   const screens = {
@@ -2809,13 +3058,15 @@ function unpackPage(text) {
   return applyEdits(text, edits).text;
 }
 
+// unpack returns the lines that it prints: the result, or, when the pages folder has pages,
+// the answer "The pages are already unpacked." and the result.
 function unpack(options, deps) {
   const root = artifactRoot(deps);
   const pagesDir = underRoot(options.pages, root, '--pages', { name: PAGES_FOLDER, create: true });
   const anew = 'Write each page anew, with no --unpack:';
   // Unpack would overwrite a changed page and undo a dropped mark.
   if (fs.readdirSync(pagesDir).some((name) => name.endsWith('.html'))) {
-    throw new Refusal(`Change the pages in ${pagesDir}, with no --unpack: it has pages already.`);
+    return [PAGES_THERE, `Unpacked nothing: change the pages in ${pagesDir}.`];
   }
   if (!fs.existsSync(path.resolve(options.unpack)) && inside(realParent(options.unpack), [root])) {
     throw new Refusal(`${anew} ${options.unpack} does not exist, so this mockup has no pages `
@@ -2881,7 +3132,7 @@ function unpack(options, deps) {
     }
   });
   for (const [id, text] of texts) fs.writeFileSync(path.join(pagesDir, `${id}.html`), text);
-  return `${pagesDir}: ${amount(texts.length, 'page')}`;
+  return [`${pagesDir}: ${amount(texts.length, 'page')}`];
 }
 
 // ---- Main -----------------------------------------------------------------------------------
@@ -2930,7 +3181,7 @@ function main(argv, deps = { artifacts: ARTIFACTS }) {
   try {
     const options = parseArguments(argv);
     if (options.unpack) {
-      results(unpack(options, deps));
+      for (const line of unpack(options, deps)) results(line);
       return 0;
     }
     if (options.check) {
@@ -2940,13 +3191,13 @@ function main(argv, deps = { artifacts: ARTIFACTS }) {
       writeFindings(results, findings);
       results(`Checked ${dir}: ${amount(folder.count, 'file')}, `
         + `${amount(findings.length, 'finding')}.`);
-      return findings.length ? 1 : 0;
+      return 0;
     }
     const { findings, result } = pack(options, { ...deps, errors });
     if (findings) {
       writeFindings(results, findings);
       results(`${nothing}: ${amount(findings.length, 'finding')}.`);
-      return 1;
+      return 0;
     }
     results(result);
     return 0;
@@ -2963,7 +3214,7 @@ function main(argv, deps = { artifacts: ARTIFACTS }) {
     if (error instanceof Refusal) {
       results(error.message);
       results(`${nothing}: 1 finding.`);
-      return 1;
+      return 0;
     }
     for (const line of String(error.stack).split('\n')) errors(line);
     return 1;
@@ -2974,6 +3225,6 @@ if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
 module.exports = {
   CONTROL_ALL, DROPPED_MARK, MAX_PAGE_BYTES, MAX_PAGE_SHEETS, TOKEN, checkPage, checkVersion,
-  cssRefusals, cssTokens, decodeRefs, lineWriter, main, parseHtml, readPage, srcsetUrls,
-  unpackPage,
+  ROUTE, cssRefusals, cssTokens, decodeRefs, lineWriter, machinePattern, machineRoutes, main,
+  parseHtml, readPage, srcsetUrls, unpackPage,
 };

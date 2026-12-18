@@ -14,7 +14,7 @@ factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 
 | Part | Kind | What it is for |
 |---|---|---|
-| [`playwright-tests`][] | role note | Role locators, `baseURL` and no fixed waits. |
+| [`playwright-tests`][] | role note | Role locators, `baseURL` from the app's address and no fixed waits. |
 | [`check-commands.json`][] | checks | `targeted` runs listed test files. |
 
 The role note is for the developer, the debugger, the acceptance check writer and the

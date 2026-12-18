@@ -16,5 +16,6 @@ exports:
     - {name: drizzle, path: software-factory/plugins/drizzle}
     - {name: postgresql, path: software-factory/plugins/postgresql}
     - {name: redis, path: software-factory/plugins/redis}
+    - {name: docker-compose, path: software-factory/plugins/docker-compose}
 harness:
   extends: {path: ., stack: core}

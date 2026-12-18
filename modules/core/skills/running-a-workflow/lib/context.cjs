@@ -4,7 +4,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { Missing, isObject, jsonKind, lexists, parseJson, quote, readFile } = require('./base.cjs');
+const {
+  Missing, isObject, jsonKind, lexists, parseJson, quote, qoryPath, readFile, walled, workItemShow,
+} = require('./base.cjs');
+const lockCache = require('./lock-cache.cjs');
 const { machinePattern } = require('./markdown.cjs');
 
 // The harness report of a compose in the working folder of a session.
@@ -40,6 +43,8 @@ class Context {
     this.inputs = null;
     // The io.spawn of the call, which replaces spawnSync for the calls of qory, or null.
     this.spawn = null;
+    // The io.walled of the call, which replaces walled of lib/base.cjs, or null.
+    this.walled = null;
     // The folder of the read-only clone of the pushed work, the value of push --clone, or null.
     this.clone = null;
     // The environment of the check, from which a check of a type reads the key shapes.
@@ -59,8 +64,10 @@ class Context {
   }
 
   // checkIndex refuses an index.json that contradicts itself, because the checks of ids rest on it:
-  // run-artifacts (SKILL.md:75-77: "`index.json` lists every version") lists every version in it,
-  // and the newest version is the largest number.
+  // run-artifacts (SKILL.md:43-44: "`index.json` lists every version") lists every version in it,
+  // and newest_version is the largest number of a version that no cancelled run wrote, or null
+  // when a cancelled run wrote every version, as the run API (docs/contract/run-api.md of Qory
+  // Apiary, "GET artifacts") sets it.
   checkIndex() {
     const ids = new Set();
     this.index.artifacts.forEach((artifact, place) => {
@@ -72,15 +79,18 @@ class Context {
         throw new Missing(`Pull the artifacts again.\nArtifact ${place + 1} of index.json has no ` +
           `list of versions, each with a whole number.`);
       }
-      const numbers = versions.map((version) => version.number);
+      const numbers = versions.filter((version) => version.cancelled !== true)
+        .map((version) => version.number);
       for (const version of versions) {
         // Qory Apiary docs/contract/run-api.md, "GET artifacts": a version written by a run
-        // has {"kind": "run", "run_id": "..."}, and one by a person {"kind": "person", ...}.
+        // has {"kind": "run", "run_id": "..."}, one by a person {"kind": "person", ...}, and
+        // one by Qory Apiary, such as a change-description, {"kind": "apiary"}.
         const { writer } = version;
-        if (this.offline && !(isObject(writer) && (writer.kind === 'person' ||
+        if (this.offline && !(isObject(writer) && (['person', 'apiary'].includes(writer.kind) ||
           (writer.kind === 'run' && typeof writer.run_id === 'string' && writer.run_id)))) {
           throw new Missing(`Pull the artifacts again.\nVersion ${version.number} of ` +
-            `${artifact.type} in index.json has no writer of kind run, with a run_id, or person.`);
+            `${artifact.type} in index.json has no writer of kind run, with a run_id, person ` +
+            'or apiary.');
         }
         if (ids.has(version.id)) {
           throw new Missing(`Pull the artifacts again.\nindex.json has version ${version.id} ` +
@@ -92,7 +102,8 @@ class Context {
       if (artifact.newest_version !== largest) {
         throw new Missing(
           `Pull the artifacts again.\nnewest_version of ${artifact.type} in index.json is ` +
-            `${artifact.newest_version}, and its largest version is ${largest}.`,
+            `${artifact.newest_version}, and its largest version that no cancelled run wrote is ` +
+            `${largest}.`,
         );
       }
       // The run API (docs/contract/run-api.md of Qory Apiary, "GET artifacts") sets
@@ -300,7 +311,7 @@ class Context {
 
   // questions returns the questions of this run, and none when no questions exist. In check mode,
   // that is questions.json at the top of the artifact folder, where the writer writes them:
-  // writing-questions (SKILL.md:62: "Write the whole document in `questions.json` at the top"),
+  // writing-questions (SKILL.md:57: "Write the whole document in `questions.json` at the top"),
   // else the newest version. A push reads only the newest version, because the run pushes its
   // questions after its other outputs.
   questions() {
@@ -484,7 +495,19 @@ function baseVersions(index, runs) {
   return out;
 }
 
+// runNumber returns the run's number, `run.number` of `qory work-item show`, which it reads
+// through the cache of lib/lock-cache.cjs, as other checks read the work item. Only a check
+// inside the wall of a run reads it: a push, end --offline and a check outside a run get null,
+// and so does a work item that cannot be read or that has no whole number of 1 or more there.
+function runNumber(context) {
+  if (context.mode !== 'check' || context.offline || !(context.walled || walled)()) return null;
+  const { item } = lockCache.workItem(lockCache.ioOf(context), 'check',
+    () => workItemShow(qoryPath(), context.env, context.spawn));
+  const number = isObject(item) && isObject(item.run) ? item.run.number : undefined;
+  return Number.isInteger(number) && number > 0 ? number : null;
+}
+
 module.exports = {
   BadQuestions, Context, DESTINATION_ID, HARNESS_REPORT, baseVersions, counts,
-  inputsDestinations, lacks, readObject, withdrawn,
+  inputsDestinations, lacks, readObject, runNumber, withdrawn,
 };

@@ -18,6 +18,7 @@ The `software` stack has this module. Without it, a stack has no agent for the r
 | [`scripting-demos`][] | skill | Writes, runs and freezes a demo script per scenario. |
 | [`browser-demo-author`][] | agent | Writes the browser actions of one demo script. |
 | [`settings.json`][] | settings | Lets Claude Code use the skill and the agent. |
+| [`step-roles.json`][] | data | Lists the skill and the role of a `script:` step. |
 
 The agent `check-reviewer` of `software-factory` reviews each demo script. A change to a
 frozen script is a correction, at most 2 per scenario, and `check-reviewer` reviews it too.
@@ -25,3 +26,4 @@ frozen script is a correction, at most 2 per scenario, and `check-reviewer` revi
 [`scripting-demos`]: skills/scripting-demos/SKILL.md
 [`browser-demo-author`]: agents/browser-demo-author.md
 [`settings.json`]: settings/claude/settings.json
+[`step-roles.json`]: step-roles.json

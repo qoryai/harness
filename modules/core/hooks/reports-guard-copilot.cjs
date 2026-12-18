@@ -4,6 +4,9 @@
 // permissionDecisionReason. With no decision, the call runs.
 'use strict';
 
+const failed = require('./hook-env.cjs').load();
+// The hook runs as outside a run; stderr shows why.
+if (failed) process.stderr.write(`${failed.stack || failed}\n`);
 const { readGuardInput, safeDecide } = require('./reports-guard.cjs');
 
 const KINDS = {
@@ -18,14 +21,13 @@ const TYPED = new Set(['write_bash', 'write_powershell']);
 function typed(args) {
   const texts = typeof args === 'string' ? [args] : Object.values(args || {});
   for (const text of texts.filter((one) => typeof one === 'string')) {
-    const reason = safeDecide({ kind: 'shell', args: { command: text }, cwd });
+    const reason = safeDecide({ kind: 'shell', args: { command: text } });
     if (reason) return reason;
   }
   return null;
 }
 
 const { input, reason: unreadable } = readGuardInput();
-const cwd = typeof input.cwd === 'string' ? input.cwd : undefined;
 let args = input.toolArgs;
 if (typeof args === 'string') {
   try {
@@ -35,6 +37,6 @@ if (typeof args === 'string') {
   }
 }
 const reason = unreadable || (TYPED.has(input.toolName) ? typed(args)
-  : safeDecide({ kind: KINDS[input.toolName], args, cwd }));
+  : safeDecide({ kind: KINDS[input.toolName], args }));
 process.stdout.write(`${JSON.stringify(reason
   ? { permissionDecision: 'deny', permissionDecisionReason: reason } : {})}\n`);

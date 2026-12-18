@@ -88,14 +88,12 @@ const NO_FILM = NO_BROWSER || (FFMPEG && FFPROBE ? false : 'no ffmpeg and ffprob
 const P01 = {
   text: 'The dev container has no browser, so the run could not open the app.',
   action: 'run_again',
-  fix: 'Add a browser to .devcontainer/devcontainer.json, then run another round.',
+  fix: 'Add a browser to .devcontainer/devcontainer.json.',
 };
 const P02_TEXT = 'The app did not start in the dev container, so the run could not check the app.';
 const P03_FIX = 'Ask an owner or admin of your organisation to add each sign-in variable with ' +
-  'the prefix AGENT_ in Workspace settings > Secrets and variables > Variables, then run ' +
-  'another round.';
-const P03_SETUP_FIX = 'Make the sign-in of the app work with the variables set, then run ' +
-  'another round.';
+  'the prefix AGENT_ in Workspace settings > Secrets and variables > Variables.';
+const P03_SETUP_FIX = 'Make the sign-in of the app work with the variables set.';
 const p03SetupText = (names) => `The sign-in of the app failed with the values of ${names} ` +
   'set in the workspace\'s variables.';
 const p03Text = (names) => 'The run could not sign in to the app: the workspace has no ' +
@@ -266,8 +264,8 @@ test('preflight: with the app stopped, the session ends escalate with the point 
     'container.');
   assert.match(why, new RegExp('^the command exited with 1 before the address of the app ' +
     'returned a response\\. The output of the command is in .*serve\\.log\\.$'));
-  assert.equal(fix, `The fix of its point: Make ${command} start the app in the dev container, ` +
-    'then run another round.');
+  assert.equal(fix, `The fix of its point: Make ${command} start the app in the dev ` +
+    'container.');
   assert.equal(done.last, 'Checked the browser and the app: 1 of 2 parts is missing, and ' +
     'points.json has a point run_again for each.');
   assert.match(fs.readFileSync(path.join(here.root, '.reports/preflight/serve.log'), 'utf8'),
@@ -277,8 +275,7 @@ test('preflight: with the app stopped, the session ends escalate with the point 
   assert.deepEqual(Object.keys(point), ['text', 'action', 'fix']);
   assert.equal(point.text, P02_TEXT);
   assert.equal(point.action, 'run_again');
-  assert.equal(point.fix, `Make ${command} start the app in the dev container, then run ` +
-    'another round.');
+  assert.equal(point.fix, `Make ${command} start the app in the dev container.`);
   // The session checks the points, then the end check sends them with the verdict escalate.
   const file = path.join(here.root, 'points.json');
   const checked = call(['check', 'points', file], { cwd: here.dir });
@@ -364,28 +361,24 @@ test('preflight: a serve command or a variable name that breaks the text of a po
     assert.equal(done.status, 0, `${point.fix}\n${done.out}`);
   };
   const fallback = 'Make the serve command of the build plan start the app in the dev ' +
-    'container, then run another round.';
-  for (const command of ['node . --port 3000', '`npm run dev`', 'npm run **dev**',
-    'npm run __dev__', 'make q1', 'cd web && npm start # d-1', `npm run ${'x'.repeat(500)}`,
-    'npm run dev\nrm -rf /', '[dev](http://x.test)', '![dev](x.png)']) {
-    const point = preflight.pointOf('app', command, { agents: new Set(),
-      rules: LIBRARY.pointRules({ ids: ['ac', 'd', 'step', 'scenario', 'decision'] }) });
+    'container.';
+  for (const command of [`npm run ${'x'.repeat(500)}`, 'npm run dev\nrm -rf /']) {
+    const point = preflight.pointOf('app', command);
     assert.equal(point.fix, fallback, command);
     checks(point);
   }
-  const kept = preflight.pointOf('app', 'npm run dev -- --port 3000', { agents: new Set(),
-    rules: LIBRARY.pointRules() });
-  assert.equal(kept.fix, 'Make npm run dev -- --port 3000 start the app in the dev container, ' +
-    'then run another round.');
-  checks(kept);
-  const names = preflight.pointOf('signIn', 'DEMO__PASSWORD', { agents: new Set(),
-    rules: LIBRARY.pointRules() });
+  for (const command of ['npm run dev -- --port 3000', '`npm run dev`', 'npm run __dev__']) {
+    const kept = preflight.pointOf('app', command);
+    assert.equal(kept.fix, `Make ${command} start the app in the dev container.`);
+    checks(kept);
+  }
+  const long = 'DEMO_'.repeat(100);
+  const names = preflight.pointOf('signIn', long);
   assert.equal(names.text, 'The run could not sign in to the app: the workspace has no AGENT_ ' +
     'variable with a value for the sign-in variables of the demo scripts.');
   assert.equal(names.fix, P03_FIX);
   checks(names);
-  const setup = preflight.pointOf('signInSetup', 'DEMO__PASSWORD', { agents: new Set(),
-    rules: LIBRARY.pointRules() });
+  const setup = preflight.pointOf('signInSetup', long);
   assert.equal(setup.text, 'The sign-in of the app failed with the values of the sign-in ' +
     'variables of the demo scripts set in the workspace\'s variables.');
   assert.equal(setup.fix, P03_SETUP_FIX);
@@ -423,7 +416,8 @@ test('preflight: the setups that type a variable count once, with their scenario
 // entry returns the entry of index.json for name of demo-script, with a version of each
 // number of numbers, each [number, fields].
 const entry = (name, numbers) => ({ type: 'demo-script', name, approved_version: null,
-  newest_version: numbers.length ? Math.max(...numbers.map(([number]) => number)) : null,
+  newest_version: Math.max(0, ...numbers.filter(([, fields = {}]) => fields.cancelled !== true)
+    .map(([number]) => number)) || null,
   versions: numbers.map(([number, fields = {}]) => ({ id: `av_${name}_${number}`, number,
     ...fields })) });
 
@@ -601,8 +595,7 @@ const outsidePoint = (address, origin) => ({
   text: `The sign-in of the app at ${address} opens ${origin}, and the run may open only the ` +
     'app\'s pages.',
   action: 'run_again',
-  fix: `Make the app's sign-in work in the dev container without leaving ${address}, then run ` +
-    'another round.',
+  fix: `Make the app's sign-in work in the dev container without leaving ${address}.`,
 });
 
 // The fix of the key stop that the tests of runScript pass, as film passes it.
@@ -793,7 +786,7 @@ function runner(spec, { ms, env = {} } = {}) {
     child.stderr.on('data', () => {});
     child.stdin.end(JSON.stringify(spec));
     if (ms) setTimeout(() => child.kill('SIGTERM'), ms);
-    child.on('exit', (status, signal) => resolve({ status, signal, out }));
+    child.on('close', (status, signal) => resolve({ status, signal, out }));
   });
 }
 
@@ -870,6 +863,26 @@ test('preflight: serve gets every variable but the credentials and typed ones', 
   }
   // The mark of lib/supervise.cjs is the one name of qory, which the runner sets.
   assert.deepEqual(given.filter(runKey), ['QORY_CHECK_MARK']);
+  assert.equal(await isFree(port), true);
+});
+
+test('preflight: serve gets no variable that marks an agent', async () => {
+  const agent = Object.values(JSON.parse(fs.readFileSync(path.join(SKILL,
+    'agent-variables.json'), 'utf8'))).flat();
+  const here = checkout();
+  const port = await freePort();
+  const names = path.join(here.dir, 'names.json');
+  const spec = appSpec(here, port, port);
+  spec.serve.command = `node -e 'require("fs").writeFileSync(${JSON.stringify(names)}, ` +
+    `JSON.stringify(Object.keys(process.env)))'; ${spec.serve.command}`;
+  const ran = await runner(spec, { env: { ...Object.fromEntries(agent.map((name) => [name, '1'])),
+    CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', APP_NOTE: 'plain' } });
+  assert.equal(ran.status, 0);
+  assert.equal(JSON.parse(ran.out).app.started, true, ran.out);
+  const given = JSON.parse(fs.readFileSync(names, 'utf8'));
+  assert.deepEqual(agent.filter((name) => given.includes(name)), []);
+  assert.ok(['APP_NOTE', 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS'].every((name) =>
+    given.includes(name)));
   assert.equal(await isFree(port), true);
 });
 
@@ -1024,6 +1037,20 @@ test('preflight: SIGTERM while the runner waits for the app stops the app', asyn
   assert.equal(ran.status, 1);
   assert.equal(ran.out, '');
   assert.equal(await isFree(port), true);
+});
+
+test('preflight: a serve command gets 12 s to stop after SIGTERM, more than Docker gives a container', async () => {
+  const here = checkout();
+  const port = await freePort();
+  // The command writes its mark 10.5 s after SIGTERM: past Docker's stop timeout of 10 s,
+  // and 1.5 s before the SIGKILL.
+  const spec = appSpec(here, port, port);
+  spec.serve.command = `trap 'sleep 10.5; echo stopped > stopped.txt; exit 0' TERM; ` +
+    `${spec.serve.command} & wait`;
+  const ran = await runner(spec);
+  assert.equal(ran.status, 0);
+  assert.equal(JSON.parse(ran.out).app.started, true);
+  assert.equal(fs.readFileSync(path.join(here.dir, 'stopped.txt'), 'utf8'), 'stopped\n');
 });
 
 // until resolves once check returns true, or rejects after ms.
@@ -1507,8 +1534,7 @@ test('preflight verb: with the app stopped, the session ends escalate, and the p
   const file = path.join(here.root, 'points.json');
   const [point] = points(here.root);
   assert.equal(point.text, P02_TEXT);
-  assert.equal(point.fix, `Make ${command} start the app in the dev container, then run ` +
-    'another round.');
+  assert.equal(point.fix, `Make ${command} start the app in the dev container.`);
   assert.ok(fs.existsSync(path.join(here.root, '.reports/preflight/serve.log')));
   // Nothing goes to the folder of the pulled artifacts.
   assert.equal(fs.existsSync(path.join(pinned, 'points.json')), false);
@@ -1544,7 +1570,7 @@ test('demo run: a script that passes prints its sha256, and a step that fails ge
     `.demo/scenario-1.json is ${crypto.createHash('sha256').update(text).digest('hex')}.`);
   draft([{ do: 'click', target: '#nothing' }]);
   const failed = call(['demo', 'run', 'scenario-1', '--artifacts', pinned], deps);
-  assert.equal(failed.status, 1, failed.out + failed.err);
+  assert.equal(failed.status, 0, failed.out + failed.err);
   const lines = failed.out.trim().split('\n');
   assert.equal(lines[0], 'Fix step 1 in .demo/scenario-1.actions.json, then run demo write ' +
     'scenario-1.');
@@ -1555,7 +1581,7 @@ test('demo run: a script that passes prints its sha256, and a step that fails ge
     { do: 'click', target: '#nothing' }]);
   fs.writeFileSync(path.join(here.root, '.demo', 'scenario-1.json'), JSON.stringify(one));
   const setup = call(['demo', 'run', 'scenario-1', '--artifacts', pinned], deps);
-  assert.equal(setup.status, 1, setup.out + setup.err);
+  assert.equal(setup.status, 0, setup.out + setup.err);
   assert.equal(setup.out.trim().split('\n')[0],
     'Fix the setup in .demo/scenario-1.actions.json, then run demo write scenario-1.');
 });
@@ -2112,6 +2138,59 @@ test('film: a step that fails keeps the film up to it for the review, with the s
   assert.equal(JSON.parse(fs.readFileSync(path.join(kept, 'failed.json'), 'utf8')).step, 2);
 });
 
+test('film steps: films the demo scripts of the inputs against the running app, into the output folder', { skip: NO_FILM }, async () => {
+  // Catches: a step film that starts the app again, which fails as another process answers at
+  // the address, or that leaves the frames of the capture in the output folder that qory copies.
+  const here = await filming([]);
+  const app = childProcess.spawn(process.execPath, ['app/server.cjs'],
+    { cwd: here.dir, env: here.deps.env, stdio: 'ignore' });
+  const address = `http://127.0.0.1:${here.deps.env.APP_PORT}/`;
+  try {
+    for (let tries = 0; tries < 50; tries += 1) {
+      const up = await new Promise((resolve) => http.get(address, (response) => {
+        response.resume();
+        resolve(true);
+      }).on('error', () => resolve(false)));
+      if (up) break;
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+    }
+    const inputs = path.join(tmp, `inputs-${++folders}`);
+    // A scenario with the evidence pictures gets a film too, for a step that a picture
+    // cannot show.
+    for (const one of [scenario('scenario-1', 'film', ...CLOCK),
+      scenario('scenario-2', 'pictures', ...ORDERS)]) {
+      const file = path.join(inputs, 'demo-script', one.scenario, 'v1', `${one.scenario}.json`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(one));
+    }
+    const output = path.join(tmp, `output-${++folders}`);
+    fs.mkdirSync(output);
+    // qory gives the step the run variable AGENT_DEMO_PASSWORD, which the sign-in types as
+    // DEMO_PASSWORD.
+    const { DEMO_PASSWORD: password, ...rest } = here.deps.env;
+    const done = call(['film', 'steps'], { ...here.deps, env: { ...rest,
+      AGENT_DEMO_PASSWORD: password, QORY_APP_ADDRESS: address, QORY_STEP_INPUTS: inputs,
+      QORY_STEP_OUTPUT: output } });
+    assert.equal(done.status, 0, done.out + done.err);
+    const result = JSON.parse(fs.readFileSync(path.join(here.dir, '.qory', 'film-steps.json'),
+      'utf8'));
+    assert.deepEqual(result.scenarios.map((one) => [one.scenario, one.status]),
+      [['scenario-1', 0], ['scenario-2', 0]], done.out);
+    assert.match(result.scenarios[0].output, /^Filmed scenario-1: 2 steps in .*\.vtt\.\n/);
+    assert.match(result.scenarios[1].output, /, and a picture after each step\.\n/);
+    const film = path.join(output, 'scenario-1');
+    assert.deepEqual(fs.readdirSync(film).sort(), ['frames', 'scenario-1.mp4', 'scenario-1.vtt']);
+    assert.deepEqual(fs.readdirSync(path.join(film, 'frames')).sort(), ['step-1-reached.png',
+      'step-1-start.png', 'step-2-reached.png', 'step-2-start.png']);
+    const pictures = path.join(output, 'scenario-2');
+    assert.deepEqual(fs.readdirSync(pictures).sort(), ['frames', 'scenario-2-step-1.png',
+      'scenario-2.mp4', 'scenario-2.vtt']);
+    assert.ok(probe(path.join(pictures, 'scenario-2.mp4')).seconds > 0);
+  } finally {
+    app.kill();
+  }
+});
+
 test('film pages: a picture of each page at each width, after the sign-in of the first script', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
   const done = call(['film', 'pages', '/orders', '/clock', '--artifacts', here.plan], here.deps);
@@ -2344,9 +2423,9 @@ test('film: the pictures have the names that screenshot reads, and running-check
   const skill = fs.readFileSync(path.join(MODULES,
     'software-factory/skills/running-checks/SKILL.md'), 'utf8');
   assert.ok(skill.includes('<qory> artifact push screenshot --name <id> ' +
-    '<folder>/.film/<id>/<id>-step-*.png'), 'the push of the pictures');
-  assert.ok(skill.includes('<qory> artifact push demo-video --name <id> \\\n  ' +
-    '<folder>/.film/<id>/<id>.mp4 <folder>/.film/<id>/<id>.vtt'), 'the push of the film');
+    '<film>/<id>-step-*.png'), 'the push of the pictures');
+  assert.ok(skill.includes('<qory> artifact push demo-video --name <id> ' +
+    '<film>/<id>.mp4 <film>/<id>.vtt'), 'the push of the film');
 });
 
 test('replay: an open of a step outside the App address fails, and an open under it passes', async () => {
@@ -2634,8 +2713,8 @@ function serveCalls() {
   const pinned = pinnedPlan([], 'node app/server.cjs');
   return { here, calls: [['preflight', ['preflight', '--artifacts', pinned], 'Build'],
     ['demo run', ['demo', 'run', 'scenario-1', '--artifacts', pinned], 'Build'],
-    ['film', ['film', 'scenario-1', '--artifacts', pinned], 'capture-demos'],
-    ['film pages', ['film', 'pages', '/', '--artifacts', pinned], 'capture-demos']] };
+    ['film', ['film', 'scenario-1', '--artifacts', pinned], 'record-demos'],
+    ['film pages', ['film', 'pages', '/', '--artifacts', pinned], 'record-demos']] };
 }
 
 const NO_ADDRESS = 'Add the line "App address: <url>" to ## Summary of the build plan, then ' +
@@ -2703,17 +2782,17 @@ test('preflight, demo run, film and film pages stop in a review session before t
   }
 });
 
-test('preflight, film and film pages in capture-demos run as outside a session, off the base ' +
+test('preflight, film and film pages in record-demos run as outside a session, off the base ' +
   'too', () => {
-  // Catches: a stop that also applies to capture-demos, which films the app of the change, and
+  // Catches: a stop that also applies to record-demos, which films the app of the change, and
   // step results taken as the mark of a review session: as the first session of a Verify run,
-  // capture-demos has qory.step_results and no qory.review_session.
+  // record-demos has qory.step_results and no qory.review_session.
   // In the run, the build plan is the one of qory.start_artifacts, which --inputs gives; outside
   // a run, a home with no inputs.json, the same call reads the same plan.
   const { here, calls } = serveCalls();
   const pinned = calls[0][1].at(-1);
   for (const steps of [{}, { step_results: path.join(tmp, 'steps') }]) {
-    const env = serveHome({ workflow: { name: 'capture-demos' },
+    const env = serveHome({ workflow: { name: 'record-demos' },
       branch_base: { commit: 'b'.repeat(40), tree: 'c'.repeat(40) },
       start_commits: [{ path: here.dir, commit: 'a'.repeat(40) }], start_artifacts: pinned,
       ...steps });

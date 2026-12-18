@@ -1,9 +1,10 @@
 // The findings of the review of a change, as qory writes them from the findings of the work
-// item: open-findings.json beside inputs.json, the open findings of every stage, and the file
-// of qory.review_session.previous_findings, the reviewers' open findings of the stage and those
-// that a run closed. The verbs findings open, findings round and panel read them with readOpen.
-// findings round reads the report of each reviewer, a JSON file in the review report format of
-// qory's contract review-report.schema.json, with the rules of reportProblem.
+// item: open-findings.json beside inputs.json, the open and accepted findings of every stage,
+// and the file of qory.review_session.previous_findings, the reviewers' open findings of the
+// stage and those that a run or a person closed. The verbs findings open, findings round and
+// panel read them with readOpen. findings round reads the report of each reviewer, a JSON
+// file in the review report format of qory's contract review-report.schema.json, with the
+// rules of reportProblem.
 'use strict';
 
 const {
@@ -36,10 +37,9 @@ const CLOSE_STATES = ['fixed', 'dismissed'];
 const REASON = [1, 1000];
 const FINDING_MEMBERS = ['id', 'severity', 'quote', 'problem', 'fix', 'proof', 'point', 'file',
   'line'];
-// The forms of a proof; a blocking finding has one of the first two. The character after the
-// colon and space is not an ASCII space, as \s of the format's Go pattern matches only those.
+// The forms of a proof. The character after the colon and space is not an ASCII space, as \s
+// of the format's Go pattern matches only those.
 const PROOF = /^(failing check|failing input|broken rule): [^\t\n\f\r ]/u;
-const BLOCKING_PROOF = /^(failing check|failing input): /u;
 // The members of a finding that are text, with their least and most characters.
 const TEXTS = { quote: [1, 2000], problem: [1, 2000], fix: [1, 2000], proof: [0, 1000],
   point: [1, 500], file: [1, 300] };
@@ -133,9 +133,6 @@ function reportProblem(data, name, known) {
       return `${which} has a proof that starts with none of failing check, failing input and ` +
         'broken rule';
     }
-    if (finding.severity === 'blocking' && !BLOCKING_PROOF.test(finding.proof)) {
-      return `${which} is blocking with a proof that is a broken rule`;
-    }
     for (const key of ['point', 'file']) {
       if (finding[key] !== undefined && OFF_LINE.test(finding[key])) {
         return `${which} has a ${key} with a tab, a line break or another control or format ` +
@@ -203,11 +200,12 @@ function findingKinds(added = []) {
 
 // readOpen reads the parsed findings file called name, which qory wrote, and returns its round
 // and each finding, { id, stage, source, from, severity, state, point, proof, file, line,
-// disputed, replies }, or throws Missing with the fix when the file is in another form. kinds
-// is the map of findingKinds: a source of another kind is a fault. from is the source as a
-// line shows it: the label of its kind and its name, or the name alone, such as suite. Texts
-// are plain, the point cut to POINT_TEXT, and proof is null when it is empty. fix is the first
-// line of the fault.
+// disputed, replies, person }, or throws Missing with the fix when the file is in another
+// form. kinds is the map of findingKinds: a source of another kind is a fault. from is the
+// source as a line shows it: the label of its kind and its name, or the name alone, such as
+// suite. Texts are plain, the point cut to POINT_TEXT, and proof is null when it is empty.
+// person is true for a finding that a person closed: closed_by is person, or the state is
+// accepted, which only a person sets. fix is the first line of the fault.
 function readOpen(data, name, kinds,
   fix = 'Give findings open the open-findings.json that qory wrote.') {
   const broken = (detail) => new Missing(`${fix}\n${short(plain(name), 60)} ${detail}.`);
@@ -268,7 +266,8 @@ function readOpen(data, name, kinds,
       file: finding.file === undefined ? null : plain(finding.file),
       line: finding.line === undefined ? null : finding.line, disputed: finding.disputed,
       replies: finding.replies.map((one) => ({ kind: one.kind, reason: plain(one.reason),
-        round: one.round })) };
+        round: one.round })),
+      person: finding.closed_by === 'person' || finding.state === 'accepted' };
   });
   return { round: data.round, findings: found };
 }

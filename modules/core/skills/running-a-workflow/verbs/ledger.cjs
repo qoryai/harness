@@ -1,7 +1,6 @@
 // step and resume: the frame of the ledger of a session's steps. The frame keeps the rows:
 // the pass of each id, the run and the session that started it, the state, the agent starts,
-// the report, the replays, the 101st row and the escalation ledger-full. A skill adds the
-// rest with the member ledger of its workflow-checks.cjs: the type and its schema, which
+// the report and the replays. A skill adds the rest with the member ledger of its workflow-checks.cjs: the type and its schema, which
 // allows the members run and session, the ids, the members that state where a step
 // started and ended, and the checks of edits made outside a step. With no such skill, step and
 // resume exit 3.
@@ -11,23 +10,36 @@
 // - id: the pattern of a step id; ids: examples of ids, for the line of a wrong id;
 // - check(data): the schema findings of a ledger;
 // - flags: more flags of step end, each { member, valid(value), wrong };
+// - folder(name): whether name, the value of --folder of step begin and step end, has the form
+//   of the name of a folder of the run, where the step runs, which start, replay and finish
+//   get as folder; without it, --folder is a wrong argument;
 // - origin(io): at resume, where the session starts, as JSON, which the mark keeps;
-// - start(io, { ledger, mine, origin, crashed, id, inputs }): before a new row, { findings,
-//   members }, where mine is the rows that this session started, origin is what origin
-//   returned at resume, crashed is the rows that a session of the same run started and left
-//   running, which resume of this session marked failed, id is the id of the new row, and
-//   inputs is the argument --inputs, or undefined;
-// - replay(io, row): whether a done row with the same inputs replays;
+// - start(io, { ledger, mine, origin, crashed, id, workflow, run, inputs, folder }): before a
+//   new row, { findings, members, answer }, where answer is true when the findings only answer
+//   the call, such as with a command for the session to run, mine is the rows that this session
+//   started, origin is what origin returned at resume, crashed is the rows that a session of
+//   the same run started and left running, which resume of this session marked failed, id,
+//   workflow and run are those of the new row, inputs is the argument --inputs, or undefined,
+//   and folder the argument --folder, or undefined;
+// - replay(io, row, steps, folder): whether a done row with the same inputs replays, where
+//   steps is the rows of the ledger and folder the argument --folder, or undefined;
+// - files(io, { id, workflow }): the files of the harness that rule the step id of workflow,
+//   such as its skill and the agent files of its roles, which the session may not be allowed
+//   to read: step begin adds their hashes to the inputs after the files that the call lists;
 // - model(io, agent): the model of a start of agent, which step end adds to each --attempt,
 //   or unknown;
-// - finish(io, { ledger, place, state, report, root, values }): at step end, { findings,
-//   members }, where report is the text of --report, or null when the call has none or it is
-//   too long, root is the artifact folder, and values has the values of flags by member;
-// - point(io, { ledger, root }): the point { text, action, fix } that step begin writes at
-//   the 101st row;
-// - pin(io, { inputs, artifacts }): at step begin, before any change, the io that point reads
-//   the build plan with, from the arguments --inputs and --artifacts, which may be undefined.
-//   Without pin, step begin exits 2 for either argument.
+// - finish(io, { ledger, place, state, report, root, values, folder, origin }): at step end,
+//   { findings, members, answer, report }, where report is the text of --report, or null when
+//   the call has none or it is too long, root is the artifact folder, values has the values of
+//   flags by member, folder is the argument --folder, or undefined, and origin what origin
+//   returned at resume. A report that finish returns is the report that the row keeps.
+//   answer is true when the findings only answer the call, such as with the report to review;
+// - points: the kind of step by the name of each hook point inside a session: a done row of
+//   that kind, of the point's workflow, shows that the session reached the point, as the end
+//   check reads it (endHooks of lib/end.cjs);
+// - pin(io, { inputs, artifacts }): at step begin, before any change, reads the arguments
+//   --inputs and --artifacts, which may be undefined. Without pin, step begin exits 2 for
+//   either argument.
 //
 // .reports/build-ledger.json, the copy of the draft, and .reports/ledger.json, the mark, each
 // have a lock: the file with .lock at its end, as withLock of lib/base.cjs takes it. step
@@ -45,19 +57,13 @@ const path = require('node:path');
 
 const {
   CONTROL_ALL, Missing, REFUSED_ALL, artifactFolder, cut, inside, isObject, plural, qoryPath,
-  quote, short, withLock, workItemShow, writeJson,
+  quote, short, withLock, workItemShow,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
+const lockCache = require('../lib/lock-cache.cjs');
 const { runId } = require('../lib/run-id.cjs');
 
-// The limits of the rows that the frame keeps.
-const MAX_ROWS = 100;
-const MAX_ESCALATIONS = 20;
-const MAX_REPLAYS = 100;
-const MAX_ATTEMPTS = 3;
-const MAX_PUSHED = 4;
 const MAX_VERSION = 999999;
-const MAX_POINTS = 20;
 
 // The kinds of the notes of `work-item show` that a person wrote, "the notes" of the skill
 // running-a-workflow, which step begin --notes reads.
@@ -71,14 +77,14 @@ const REPORT_BYTES = 8192;
 const WORKFLOW = /^[a-z][a-z0-9-]{0,54}$/;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const NAME_LENGTH = 32;
+// The prefix of the runtime before the name of an agent, such as harness: in
+// harness:questions-writer: --attempt takes the name that the session started, and keeps the
+// name after the prefix.
+const PREFIX = /^[A-Za-z0-9][A-Za-z0-9._-]*:/;
 const TIERS = ['light', 'balanced', 'thinking'];
 
 // The longest finding line, so that each line keeps a quote of a value whole.
 const FINDING = 196;
-
-// The line of step begin for the 101st row, which the ledger refuses.
-const FULL = `Start no new step: the ledger has ${MAX_ROWS} rows, its limit. End the session ` +
-  'with escalate.';
 
 // The mark of a session, which resume writes and the other verbs read. Only the frame reads it,
 // and no push sends it. It stays in the artifact folder after the session, so it contains the
@@ -246,8 +252,7 @@ function readMark(io, root) {
   }
   if (!isObject(data) || typeof data.run !== 'string' || !Number.isInteger(data.session) ||
       !Object.hasOwn(data, 'origin') || !Array.isArray(data.rows) ||
-      !Array.isArray(data.replayed) || !Array.isArray(data.crashed) ||
-      typeof data.full !== 'boolean') {
+      !Array.isArray(data.replayed) || !Array.isArray(data.crashed)) {
     throw new Missing('Run checks.cjs resume first, once at the start of the session.\nThe ' +
       `artifact folder has no ${MARK} that resume writes.`);
   }
@@ -298,7 +303,13 @@ function push(io, root, ledger, rows, verb) {
   try {
     const file = path.join(folder, ledger.file);
     fs.writeFileSync(file, text);
-    qory(io, ledger, 'push', verb, file);
+    // The push changes the work item: the cache of the run keeps it no longer.
+    lockCache.forgetWorkItem(io, verb);
+    try {
+      qory(io, ledger, 'push', verb, file);
+    } finally {
+      lockCache.forgetWorkItem(io, verb);
+    }
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
@@ -306,10 +317,13 @@ function push(io, root, ledger, rows, verb) {
 }
 
 // inputs returns the SHA-256 of the JSON list of the SHA-256 of each file, in the order given,
+// then of each file of harnessFiles, the files of the harness that files of the hook returns,
 // then `note <id>` for each id of notes, sorted, so the order that qory prints counts for
-// nothing. Paths differ from one machine to the next, so only the bytes count. With no note,
-// the list is that of the files alone.
-function inputs(io, files, notes = []) {
+// nothing. Paths differ from one machine to the next, so only the bytes count. A file of
+// harnessFiles that cannot be read is left out, as the hook leaves out a missing one. With no
+// note, the list is that of the files alone.
+function inputs(io, files, notes = [], harnessFiles = []) {
+  const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
   const hashes = files.map((file) => {
     let bytes;
     try {
@@ -318,8 +332,15 @@ function inputs(io, files, notes = []) {
       throw new Missing(`Name input files that exist and can be read.\n${quote(file)} cannot ` +
         'be read.');
     }
-    return crypto.createHash('sha256').update(bytes).digest('hex');
+    return hash(bytes);
   });
+  for (const file of harnessFiles) {
+    try {
+      hashes.push(hash(fs.readFileSync(file)));
+    } catch {
+      // Left out.
+    }
+  }
   const list = [...hashes, ...[...notes].sort().map((id) => `note ${id}`)];
   return crypto.createHash('sha256').update(JSON.stringify(list)).digest('hex');
 }
@@ -327,7 +348,8 @@ function inputs(io, files, notes = []) {
 // noteIds returns the id of each note of `<qory> work-item show` that a person wrote with a
 // text that is not blank: "the notes" of the skill running-a-workflow. Qory Apiary lists only
 // the open notes, and qory prints them. It throws the lines to run when the command fails, as
-// qory does for the ledger, or when such a note has no id.
+// qory does for the ledger, or when such a note has no id. It reads the work item from qory
+// each time, never from the cache of lib/lock-cache.cjs, which a process of an agent can write.
 function noteIds(io) {
   const program = io.qory || qoryPath();
   const { ran, item } = workItemShow(program, io.env);
@@ -359,81 +381,29 @@ const highest = (rows, id) => rows.steps.filter((row) => row.id === id)
 
 // ---- step begin -----------------------------------------------------------------------------
 
-// fullPoint adds point to points.json at the top of the artifact folder, after the points of a
-// points.json that is a list, unless a point has its text. At the limit of 20 points, the
-// point of the full ledger replaces the last points, and fullPoint returns a finding for each
-// point it removed.
-function fullPoint(root, point) {
-  const file = path.join(root, 'points.json');
-  let list = [];
-  try {
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (Array.isArray(data)) list = data;
-  } catch {
-    // A new list.
-  }
-  const findings = [];
-  if (!list.some((one) => isObject(one) && one.text === point.text)) {
-    const head = 'Raise a point that step begin removed again in the next session.\n' +
-      `points.json had ${MAX_POINTS} points, its limit, so step begin removed the point for ` +
-      'the point of the full ledger.\nThe point is ';
-    for (const one of list.slice(MAX_POINTS - 1)) {
-      const text = isObject(one) && typeof one.text === 'string' ? one.text : JSON.stringify(one);
-      const room = Math.max(FINDING - [...'The point is '].length - 3, 10);
-      findings.push(`${head}"${cut(String(text).replace(CONTROL_ALL, ' ').trim(), room)}".`);
-    }
-    list = [...list.slice(0, MAX_POINTS - 1), point];
-  }
-  writeJson(file, list);
-  return findings;
-}
-
-// full refuses the 101st row: it writes the point, which point of the hook reads with planIo,
-// records ledger-full once per session, and returns the refusal, with a finding for a failed
-// push of the escalation.
-function full(io, planIo, root, ledger, rows, mark, workflow) {
-  const findings = [];
-  try {
-    findings.push(...fullPoint(root, ledger.point(planIo, { ledger: rows, root })));
-  } catch (error) {
-    if (!(error instanceof Missing)) throw error;
-    findings.push(error.message);
-  }
-  if (!mark.full && rows.escalations.length < MAX_ESCALATIONS) {
-    rows.escalations.push({ workflow, reason: 'ledger-full', at: now() });
-    try {
-      push(io, root, ledger, rows, 'step begin');
-      mark.full = true;
-      writeMark(root, mark, 'step begin');
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-      findings.push(error.message);
-    }
-  }
-  return { status: 1, findings, last: FULL };
-}
-
-// begin returns { status, findings, last, report }: 0 to run the step or to replay it, 1 when
-// no step may start. A replay prints the stored report before its last line. options has the
-// arguments --inputs and --artifacts, for pin of the hook, and --notes, which adds the notes of
-// the work item to the inputs.
+// begin returns { status, findings, last, report }: 0 to run the step or to replay it, and when
+// no step may start because the hook's start marks its findings as an answer, such as a command
+// for the session to run; else 1 when no step may start. A replay prints the stored report
+// before its last line. options has the arguments --inputs and --artifacts, for pin of the
+// hook, and --notes, which adds the notes of the work item to the inputs.
 function begin(io, id, workflow, files, options) {
   const ledger = hook(io);
-  const planIo = ledger.pin ? ledger.pin(io, options) : io;
+  if (ledger.pin) ledger.pin(io, options);
   const root = artifactFolder(io);
   const notes = options.notes ? noteIds(io) : null;
   return locked(io, root, ledger, 'step begin', () =>
-    beginLocked(io, planIo, root, ledger,
-      { id, workflow, files, notes, given: options.inputs }));
+    beginLocked(io, root, ledger,
+      { id, workflow, files, notes, given: options.inputs, folder: options.folder }));
 }
 
 // beginLocked is begin while the call holds the locks of the ledger. notes is the list of
-// noteIds for --notes, else null, and given is the argument --inputs. A step replays its highest
+// noteIds for --notes, else null, given is the argument --inputs, and folder the argument
+// --folder, or undefined. A step replays its highest
 // pass when that pass is done with the same inputs. With --notes, when the highest pass is done, it replays the done pass with
 // the highest number among those with the same inputs, also below it: a note that closed asks
 // for nothing new, and the work of the later pass stays. After a failed pass it replays none,
 // because the work of that pass may be on the head.
-function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, given }) {
+function beginLocked(io, root, ledger, { id, workflow, files, notes, given, folder }) {
   const mark = readMark(io, root);
   const rows = current(io, root, ledger);
   const open = rows.steps.findIndex((row) => row.state === 'running');
@@ -442,7 +412,8 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
     return { status: 1, findings: [], last: `End the step ${short(rows.steps[open].id, 22)}, ` +
       `row ${open + 1}, with step end, or run checks.cjs resume after a crash.` };
   }
-  const hash = inputs(io, files, notes || []);
+  const hash = inputs(io, files, notes || [], ledger.files ? ledger.files(io, { id, workflow })
+    : []);
   const top = highest(rows, id);
   // shortcut: a pass made while a note was open has no row with the inputs of the files alone,
   // so after all notes close no row matches, a new pass runs, and it fails with "the session
@@ -451,9 +422,9 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
   const same = notes && top && top.state === 'done' ? highest({ steps: rows.steps.filter((row) =>
     row.state === 'done' && row.inputs === hash) }, id) : null;
   const last = same || top;
-  if (last && last.state === 'done' && last.inputs === hash && ledger.replay(io, last)) {
-    if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last)) &&
-        last.replays < MAX_REPLAYS) {
+  if (last && last.state === 'done' && last.inputs === hash &&
+      ledger.replay(io, last, rows.steps, folder)) {
+    if (!mark.rows.includes(key(last)) && !mark.replayed.includes(key(last))) {
       last.replays += 1;
       push(io, root, ledger, rows, 'step begin');
       mark.replayed.push(key(last));
@@ -464,16 +435,13 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
       last: `Replay ${id} from pass ${last.pass}: start no agent and push nothing again; ` +
         `${has ? 'its report is above' : 'it has no report'}.` };
   }
-  if (rows.steps.length >= MAX_ROWS) {
-    return full(io, planIo, root, ledger, rows, mark, workflow);
-  }
   const mine = rows.steps.filter((row) => mark.rows.includes(key(row)));
   const crashed = rows.steps.filter((row) => mark.crashed.includes(key(row)));
   const start = ledger.start(io, { ledger: rows, mine, origin: mark.origin, crashed, id,
-    inputs: given });
+    workflow, run: mark.run, inputs: given, folder });
   if (start.findings.length) {
-    return { status: 1, findings: start.findings, last: `Started no row of ${id}: the ledger ` +
-      'is unchanged.' };
+    return { status: start.answer === true ? 0 : 1, findings: start.findings,
+      last: `Started no row of ${id}: the ledger is unchanged.` };
   }
   const pass = top ? top.pass + 1 : 1;
   // The run and the session of the mark, which readMark compared with sessionOf. With
@@ -493,16 +461,19 @@ function beginLocked(io, planIo, root, ledger, { id, workflow, files, notes, giv
     last: `Run ${id} as pass ${pass}: start its agent, then run step end.` };
 }
 
-// beginOptions returns { files, inputs, artifacts, notes } of the arguments of step begin after
-// the workflow: --inputs <path>, --artifacts <folder> and --notes, each at most once, wherever
-// they are, and the rest as the files of the step's inputs. It returns { wrong } with the fix
-// of a flag without a value or given twice.
-function beginOptions(args) {
-  const options = { files: [], inputs: undefined, artifacts: undefined, notes: false };
+// beginOptions returns { files, inputs, artifacts, folder, notes } of the arguments of step
+// begin after the workflow: --inputs <path>, --artifacts <folder>, --folder <name> and
+// --notes, each at most once, wherever they are, and the rest as the files of the step's
+// inputs. It returns { wrong } with the fix of a flag without a value or given twice, and of a
+// --folder that the form of folder of the ledger does not take.
+function beginOptions(ledger, args) {
+  const options = { files: [], inputs: undefined, artifacts: undefined, folder: undefined,
+    notes: false };
   const lines = {
     '--inputs': 'Give --inputs once, with the path of inputs.json from the prompt.',
     '--artifacts': 'Give --artifacts once, with the path of the folder of the pulled build ' +
       'plans.',
+    '--folder': FOLDER_LINE,
   };
   for (let at = 0; at < args.length; at += 1) {
     const flag = args[at];
@@ -518,7 +489,7 @@ function beginOptions(args) {
     const name = flag.slice(2);
     const value = args[at + 1];
     if (options[name] !== undefined || typeof value !== 'string' || !value ||
-        value.startsWith('-')) {
+        value.startsWith('-') || (name === 'folder' && !folderValid(ledger, value))) {
       return { wrong: lines[flag] };
     }
     options[name] = value;
@@ -526,6 +497,11 @@ function beginOptions(args) {
   }
   return options;
 }
+
+// The fix of a wrong --folder, and folderValid, whether name is a value of --folder that the
+// ledger takes: none without the hook folder.
+const FOLDER_LINE = 'Give --folder once, with the name of a folder of the run.';
+const folderValid = (ledger, name) => typeof ledger.folder === 'function' && ledger.folder(name);
 
 // ---- step end -------------------------------------------------------------------------------
 
@@ -541,7 +517,7 @@ function reportText(io, root, file) {
     real = fs.realpathSync(given);
   } catch (error) {
     if (error instanceof Missing) throw error;
-    throw new Missing(`Write the report first.\n${quote(file)} does not exist.`);
+    throw new Missing(`Name the report file that the agent wrote.\n${quote(file)} does not exist.`);
   }
   if (!inside(real, path.join(root, '.reports'))) {
     throw new Missing('Write the report under .reports of the artifact folder.\n' +
@@ -583,9 +559,10 @@ function failedReport(io, root, file, notes) {
   return report.text;
 }
 
-// end returns { status, findings, last }: 0 when it recorded the row, 1 with findings. A
-// failed step is always recorded: a report that cannot be read or is too long is left out, with
-// a line.
+// end returns { status, findings, last }: 0 when it recorded the row, 1 with findings. A call
+// whose findings finish marks as an answer, such as a reviewer to start, records nothing and
+// exits 0, with the last line "Recorded nothing.". A failed step is always recorded: a report
+// that cannot be read or is too long is left out, with a line.
 function end(io, id, state, options) {
   const ledger = hook(io);
   const root = artifactFolder(io);
@@ -595,7 +572,7 @@ function end(io, id, state, options) {
 
 // endLocked is end while the call holds the locks of the ledger.
 function endLocked(io, root, ledger, { id, state, options }) {
-  readMark(io, root);
+  const mark = readMark(io, root);
   const rows = current(io, root, ledger);
   let place = -1;
   rows.steps.forEach((row, at) => {
@@ -615,8 +592,12 @@ function endLocked(io, root, ledger, { id, state, options }) {
     if (report.finding) notes.push(report.finding);
   }
   const finish = ledger.finish(io, { ledger: rows, place, state, report: text,
-    reported: options.report !== undefined, root, values: options.values });
+    reported: options.report !== undefined, root, values: options.values,
+    folder: options.folder, origin: mark.origin });
   const findings = [...finish.findings, ...(state === 'failed' ? [] : notes)];
+  if (findings.length && finish.answer === true && findings.length === finish.findings.length) {
+    return { status: 0, findings, last: 'Recorded nothing.' };
+  }
   if (findings.length) {
     return { status: 1, findings, last: `Checked the step ${id}: the ledger is unchanged.` };
   }
@@ -624,7 +605,9 @@ function endLocked(io, root, ledger, { id, state, options }) {
   Object.assign(row, { state, ...finish.members, ...options.values, ended_at: now(),
     attempts: options.attempts.map((one) => ({ ...one, model: ledger.model(io, one.agent) })) });
   if (options.pushed.length) row.pushed = options.pushed;
-  if (text !== null) row.report = text;
+  // The hook may give the report that the row keeps, such as one with a line of its own.
+  if (typeof finish.report === 'string') row.report = finish.report;
+  else if (text !== null) row.report = text;
   push(io, root, ledger, rows, 'step end');
   return { status: 0, findings: notes, last: `Recorded ${id}, pass ${row.pass}, as ${state}, ` +
     `${notes.length ? 'with no report, ' : ''}and pushed the ledger.` };
@@ -632,13 +615,15 @@ function endLocked(io, root, ledger, { id, state, options }) {
 
 // endOptions returns { options } from the flags of step end, or { wrong } with the fix.
 function endOptions(ledger, rest) {
-  const options = { attempts: [], pushed: [], values: {} };
+  const options = { attempts: [], pushed: [], values: {}, folder: undefined,
+    inputs: undefined };
   const ok = (name) => NAME.test(name || '') && name.length <= NAME_LENGTH;
+  const own = ['--report', '--attempt', '--pushed', '--folder', '--inputs'];
   for (let at = 0; at < rest.length; at += 2) {
     const [flag, value] = [rest[at], rest[at + 1]];
     const more = ledger.flags[flag];
-    if (flag !== '--report' && flag !== '--attempt' && flag !== '--pushed' && !more) {
-      const all = ['--report', '--attempt', '--pushed', ...Object.keys(ledger.flags)];
+    if (!own.includes(flag) && !more) {
+      const all = [...own, ...Object.keys(ledger.flags)];
       return { wrong: 'Give step end only the flags that its usage lists.\nThe flags are ' +
         `${all.join(', ')}, and ${shown(flag)} is none of them.` };
     }
@@ -646,12 +631,24 @@ function endOptions(ledger, rest) {
     if (flag === '--report') {
       if (options.report !== undefined) return { wrong: 'Give --report once.' };
       options.report = value;
+    } else if (flag === '--folder') {
+      if (options.folder !== undefined || !folderValid(ledger, value)) {
+        return { wrong: FOLDER_LINE };
+      }
+      options.folder = value;
+    } else if (flag === '--inputs') {
+      // step end reads no input file: it takes --inputs, as step begin does, so that a call
+      // with it records the row.
+      if (options.inputs !== undefined) {
+        return { wrong: 'Give --inputs once, with the path of inputs.json from the prompt.' };
+      }
+      options.inputs = value;
     } else if (flag === '--attempt') {
       // A value has no model: step end reads the model from the files of the harness.
       // shortcut: the session types the tier, and no check compares it with the tier of the
       // agent file; check it once the run has a record of the tier of each agent.
       const parts = value.split(',');
-      const [agent, role, tier] = parts;
+      const [agent, role, tier] = [(parts[0] || '').replace(PREFIX, ''), parts[1], parts[2]];
       let cause = null;
       if (parts.length !== 3) {
         cause = `The value is ${shown(value)}, which has ${plural(parts.length, 'part')}.`;
@@ -678,12 +675,6 @@ function endOptions(ledger, rest) {
       if (!more.valid(value)) return { wrong: `${more.wrong}.\n${shown(value)} is not.` };
       options.values[more.member] = value;
     }
-  }
-  if (options.attempts.length > MAX_ATTEMPTS) {
-    return { wrong: `Give --attempt at most ${MAX_ATTEMPTS} times, once per agent start.` };
-  }
-  if (options.pushed.length > MAX_PUSHED) {
-    return { wrong: `Give --pushed at most ${MAX_PUSHED} times, once per version.` };
   }
   return { options };
 }
@@ -740,8 +731,7 @@ function resumeLocked(io, root, ledger, id, origin) {
     fs.rmSync(path.join(root, ledger.file), { force: true });
     fs.rmSync(copyOf(root, ledger), { force: true });
   }
-  writeMark(root, { ...id, origin, rows: [], replayed: [], crashed: stopped, full: false },
-    'resume');
+  writeMark(root, { ...id, origin, rows: [], replayed: [], crashed: stopped }, 'resume');
   const lines = crashed.map((row) => `Run ${short(row.id)} again.\nIts pass ${row.pass} of ` +
     `${row.id} stopped while it ran, so step begin starts pass ${row.pass + 1}.`);
   const done = rows.steps.filter((row) => row.state === 'done').length;
@@ -760,14 +750,15 @@ function printReport(io, text) {
 }
 
 module.exports = {
-  FULL, MARK,
+  MARK,
   verbs: {
     step: {
       usage: [
-        'step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] [--notes] ' +
-          '<file>...',
-        'step end <id> done|failed [--report <file>] [--attempt <agent>,<role>,<tier>]...' +
-          '\n       [--pushed <type>/<name>/<version>]... and the flags of the skill',
+        'step begin <id> <workflow> [--inputs <path>] [--artifacts <folder>] [--folder <name>]' +
+          '\n       [--notes] <file>...',
+        'step end <id> done|failed [--folder <name>] [--report <file>] [--inputs <path>]' +
+          '\n       [--attempt <agent>,<role>,<tier>]... [--pushed <type>/<name>/<version>]...' +
+          '\n       and the flags of the skill',
       ],
       crash: crash('step'),
       args(io, what, rest) {
@@ -783,7 +774,7 @@ module.exports = {
           if (!WORKFLOW.test(second || '')) {
             return `Give the workflow of the session in lower case.\n${shown(second)} is none.`;
           }
-          const options = beginOptions(more);
+          const options = beginOptions(ledger, more);
           if (options.wrong) return options.wrong;
           if (!ledger.pin && (options.inputs !== undefined || options.artifacts !== undefined)) {
             return 'Give step begin no --inputs or --artifacts: no skill reads a build plan ' +
@@ -799,8 +790,8 @@ module.exports = {
       run(io, what, rest) {
         const [id, second, ...more] = rest;
         if (what === 'begin') {
-          const { files, inputs, artifacts, notes } = beginOptions(more);
-          const result = begin(io, id, second, files, { inputs, artifacts, notes });
+          const { files, inputs, artifacts, folder, notes } = beginOptions(hook(io), more);
+          const result = begin(io, id, second, files, { inputs, artifacts, folder, notes });
           if (result.report) printReport(io, result.report);
           io.print(result.findings, result.last);
           return result.status;

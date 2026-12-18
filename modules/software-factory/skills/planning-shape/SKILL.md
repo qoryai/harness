@@ -1,108 +1,82 @@
 ---
 name: planning-shape
-description: Load before you decide which small workflows a Shape run follows. Contains what to read, when each workflow runs, how a person's word maps to a workflow, what changed, and where a stop goes.
+description: Load before you plan which small workflows Shape runs.
 ---
 
 # Planning Shape
 
-A Shape run has four small workflows, in this order: `write-specs`,
-`write-technical-decisions`, `make-mockups` and `write-demo-scenarios`. List each under
-"Run:", with one fact, or under "Not run:", with the reason, each in plain text with no
-backticks and no asterisks. Plan only from what you read. List every workflow that the work
-needs, also before a spec exists: an open question stops no workflow.
+A Shape run has four small workflows, in this order: `write-requirements`,
+`record-technical-decisions`, `draw-mockups` and `write-demo-scenarios`. List each under
+"Run:", with one fact, or under "Not run:", with the reason, in plain text with no backticks
+and no asterisks. An open question stops no workflow.
 
 ## What you read
 
-Read the input file, the notes, the newest answers, decisions and review comments,
-`index.json`, the newest `proposal`, `spec`, `acceptance-criteria`, `decision-record` and
-`demo-scenarios`, and from the newest mockup only `screens.json`: its screen ids, and the
-`ac-N` ids that each screen lists.
-
-When the newest verdict that the run gives you has `verdict` `passed`, the passed run is
-the `writer.run_id` of its `version` in `index.json`. In the log, an entry `lost` means
-that the run no longer has what came before it.
+The input file, the notes, `index.json`, the newest answers, decisions, review comments and
+version of each type, and of the newest mockup only `screens.json`. With a line "From a
+change request:", read its file too. The passed run is the `writer.run_id` of the newest
+verdict `passed`, unless that is `run.id`.
 
 ## When each workflow runs
 
-Before a spec exists, judge by the ticket and the proposal, and after that by the newest
-spec and acceptance criteria. A workflow runs when a word concerns its output, and also:
+Judge by the newest spec and criteria, else the ticket and the proposal. A workflow runs
+when a word concerns its output, when "A stop in the log" routes a stop to it, and also:
 
-- `write-specs`: when no spec exists, when a person's word asks for a screen that the newest
-  spec does not list as `Mockup screen:`, until a follow of `write-specs` after the word's
-  `at` (rule 4 of "Which workflow a person's word concerns"), or when "A stop in the log"
-  routes a stop to it.
-- `write-technical-decisions`: when the work leaves open a choice of how to build that the
-  newest record does not decide, or a criterion on a decision's "Rests on:" line changed.
-- `make-mockups`: when the work changes a screen that the newest mockup lacks, or a
+- `write-requirements`: when no spec exists, and for a word on a screen (rule 2 of "Which
+  workflow a person's word concerns").
+- `record-technical-decisions`: when the newest record leaves a choice of how to build open,
+  or a criterion on a "Rests on:" line changed.
+- `draw-mockups`: when the work changes a screen that the newest mockup lacks, or a
   criterion that a screen lists changed.
-- `write-demo-scenarios`: when a criterion's check "Demo: <title>" has no scenario of that
-  title, a scenario that is not removed has a title that no criterion's check names, or a
-  criterion in a `Shows:` line or its check changed.
-
-The reason for a workflow that does not run names the missing case. A word on one output
-reruns only what depends on that output. A word that asks for a screen that the newest spec
-does not list as `Mockup screen:` depends on the spec too: it reruns `write-specs`, then
-`make-mockups`, until a follow of `write-specs` after the word's `at`.
+- `write-demo-scenarios`: when a check "Demo: <title>" has no scenario of that title, a live
+  scenario has a title that no check names, or a criterion in a `Shows:` line changed.
 
 ## Which workflow a person's word concerns
 
-A word counts when it is an open review comment, or when none of these settled it:
+A word counts when it is an open review comment, or when no later version of its type and
+no follow of the workflow that writes the type settled it.
 
-- a version of the type it concerns, with a later `at`;
-- a version of `spec`, `acceptance-criteria`, `decision-record`, `mockup` or
-  `demo-scenarios` with a later `at`, whose `writer.kind` is `run` and whose
-  `writer.run_id` is the passed run, because that run read the word. A version of another
-  earlier run settles no word;
-- a follow in the log of the workflow that writes the type.
-
-1. Route a review comment by its text, to each output that it concerns. In an output
-   comment, the type in `on` is only a hint. A round comment, with `on` set to
-   `{"run": N}`, can concern every output of the stage: when it names one output, route it
-   to the workflow of that output, and otherwise to each workflow whose output it fits. An
-   output comment only on a type that no workflow of this run writes, such as `proposal`,
-   stays open and concerns no workflow. Rule 4 adds `write-specs` to a comment that asks
-   for a screen, also when the comment is about the mockup only.
-2. Map a note and each line that starts with "Fix first:" by its words. A note with an
-   `artifact_version_id` also concerns the type of that `id` in `index.json`.
-3. An answer or a changed decision concerns each output that its question is about.
-4. A word that asks for a screen, such as "draw a mockup of the export screen", needs the
-   spec to change when the newest spec does not list that screen as
-   `Mockup screen: <screen id>`, because `designer` draws only the screens that the spec
-   lists. List `write-specs`, then `make-mockups`, each with a fact that quotes the word.
-   `checking-shape` routes a word that needs the spec to change the same way. When the
-   newest spec lists the screen and the newest mockup lacks it, list `make-mockups` alone.
-   After a follow of `write-specs` in the log after the word's `at`, the spec needs no
-   further change for the word, also when the reply of the spec writer has outcome
-   `declined` or `asked`. Then list `make-mockups` when the newest spec lists the screen and
-   the newest mockup lacks it. Otherwise, when the spec does not list the screen and no
-   other word or change needs `make-mockups`, list it under "Not run", with that reason.
-5. List each type that a word concerns, with a fact that quotes the word. When the words
-   stay unclear, list `write-specs`.
+1. Route each word to each output that it or its question concerns, a note with an
+   `artifact_version_id` also to the type of that `id`, and a comment only on `proposal` to
+   no workflow, unless "A proposal that Shape writes" applies.
+2. For a word, also on the mockup, that asks for a screen that the newest spec does not list
+   as `Mockup screen: <screen id>`, list `write-requirements`, then `draw-mockups`, until a
+   follow of `write-requirements` after the word's `at`, whatever its outcome. Then list
+   `draw-mockups` only when the newest spec lists the screen and the mockup lacks it.
+3. Give each listed workflow a fact that quotes the word. When the words stay unclear, list
+   `write-requirements`.
 
 ## What changed
 
-Compare criteria by id, such as `ac-1`. Take what changed in this run from the reports in
-the log. Without such a report, compare the newest `spec` and `acceptance-criteria` with
-the newest version of each that the passed run wrote: an output with no later version is
-current against them. With no passed run, or no version of that type from it, compare with
-the largest version whose `at` is earlier than that output's `at`. List each older version
-whose folder you lack under "Pull:", all at once, with `Run:` set to `- none`.
+Take what changed from the reports in the log, else compare the newest `spec` and
+`acceptance-criteria`, by criterion id, with the newest version that the passed run wrote,
+else the largest with an earlier `at`. List each older version you lack under "Pull:", with
+`Run:` set to `- none`.
 
 ## A stop in the log
 
-A small workflow's stop reaches you as its line. These are normal ends and no stops: "The
-spec states no screen change, so the run pushed no mockup.", "No acceptance criterion is
-shown in a demo, so the run pushed no demo scenarios.", and an output with no new version
-because no file changed. A later follow of the stopped workflow settles the stop, and a
-later push by a workflow that a route lists settles that part. The line about no mockup is
-a stop when a person's word asks for a screen that the newest spec does not list as
-`Mockup screen:`, and the log has no follow of `write-specs` after the word's `at`: the
-spec needs a change, and the first item below routes it. Route only these:
+When a small workflow that stopped wrote `points.json`, the log also has the points of the
+stop, each as `<action>: <text>` or `person: <text>`. These are no stops: "The spec states
+no screen change, so the run pushed no mockup.", "No acceptance criterion is shown in a
+demo, so the run pushed no demo scenarios.", and an output with no new version, except the
+line about no mockup while rule 2 lists `write-requirements`. A later follow of the stopped
+workflow, or a later push by a workflow that a route lists, settles a stop. Route only
+these:
 
-- The spec needs a change, and a person's word asks for it, such as a screen that the newest
-  spec does not list as `Mockup screen:`: list `write-specs`, with a fact that quotes that
-  word, then the stopped workflow.
+- A person's word asks for a change to the spec: list `write-requirements`, then the stopped
+  workflow.
 - The run needs a `<type>`: list the workflow that writes it, then the stopped workflow.
+- The review left findings for the writers. Its line is "The run could not settle its
+  review findings, so it pushed no <output>." No point starts with `answer:`, `person:` or
+  "The run left out". List the stopped workflow, with the fact "Its review left findings for
+  the writers; the points of the stop are in the log." Count no follows: at the limit, the
+  session ends the run with the points of the stop.
 
-Write any other stop, and a stop with no person's word behind it, after "Stop:", and list no
-workflow.
+Write each other stop after "Stop:", and list no workflow.
+
+## A proposal that Shape writes
+
+With the line "Proposal: Shape writes it.", `write-proposal` is a small workflow before the
+others. It runs only for an output comment on `proposal`, an answer about it, or a word that
+asks for what the proposal does not state. After it pushes, list `write-requirements` until
+a follow of it after that push.

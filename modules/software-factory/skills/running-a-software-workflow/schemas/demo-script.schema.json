@@ -39,10 +39,6 @@
         "version": {
           "type": "integer",
           "minimum": 1
-        },
-        "sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
         }
       }
     },
@@ -59,6 +55,16 @@
       "maxItems": 8,
       "items": {
         "$ref": "#/$defs/step"
+      }
+    },
+    "variables": {
+      "description": "The run variables that the type actions of the script type: AGENT_ and the name of each variable, each once.",
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^AGENT_[A-Z][A-Z0-9_]{0,63}$"
       }
     }
   },

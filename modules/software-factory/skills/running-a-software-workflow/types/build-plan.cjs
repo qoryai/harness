@@ -1,7 +1,9 @@
 // The check of the type build-plan: build-plan.md, with the sections Summary, Deliverables and
 // Commands, checked against the criteria version that criteriaTarget of lib/build.cjs returns.
+// For a work item with no acceptance criteria (changeDescription of lib/build.cjs), each
+// Criteria cell is none, and each Check the path of a test file or n/a.
 // A plan with a serve row has the line "App address: <url>" in Summary (lib/plan.cjs). A plan of
-// implement-changes keeps the version before it, and may only add to it (keptPlan).
+// implement-plan keeps the version before it, and may only add to it (keptPlan).
 'use strict';
 
 const changeRecord = require('../lib/change-record.cjs');
@@ -11,27 +13,31 @@ const { readQory, isMap, kindOf } = require('../lib/repository-settings.cjs');
 // workflow that adds to it, when a step needs a path or a row that the plan lacks: its plan
 // keeps the version before it. No other session may push one. A plugin of the software
 // factory that replaces the plan writer replaces it here.
-const PLAN_WRITER = 'plan-the-build';
-const PLAN_CHANGER = 'implement-changes';
+const PLAN_WRITER = 'plan-implementation';
+const PLAN_CHANGER = 'implement-plan';
 // The fix line of the other checks of --inputs, for inputs that the check cannot read.
 const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
 module.exports = (lib) => {
   const {
-    Missing, appAddress, brief, commandsTable, criteriaTarget, criterionList, filesCell, full,
-    inOrder, isObject, isPath, lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES,
-    memberLimit, parseJson, plural, sectionRows, sectionTable, sectionTitles, sections, short,
-    shown, wrongWords,
+    Missing, appAddress, brief, changeDescription, checkCell, commandsTable, criteriaTarget,
+    criterionList, filesCell, folderWords, full, inOrder, isObject, isPath, lastingFolders,
+    lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, oneFolder,
+    parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections, short,
+    shown, takenIn, wrongWords,
   } = lib;
 
   const FILE = 'build-plan.md';
   const WORDS = 'the build plan';
   const SECTIONS = ['Summary', 'Deliverables', 'Commands'];
+  // The heading of the commands of a folder of the run other than the working folder, after
+  // the sections of SECTIONS, with the name of the folder: one per folder that a row has.
+  const FOLDER_TITLE = /^Commands in ([a-z0-9]+(?:-[a-z0-9]+)*)$/;
   const DELIVERABLE_COLUMNS = ['Id', 'Change', 'Criteria', 'Files', 'Check'];
-  const KINDS = ['targeted', 'lint', 'types', 'build', 'full', 'serve'];
-  // The kinds that each plan has: the session runs them after each agent. serve is needed
-  // only for a criterion planned as Demo.
-  const REQUIRED = KINDS.filter((kind) => kind !== 'serve');
+  const KINDS = ['targeted', 'serve'];
+  // The kinds that each plan has. serve is needed for a criterion planned as Demo; the planner
+  // also writes it when a check opens the running app (planning-builds).
+  const REQUIRED = ['targeted'];
 
   const plainCell = (cell) => cell.replace(/`/g, '').trim();
 
@@ -49,14 +55,43 @@ module.exports = (lib) => {
   const nameOf = (id, place) => (/^d-[1-9][0-9]*$/.test(id)
     ? { name: idOf(id), more: whole(id) } : { name: `deliverable ${place + 1}`, more: '' });
 
-  function deliverables(run, part) {
+  // runFolders returns { folders, names } of the inputs of the check. folders is
+  // lastingFolders: the folder of each name that a row may have, or null outside a run, or with
+  // inputs that cannot be read, whose finding writer makes. names is false in a run with one
+  // folder (oneFolder), where a path has no name, so that a name before it breaks the form.
+  function runFolders(run) {
+    const { context } = run;
+    if (!context.inputs) return { folders: null, names: true };
+    const got = readQory(context.workingFolder || process.cwd(), context.inputs, context.env);
+    return got.problem ? { folders: null, names: true }
+      : { folders: lastingFolders(got.qory), names: !oneFolder(got.qory) };
+  }
+
+  // deliverables returns the rows of the table of part, or null after a finding. Each row has
+  // folder, '.' or the name before its paths, check, its Check without that name, and place,
+  // the folder of its checkout below the working folder, or null when the run lacks it.
+  // folders and names are what runFolders returns. A name that folders lacks is a finding, but
+  // for a row that the ledger lists as built: the run of a later change request may lack its
+  // folder, and the row stays as it is. So a built row reads a name before its paths also in a
+  // run with one folder; the ledger is read only for a row with such a name.
+  function deliverables(run, part, folders, names) {
     const found = sectionTable(run, FILE, part, DELIVERABLE_COLUMNS);
     if (!found) return null;
     run.did('deliverables');
-    const rows = found.rows.map(([id = '', change = '', criteria = '', files = '', check = '']) =>
-      ({ id: plainCell(id), change, criteria: criterionList(criteria), files, check:
-        plainCell(check),
-        cells: [id, change, criteria, files, check].map((cell) => cell.trim()) }));
+    let built = null;
+    const named = (id, files, check) => names ||
+      ((checkCell(plainCell(check), true).folder !== '.' ||
+        filesCell(files, true).folders.some((one) => one !== '.')) &&
+        (built = built || builtIds(run)).has(id));
+    const rows = found.rows.map(([id = '', change = '', criteria = '', files = '', check = '']) => {
+      const own = named(plainCell(id), files, check);
+      const cell = checkCell(plainCell(check), own);
+      const listed = filesCell(files, own);
+      return { id: plainCell(id), change, criteria: criterionList(criteria), files, names: own,
+        check: cell.check, checkFolder: cell.folder,
+        folder: listed.paths.length ? listed.folder : cell.folder,
+        cells: [id, change, criteria, files, check].map((cell) => cell.trim()) };
+    });
     if (rows.length > MAX_DELIVERABLES) {
       // A plan over 7 deliverables ends the session with escalate, unless the newest
       // answer of a member on the work item allows its number.
@@ -77,20 +112,43 @@ module.exports = (lib) => {
       }
       seen.add(row.id);
       // The write scope of the deliverable, which scope and freeze read.
-      const files = filesCell(row.files);
-      if (files.problem) {
+      const files = filesCell(row.files, row.names);
+      const both = [...new Set([...files.folders, ...(isPath(row.check) ? [row.checkFolder]
+        : [])])];
+      row.folders = both;
+      row.place = row.folder === '.' ? '.' : folders && folders.get(row.folder) || null;
+      if (both.length > 1) {
+        const { name, more } = nameOf(row.id, place);
+        run.find(`Put the Files and Check of ${name} of ${FILE} in one folder, or split the ` +
+          `row.\nIts paths are in ${both.slice(0, -1).map(folderWords).join(', ')} and ` +
+          `${folderWords(both.at(-1))}. Write a path of another folder as <name>: <path>.${more}`);
+      } else if (files.problem) {
         const { name, more } = nameOf(row.id, place);
         const problem = `${files.problem[0].toUpperCase()}${files.problem.slice(1)}`;
         run.find(`Write the Files of ${name} in ${FILE} as paths below the top of the ` +
           `checkout.\nSeparate the paths by commas, and end a folder with /.\n${problem}.` +
           more);
+      } else if (row.folder !== '.' && folders && !row.place &&
+        !(built = built || builtIds(run)).has(row.id)) {
+        const { name, more } = nameOf(row.id, place);
+        row.wrong = true;
+        const names = [...folders.keys()];
+        run.find(`Write the paths of ${name} of ${FILE} in a folder of the run, or with no ` +
+          `name.\n${shown(row.folder, 56)} is no folder of a change request that every run of ` +
+          `the work item has. ${names.length ? `The folders are ${names.slice(0, -1).join(', ')}` +
+          `${names.length > 1 ? ' and ' : ''}${names.at(-1)}.` : 'The run has none.'}${more}`);
       }
     });
     return rows;
   }
 
+  // checkKind returns the kind of check of a criterion: Tests, Demo, or its check in quotes.
+  // A scenario may show criteria of several Demo titles.
+  const checkKind = (criterion) => (criterion.check === 'Tests' ? 'Tests'
+    : criterion.check.startsWith('Demo: ') ? 'Demo' : short(criterion.check));
+
   // criteria checks the Criteria and Check cells against live, the criteria that liveCriteria
-  // reads.
+  // reads. A row lists criteria of one kind of check, as its Check has one value.
   function criteria(run, rows, live) {
     const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
     rows.forEach((row, place) => {
@@ -112,6 +170,17 @@ module.exports = (lib) => {
           if (wrong) run.find(wrong + more);
         }
       }
+      // The kinds of check of the criteria of the row, each with its first criterion.
+      const kinds = new Map();
+      for (const criterion of row.criteria.map((entry) => byId.get(entry.id)).filter(Boolean)) {
+        if (!kinds.has(checkKind(criterion))) kinds.set(checkKind(criterion), criterion);
+      }
+      if (kinds.size > 1) {
+        const planned = [...kinds].map(([kind, one]) => `${one.id.toUpperCase()} as ${kind}`);
+        run.find(`Split ${name} of ${FILE} into one deliverable per check of its criteria.\n` +
+          `Its Check has one value, and it plans ${planned.slice(0, -1).join(', ')} and ` +
+          `${planned.at(-1)}.${more}`);
+      }
     });
     for (const criterion of live) {
       const id = criterion.id.toUpperCase();
@@ -131,6 +200,54 @@ module.exports = (lib) => {
     }
   }
 
+  // noCriteria checks the Criteria and Check cells of a work item with no acceptance criteria.
+  function noCriteria(run, rows) {
+    run.did('no criteria');
+    rows.forEach((row, place) => {
+      const { name, more } = nameOf(row.id, place);
+      if (plainCell(row.cells[2]) !== 'none') {
+        run.find(`Write none in the Criteria of ${name} of ${FILE}.\nThe work item has no ` +
+          `acceptance criteria.${more}`);
+      }
+      if (row.check !== 'n/a' && !isPath(row.check)) {
+        run.find(`Write the path of a test file, or n/a, in the Check of ${name} of ${FILE}.` +
+          `\nThe work item has no acceptance criteria.${more}`);
+      }
+    });
+  }
+
+  // shownBy finds a row of own, the rows that written returns, whose Check is a scenario id
+  // and that lists a criterion planned as Demo that the scenario does not show, as
+  // planning-builds asks for the scenario of a Demo criterion. The scenario that shows a
+  // criterion lists its id on its Shows: line, else has the title that the criterion plans, in
+  // the newest demo-scenarios. A criterion that no scenario shows gets its finding in the check
+  // of demo-scenarios, and with no demo scenarios, as in a push, the check finds nothing. It
+  // counts as a check of the criteria, so that the line of what the check read stays within
+  // 200 characters.
+  function shownBy(run, rows, own, live) {
+    const newest = run.context.history('demo-scenarios', 'demo-scenarios.md');
+    if (!newest) return;
+    const open = scenarios(newest.text).filter((one) => one.id && !one.removed);
+    const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
+    rows.forEach((row, place) => {
+      if (!own.has(row) || !isScenario(row.check)) return;
+      for (const entry of row.criteria) {
+        const criterion = byId.get(entry.id);
+        if (!criterion || !criterion.check.startsWith('Demo: ')) continue;
+        const title = criterion.check.slice('Demo: '.length).trim();
+        const shows = open.filter((one) => one.shows.includes(criterion.id));
+        const found = shows.length ? shows : open.filter((one) => one.title === title);
+        if (!found.length || found.some((one) => one.id === row.check)) continue;
+        const { name, more } = nameOf(row.id, place);
+        const id = criterion.id.toUpperCase();
+        run.find(`Set the Check of ${name} in ${FILE} to ${brief(found[0].id, 12)}, which ` +
+          `shows ${idOf(id)}.\n${row.check} does not show ${id}. Plan the criteria of two ` +
+          `scenarios in two rows.${more}`);
+        return;
+      }
+    });
+  }
+
   // changedRows finds each row of the draft that differs from the row of the same id in the
   // newest build plan, or has no such row, and lists no criterion that the change mode lists as
   // changed, added or removed: with the record of `checks.cjs changes` in the working folder,
@@ -139,10 +256,12 @@ module.exports = (lib) => {
   // no row of its id in the newest plan also counts the criteria of the rows of that plan that
   // the draft lacks: the row of d-4 that replaces d-3 after a criterion of d-3 was withdrawn
   // lists none of the changed criteria.
+  // It returns the ids of the rows with such a finding.
   // shortcut: a row that lists a changed criterion may change in any cell, and a deliverable
   // that the planner removes is not found; replace it when a row of the plan has its reason.
   function changedRows(run, rows) {
     const { context } = run;
+    const told = new Set();
     const record = context.mode === 'check' && !context.offline && context.workingFolder
       ? changeRecord.read(context.workingFolder) : null;
     if (record && record.mode === 'changes') {
@@ -154,18 +273,18 @@ module.exports = (lib) => {
           `The record is from acceptance-lock version ${short(String(record.lock), 12)} and ` +
           `criteria version ${short(String(record.target), 12)}, and the check reads ` +
           `${top} and ${target}.`);
-        return;
+        return told;
       }
     }
     const ids = record && record.mode === 'changes'
       ? new Set(['changed', 'added', 'removed'].flatMap((key) => record[key])) : null;
     const newest = ids && context.newest('build-plan', FILE);
-    if (!newest) return;
+    if (!newest) return told;
     let before;
     try {
       before = sectionRows(newest.text, 'Deliverables', DELIVERABLE_COLUMNS);
     } catch {
-      return;
+      return told;
     }
     run.did('changed rows');
     const kept = new Set(rows.map((row) => row.id));
@@ -179,30 +298,119 @@ module.exports = (lib) => {
         .some((entry) => ids.has(entry.id));
       if (!same && !listed) {
         const { name, more } = nameOf(row.id, place);
+        told.add(row.id);
         run.find(`${old ? 'Restore' : 'Remove'} ${name} of ${FILE}${old ? ' as the newest ' +
           'version has it' : ''}.\nNo criterion of it changed since the acceptance lock.` +
           more);
       }
     });
+    return told;
+  }
+
+  // The cells of a deliverable that a new id must follow: Build builds each id once.
+  const BUILT_CELLS = ['Change', 'Criteria', 'Files', 'Check'];
+
+  // differ returns the names of the cells of BUILT_CELLS in which row of the draft differs
+  // from old, a row of an earlier version. Cells compare as changedRows compares them, with
+  // no space at either end.
+  const differ = (old, row) => BUILT_CELLS.filter((name) =>
+    old[name].trim() !== row.cells[DELIVERABLE_COLUMNS.indexOf(name)]);
+
+  // earlier returns { number, rows } of the version that the draft follows: for a plan of
+  // PLAN_CHANGER, the version before it, as keptPlan reads it, else the newest version. It
+  // returns null with no such version, or with no table that sectionRows reads.
+  function earlier(run, mode) {
+    const found = mode === 'keep' ? run.context.history('build-plan', FILE)
+      : run.context.newest('build-plan', FILE);
+    if (!found) return null;
+    try {
+      return { number: found.number,
+        rows: sectionRows(found.text, 'Deliverables', DELIVERABLE_COLUMNS) };
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return null;
+    }
+  }
+
+  // written returns the rows of the draft that the writer wrote or may change: a row with no
+  // row of its id in before, what earlier returns, and, but in a plan of PLAN_CHANGER, a row
+  // that differs from that row. A row that keeps its id and its cells was checked when it was
+  // written, and a change to it would need a new id.
+  const written = (rows, before, mode) => new Set(rows.filter((row) => {
+    const old = before && before.rows.find((one) => plainCell(one.Id) === row.id);
+    return !old || (mode !== 'keep' && differ(old, row).length > 0);
+  }));
+
+  // keptIds finds each row of the draft that has the id of a row of before, the newest build
+  // plan, and differs from that row in a cell of BUILT_CELLS: Build builds each id once, so it
+  // would not build the changed row. told has the ids that changedRows found, whose fix is to
+  // restore the row. A plan of PLAN_CHANGER gets keptPlan in place of this check.
+  function keptIds(run, rows, before, told) {
+    if (!before) return;
+    run.did('new ids');
+    const numbers = before.rows.map((one) => /^d-([1-9][0-9]*)$/.exec(plainCell(one.Id)))
+      .filter(Boolean).map((match) => Number(match[1]));
+    const top = numbers.length ? `d-${Math.max(...numbers)}` : null;
+    rows.forEach((row, place) => {
+      const old = before.rows.find((one) => plainCell(one.Id) === row.id);
+      const cells = old && !told.has(row.id) ? differ(old, row) : [];
+      if (!cells.length) return;
+      const { name, more } = nameOf(row.id, place);
+      run.find(`Give ${name} of ${FILE} a new id${top ? ` above ${top}` : ''}: it differs from ` +
+        `version ${before.number}.\nBuild builds each id once, so it would not build the ` +
+        `changed row. Its ${cells.slice(0, -1).join(', ')}${cells.length > 1 ? ' and ' : ''}` +
+        `${cells.at(-1)} ${cells.length > 1 ? 'differ' : 'differs'}.${more}`);
+    });
   }
 
   // commands checks ## Commands as commandsTable of lib/build.cjs does, and adds the serve
   // kind for a criterion planned as Demo. It returns the kinds whose Command is not none.
-  function commands(run, part, live, rows) {
+  // A section ## Commands in <name> has the rows of ## Commands for the checkout of folder,
+  // as commandsTable takes it.
+  function commands(run, part, live, rows, folder = '.') {
     // The steps of the plan: a Source of the form "plan: d-<N>" cites one of them.
     // shortcut: the check reads only that d-<N> is a step; the reviewer judges that the step
     // creates the command; replace it with a check of the Files of the step when a plan
     // writes the suite in a file that Files can name.
     const steps = new Set((rows || []).map((row) => row.id));
     const found = commandsTable(run, part, { file: FILE, kinds: KINDS, required: REQUIRED, steps,
-      noSuite: `Write a command for full in ## Commands of ${FILE}.\nIf the repository has no ` +
-        'full test suite, add a step that creates one, and write its command in the row.' });
-    if (!found) return;
+      folder });
+    if (!found || part.title !== 'Commands') return found && found.given;
     if (live.some((criterion) => criterion.check.startsWith('Demo: ')) &&
       !found.seen.has('serve')) {
       run.find(`Add the kind serve to ## Commands of ${FILE}.\nA criterion is planned as Demo.`);
     }
     return found.given;
+  }
+
+  // folderCommands checks parts, the sections ## Commands in <name>, against rows, the rows
+  // that deliverables returns, or null: each folder other than the working folder of a row has
+  // a section, and each section is of such a folder. A row with a name that the run lacks, and
+  // that is not built, has its finding in deliverables. A section of a folder that the run
+  // lacks, of a built row, reads no checkout.
+  function folderCommands(run, parts, live, rows, folders) {
+    const byFolder = new Map();
+    for (const row of rows || []) {
+      if (row.folder !== '.' && !row.wrong && !byFolder.has(row.folder)) {
+        byFolder.set(row.folder, row);
+      }
+    }
+    const titled = new Map(parts.map((part) => [FOLDER_TITLE.exec(part.title)[1], part]));
+    for (const [folder, row] of rows ? byFolder : []) {
+      if (titled.has(folder)) continue;
+      run.find(`Add ## Commands in ${brief(folder, 56)} to ${FILE}.\n${idOf(row.id)} has ` +
+        'files in that folder, and the run checks each folder with the commands of its section.' +
+        whole(row.id));
+    }
+    for (const [folder, part] of titled) {
+      if (rows && !rows.some((row) => row.folders.includes(folder))) {
+        run.find(`Remove ## Commands in ${brief(folder, 56)} from ${FILE}.\nNo deliverable ` +
+          'has files in that folder.');
+        continue;
+      }
+      const place = folders ? folders.get(folder) || null : null;
+      commands(run, part, live, rows, place);
+    }
   }
 
   // address finds, in a plan with a serve command, no line "App address: <url>" in ## Summary,
@@ -309,8 +517,14 @@ module.exports = (lib) => {
       return;
     }
     const { number } = previous;
-    if (partText(previous.text, 'Commands') !== partText(md, 'Commands')) {
-      run.find(`Keep the section Commands of ${FILE} as version ${number} has it.`);
+    // Each section of commands of the version before stays; a new row may add the section of
+    // its folder.
+    const kept = sections(lines(previous.text), 2).map((part) => part.title)
+      .filter((title) => title === 'Commands' || FOLDER_TITLE.test(title));
+    for (const title of [...new Set(kept)]) {
+      if (partText(previous.text, title) !== partText(md, title)) {
+        run.find(`Keep the section ${title} of ${FILE} as version ${number} has it.`);
+      }
     }
     const address = (text) => appAddress(partOf(text, 'Summary')).value;
     if (address(previous.text) !== address(md)) {
@@ -337,9 +551,11 @@ module.exports = (lib) => {
         }
         return;
       }
-      const paths = row ? filesCell(row.Files).paths : [];
+      const after = row ? filesCell(row.Files) : { paths: [], folder: null };
+      const was = filesCell(old.Files);
       if (!row || !same(old, row, ['Id', 'Change', 'Criteria', 'Check']) ||
-        filesCell(old.Files).paths.some((one) => !paths.includes(one))) {
+        (was.paths.length && after.folder !== was.folder) ||
+        was.paths.some((one) => !after.paths.includes(one))) {
         run.find(`Keep the Id, Change, Criteria and Check of ${idOf(id)}, and each path of its ` +
           `Files.${whole(id)}`);
       }
@@ -355,15 +571,34 @@ module.exports = (lib) => {
     const mode = writer(run);
     if (mode === 'stop') return;
     const md = files.get(FILE);
-    const live = liveCriteria(run, WORDS);
+    const described = changeDescription(run.context) !== null;
+    const live = described ? [] : liveCriteria(run, WORDS);
     if (!live) return;
     const parts = sectionTitles(run, FILE, md);
-    if (inOrder(run, FILE, parts, SECTIONS)) {
-      const rows = deliverables(run, parts[1]);
-      if (rows) criteria(run, rows, live);
-      if (rows && mode !== 'keep') changedRows(run, rows);
+    // A section ## Commands in <name> follows SECTIONS, each once.
+    const named = [...new Set(parts.map((part) => part.title)
+      .filter((title) => FOLDER_TITLE.test(title)))];
+    if (inOrder(run, FILE, parts, [...SECTIONS, ...named])) {
+      const { folders, names: inFolders } = runFolders(run);
+      const rows = deliverables(run, parts[1], folders, inFolders);
+      if (rows) {
+        // The code of a change request may meet every criterion, so its plan may have no row.
+        if (described) noCriteria(run, rows);
+        else if (rows.length || takenIn(run.context) === null) criteria(run, rows, live);
+        const before = earlier(run, mode);
+        const own = written(rows, before, mode);
+        shownBy(run, rows, own, live);
+        if (mode !== 'keep') keptIds(run, rows, before, changedRows(run, rows));
+      }
       const kinds = commands(run, parts[2], live, rows);
-      if (kinds && kinds.has('serve')) address(run, parts[0]);
+      folderCommands(run, parts.slice(SECTIONS.length), live, rows, folders);
+      if (kinds && kinds.has('serve')) {
+        address(run, parts[0]);
+      } else if (kinds && appAddress(parts[0].lines).value !== null) {
+        run.did('app address');
+        run.find(`Remove the line App address from ## Summary of ${FILE}.\nNo serve row of ` +
+          '## Commands has a command, so the preflight opens no app.');
+      }
       if (rows) run.note = plural(rows.length, 'deliverable');
     }
     if (mode === 'keep') keptPlan(run, md);

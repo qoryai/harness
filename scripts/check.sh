@@ -58,6 +58,8 @@
 #
 # Usage: scripts/check.sh
 # Set `QORY` to the qory binary to run; the default is `qory`.
+# Set `CHECK_SHARD` to run one shard of the script, as each job of .github/workflows/check.yml
+# does; the variable SHARDS lists the shards. With no CHECK_SHARD, every check runs.
 # Set `QORY_SOURCE` to a folder with qory's contracts at the commit `QORY_CONTRACTS_COMMIT`
 # of .github/workflows/check.yml: the findings tests read the review report schema from it.
 # scripts/checks.test.js reads it too, for the example reports of the reviewer agents.
@@ -75,11 +77,11 @@ set -u
 QORY=${QORY:-qory}
 ENTRY=skills/simple-communication
 VISUALS_ENTRY=skills/visuals
-SOFTWARE_ENTRY=skills/workflow-explore-a-ticket
+SOFTWARE_ENTRY=skills/workflow-analyze-request
 # The other entries that every compose of the core stack lists.
 CORE_ENTRIES="hooks/end-gate.cjs hooks/reports-guard.cjs hooks/tool-guard.cjs skills/run-artifacts skills/running-a-workflow skills/reading-the-work skills/artifact-text skills/writing-questions skills/checking-questions skills/replying-to-comments skills/reviewing-drafts agents/questions-writer agents/questions-reviewer agents/reply-writer"
 # The other entries that only a compose of the software stack lists.
-SOFTWARE_ENTRIES="skills/writing-proposals skills/checking-proposals skills/exploring-code agents/code-explorer agents/proposal-writer agents/proposal-reviewer skills/workflow-write-specs skills/running-a-software-workflow skills/running-checks skills/writing-specs skills/checking-specs agents/spec-writer agents/spec-reviewer skills/workflow-write-technical-decisions skills/writing-decisions skills/checking-decisions agents/decision-writer agents/decision-reviewer skills/workflow-make-mockups skills/designing-mockups skills/checking-mockups agents/designer agents/mockup-reviewer skills/workflow-write-demo-scenarios skills/writing-demo-scenarios skills/checking-demo-scenarios agents/scenario-writer agents/scenario-reviewer skills/workflow-shape-a-ticket skills/planning-shape skills/checking-shape agents/shape-planner agents/shape-reviewer skills/workflow-triage-review skills/sorting-feedback agents/feedback-triager skills/workflow-plan-the-build skills/planning-builds skills/checking-build-plans skills/judging-findings agents/build-planner agents/plan-reviewer skills/workflow-write-acceptance-checks skills/writing-acceptance-checks skills/checking-acceptance-checks agents/acceptance-check-writer agents/check-reviewer skills/workflow-review-changes skills/checking-code skills/checking-tests skills/checking-acceptance agents/code-reviewer agents/test-reviewer agents/acceptance-reviewer skills/checking-security skills/checking-data-changes skills/checking-failure-handling agents/security-reviewer agents/data-reviewer agents/failure-reviewer skills/writing-submissions agents/submission-writer skills/workflow-implement-changes skills/workflow-make-a-small-change skills/workflow-review-a-small-change skills/changing-code skills/debugging-failures skills/making-small-changes agents/software-developer agents/software-debugger skills/scripting-demos agents/browser-demo-author skills/checking-tampering skills/judging-criteria agents/tamper-reviewer agents/verification-reviewer skills/workflow-verify-a-ticket skills/workflow-review-verification skills/checking-demos agents/demo-reviewer skills/workflow-capture-demos skills/writing-walkthroughs skills/checking-walkthroughs agents/walkthrough-writer agents/walkthrough-reviewer"
+SOFTWARE_ENTRIES="skills/writing-proposals skills/checking-proposals skills/exploring-code agents/code-explorer agents/proposal-writer agents/proposal-reviewer skills/workflow-write-requirements skills/running-a-software-workflow skills/running-checks skills/writing-specs skills/checking-specs agents/spec-writer agents/spec-reviewer skills/managing-dependencies skills/workflow-record-technical-decisions skills/writing-decisions skills/checking-decisions agents/decision-writer agents/decision-reviewer skills/workflow-draw-mockups skills/designing-mockups skills/checking-mockups agents/designer agents/mockup-reviewer skills/workflow-write-demo-scenarios skills/writing-demo-scenarios skills/checking-demo-scenarios agents/scenario-writer agents/scenario-reviewer skills/workflow-write-specification skills/planning-shape skills/checking-shape agents/shape-planner agents/shape-reviewer skills/workflow-analyze-feedback skills/sorting-feedback agents/feedback-triager skills/workflow-plan-implementation skills/planning-builds skills/checking-build-plans skills/judging-findings agents/build-planner agents/plan-reviewer skills/workflow-write-acceptance-checks skills/writing-acceptance-checks skills/checking-acceptance-checks agents/acceptance-check-writer agents/check-reviewer skills/workflow-review-implementation skills/checking-code skills/checking-tests skills/checking-acceptance agents/code-reviewer agents/test-reviewer agents/acceptance-reviewer skills/checking-security skills/checking-data-changes skills/checking-failure-handling agents/security-reviewer agents/data-reviewer agents/failure-reviewer skills/writing-submissions agents/submission-writer skills/workflow-implement-plan skills/workflow-implement-fast-track skills/workflow-review-fast-track skills/changing-code skills/debugging-failures skills/making-small-changes agents/software-developer agents/software-debugger skills/scripting-demos agents/browser-demo-author skills/checking-tampering skills/judging-criteria agents/tamper-reviewer agents/verification-reviewer skills/workflow-verify-implementation skills/workflow-review-verification skills/checking-demos agents/demo-reviewer skills/workflow-record-demos skills/writing-walkthroughs skills/checking-walkthroughs agents/walkthrough-writer agents/walkthrough-reviewer"
 # The entries that only a compose of the authoring stack lists.
 AUTHORING_ENTRIES="skills/writing-agents skills/writing-skills agents/harness-reviewer"
 # Rule 5: PRD, matched by case, and in any case: whitelist, blacklist, graylist, greylist,
@@ -183,16 +185,58 @@ fail() {
 	exit 1
 }
 
+# The test files of each shard after shard 1, a shard per line: its number, then the name of
+# each file scripts/<name>.test.js that takes long in CI, so that the shards take about the
+# same time. Shard 1 runs every other check, so a new test file runs there until a line lists it.
+SHARDS='2 tool-guard
+3 preflight plan-implementation
+4 runners lock
+5 ledger implement-fast-track
+6 write-acceptance-checks implement-plan build-verify proof'
+CHECK_SHARD=${CHECK_SHARD:-}
+SHARD_TESTS=
+case $CHECK_SHARD in
+'' | 1) ;;
+*)
+	SHARD_TESTS=$(printf '%s\n' "$SHARDS" |
+		awk -v shard="$CHECK_SHARD" '$1 == shard { $1 = ""; print }')
+	[ -n "$SHARD_TESTS" ] || {
+		printf 'Unset CHECK_SHARD, or set it to a shard of scripts/check.sh: 1 or a number in SHARDS. It is "%s".\n' "$CHECK_SHARD" >&2
+		exit 1
+	}
+	;;
+esac
+
 # expect TEXT CODE DIR COMMAND...: runs COMMAND in DIR and fails unless its exit
 # status is CODE.
 expect() {
 	text=$1
 	code=$2
 	shift 2
+	# Shard 1 leaves the test files in SHARDS to the other shards.
+	if [ "$CHECK_SHARD" = 1 ] && [ "$2 ${3-}" = "node --test" ]; then
+		name=${4#scripts/}
+		case " $(printf '%s' "$SHARDS" | tr '\n' ' ') " in
+		*" ${name%.test.js} "*) return ;;
+		esac
+	fi
 	run "$@"
 	[ "$RC" -eq "$code" ] || fail "$text (exit status $RC)"
 	pass "$text"
 }
+
+# A shard with no job in CI would run nowhere there.
+OUT="Set shard: in .github/workflows/check.yml to 1 and the numbers in SHARDS of scripts/check.sh."
+grep -Fq "shard: [1$(printf '%s\n' "$SHARDS" | awk '{ printf ", %s", $1 }')]" \
+	"$ROOT/.github/workflows/check.yml" || fail "each shard has a job in check.yml"
+pass "each shard has a job in check.yml"
+# A shard after shard 1 runs only its test files.
+if [ -n "$SHARD_TESTS" ]; then
+	for name in $SHARD_TESTS; do
+		expect "scripts/$name.test.js passes" 0 "$ROOT" node --test "scripts/$name.test.js"
+	done
+	exit 0
+fi
 
 # expect_entry TEXT [ENTRY]: fails unless OUT lists ENTRY as an entry. ENTRY
 # defaults to $ENTRY.
@@ -338,6 +382,9 @@ EOF
 # of Verify, which qory starts as the main agent of its session, or check-reviewer or
 # plan-reviewer.
 REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one report file of a review round.'
+# The line of the front matter of an agent that writes only its report file: the tool guard
+# denies it every other write.
+REPORT_ONLY='writes: []'
 
 # rule_tools DIR: rule 2, an agent has a tools key, because an agent with none gets every
 # tool. The key lists Bash, Edit, Write, WebFetch or WebSearch only with a line outside the
@@ -346,7 +393,8 @@ REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one report file
 # code-explorer or shape-planner lists only Read, Grep, Glob and Skill. A reviewer also lists
 # Write when its body has the line REVIEWER_EXCEPTION, exactly, and no other tool. The tool
 # guard limits that Write to the path of the report, and denies every other Write by an agent
-# whose type ends in -reviewer.
+# whose type ends in -reviewer. Any agent lists Write with no such line when its front matter
+# has the line REPORT_ONLY: the tool guard then lets it write only its report file.
 rule_tools() {
 	OUT=
 	while IFS= read -r file; do
@@ -357,9 +405,12 @@ rule_tools() {
 			continue
 		fi
 		agent_text=$(prose "$file")
+		report_only=
+		front_matter "$file" | grep -Fxq "$REPORT_ONLY" && report_only=1
 		for tool in Bash Edit Write WebFetch WebSearch; do
 			printf '%s\n' "$tools" |
 				grep -Eq "(^|[^[:alnum:]_])$tool([^[:alnum:]_]|\$)" || continue
+			[ "$tool" = Write ] && [ -n "$report_only" ] && continue
 			printf '%s\n' "$agent_text" | grep -Eq "^Tool exception: $tool, because [^[:space:]]" ||
 				add "Remove $tool from the tools key of $file, or add the line 'Tool exception: $tool, because <reason>' to its body."
 		done
@@ -385,10 +436,11 @@ rule_tools() {
 				fi
 				;;
 			esac
+			[ -z "$report_only" ] || allowed='Read|Grep|Glob|Skill|Write'
 			extra=$(printf '%s\n' "$tools" | tr -cs '[:alnum:]_' '\n' | grep -v '^$' |
 				grep -Evx "$allowed" | tr '\n' ' ')
 			[ -z "$extra" ] ||
-				add "Remove $extra from the tools key of $file: it lists only Read, Grep, Glob and Skill, and a reviewer also Write with the line '$REVIEWER_EXCEPTION' in its body."
+				add "Remove $extra from the tools key of $file: it lists only Read, Grep, Glob and Skill, and Write with the line '$REPORT_ONLY' in its front matter or, for a reviewer, '$REVIEWER_EXCEPTION' in its body."
 			;;
 		esac
 	done <<EOF
@@ -1141,7 +1193,7 @@ EOF
 # directory, because the compose reads references in each of them. A running-a-* skill, such
 # as running-a-workflow, is for a main session: it refers to no skill except run-artifacts,
 # has no skill name with a hyphen outside a code fence except run-artifacts and running-a-*,
-# and no agent loads it. workflow-implement-changes may name the skill scripting-demos. The rule
+# and no agent loads it. workflow-implement-plan may name the skill scripting-demos. The rule
 # reads the skill, and checks no runtime.
 rule_orchestrators() {
 	OUT=
@@ -1173,7 +1225,7 @@ rule_orchestrators() {
 			# shortcut: one name is allowed, because the module browser-screens is optional and no
 			# reference may name it; replace with a rule on skills of a surface module when a
 			# second workflow loads one.
-			[ "$name:$other" = workflow-implement-changes:scripting-demos ] && continue
+			[ "$name:$other" = workflow-implement-plan:scripting-demos ] && continue
 			before='(^|[^[:alnum:]_-])'
 			after='([^[:alnum:]_-]|$)'
 			case $other in
@@ -1616,14 +1668,16 @@ $OUT"
 	pass "$1"
 }
 
-# The hook commands that the settings of core register. Each command passes sh -n, bash -n and
-# shellcheck, and each file of modules/core/hooks passes node --check. This step needs no qory,
+# The hook commands that the settings of core register. Each shell command passes sh -n, bash -n
+# and shellcheck, each command with args names its program by an absolute path, and each file of
+# modules/core/hooks passes node --check. This step needs no qory,
 # so it runs before the first qory call. Without shellcheck on the PATH, it skips the shellcheck
 # checks and prints the line SKIP, unless the variable CI is set: there, a missing shellcheck
 # fails the step. scripts/hook-commands.test.js tests the step on a bad command and a bad file.
 expect "the hook commands pass shellcheck, node --check and sh -n/bash -n" 0 "$ROOT" node scripts/hook-commands.js
 printf '%s\n' "$OUT" | grep '^SKIP' >&2
 expect "the tests of the hook command checks pass" 0 "$ROOT" node --test scripts/hook-commands.test.js
+expect "the tests of the hooks' environment pass" 0 "$ROOT" node --test scripts/hook-env.test.js
 
 run "$ROOT" "$QORY" version
 [ "$RC" -eq 0 ] || fail "qory version exits 0 (exit status $RC)"
@@ -1631,12 +1685,12 @@ printf '%s\n' "$OUT" | sed -n 1p
 
 expect "qory config exits 0" 0 "$ROOT" "$QORY" config
 
-# The primitives, verification, acceptance-criteria and step-manifest files beside the schemas
-# of software-factory are qory's files at the commit that QORY_SOURCE has, byte for byte: the
-# schema of pull-request refers to the $id of primitives, and qory runs the step manifest that
-# the acceptance lock writes.
+# The primitives, verification, acceptance-criteria, step-manifest and process files beside the
+# schemas of software-factory are qory's files at the commit that QORY_SOURCE has, byte for
+# byte: the schema of pull-request refers to the $id of primitives, qory runs the step manifest
+# that the acceptance lock writes, and qory reads process.yaml.
 SCHEMAS=$ROOT/modules/software-factory/skills/running-a-software-workflow/schemas
-for NAME in primitives verification acceptance-criteria step-manifest; do
+for NAME in primitives verification acceptance-criteria step-manifest process; do
 	QFILE=contracts/harness/v1/$NAME.schema.json
 	OUT=$(cmp "$SCHEMAS/$NAME.schema.json" "${QORY_SOURCE:-/nowhere}/$QFILE" 2>&1) ||
 		fail "the $NAME file of software-factory is qory's $QFILE at QORY_SOURCE"
@@ -1732,7 +1786,7 @@ for fault in tier scope; do
 	printf "harness: {extends: {path: '%s', stack: software}}\n" "$FROOT" \
 		>"$TMP/fault-$fault/checkout/qory.yaml" || exit 1
 done
-sed 's/^  make-mockups: {tier: balanced, /  make-mockups: {tier: fast, /' \
+sed 's/^\(  draw-mockups: {name: Draw mockups, tier: \)balanced, /\1fast, /' \
 	"$ROOT/stacks/software/qory-stack.yaml" >"$TMP/fault-tier/home/stacks/software/qory-stack.yaml" ||
 	exit 1
 sed '/^scope_checks:$/,$d' "$ROOT/modules/software-factory/qory-module.yaml" \
@@ -1741,14 +1795,14 @@ sed '/^scope_checks:$/,$d' "$ROOT/modules/software-factory/qory-module.yaml" \
 OUT=
 cmp -s "$ROOT/stacks/software/qory-stack.yaml" \
 	"$TMP/fault-tier/home/stacks/software/qory-stack.yaml" &&
-	fail "the tier case sets make-mockups to tier fast in the copy of qory-stack.yaml"
+	fail "the tier case sets draw-mockups to tier fast in the copy of qory-stack.yaml"
 cmp -s "$ROOT/modules/software-factory/qory-module.yaml" \
 	"$TMP/fault-scope/home/modules/software-factory/qory-module.yaml" &&
 	fail "the scope case removes scope_checks from the copy of qory-module.yaml"
 BADTIER="harness compose --dry-run exits 2 on a workflow tier that is no tier"
 run "$TMP/fault-tier/checkout" "$QORY" harness compose --dry-run --runtime claude
 if [ "$RC" -ne 2 ] ||
-	! printf '%s\n' "$OUT" | grep -Fq 'Set workflows.make-mockups.tier to a valid tier.'; then
+	! printf '%s\n' "$OUT" | grep -Fq 'Set workflows.draw-mockups.tier to a valid tier.'; then
 	fail "$BADTIER (exit status $RC)"
 fi
 pass "$BADTIER"
@@ -1762,9 +1816,9 @@ fi
 pass "$NOSCOPE"
 
 # The module browser-screens fills the role demo-author, and no entry of software-factory
-# references that role, so a stack without the module composes, implement-changes included.
+# references that role, so a stack without the module composes, implement-plan included.
 # qory fails the compose of a stack whose workflow starts the role with no agent to fill it.
-# The workflow capture-demos of software-factory starts no demo-author, so the module
+# The workflow record-demos of software-factory starts no demo-author, so the module
 # fixture-demos ships a skill workflow-fixture-demos that starts agents/demo-author, as qory's
 # check of a workflow reads it, for a stack with the workflow fixture-demos. Each case
 # composes a copy of this repository with the stack of the case, from a checkout that extends
@@ -1804,7 +1858,9 @@ for case in plain bare-demos screen-demos; do
 			>"$TMP/screens-$case/home/qory.yaml" || exit 1
 		awk '{ print $0 }
 			$0 == "  - name: software-factory" { print "  - name: fixture-demos" }
-			$0 == "workflows:" { print "  fixture-demos: {tier: balanced, access: read}" }' \
+			$0 == "workflows:" {
+				print "  fixture-demos: {name: Fixture demos, tier: balanced, access: read}"
+			}' \
 			"$STACK" >"$STACK.new" && mv "$STACK.new" "$STACK" || exit 1
 		;;
 	esac
@@ -1812,8 +1868,8 @@ done
 SCREENS="harness compose --dry-run"
 expect "a stack without browser-screens and without fixture-demos: $SCREENS exits 0" \
 	0 "$TMP/screens-plain/checkout" "$QORY" harness compose --dry-run --runtime claude
-expect_entry "a stack without browser-screens and without fixture-demos: $SCREENS lists skills/workflow-implement-changes" \
-	skills/workflow-implement-changes
+expect_entry "a stack without browser-screens and without fixture-demos: $SCREENS lists skills/workflow-implement-plan" \
+	skills/workflow-implement-plan
 expect_no_entry "a stack without browser-screens: $SCREENS lists no skills/scripting-demos" \
 	skills/scripting-demos
 expect_no_entry "a stack without browser-screens: $SCREENS lists no agents/browser-demo-author" \
@@ -1831,18 +1887,18 @@ expect_entry "a stack with browser-screens: $SCREENS lists agents/browser-demo-a
 	agents/browser-demo-author
 expect_entry "a stack with browser-screens: $SCREENS lists skills/scripting-demos" \
 	skills/scripting-demos
-expect_entry "a stack with browser-screens: $SCREENS lists skills/workflow-implement-changes" \
-	skills/workflow-implement-changes
+expect_entry "a stack with browser-screens: $SCREENS lists skills/workflow-implement-plan" \
+	skills/workflow-implement-plan
 
 # A compose for Codex writes the modules' Codex settings into config.toml of the Codex home: the
 # Stop hook of core that runs the end check, the PreToolUse and PreModelRequest hooks of core that
-# run the tool guard and its step limit. No module sets web_search: qory writes
+# run the tool guard. No module sets web_search: qory writes
 # web_search = "disabled" into every config.toml it composes, so both stacks have it.
 CODEX_CONFIG="$TMP/software/.qory/harness/codex/config.toml"
 expect "checkout extending software by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/software" "$QORY" harness compose --runtime codex
 for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.cjs' \
-	'[[hooks.PreToolUse]]' 'matcher = "*"' 'hooks/tool-guard-codex.cjs' \
+	'[[hooks.PreToolUse]]' 'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
 	'[[hooks.PreModelRequest]]'; do
 	if grep -Fq -- "$line" "$CODEX_CONFIG" 2>/dev/null; then
 		pass "harness compose --runtime codex writes $line into config.toml"
@@ -1854,7 +1910,7 @@ CORE_CODEX="$TMP/consumer/.qory/harness/codex/config.toml"
 expect "checkout extending core by path: harness compose --runtime codex exits 0" \
 	0 "$TMP/consumer" "$QORY" harness compose --runtime codex
 for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.cjs' \
-	'[[hooks.PreToolUse]]' 'matcher = "*"' 'hooks/tool-guard-codex.cjs' \
+	'[[hooks.PreToolUse]]' 'matcher = "^(apply_patch|Bash|spawn_agent)$"' 'hooks/tool-guard-codex.cjs' \
 	'[[hooks.PreModelRequest]]'; do
 	grep -Fq -- "$line" "$CORE_CODEX" 2>/dev/null ||
 		fail "core: harness compose --runtime codex writes $line into $CORE_CODEX"
@@ -1966,7 +2022,20 @@ for bad_name in sample-reviewer spec-reviewer code-reviewer code-explorer shape-
 	esac
 	good_agent | sed 's/^tools: .*/tools: Read, Task/' >"$FIX/$bad_file"
 	expect_broken "rule 2 fails on any other tool in $bad_name" "Remove Task" rule_tools "$FIX"
+	good_agent | sed -e "s/^name: .*/name: $bad_name/" \
+		-e "s/^tools: .*/tools: Read, Grep, Glob, Skill, Write\\
+$REPORT_ONLY/" >"$FIX/$bad_file"
+	expect_passes "rule 2 passes on Write in $bad_name with the line '$REPORT_ONLY'" rule_tools "$FIX"
+	good_agent | sed -e "s/^name: .*/name: $bad_name/" \
+		-e "s/^tools: .*/tools: Read, Grep, Glob, Skill, Write, Edit\\
+$REPORT_ONLY/" >"$FIX/$bad_file"
+	printf '\nTool exception: Edit, because the role needs it.\n' >>"$FIX/$bad_file"
+	expect_broken "rule 2 fails on Edit in $bad_name, also with the line '$REPORT_ONLY'" "Remove Edit" rule_tools "$FIX"
 done
+fixture
+good_agent | sed -e 's/^tools: .*/tools: Read, Write\
+writes: notes.md/' >"$AGENT"
+expect_broken "rule 2 fails on Write with no exception when the writes key lists a file" "Write" rule_tools "$FIX"
 fixture
 good_agent | sed -e 's/^name: .*/name: code-reviewer/' -e 's/^tools: .*/tools: Read, Grep, Glob, Skill, Write, Bash/' >"$FIX/modules/core/agents/code-reviewer.md"
 printf '\n%s\nTool exception: Bash, because the role needs it.\n' "$REVIEWER_EXCEPTION" >>"$FIX/modules/core/agents/code-reviewer.md"
@@ -3145,9 +3214,10 @@ expect "the build-plan limit tests pass" 0 "$ROOT" node --test scripts/build-pla
 # The tests of the review of a change: the example report against qory's schema, the open
 # findings verb, the round of a review session, and the removed forms.
 expect "the findings tests pass" 0 "$ROOT" node --test scripts/findings.test.js
-# The tests of review-changes: the skill, the stack entry and the reviewers, and scripted
+# The tests of review-implementation: the skill, the stack entry and the reviewers, and scripted
 # review sessions with a planted defect, a clean change and a reviewer with no report.
-expect "the review-changes tests pass" 0 "$ROOT" node --test scripts/review-changes.test.js
+expect "the review-implementation tests pass" \
+	0 "$ROOT" node --test scripts/review-implementation.test.js
 # The matcher of the paths of an agent, which panel uses, against each case of qory's
 # contracts/harness/v1/path-cases.json in QORY_SOURCE.
 expect "the path cases of qory's contract pass" 0 "$ROOT" node --test scripts/path-cases.test.js
@@ -3159,6 +3229,8 @@ expect "the outbox tests pass" 0 "$ROOT" node --test scripts/outbox.test.js
 # The tests of the notes in an agent's start: the notes verb, and the report check of the list
 # "Notes read:".
 expect "the notes tests pass" 0 "$ROOT" node --test scripts/notes.test.js
+# The tests of the workflow hooks at a point inside a session: the hooks verb.
+expect "the hooks tests pass" 0 "$ROOT" node --test scripts/hooks.test.js
 # rule_check_commands DIR: the check-commands.json of each module of DIR/modules, as
 # scripts/module-dirs.cjs finds them, passes schemas/check-commands.schema.json of
 # running-a-software-workflow, the schema that the verb commands reads it with. Each finding
@@ -3215,23 +3287,28 @@ done
 # report, and a compose of all nine with the software stack.
 expect "the tests of the plugins of the software factory pass" \
 	0 "$ROOT" node --test scripts/plugins.test.js
-# The tests of plan-the-build: a scripted session on a qory stub, the plan of 7 and of 8
+# The tests of the image resolver of docker-compose: Dockerfiles, compose files with the
+# compose plugin where it is installed, its stops, and its path in a composed harness home.
+expect "the image resolver's tests pass" 0 "$ROOT" node --test scripts/resolve-images.test.js
+# The tests of plan-implementation: a scripted session on a qory stub, the plan of 7 and of 8
 # deliverables, the question of a plan over 7, and the example plan of planning-builds.
-expect "the plan-the-build tests pass" 0 "$ROOT" node --test scripts/plan-the-build.test.js
+expect "the plan-implementation tests pass" \
+	0 "$ROOT" node --test scripts/plan-implementation.test.js
 # The tests of write-acceptance-checks: a scripted session on a qory stub that stores the
 # checks and acceptance-lock, the question of a locked check that does not fail, the lock
 # refusal for a Tests criterion with no check, and the rules of check-reviewer.
 expect "the write-acceptance-checks tests pass" 0 "$ROOT" node --test scripts/write-acceptance-checks.test.js
-# The tests of implement-changes: scripted sessions on a qory stub that build two deliverables
+# The tests of implement-plan: scripted sessions on a qory stub that build two deliverables
 # as two frozen commits, end a step as failed after 3 attempts, withdraw the demo script of a
 # removed scenario, write the pull request to the outbox, and change the build plan for the
 # next round after a writer's stop on it.
-expect "the implement-changes tests pass" 0 "$ROOT" node --test scripts/implement-changes.test.js
-# The tests of make-a-small-change and review-a-small-change, the two sessions of the fast
+expect "the implement-plan tests pass" 0 "$ROOT" node --test scripts/implement-plan.test.js
+# The tests of implement-fast-track and review-fast-track, the two sessions of the fast
 # track: scripted sessions on a qory stub that change a translation file and a button label in
 # a code file, each with the short build report and the text of the change, end on a failed
 # proof with a point, and run a review round with one reviewer and no build plan.
-expect "the make-a-small-change tests pass" 0 "$ROOT" node --test scripts/make-a-small-change.test.js
+expect "the implement-fast-track tests pass" \
+	0 "$ROOT" node --test scripts/implement-fast-track.test.js
 # The tests of the verb demo and of the module browser-screens: the check that a stack with a
 # demo scenario has the skill scripting-demos, and the build of a demo script from the actions
 # of the demo author and the approved scenario.
@@ -3244,12 +3321,13 @@ expect "the build ledger's tests pass" 0 "$ROOT" node --test scripts/ledger.test
 expect "the lock tests pass" 0 "$ROOT" node --test scripts/lock.test.js
 # The tests of Verify: the skills and agents of its reviewers, and the verb matrix on the
 # records of run locked, the demo evidence and Build's ledger.
-expect "the verify-a-ticket tests pass" 0 "$ROOT" node --test scripts/verify-a-ticket.test.js
+expect "the verify-implementation tests pass" \
+	0 "$ROOT" node --test scripts/verify-implementation.test.js
 # The tests of the verb files and of the agents and skills of the walkthrough.
 expect "the walkthrough tests pass" 0 "$ROOT" node --test scripts/walkthrough.test.js
-# The tests of triage-review: the type feedback, the question of a point, the words of a
+# The tests of analyze-feedback: the type feedback, the question of a point, the words of a
 # person, and the verb feedback on the notes of a qory stub.
-expect "the triage-review tests pass" 0 "$ROOT" node --test scripts/triage-review.test.js
+expect "the analyze-feedback tests pass" 0 "$ROOT" node --test scripts/analyze-feedback.test.js
 # The tests of the guard of tool calls, with the hook input of Claude Code and of Codex.
 expect "the tool guard's tests pass" 0 "$ROOT" node --test scripts/tool-guard.test.js
 expect "the adapter conformance suite passes" 0 "$ROOT" node --test scripts/runtime-adapters.test.js
@@ -3257,16 +3335,16 @@ expect "the adapter conformance suite passes" 0 "$ROOT" node --test scripts/runt
 # the demo scripts, and of the verb film. The tests that open a page start a browser, and skip
 # when the machine has none; the tests of a film also skip with no ffmpeg and ffprobe.
 expect "the preflight tests pass" 0 "$ROOT" node --test scripts/preflight.test.js
-# The tests of the workflow capture-demos: the verbs film, recode, todo and record on a fake
+# The tests of the workflow record-demos: the verbs film, recode, todo and record on a fake
 # ffmpeg, the push check of demo-script on the build ledger, and the verdict of a run. The
 # tests that need frames skip when ffmpeg or ffprobe is missing.
-expect "the capture-demos tests pass" 0 "$ROOT" node --test scripts/capture-demos.test.js
+expect "the record-demos tests pass" 0 "$ROOT" node --test scripts/record-demos.test.js
 # Rule 9: the testdata passes the push programs of core and software-factory, which run the
 # push form of the checks script. $TMP/artifacts is a copy
 # with version 1 of the acceptance criteria and the questions, which the checks of the
 # decision record, the demo scenarios and the replies read. $TMP/questions is a copy whose
-# questions version 1 has only q1, q2 and q4, so that the limits of new questions run on the
-# other questions.
+# questions version 1 has only q1 and q2, so that the limits of new questions run on the
+# other questions, which come after them.
 PUSH=$ROOT/modules/software-factory/skills/running-a-software-workflow/workflow-checks.cjs
 CORE_PUSH=$ROOT/modules/core/scripts/push-check.cjs
 cp -R "$TESTDATA" "$TMP/artifacts" || exit 1
@@ -3282,7 +3360,7 @@ node -e '
 const fs = require("fs");
 const [from, to] = process.argv.slice(1);
 const data = JSON.parse(fs.readFileSync(from, "utf8"));
-data.questions = data.questions.filter((question) => ["q1", "q2", "q4"].includes(question.id));
+data.questions = data.questions.filter((question) => ["q1", "q2"].includes(question.id));
 fs.writeFileSync(to, JSON.stringify(data, null, 2));
 ' "$TESTDATA/questions.json" "$TMP/questions/questions/main/v1/questions.json" || exit 1
 expect "rule 9: the testdata's new questions pass their limits" 0 "$TMP/questions" node "$CORE_PUSH" \
@@ -3312,7 +3390,7 @@ for (const check of checks) console.log(`${check.type}:${check.module}:${(check.
 }
 CORE_CHECKS='questions:core:
 review-comments:core:questions'
-SOFTWARE_CHECKS='acceptance-criteria:software-factory:
+SOFTWARE_CHECKS='acceptance-criteria:software-factory:questions,feedback,demo-scenarios
 acceptance-lock:software-factory:acceptance-criteria,build-plan,questions
 build-ledger:software-factory:
 build-plan:software-factory:acceptance-criteria,acceptance-lock,questions,build-ledger
@@ -3329,8 +3407,8 @@ questions:core:
 review-comments:core:questions
 screenshot:software-factory:demo-script
 spec:software-factory:
-verification:software-factory:acceptance-criteria,acceptance-lock,questions
-walkthrough:software-factory:verification,acceptance-criteria,acceptance-lock,questions'
+verification:software-factory:acceptance-criteria,acceptance-lock,questions,demo-evidence
+walkthrough:software-factory:'
 # The composes of the core stack, earlier, and of the software stack wrote push-checks.json.
 [ "$(push_types "$TMP/consumer/.qory/harness/push-checks.json")" = "$CORE_CHECKS" ] ||
 	fail "the core stack's push-checks.json has the checks of questions and review-comments"
@@ -3508,9 +3586,9 @@ process.exit(settings.disableAllHooks === false ? 0 : 1);
 	fail "the settings composed for the software stack on claude set disableAllHooks to false"
 pass "the settings composed for the software stack on claude set disableAllHooks to false"
 # core_claude_settings FILE: the composed Claude settings FILE have what the settings of core
-# add: the Stop hook, the PreToolUse hook of the tool guard for every tool, with onFailure
-# "block" on each PreToolUse command hook, its PostToolBatch
-# hook of the step limit, the 3 deny rules of .reports/*.json and the 3 of the locks and their
+# add: the Stop hook, the PreToolUse hook of the tool guard for the tools it reads, with
+# onFailure "block" on each PreToolUse command hook, its PostToolBatch
+# hook of the end of a step, the 3 deny rules of .reports/*.json and the 3 of the locks and their
 # files, .reports/*.json.lock*, and the allow rules of the skill running-a-workflow and of its
 # versions and checks scripts.
 core_claude_settings() {
@@ -3522,7 +3600,7 @@ const pre = (settings.hooks || {}).PreToolUse || [];
 const blocks = pre.every((group) => (group.hooks || []).every((hook) =>
 	hook.type !== "command" || hook.onFailure === "block"));
 const guard = blocks && pre.some((group) =>
-	group.matcher === "*" &&
+	group.matcher === "Write|Edit|MultiEdit|NotebookEdit|Bash|Agent|Task" &&
 	JSON.stringify(group.hooks || []).includes("hooks/tool-guard-claude.cjs")) &&
 	JSON.stringify((settings.hooks || {}).PostToolBatch || []).includes("hooks/tool-guard-claude.cjs");
 const deny = (settings.permissions || {}).deny || [];

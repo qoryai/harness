@@ -104,9 +104,10 @@ If a tool of your module uses a credential, list its variable in the module, as 
 
 ## Use a plugin of the software factory
 
-This repository exports nine plugins of the software factory, one per tool: `typescript`,
-`react`, `nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql` and `redis`. Each
-plugin is a module for a tool of software work, so the nine sit below the factory, in
+This repository exports ten plugins of the software factory, one per tool: `typescript`,
+`react`, `nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql`, `redis` and
+`docker-compose`. Each plugin is a module for a tool of software work, so the ten sit below
+the factory, in
 `modules/software-factory/plugins/`. The `software` stack lists none of them. A
 repository that extends the `software` stack lists the modules of its tools under
 `modules`, by name:
@@ -123,13 +124,14 @@ harness:
 
 Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
 before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
-order of the modules in `qory.yaml`. qory orders the notes in `role-notes.json` of the
-harness home: the modules of your repository before those of the base stack, then in the
-order that your `qory.yaml` lists them, then by the name of the note. For example, with
-`nextjs`, `react`, `typescript` and `vitest` in that order, a developer start for
-`app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and `typescript-code`,
-and lists `vitest-tests` as left out. The role `reviewers` is a group, so its notes reach
-each reviewer that a change starts.
+order of `role-notes.json` of the harness home, which qory writes: the modules of your
+repository before those of the base stack, then in the order that your `qory.yaml` lists
+them, then by the name of the note. The check writer and the check reviewer are the
+exception: the notes of the checks come first, then those of the other files of their work,
+each in that order. For example, with `nextjs`, `react`, `typescript` and `vitest` in that order, a
+developer start for `app/orders/page.test.tsx` gets `nextjs-code`, `react-components` and
+`typescript-code`, and lists `vitest-tests` as left out. The role `reviewers` is a group,
+so its notes reach each reviewer that a change starts.
 
 A module adds role notes that the agents get for the files of their work. `nextjs` adds
 the reviewer `nextjs-reviewer`, and surface rules that mark its pages as screens, as "Mark
@@ -202,11 +204,14 @@ your repository can ship the file too. For example, for an app whose pages are t
 
 A changed file that the rules map to a screen counts at four places:
 
-1. `plan-the-build`: a file of the Files of the build plan needs a live `Demo:` criterion.
-2. `implement-changes`: a file that a step changes needs its path in the Files, or a folder
-   cell of the Files that contains it while a live `Demo:` criterion exists.
-3. `review-changes`: the acceptance reviewer reports each screen file with no demo as a
-   `blocking` finding.
+1. `plan-implementation`: a file of the Files of the build plan needs a live `Demo:`
+   criterion.
+2. `implement-plan`: a file that a step changes needs its path in the Files, or a folder
+   cell of the Files that contains it while a live `Demo:` criterion exists. At the end of
+   the session, each file of the whole change needs the same, by the Files of every
+   deliverable.
+3. `review-implementation`: the acceptance reviewer judges from the diff only the paths that
+   no row matches, and reports each such screen change with no demo as a `blocking` finding.
 4. The fast track: the session takes pictures of the changed pages with `film pages`, when
    the proposal has a `serve` row and the line `App address: <url>`.
 
@@ -243,11 +248,8 @@ every key of `software-factory` and its shape:
   (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C).
 - `check_commands`: for a kind of check that two modules offer commands for, such as a
   plugin of the software factory and the module of your repository, the module whose
-  command counts, with the optional keys `targeted`, `lint`, `types`, `build`, `full` and
-  `serve`, each the name of a module, and no other key.
-- `install_command`: the command that installs what the checks need in the run's
-  repository, such as `npm ci`, one line of 1 to 1000 characters. It counts in place of the
-  install row of a module, and the acceptance lock writes it into the step manifest.
+  command counts, with the optional keys `targeted` and `serve`, each the name of a module,
+  and no other key.
 - `command_limits_minutes`: time limits for the checks' commands, in whole minutes, with
   the optional keys `full_suite`, `fast_checks` and `targeted_checks`, each a whole number
   from 1 to 60, and no other key.

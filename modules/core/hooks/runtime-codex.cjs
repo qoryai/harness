@@ -1,5 +1,5 @@
 // The runtime adapter of Codex. tool-guard-codex.cjs passes it to run of tool-guard.cjs, and
-// end-gate-codex.cjs to rootOf of step-limit.cjs; tool-guard.cjs lists the members that a
+// end-gate-codex.cjs to rootOf of end-gate.cjs; tool-guard.cjs lists the members that a
 // runtime adapter exports. The shared code reads these facts of Codex from this file:
 // - Codex runs the PreToolUse hook before every tool, with agent_id and agent_type in the input
 //   of an agent's call. It names its tools apply_patch and Bash in the input, and runs
@@ -7,8 +7,8 @@
 //   patch. It starts every agent with spawn_agent, which returns at once and has no key for
 //   the background, so the guard lets spawn_agent run.
 // - It fires PreModelRequest before each model request, with agent_id and agent_type in an
-//   agent. So the step limit counts a step at the start of the next one: PreToolUse appends
-//   one line per call of the step, and PreModelRequest reads the lines of the step before it.
+//   agent, where the guard releases the hold of the cache of the lock that a call of the step
+//   before it wrote.
 // - It reads the same deny as Claude Code on stdout and sends the reason to the model as the
 //   tool's output. Codex has no rule that denies a write, so decide of tool-guard.cjs
 //   runs reports-guard.cjs, as on Claude Code.
@@ -16,21 +16,15 @@
 //   hooks/src/engine/command_runner.rs:281 of Codex 0.167.2), which is the working folder.
 //   The cwd of a call's input is the folder that the model gives a shell call
 //   (core/src/tools/handlers/unified_exec/exec_command.rs:349-364), so it is no root.
-// - Every role can run apply_patch, whatever its file lists, so no agent is read-only.
 // - An agent's name is the name of a role that the composed home defines, as a regular file
 //   <home>/codex/agents/<name>.toml, where qory writes each role.
-// - It sends mcp__, the server id, __ and the tool name as tool_name (source of rust-v0.169.0).
-// - It starts a hook through the shell of the system.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 const calls = require('./tool-calls.cjs');
-const { AGENT_NAME } = require('./step-limit.cjs');
 
-// The read tools of the qory review server, which a reviewer session allows by exact name.
-const REVIEW_MCP = ['read_file', 'list_directory', 'search_in_files']
-  .map((one) => `mcp__qory_review__${one}`);
+const { AGENT_NAME } = calls;
 
 // agentName returns the name of the role type in the composed home, read with stat, as
 // fs.statSync with throwIfNoEntry false reads it, or null when home defines no such role. The
@@ -42,7 +36,7 @@ function agentName(type, home, stat) {
 }
 
 // The inputs of Codex for the conformance suite of the harness source, which runs each rule of
-// the guard and the step limit through tool-guard-codex.cjs.
+// the guard through tool-guard-codex.cjs.
 const fixtures = {
   // who returns the fields of the input of an agent of type type, or of the main session with
   // no type, in the working folder cwd. index tells agents of one session apart, and session
@@ -58,16 +52,12 @@ const fixtures = {
     fs.writeFileSync(role, `name = "${name}"\n`);
     return fixtures.who(name, options);
   },
-  read: (file) => ({ tool_name: 'Bash', tool_input: { command: `cat ${file}` },
-    tool_use_id: 'call_r' }),
   write: (file) => ({ tool_name: 'apply_patch', tool_use_id: 'call_w',
     tool_input: { command: `*** Begin Patch\n*** Add File: ${file}\n+x\n*** End Patch\n` } }),
   shell: (command) => ({ tool_name: 'Bash', tool_input: { command }, tool_use_id: 'call_b' }),
-  // look returns a call of a read tool that a reviewer session allows, and other one of a tool
-  // that it denies. Codex has no agent in the background, so there is no fixture agent.
-  look: (file) => ({ tool_name: REVIEW_MCP[0], tool_input: { path: file },
-    tool_use_id: 'call_l' }),
-  other: () => ({ tool_name: 'web_search', tool_input: { query: 'x' }, tool_use_id: 'call_o' }),
+  // Codex has no agent in the background, so there is no fixture agent. args returns the
+  // arguments of the entry file after its path: none.
+  args: () => [],
   // step runs one step of who with calls through hook, which runs the entry file on an input
   // and returns its deny reason or null, and returns the reason of each call.
   step(hook, who, calls) {
@@ -86,8 +76,6 @@ const fixtures = {
 module.exports = {
   event: calls.event,
   call: calls.call,
-  stepModel: 'request',
-  stepCalls: calls.stepCalls,
   // The folder from which the relative paths of a call resolve, and the id of the session.
   cwd: (input) => input.cwd,
   session: (input) => input.session_id,
@@ -99,13 +87,5 @@ module.exports = {
   rootSource: { cwd: true },
   deny: calls.deny,
   pass: calls.pass,
-  // The tools of a reviewer session: those of tool-calls.cjs and the read tools of the qory
-  // review server.
-  reviewTools: [...calls.REVIEW_TOOLS, ...REVIEW_MCP],
-  reviewNote: ` On Codex it allows ${REVIEW_MCP.join(', ')}.`,
-  // Every role can run apply_patch, so no agent is read-only.
-  writingTools: null,
-  reportTool: null,
-  hookShell: 'sh',
   fixtures,
 };

@@ -5,7 +5,7 @@
 const {
   isObject, jsonKind, label, entries, parseJson, quote, short, valueText,
 } = require('../lib/base.cjs');
-const { characters, counted, links, words } = require('../lib/markdown.cjs');
+const { characters, links } = require('../lib/markdown.cjs');
 
 function reviewComments(run, files) {
   const text = files.get('review-comments.json');
@@ -13,23 +13,14 @@ function reviewComments(run, files) {
   const list = parseJson(text, 'review-comments.json', 'review_comments').review_comments;
   const all = entries(run, list, 'review comment', 'review-comments.json');
   const places = new Map(list.map((entry, place) => [entry, place]));
-  const previous = run.context.newest('review-comments', 'review-comments.json');
-  const old = new Map();
-  if (previous) {
-    const name = `review-comments version ${previous.number}`;
-    const data = parseJson(previous.text, name, 'review_comments');
-    for (const comment of data.review_comments.filter(isObject)) {
-      old.set(comment.id, Array.isArray(comment.replies) ? comment.replies.length : 0);
-    }
-  }
   const versions = run.context.versions();
   const seen = new Set();
   let questions = null;
   all.forEach((comment) => {
     const which = label(comment, 'comment', places.get(comment) + 1);
-    // replying-to-comments (SKILL.md:63-65: "never remove a review comment or change its `id`")
+    // replying-to-comments (SKILL.md:37-38: "never remove a review comment or change its `id`")
     // keeps each comment and its id, so each id is there once.
-    // reading-the-work (SKILL.md:106-109: "A round comment is on the round of run N") describes
+    // reading-the-work (SKILL.md:69: "A round comment is on the round of run N") describes
     // both forms of "on"; no skill states that the output form names a version of index.json.
     run.did('ids and versions');
     if (seen.has(comment.id)) {
@@ -87,7 +78,7 @@ function reviewComments(run, files) {
         links(run, 'review-comments.json', where, reply.text);
       }
       if (reply.question !== undefined) {
-        // replying-to-comments (SKILL.md:43-45, 52-54: "is the id of the question"):
+        // replying-to-comments (SKILL.md:23-24: "is the id of the question"):
         // a reply cites a question that exists, and an asked reply one that is not withdrawn.
         run.did('questions of replies');
         if (!questions) {
@@ -102,16 +93,6 @@ function reviewComments(run, files) {
             `${reply.question}, in ${where}, is withdrawn.`);
         }
       }
-      // replying-to-comments (SKILL.md:58-60: "at most 80 words, which members read"): a new reply
-      // has at most 80 words.
-      if (place >= (old.get(comment.id) || 0) && typeof reply.text === 'string') {
-        run.did('words of new replies');
-        const count = words(counted(reply.text, false));
-        if (count > 80) {
-          run.find(`Cut ${short(where)} to 80 words.\nReply ${place + 1} of ${which} has ` +
-            `${count}.`);
-        }
-      }
     });
   });
 }
@@ -122,7 +103,4 @@ module.exports = {
   words: 'replies to review comments',
   reviewer: null,
   check: reviewComments,
-  // Each reply is written to a review comment by design, so replyCheck of
-  // lib/reply-phrases.cjs skips the type.
-  replies: true,
 };

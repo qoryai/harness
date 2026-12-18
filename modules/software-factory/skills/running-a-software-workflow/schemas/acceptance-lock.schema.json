@@ -48,13 +48,6 @@
         "$ref": "#/$defs/check"
       }
     },
-    "support": {
-      "type": "array",
-      "maxItems": 50,
-      "items": {
-        "$ref": "#/$defs/file"
-      }
-    },
     "build_plan": {
       "type": "object",
       "required": [
@@ -103,6 +96,11 @@
           "required": [
             "not_run"
           ]
+        },
+        {
+          "required": [
+            "already_met"
+          ]
         }
       ],
       "additionalProperties": false,
@@ -145,30 +143,9 @@
         },
         "not_run": {
           "const": "branch-commits"
-        }
-      }
-    },
-    "file": {
-      "type": "object",
-      "required": [
-        "path",
-        "sha256"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "repository": {
-          "type": "string",
-          "maxLength": 200,
-          "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
-          "not": {
-            "pattern": "(^|/)\\.\\.?(/|$)"
-          }
         },
-        "path": {
-          "$ref": "#/$defs/path"
-        },
-        "sha256": {
-          "$ref": "#/$defs/sha256"
+        "already_met": {
+          "const": true
         }
       }
     },
@@ -225,14 +202,34 @@
           "items": {
             "$ref": "#/$defs/manifest_install"
           }
+        },
+        "start": {
+          "$ref": "#/$defs/manifest_start"
+        },
+        "inputs": {
+          "description": "The artifact types whose files each step's command reads, read-only, at /run/qory/inputs/<type>/: the versions that the session reads.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/manifest_artifact_type_name"
+          }
         }
       }
+    },
+    "manifest_artifact_type_name": {
+      "description": "The name of an artifact type: lowercase letters and digits in groups joined by single hyphens, starting with a letter, 1 to 64 bytes.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
     },
     "manifest_id": {
       "type": "string",
       "pattern": "^[a-z0-9-]{1,64}$"
     },
     "manifest_repository": {
+      "description": "A repository of the run: the name of a change request folder of the run, as qory.change_requests has it, or the path of a repository on the run's system. A value that is both stops the run.",
       "type": "string",
       "maxLength": 200,
       "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
@@ -335,6 +332,14 @@
           "items": {
             "$ref": "#/$defs/manifest_place"
           }
+        },
+        "harness": {
+          "description": "true for a command that runs from the harness: the command gets the composed harness home, read-only, at /opt/qory/harness, and its installs do not. Left out, false.",
+          "type": "boolean"
+        },
+        "variables": {
+          "description": "true for a command that needs run variables: the command gets the run variables that the JSON files of the step's inputs list, by name, in a top-level variables array, at most 32 names in all. Its installs do not. Left out, false.",
+          "type": "boolean"
         }
       }
     },
@@ -361,6 +366,41 @@
           "description": "The most minutes the command runs, from 1 to the run's time limit. This time limit is separate from the step's minutes.",
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "manifest_start": {
+      "description": "The app that the steps reach: the command that starts it in a copy of the run's repositories, its port and its time limit.",
+      "type": "object",
+      "required": [
+        "command",
+        "port",
+        "minutes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "The command that starts the app, at the top of the copy.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "port": {
+          "description": "The port that the app listens on.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "minutes": {
+          "description": "The most minutes of the app's start, from 1 to the run's time limit. The image resolver's time counts against it.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "resolve": {
+          "description": "The image resolver: a command that writes images.json and skipped.json to the folder $QORY_RESOLVE_OUTPUT. Left out, no image is pulled for the app.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       }
     },

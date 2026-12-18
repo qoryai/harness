@@ -1,19 +1,17 @@
 // The runtime adapter of Claude Code. tool-guard-claude.cjs passes it to run of tool-guard.cjs,
-// and end-gate-claude.cjs to rootOf of step-limit.cjs; tool-guard.cjs lists the members that a
+// and end-gate-claude.cjs to rootOf of end-gate.cjs; tool-guard.cjs lists the members that a
 // runtime adapter exports. The shared code reads these facts of Claude Code from this file:
 // - Claude Code runs the PreToolUse hook before each tool call, also in every agent of the
 //   session, with agent_id and agent_type in the input of an agent's call. The main session's
 //   input has no agent_id.
-// - It fires PostToolBatch once per step, in an agent too, with tool_calls: every call of the
-//   step, a call that the guard denied included. A step that only returns the report fires
-//   it; a last step with text alone fires none. So the step limit counts a step at its end,
-//   and a write that the guard denied, by its tool_use_id, does not reset the count.
+// - It fires PostToolBatch once per step, in an agent too, after the calls of the step, where
+//   the guard releases the hold of the cache of the lock that a call of the step wrote.
 // - It reads a deny as JSON on stdout, permissionDecision "deny", and sends
 //   permissionDecisionReason to the model as the tool's error. With no output, the call runs.
-// - It sets CLAUDE_PROJECT_DIR, the working folder of the session, for each hook.
+// - It gives the project folder, the working folder of the session, as the hook's argument,
+//   which the entry files set as CLAUDE_PROJECT_DIR.
 // - An agent of the harness's plugin has the type harness:<name>. A bare name can also be an
 //   agent of the working folder, so it has no name of the harness.
-// - It starts a hook through the shell of the system.
 'use strict';
 
 const calls = require('./tool-calls.cjs');
@@ -22,7 +20,7 @@ const calls = require('./tool-calls.cjs');
 const PLUGIN = 'harness:';
 
 // The inputs of Claude Code for the conformance suite of the harness source, which runs each
-// rule of the guard and the step limit through tool-guard-claude.cjs.
+// rule of the guard through tool-guard-claude.cjs.
 const fixtures = {
   // who returns the fields of the input of an agent of type type, or of the main session with
   // no type, in the working folder cwd. index tells agents of one session apart, and session
@@ -31,18 +29,15 @@ const fixtures = {
     ...(type ? { agent_id: `a380cc41002eba5f${8 + index}`, agent_type: type } : {}) }),
   // named returns who of the agent name of the harness, an agent of its Claude Code plugin.
   named: (name, home, options) => fixtures.who(`harness:${name}`, options),
-  read: (file) => ({ tool_name: 'Read', tool_input: { file_path: file }, tool_use_id: 'toolu_r' }),
   write: (file) => ({ tool_name: 'Write', tool_input: { file_path: file, content: 'x' },
     tool_use_id: 'toolu_w' }),
   shell: (command) => ({ tool_name: 'Bash', tool_input: { command }, tool_use_id: 'toolu_b' }),
   // agent returns a call that starts an agent, in the background when background is true.
   agent: (background) => ({ tool_name: 'Agent', tool_use_id: 'toolu_a',
     tool_input: { subagent_type: 'worker', prompt: 'x', run_in_background: background } }),
-  // look returns a call of a read tool that a reviewer session allows, and other one of a tool
-  // that it denies.
-  look: (file) => fixtures.read(file),
-  other: () => ({ tool_name: 'WebFetch', tool_input: { url: 'https://example.com' },
-    tool_use_id: 'toolu_o' }),
+  // args returns the arguments of the entry file after its path: the settings give the project
+  // folder root.
+  args: (root) => [root],
   // step runs one step of who with calls through hook, which runs the entry file on an input
   // and returns its deny reason or null, and returns the reason of each call.
   step(hook, who, calls) {
@@ -62,8 +57,6 @@ const fixtures = {
 module.exports = {
   event: calls.event,
   call: calls.call,
-  stepModel: 'batch',
-  stepCalls: calls.stepCalls,
   // The folder from which the relative paths of a call resolve, and the id of the session.
   cwd: (input) => input.cwd,
   session: (input) => input.session_id,
@@ -74,10 +67,5 @@ module.exports = {
   rootSource: { env: 'CLAUDE_PROJECT_DIR' },
   deny: calls.deny,
   pass: calls.pass,
-  reviewTools: calls.REVIEW_TOOLS,
-  reviewNote: '',
-  writingTools: calls.WRITING_TOOLS,
-  reportTool: 'Write',
-  hookShell: 'sh',
   fixtures,
 };

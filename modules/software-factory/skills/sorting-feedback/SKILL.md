@@ -1,148 +1,103 @@
 ---
 name: sorting-feedback
-description: Load before you sort a person's feedback on a change into points. Contains the file feedback.json, what a source and a point are, the three sorts, the words of a person, the question of a point, the fast track, and the check list.
+description: Load before you sort feedback on a change into points.
 ---
 
 # Sorting feedback
 
 Load ${qory:skills/artifact-text} before you write.
 
-Feedback is what a person asked for after they saw a change: the note of a request for
-changes, of a move back or of an escalation, a review comment, a reply, or an answer to a
-question. You sort each note into points. A point is one thing that the person asks for. The
-note is the person's word: a point is never a disagreement, and you never decide against it.
+Sort each note of a person into points, one per request. Never decide against a note.
 
 ## The file
 
-Write `feedback.json` at the top of the artifact folder. It has two lists:
+Write `feedback.json` at the top of the artifact folder, with `sources`, each JSON line you
+got, as it is, in order, and `points`, with the ids `p1`, `p2` and so on. Never write a
+source yourself. Keep the sources and points of the newest `feedback`, and add the new ones
+after them, from the ids on the line "The next ids are". The text of an answer is the title
+of the picked option, else the member's note.
 
-- `sources`: each note, in the order of the lines you got. Copy each JSON line as it is,
-  with all its members. Never write a source yourself.
-- `points`: the points, with the ids `p1`, `p2` and so on.
-
-The text of an answer is the title of the option that the member picked, else the member's
-note. A line "Question of <id>: <question>" follows the source line of an answer: read that
-question in the newest `questions` for what the member answered. When the member also wrote a
-note beside the option, a line "Note of <id>: <note>" follows, with the note as a JSON string.
-The note is part of the answer: a point may quote it.
-
-Start from the newest `feedback`, when the work item has one. Keep each source and each
-point of it as it is, in its place. Add the new ones after them. The line "The next ids are"
-contains the id of the first new point and of the first new question.
-
-A point has these members, and no other:
-
-- `id`: `p` and the next number.
-- `source`: the `id` of its source.
-- `quote`: the part of the source's `text` that the point is about, word for word, or, for an
-  answer, the part of the note on its line "Note of <id>:".
-- `sort`: `fix`, `criterion-change` or `question`.
-- `output` and `item`: only as "The sort" lists.
-- `change`: one sentence on one line with what changes, without an id of an item. For a
-  `question`, it is the readings or the cause.
-- `question`: only for a `question`, the id of its question: the next question id, and one
-  more for each later point.
-
-Write no `reply`: another agent adds it, and a `reply` that a point already has stays. Write
-no other member, such as a state: the end of a point is read from the other outputs.
-
-Together, the points of a note cover each thing that the person asks for in it. A note in
-which the person asks for nothing, such as "Thank you.", gets no point: list it under "Left
-out:".
+A point has only these members: `id`; `source`, the `id` of its source; `quote`, the words
+of the source that the point is about; `sort`; `output` and `item`, only as "The sort"
+lists; `change`, what changes, with no item id; `question`, only for a `question`,
+the next question id. Write no `reply`.
 
 ## The sort
 
 Read the newest approved `acceptance-criteria`, the `spec` and the `demo-scenarios`, and the
 code that the feedback is about. Then pick the first sort that fits:
 
-1. `question`, for a point of one of these kinds:
-   - It can be read in two or more ways, and a user sees a different result for each.
-   - It cannot be built as written, and you can state the cause.
-   - It removes a criterion, the change already has a part built for that criterion, and the
-     note does not mention that part. Write two points: a `criterion-change` that removes the
-     criterion, and this `question`.
-   - It adds, changes or removes a criterion, or is a request for other evidence, and the
-     `id` of its source starts with `cm_`. No version can link to such a source, so a
-     member's answer is the link.
-   - It changes or removes a criterion, its source is an answer, and the question on the
-     line "Question of <id>: <question>" is not about that criterion. An answer approves a
-     change of the criterion that its question is about, and of no other. Give the point
-     the `output` and `item` of the criterion that it changes: the answer to its question is
-     the link, not the earlier answer. A point of an answer that adds a criterion is a
-     `criterion-change`.
-2. `criterion-change`, for a point that adds, changes or removes a criterion, or is a request
-   for other evidence. `output` is `acceptance-criteria` or `demo-scenarios`. `item` is the id of
-   the criterion or the scenario, such as `ac-2`. Leave out `item` for a new one.
-3. `fix`, for a point that changes the product inside the approved criteria.
+1. `question`, for a point that:
+   - can be read in two or more ways, each with a different result for a user;
+   - cannot be built as written, for a cause that you can state;
+   - removes a criterion with a built part that the note does not mention: also write a
+     `criterion-change` that removes the criterion;
+   - changes or removes a criterion whose `check` starts with `Demo: `, changes a criterion
+     whose change by a run a member undid with "Undo this change", or is a request for other
+     evidence, and the `id` of its source starts with `cm_`;
+   - changes or removes a criterion that the question of its answer, on the line "Question
+     of <id>: <question>", is not about. Give it the `output` and `item` of that criterion.
+2. `fix`, for a point that only changes the words of a criterion whose `check` is `Tests`,
+   when the `id` of its source starts with `cm_`. `output` is `acceptance-criteria`, and
+   `item` is the id of that criterion, such as `ac-2`. Ask no question for it. Such a point
+   that adds a criterion, or removes one whose `check` is `Tests`, also has
+   `"criterion": "add"` and the next free id as `item`, or `"criterion": "remove"`.
+3. `criterion-change`, for a point that adds, changes or removes a criterion, or asks for
+   other evidence: `output` `acceptance-criteria` or `demo-scenarios`, and `item` the id of
+   the criterion or the scenario, none for a new one.
+4. `fix`, for any other change inside the approved criteria, with no `output` and no `item`.
 
-A `question` that is about exactly one criterion that exists has `output`
-`acceptance-criteria` and the `item` of that criterion. Any other `question` has neither.
+A `question` about one criterion has its `output` and `item`; any other has neither. With a
+pick, sort any other request in the note as above.
 
-## A pick on a criterion that Build cannot meet
+With a `change-description` of Qory Apiary and no `acceptance-criteria`, read the
+description as criteria, and sort each request as a `fix` with no `output` and no `item`,
+or a `question`.
 
-Build asks a question about a criterion that it cannot meet as approved, with the options
-"Change AC-N", "Make it met another way" and "Withdraw AC-N". An answer whose text is the
-title of one of them gets one point of the sort of that option, on the criterion that the
-question is about:
+## A pick on a question of Build
+
+An answer that picks an option of a question of Build gets one point, with the title as its
+`quote`, or the note on the line "Note of <id>:" where this says so:
 
 - "Change AC-N": a `criterion-change` with the `output` `acceptance-criteria` and the `item`
-  of that criterion. Its `quote` is the title. The run reads the wording that the member
-  approved from the question.
-- "Make it met another way": a `fix`. Its `quote` is the way from the note on the line "Note
-  of <id>:", else the title. Ask no question for it.
-- "Withdraw AC-N": a `criterion-change` that removes the criterion, with the `output`
-  `acceptance-criteria` and the `item` of that criterion. When the change already has a part
-  built for it and the note does not mention that part, also write the `question` of a
-  removed criterion, as "The sort" lists.
+  of the question's criterion.
+- "Make it met another way": a `fix`, with the note. Ask no question for it.
+- "Withdraw AC-N": a `criterion-change` that removes the criterion, with the same `output`
+  and `item`, and a `question` as "The sort" lists for a removed criterion.
+- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`.
+  Write no point that adds a scenario, a point on `demo-scenarios` with no `item`.
+- "Undo the screen change": a `fix` that undoes the change of the screen.
+- The second option of a record of a change, with the note: a `fix`. For a change of the
+  kind `already_met`, the point builds what the note says is missing from the criterion;
+  for another kind, it undoes the change. After a line "Restore of <id>: <criterion>", it
+  is a `criterion-change` with the `output` `acceptance-criteria` and that criterion as its
+  `item`. For a record with `about.type` `demo-scenarios`, it is a `criterion-change` with
+  the `output` `demo-scenarios`, that scenario as its `item`, and the `change` "Write the
+  scenario again from its criteria as they are.". On the Fast track it is the `fix`, never
+  `outside`. The first option gets no point.
 
-Sort any other thing that the member asks for in the note beside the option as "The sort"
-lists.
+## A question not pushed
 
-## A pick on a screen change
-
-Build asks a question about a screen change that the acceptance criteria plan no demo for,
-with the options "Add AC-N" and "Undo the screen change". Its `about` has no `item`. An
-answer whose text is the title of one of them gets one point of the sort of that option:
-
-- "Add AC-N": a `criterion-change` with the `output` `acceptance-criteria` and no `item`,
-  which adds the criterion. Its `quote` is the title. The run reads the wording that the
-  member approved from the question: the part of the proposal before its first blank line.
-  Write no point that adds a scenario, a point on `demo-scenarios` with no `item`: the run
-  adds the scenario of the new `Demo:` criterion after the version of the criteria.
-- "Undo the screen change": a `fix` that undoes the change of the screen. Its `quote` is
-  the title. Ask no question for it.
-
-Sort any other thing that the member asks for in the note beside the option as "The sort"
-lists.
-
-## A question that an earlier run did not push
-
-A line "Not asked: <point>, <question>" is a point of the newest `feedback` whose question is
-missing. Change nothing for it in the file. Add its item to your list "What only a person can
-settle", with that question's id, from the point's `quote`, `change` and `item`. With no
-source line, write no file.
+For a line "Not asked: <point>, <question>", change nothing in the file: add the item of
+that point to your list "What only a person can settle", with that question's id, from the
+point's `quote`, `change` and `item`. With no source line, write no file.
 
 ## The words
 
-Every text that quotes the person has the words of the point, in double quotes. The words
-are the first sentence of the `quote`, with these changes:
-
-- no mark at the end, and no Markdown;
-- a single quote in place of each double quote;
-- `…` in place of each id of an item, such as `AC-2`;
-- the first 20 words and `…` when the sentence has more than 20 words.
+The words of a point are the first sentence of its `quote`, in double quotes, with no end
+mark or Markdown, a single quote for each double quote, `…` for each item id, such as
+`AC-2`, and only the first 20 words and `…` when it has more.
 
 For the quote "Raise the row limit of AC-2 from 50 to 100.", the words are "Raise the row
-limit of … from 50 to 100". In the forms of the next section, `<words>` is the words.
+limit of … from 50 to 100". In the forms below, `<words>` is the words.
 
 ## The question of a point
 
-Each `question` point gets one question, in one item of your list "What only a person can
-settle". Write in the item the id, the question, the `about`, the context and 2 to 4
-options, the one you recommend first. The `about` is
-`{"type": "acceptance-criteria", "name": "main", "item": "ac-2"}` for a point with an
-`item`, else `{"type": "feedback", "name": "main", "item": "p3"}` with the id of the point.
-Quote a criterion by its first sentence in double quotes, with no id.
+Each `question` point gets one item in your list "What only a person can settle": the id,
+the question, the `about`
+(`{"type": "acceptance-criteria", "name": "main", "item": "ac-2"}`, or `"type": "feedback"`
+with the point id), the context and 2 to 4 options, your pick first. Quote a criterion by
+its first sentence in double quotes, with no id. Use these forms:
 
 **Readings.**
 
@@ -150,7 +105,7 @@ Quote a criterion by its first sentence in double quotes, with no id.
 - Context: "<words>" can mean <reading 1 in one clause> or <reading 2 in one clause>. The run
   builds only the reading that you pick. Nothing more is built until you pick.
 - Options: each reading, as what a user sees. The explanation is what the reading changes in
-  the criteria, in one sentence.
+  the criteria.
 
 **A point that cannot be built.**
 
@@ -163,8 +118,7 @@ Quote a criterion by its first sentence in double quotes, with no id.
   text>" stays as approved." When the point changes no criterion, the last option is "Build
   nothing for this point." with the explanation "The product stays as it is."
 
-**A criterion change in a comment or a reply.** "Change" here is "adds", "changes" or
-"removes", as the person asks in the note.
+**A criterion change in a comment or a reply.**
 
 - Question: Do you want to change the approved criteria for "<words>"?
 - Context: "<words>" changes the criterion "<criterion text>". The comment has no id that a
@@ -186,27 +140,41 @@ Quote a criterion by its first sentence in double quotes, with no id.
   criterion and no test." with the explanation "Users get <the built part>, and no criterion
   or test covers it."
 
-Give no option the title "Change AC-N", "Withdraw AC-N" or "Make it met another way": those
-are the options of the question of Build about a criterion that it cannot meet. Give none
-the title "Add AC-N" or "Undo the screen change" either: those are the options of the
-question of Build about a screen change.
+
+Give no option a title that "A pick on a question of Build" lists.
 
 ## The fast track
 
-The work item is on the fast track when `index.json` lists no version of
-`acceptance-criteria`. Then no point is a `criterion-change`. Read `## Track` of the newest
-proposal: the kind of change comes after "Fast track:". When a point is a change that is not
-of that kind, write no file, and report the line "Blocked: outside the fast track:"
-as the agent's "Expected output" lists.
+The work item is on the fast track when `track` of the input file is `fast-track`. No point
+is a `criterion-change`, and no question is about a criterion. In place of "The sort", read
+the first line of `## Track` of the approved proposal, "Fast track: <kind>. <exact change>",
+and the code that the feedback is about. The approved proposal is
+`<start>/proposal/main/v<N>/proposal.md`: `<start>` is `qory.start_artifacts` of the input
+file, and `<N>` the `number` of the version `approved_version` of the `proposal` entry in
+`<start>/index.json`. Pick the first sort that fits:
 
-## Check list
+1. `question`, for a point that can be read in two or more ways, or cannot be built, as
+   "The sort" lists.
+2. `fix`, for a point that is a change of that kind and keeps what the product does.
+3. `outside`, for any other point: a change of another kind, or a change of what the
+   product does. A request that adds, changes or removes a criterion or a demo scenario is
+   `outside` too. Draft the file with every source and point, and report the line "Blocked:
+   outside the fast track:" as the agent's "Expected output" lists.
 
-- Each source line that you got is in `sources`, as it is, after the sources of the newest
-  version.
-- Each thing that the person asks for in a note is in one point, or the note is under "Left
-  out:".
-- Each `quote` is a part of the text of its source, or of the note of its answer, word for
-  word.
-- Each `fix` stays inside the approved criteria. Each `criterion-change` has an `output`.
-- Each `question` has an item in your list, with the words, each reading or the cause, and 2
-  to 4 options.
+A pick of "Change AC-N", "Withdraw AC-N" or "Add AC-N" is one `outside` point, with the
+request in plain words as its `change`.
+
+## The start of the work
+
+With "Pick the start:", read the newest `change-description`, the diff on "Diff:" and the
+files it changes. Pick the first "Stage:" line that fits:
+
+1. Nothing says what the change must do: the stage that settles it.
+2. A note or a `fix` that the change lacks asks for more, or the change misses its
+   description: the stage that makes it.
+3. Else: the stage that checks it.
+
+List under "Start:" the id and one short reason on what the change has or lacks, naming no
+stage. Only at the stage that makes it is each change that a note asks for a `fix`;
+elsewhere no note has a point. Write no `question`. List each other new source under "Left
+out:" with "read to pick the start".

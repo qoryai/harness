@@ -1,17 +1,23 @@
 // A stand-in for the stage runner of Qory Apiary, for the tests of a stage of
-// modules/software-factory/process.yaml on a qory stub. processOf reads the stages of the
-// template; runStage runs one stage's sequence with a function in place of qory, and returns
-// the runs and how the stage ended. The rules follow lib/apiary/stages/runner.ex of Qory
-// Apiary: an entry or a loop whose condition is not met is passed over; in a loop, passed from
-// any workflow leaves the loop, escalate escalates, and another verdict or none runs the next
-// workflow; outside a loop, passed and changes-requested go on, no verdict from a workflow
-// whose stack entry has judges: false goes on too, and another verdict or none
-// escalates; at the end, a required output with no version made in the stage on the work
-// item runs another round of the last loop that was not passed over, and the gate follows.
+// modules/software-factory/process.yaml on a qory stub. processOf reads the process document
+// of the template, and stageOf a stage of one of its processes; runStage runs one stage's
+// sequence with a function in place of qory, and returns the runs and how the stage ended.
+// The rules follow lib/apiary/stages/runner.ex of Qory Apiary: an entry or a loop whose
+// condition is not met is passed over; in a loop, passed from any workflow leaves the loop,
+// escalate escalates, and another verdict or none runs the next workflow; outside a loop,
+// passed and changes-requested go on, no verdict from a workflow whose stack entry has
+// judges: false goes on too, and another verdict or none escalates; at the end, a required
+// output with no version made in the stage on the work item runs another round of the last
+// loop that was not passed over, and the gate follows.
 // Outside a loop, changes-requested from an entry with a return key to an earlier stage
 // returns the work item there, and escalates at the key's limit of returns. The limit applies
 // to the returns of that entry, not of the stage, as returns/3 of lib/apiary/stages.ex
-// counts them. requestChanges returns the stage that Request changes at a gate enters. A
+// counts them. In a loop, an entry may have a return key to its own stage: its run returns the
+// work item to the first entry of the stage, as a new run, only when its verdict
+// changes-requested has a point go_back, and any other verdict goes round as before. The
+// return is not feedback, so an entry with {feedback: new} runs only when a member's note
+// came with the return.
+// requestChanges returns the stage that Request changes at a gate enters. A
 // condition {track: <id>} is met when the track of the work item is that id, so a work item
 // with no track meets none. A condition {feedback: new} on a workflow entry is met while the
 // work item has feedback that no run of an entry with that condition handled: note adds
@@ -22,7 +28,8 @@
 // in Qory Apiary, and so does {feedback: new} on a loop, an input or an output.
 // The stub models no cancelled run and no withdrawn version, which
 // the check of Qory Apiary leaves out. A key or a condition that this file does not run
-// throws, so a test cannot pass over it.
+// throws, so a test cannot pass over it; full_suite of an entry, which decides only whether
+// qory runs the full suite after the session, is allowed and has no effect here.
 'use strict';
 
 const fs = require('node:fs');
@@ -96,7 +103,7 @@ function block(lines, at, indent) {
       if (!text.startsWith('- ')) break;
       text = text.slice(2);
       keyIndent = indent + 2;
-      if (!/^[a-z_]+:( |$)/.test(text)) {
+      if (!/^[a-z_][a-z0-9_-]*:( |$)/.test(text)) {
         out.push(text.startsWith('{') || text.startsWith('[') ? flow(text) : scalar(text));
         i += 1;
         continue;
@@ -109,7 +116,7 @@ function block(lines, at, indent) {
     while (i < lines.length && (first || indentOf(lines[i]) === keyIndent)) {
       const line = first ? text : lines[i].slice(keyIndent);
       first = false;
-      const match = /^([a-z_]+):(?: (.*))?$/.exec(line);
+      const match = /^([a-z_][a-z0-9_-]*):(?: (.*))?$/.exec(line);
       if (!match) throw new Error(`Write line ${i + 1} as a key and a value: ${line}`);
       const [, key, rest = ''] = match;
       i += 1;
@@ -149,9 +156,20 @@ function processOf(text = fs.readFileSync(PROCESS, 'utf8')) {
   return doc;
 }
 
-// stageOf returns the stage of the process document whose name is name.
+// processesOf returns the processes of doc, a process document: its list processes in a
+// qory.process/v2 document, and in a v1 document one process of its stages that starts at take
+// in, as Qory Apiary reads a v1 document.
+function processesOf(doc) {
+  if (doc.schema === 'qory.process/v2') return doc.processes;
+  if (doc.schema === 'qory.process/v1') return [{ start: { take_in: true }, stages: doc.stages }];
+  throw new Error('Set schema under process: in process.yaml to qory.process/v1 or ' +
+    `qory.process/v2: ${doc.schema}`);
+}
+
+// stageOf returns the stage whose name is name, of any process of the process document.
 function stageOf(name, text) {
-  const stage = processOf(text).stages.find((one) => one.name === name);
+  const stage = processesOf(processOf(text)).flatMap((one) => one.stages)
+    .find((one) => one.name === name);
   if (!stage) throw new Error(`Add the stage ${name} to process.yaml.`);
   return stage;
 }
@@ -175,7 +193,8 @@ function store(item, type, size = 1, stage = null) {
 }
 
 // note adds feedback to the work item at the next time of its clock: a member's note, answer
-// or comment, or the return of a run of a later stage. With shown, an entry of the notes of
+// or comment. A run's return of the work item to the stage adds none, a Move back on an
+// escalation included. With shown, an entry of the notes of
 // `work-item show`, item.notes keeps it for the runs that read them.
 function note(item, shown = null) {
   item.clock += 1;
@@ -220,12 +239,16 @@ function holds(item, entry, key) {
     (!entry.unless || !met(item, entry.unless, key));
 }
 
-// earlierOf returns the ids of the stages before stage in process.yaml, the stages that a
-// return key may name (facts.earlier of runner.ex); none for a stage that is not in it.
+// earlierOf returns the ids of the stages before stage in its process of process.yaml, the
+// stages that a return key may name (facts.earlier of runner.ex); none for a stage that is not
+// in it.
 function earlierOf(stage) {
-  const ids = processOf().stages.map((one) => one.id);
-  const at = ids.indexOf(stage.id);
-  return at < 0 ? [] : ids.slice(0, at);
+  for (const one of processesOf(processOf())) {
+    const ids = one.stages.map((each) => each.id);
+    const at = ids.indexOf(stage.id);
+    if (at >= 0) return ids.slice(0, at);
+  }
+  return [];
 }
 
 // returnOf returns the stage of the return key of entry when that stage is earlier, else
@@ -256,11 +279,12 @@ function only(object, keys, what) {
 }
 
 // runStage runs the sequence of stage for item. qory(workflow, round) returns what the run
-// did: { verdict, push, questions }, the verdict (passed, changes-requested, escalate, or null
-// for none), the types that it stored, and true when it left open questions. The result has
+// did: { verdict, push, questions, go_back }, the verdict (passed, changes-requested, escalate,
+// or null for none), the types that it stored, true when it left open questions, and true
+// when a verdict changes-requested has a point go_back. The result has
 // the runs, as { workflow, round }, and end: waiting_inputs, waiting_answers, escalated (with
 // cause), at_gate, approved (with automatic: true), or returned (with stage, the id of the
-// earlier stage that the work item enters).
+// earlier stage that the work item enters, or of this stage after a go-back from a loop).
 function runStage(stage, item, qory) {
   only(stage, ['id', 'name', 'description', 'shared_run', 'inputs', 'sequence', 'outputs',
     'gate'], `stage ${stage.name}`);
@@ -273,11 +297,15 @@ function runStage(stage, item, qory) {
   // start runs entry and returns its verdict, or WAITS when the run left open questions:
   // open questions come first, whatever the verdict of the run.
   const WAITS = Symbol('waiting_answers');
+  const RETURNS = Symbol('returned');
+  let wentBack = false;
   const start = (entry, key, round) => {
     item.clock += 1;
     const queued = item.clock;
     runs.push({ workflow: entry.workflow, round });
-    const { verdict = null, push = [], questions = false } = qory(entry.workflow, round);
+    const { verdict = null, push = [], questions = false, go_back: back = false } =
+      qory(entry.workflow, round);
+    wentBack = verdict === 'changes-requested' && back === true;
     for (const type of push) store(item, type, 1, stage.id);
     if (questions) return WAITS;
     if (verdict === 'passed') item.passed[key] = queued;
@@ -290,19 +318,34 @@ function runStage(stage, item, qory) {
   let lastLoop = null;
   let rounds = 0;
   // loop runs the loop at index at from round first: null when a run passed, or when every
-  // entry was passed over, WAITS when a run left open questions, else the cause of its
-  // escalation.
+  // entry was passed over, WAITS when a run left open questions, RETURNS when a run of an
+  // entry with a return key asked to go back, else the cause of its escalation.
   const loop = (entry, at, first) => {
     const { rounds: limit, body } = entry.loop;
     for (let round = first; round <= limit; round += 1) {
       rounds = round;
       let ran = false;
       for (const [j, one] of body.entries()) {
-        only(one, ['workflow', 'when', 'unless'], `an entry of the loop at ${at}`);
+        only(one, ['workflow', 'when', 'unless', 'return', 'full_suite'],
+          `an entry of the loop at ${at}`);
+        if (one.return) {
+          only(one.return, ['stage', 'limit'], `the return of an entry of the loop at ${at}`);
+          if (one.return.stage !== stage.id) {
+            throw new Error(`Set the return of ${one.workflow} to ${stage.id}: in a loop, an ` +
+              'entry returns to its own stage only.');
+          }
+        }
         if (!holds(item, one, `${at}.${j}`)) continue;
         ran = true;
         const verdict = start(one, `${at}.${j}`, round);
         if (verdict === WAITS) return WAITS;
+        if (wentBack && one.return) {
+          const counted = `${stage.id} ${at}.${j}`;
+          const returns = item.returns[counted] || 0;
+          if (returns >= (one.return.limit || 2)) return 'return_limit';
+          item.returns[counted] = returns + 1;
+          return RETURNS;
+        }
         if (verdict === 'passed') return null;
         if (verdict === 'escalate') return 'escalate';
       }
@@ -320,10 +363,11 @@ function runStage(stage, item, qory) {
       lastLoop = [entry, at];
       const cause = loop(entry, at, 1);
       if (cause === WAITS) return { runs, end: 'waiting_answers' };
+      if (cause === RETURNS) return { runs, end: 'returned', stage: stage.id };
       if (cause) return { runs, end: 'escalated', cause };
       continue;
     }
-    only(entry, ['workflow', 'when', 'unless', 'return'], `the entry at ${at}`);
+    only(entry, ['workflow', 'when', 'unless', 'return', 'full_suite'], `the entry at ${at}`);
     if (entry.return) only(entry.return, ['stage', 'limit'], `the return of the entry at ${at}`);
     if (!holds(item, entry, `${at}`)) continue;
     const verdict = start(entry, `${at}`, rounds);
@@ -360,6 +404,7 @@ function runStage(stage, item, qory) {
     const [entry, at] = lastLoop;
     const cause = rounds < entry.loop.rounds ? loop(entry, at, rounds + 1) : 'round_limit';
     if (cause === WAITS) return { runs, end: 'waiting_answers' };
+    if (cause === RETURNS) return { runs, end: 'returned', stage: stage.id };
     if (cause) return { runs, end: 'escalated', cause, gaps };
   }
   only(stage.gate, ['kind', 'approvers', 'tracks'], `the gate of ${stage.name}`);
@@ -368,4 +413,5 @@ function runStage(stage, item, qory) {
     : { runs, end: 'at_gate' };
 }
 
-module.exports = { processOf, stageOf, workItem, store, note, runStage, requestChanges };
+module.exports = { processOf, processesOf, stageOf, workItem, store, note, runStage,
+  requestChanges };

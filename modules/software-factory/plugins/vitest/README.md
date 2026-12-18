@@ -14,8 +14,8 @@ factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 
 | Part | Kind | What it is for |
 |---|---|---|
-| [`vitest-tests`][] | role note | `vitest run`, mocks, skipped tests, a fixed time zone. |
-| [`check-commands.json`][] | checks | `targeted` runs listed test files; `full` runs all. |
+| [`vitest-tests`][] | role note | `vitest run`, mocks, skipped tests, a fixed time zone, the app's address. |
+| [`check-commands.json`][] | checks | `targeted` runs listed test files. |
 
 The role note is for the developer, the debugger, the acceptance check writer and the
 reviewers, on `*.test.ts`, `*.test.tsx` and `vitest.config.*`. Each command has a row for

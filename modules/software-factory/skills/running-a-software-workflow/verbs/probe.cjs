@@ -20,6 +20,11 @@
 // with no test of that file, or with a test of no file, proves nothing. In a review
 // session probe exits 3 and runs nothing, as run targeted does, and so it does off the base
 // under the rule of lib/branch-commits.cjs.
+// With --folder <name>, which needs --inputs, probe copies the frozen commit of the folder of
+// that name in qory.change_requests of inputs.json, from its checkout below the working folder
+// (namedFolder of lib/start.cjs), and <path> is a path of that folder. The targeted row then
+// comes from ## Commands in <name> of the build plan, and the limit from the
+// command_limits_minutes of the folder's entry.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -32,7 +37,7 @@ const { KEY, MOST, limits, takeInputs, takeValue } = require('../lib/limits.cjs'
 const { setting } = require('../lib/repository-settings.cjs');
 const runLists = require('../lib/run-lists.cjs');
 const secrets = require('../lib/secrets.cjs');
-const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
+const { ARTIFACTS_USAGE, FOLDER_NAME } = require('../lib/start.cjs');
 const { INPUTS_USAGE, isPath } = require('./run.cjs');
 
 // The most bytes of a patch.
@@ -45,7 +50,7 @@ const NO_PROOF = 4;
 module.exports = (lib) => {
   const { Missing, artifactFolder, inside, plural, quote } = lib;
   const runner = require('../lib/runner.cjs')(lib);
-  const { newRecord } = require('../lib/records.cjs')(lib);
+  const { newRecord, finish } = require('../lib/records.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
 
@@ -197,7 +202,7 @@ module.exports = (lib) => {
     return crypto.createHash('sha256').update(parts.join('\0')).digest('hex');
   }
 
-  function run(io, patch, [, check], inputs, artifacts) {
+  function run(io, patch, [, check], inputs, artifacts, folder) {
     const member = starts.reviewOf(io, 'probe');
     if (member) throw starts.inReview('probe', member);
     const start = starts.readStart(io.cwd, inputs, io.env);
@@ -211,12 +216,13 @@ module.exports = (lib) => {
         'Build\'s commits stops probe.');
       return 3;
     }
-    const plan = lib.readPlan(starts.planIo(io, artifacts, start));
+    const place = starts.namedFolder(io, inputs, folder, 'probe');
+    const plan = lib.readPlan(starts.planIo(io, artifacts, start), { folder: place.name });
     // The row of the check is the targeted row whose Test files match its path.
     const [picked] = (plan.commands.targeted || []).some((one) => one.command)
       ? lib.rowsFor(plan, [{ path: check }], true) : [];
     const row = picked && picked.row;
-    const work = git.checkout(Missing, io, lib.runId);
+    const work = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
     const values = secrets.secretValues(io.env);
     const shown = (text) => quote(secrets.shown(text, values));
     // named returns a path for the first line of a finding, cut in the middle to size
@@ -246,7 +252,7 @@ module.exports = (lib) => {
           `and writes ${shown(resultFile)}.`]);
     }
     const limit = limits({ inputs: inputs && path.resolve(io.cwd, inputs), top: work.top,
-      env: io.env });
+      env: io.env, folder: place.folder });
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
     const record = newRecord(artifactFolder(io));
     const temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'qory-probe-')));
@@ -358,16 +364,15 @@ module.exports = (lib) => {
           `${named(check, 35)} fails on, then probe again.`, `With the patch no test of ` +
           `${shown(check)} failed, so the probe proves nothing.`]);
       }
-      const state = after.state === 'red' ? 'caught' : 'missed';
-      record.write({ ...base, after: after.state, state });
+      // Both results exit 0: a check that stays green is the proof of a finding.
+      const done = finish(io, record, { ...base, after: after.state });
       if (after.state === 'red') {
-        io.print([last], `The tests catch the planted fault: ${shown(check)} turns red with the ` +
-          `patch on ${short}.`);
-        return 0;
+        return done('caught', [], `The tests catch the planted fault: ${shown(check)} turns ` +
+          `red with the patch on ${short}.`);
       }
-      io.print(['Report the planted fault as a proof: the tests miss it.\n' +
-        `${shown(check)} stays green with the patch on ${short}.`], last);
-      return 1;
+      return done('missed', ['Report the planted fault as a proof: the tests miss it.'],
+        `The tests miss the planted fault: ${shown(check)} stays green with the patch on ` +
+        `${short}.`);
     } finally {
       fs.rmSync(temporary, { recursive: true, force: true });
     }
@@ -375,17 +380,26 @@ module.exports = (lib) => {
 
   return {
     probe: {
-      usage: ['probe <patch> targeted <path> [--inputs <path>] [--artifacts <folder>]'],
+      usage: ['probe <patch> targeted <path> [--inputs <path> [--folder <name>]] ' +
+        '[--artifacts <folder>]'],
       args: (io, patch, rest) => {
         const { inputs, rest: some } = takeInputs(rest);
-        const { value: artifacts, rest: other } = takeValue(some, '--artifacts');
+        const { value: artifacts, rest: more } = takeValue(some, '--artifacts');
+        const { value: folder, rest: other } = takeValue(more, '--folder');
         if (inputs === null) return INPUTS_USAGE;
+        if (folder === null || (folder !== undefined && !FOLDER_NAME.test(folder))) {
+          return 'Give --folder once, with the name of a folder of the run.';
+        }
+        if (folder !== undefined && inputs === undefined) {
+          return 'Give --folder with --inputs <path>.';
+        }
         return artifacts === null ? ARTIFACTS_USAGE : args(io, patch, other);
       },
       run: (io, patch, rest) => {
         const { inputs, rest: some } = takeInputs(rest);
-        const { value: artifacts, rest: other } = takeValue(some, '--artifacts');
-        return run(io, patch, other, inputs, artifacts);
+        const { value: artifacts, rest: more } = takeValue(some, '--artifacts');
+        const { value: folder, rest: other } = takeValue(more, '--folder');
+        return run(io, patch, other, inputs, artifacts, folder);
       },
     },
   };

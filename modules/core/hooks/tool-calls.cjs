@@ -1,6 +1,6 @@
 // The reader of hook inputs that runtime adapters share: the tool tables, call, the step
-// events, the calls of a step end, the deny and the pass of a PreToolUse hook that reads JSON
-// on stdout, and reasonOf for the fixtures of the conformance suite. A runtime adapter
+// events, the deny and the pass of a PreToolUse hook that reads JSON on stdout, the form of an
+// agent's name, and reasonOf for the fixtures of the conformance suite. A runtime adapter
 // runtime-<name>.cjs exports these when its runtime sends and reads the same fields; this
 // file's name does not match runtime-*.cjs, so the suite and scripts/hook-commands.js read
 // no runtime adapter here.
@@ -19,13 +19,8 @@ const FILE_TOOLS = {
 const PATCH_TOOLS = ['apply_patch'];
 const SHELL_TOOLS = ['Bash'];
 const AGENT_TOOLS = ['Agent', 'Task', 'spawn_agent'];
-// The tools of a reviewer session besides the report write and the shell: the read tools and
-// two tools that only plan.
-const REVIEW_TOOLS = ['Read', 'Grep', 'Glob', 'Skill', 'TodoWrite', 'update_plan'];
-// The tools whose presence in an agent's `tools` key make it an agent that may write.
-const WRITING_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash', 'apply_patch'];
-// The hook events of a step: PostToolBatch ends a step with its calls in tool_calls, and
-// PreModelRequest starts a step. Any other event is a call.
+// The hook events of a step: PostToolBatch ends a step, and PreModelRequest starts a step.
+// Any other event is a call.
 const STEP_EVENTS = { PostToolBatch: 'stepEnd', PreModelRequest: 'stepStart' };
 
 // call returns the call of input as the shared code reads it.
@@ -55,9 +50,6 @@ function call(input) {
 const event = (input) => (Object.hasOwn(STEP_EVENTS, input.hook_event_name)
   ? STEP_EVENTS[input.hook_event_name] : 'call');
 
-// stepCalls returns the calls that a step end lists.
-const stepCalls = (input) => (Array.isArray(input.tool_calls) ? input.tool_calls : []);
-
 // deny returns what the hook prints to deny a call with reason, and pass what lets it run.
 const deny = (reason) => ({ exitCode: 0, stdout: `${JSON.stringify({ hookSpecificOutput: {
   hookEventName: 'PreToolUse', permissionDecision: 'deny',
@@ -77,4 +69,8 @@ function reasonOf({ status, stdout }) {
   return out.permissionDecisionReason;
 }
 
-module.exports = { REVIEW_TOOLS, WRITING_TOOLS, call, event, stepCalls, deny, pass, reasonOf };
+// The form of the name of an agent in the harness, as REPORT_NAME of tool-guard.cjs: the name
+// becomes a part of the path of a file.
+const AGENT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+module.exports = { AGENT_NAME, call, event, deny, pass, reasonOf };

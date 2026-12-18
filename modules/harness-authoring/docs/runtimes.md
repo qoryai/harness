@@ -13,7 +13,7 @@ modules too. A path that starts with `qory` is in the qory repository at commit 
   every mode, so `dontAsk` does not deny them in the main session
   (`qory internal/render/claude/review.go:60-61`). A workflow's session runs only `qory`
   commands and the read forms of `run-artifacts`
-  (`modules/harness-authoring/skills/writing-skills/SKILL.md:51-52`), but that is a rule in
+  (`modules/harness-authoring/skills/writing-skills/SKILL.md:39-40`), but that is a rule in
   the text of the skill, not an enforced limit.
 
 ## Codex: the tools key and the sandbox
@@ -47,7 +47,7 @@ the agent to those tools.
 ## Which runtimes let a subagent start another
 
 A workflow's session starts each agent itself, and no agent starts another
-(`modules/harness-authoring/skills/writing-agents/SKILL.md:128-129`), because a subagent
+(`modules/harness-authoring/skills/writing-agents/SKILL.md:86-87`), because a subagent
 may be unable to start another. From the documentation of each runtime, untested:
 
 - Codex: a subagent cannot start another by default; `agents.max_depth` is 1.
@@ -55,4 +55,4 @@ may be unable to start another. From the documentation of each runtime, untested
 - OpenCode: a subagent starts another only with a `task` permission.
 - Claude Code: a subagent starts another only when its `tools` key lists `Agent`. No agent
   of this harness does: rule 2 of `scripts/check.sh` fails on an agent that lists `Agent`
-  (`scripts/check.sh:302-337`).
+  (`scripts/check.sh:380-384`).

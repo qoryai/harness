@@ -1,7 +1,7 @@
 # pnpm commands
 
 This file covers the pnpm option in the rows of the modules, the store folder, the
-arguments of `add` and `update`, and what the egress of `pnpm` lets through.
+arguments of `add` and `update`, and which programs reach the npm registry.
 
 Paths are relative to `modules/software-factory/plugins/pnpm/`. Paths of other modules
 start at the repository root. `qory <path>` is a file of qory at commit `b49421da`.
@@ -11,9 +11,8 @@ start at the repository root. `qory <path>` is a file of qory at commit `b49421d
 The rows that run a tool with pnpm start with
 `pnpm --config.verify-deps-before-run=false exec <tool>`:
 
-- `modules/software-factory/plugins/typescript/check-commands.json:2`, `:5` and `:6`
-- `modules/software-factory/plugins/nextjs/check-commands.json:2` and `:5`
-- `modules/software-factory/plugins/vitest/check-commands.json:2` and `:5`
+- `modules/software-factory/plugins/nextjs/check-commands.json:2`
+- `modules/software-factory/plugins/vitest/check-commands.json:2`
 - `modules/software-factory/plugins/playwright/check-commands.json:2`
 - `modules/software-factory/plugins/drizzle/change-commands.json:2`
 
@@ -38,11 +37,11 @@ the checkout is on another disk than the home folder, such as a mount.
 With `wall.setup` set to `outside`, the default (`qory internal/config/forager.go:386-388`),
 the set-up and the session run in separate containers, each with a separate
 `/tmp/pnpm-store`. Do not share the folder between the two containers. The cost is the
-second download through the proxy that `skills/pnpm-packages/SKILL.md:15-17` describes.
+second download through the proxy that `skills/pnpm-packages/SKILL.md:13` describes.
 
 A step container gets no variable of a module. The step shell sets only `HOME`, to
-`/home/qory-step` (`qory cmd/steprun.go:394-399` and `:425-431`). So the `install` row has
-the store folder in its command (`check-commands.json:2`):
+`/home/qory-step` (`qory cmd/steprun.go:394-399` and `:425-431`). So give the store folder in
+the install command of `commands.install` in `qory.yaml`:
 `pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store`.
 The step runs in a separate container, so its store is apart from the store of the session.
 The store is outside the clone of the step, which qory removes after the step
@@ -81,10 +80,12 @@ report such a step as blocked.
 
 ## The registry
 
-The egress of the module, `egress: [registry.npmjs.org]` in `qory-module.yaml:8`, opens the
-registry to every program of the session. So `npx <package>`, `pnpm dlx <package>`,
-`npm install <package>` and `yarn add <package>` download packages of the registry inside
-the wall too.
+The module declares `egress: [registry.npmjs.org]` in `qory-module.yaml:8`. A declared host
+opens nothing: Forager reports it as `harness_hosts`, to compare with the policy of the run,
+and only the policy sets the hosts that the session reaches (`qory docs/run.md:1320-1327`).
+When the policy allows the registry, it allows it for every program of the session. Then
+`npx <package>`, `pnpm dlx <package>`, `npm install <package>` and `yarn add <package>`
+download packages of the registry inside the wall too.
 
 The guard does not stop them. It compares the command word of each shell command with the
 program of each change row, `pnpm`, and the words after it with the words of the row and its

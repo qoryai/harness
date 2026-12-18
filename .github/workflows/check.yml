@@ -15,10 +15,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: scripts/check.sh
+  shard:
+    name: shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1 and the numbers in SHARDS of scripts/check.sh.
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       # qory's commit to build. v0.13.0, the newest release, refuses the `workflows`
       # key in stacks/software/qory-stack.yaml, the `push_checks` key in
@@ -30,7 +35,7 @@ jobs:
       # `plan` key of a workflow in stacks/software/qory-stack.yaml and on the
       # `scope_checks` key in modules/software-factory/qory-module.yaml. This commit, on
       # qory's main branch, has all eight, reads the `judges` key of
-      # the implement-changes entry in stacks/software/qory-stack.yaml, writes
+      # the implement-plan entry in stacks/software/qory-stack.yaml, writes
       # `web_search = "disabled"` into the `config.toml` of a Codex home, and posts the
       # findings of a review and the replies of the build ledger. Its scope check gets the
       # session's inputs.json as --inputs before --base, which the fast track reads its track
@@ -54,15 +59,29 @@ jobs:
       # under files/<runtime>/, for every runtime, which scripts/checks.test.js expects. It
       # reads an export of qory.yaml with a name and a path, such as the plugins of the
       # software factory under modules/software-factory/plugins/, and leaves such a module out
-      # of the copy of the module above it. Move to a release when one has them.
-      QORY_COMMIT: 69bbfb6b805d7dbf96324c60635064cffe3cf9d9
+      # of the copy of the module above it. Its push check writes stage.json with the work
+      # item's stage, which running-a-software-workflow/lib/criteria-locked.cjs reads.
+      # It writes outputs.json beside each inputs.json, reads fault.json of the outbox, allows
+      # the check writer's three listing and search forms, and takes audience on an artifact
+      # type of process.yaml. It takes hands_over on a stage of process.yaml, and stores a
+      # pull-request output with no draft. Its verdict format has the action go_back, and
+      # its push check has the approved version in its store beside the newest one. It
+      # requires a name on each workflow of stacks/software/qory-stack.yaml. It reads a
+      # qory.process/v2 file, which modules/software-factory/process.yaml is.
+      # Its agent hooks write qory.hook_session.previous_findings, and its hooks get the
+      # session's environment file and node's path. Its review report takes a
+      # blocking `broken rule` proof. It reads the `docker` key of the implement-plan entry
+      # in stacks/software/qory-stack.yaml, and its step manifest takes the `start`, and the
+      # `inputs`, `harness` and `variables` of the step film, that the acceptance lock writes.
+      # Move to a release when one has them.
+      QORY_COMMIT: deb5f88c87d46aee915cbbdc2af07a4b81588670
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
       # QORY_SOURCE to the folder of that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 69bbfb6b805d7dbf96324c60635064cffe3cf9d9
+      QORY_CONTRACTS_COMMIT: deb5f88c87d46aee915cbbdc2af07a4b81588670
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,5 +149,32 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y shellcheck
 
+      # qory's main gives the check writer's session its allow rules. Its tests fail when a
+      # skill of this harness types a checks script command that those rules deny, so a
+      # session of a run would stop on it. They read the harness at QORY_TEST_HARNESS.
+      - name: Check qory's check writer rules
+        if: matrix.shard == 1
+        run: |
+          git clone --depth 1 https://github.com/qoryai/qory "$RUNNER_TEMP/qory-main"
+          cd "$RUNNER_TEMP/qory-main"
+          QORY_TEST_HARNESS="$GITHUB_WORKSPACE" go test ./internal/render/claude/ -run 'CheckWriter' -count=1
+
       - name: Check
+        env:
+          CHECK_SHARD: ${{ matrix.shard }}
         run: QORY="$RUNNER_TEMP/qory/qory" sh scripts/check.sh
+
+  # The branch protection of main requires a check with this name.
+  check:
+    name: scripts/check.sh
+    needs: shard
+    # With no always(), GitHub skips this job when a shard fails, and a skipped job passes a
+    # required check.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.shard.result }}
+        run: test "$RESULT" = success

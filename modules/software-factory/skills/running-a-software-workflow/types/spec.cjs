@@ -11,48 +11,49 @@ const REVIEWER = 'spec-reviewer';
 
 module.exports = (lib) => {
   const {
-    Missing, blank, characters, firstFilled, headings, idHistory, isObject, lines, markdownText,
-    paths, plural, points, quote, readFile, same, sections, sentences, short: brief, summary,
-    table, topSections, wordLimit, words,
+    Missing, characters, idHistory, isObject, isPoint, lines, markdownText, paths, plural,
+    quote, readFile, sections, short: brief,
   } = lib;
   const { agentOf } = require('../lib/roles.cjs')(lib);
 
-  const SPEC_SECTIONS = ['Summary', 'Background', 'Changes', 'Sources'];
+  // A point "Mockup screen: <screen id>", as pack-mockups.cjs of designing-mockups reads it
+  // (SPEC_SCREEN and SCREEN_ID): one screen id, which may have backticks and a full stop after
+  // it, and no other word.
+  const SCREEN_POINT = /^Mockup screen:[ \t]*(`?)[a-z0-9][a-z0-9-]{0,31}\1\.?$/;
 
-  const RULE_COLUMNS = ['Rule', 'Today', 'After'];
-
-  function spec(run, files) {
-    const md = files.get('spec.md');
-    const list = lines(md);
-    // writing-specs (SKILL.md:24-31: "`## Changes` and `## Sources`, in this order"): the four
-    // sections, and a Rule, Today, After table that opens each part under ## Changes.
-    run.did('sections');
-    const parts = topSections(run, 'spec.md', list);
-    const titles = parts.map((part) => part.title);
-    if (!same(titles, SPEC_SECTIONS)) {
-      run.find(`Give spec.md the sections ${headings(SPEC_SECTIONS)}, in this order.\nIt has ` +
-        `${headings(titles)}.`);
-    }
-    const changes = parts.find((part) => part.title === 'Changes');
-    if (changes) {
-      const units = sections(changes.lines, 3);
-      if (units[0].lines.some((line) => !blank(line))) {
-        run.find('Start ## Changes in spec.md with a ### part: it has text before the first part.');
-      }
-      if (units.length < 2) run.find('Add at least one ### part under ## Changes in spec.md.');
-      for (const unit of units.slice(1)) {
-        const found = table(unit.lines, firstFilled(unit.lines));
-        if (!found || !same(found.header, RULE_COLUMNS)) {
-          const shown = brief(unit.title, 32);
-          run.find(`Open the part ${quote(shown)} of spec.md with a Rule, Today, After table.` +
-            (shown === unit.title ? '' : `\nThe whole title is ${quote(unit.title)}.`));
+  // screenPoints finds each point "Mockup screen:" of list, the lines of spec.md, that is not
+  // SCREEN_POINT, as checking-specs (SKILL.md:40: "with exactly one screen id") lists. It
+  // reads each point outside a code block, in any section, as the pack reads them, and names
+  // the ### part of ## Changes that has the point, or spec.md for a point in no part.
+  function screenPoints(run, list) {
+    for (const section of sections(list, 2)) {
+      const units = section.title === 'Changes' ? sections(section.lines, 3)
+        : [{ title: null, lines: section.lines }];
+      for (const unit of units) {
+        const shown = unit.title === null ? null : brief(unit.title, 32);
+        for (const line of unit.lines.filter(isPoint)) {
+          const point = line.text.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '');
+          if (!point.startsWith('Mockup screen:') || SCREEN_POINT.test(point.trim())) continue;
+          run.find('Write one screen id after "Mockup screen:" in ' +
+            `${shown === null ? 'spec.md' : `the part ${quote(shown)}`}.\n` +
+            `The point of spec.md is ${quote(brief(point, 60))}.\nWrite it as "Mockup ` +
+            'screen: `<screen id>`.", with an id of at most 32 lower-case letters, digits ' +
+            'and hyphens, and no other word.' + (shown === null || shown === unit.title ? ''
+            : `\nThe whole title is ${quote(unit.title)}.`));
         }
       }
     }
-    summary(run, 'spec.md', md);
-    wordLimit(run, 'spec.md', md, true);
-    points(run, 'spec.md', list, 'Changes');
-    markdownText(run, 'spec.md', md);
+  }
+
+  // spec checks only what a program reads in spec.md: the points "Mockup screen:", which
+  // pack-mockups.cjs reads, and the text rules of every Markdown document.
+  function spec(run, files) {
+    const md = files.get('spec.md');
+    run.did('screen points');
+    screenPoints(run, lines(md));
+    // checking-specs (SKILL.md:41: "no `![` or `<img`"): no image, as the decision record
+    // refuses it, also in code.
+    markdownText(run, 'spec.md', md, { everyImage: true });
   }
 
   const FILE = 'acceptance-criteria.json';
@@ -98,43 +99,31 @@ module.exports = (lib) => {
 
   function acceptanceCriteria(run, files) {
     // The schema, the contract's acceptance criteria format, states the members and the ids:
-    // writing-specs (SKILL.md:41-43: "`acceptance-criteria.json` is JSON with two members").
+    // writing-specs (SKILL.md:36-38: "`acceptance-criteria.json` is JSON with two members").
     const data = lib.jsonFile(run, 'acceptance-criteria', FILE, files.get(FILE));
     if (!data) return;
-    run.did('summary');
-    const said = sentences(data.summary);
-    if (said < 1 || said > 3) {
-      run.find(`Write the summary of ${FILE} in 1 to 3 sentences: it has ${said}.`);
-    }
     const all = criteria(files.get(FILE));
     run.did('criteria');
     for (const criterion of all) {
-      // writing-specs (SKILL.md:53-61: "It is one sentence of at most 25 words"): one sentence of
-      // at most 25 words, checked by Demo: <title> or Tests. A removed criterion keeps its text
-      // and its check as they were.
+      // writing-specs (SKILL.md:44-45: "else `Tests`"): the check is Demo: <title> or
+      // Tests. The text is the writer's: its length and sentences are not checked. A removed
+      // criterion keeps its text and its check as they were.
       if (criterion.removed) continue;
       const { id } = criterion;
       if (criterion.check !== 'Tests' && !/^Demo: \S/.test(criterion.check)) {
         run.find(`Set the check of ${id} in ${FILE} to "Demo: <title>" or "Tests".\nThe ` +
           `check is ${quote(brief(criterion.check, 80))}.`);
       }
-      const count = sentences(criterion.text);
-      if (count !== 1) {
-        run.find(`Write the text of ${id} in ${FILE} as one sentence.\nIt has ` +
-          `${plural(count, 'sentence')}.`);
-      }
-      const size = words(criterion.text);
-      if (size > 25) {
-        run.find(`Cut the text of ${id} in ${FILE} to 25 words.\nIt has ${size} words.`);
-      }
     }
-    // writing-specs (SKILL.md:62-65: "kept in every later version"): each id
-    // once, kept in every later version, and a removed criterion stays removed.
+    // writing-specs (SKILL.md:47-48: "kept in every later version"): each id
+    // once, kept in every later version, and a removed criterion stays removed. Only a
+    // member's undo of the record of its removal brings it back (undoneBack of
+    // lib/criteria-limit.cjs).
     const previous = run.context.history('acceptance-criteria', FILE);
     const before = previous ? criteria(previous.text) : [];
-    idHistory(run, FILE, 'criterion', all,
-      previous && { number: previous.number, items: before });
-    // writing-specs (SKILL.md:62-65: "kept in every later version"): a criterion that the newest
+    idHistory(run, FILE, 'criterion', all, previous && { number: previous.number,
+      items: before, back: lib.undoneBack(run.context, files.get(FILE), previous.text) });
+    // writing-specs (SKILL.md:47-48: "kept in every later version"): a criterion that the newest
     // version has as removed keeps its text and its check.
     for (const old of before.filter((criterion) => criterion.removed && criterion.id)) {
       const kept = all.find((criterion) => criterion.id === old.id && criterion.removed);
@@ -148,9 +137,11 @@ module.exports = (lib) => {
       }
     }
     plainTexts(run, data, all);
-    // writing-specs (SKILL.md:66-69: "**At most 7 criteria** that are not removed"): more than 7
-    // criteria needs a question that the reviewer judges, so the count goes on the last line and is
-    // no finding.
+    // In a stage whose criteria are locked, a push changes only the criteria that a member
+    // ticked or answered (lib/criteria-limit.cjs, loaded after this file).
+    lib.criteriaLimit(run, files.get(FILE));
+    // writing-specs (SKILL.md:50: "**At most 7 criteria** that are not removed"): the count
+    // goes on the last line and is no finding.
     const kept = all.filter((criterion) => !criterion.removed).length;
     run.note = `${plural(kept, 'criterion', 'criteria')} that ${kept === 1 ? 'is' : 'are'} ` +
       'not removed';
@@ -225,7 +216,12 @@ module.exports = (lib) => {
       check: acceptanceCriteria,
     },
   ];
-  return { criteria, criterionMap, items, types };
+  return {
+    criteria,
+    criterionMap,
+    items,
+    types,
+  };
 };
 
 // The role, for the test that lib/roles.cjs checks the name of its agent.

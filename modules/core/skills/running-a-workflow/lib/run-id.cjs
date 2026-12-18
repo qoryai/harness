@@ -27,6 +27,13 @@ const MAX_INPUTS = 16 * 1024 * 1024;
 // registry of io (inputs), its fix and cause for a file that it cannot read come first, so
 // that every verb has one line for that file; the reasons below are for a file that it reads.
 function runId(io, verb) {
+  const qory = runQory(io, verb);
+  return qory === null ? null : qory.run_id;
+}
+
+// runQory returns the member qory of inputs.json in the harness home of io.plugin, or null,
+// as runId reads the file and with the same Missing.
+function runQory(io, verb) {
   const home = io && io.plugin ? pluginHome(io.plugin) : null;
   if (home === null) {
     if (io && io.homeless === 'outside') return null;
@@ -68,7 +75,7 @@ function runId(io, verb) {
   if (typeof qory.run_id !== 'string' || qory.run_id === '') {
     throw fault(`${INPUTS} has no member qory.run_id, which qory writes`);
   }
-  return qory.run_id;
+  return qory;
 }
 
-module.exports = { runId };
+module.exports = { runId, runQory };

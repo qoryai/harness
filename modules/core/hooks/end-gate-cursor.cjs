@@ -6,6 +6,9 @@
 // end.
 'use strict';
 
+const failed = require('./hook-env.cjs').load();
+// The hook runs as outside a run; stderr shows why.
+if (failed) process.stderr.write(`${failed.stack || failed}\n`);
 const { readInput, check } = require('./end-gate.cjs');
 
 const input = readInput();

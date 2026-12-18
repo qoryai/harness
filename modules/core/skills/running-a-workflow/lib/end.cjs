@@ -11,17 +11,16 @@ const { allowed, checkFiles } = require('./drafts.cjs');
 const { same } = require('./markdown.cjs');
 const { MAX_POINTS } = require('../types/points.cjs');
 
-// The points that end writes, which a member reads: each one sentence, with what went wrong
-// first, then its cause, and what another round does as the step, since each is a run_again
-// point. There is one point per kind of problem: a point on reports names each agent of that
-// kind in plain words, such as "the questions writer", because a point contains no
-// hyphenated agent name, and endList gives it the list of those agents.
-const AGAIN = 'and another round';
+// The points that end writes, which a member reads: each one sentence that keeps the rule of
+// running-a-workflow (SKILL.md:165: "says nothing about what another round does").
+// There is one point per kind of problem: a point names each agent or type of that kind in
+// plain words, such as "the questions writer" or "the build report", because a point contains
+// no hyphenated agent name, and endList gives it the list of those agents or types.
 
-// words returns the name of an agent in plain words.
+// words returns a name in plain words.
 const words = (agent) => `the ${agent.replace(/-/g, ' ')}`;
 
-// named returns the agents in plain words, joined with commas and "and", the first 5 by name
+// named returns the names in plain words, joined with commas and "and", the first 5 by name
 // and the others counted, so that a point stays within 500 characters.
 function named(agents) {
   const list = agents.slice(0, 5).map(words);
@@ -29,86 +28,79 @@ function named(agents) {
   return list.length < 2 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
 }
 
-// them returns how a point names agents a second time: by name for one, else "them".
-const them = (agents) => (agents.length === 1 ? words(agents[0]) : 'them');
-
 // capital returns text with its first letter upper case.
 const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:247-252: "The run left out <m> more points").
-const END_POINT = (left) => `The run left out ${plural(left, 'more point')}, which its output ` +
-  `on the Run page lists, ${AGAIN} starts the workflow again to fix ` +
-  `${left === 1 ? 'it' : 'them'}.`;
+// running-a-workflow (SKILL.md:196: "The run left out <m> more points").
+const END_POINT = (left) => `The run left out ${plural(left, 'more point')}.`;
 
-// The points of end on reports, each of a list of agents.
-const REPORT_BROKEN = (agents) => (agents.length === 1
-  ? `The report of ${named(agents)} breaks its format rules`
-  : `The reports of ${named(agents)} break their format rules`) +
-  `, so the run could not use that work, ${AGAIN} starts ${them(agents)} again.`;
-
+// The point of end on the agents that started and returned no report.
 const REPORT_NONE = (agents) => `${capital(named(agents))} returned ` +
-  `${agents.length === 1 ? 'no report, so the run has none of its work' :
-    'no reports, so the run has none of their work'}, ${AGAIN} starts ${them(agents)} again.`;
-
-const REPORT_UNCHECKED = (agents) => `The run did not check the ` +
-  `${agents.length === 1 ? 'report' : 'reports'} of ${named(agents)}, so it could not use ` +
-  `that work, ${AGAIN} checks ${agents.length === 1 ? 'the report' : 'them'} again.`;
-
-const REPORT_CHANGED = (agents) => (agents.length === 1
-  ? `The report of ${named(agents)} changed after its check`
-  : `The reports of ${named(agents)} changed after their checks`) +
-  `, so the run could not use that work, ${AGAIN} checks ` +
-  `${agents.length === 1 ? 'the report' : 'them'} again.`;
+  `${agents.length === 1 ? 'no report' : 'no reports'}.`;
 
 // The point of end on the outputs that the stage declares, of a list of types, which named()
 // writes in plain words.
 const OUTBOX_BROKEN = (types) => (types.length === 1
   ? `${capital(named(types))} output breaks its format rules`
-  : `The outputs ${named(types)} break their format rules`) +
-  `, so the run could not deliver ${them(types)}, ${AGAIN} writes ${types.length === 1 ? 'it' :
-    'them'} again.`;
+  : `${capital(named(types))} outputs break their format rules`) + '.';
 
-// The point of end when the setup of the run gave the outbox check no usable inputs file or
-// qory.outbox in it: the session cannot fix that.
-const OUTBOX_SETUP = 'The setup of the run gave the check of the outputs no usable inputs ' +
-  'file or outbox folder, so the run could not check its outputs, the setup of the run must ' +
-  'provide them.';
+// The point of end when the setup of the run gave the outbox check no usable inputs file,
+// outputs.json beside it or qory.outbox in it: the session cannot fix that.
+const OUTBOX_SETUP = 'The run could not check its outputs, because its setup gave no usable ' +
+  'inputs file, outputs file or outbox folder.';
 
-const RECORDS_UNREAD = 'The run could not read the records of its report checks, so no ' +
-  `report of an agent counts as checked, ${AGAIN} checks the reports again.`;
+// The reason that end writes to fault.json in the outbox for an outputs.json that the setup of
+// the run left missing, unreadable or malformed, with cause, the cause as readOutputs of
+// lib/outbox.cjs gives it. The operator reads it in the log of the run.
+const FAULT_SETUP = (cause) => 'The run stopped at the end check of its outputs, because ' +
+  `${cause[0].toLowerCase()}${cause.slice(1)}`;
+
+// The reason that end writes to fault.json in the outbox when the fault.json of the session
+// has no reason that a script can read.
+const FAULT_UNREAD = 'The run stopped at the end check, because the fault.json that the ' +
+  'session wrote breaks its form, so the reason of the stop is lost.';
+
+// The point of end when the session stopped on a fault and the outbox folder took no
+// fault.json, and the reason that the session wrote breaks the rules for points. end prints the
+// reason in its output.
+const FAULT_POINT = 'The run stopped on a fault of the platform.';
 
 // The point of end --offline for drafts that it checks with no report of their reviewers,
-// each as { draft, reviewer }, such as { draft: 'proposal', reviewer: 'proposal-reviewer' }.
+// each as its words, such as 'proposal'.
 const REVIEW_NONE = (items) => {
-  // Two drafts may have one reviewer, who is named once.
-  const reviewers = [...new Set(items.map((item) => item.reviewer))];
-  const drafts = items.map((item) => `the ${item.draft}`);
+  const drafts = items.map((draft) => `the ${draft}`);
   const list = drafts.length < 2 ? drafts[0]
     : `${drafts.slice(0, -1).join(', ')} and ${drafts.at(-1)}`;
-  const cause = reviewers.length === 1 ? `${named(reviewers)} returned no report`
-    : `${named(reviewers)} returned no reports`;
   return `${items.length === 1 ? `The draft of ${list} has` : `The drafts of ${list} have`} ` +
-    `no review, because ${cause}, ${AGAIN} starts ${them(reviewers)} again.`;
+    'no review.';
 };
 
 // The point of a draft that breaks its format rules, with count findings.
 const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
-  `${plural(count, 'format rule')}, which the output of the run on the Run page lists, ` +
-  `${AGAIN} starts the writer of the ${draft} again to fix ${count === 1 ? 'it' : 'them'}.`;
+  `${plural(count, 'format rule')}.`;
 
 // The point of points.json with points that break the rules for points: left of them, or
 // null when the file is no list, as the session writes it:
-// running-a-workflow (SKILL.md:253-259: "that broke the rules for points").
+// running-a-workflow (SKILL.md:199: "that broke the rules for points").
 const POINTS_BROKEN = (left) => (left
-  ? `The run left out ${plural(left, 'point')} that broke the rules for points, which its ` +
-    `output on the Run page lists, ${AGAIN} writes ${left === 1 ? 'it' : 'them'} again.`
-  : 'The list of what the run needs from you breaks the rules for points, which its output ' +
-    `on the Run page lists, ${AGAIN} writes the list again.`);
+  ? `The run left out ${plural(left, 'point')} that broke the rules for points.`
+  : 'The list of what the run needs from you breaks the rules for points.');
 
 // A report of an agent at .reports/<agent>-<n>.md.
 const REPORT_FILE = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
+
+// hooksIn returns the workflow hooks that hooks.json of the harness home lists, as qory
+// writes them: none without a home or a hooks.json.
+function hooksIn(home) {
+  const file = home && path.join(home, 'hooks.json');
+  if (!file || !fs.existsSync(file)) return [];
+  return JSON.parse(fs.readFileSync(file, 'utf8')).hooks;
+}
+
+// recordsFile returns the file of the records of the hooks that session ran inside it.
+const recordsFile = (root, session) => path.join(root, '.reports', `hooks-${session}.json`);
 
 // unchanged reports whether the files names at the top of root are the files of the newest
 // version of type in store, with the same bytes: such a copy is no draft of this run. With
@@ -179,26 +171,27 @@ const VERDICT_UNREAD = 'The run cannot read the verdict that it recorded.';
 // of root, a regular file of at most MAX_BYTES, against the recorded verdict that verdict
 // returns. With no such function, file or verdict, or the verdict escalate, it returns none.
 // verdict throws Missing with the fix when the lookup of the verdict fails: verdictFindings
-// throws it on.
-function verdictFindings(root, def, names, verdict) {
+// throws it on. workflow is the name of the workflow of the session, or null when it is
+// unknown: def.verdict gets it last.
+function verdictFindings(root, def, names, verdict, workflow) {
   if (!verdict || !def.verdict || !names.includes(def.main)) return [];
   const file = path.join(root, def.main);
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.size > MAX_BYTES) return [];
   const body = verdict();
   if (!isObject(body) || body.verdict === 'escalate') return [];
-  return def.verdict(fs.readFileSync(file, 'utf8'), body);
+  return def.verdict(fs.readFileSync(file, 'utf8'), body, workflow);
 }
 
 // compareDraft returns the results of found, the findings of the check of the draft of def
 // with the files names, plus the fixes of verdictFindings, as endDrafts lists them: the line
 // before the findings, which counts both kinds; then the findings of the check; then the fixes
 // of the verdict; then the line of a failed lookup of the verdict.
-function compareDraft(root, def, names, found, verdict) {
+function compareDraft(root, def, names, found, verdict, workflow) {
   let unread = [];
   let compared = [];
   try {
-    compared = verdictFindings(root, def, names, verdict);
+    compared = verdictFindings(root, def, names, verdict, workflow);
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     unread = [{ line: error.message, point: VERDICT_UNREAD }];
@@ -225,12 +218,12 @@ function topFiles(root, view) {
 // verdictDrafts returns the results of verdictFindings for each draft at the top of root of
 // types, as endDrafts lists them, and checks nothing else: end runs it for a run that has
 // ended with points.json and a recorded verdict.
-function verdictDrafts(root, types, verdict) {
+function verdictDrafts(root, types, verdict, workflow) {
   const top = topFiles(root, null);
   return types.flatMap((def) => {
     const names = top.filter((name) => allowed(def, name));
     if (!names.length || (def.draft && !def.draft(names))) return [];
-    return compareDraft(root, def, names, [], verdict);
+    return compareDraft(root, def, names, [], verdict, workflow);
   });
 }
 
@@ -247,13 +240,13 @@ function verdictDrafts(root, types, verdict) {
 // with the names of its files. plugin is the plugin folder, which gives the checks the agent
 // names and the prefixes of ids, as check reads them. place is that of checkFiles. verdict,
 // when given, returns the body of the verdict that the run recorded, or null, or throws
-// Missing with the fix when its
-// lookup fails: for each type with verdict, such as proposal, the fixes that def.verdict
-// returns for its main file at the top are findings of its draft, also when the draft is
-// unchanged, and a failed lookup is a finding.
+// Missing with the fix when its lookup fails: for each type with verdict, such as proposal,
+// the fixes that def.verdict returns for its main file at the top are findings of its draft,
+// also when the draft is unchanged, and a failed lookup is a finding. workflow is that of
+// verdictFindings.
 function endDrafts(root, home, types, {
   store = root, view = null, base = null, checked = new Map(), place = {}, verdict = null,
-  plugin = null,
+  workflow = null, plugin = null,
 } = {}) {
   const offline = Boolean(view);
   const drafts = [];
@@ -272,7 +265,8 @@ function endDrafts(root, home, types, {
         found = checkFiles('check', root, def, names.map((name) => path.join(root, name)), home,
           plugin, store, view, place).findings;
       } catch (error) {
-        if (!(error instanceof Missing)) throw error;
+        // A fault of the harness is no finding: no session can fix it.
+        if (!(error instanceof Missing) || error.fault === 'harness') throw error;
         found = error instanceof BadQuestions && type !== 'questions' ? [] : [error.message];
         // The entries of more are findings when the error lists them, else the cause of the
         // first, on the lines after it.
@@ -280,19 +274,53 @@ function endDrafts(root, home, types, {
         else if (found.length) found = [[error.message, ...(error.more || [])].join('\n')];
       }
     }
-    drafts.push(...compareDraft(root, def, names, found, verdict));
+    drafts.push(...compareDraft(root, def, names, found, verdict, workflow));
   }
   return drafts;
 }
 
+// The point of end on the hook points that the session reached with no record of their hooks.
+const HOOKS_NONE = (points) => `The run skipped the hooks at ${points.length < 2 ? points[0]
+  : `${points.slice(0, -1).join(', ')} and ${points.at(-1)}`}.`;
+
+// endHooks finds each point inside a session, of the hooks that home lists, that the session
+// reached with no record of its hooks. A point is reached when the ledger of steps under
+// root/.reports has a row of the run and the session, of the point's workflow, of the kind
+// that points of the ledger's rules gives for the point, and done. Each result is { line,
+// point, item }, as endList reads it, with the point's name as item.
+function endHooks(root, home, ledger, run, session) {
+  if (!ledger || !ledger.points) return [];
+  const inside = hooksIn(home).filter((hook) => hook.point_at === 'inside');
+  if (!inside.length) return [];
+  let rows = [];
+  try {
+    rows = JSON.parse(fs.readFileSync(path.join(root, '.reports', ledger.file), 'utf8')).steps;
+  } catch {
+    // No ledger, so no point is reached.
+  }
+  const file = recordsFile(root, session);
+  const recorded = new Set(fs.existsSync(file)
+    ? JSON.parse(fs.readFileSync(file, 'utf8')).hooks.map((record) => record.at) : []);
+  const reached = new Set(inside.filter((hook) => !recorded.has(hook.at) &&
+    rows.some((row) => row.run === run && row.session === session && row.state === 'done' &&
+      row.workflow === hook.workflow && row.kind === ledger.points[hook.at]))
+    .map((hook) => hook.at));
+  return [...reached].map((at) => ({
+    line: `Run checks.cjs hooks ${at}, which the session reached with no record of its hooks.\n` +
+      `The records of the session are in .reports/${path.basename(file)}.`,
+    point: HOOKS_NONE,
+    item: at,
+  }));
+}
+
 // leftLine returns the line of the output of end for the text of a point that endList left
-// out, the line that END_POINT links to.
+// out, which END_POINT counts.
 const leftLine = (text) => 'Fix the problem of the point on the next line, which points.json ' +
   `left out.\n${text}`;
 
 // endList returns the points that end writes: the points kept, then one point run_again for
 // each kind of problem of found. The point of an entry of found is a text, or a function of
-// the items of its kind, such as REPORT_BROKEN with item the agent: the entries of one
+// the items of its kind, such as OUTBOX_BROKEN with item the type: the entries of one
 // function give one point, with their items in order, each once. When the points would pass
 // MAX_POINTS, it keeps MAX_POINTS - 1 of them, the answer points first, each group in its
 // order, and adds END_POINT with the count left out. left has the texts of the points left
@@ -325,7 +353,7 @@ function endList(kept, found) {
 }
 
 module.exports = {
-  END_POINT, REPORT_BROKEN, REPORT_NONE, REPORT_UNCHECKED, REPORT_CHANGED, RECORDS_UNREAD,
-  REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP, REPORT_FILE,
-  VERDICT_UNREAD, unchanged, endDrafts, endList, leftLine, verdictDrafts,
+  END_POINT, REPORT_NONE, REVIEW_NONE, DRAFT_BROKEN, POINTS_BROKEN, OUTBOX_BROKEN, OUTBOX_SETUP,
+  FAULT_POINT, FAULT_SETUP, FAULT_UNREAD, HOOKS_NONE, REPORT_FILE, VERDICT_UNREAD, unchanged,
+  endDrafts, endHooks, endList, hooksIn, leftLine, recordsFile, verdictDrafts,
 };

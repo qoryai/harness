@@ -109,6 +109,21 @@ function testcases(text) {
 // key returns the words that distinguish one testcase from another: its classname and name.
 const key = (attrs) => `${attrs.classname || ''}\n${attrs.name || ''}`;
 
+// FAILED finds the failure or error element of the body of a testcase.
+const FAILED = /<(?:failure|error)\b/;
+
+// messageOf returns the first line of the message attribute of the failure or error element of
+// body, or '' when it has none. A line ends at a line break, written as one or as &#10; or
+// &#13;, which unescape leaves as they are.
+function messageOf(body) {
+  const found = FAILED.exec(body);
+  const from = found.index + found[0].length;
+  const end = startTag(body, from);
+  if (end === -1) return '';
+  const message = attributes(body.slice(from, end - 1)).message || '';
+  return message.split(/[\r\n]|&#(?:10|13|x0*[aAdD]);/)[0].trim();
+}
+
 // mismatch returns the words of the first mismatch of text with out, or null.
 function mismatch(text, out, cases) {
   let last = 0;
@@ -141,9 +156,11 @@ function mismatch(text, out, cases) {
 }
 
 // counts returns { tests, failed, skipped, failures, cases, mismatch } of text, or null when
-// it has no testsuite element: failures has { name, file, key } of each failed testcase,
-// cases has { key, state, file } of each testcase, and mismatch is null or its words. file
-// is the file attribute of the testcase, or null when it has none.
+// it has no testsuite element: failures has { name, file, classname, key, message } of each
+// failed testcase, cases has { key, state, file, classname } of each testcase, and mismatch
+// is null or its words. file is the file attribute of the testcase, or null when it has none,
+// and classname its classname, or null: vitest and playwright write the path of the test file
+// there. message is the first line of the message of the failure, or ''.
 function counts(raw) {
   const text = plain(raw);
   if (!/<testsuites?\b/.test(text)) return null;
@@ -152,16 +169,17 @@ function counts(raw) {
   for (const { attrs, body } of found) {
     out.tests += 1;
     let state = 'passed';
-    if (/<(?:failure|error)\b/.test(body)) {
+    if (FAILED.test(body)) {
       state = 'failed';
       out.failed += 1;
       out.failures.push({ name: attrs.name || attrs.classname || '', file: attrs.file || null,
-        key: key(attrs) });
+        classname: attrs.classname || null, key: key(attrs), message: messageOf(body) });
     } else if (/<skipped\b/.test(body)) {
       state = 'skipped';
       out.skipped += 1;
     }
-    out.cases.push({ key: key(attrs), state, file: attrs.file || null });
+    out.cases.push({ key: key(attrs), state, file: attrs.file || null,
+      classname: attrs.classname || null });
   }
   out.mismatch = mismatch(text, out, found);
   return out;

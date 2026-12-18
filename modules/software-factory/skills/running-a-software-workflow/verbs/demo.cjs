@@ -9,28 +9,34 @@
 //                         expected result that differs by one character, an action other than
 //                         open, click, type, press and wait, and an open of the setup, the
 //                         sign-in, that is no page under the App address of the build plan.
-//                         It exits 1 with the fix first for each fault. A script that differs
+//                         It prints the fix first for each fault. A script that differs
 //                         from the one that its newest done script step of the build ledger
-//                         froze is a correction: the third one exits 1, and the first and the
+//                         froze is a correction: the third one is a fault, and the first and the
 //                         second print the line "Start check-reviewer". A frozen script that
 //                         the newest demo evidence faults as failed with the class script is a
 //                         fault too, and the fix is a correction. A pushed script that
-//                         differs from that script and has no draft is a fault: it exits 1.
-//                         Its last line lists the scenarios that have no demo script yet. With
-//                         a scenario, it checks that scenario's script alone.
+//                         differs from that script and has no draft is a fault. Its last line
+//                         lists the scenarios that have no demo script yet, else counts the
+//                         faults. With a scenario, it checks that scenario's script alone.
 //   demo write <scenario> builds <folder>/.demo/<scenario>.json from the approved scenario and
 //                         the actions in <folder>/.demo/<scenario>.actions.json, which the
 //                         demo author writes: the title, the expected result of each step, the
 //                         evidence and the version of the scenarios are the script's, so no
-//                         agent types them. It checks the result against the schema of
-//                         demo-script, and exits 1 with a finding for each fault.
+//                         agent types them, and variables lists AGENT_ and the name of each
+//                         variable that a type action types. It checks the result against the
+//                         schema of demo-script, and prints a finding for each fault, with the
+//                         last line "Wrote no demo script.".
 //   demo run <scenario> [--inputs <path>] [--artifacts <folder>]
 //                         runs <folder>/.demo/<scenario>.json once in a browser with video off:
 //                         the serve command of the build plan starts the app, the setup signs
-//                         in, and each step runs its actions. It exits 0 and prints the sha256
-//                         of the script, which the session passes to step end as the freeze of
-//                         the script. It exits 1 with the fix first for an action that fails.
+//                         in, and each step runs its actions. It prints the sha256 of the
+//                         script, which the session passes to step end as the freeze of the
+//                         script, or the fix first for an action that fails, with the last
+//                         line "Ran <scenario> with video off: it failed in <where>.".
 //
+// Each form exits 0 with its answer, the faults included. demo check exits 1 with no module
+// that scripts demos, and a form exits 1 for a scenario that is not in the approved demo
+// scenarios.
 // demo check and demo write read the newest version of the demo scenarios that a person
 // accepted, as the check of demo-script in a session does. Only demo run runs a browser. Exit 3
 // means that the artifacts are missing or unreadable, or that the app or the browser did not run.
@@ -51,19 +57,19 @@ const USAGE = 'Give demo check, or demo write or demo run with a scenario id.';
 module.exports = (lib) => {
   const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, acceptedScenarios,
     artifactFolder, boundedText, cut, doneRows, draftScript, evidenceOf, isObject, newestNamed,
-    plural, readLedger, schema, scenarios, scriptFindings, sha256, short, stepRows, within,
-    writeJson } = lib;
+    plural, readLedger, runVariables, schema, scenarios, scriptFindings, sha256, short, stepRows,
+    within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
-  // readScenarios returns { root, number, sha256, live } of the demo scenarios that a person
-  // accepted, as acceptedScenarios reads them: the version number, the SHA-256 of its file and
-  // each scenario that is not removed, or null for number and [] when no version exists.
+  // readScenarios returns { root, number, live } of the demo scenarios that a person
+  // accepted, as acceptedScenarios reads them: the version number and each scenario that is
+  // not removed, or null for number and [] when no version exists.
   function readScenarios(io) {
     const root = artifactFolder(io);
     const version = acceptedScenarios(io);
     if (!version) return { root, number: null, live: [] };
     const live = scenarios(version.text).filter((one) => one.id && !one.removed);
-    return { root, number: version.number, sha256: version.sha256, live };
+    return { root, number: version.number, live };
   }
 
   // hasSkill reports whether a composed skills folder has SKILL: the plugin folder, or, when the
@@ -250,8 +256,7 @@ module.exports = (lib) => {
       return 0;
     }
     if (!hasSkill(io)) {
-      io.print(['Add a module that writes demo scripts, such as browser-screens, then run ' +
-        'another round.\n' +
+      io.print(['Add a module that writes demo scripts, such as browser-screens.\n' +
         `The approved demo scenarios, version ${number}, have ` +
         `${plural(live.length, 'scenario')}, and no module of the composed harness ships the ` +
         `skill ${SKILL}.`], 'Wrote no demo script.');
@@ -285,7 +290,7 @@ module.exports = (lib) => {
         : reviews.length ? `Review the change to the demo script of ${reviews.join(', ')} with ` +
           'check-reviewer.' : 'No demo script to write: each scenario has one.';
     io.print([...findings, ...notes], last);
-    return findings.length ? 1 : 0;
+    return 0;
   }
 
   // actionsOf returns { actions } from the file, or { findings }: the actions file is a regular
@@ -334,7 +339,7 @@ module.exports = (lib) => {
   }
 
   function write(io, id) {
-    const { root, number, sha256: hash, live } = readScenarios(io);
+    const { root, number, live } = readScenarios(io);
     const scenario = live.find((one) => one.id === id);
     if (!scenario) {
       io.print([`Write a script for a scenario of the approved demo scenarios.\n${id} is not ` +
@@ -344,27 +349,27 @@ module.exports = (lib) => {
     const rows = stepRows(scenario);
     const evidence = evidenceOf(scenario);
     if (!rows || !rows.length || !evidence) {
-      io.print([`Fix the scenario ${id} in the demo scenarios, then run another round.\n` +
+      io.print([`Fix the scenario ${id} in the demo scenarios.\n` +
         `${id} has ${rows && rows.length ? 'no Evidence line' : 'no table of steps'} that ` +
         'demo write can read.'], 'Wrote no demo script.');
-      return 1;
+      return 0;
     }
     const shown = path.join(FOLDER, `${id}.actions.json`);
     const read = actionsOf(path.join(root, shown), shown, rows);
     if (read.findings) {
       io.print(read.findings, 'Wrote no demo script.');
-      return 1;
+      return 0;
     }
     const script = {
       scenario: id,
       title: scenario.title,
       evidence,
-      // The push check of demo-script compares the hash with index.json, never the number.
-      source: { version: number, sha256: hash },
+      source: { version: number },
       setup: read.actions.setup,
       steps: rows.map((row, place) => ({ step: place + 1, title: row.action, expected: row.sees,
         actions: read.actions.steps[place] })),
     };
+    script.variables = runVariables(script);
     const found = schema.errors(schema.load(SCHEMAS, 'demo-script'), script, `${id}.json`);
     if (found.length) {
       // A finding of the scenario's text (title, step title, expected result) is no fault of the
@@ -374,11 +379,11 @@ module.exports = (lib) => {
       const text = found.filter((one) => !inActionsFile(one));
       const findings = found.filter(inActionsFile).map((one) => inActions(one, id, shown));
       if (text.length) {
-        findings.unshift(`Fix the scenario ${id} in the demo scenarios, then run another round.\n` +
+        findings.unshift(`Fix the scenario ${id} in the demo scenarios.\n` +
           text.map((one) => `  ${one.split('\n')[0]}`).join('\n'));
       }
       io.print(findings, 'Wrote no demo script.');
-      return 1;
+      return 0;
     }
     const file = path.join(root, FOLDER, `${id}.json`);
     writeJson(file, script);
@@ -387,7 +392,7 @@ module.exports = (lib) => {
   }
 
   // runDraft runs the draft script of scenario id, .demo/<id>.json, once in a browser with video
-  // off, as runScript of lib/preflight.cjs does. It exits 0 with the sha256 of the script, 1
+  // off, as runScript of lib/preflight.cjs does. It exits 0 with the sha256 of the script, or
   // with the fix for the action that failed, and 3 when the app or the browser did not run.
   function runDraft(io, id, given) {
     const root = artifactFolder(io);
@@ -399,7 +404,8 @@ module.exports = (lib) => {
     const serve = checks.serveOf(io, given, 'demo run');
     if (!serve) {
       throw new Missing('Add a serve row with a command to ## Commands of the build plan, then ' +
-        `plan the build again.\nThe build plan has no serve command, so ${id} has no app to run.`);
+        'run Plan implementation again.\nThe build plan has no serve command, so ' +
+        `${id} has no app to run.`);
     }
     const ran = checks.runScript(io, root, { serve, script: draft.data,
       keyFix: `Remove the key from ${path.join(FOLDER, `${id}.actions.json`)}, then run demo ` +
@@ -420,7 +426,7 @@ module.exports = (lib) => {
       const where = ran.run.step === 0 ? 'the setup' : `step ${ran.run.step}`;
       io.print([`Fix ${where} in ${path.join(FOLDER, `${id}.actions.json`)}, then run demo ` +
         `write ${id}.\n${ran.run.why}.`], `Ran ${id} with video off: it failed in ${where}.`);
-      return 1;
+      return 0;
     }
     io.print([], `Ran ${id} with video off: ${plural(draft.data.steps.length, 'step')} passed. ` +
       `The sha256 of ${shown} is ${sha256(draft.text)}.`);

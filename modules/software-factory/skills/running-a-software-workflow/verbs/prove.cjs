@@ -1,12 +1,15 @@
 // prove: the proof of the fast track on the commits of the run (lib/proof.cjs), the one entry point
-// that scope --plan, check and end call. The start commit is --base, a full commit id, when
+// that scope --plan, check and end call. It proves the working folder and each folder of the run
+// that ## Track names (lib.proveTrack). The start commit is --base, a full commit id, when
 // given, else qory.start_commits of the inputs.json that --inputs gives; with both, they must be
 // the same commit. The proposal is the approved one in the folder of qory.start_artifacts, or
 // of --artifacts, so that a proposal that an agent writes into the artifact folder of the
 // session counts as none. The run is on the fast track only when the member track of the
 // inputs.json of --inputs is fast-track and ## Track of the proposal has a kind; on the
-// standard track, it proves nothing and exits 0. Without --inputs, the run is on the standard
-// track; in a run, startOnly of lib/start.cjs stops such a call first.
+// standard track, it proves nothing and exits 0. With findings it exits 1, but 0 when no commit
+// lies since the start, with the first line "Commit the change of the fast track". Without
+// --inputs, the run is on the standard track; in a run, startOnly of lib/start.cjs stops such a
+// call first.
 'use strict';
 
 const path = require('node:path');
@@ -68,15 +71,16 @@ module.exports = (lib) => {
         : 'Proved nothing: the run is on the standard track.');
       return 0;
     }
-    const done = lib.prove({ cwd: io.cwd, env: io.env, inputs: context.inputs, base: given.base,
-      kind: track.kind, lists: track.lists });
+    const done = lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: context.inputs,
+      base: given.base, track });
     if (!done.findings.length) {
       io.print([], `Passed: ${plural(done.count, 'changed path')} prove ${quote(track.kind)}.`);
       return 0;
     }
     io.print(done.findings, `Checked ${plural(done.count, 'changed path')} against ` +
       `${quote(track.kind)}: ${plural(done.findings.length, 'finding')}.`);
-    return 1;
+    // A run with no commit since the start is an answer: the session commits the change.
+    return done.empty === true ? 0 : 1;
   }
 
   return {

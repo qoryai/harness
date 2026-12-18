@@ -17,14 +17,16 @@ const VERBS = new Set(['Add', 'Ask', 'Build', 'Check', 'Choose', 'Cite', 'Change
   'Use', 'Verify', 'Wait', 'Write']);
 
 // Lines that the rule does not cover. A point of fixes keeps the text of the verdict, up to
-// 500 characters: the run that wrote the verdict wrote the fix. The title line and the
-// error line of qory start a refusal of qory, which lock prints as it is. The result of the
-// scan for keys of scope and the place of the record of run and probe are lines of
-// information among the findings, with no fix. The first line of the push check of
-// build-plan over its limit, "Plan at most <m> separate changes, ...", has an approved
-// text of more than 100 characters.
-const PASSED = ['Fix first: ', '\u{1F41D} ', '\u2717 ', 'Scanned ',
-  'The output and the record are in ', 'Plan at most '];
+// 500 characters: the run that wrote the verdict wrote the fix. A line of findings open that
+// is left unfixed has the point of its finding. The title line and the error line of qory
+// start a refusal of qory, which lock prints as it is. The result of the scan for keys of
+// scope and the place of the record of run and probe are lines of information among the
+// findings, with no fix. The first line of the push check of
+// build-plan over its limit, "Plan at most <m> separate changes, ...", and of the check of
+// acceptance-criteria for a criterion that no member ticked, "Leave ac-2 as version 3 has it,
+// or ask a question about each: ...", have an approved text of more than 100 characters.
+const PASSED = ['Fix first: ', 'Left unfixed: ', '\u{1F41D} ', '\u2717 ', 'Scanned ',
+  'The output and the record are in ', 'Plan at most ', 'Leave ac-'];
 
 // MAX is the most characters of a first line.
 const MAX = 100;
@@ -43,7 +45,8 @@ function verb(line) {
 }
 
 // watch returns firstLine, for the deps of main, and check, which asserts on the first lines
-// that main printed: the length of each, and its verb when status is not 0. A usage error
+// that main printed: the length of each, and its verb when status is not 0, or when found
+// says that the lines are findings, as those of a verb that exits 0 with findings. A usage error
 // (exit 2) and a crash (exit 4) print the fix on the first line of stderr. probe exits 4 with
 // its findings on stdout and nothing on stderr, so an empty stderr adds no line.
 function watch() {
@@ -54,11 +57,11 @@ function watch() {
     read: (text) => {
       for (const line of text.split('\n').filter(Boolean)) lines.push(JSON.parse(line));
     },
-    check(status, err = '') {
+    check(status, err = '', found = status !== 0) {
       if ([2, 4].includes(status) && err) lines.push(String(err).split('\n')[0]);
       for (const line of lines) {
         length(line);
-        if (status !== 0) verb(line);
+        if (found) verb(line);
       }
     },
   };

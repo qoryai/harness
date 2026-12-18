@@ -4,9 +4,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { MAX_BYTES, Missing, Run, cut, inside, plural, readFile, short } = require('./base.cjs');
+const {
+  LINE, MAX_BYTES, Missing, Run, cut, inside, plural, readFile, short,
+} = require('./base.cjs');
 const { Context } = require('./context.cjs');
-const { replyCheck } = require('./reply-phrases.cjs');
 
 // allowed reports whether a file of that base name belongs to a version of def, a type of
 // the registry: the main file, or a file that def.allowed accepts.
@@ -40,23 +41,17 @@ function draftFile(mode, root, file) {
 // is the folder of index.json and the versions, and view is that of Context. def.maxBytes, when
 // set, replaces MAX_BYTES for the files of def. For a file that def.binary(name) accepts, such
 // as a picture, the check reads no byte and checks no size: files maps its name to null.
-// place is { workingFolder, inputs, clone, phraseFiles, env }. workingFolder is the working
-// folder of the check. inputs is the path of the run's inputs.json, from which
-// Context.extensions reads the extensions. clone is the folder of push --clone, or none.
-// phraseFiles is the list of reply-phrases.json files of the registry, which replyCheck reads
-// with the core list after def.check. phraseFiles is null for points.json,
-// which is no type of the registry, and replyCheck then does not run. A call without
-// phraseFiles is a fault of the harness, so that no caller skips the phrases by mistake. env
-// is the io.env of the verb, from which the check of a type reads the key shapes, as
-// Context.env; a call without env, or with a null env, is a fault of the harness too.
-// place.spawn, when set, replaces spawnSync for the calls of qory of the check.
+// place is { workingFolder, inputs, clone, env }. workingFolder is the working folder of the
+// check. inputs is the path of the run's inputs.json, from which Context.extensions reads the
+// extensions. clone is the folder of push --clone, or none. env is the io.env of the verb,
+// from which the check of a type reads the key shapes, as Context.env; a call without env, or
+// with a null env, is a fault of the harness.
+// place.spawn, when set, replaces spawnSync for the calls of qory of the check, and
+// place.walled replaces walled of lib/base.cjs, which reports whether the check runs inside
+// the wall of a run.
 function checkFiles(mode, root, def, given, home, plugin = null, store = root, view = null,
   place = {}) {
   const { type } = def;
-  if (place.phraseFiles === undefined) {
-    throw new Error(`Fix the call of checkFiles for ${type}: give place.phraseFiles.\n` +
-      'Give null for a type that the registry does not have.');
-  }
   if (place.env === undefined || place.env === null) {
     throw new Error(`Fix the call of checkFiles for ${type}: give place.env, the io.env ` +
       'of the verb.');
@@ -66,6 +61,7 @@ function checkFiles(mode, root, def, given, home, plugin = null, store = root, v
   context.workingFolder = place.workingFolder || null;
   context.inputs = place.inputs || null;
   context.spawn = place.spawn || null;
+  context.walled = place.walled || null;
   context.clone = place.clone || null;
   context.env = place.env;
   const run = new Run(context);
@@ -107,12 +103,14 @@ function checkFiles(mode, root, def, given, home, plugin = null, store = root, v
     run.find(`Add ${mainFile} to the files: a ${type} version has it.`);
   } else {
     def.check(run, files);
-    if (place.phraseFiles !== null) replyCheck(run, def, files, place.phraseFiles);
   }
   const names = [...files.keys()].join(', ') || 'no file';
   const note = run.note ? `; ${run.note}` : '';
-  const last = `Checked ${type} (${names}): ${run.checked.join(', ') || 'nothing'}${note}; ` +
-    `${plural(run.findings.length, 'finding')}.`;
+  // The count of the findings ends the line, and a cut of a long line keeps it: check exits 0
+  // with findings, so the session reads them from this count.
+  const count = `; ${plural(run.findings.length, 'finding')}.`;
+  const last = `${cut(`Checked ${type} (${names}): ${run.checked.join(', ') || 'nothing'}${note}`,
+    LINE - count.length)}${count}`;
   return { findings: run.findings, last, told: run.told };
 }
 

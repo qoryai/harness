@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { START_MS, WAITS_MS } = require('./budget.cjs');
-const { ACTION_MS, within } = require('./replay.cjs');
+const { ACTION_MS, variablesOf, within } = require('./replay.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 // The folder of the artifact folder with the actions of the demo author and the demo script
@@ -32,7 +32,8 @@ module.exports = (lib) => {
   // scriptFindings returns the findings of data, the demo script called name, against scenario,
   // the approved scenario of data.scenario: a title, an evidence, a step count, a step number,
   // a step title or an expected result that differs from the scenario, compared by exact
-  // string. The push check of demo-script and demo check print them.
+  // string, and a list of variables that differs from runVariables, in any order. The push
+  // check of demo-script and demo check print them.
   function scriptFindings(scenario, data, name) {
     const found = [];
     if (data.title !== scenario.title) {
@@ -66,8 +67,20 @@ module.exports = (lib) => {
           `the viewer sees is ${short(row.sees, 80)}.`);
       }
     });
+    const wanted = runVariables(data);
+    const given = Array.isArray(data.variables) ? data.variables : [];
+    if ([...given].sort().join() !== [...wanted].sort().join()) {
+      found.push(`Set /variables of ${name} to the variables that its type actions type.\n` +
+        `They are ${wanted.length ? wanted.join(', ') : 'none'}. /variables is ` +
+        `${given.length ? short(given.join(', '), 200) : 'empty'}.`);
+    }
     return [...found, ...waitFindings(data, name)];
   }
+
+  // runVariables returns the run variables that the type actions of data, a demo script, type:
+  // AGENT_ and the name of each variable, in the order of the actions, each once.
+  const runVariables = (data) => variablesOf([...(data.setup || []),
+    ...(data.steps || []).flatMap((step) => step.actions || [])]).map((one) => `AGENT_${one}`);
 
   // waitFindings returns the findings of the waits of data, the demo script called name, which
   // need no scenario: the waits of the setup, and all the waits.
@@ -185,18 +198,15 @@ module.exports = (lib) => {
     }
   }
 
-  // acceptedScenarios returns the number and the text of the demo scenarios that a person
-  // accepted, as approved of lib/build.cjs reads them with accepted, or null for none, and
-  // sha256, the SHA-256 of the bytes of the file that it read, as `files[].sha256` of
-  // index.json has it for a file that a pull wrote with no character changed. demo and film
+  // acceptedScenarios returns the number and the text of the approved demo scenarios, as
+  // approved of lib/build.cjs reads them with accepted, or null for none. demo and film
   // call it. In a run it pulls what that read needs, each by number, and reads only
   // the versions that these pulls returned (context.pulled), so a file that an agent wrote in
-  // the artifact folder counts for nothing: the index, what criteriaReads lists for a link (the
-  // questions, the locks and the criteria versions), and then the accepted version. A pull
+  // the artifact folder counts for nothing: the index, and then the approved version. A pull
   // that fails exits 3. Outside a run, the artifact folder is the store. The call is in a run
   // when inputs.json of the harness home has qory.run_id (runId of core), whatever
   // QORY_RUN_ID is; verb is the verb of the line for a home that cannot be read.
-  // shortcut: it pulls on each call, 2 calls of qory or more; replace it when a pull takes a
+  // shortcut: it pulls on each call, 2 calls of qory; replace it when a pull takes a
   // list of versions.
   function acceptedScenarios(io, verb = 'demo') {
     const type = 'demo-scenarios';
@@ -206,11 +216,8 @@ module.exports = (lib) => {
       context.pulled = pulled;
       return context;
     };
-    const accepted = (context) => {
-      const found = lib.approved(context, type, `${type}.md`, { accepted: true, again });
-      return found === null ? null : { ...found, sha256: lib.sha256(fs.readFileSync(
-        path.join(context.store, type, found.name || 'main', `v${found.number}`, `${type}.md`))) };
-    };
+    const accepted = (context) => lib.approved(context, type, `${type}.md`,
+      { accepted: true, again });
     if (!lib.runId(io, verb)) return accepted(read(lib.artifactFolder(io), null));
     const pulled = new Set();
     const pull = (kind, number) => {
@@ -219,15 +226,11 @@ module.exports = (lib) => {
       return dir;
     };
     let store = pull(type, null);
-    const reads = lib.criteriaReads(read(store, pulled));
-    if (reads.questions !== null) store = pull('questions', reads.questions);
-    for (const number of reads.locks) store = pull('acceptance-lock', number);
-    for (const number of reads.criteria) store = pull('acceptance-criteria', number);
-    const { number } = lib.acceptedNumber(read(store, pulled), type);
+    const number = lib.approvedNumber(read(store, pulled), type);
     if (number !== null) store = pull(type, number);
     return accepted(read(store, pulled));
   }
 
   return { DEMO_FOLDER: FOLDER, MOST_ROWS, acceptedScenarios, boundedText, doneRows, draftScript,
-    draftScripts, evidenceOf, ledgerOf, scriptFindings, waitFindings, within };
+    draftScripts, evidenceOf, ledgerOf, runVariables, scriptFindings, within };
 };

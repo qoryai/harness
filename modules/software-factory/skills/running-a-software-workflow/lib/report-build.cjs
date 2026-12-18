@@ -16,23 +16,33 @@ const path = require('node:path');
 
 const { PAGE_WIDTHS, PAGES_FILE } = require('./capture.cjs');
 const git = require('./git.cjs');
-const { SCHEMAS, firstStage, trackIds, trackStage } = require('./template.cjs');
+const { SCHEMAS } = require('./template.cjs');
 
 const FILE = 'build-report.md';
 // The last line of ## Review rounds.
 const CLOSING = 'The result of the last round is in the review in Qory Apiary, not in this report.';
+// The line of ## Checks for a work item with no acceptance criteria (changeDescription of
+// lib/build.cjs).
+const NO_CRITERIA = 'No acceptance checks: the work item has no acceptance criteria.';
 // The text of an item of ## Left out that the check of the report refuses.
 const REPLACED = "an item that the report cannot contain; see the row's report in the ledger";
 // The item of ## Left out for a row with a list `Left out:` that leftOut cannot read.
 const UNREAD =
   "a list Left out: that the report cannot read; see the row's report in the ledger";
+// The line of ## Left out of the fast track for a point that asks for more than the kind of
+// the proposal (outsidePoints), with the request in the member's words.
+const NOT_BUILT_START = '- Not built: ';
+const OUTSIDE_LINE = (request, fast, kind) =>
+  `${NOT_BUILT_START}${request}, because the ${fast} is only for ${kind}.`;
+// The request of OUTSIDE_LINE in place of words that the check of the report rejects.
+const OUTSIDE_REPLACED = 'a request that this report cannot show';
 // The text of a line of ## Replies that the check of the report rejects.
 const REPLY_REPLACED = 'a reply that this report cannot show';
 // The most characters of the text of a line of ## Replies.
 const REPLY_TEXT = 500;
 // The line of ## Escalation that every escalation has, and the text of a line under its ###
 // heading that the check of the report refuses.
-const NO_DRAFT = 'The run sent no draft to the destination.';
+const NOT_SENT = 'The run sent no change to the destination for review.';
 const WHY_REPLACED = 'a line that the report cannot contain; see the output of the run';
 // The most lines under the ### heading of ## Escalation.
 const WHY_LINES = 20;
@@ -53,6 +63,7 @@ module.exports = (lib) => {
     plainText, readFile, readLimited, readOpen, schema, sections, trackName,
   } = lib;
   const LEDGER = schema.load(SCHEMAS, 'build-ledger');
+  const { headsOf } = require('./start.cjs')(lib);
 
   // esc returns text as the content of a table cell: a | is \|, and each backslash
   // before it is doubled, so that the backslash in the text is not an escape.
@@ -237,50 +248,91 @@ module.exports = (lib) => {
 
   // gather returns what render needs, or null when the artifact folder has no build
   // ledger. context is the Context of the artifact folder, cwd the working folder, env the
-  // environment for git, inputs the path of the inputs.json of the session, or null, and kinds
-  // the map of the finding kinds of the registry.
-  function gather({ context, cwd, env, inputs, kinds }) {
+  // environment for git, inputs the path of the inputs.json of the session, or null, kinds
+  // the map of the finding kinds of the registry, and plugin the plugin folder, whose harness
+  // home lists the other folders of the run. heads has the head of each folder, as headsOf of
+  // lib/start.cjs returns them, for the rows of the ledger of each folder.
+  function gather({ context, cwd, env, inputs, kinds, plugin }) {
     const ledger = readLedger(context.root);
     if (!ledger) return null;
+    const heads = headsOf({ cwd, env, plugin }, 'report-build');
     const head = git.head(cwd, env);
     if (!head) {
       throw new Missing('Run the verb in the checkout of the work.\ngit has no HEAD there.');
     }
     const lock = context.newest('acceptance-lock', 'acceptance-lock.json');
-    const locked = lock ? parseJson(lock.text, `acceptance-lock version ${lock.number}`) : null;
+    // A stored lock that the schema refuses counts as no lock (lockCounts of lib/build.cjs).
+    const stored = lock ? parseJson(lock.text, `acceptance-lock version ${lock.number}`) : null;
+    const locked = stored && lib.lockCounts(stored) ? stored : null;
     const previous = context.history('build-report', FILE);
     return {
-      ledger, head, records: readRecords(context.root),
+      ledger, head, heads, records: readRecords(context.root),
       checks: locked && Array.isArray(locked.checks) ? locked.checks.filter(isObject) : [],
       round: readRound(inputs, kinds), previous: previous ? previous.text : null,
-      machine: context.machine, points: pointRows(context, ledger.steps),
+      machine: context.machine, points: pointRows(context, ledger.steps, heads),
+      outside: outsidePoints(context, ledger.steps, heads),
+      described: lib.changeDescription(context) !== null,
+      taken: lib.takenIn(context) !== null,
     };
+  }
+
+  // outsidePoints returns the points of the newest feedback that the fast track does not
+  // build, in their order. One is a point whose sort is OUTSIDE_SORT and that the fast track of
+  // now sorted: with a revert that counts in steps, as revertAt of lib/feedback.cjs finds it
+  // with heads, only a point whose id is higher than last_point of that row, the highest id
+  // when it began. The fast track sorted the points before it, then the work item switched to
+  // Standard, whose Shape and criteria take the request. A row with no last_point began with
+  // no point. The other is a criterion change that has not ended, as changeEnded of
+  // lib/amended.cjs reads it, whatever its id: Standard sorted it before a switch back to the
+  // fast track, which changes no criteria.
+  function outsidePoints(context, steps, heads) {
+    const at = lib.revertAt(steps, heads);
+    const since = at < 0 ? 0 : lib.pointNumber(steps[at].last_point);
+    return lib.storedFeedback(context).points.filter((point) => isObject(point) &&
+      ((point.sort === lib.OUTSIDE_SORT && lib.pointNumber(point.id) > since) ||
+        (point.sort === 'criterion-change' && !lib.changeEnded(context, point))));
+  }
+
+  // newOutside reports whether the build report of the fast track for what gather returned
+  // lists more points outside the fast track than the newest version of build-report.md has
+  // lines "- Not built: ". The report lists each point that outsidePoints returns, so it
+  // compares counts: two points with the same line count as two, and after a revert the newest
+  // report, of the Standard track, has none.
+  function newOutside(data) {
+    const before = (data.previous || '').replace(/\r\n?/g, '\n').split('\n')
+      .filter((line) => line.startsWith(NOT_BUILT_START)).length;
+    return (data.outside || []).length > before;
   }
 
   // The word of a criterion change that ended, by its output.
   const CHANGED = { 'acceptance-criteria': 'criterion changed',
     'demo-scenarios': 'scenario changed' };
 
-  // pointRows returns the rows of ## Replies for the points of the newest feedback, in its
-  // order, each { id, words, word, text }, with words of the point's quote. A fix is fixed, with
-  // the reply of its row fix:<id> of the highest pass when that row is done, else not built. A criterion change is criterion changed
-  // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
-  // changed. A question is answered when the newest questions have its question answered or
-  // decided, else not answered. Each row but fixed has the reply that the reply writer wrote
-  // for the point, else its change.
-  function pointRows(context, steps) {
+  // pointRows returns the rows of ## Replies of the standard track for the points of the newest
+  // feedback, in its order, each { id, words, word, text }, with words of the point's quote. A
+  // fix is fixed, with the reply of its row fix:<id> of the highest pass after the newest
+  // revert that counts, as standing of lib/feedback.cjs reads the rows with heads, when that row
+  // is done, else not built. A point of the sort OUTSIDE_SORT has no row: only the report of
+  // the fast track that sorted it lists it, and on Standard, Shape and the criteria take the
+  // request. A criterion change is criterion changed or scenario changed when it ended, as
+  // changeEnded of lib/amended.cjs reads it, else not changed. A question is answered when the
+  // newest questions have its question answered or decided, else not answered. Each row but
+  // fixed has the reply that the reply writer wrote for the point, else its change.
+  function pointRows(context, steps, heads) {
     const data = lib.storedFeedback(context);
     if (!data.points.length) return [];
     const newest = context.newest('questions', 'questions.json');
     const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
       'questions').questions.filter(isObject) : [];
-    return data.points.filter(isObject).map((point) => {
+    const rows = lib.standing(steps, heads);
+    return data.points.filter((point) => isObject(point) &&
+      point.sort !== lib.OUTSIDE_SORT).map((point) => {
       const id = point.id;
       const words = lib.wordsOf(String(point.quote || ''));
       const text = [point.reply, point.change].find((one) => typeof one === 'string' && one) ||
         '';
       if (point.sort === 'fix') {
-        const top = steps.filter((row) => row.id === `fix:${point.id}`)
+        const top = rows.filter((row) => row.id === `fix:${point.id}`)
           .reduce((most, row) => (!most || row.pass > most.pass ? row : most), null);
         return top && top.state === 'done' && top.reply
           ? { id, words, word: 'fixed', text: top.reply.reason }
@@ -324,12 +376,13 @@ module.exports = (lib) => {
     });
   }
 
-  // leftLines returns the lines of ## Left out of the ledger rows, or none of them. An item that
+  // leftLines returns the lines of ## Left out of the ledger rows after the newest revert that
+  // counts, as standing of lib/feedback.cjs reads them with heads, or none of them. An item that
   // the check of the report fails, such as a path of the machine or a link that is not
   // https://, is replaced. A list that leftOut cannot read adds one line and the report goes
   // on: a done row never changes, so a stop would loop.
-  function leftLines(rows, machine) {
-    return rows.flatMap((row) => {
+  function leftLines(rows, machine, heads) {
+    return lib.standing(rows, heads).flatMap((row) => {
       const read = leftOut(row.report || '');
       return [...read.items
         .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)
@@ -342,7 +395,7 @@ module.exports = (lib) => {
   // render returns the text of build-report.md of the standard track for what gather
   // returned.
   function render(data) {
-    const { ledger, head, records, checks, round } = data;
+    const { ledger, head, heads, records, checks, round } = data;
     const earlier = earlierRounds(data.previous)
       .filter((one) => !round || one.number < round.round).sort((a, b) => a.number - b.number);
     const rounds = earlier.map((one) => ({ ...one, blocking: blockingRound(one.text) }));
@@ -353,7 +406,15 @@ module.exports = (lib) => {
     const count = rounds.reduce((most, one) => Math.max(most, one.number), 0);
     const rows = ledger.steps;
     const out = [];
-    out.push(['Summary', [`Commit: ${head}. Review rounds: ${count}. Ready for review.`]]);
+    // Each other folder of the run with a row adds the head of its checkout, in the order of
+    // its first row, and a column Folder in Steps, empty for the working folder: a run with
+    // one folder reads as before.
+    const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
+    const folderCell = (row) => (folderOf(row) === '.' ? '' : folderOf(row));
+    const others = [...new Set(rows.map(folderOf))].filter((name) => name !== '.');
+    const commits = others.map((name) =>
+      ` Commit in ${name}: ${(heads && heads(name)) || 'none'}.`);
+    out.push(['Summary', [`Commit: ${head}.${commits.join('')} Review rounds: ${count}.`]]);
     // Role, Tier and Model have one value per agent start of the row, in the order of the
     // starts, or none. A model that fails the check of the report, such as a link that is
     // not https://, is unknown: a done row never changes, so the check would fail each run.
@@ -361,22 +422,34 @@ module.exports = (lib) => {
       ? row.attempts.map(value).join(', ') : 'none');
     const model = (one) => (refused(one.model, data.machine) ? 'unknown' : one.model);
     out.push(['Steps', rows.length
-      ? table(['Step', 'Pass', 'Kind', 'State', 'Commit', 'Role', 'Tier', 'Model'],
-        rows.map((row) => [row.id, row.pass, row.kind, row.state, row.commit || 'none',
-          each(row, (one) => one.role), each(row, (one) => one.tier), each(row, model)]))
+      ? table(['Step', ...(others.length ? ['Folder'] : []), 'Pass', 'Kind', 'State', 'Commit',
+        'Role', 'Tier', 'Model'], rows.map((row) => [row.id,
+        ...(others.length ? [folderCell(row)] : []), row.pass, row.kind, row.state,
+        row.commit || 'none', each(row, (one) => one.role), each(row, (one) => one.tier),
+        each(row, model)]))
       : ['None.']]);
     out.push(['Review rounds', [
       ...(rounds.length ? rounds.flatMap((one) => [one.text, '']) : ['None.', '']), CLOSING]]);
-    // A done row of a fix of a finding has the builder's reply, which qory posts. The points of
-    // feedback follow, each with the word of its end.
-    out.push(['Replies', repliesText([...rows.filter((row) => row.state === 'done' && row.reply &&
-      /^fix:f/.test(row.id)).map((row) => ({ id: row.id.replace(/^fix:/, ''),
+    // A done row of a fix of a finding after the newest revert that counts has the builder's
+    // reply, which qory posts. The points of feedback follow, each with the word of its end.
+    out.push(['Replies', repliesText([...lib.standing(rows, heads).filter((row) =>
+      row.state === 'done' && row.reply && /^fix:f/.test(row.id)).map((row) => ({
+      id: row.id.replace(/^fix:/, ''),
       word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
     data.machine)]);
+    // Start is the result of the check on the start commit: green for a check that the lock
+    // has as already met, and for a check of a criterion that the newest done row checks
+    // has in already_met, which passed in run locked there whatever its lock entry says;
+    // else red for a check that failed there, and unknown for one that did not run.
+    const met = new Set((rows.findLast((row) => row.id === 'checks' &&
+      row.state === 'done') || {}).already_met || []);
     out.push(['Checks', [
       ...(checks.length ? [...table(['Check', 'Start', 'Head'], checks.map((check) => [
-        `${check.criterion}: ${check.path}`, check.failed_with > 0 ? 'red' : 'unknown',
-        stateAt(records, head, check)])), ''] : ['None.', '']),
+        `${check.criterion}: ${check.path}`,
+        check.already_met === true || met.has(check.criterion) ? 'green'
+          : check.failed_with > 0 ? 'red' : 'unknown',
+        stateAt(records, head, check)])), '']
+        : [data.described ? NO_CRITERIA : 'None.', '']),
       'Full suite: unknown.']]);
     out.push(['Counts', table(['Count', 'Value'], [
       ['Replayed steps', rows.reduce((sum, row) => sum + row.replays, 0)],
@@ -384,7 +457,7 @@ module.exports = (lib) => {
     const open = rows.filter((row) => row.state !== 'done');
     out.push(['Not run', open.length
       ? open.map((row) => `- ${row.id}, pass ${row.pass}: ${row.state}`) : ['None.']]);
-    const left = leftLines(rows, data.machine);
+    const left = leftLines(rows, data.machine, heads);
     out.push(['Left out', left.length ? left : ['none']]);
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
   }
@@ -428,27 +501,43 @@ module.exports = (lib) => {
       `pixels wide, in ${PICTURES_PLACE}.`).filter((line) => !refused(line, machine));
   }
 
+  // outsideLines returns the lines of ## Left out of the fast track for points, as
+  // outsidePoints returns them, in their order, with kind the kind words of the proposal: the
+  // change of the point without its end mark, or OUTSIDE_REPLACED when the check of the report
+  // refuses the line, with machine as the pattern of context.machine.
+  function outsideLines(points, kind, machine) {
+    const fast = trackName(lib.TRACK_LISTS.track);
+    return points.map((point) => {
+      const request = cut(plainText(String(point.change || '')), POINT_TEXT)
+        .replace(/[.!?\u2026]+$/, '');
+      const line = OUTSIDE_LINE(request || OUTSIDE_REPLACED, fast, kind);
+      return refused(line, machine) ? OUTSIDE_LINE(OUTSIDE_REPLACED, fast, kind) : line;
+    });
+  }
+
   // renderFast returns the text of build-report.md of the fast track for what gather returned
   // and the kind words of the change, as `a document`: an opening, then ## Checks that the
-  // change is <kind>, ## Not run and ## Left out. The caller has proved the kind, so each check
-  // passed. Its short commit id has 12 characters, as the lines of the proof print it. After
-  // the table of the checks, a line for each page of pages, what picturedPages returns, asks
-  // the member to check its pictures.
+  // change is <kind>, ## Not run and ## Left out, which lists the outsideLines after the items
+  // of the ledger rows. The caller has proved the kind, so each check passed. Its short commit
+  // id has 12 characters, as the lines of the proof print it. After the table of the checks, a
+  // line for each page of pages, what picturedPages returns, asks the member to check its
+  // pictures.
   // With escalated, what escalation returned, the report is that of a session that went to a
   // member: its title says so, it has no opening, each check has its result, and
   // ## Escalation is the last section.
   //
   // The title has "Fast track", the name of the track fast-track in process.yaml.
-  // shortcut: the opening has no line with the link to the draft. The link comes back only when
-  // the delivery changes: qory sends the draft after the gate, so the session cannot know it.
+  // shortcut: the opening has no line with the link to the pull request. The link comes back
+  // only when the delivery changes: qory sends the pull request after the gate, so the session
+  // cannot know it.
   // shortcut: ## Escalation names the last commit by its id, not by a link: the input file has
   // no link to a pushed commit. Replace the id when qory gives the session that link.
   function renderFast(data, kind, escalated = null, pages = []) {
-    const left = leftLines(data.ledger.steps, data.machine);
+    const left = [...leftLines(data.ledger.steps, data.machine, data.heads),
+      ...outsideLines(data.outside || [], kind, data.machine)];
     const shots = pageLines(pages, data.machine);
-    const words = escalated && escalationWords();
     return [
-      ...(escalated ? [escalationTitle(words), '']
+      ...(escalated ? [escalationTitle(), '']
         : ['# Build report: Fast track', '',
           `The change is ${kind}, made on commit ${data.head.slice(0, 12)}.`, '']),
       `## Checks that the change is ${kind}`, '',
@@ -459,48 +548,22 @@ module.exports = (lib) => {
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
       '- The build plan and the acceptance checks: the checks of the kind replace them.',
-      "- Verify's run: a member approves the change from the draft.", '',
+      "- Verify's run: a member checks the change and approves it.", '',
       '## Left out', '',
       ...(left.length ? left : ['none']), '',
-      ...(escalated ? ['## Escalation', '', chooseLine(words), escalated.text,
-        `${NO_DRAFT}${escalated.pushed ? " Its commits are on the work item's branch; the " +
+      ...(escalated ? ['## Escalation', '', escalated.text,
+        `${NOT_SENT}${escalated.pushed ? " Its commits are on the work item's branch; the " +
           `last one is ${data.head.slice(0, 12)}.` : ''}`, '',
-        whyHeading(words), '', ...escalated.why, ''] : [])].join('\n');
-  }
-
-  // The words of an escalation of the fast track, each from the tracks and the stages of
-  // process.yaml: fast is the name of the track of short-path.json, name the name of the first
-  // other track, and switches has { name, stage } for each other track, with the first stage
-  // that the track runs. A process with no other track, or with no such stage, throws Missing.
-  function escalationWords() {
-    const track = lib.TRACK_LISTS.track;
-    const switches = trackIds().filter((id) => id !== track)
-      .map((id) => ({ name: trackName(id), stage: firstStage(id) }));
-    const stage = trackStage(track);
-    if (!switches.length || !stage || switches.some((one) => !one.stage)) {
-      throw new Missing('Give process.yaml a second track, a stage that it runs after the ' +
-        `gate with the tracks, and a stage with a part for ${track}.\nThe escalation of ` +
-        'the fast track names them.');
-    }
-    return { fast: trackName(track), name: switches[0].name, switches, stage };
+        whyHeading(), '', ...escalated.why, ''] : [])].join('\n');
   }
 
   // The heading of the part of ## Escalation with the evidence, and the title of the report
-  // of a session that escalated.
-  const whyHeading = (words = escalationWords()) =>
-    `### Why the change is not for the ${words.fast}`;
-  const escalationTitle = (words = escalationWords()) =>
-    `# Build report: not a ${words.fast} change`;
-
-  // chooseLine returns the first line of ## Escalation: what a member can pick, with one
-  // Switch for each other track.
-  function chooseLine(words = escalationWords()) {
-    const picks = [...words.switches.map((one) =>
-      `**Switch to ${one.name}** to start ${one.stage}`), '**Close** to end the work item'];
-    return `Choose one: ${picks.slice(0, -1).join(', ')} or ${picks.at(-1)}, under ` +
-      `${words.stage}; or **Run another round**, under the note, to make the change on the ` +
-      `${words.fast} again.`;
-  }
+  // of a session that escalated, with the name of the track of short-path.json. ## Escalation
+  // lists no step for the member: the buttons of the escalation are the steps.
+  const whyHeading = () =>
+    `### Why the change is not for the ${trackName(lib.TRACK_LISTS.track)}`;
+  const escalationTitle = () =>
+    `# Build report: not a ${trackName(lib.TRACK_LISTS.track)} change`;
 
   // The start of the point of a finding that a review of the fast track writes for a change
   // that can alter what the product does (agents/code-reviewer.md).
@@ -522,36 +585,30 @@ module.exports = (lib) => {
     return (now.notes || []).some((id) => !had.has(id));
   }
 
-  // passes reports whether text and fix pass the check of a point, as check points runs it
-  // with checks, { agents, rules }, and whether the check of the report takes text as a line.
-  function passes(text, fix, checks, machine) {
+  // passes reports whether text passes the check of a point, as check points runs it, and
+  // whether the check of the report takes text as a line.
+  function passes(text, machine) {
     const run = new lib.Run(null);
-    lib.pointCheck(run, { text, action: 'run_again', fix }, 1, new Set(), checks.agents,
-      checks.rules);
+    lib.pointCheck(run, { text, action: 'run_again' }, 1, new Set());
     return !run.findings.length && !refused(text, machine);
   }
 
   // escalation returns why a session of the fast track goes to a member, or null with no
-  // cause: { cause, text, fix, pushed, kind, area, why }. data is what gather returned, kind
+  // cause: { cause, text, pushed, kind, area, why }. data is what gather returned, kind
   // the kind words of the proposal, and proof what lib.prove returned for the commits of the
   // session. The first cause that holds is the one: review, an open finding whose point
   // starts with outside(); area, a changed path in a sensitive area; check, a proof that could
-  // not finish; kind, any other finding of the proof. text and fix are those of the one
-  // point; kind and area are the results of those checks of the commits for the table of the
-  // report: passed, failed or did not finish; pushed is true when qory pushed every commit of the work
-  // item, which holds only while the proof finds nothing in the commits of the session; why
-  // has the lines under the ### heading.
+  // not finish; kind, any other finding of the proof. text is the text of the one point,
+  // which has no fix; kind and area are the results of those checks of the commits for the
+  // table of the report: passed, failed or did not finish; pushed is true when qory pushed
+  // every commit of the work item, which holds only while the proof finds nothing in the
+  // commits of the session; why has the lines under the ### heading.
   // A finding of a review is no cause while answered(data) holds: the member asked for
   // another try with a note. While the newest pass is running, its agent has not run, so
   // the proof of the commits is no cause yet: the session asks before it starts the agent.
-  // checks is { agents, rules } for the check of a point: the text of the point of a review
-  // has the words of the finding only when the point then passes that check and the check of
-  // the report.
-  // shortcut: the fix of a review says that the first stage of the other track writes a spec,
-  // which holds for the process of this module. Take the sentence from the description of
-  // that stage when a process has another first stage.
-  function escalation(data, kind, proof, checks) {
-    const words = escalationWords();
+  // The text of the point of a review has the words of the finding only when the point then
+  // passes the check of a point and the check of the report.
+  function escalation(data, kind, proof) {
     const now = data.ledger.steps.at(-1);
     const begun = Boolean(now && now.state === 'running');
     const areas = begun ? [] : proof.areas || [];
@@ -572,15 +629,12 @@ module.exports = (lib) => {
     const base = { pushed: !failed.length,
       kind: stopped.length ? UNFINISHED : result(failed.length <= areas.length),
       area: areas.length ? 'failed' : stopped.length && !proof.areas ? UNFINISHED : 'passed' };
-    const build = `Pick Switch to ${words.name} to build this change on the ${words.name} track`;
     if (review.length) {
       const clause = plainText(review[0].point.slice(outside().length)).replace(/[.!?]+$/, '');
-      const start = 'The review shows that the change can alter what the product does';
+      const start = 'The change can alter what the product does';
       const full = `${start}: ${clause}.`;
-      const fix = `Pick Switch to ${words.name} so that ${words.switches[0].stage} writes a ` +
-        `spec first: the ${words.fast} is only for changes that keep what the product does.`;
-      return { ...base, cause: 'review', fix,
-        text: clause && passes(full, fix, checks, data.machine) ? full : `${start}.`,
+      return { ...base, cause: 'review',
+        text: clause && passes(full, data.machine) ? full : `${start}.`,
         why: capped(review.flatMap((one) => [
           shown(`Finding${one.file ? `, ${one.file}${one.line ? ` line ${one.line}` : ''}` : ''}` +
             `: ${one.point}`),
@@ -595,22 +649,16 @@ module.exports = (lib) => {
     }));
     if (areas.length) {
       return { ...base, cause: 'area', why,
-        text: `The change touches ${areas[0]}, a sensitive area: the ${words.fast} changes ` +
-          'no file in a sensitive area.',
-        fix: `${build}, because a change to a sensitive area needs that track.` };
+        text: `The change touches ${areas[0]}, a sensitive area.` };
     }
     if (stopped.length) {
       return { ...base, cause: 'check', why,
-        text: `The check of the change could not finish: ${stopped[0]}.`,
-        fix: `Run another round to check the change again, or pick Switch to ${words.name} ` +
-          `to build this change on the ${words.name} track.` };
+        text: `The check of the change could not finish: ${stopped[0]}.` };
     }
     const one = failed.length === 1;
     return { ...base, cause: 'kind', why,
       text: `The change is not ${kind}: ${failed.length} of its changes ${one ? 'is' : 'are'} ` +
-        `of another kind, listed under '${whyHeading(words).replace(/^#+ /, '')}' in the ` +
-        'build report.',
-      fix: `${build}, because the ${words.fast} is only for ${kind}.` };
+        'of another kind.' };
   }
 
   // split returns each section of the text of a report by its title, as the raw text from
@@ -629,9 +677,9 @@ module.exports = (lib) => {
     return out;
   }
 
-  return { BUILD_REPORT_FILE: FILE, NO_DRAFT, answered, chooseLine, escalation,
+  return { BUILD_REPORT_FILE: FILE, NOT_SENT, answered, escalation,
     escalationTitle,
-    gatherReport: gather, leftOut, picturedPages, readLedger, readRecords, renderFast,
+    gatherReport: gather, leftOut, newOutside, picturedPages, readLedger, readRecords, renderFast,
     renderReport: render,
     repliesText, splitReport: split, whyHeading };
 };

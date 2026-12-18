@@ -2,12 +2,14 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
 const { main } = require(path.join(__dirname, '../modules/core/skills/running-a-workflow/versions.cjs'));
+const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'versions-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -61,15 +63,18 @@ test('compare is 0 for a copy with no change', () => {
   run(root, 'copy', 'proposal', '2');
   const result = run(root, 'compare', 'proposal', '2', ...top(root, 'proposal.md', 'sources.json', 'checkout.svg'));
   assert.equal(result.status, 0);
+  assert.equal(result.out, 'Same as proposal version 2.\n');
 });
 
-test('compare reports a changed, an added and a dropped file', () => {
+// A change is an answer, not a failure: compare exits 0, and its first line names the change.
+test('compare reports a changed, an added and a dropped file, and exits 0', () => {
   const root = setup('changed');
   run(root, 'copy', 'proposal', '2');
   fs.writeFileSync(path.join(root, 'proposal.md'), 'other\n');
   fs.writeFileSync(path.join(root, 'cart.svg'), '<svg/>\n');
   const result = run(root, 'compare', 'proposal', '2', ...top(root, 'proposal.md', 'sources.json', 'cart.svg'));
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
+  assert.equal(result.out.split('\n')[0], 'changed: proposal.md');
   assert.match(result.out, /changed: proposal\.md/);
   assert.match(result.out, /added: cart\.svg/);
   assert.match(result.out, /dropped: checkout\.svg/);
@@ -84,9 +89,10 @@ test('compare of a mockup compares every page byte for byte', () => {
   assert.equal(run(root, 'compare', 'mockup', '1', ...files).status, 0);
   fs.writeFileSync(draft('order.html'), '<p>b</p>\n');
   const changed = run(root, 'compare', 'mockup', '1', ...files);
-  assert.equal(changed.status, 1);
+  assert.equal(changed.status, 0);
   assert.equal(changed.out, 'changed: order.html\n');
   const dropped = run(root, 'compare', 'mockup', '1', draft('screens.json'));
+  assert.equal(dropped.status, 0);
   assert.equal(dropped.out, 'dropped: order.html\n');
 });
 
@@ -107,6 +113,60 @@ test('a file outside the artifact folder, or a missing version, is refused', () 
   assert.equal(result.status, 1);
   assert.match(result.err, /^Name a file under the artifact folder\.\n {2}\S*outside\.md is no file under /);
   assert.match(run(root, 'copy', 'proposal', '9').err, /Pull proposal version 9 first/);
+});
+
+// index writes index.json with proposal versions 1 and 2, an approval of version 2 later than
+// every version, and spec version 1, and returns the root.
+function index(root) {
+  const version = (number, at, approvals = []) => ({ number, at, approvals });
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [
+    { type: 'proposal', name: 'main', newest_version: 2, versions: [
+      version(2, '2026-10-17T10:20:00Z', [{ at: '2026-10-18T08:00:00Z' }]),
+      version(1, '2026-10-17T09:40:00Z')] },
+    { type: 'spec', name: 'main', newest_version: 1, versions: [
+      version(1, '2026-10-17T11:00:00Z')] },
+  ] }));
+  return root;
+}
+
+test('time prints the at of a version', () => {
+  const root = index(setup('time'));
+  const result = run(root, 'time', 'proposal', '1');
+  assert.equal(result.status, 0, result.err);
+  assert.equal(result.out, '2026-10-17T09:40:00Z\n');
+  // The approval of version 2 is later, and it is not the time of the version.
+  assert.equal(run(root, 'time', 'proposal', '2').out, '2026-10-17T10:20:00Z\n');
+});
+
+// time alone prints the time that a run takes when it pushes no version: the largest `at`
+// of index.json, of any type, an approval included.
+test('time alone prints the largest at of index.json', () => {
+  const root = index(setup('newest'));
+  const result = run(root, 'time');
+  assert.equal(result.status, 0, result.err);
+  assert.equal(result.out, '2026-10-18T08:00:00Z\n');
+});
+
+test('time exits 1 for a missing version or index.json, and 2 for wrong arguments', () => {
+  const root = index(setup('no-time'));
+  const missing = run(root, 'time', 'proposal', '9');
+  assert.equal(missing.status, 1);
+  assert.equal(missing.err,
+    'Pull proposal again.\n  index.json has no time of proposal version 9.\n');
+  assert.equal(run(root, 'time', 'mockup', '1').status, 1);
+  const none = run(setup('no-index'), 'time', 'proposal', '2');
+  assert.equal(none.status, 1);
+  assert.match(none.err,
+    /^Pull the work item's artifacts first\.\n {2}\S*index\.json does not exist\.\n$/);
+  fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify({ artifacts: [] }));
+  const empty = run(root, 'time');
+  assert.equal(empty.status, 1);
+  assert.equal(empty.err, 'Push a version first.\n  index.json has no time.\n');
+  assert.equal(run(setup('no-index-alone'), 'time').status, 1);
+  // A type needs a number.
+  assert.equal(run(root, 'time', 'proposal').status, 2);
+  assert.equal(run(root, 'time', 'proposal', '2a').status, 2);
+  assert.equal(run(root, 'time', 'proposal', '2', 'more').status, 2);
 });
 
 test('copy writes over no link', () => {
@@ -132,13 +192,32 @@ test('a file whose name starts with two dots is inside the folder', () => {
   run(root, 'copy', 'proposal', '2');
   fs.writeFileSync(path.join(root, '..draft.md'), 'x');
   const result = run(root, 'compare', 'proposal', '2', ...top(root, 'proposal.md', '..draft.md'));
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 0);
   assert.match(result.out, /added: \.\.draft\.md/);
 });
 
 test('a missing artifact folder exits 1 with no stack trace', () => {
   const result = run(path.join(tmp, 'no-folder'), 'copy', 'proposal', '2');
   assert.equal(result.status, 1);
-  assert.match(result.err, /Run the script only in a run/);
+  assert.match(result.err, /^Pull the work item's artifacts first\.\n {2}The artifact folder /);
   assert.doesNotMatch(result.err, /at /);
+});
+
+// Started from a harness home, as a session starts it, the script takes the artifact folder
+// that the tool guard allows: outside a run, .qory/artifacts of the checkout, also from a
+// folder below it.
+test('copy takes the artifact folder of the tool guard', () => {
+  const home = path.join(tmp, 'home');
+  const plugin = composed.runHome(home);
+  const checkout = path.join(tmp, 'checkout');
+  fs.mkdirSync(path.join(checkout, '.qory'), { recursive: true });
+  fs.mkdirSync(path.join(checkout, 'src'));
+  fs.renameSync(setup('guarded'), path.join(checkout, '.qory', 'artifacts'));
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: checkout };
+  delete env.QORY_RUN_ID;
+  const result = spawnSync(process.execPath, [path.join(plugin, 'skills', 'running-a-workflow',
+    'versions.cjs'), 'copy', 'proposal', '2'],
+    { cwd: path.join(checkout, 'src'), env, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(fs.existsSync(path.join(checkout, '.qory', 'artifacts', 'proposal.md')));
 });

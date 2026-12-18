@@ -14,14 +14,15 @@ const MODULES = path.join(__dirname, '../modules');
 const SCRIPT = path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
-// The questions over the limit are in running-a-software-workflow, which plan-the-build and
-// implement-changes load.
+// The questions over the limit are in running-a-software-workflow, which plan-implementation and
+// implement-plan load.
 const PLAN_SKILL = path.join(SKILL, 'SKILL.md');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
 const base = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
-const allowance = require(path.join(SKILL, 'lib/member-allowance.cjs'))(base);
+const lockCache = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/lock-cache.cjs'));
+const allowance = require(path.join(SKILL, 'lib/member-allowance.cjs'))({ ...base, lockCache });
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'build-plan-limit-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -120,14 +121,15 @@ function call(deps, argv) {
     firstLine: first.firstLine,
     ...deps,
   });
-  first.check(status, err);
+  // check exits 0 also with findings; push exits 1 with them.
+  first.check(status, err, status !== 0 || argv[0] === 'check');
   // The first line of the findings, joined with their later lines.
   const found = out.split('\n').filter(Boolean).reduce((all, line) => {
     if (line.startsWith('  ') && all.length) all[all.length - 1] += `\n${line.slice(2)}`;
     else all.push(line);
     return all;
   }, []);
-  return { status, out, err, found };
+  return { status, out, err, found, verb: argv[0] };
 }
 
 // session runs `check build-plan` as a session does, with a fake qory first on PATH whose
@@ -185,7 +187,7 @@ const passes = (result) => {
   assert.match(result.err, /; 0 findings\./);
 };
 const limit = (result, m, n) => {
-  assert.equal(result.status, 1, result.out);
+  assert.equal(result.status, result.verb === 'push' ? 1 : 0, result.out);
   assert.equal(result.found.filter((line) => line.startsWith('Plan at most')).length, 1,
     result.out);
   assert.equal(result.found.find((line) => line.startsWith('Plan at most')).split('\n')[0],

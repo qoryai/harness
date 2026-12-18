@@ -2,8 +2,8 @@
 
 The `nextjs` module helps the agents of a software-factory workspace work on a Next.js app.
 It adds role notes: skills that an agent gets at its start when a file of its work matches
-the paths of the note. It also adds a reviewer of Next.js changes, the commands that build
-and serve the app, and rules that mark which files are screens.
+the paths of the note. It also adds a reviewer of Next.js changes, the commands that
+serve the app, and rules that mark which files are screens.
 
 ## When to use it
 
@@ -17,11 +17,11 @@ factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 | Part | Kind | What it is for |
 |---|---|---|
 | [`nextjs-code`][] | role note | Server and Client Components, Server Actions, handlers. |
-| [`nextjs-build-plan`][] | role note | For the planner: where a change goes in the app. |
+| [`nextjs-build-plan`][] | role note | Where a change goes, and the packages of Next.js. |
 | [`nextjs-exploring`][] | role note | For the code explorer: which files to read first. |
 | [`nextjs-reviewer`][] | agent | Reviews a change to the app, as one of the reviewers. |
 | [`checking-nextjs`][] | skill | The check list of `nextjs-reviewer`. |
-| [`check-commands.json`][] | checks | `build`: `next build`; `serve`: `next dev`. |
+| [`check-commands.json`][] | checks | `serve`: `next dev`. |
 | [`surface-rules.json`][] | rules | Pages are screens; route handlers are an API. |
 | [`settings.json`][] | settings | Lets Claude Code use the reviewer and its skill. |
 

@@ -1,6 +1,6 @@
 // The check of the type build-ledger: build-ledger.json, one line of compact JSON against
-// schemas/build-ledger.schema.json, with the ids, the passes and the sizes in the file that
-// the schema cannot state, and each row of the newest version kept.
+// schemas/build-ledger.schema.json, with the ids, the passes, the rows with folder_bases and
+// the sizes in the file that the schema cannot state, and each row of the newest version kept.
 'use strict';
 
 const { sizeLimit } = require('../lib/template.cjs');
@@ -26,14 +26,21 @@ module.exports = (lib) => {
 
   // The most bytes of report and of detail as written in the file: the text of the string in
   // the file without its quotes, in UTF-8. The schema counts characters, and a character takes
-  // up to 4 bytes, so these keep the ledger under the 1 MiB of its type.
+  // up to 4 bytes. These bound a row's two long texts, not the ledger: attempts and pushed have
+  // no cap, so a ledger can pass the 1 MiB of its type, and push refuses it then.
   const REPORT_BYTES = 8192;
   const DETAIL_BYTES = 1000;
 
   // The members that step end, or resume after a crash, sets on a row that is running. replays
   // changes on any row, when a later session replays it.
   const ENDED = ['state', 'commit', 'script_sha256', 'escalated', 'ended_at', 'attempts',
-    'pushed', 'report', 'reply'];
+    'pushed', 'report', 'reply', 'lock', 'already_met'];
+
+  // narrowed reports whether now, the folder_bases of a row at step end, keeps some entries of
+  // old, the running row, as they are, or none: step end keeps only the folders where the step
+  // committed (lib/ledger.cjs), and no other base can come in.
+  const narrowed = (old, now) => now === undefined || (Array.isArray(old) && Array.isArray(now) &&
+    now.every((one) => old.some((was) => canonical(was) === canonical(one))));
 
   // COMPACT is the first line of a ledger that is not one line of compact JSON. The file is
   // then the text that JSON.stringify writes for its value, so its size is the size of that
@@ -107,7 +114,23 @@ module.exports = (lib) => {
       }
       pairs.add(pair);
       highest.set(step.id, Math.max(highest.get(step.id) || 0, step.pass));
+      if (step.folder_bases !== undefined) bases(run, step, row);
     });
+  }
+
+  // bases finds folder_bases on row, the name of step, a row other than a step of the fast
+  // track with no folder that commits in each folder of its change (trackStep of
+  // lib/short-path.cjs), and a folder that it names twice.
+  function bases(run, step, row) {
+    if (step.folder !== undefined || !lib.trackStep(step.id, step.workflow)) {
+      run.find(`Remove folder_bases from ${row}.\nOnly a step small-change or fix:p<N> of ` +
+        'implement-fast-track with no folder has it.');
+    }
+    const names = step.folder_bases.map((one) => one.folder);
+    const twice = names.find((name, place) => names.indexOf(name) !== place);
+    if (twice !== undefined) {
+      run.find(`Name each folder once in folder_bases of ${row}.\n${twice} is there twice.`);
+    }
   }
 
   // sizes counts the bytes of each report and detail in the text of the file.
@@ -156,6 +179,7 @@ module.exports = (lib) => {
       const open = old.state === 'running' ? ENDED : [];
       const keys = new Set([...Object.keys(old), ...Object.keys(now)]);
       const changed = [...keys].filter((key) => key !== 'replays' && !open.includes(key) &&
+        !(key === 'folder_bases' && old.state === 'running' && narrowed(old[key], now[key])) &&
         canonical(old[key]) !== canonical(now[key]));
       if (changed.length) {
         run.find(`Keep row ${place + 1} of ${FILE} as build-ledger version ${previous.number} ` +
@@ -191,7 +215,7 @@ module.exports = (lib) => {
     words: 'build ledger',
     reviewer: null,
     // The type's size_limit in process.yaml, so that a draft and a push agree.
-    get maxBytes() { return sizeLimit('build-ledger'); },
+    get maxBytes() { return sizeLimit('build-ledger', lib); },
     // Its check reads the version that Context.history reads, which end --offline needs.
     history: true,
     check: buildLedger,

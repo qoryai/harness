@@ -14,24 +14,31 @@
 // lib/second-run.cjs). A record counts only when each result that it judged is in the step
 // results of qory.step_results, with the SHA-256 that it records (unproven), so a record that
 // the session wrote before the results counts for nothing; a check with no result in the step
-// results is not verified. A record of a second run is never a first record. A
-// criterion with a demo check reads the newest demo-evidence of the scenario with that
-// title. failed_scenarios has each scenario whose newest demo-evidence on that commit did not
-// pass, with the cause, also one that no criterion rests on. The criteria, the
-// demo-evidence and the build ledger are pulled from the run API, as lock --verify pulls the
-// lock, because an agent can change the local store. A pull of the criteria or of the
-// demo-evidence that fails stops matrix, so that no failed scenario is left out; a ledger that
-// cannot be pulled gives the family unknown. The records of `run locked` are read from the
-// artifact folder, where the guard denies an agent's write. The model families are those of
-// the models in Build's ledger, and of the Verify reviewers: the model: line of their agent
-// files, else the model of the settings.json in the plugin folder or beside it, else unknown;
-// on Codex, the model of their agents/<agent>.toml, else of config.toml; as lib/models.cjs
-// reads them.
+// results is not verified. A record of a second run is never a first record. A criterion with a
+// demo check reads the newest demo-evidence of the scenario with that title, which counts only when
+// a Record demos session pushed it and, for a film or pictures, its media version
+// (lib/demo-evidence.cjs). failed_scenarios has each scenario whose newest demo-evidence that
+// counts on that commit did not pass, with the cause, also one that no criterion rests on. The rows
+// are judged against the version of the acceptance criteria that the lock that qory ran locks,
+// which must be the approved version of the run's launch snapshot, with its text from that
+// snapshot, and criteria_version is its number: the version that qory compares (launchCriteria of
+// lib/build.cjs). A run with no launch snapshot, or one whose version is unknown, exits 3. The
+// criteria, the demo-evidence and the build ledger are pulled from the run API, as lock --verify
+// pulls the lock, because an agent can change the local store: the criteria for their target, which
+// the rows are checked against. A pull of the criteria or of the demo-evidence that fails stops
+// matrix, so that no failed scenario is left out; a ledger that cannot be pulled gives the family
+// unknown. The records of `run
+// locked` are read from the artifact folder, where the guard denies an agent's write. The
+// model families are those of the models in Build's ledger, and of the Verify reviewers: the
+// model: line of their agent files, else the model of the settings.json in the plugin folder
+// or beside it, else unknown; on Codex, the model of their agents/<agent>.toml, else of
+// config.toml; as lib/models.cjs reads them.
+// matrix --no-criteria writes both for a work item with no acceptance criteria
+// (changeDescription of lib/build.cjs), which has no lock: matrix and not_verified are empty.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
 
-const fs = require('node:fs');
 const path = require('node:path');
 
 const git = require('../lib/git.cjs');
@@ -55,8 +62,9 @@ function familyOf(id) {
 
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
-  const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, cut,
-    isObject, liveCriteria, liveLocks, lockDoc, parseJson, plainLine, plural, writeJson } = lib;
+  const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, byDemo,
+    cut, criteriaVersion, failedScenarios, isObject, liveLocks, lockDoc, parseJson, plural,
+    writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
   // version of build-ledger of context, and of the agents of Verify, once each. With no
@@ -128,73 +136,6 @@ module.exports = (lib) => {
       text: cut(own.map(sentence).join(' '), 2000) };
   }
 
-  // demosOf returns the newest demo-evidence of each scenario in the store, as { scenario,
-  // data }, in the order of the scenario names. A withdrawn scenario has none. A pull gives a
-  // type with no version no folder, so only a store with no such folder has no evidence; a
-  // folder that cannot be read stops matrix.
-  function demosOf(context) {
-    let names = [];
-    try {
-      names = fs.readdirSync(path.join(context.store, 'demo-evidence'));
-    } catch (error) {
-      if (error.code === 'ENOENT') return [];
-      throw new Missing('Run `qory artifact pull demo-evidence`, then matrix again.\nThe ' +
-        `folder demo-evidence of the pulled artifacts cannot be read: ${error.code}.`);
-    }
-    return names.filter((name) => /^scenario-[1-9][0-9]?$/.test(name)).sort().flatMap((name) => {
-      const found = lib.newestNamed(context, 'demo-evidence', name, `${name}.json`);
-      const data = found ? parseJson(found.text, `demo-evidence ${name}`) : null;
-      return isObject(data) ? [{ scenario: name, data }] : [];
-    });
-  }
-
-  // demoNamed returns the entries of demosOf for the title that title names.
-  const demoNamed = (context, title) => demosOf(context)
-    .filter((one) => one.data.title === title);
-
-  // failedScenarios returns failed_scenarios of the verification: { scenario, cause } of each
-  // scenario whose newest demo-evidence is of commit and has a verdict other than passed, also
-  // one that no criterion rests on. The cause is the sentence of failedText.
-  const failedScenarios = (context, commit) => demosOf(context)
-    .filter((one) => one.data.commit === commit && one.data.verdict !== 'passed')
-    .map((one) => ({ scenario: one.scenario, cause: failedText(one) }));
-
-  // failedText returns the sentence for a demo that failed, such as "The demo of scenario-1
-  // failed in step 2 (setup): The app did not start." Build reads it in the row of the matrix.
-  // It has the scenario, the step, the class and the finding of that step, as one plain line,
-  // so that the text keeps the bound of the schema.
-  function failedText({ scenario, data }) {
-    const step = (Array.isArray(data.steps) ? data.steps : [])
-      .find((one) => isObject(one) && one.verdict === 'failed');
-    const finding = step && typeof step.finding === 'string'
-      ? plainLine(step.finding).replace(/[\s.]+$/, '') : '';
-    return cut(`The demo of ${scenario} failed${step ? ` in step ${step.step}` : ''}` +
-      `${data.class ? ` (${data.class})` : ''}${finding ? `: ${finding}` : ''}.`, 2000);
-  }
-
-  // byDemo returns { state, text } of a criterion with the check `Demo: <title>` from the
-  // demo-evidence of the scenario with that title on commit, or { reason }.
-  function byDemo(context, title, commit) {
-    const found = demoNamed(context, title);
-    if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
-    const bad = found.find((one) => one.data.commit !== commit);
-    if (bad) {
-      return { reason: `The demo evidence of ${bad.scenario} is of another commit than the ` +
-        'verified one.' };
-    }
-    const failed = found.find((one) => one.data.verdict !== 'passed');
-    if (failed) {
-      return { state: 'not_met', text: failedText(failed) };
-    }
-    const shown = found.find((one) => one.data.evidence === 'film' ||
-      one.data.evidence === 'pictures');
-    if (!shown) {
-      return { reason: `The demo of ${found[0].scenario} passed with no film and no pictures.` };
-    }
-    return { state: 'met', text: `${shown.data.evidence === 'film' ? 'Demo video' : 'Pictures'}: ` +
-      `${shown.scenario}` };
-  }
-
   // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the
   // results of the locked checks that qory ran before the session, or { reason } when the run
   // has none, or when the lock that their source.json names is not version number, or cannot
@@ -216,7 +157,23 @@ module.exports = (lib) => {
     }
   }
 
-  function run(io, version) {
+  // relocked reports whether lock version number, of index.json of locks, replaces the
+  // approved version with no approval of its own, as relocks of the type acceptance-lock
+  // reports it.
+  function relocked(io, locks, approved, number) {
+    const artifact = locks.index ? locks.index.artifacts.find((one) =>
+      one.type === 'acceptance-lock' && (one.name || 'main') === 'main') : null;
+    const at = (wanted) => (artifact ? artifact.versions.find((one) => one.number === wanted)
+      : null);
+    const [older, newer] = [at(approved), at(number)];
+    const def = lib.lockReader.lockType(io);
+    return Boolean(older && newer && newer.cancelled !== true &&
+      typeof def.lock.relocks === 'function' && def.lock.relocks(io, locks, older, newer));
+  }
+
+  // begin returns { runId, root, top, commit, pulled } of a call of matrix: the run, the
+  // artifact folder, the checkout, the commit of its HEAD, and the pull of a type.
+  function begin(io) {
     const runId = starts.runId(io, 'matrix');
     if (!runId) {
       throw new Missing('Run matrix in a run that qory started.\nWithout a run, no ' +
@@ -238,12 +195,43 @@ module.exports = (lib) => {
         return null;
       }
     };
-    // The target of the criteria reads the locks and the answered questions beside the
-    // criteria, so they are pulled too; a pull of the lock that fails exits 3. A plain pull
-    // fetches one version of the lock (the approved one, or the newest), so each other live
-    // lock of index.json that the store lacks is pulled by its number: the target compares an
-    // answer with the lock before the version.
-    // shortcut: it pulls every live lock, one call each; replace it when a pull takes a list.
+    return { runId, root, top, commit, pulled };
+  }
+
+  // writeDraft writes verification.json for commit, with the failed scenarios of the evidence
+  // of demos, and its record, for the lock version lock. With no number, the file has no
+  // criteria_version.
+  function writeDraft(io, { root, commit, pulled }, draft) {
+    const { lock, number, matrix, notVerified, demos } = draft;
+    const failed = failedScenarios(demos, commit);
+    writeJson(path.join(root, FILE), { target_version: commit,
+      ...(number === undefined ? {} : { criteria_version: number }),
+      matrix, not_verified: notVerified, failed_scenarios: failed,
+      model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
+    writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
+      matrix: matrix.map(({ criterion, state }) => ({ criterion, state })),
+      not_verified: notVerified.map((one) => one.criterion),
+      failed_scenarios: failed.map((one) => one.scenario) });
+  }
+
+  // noCriteria is matrix --no-criteria.
+  function noCriteria(io) {
+    const call = begin(io);
+    writeDraft(io, call, { lock: null, matrix: [], notVerified: [],
+      demos: call.pulled('demo-evidence', true) });
+    io.print([], `No acceptance criteria at ${call.commit.slice(0, 8)}.`);
+    return 0;
+  }
+
+  function run(io, version) {
+    const call = begin(io);
+    const { runId, root, top, commit, pulled } = call;
+    // relocked reads the locks, so they are pulled; a pull of the lock that fails exits 3. A
+    // plain pull fetches one version of the lock (the approved one, or the newest), so each
+    // other live lock of index.json that the store lacks is pulled by its number.
+    // shortcut: it pulls every live lock, one call each, and the questions, which the target
+    // of the criteria read before it became the approved version alone; replace it when
+    // relocked lists the versions that it reads.
     const locks = new Context(pull(io, 'acceptance-lock', null, 'matrix'), 'check', io.home);
     for (const one of liveLocks(locks)) {
       if (lockDoc(locks, one.number) === null) pull(io, 'acceptance-lock', one.number, 'matrix');
@@ -257,13 +245,16 @@ module.exports = (lib) => {
     const context = pulled('acceptance-criteria', true);
     const finds = [];
     const probe = { context, did() {}, find: (line) => finds.push(line) };
-    const live = liveCriteria(probe, 'the verification');
-    if (!live) throw new Missing(finds[0]);
+    const judged = criteriaVersion(probe, 'the verification', io, 'matrix', true);
+    if (!judged) throw new Missing(finds[0]);
+    const { live } = judged;
     const number = Number(version);
-    // The lock that Verify checks is the one that a member approved, as lock --verify checks.
+    // The lock that Verify checks is the approved one, or a newer lock of its criteria version
+    // that the run made again by itself, as lock --verify checks (relocks of the type
+    // acceptance-lock).
     const approved = approvedNumber(context, 'acceptance-lock');
-    if (approved !== number) {
-      throw new Missing('Pass --version the acceptance-lock version that a member approved.',
+    if (approved !== number && !relocked(io, locks, approved, number)) {
+      throw new Missing('Pass --version the approved acceptance-lock version.',
         [approved === null ? 'acceptance-lock has no approved version.'
           : `Version ${approved} is the approved one, not ${number}.`]);
     }
@@ -314,27 +305,21 @@ module.exports = (lib) => {
       if (got.state) matrix.push({ criterion: criterion.id, state: got.state, evidence: got.text });
       else notVerified.push({ criterion: criterion.id, reason: got.reason });
     }
-    const failed = failedScenarios(evidence(), commit);
-    writeJson(path.join(root, FILE), { target_version: commit, matrix, not_verified: notVerified,
-      failed_scenarios: failed,
-      model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
-    writeJson(path.join(root, MATRIX_RECORD), { commit, lock: number,
-      matrix: matrix.map(({ criterion, state }) => ({ criterion, state })),
-      not_verified: notVerified.map((one) => one.criterion),
-      failed_scenarios: failed.map((one) => one.scenario) });
+    writeDraft(io, call, { lock: number, number: judged.number, matrix, notVerified,
+      demos: evidence() });
     const met = matrix.filter((row) => row.state === 'met').length;
-    io.print([], `Wrote ${FILE} for ${commit.slice(0, 12)}: ${met} met, ${matrix.length - met} ` +
-      `not met, ${notVerified.length} not verified.`);
+    io.print([], `${met} met, ${matrix.length - met} not met, ${notVerified.length} not verified ` +
+      `at ${commit.slice(0, 8)}.`);
     return 0;
   }
 
   return {
     matrix: {
-      usage: ['matrix --version <N>'],
-      args: (io, flag, rest) => (flag === '--version' && rest.length === 1 &&
-        VERSION.test(rest[0]) ? null
-        : 'Give matrix --version with the acceptance-lock version that Build\'s approval lists.'),
-      run: (io, flag, rest) => run(io, rest[0]),
+      usage: ['matrix --version <N>', 'matrix --no-criteria'],
+      args: (io, flag, rest) => ((flag === '--version' && rest.length === 1 &&
+        VERSION.test(rest[0])) || (flag === '--no-criteria' && !rest.length) ? null
+        : 'Give matrix --version with the approved acceptance-lock version, or --no-criteria.'),
+      run: (io, flag, rest) => (flag === '--no-criteria' ? noCriteria(io) : run(io, rest[0])),
     },
   };
 };

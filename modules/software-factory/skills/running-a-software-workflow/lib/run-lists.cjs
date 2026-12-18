@@ -28,9 +28,10 @@
 // contracts/forager/v1/denied-variables.json, the variables that Forager keeps from an agent.
 // The floor is its forge_tokens, its model_keys and the entry QORY_* of its patterns. Its
 // names and its other patterns, such as PATH, HOME and *_PROXY, are no credentials: the app
-// needs them. The list keeps its variables only from the serve command of the preflight, in
-// serveEnv of lib/preflight-run.cjs; a test command of a check, which lib/supervise.cjs
-// starts, runs with the session's environment.
+// needs them. The list keeps its variables only from the serve command of the preflight, of
+// demo and of film, in serveEnv of lib/preflight-run.cjs; a test command of a check, which
+// lib/supervise.cjs starts, runs with the session's environment without the variables that
+// mark an agent, as the serve command does.
 'use strict';
 
 const fs = require('node:fs');

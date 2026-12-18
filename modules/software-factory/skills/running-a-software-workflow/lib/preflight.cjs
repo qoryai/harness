@@ -50,28 +50,27 @@ const signInMs = (actions, actionMs, signedInMs) => PAGE_MS + signedInMs +
 
 // The texts of the points. A text with a value of the run, such as the serve command, takes
 // the words of its fallback when the value would break the rules of a point, as a value with
-// a Markdown mark or a full stop does.
+// a line break does.
 const TEXTS = {
   browser: () => ({
     text: 'The dev container has no browser, so the run could not open the app.',
-    fix: 'Add a browser to .devcontainer/devcontainer.json, then run another round.',
+    fix: 'Add a browser to .devcontainer/devcontainer.json.',
   }),
   app: (command) => ({
     text: 'The app did not start in the dev container, so the run could not check the app.',
-    fix: `Make ${command} start the app in the dev container, then run another round.`,
+    fix: `Make ${command} start the app in the dev container.`,
   }),
   signIn: (names) => ({
     text: 'The run could not sign in to the app: the workspace has no AGENT_ variable with a ' +
       `value for ${names}.`,
     fix: 'Ask an owner or admin of your organisation to add each sign-in variable with the ' +
-      'prefix AGENT_ in Workspace settings > Secrets and variables > Variables, then run ' +
-      'another round.',
+      'prefix AGENT_ in Workspace settings > Secrets and variables > Variables.',
   }),
   // A sign-in that fails with every variable set: a change to the app or its data repairs it.
   signInSetup: (names) => ({
     text: `The sign-in of the app failed with the values of ${names} set in the workspace's ` +
       'variables.',
-    fix: 'Make the sign-in of the app work with the variables set, then run another round.',
+    fix: 'Make the sign-in of the app work with the variables set.',
   }),
   // origin is NEW_WINDOW for a new window that sent no request to another origin.
   outside: ({ address, origin }) => ({
@@ -79,8 +78,7 @@ const TEXTS = {
       'and the run closed it: a run uses one window.'
       : `The sign-in of the app at ${address} opens ${origin}, and the run may open only the ` +
       'app\'s pages.',
-    fix: `Make the app's sign-in work in the dev container without leaving ${address}, then ` +
-      'run another round.',
+    fix: `Make the app's sign-in work in the dev container without leaving ${address}.`,
   }),
 };
 // The first line of the finding of each part: the step for the session, within 100
@@ -145,8 +143,8 @@ const joined = (names) => (names.length < 2 ? names.join('')
 const cause = (words) => `Cause: ${words}.`;
 
 module.exports = (lib) => {
-  const { Context, Missing, Run, agentNames, isObject, lacks, parseJson, plural, pointCheck,
-    pointRules, readFile, schema, short, writeJson, MAX_POINTS } = lib;
+  const { Context, Missing, Run, isObject, lacks, parseJson, plural, pointCheck, readFile,
+    schema, short, writeJson, MAX_POINTS } = lib;
   const branches = require('./branch-commits.cjs')(lib);
 
   // withCause returns what read returns. A Missing that read throws gets the line of the
@@ -160,29 +158,18 @@ module.exports = (lib) => {
     }
   }
 
-  // rulesOf returns the agents and the rules that the check of a point reads.
-  function rulesOf(io) {
-    let registry = {};
-    try {
-      registry = io.registry ? io.registry() : {};
-    } catch (error) {
-      if (!(error instanceof Missing)) throw error;
-    }
-    return { agents: io.plugin ? agentNames(io.plugin) : new Set(), rules: pointRules(registry) };
-  }
-
   // passes reports whether point passes the check of a point.
-  function passes(point, checks) {
+  function passes(point) {
     const run = new Run(null);
-    pointCheck(run, point, 1, new Set(), checks.agents, checks.rules);
+    pointCheck(run, point, 1, new Set());
     return !run.findings.length;
   }
 
   // pointOf returns the point run_again of kind, filled with value, or with the fallback words
   // of kind when value breaks the rules of a point. A kind with no fallback words keeps value.
-  function pointOf(kind, value, checks) {
+  function pointOf(kind, value) {
     const point = { ...TEXTS[kind](value), action: 'run_again' };
-    if (value === undefined || !FALLBACK[kind] || passes(point, checks)) {
+    if (value === undefined || !FALLBACK[kind] || passes(point)) {
       return { text: point.text, action: 'run_again', fix: point.fix };
     }
     const other = TEXTS[kind](FALLBACK[kind]);
@@ -353,6 +340,69 @@ module.exports = (lib) => {
     return null;
   }
 
+  // appStarted starts the app of serve, { command, url, cwd, log }, for the checks of verb,
+  // such as run locked, as the preflight starts it, within limitMs, and returns a function
+  // that stops it. The runner, with hold, keeps the app running until that function sends it
+  // SIGUSR2, or until this process ends. When url already returns a response, the app there
+  // is used, and the function stops nothing. An app that does not start throws Missing with
+  // the cause, after the runner stopped its command. io.preflight.runner, which only a test
+  // sets, is another script.
+  function appStarted(io, serve, limitMs, verb) {
+    const file = path.join(path.dirname(serve.log), `app-${process.pid}.json`);
+    const stopped = `${file}.stopped`;
+    const input = `${file}.spec`;
+    for (const one of [file, stopped, input, `${file}.part`, `${stopped}.part`]) {
+      fs.rmSync(one, { force: true });
+    }
+    writeJson(input, { serve, startMs: limitMs, hold: true, resultFile: file,
+      credentials: credentials(io), proc: (io.preflight || {}).proc });
+    const fd = fs.openSync(input, 'r');
+    let child;
+    try {
+      child = childProcess.spawn(process.execPath, [(io.preflight || {}).runner || RUNNER],
+        { env: io.env, stdio: [fd, 'ignore', 'ignore'] });
+    } finally {
+      fs.closeSync(fd);
+      fs.rmSync(input, { force: true });
+    }
+    // read waits up to ms for name, a file of the runner, and returns its result.
+    const read = (name, ms) => {
+      const until = Date.now() + ms;
+      while (!fs.existsSync(name) && Date.now() < until) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+      }
+      return resultOf(name);
+    };
+    const end = (signal) => {
+      try {
+        process.kill(child.pid, signal);
+      } catch {
+        // The runner has ended.
+      }
+      read(stopped, STOP_MS);
+      for (const one of [file, stopped, `${file}.part`, `${stopped}.part`]) {
+        fs.rmSync(one, { force: true });
+      }
+    };
+    const result = read(file, limitMs + STOP_MS);
+    if (!result || !isObject(result.app)) {
+      end('SIGTERM');
+      throw new Missing('Report a qory bug at github.com/qoryai/qory/issues: the app\'s start ' +
+        `gave no result within ${Math.ceil((limitMs + STOP_MS) / 1000)} s.`);
+    }
+    if (!result.app.started && result.app.ran) {
+      end('SIGUSR2');
+      throw new Missing(`Make the app start with the serve command, then ${verb} again.`,
+        [`The app did not start at ${serve.url}: ${result.app.why}.`,
+          `Its output is in ${serve.log}.`]);
+    }
+    if (!result.app.started) {
+      end('SIGUSR2');
+      return () => {};
+    }
+    return () => end('SIGUSR2');
+  }
+
   // savePoints writes points to points.json of root, after each point of a points.json there
   // whose text differs from theirs, at most MAX_POINTS in all. check points judges the points
   // that it keeps, an answer point with its open question too.
@@ -477,7 +527,6 @@ module.exports = (lib) => {
   // of the process table for the runner.
   function preflight(io, root, { serve, scripts }) {
     const options = io.preflight || {};
-    const checks = rulesOf(io);
     const browser = findBrowser(io.env, options.browsers);
     const setups = serve ? signInSetups(scripts) : [];
     keyOfQory(setups.flatMap((setup) => setup.names), credentials(io),
@@ -523,7 +572,7 @@ module.exports = (lib) => {
       return { status: 0, findings: [], points: [], last: `${checked}: each part is there` +
         `${signIn}.` };
     }
-    const points = found.map((one) => pointOf(one.kind, one.value, checks));
+    const points = found.map((one) => pointOf(one.kind, one.value));
     savePoints(root, points);
     const findings = found.map((one, at) => `${one.first || FIRST[one.kind]}\n${one.why}\n` +
       `The fix of its point: ${points[at].fix}\nKind: ${KIND[one.kind]}`);
@@ -588,5 +637,6 @@ module.exports = (lib) => {
   }
 
   return { preflight, runScript, typedKey, scriptLimitMs, serveOf, serveStart, demoScripts,
+    appStarted,
     pointOf, joined, signInMs, withCause, moduleFolders, MAX_MS, RUN_BUDGET_MS, STOP_MS };
 };

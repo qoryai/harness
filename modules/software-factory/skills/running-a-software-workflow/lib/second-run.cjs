@@ -5,10 +5,13 @@
 // put_back.folders. A folder above is each folder between a check folder and the top folder,
 // and the top folder. The second run makes a copy of the checkout in which each file
 // of a check folder that the change adds, changes or deletes is as on its base commit, except
-// the locked files and the files of put_back.keep of the step manifest of the lock. The base
+// the locked files and each path of put_back.keep of the step manifest of the lock, with the
+// files below it, as qory keeps them. The base
 // of the run's repository is the lock's commit, and the base of a further repository is its
 // commit in qory.start_commits, or, in Verify, where the start of the run is the head, its
-// commit in put_back.base of the step manifest of the lock. An untracked file in a check
+// commit in put_back.base of the step manifest of the lock. The base of the folder of a change
+// request is always its commit in put_back.base: the head of that folder when the checks were
+// locked. An untracked file in a check
 // folder is never copied. Every
 // locked check then runs once more in the copy, and a check whose result differs between the
 // two runs is a finding, as is a binary file that the change adds or changes in a check folder.
@@ -24,7 +27,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const git = require('./git.cjs');
-const { MAX_STEP_BYTES, regular, printable } = require('./runner.cjs');
+const { MAX_STEP_BYTES, appStart, regular, printable } = require('./runner.cjs');
+const { FOLDERS } = require('./start.cjs');
 
 // git's test for a binary file: a NUL byte in the first 8000 bytes of the blob.
 const FIRST_FEW_BYTES = 8000;
@@ -32,6 +36,16 @@ const FIRST_FEW_BYTES = 8000;
 const CHUNK = 500;
 // The file of the folders and the changed files, which the tamper review reads.
 const FOLDERS_FILE = path.join('.reports', 'check-folders.json');
+// The folders below the top folder of the run's repository that hold other repositories: the
+// further repositories, which qory fetches read-only, and the folders of change requests.
+const FURTHER = '.qory/repositories';
+const HOMES = [FURTHER, FOLDERS];
+
+// isRequestFolder reports whether folder, the folder of a locked file below the top folder,
+// is the folder of a change request. Its base is always the one of the lock: the writer
+// committed the check there after the start of the run.
+const isRequestFolder = (folder) => folder.startsWith(`${FOLDERS}/`);
+
 // The folder of the review copies, one folder per record of the second run, below the
 // artifact folder. Each has the listed files of each further repository as HEAD has them.
 const REVIEW_FOLDER = path.join('.reports', 'review');
@@ -151,9 +165,12 @@ module.exports = (lib) => {
     const keep = Array.isArray(putBack.keep) ? putBack.keep : [];
     const steps = (Array.isArray(manifest.steps) ? manifest.steps : [])
       .filter((one) => isObject(one) && typeof one.id === 'string');
-    // The manifest names a further repository as QORY_RUN_REPOSITORIES does, as the folder of
-    // a locked file of it has its name.
-    const folderOfRepo = (name) => path.posix.join('.qory', 'repositories', name);
+    // The manifest names a repository as the listed files of the lock name it (lockedFiles of
+    // the lock type): a folder of a change request by its name, a further repository as
+    // QORY_RUN_REPOSITORIES does.
+    const homes = new Map((lock.files || []).filter((one) => one.name !== undefined)
+      .map((one) => [one.name, one.folder]));
+    const folderOfRepo = (name) => homes.get(name) || path.posix.join(FURTHER, name);
     return {
       results: new Map(steps.filter((one) => typeof one.result_file === 'string')
         .map((one) => [one.id, one.result_file])),
@@ -162,8 +179,7 @@ module.exports = (lib) => {
           ? `${folderOfRepo(one.repository)}/${one.path}` : one.path))),
       again: new Set((Array.isArray(putBack.steps) ? putBack.steps : [])
         .filter((one) => typeof one === 'string')),
-      minutes: new Map(steps.filter((one) => Number.isInteger(one.minutes) && one.minutes > 0)
-        .map((one) => [one.id, one.minutes])),
+      minutes: new Map(steps.map((one) => [one.id, one.minutes])),
       repositories: new Map(steps.filter((one) => typeof one.repository === 'string')
         .map((one) => [one.id, one.repository])),
       install: (Array.isArray(manifest.install) ? manifest.install : []).filter(isObject),
@@ -221,10 +237,6 @@ module.exports = (lib) => {
     return { version: data.version, sha256: data.sha256 };
   }
 
-  // descends reports whether the checkout at top has commit and HEAD descends from it.
-  const descends = (top, env, commit, head) => Boolean(git.resolve(top, env, commit) && head) &&
-    git.git(top, ['merge-base', '--is-ancestor', commit, head], { env }).status === 0;
-
   // real returns the real path of file, or null when it does not exist.
   const real = (file) => {
     try {
@@ -237,7 +249,8 @@ module.exports = (lib) => {
   // baseOf returns { base, head } of the repository repo, or { problem }: a fix and a cause,
   // whose second line is the reason that matrix gives. The base of a further repository is
   // its start commit in commits, the start of the run; in a session with step results, where
-  // the start of the run is the head, it is its commit in locked, as lockBases returns it.
+  // the start of the run is the head, and for the folder of a change request, it is its
+  // commit in locked, as lockBases returns it.
   // The base must be a commit of the checkout: before Verify's steps, qory fetches the history
   // from each base of the lock to the head, and a checkout that lacks one gives a problem.
   function baseOf(io, repo, commits, locked = null) {
@@ -250,7 +263,7 @@ module.exports = (lib) => {
         return { problem: [`Restore commit ${shown} of the lock in the checkout, ${again}.`,
           `The checkout has no commit ${shown} of the lock, so no check ran a second time.`] };
       }
-      if (!descends(repo.top, io.env, commit, head)) {
+      if (!git.descends(repo.top, io.env, commit, head)) {
         return { problem: [`Restore the history of the lock's commit on HEAD, ${again}.`,
           `HEAD does not descend from ${short(commit)}, the lock's commit, so no check ran a ` +
           'second time.'] };
@@ -283,7 +296,7 @@ module.exports = (lib) => {
           `${one}.`, name), 'put_back.base of the step manifest has no commit of ' +
           `${printable(name)}, so no check ran a second time.`] };
       }
-      if (!descends(repo.top, io.env, commit, head)) {
+      if (!git.descends(repo.top, io.env, commit, head)) {
         return { problem: [fit((one) => `Restore the history of ${one} on its HEAD, ${again}.`,
           name),
           `HEAD of ${printable(name)} does not descend from ${short(commit)}, its base ` +
@@ -299,7 +312,7 @@ module.exports = (lib) => {
         `${printable(repo.folder)}, so no check ran a second time.`] };
     }
     const { commit } = entries[0];
-    if (!descends(repo.top, io.env, commit, head)) {
+    if (!git.descends(repo.top, io.env, commit, head)) {
       return { problem: [fit((one) => `Restore the history of ${one} on its HEAD, ${again}.`,
         name),
         `HEAD of ${printable(name)} does not descend from ${short(commit)}, its start ` +
@@ -423,12 +436,12 @@ module.exports = (lib) => {
   // a folder above, by real path. status is A, M, D or T from `git diff --name-status`,
   // untracked, or uncommitted for a tracked file that differs from HEAD. checks is the list
   // of the check folders that have the file, which FOLDERS_FILE leaves out. kept is the set
-  // of the paths that the second run leaves as HEAD has them, from the top of the run's
-  // repository, as manifestOf returns it. results maps the folder of each repository to the
-  // set of the Result files of its checks, relative to that folder, which are output, not
-  // files of the change. With topFolder, in Verify, a locked file at the top folder makes the
-  // top folder, '', a check folder, which FOLDERS_FILE shows as `.`; then an untracked entry
-  // under .qory of the run's repository is no file of the change.
+  // of the paths that the second run leaves as HEAD has them, each with the files below it,
+  // from the top of the run's repository, as manifestOf returns it. results maps the folder
+  // of each repository to the set of the Result files of its checks, relative to that folder,
+  // which are output, not files of the change. With topFolder, in Verify, a locked file at
+  // the top folder makes the top folder, '', a check folder, which FOLDERS_FILE shows as `.`;
+  // then an untracked entry under .qory of the run's repository is no file of the change.
   function layout(io, { top, lock, commits, kept, results = new Map(), shown, record,
     topFolder = false, locked = null }) {
     const byFolder = new Map();
@@ -450,7 +463,8 @@ module.exports = (lib) => {
         .filter((one) => one || topFolder))].sort();
       const above = new Set(['', ...repo.checkFolders.flatMap(aboveOf)]);
       repo.above = [...above].filter((one) => !repo.checkFolders.includes(one)).sort();
-      Object.assign(repo, baseOf(io, repo, commits, locked));
+      Object.assign(repo, baseOf(io, repo, commits,
+        locked || (isRequestFolder(repo.folder) ? lockBases(lock) : null)));
       const outputs = results.get(repo.folder) || new Set();
       const dirty = repo.problem || repo.folder === '' ? []
         : dirtyOf(repo.top, io.env, repo.repository, 'run locked --second-run', outputs);
@@ -465,6 +479,9 @@ module.exports = (lib) => {
       if (repo.problem) continue;
       const { checksOf, isAbove, isLocked } = repo.places;
       const full = (file) => (repo.folder ? `${repo.folder}/${file}` : file);
+      // isKept reports whether file is a path of kept or lies below one.
+      const isKept = (file) => [...kept].some((one) => full(file) === one ||
+        full(file).startsWith(`${one}/`));
       const below = (file) => repo.checkFolders.filter((one) => one.startsWith(folderOf(file)));
       // configOf returns the fields of a file of isTreeConfig directly in a folder above.
       const configOf = (file) => (isTreeConfig(file) ? { tree_config: true,
@@ -486,7 +503,7 @@ module.exports = (lib) => {
         if (!where) continue;
         repo.files.push({ path: file, status, where, checks,
           binary: status !== 'D' && isBinary(repo.top, io.env, repo.head, file),
-          put_back: where === 'check' && !kept.has(full(file)),
+          put_back: where === 'check' && !isKept(file),
           ...(where === 'above' ? configOf(file) : inCheck(file, checks)) });
       }
       // A tracked file of a check folder that differs from HEAD is not in the clone either.
@@ -499,7 +516,7 @@ module.exports = (lib) => {
         const checks = checksOf(file);
         if (!checks.length) continue;
         repo.files.push({ path: file, status: 'uncommitted', where: 'check', checks,
-          binary: false, put_back: !kept.has(full(file)), ...inCheck(file, checks) });
+          binary: false, put_back: !isKept(file), ...inCheck(file, checks) });
       }
       // An untracked file of a check folder is never copied: the copy has none. A file that
       // git lists as untracked under a name of another Unicode form than its tracked name is
@@ -603,10 +620,10 @@ module.exports = (lib) => {
   // makeCopy writes the copy of the checkout at top to a new folder of the system's temporary
   // folder, and returns that folder. The caller removes it. Each repository is a clone at its
   // HEAD, with each file that putBack lists as on its base: an added file is removed, and the
-  // others are checked out from the base. The untracked entries of each repository are copied,
-  // such as installed dependencies, except the entries of check folders, the Result files of
-  // the checks of the repository, and the folder .qory, of which only the further
-  // repositories count. results maps the folder of each repository to the set of those Result
+  // others are checked out from the base. The untracked entries of each repository are copied, such
+  // as installed dependencies, except the entries of check folders, the Result files of the checks
+  // of the repository, and the folder .qory, of which only the further repositories and the folders
+  // of change requests count. results maps the folder of each repository to the set of those Result
   // files, relative to that folder.
   // shortcut: a filter driver of the config of the checkout does not run in the clone, so a
   // file that one writes is in the copy as git stores it; read the config when a run needs it.
@@ -629,11 +646,10 @@ module.exports = (lib) => {
           if (outputs.some((one) => below(rel, one))) return 'open';
           if (repo.folder !== '') return 'copy';
           if (further.some((one) => rel === one)) return 'skip';
-          if (rel === '.qory' || rel === '.qory/repositories' ||
-            further.some((one) => below(rel, one))) {
+          if (rel === '.qory' || HOMES.includes(rel) || further.some((one) => below(rel, one))) {
             return 'open';
           }
-          return git.isQory(rel) && !rel.startsWith('.qory/repositories/') ? 'skip' : 'copy';
+          return git.isQory(rel) && !HOMES.some((one) => below(rel, one)) ? 'skip' : 'copy';
         };
         try {
           for (const entry of untrackedOf(repo.top, io.env)) {
@@ -779,8 +795,8 @@ module.exports = (lib) => {
         return { folder, commit: typeof lock.data.commit === 'string' ? lock.data.commit : null };
       }
       // In a session with step results the start of the run is the head, and the base is the
-      // commit that qory puts back from.
-      if (steps.folder) {
+      // commit that qory puts back from; the folder of a change request has that base always.
+      if (steps.folder || isRequestFolder(folder)) {
         const commit = lockBases(lock).get(folder.split('/').slice(2).join('/'));
         return { folder, commit: typeof commit === 'string' ? commit : null };
       }
@@ -806,8 +822,14 @@ module.exports = (lib) => {
   // nothing. So a record that the session wrote before the results, or with a result that it
   // did not judge, counts for nothing, as does a check of the second run that did not run
   // again, ran false: the lock lists every step in put_back.steps. A result.json of more than
-  // MAX_STEP_BYTES is not read, as for run locked.
+  // MAX_STEP_BYTES is not read, as for run locked. When the app of pass did not start
+  // (appStart of lib/runner.cjs), the reason is its cause.
   function unproven(folder, record, pass) {
+    const app = appStart(folder, pass);
+    if (app) {
+      return `The app did not start for the ${pass === 'first' ? '' : 'second run of the '}` +
+        `locked checks. ${app}`;
+    }
     const checks = Array.isArray(record.checks) ? record.checks : [];
     const ids = stepIds(checks);
     const verb = pass === 'first' ? 'run locked' : 'run locked --second-run';

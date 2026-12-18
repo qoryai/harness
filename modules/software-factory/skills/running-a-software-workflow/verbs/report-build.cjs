@@ -10,27 +10,35 @@
 // run that is not on the fast track, it writes no file and removes an earlier output file.
 // When film pages took pictures in .film/pages/ of the artifact folder, the first section of
 // the report of the fast track has a line for each pictured page (lib/report-build.cjs).
+// A session of the fast track that made no commit gets no report, unless ## Left out has more
+// lines for points outside the fast track than the newest version of build-report.md has
+// (newOutside of lib/report-build.cjs): then the verb writes build-report.md alone, reads no
+// submission.md, and removes an earlier output file, because qory has no new commit to send.
+// For a work item taken in from a change request (takenIn of lib/build.cjs), the change request
+// is there already: the verb writes build-report.md alone, reads no submission.md and no
+// qory.outbox, and removes an earlier output file.
 // report-build --fast --escalate writes the report of a session of the fast track that goes to
 // a member, with ## Escalation at its end, and points.json with the one point of the
 // escalation, both in the artifact folder. It finds the cause itself (lib/report-build.cjs,
 // escalation): an open finding of a review that the change is not for the track, unless a
 // member wrote a note after the pass that went to a member for it, and, once the step has
 // ended, a changed file in a sensitive area or any other finding of the proof. It reads no
-// submission.md,
-// writes no output file and removes an earlier one. With no cause it writes no file and
-// exits 1.
+// submission.md, writes no output file and removes an earlier one. With no cause it prints the
+// first line "No case.", writes no file, removes an earlier output file, and exits 0.
 //
 // The output file is <outbox>/pull-request/pull-request.json, as JSON
-// { title, text, steps, draft }. <outbox> is qory.outbox of the inputs.json of --inputs, an
+// { title, text, steps }. <outbox> is qory.outbox of the inputs.json of --inputs, an
 // absolute path; without one the verb writes no file and exits 3. title and text come from
 // .reports/submission.md of the artifact folder, which the agent submission-writer writes:
-// the first line is `# <title>`, and the rest is text, with the four parts of the type
-// pull-request. steps lists { commit, step } for each commit of a done row, the commits of
-// base..commit of the row, within <base of the first row>..HEAD, oldest first; a commit in
-// two rows goes to the later row. draft is always true: qory sends the pull request after the
-// gate of the stage passes.
+// the first line is `# <title>`, and the rest is text, whose parts are not checked. steps
+// lists { commit, step } for each commit of a done row, the commits of base..commit of the
+// row, within <base of the first row>..HEAD, oldest first; a commit in two rows goes to the
+// later row. Each folder of the run with a row has its own list, from its
+// rows in its checkout, and its entries have folder, its name: the working folder first.
 // The session writes no target and no member that qory fills. With a text that breaks a rule
-// the verb writes no file and exits 1. With an output of more than the size limit of the type,
+// the verb writes no file, removes an earlier output file, and exits 0 with the last line
+// "Wrote no file: <N> findings on submission.md.", because the session starts the submission
+// writer with them. With an output of more than the size limit of the type,
 // which only the list of steps can cause and no step of the session can shorten, it exits 3.
 // A ledger report whose list Left out: it cannot read adds one line to ## Left out and stops
 // nothing. On every non-zero exit, it removes a regular file at the
@@ -94,8 +102,7 @@ module.exports = (lib) => {
     const findings = [...(dropped.length ? dropped
       : schema.errors(SCHEMA, value.title, `the title of ${TEXT}`, 'title')),
     ...schema.errors(SCHEMA, value.text, `the text of ${TEXT}`, 'text')];
-    // The shared checks of the text: the four parts, and the forms of a secret.
-    findings.push(...lib.partFindings(value.text, `the text of ${TEXT}`));
+    // The shared check of the text: the forms of a secret.
     findings.push(...lib.secretFindings({ title: value.title, text: value.text },
       (member) => `the ${member} of ${TEXT}`, env));
     return findings.length ? { findings } : { value };
@@ -122,16 +129,33 @@ module.exports = (lib) => {
       .split('\n').filter(Boolean);
   }
 
-  // stepsOf returns [{ commit, step }] as the header lists.
+  // stepsOf returns [{ commit, step }] as the header lists, for each folder of the run with a
+  // row, from the rows of that folder in its checkout (homeFolder of lib/start.cjs): the
+  // working folder first, then each other folder in the order of its first row, whose entries
+  // also have folder, its name. A row with no folder is of the working folder. A folder whose
+  // checkout is gone has no entry.
   function stepsOf(io, top, ledger) {
-    if (!ledger.steps.length) return [];
-    const kept = revList(io, top, ledger.steps[0].base, 'HEAD').reverse();
-    const owner = new Map();
-    for (const row of ledger.steps.filter((one) => one.state === 'done')) {
-      for (const commit of revList(io, top, row.base, row.commit)) owner.set(commit, row.id);
-    }
-    return kept.filter((commit) => owner.has(commit))
-      .map((commit) => ({ commit, step: owner.get(commit) }));
+    const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
+    return [...new Set(['.', ...ledger.steps.map(folderOf)])].flatMap((name) => {
+      const rows = ledger.steps.filter((one) => folderOf(one) === name);
+      if (!rows.length) return [];
+      let at = top;
+      if (name !== '.') {
+        try {
+          at = starts.homeFolder(io, name, 'report-build').cwd;
+        } catch (error) {
+          if (!(error instanceof Missing)) throw error;
+          return [];
+        }
+      }
+      const kept = revList(io, at, rows[0].base, 'HEAD').reverse();
+      const owner = new Map();
+      for (const row of rows.filter((one) => one.state === 'done')) {
+        for (const commit of revList(io, at, row.base, row.commit)) owner.set(commit, row.id);
+      }
+      return kept.filter((commit) => owner.has(commit)).map((commit) => ({ commit,
+        step: owner.get(commit), ...(name === '.' ? {} : { folder: name }) }));
+    });
   }
 
   // dropOutput removes the output file in the outbox of inputs, so qory's push never reads the
@@ -242,8 +266,8 @@ module.exports = (lib) => {
       throw new Missing('Run report-build without --fast.\nThe run is on the standard track: ' +
         'track of inputs.json is not fast-track, or ## Track has no kind.');
     }
-    return { ...lib.prove({ cwd: io.cwd, env: io.env, inputs: file, kind: track.kind,
-      lists: track.lists }), kind: track.kind };
+    return { ...lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: file, track }),
+      kind: track.kind };
   }
 
   // gathered returns { root, top, data } for the verb: the artifact folder, the checkout and
@@ -254,7 +278,8 @@ module.exports = (lib) => {
     const context = new Context(root, 'check', io.home, root);
     context.workingFolder = top;
     const data = lib.gatherReport({ context, cwd: top, env: io.env,
-      inputs: inputs && path.resolve(io.cwd, inputs), kinds: io.registry().finding_kinds });
+      inputs: inputs && path.resolve(io.cwd, inputs), kinds: io.registry().finding_kinds,
+      plugin: io.plugin });
     if (!data) {
       throw new Missing('Run checks.cjs resume first.\n.reports/build-ledger.json does not exist.');
     }
@@ -262,25 +287,25 @@ module.exports = (lib) => {
   }
 
   // escalate writes the report of a session that goes to a member, and points.json with its
-  // one point, after it removed an earlier output file: qory sends no draft for this session.
-  // The report is written first, so that points.json is the newest file of the session.
+  // one point, after it removed an earlier output file: qory sends no pull request for this
+  // session. The report is written first, so that points.json is the newest file of the
+  // session. No case is an answer, not a failure: the first line "No case." and exit 0.
   function escalate(io, inputs) {
     const { root, top, data } = gathered(io, inputs);
     const proof = proved(io, inputs, top);
-    const found = lib.escalation(data, proof.kind, proof, { agents: io.plugin
-      ? lib.agentNames(io.plugin) : new Set(), rules: lib.pointRules(io.registry()) });
+    const found = lib.escalation(data, proof.kind, proof);
     if (!found) {
-      io.print(['End the session as the workflow lists for a change of the fast track.\n' +
-        'The proof of the kind has no finding, and no open finding of a review says that the ' +
-        'change is not for the track' + (lib.answered(data) ? ', or a member wrote a note ' +
-        'after the pass that went to a member for it.' : '.') +
+      dropOutput(io, inputs, true);
+      io.print(['No case.\nThe proof of the kind has no finding, and no open finding of a ' +
+        'review says that the change is not for the track' + (lib.answered(data)
+        ? ', or a member wrote a note after the pass that went to a member for it.' : '.') +
         (data.ledger.steps.some((row) => row.state === 'running')
           ? ' The step is running, so the proof is no case yet.' : '')],
       'Wrote no file: the run has no cause for an escalation.');
-      return 1;
+      return 0;
     }
     if (dropOutput(io, inputs) === 'failed') return 3;
-    const point = { text: found.text, action: 'run_again', fix: found.fix };
+    const point = { text: found.text, action: 'run_again' };
     writeAll([{ target: path.join(root, lib.BUILD_REPORT_FILE),
       body: lib.renderFast(data, proof.kind, found, lib.picturedPages(root)) },
     { target: path.join(root, POINTS), body: `${JSON.stringify([point], null, 2)}\n` }]);
@@ -289,31 +314,56 @@ module.exports = (lib) => {
     return 0;
   }
 
+  // alone writes report, the file build-report.md, and no output file, for the cause why: a
+  // work item taken in from a change request, or a session of the fast track that made no
+  // commit while the report has a request outside the fast track that the newest version
+  // lacks: qory has no new commit to send, and the member sees the request as not built.
+  function alone(io, inputs, report, why) {
+    if (dropOutput(io, inputs) === 'failed') return 3;
+    writeAll([report]);
+    io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and no output file: ${why}.`);
+    return 0;
+  }
+
+  // build writes the two files. On the fast track the proof comes before the text, so that a
+  // session with no commit reads no submission.md.
   function build(io, inputs, fast) {
-    const outbox = outboxFolder(inputs && path.resolve(io.cwd, inputs));
-    if (!outbox) throw new Missing(`${OUTBOX_FIX}\nThe inputs file has no qory.outbox.`);
     const { root, top, data } = gathered(io, inputs);
-    const written = path.join(root, lib.BUILD_REPORT_FILE);
-    const got = readText(root, io.env);
-    if (got.findings) {
-      io.print(got.findings, `Wrote no file: ${plural(got.findings.length, 'finding')} ` +
-        `on ${TEXT}.`);
-      return 1;
+    const outbox = data.taken ? null : outboxFolder(inputs && path.resolve(io.cwd, inputs));
+    if (!data.taken && !outbox) {
+      throw new Missing(`${OUTBOX_FIX}\nThe inputs file has no qory.outbox.`);
     }
     let kind;
+    const rendered = () => ({ target: path.join(root, lib.BUILD_REPORT_FILE),
+      body: fast ? lib.renderFast(data, kind, null, lib.picturedPages(root))
+        : lib.renderReport(data) });
     if (fast) {
       const proof = proved(io, inputs, top);
+      kind = proof.kind;
+      if (proof.empty === true && lib.newOutside(data)) {
+        return alone(io, inputs, rendered(), 'the session made no commit');
+      }
       if (proof.findings.length) {
         io.print(proof.findings, `Wrote no file: the proof of the kind has ` +
           `${plural(proof.findings.length, 'finding')}.`);
         return 1;
       }
-      kind = proof.kind;
+    }
+    if (data.taken) {
+      return alone(io, inputs, rendered(), 'the work item is a change request');
+    }
+    // The findings on the text are for the submission writer, so the call exits 0, and still
+    // removes an earlier output file.
+    const got = readText(root, io.env);
+    if (got.findings) {
+      dropOutput(io, inputs, true);
+      io.print(got.findings, `Wrote no file: ${plural(got.findings.length, 'finding')} ` +
+        `on ${TEXT}.`);
+      return 0;
     }
     const steps = stepsOf(io, top, data.ledger);
-    const body = `${JSON.stringify({ title: got.value.title, text: got.value.text, steps,
-      draft: true })}\n`;
-    const limit = sizeLimit(TYPE);
+    const body = `${JSON.stringify({ title: got.value.title, text: got.value.text, steps })}\n`;
+    const limit = sizeLimit(TYPE, lib);
     const bytes = Buffer.byteLength(body);
     if (bytes > limit) {
       throw new Missing('Build the change in fewer commits: steps has ' +
@@ -321,10 +371,7 @@ module.exports = (lib) => {
         `${limit} bytes, and no step of the session can shorten the list of commits.`);
     }
     const target = makeFolder(outbox);
-    const report = { target: written,
-      body: fast ? lib.renderFast(data, kind, null, lib.picturedPages(root))
-        : lib.renderReport(data) };
-    writeAll([{ target, body }, report]);
+    writeAll([{ target, body }, rendered()]);
     io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and ${SHOWN}.`);
     return 0;
   }

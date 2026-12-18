@@ -2,7 +2,7 @@
  "pull-request": {
   "valid": [
    {
-    "why": "a draft is wanted, with the earlier commits that a list leaves out",
+    "why": "the earlier commits that a list leaves out",
     "doc": {
      "target": {
       "collection": "R_kgDOExample1",
@@ -55,12 +55,11 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "earlier_commits": 40
     }
    },
    {
-    "why": "a draft, a base branch with a slash",
+    "why": "a base branch with a slash",
     "doc": {
      "target": {
       "collection": "R_kgDOExample1",
@@ -103,8 +102,7 @@
      },
      "branch": "qory/wi_7k2m9pq4xt3a8b1c",
      "base_branch": "release/1.2",
-     "steps": [],
-     "draft": true
+     "steps": []
     }
    }
   ],
@@ -163,7 +161,6 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "pull_request": 34
     }
    },
@@ -220,8 +217,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -277,180 +273,64 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
+     ]
+    }
+   },
+   {
+    "why": "a draft member: the destination decides whether the change opens as a draft",
+    "doc": {
+     "target": {
+      "collection": "R_kgDOExample1",
+      "address": {
+       "system": "github.com",
+       "path": "example/shop"
+      }
+     },
+     "title": "Add export to CSV",
+     "text": "## Problem\n...\n## Change\n...\n## Tests\n...\n## Disclosed\n...",
+     "commits": [
+      {
+       "collection": "R_kgDOExample1",
+       "address": {
+        "system": "github.com",
+        "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+       }
+      },
+      {
+       "collection": "R_kgDOExample1",
+       "address": {
+        "system": "github.com",
+        "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
+       }
+      }
+     ],
+     "head": {
+      "collection": "R_kgDOExample1",
+      "address": {
+       "system": "github.com",
+       "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
+      }
+     },
+     "base": {
+      "collection": "R_kgDOExample1",
+      "address": {
+       "system": "github.com",
+       "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+      }
+     },
+     "branch": "qory/wi_7k2m9pq4xt3a8b1c",
+     "base_branch": "main",
+     "steps": [
+      {
+       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+       "step": "deliverable:d-1"
+      },
+      {
+       "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
+       "step": "fix:f1"
+      }
      ],
      "draft": true
-    }
-   },
-   {
-    "why": "a null draft",
-    "doc": {
-     "target": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "example/shop"
-      }
-     },
-     "title": "Add export to CSV",
-     "text": "## Problem\n...\n## Change\n...\n## Tests\n...\n## Disclosed\n...",
-     "commits": [
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-       }
-      },
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-       }
-      }
-     ],
-     "head": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-      }
-     },
-     "base": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-      }
-     },
-     "branch": "qory/wi_7k2m9pq4xt3a8b1c",
-     "base_branch": "main",
-     "steps": [
-      {
-       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-       "step": "deliverable:d-1"
-      },
-      {
-       "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "step": "fix:f1"
-      }
-     ],
-     "draft": null
-    }
-   },
-   {
-    "why": "a draft that is a number",
-    "doc": {
-     "target": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "example/shop"
-      }
-     },
-     "title": "Add export to CSV",
-     "text": "## Problem\n...\n## Change\n...\n## Tests\n...\n## Disclosed\n...",
-     "commits": [
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-       }
-      },
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-       }
-      }
-     ],
-     "head": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-      }
-     },
-     "base": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-      }
-     },
-     "branch": "qory/wi_7k2m9pq4xt3a8b1c",
-     "base_branch": "main",
-     "steps": [
-      {
-       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-       "step": "deliverable:d-1"
-      },
-      {
-       "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "step": "fix:f1"
-      }
-     ],
-     "draft": 1
-    }
-   },
-   {
-    "why": "a draft that is false: the type delivers a draft only",
-    "doc": {
-     "target": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "example/shop"
-      }
-     },
-     "title": "Add export to CSV",
-     "text": "## Problem\n...\n## Change\n...\n## Tests\n...\n## Disclosed\n...",
-     "commits": [
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-       }
-      },
-      {
-       "collection": "R_kgDOExample1",
-       "address": {
-        "system": "github.com",
-        "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-       }
-      }
-     ],
-     "head": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e"
-      }
-     },
-     "base": {
-      "collection": "R_kgDOExample1",
-      "address": {
-       "system": "github.com",
-       "path": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
-      }
-     },
-     "branch": "qory/wi_7k2m9pq4xt3a8b1c",
-     "base_branch": "main",
-     "steps": [
-      {
-       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-       "step": "deliverable:d-1"
-      },
-      {
-       "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "step": "fix:f1"
-      }
-     ],
-     "draft": false,
-     "earlier_commits": 40
     }
    },
    {
@@ -491,8 +371,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -544,8 +423,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -601,8 +479,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -658,8 +535,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -715,8 +591,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -772,8 +647,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -830,7 +704,6 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "earlier_commits": 0
     }
    },
@@ -888,7 +761,6 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "earlier_commits": null
     }
    },
@@ -938,8 +810,7 @@
        "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
        "step": "fix:f1"
       }
-     ],
-     "draft": true
+     ]
     }
    },
    {
@@ -995,7 +866,6 @@
        "step": "fix:f1"
       }
      ],
-     "draft": true,
      "earlier_commits": 40
     }
    }
@@ -1011,7 +881,7 @@
        "id": "plan",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1040,7 +910,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1060,7 +930,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1079,7 +949,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1100,7 +970,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1114,7 +984,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -1130,7 +1000,7 @@
        "id": "plan",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1159,7 +1029,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1179,7 +1049,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1198,7 +1068,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1219,7 +1089,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1233,8 +1103,8 @@
      ],
      "escalations": [
       {
-       "workflow": "implement-changes",
-       "reason": "ledger-full",
+       "workflow": "implement-plan",
+       "reason": "other",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
       }
@@ -1251,7 +1121,7 @@
        "id": "plan",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1279,7 +1149,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1299,7 +1169,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1318,7 +1188,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1339,7 +1209,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1353,7 +1223,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -1369,7 +1239,7 @@
        "id": "plan",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1398,7 +1268,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1418,7 +1288,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1437,7 +1307,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1458,7 +1328,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1471,7 +1341,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -1487,7 +1357,7 @@
        "id": "plan:1",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1516,7 +1386,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1536,7 +1406,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1555,7 +1425,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1576,7 +1446,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1590,7 +1460,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -1606,7 +1476,7 @@
        "id": "checks#2",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1635,7 +1505,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1655,7 +1525,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1674,7 +1544,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1695,7 +1565,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1709,7 +1579,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -1725,7 +1595,7 @@
        "id": "small-change:a",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1754,7 +1624,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1774,7 +1644,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1793,7 +1663,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1814,7 +1684,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1828,7 +1698,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -1844,7 +1714,7 @@
        "id": "deliverable:d-0",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1873,7 +1743,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1893,7 +1763,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1912,7 +1782,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1933,7 +1803,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1947,7 +1817,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -1963,7 +1833,7 @@
        "id": "deliverable:1",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -1992,7 +1862,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2012,7 +1882,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2031,7 +1901,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2052,7 +1922,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2066,7 +1936,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -2082,7 +1952,7 @@
        "id": "fix",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2111,7 +1981,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2131,7 +2001,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2150,7 +2020,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2171,7 +2041,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2185,7 +2055,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -2201,7 +2071,7 @@
        "id": "fix:F1",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2230,7 +2100,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2250,7 +2120,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2269,7 +2139,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2290,7 +2160,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2304,7 +2174,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -2320,7 +2190,7 @@
        "id": "script:scenario-1#4",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2349,7 +2219,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2369,7 +2239,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2388,7 +2258,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2409,7 +2279,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2423,7 +2293,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -2439,7 +2309,7 @@
        "id": "script:scenario-100",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2468,7 +2338,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2488,7 +2358,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2507,7 +2377,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2528,7 +2398,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2542,7 +2412,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -2558,7 +2428,7 @@
        "id": "test:t1",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2587,7 +2457,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2607,7 +2477,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2626,7 +2496,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2647,7 +2517,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2661,7 +2531,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -2676,7 +2546,7 @@
       {
        "id": "plan",
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2705,7 +2575,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2725,7 +2595,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2744,7 +2614,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2765,7 +2635,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2779,7 +2649,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -2795,7 +2665,7 @@
        "id": "plan",
        "pass": 0,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2824,7 +2694,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2844,7 +2714,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2863,7 +2733,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2884,7 +2754,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2898,7 +2768,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -2914,7 +2784,7 @@
        "id": "plan",
        "pass": 101,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2943,7 +2813,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2963,7 +2833,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -2982,7 +2852,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3003,7 +2873,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3017,7 +2887,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -3033,7 +2903,7 @@
        "id": "plan",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3062,7 +2932,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "skipped",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3082,7 +2952,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3101,7 +2971,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3122,7 +2992,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3136,7 +3006,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -3152,7 +3022,7 @@
        "id": "plan",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3181,7 +3051,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "abc",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3201,7 +3071,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3220,7 +3090,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3241,7 +3111,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3255,7 +3125,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -3271,7 +3141,7 @@
        "id": "plan",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3300,7 +3170,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3320,7 +3190,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3339,7 +3209,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3360,7 +3230,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3374,7 +3244,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -3390,7 +3260,7 @@
        "id": "plan",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3419,7 +3289,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3439,7 +3309,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3458,7 +3328,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3479,7 +3349,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3493,144 +3363,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
-       "reason": "short-path",
-       "detail": "src/labels.ts is a code file",
-       "at": "2026-11-15T10:00:00Z"
-      }
-     ]
-    }
-   },
-   {
-    "why": "a fourth attempt",
-    "doc": {
-     "steps": [
-      {
-       "id": "plan",
-       "pass": 1,
-       "kind": "plan",
-       "workflow": "plan-the-build",
-       "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-       "state": "done",
-       "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "replays": 1,
-       "started_at": "2026-11-15T10:00:00Z",
-       "ended_at": "2026-11-15T10:00:00Z",
-       "attempts": [
-        {
-         "agent": "build-planner",
-         "role": "build-planner",
-         "tier": "thinking",
-         "model": "claude-opus-5"
-        },
-        {
-         "agent": "build-planner",
-         "role": "build-planner",
-         "tier": "thinking",
-         "model": "claude-opus-5"
-        },
-        {
-         "agent": "build-planner",
-         "role": "build-planner",
-         "tier": "thinking",
-         "model": "claude-opus-5"
-        },
-        {
-         "agent": "build-planner",
-         "role": "build-planner",
-         "tier": "thinking",
-         "model": "claude-opus-5"
-        }
-       ],
-       "pushed": [
-        {
-         "type": "build-plan",
-         "name": "main",
-         "version": 1
-        }
-       ],
-       "report": "Files: build-plan.md\nclean"
-      },
-      {
-       "id": "deliverable:d-1",
-       "pass": 1,
-       "kind": "deliverable",
-       "workflow": "implement-changes",
-       "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-       "state": "failed",
-       "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "replays": 0,
-       "started_at": "2026-11-15T10:00:00Z",
-       "ended_at": "2026-11-15T10:00:00Z",
-       "attempts": [
-        {
-         "agent": "software-developer",
-         "role": "developer",
-         "tier": "thinking",
-         "model": "unknown"
-        }
-       ]
-      },
-      {
-       "id": "deliverable:d-1",
-       "pass": 2,
-       "kind": "deliverable",
-       "workflow": "implement-changes",
-       "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-       "state": "running",
-       "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "replays": 0,
-       "started_at": "2026-11-15T10:00:00Z",
-       "attempts": [
-        {
-         "agent": "software-developer",
-         "role": "developer",
-         "tier": "thinking",
-         "model": "unknown"
-        }
-       ]
-      },
-      {
-       "id": "fix:f1",
-       "pass": 1,
-       "kind": "fix",
-       "workflow": "implement-changes",
-       "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-       "state": "done",
-       "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-       "replays": 0,
-       "started_at": "2026-11-15T10:00:00Z",
-       "ended_at": "2026-11-15T10:00:00Z",
-       "attempts": [
-        {
-         "agent": "software-developer",
-         "role": "developer",
-         "tier": "balanced",
-         "model": "unknown"
-        }
-       ]
-      },
-      {
-       "id": "script:scenario-1#2",
-       "pass": 1,
-       "kind": "script",
-       "workflow": "implement-changes",
-       "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-       "state": "done",
-       "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-       "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-       "script_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-       "replays": 0,
-       "started_at": "2026-11-15T10:00:00Z",
-       "ended_at": "2026-11-15T10:00:00Z",
-       "attempts": []
-      }
-     ],
-     "escalations": [
-      {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -3646,7 +3379,7 @@
        "id": "plan",
        "pass": 1,
        "kind": "plan",
-       "workflow": "plan-the-build",
+       "workflow": "plan-implementation",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3675,7 +3408,7 @@
        "id": "deliverable:d-1",
        "pass": 1,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "failed",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3695,7 +3428,7 @@
        "id": "deliverable:d-1",
        "pass": 2,
        "kind": "deliverable",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "running",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3714,7 +3447,7 @@
        "id": "fix:f1",
        "pass": 1,
        "kind": "fix",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3735,7 +3468,7 @@
        "id": "script:scenario-1#2",
        "pass": 1,
        "kind": "script",
-       "workflow": "implement-changes",
+       "workflow": "implement-plan",
        "inputs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "state": "done",
        "base": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
@@ -3749,7 +3482,7 @@
      ],
      "escalations": [
       {
-       "workflow": "make-a-small-change",
+       "workflow": "implement-fast-track",
        "reason": "short-path",
        "detail": "src/labels.ts is a code file",
        "at": "2026-11-15T10:00:00Z"
@@ -3762,7 +3495,65 @@
  "acceptance-lock": {
   "valid": [
    {
-    "why": "one check and one support file",
+    "why": "one check",
+    "doc": {
+     "criteria": {
+      "version": 2,
+      "decision": "dec_01"
+     },
+     "start_commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
+     "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+     "checks": [
+      {
+       "criterion": "ac-1",
+       "path": "tests/export.test.ts",
+       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "command": "npm test -- tests/export.test.ts",
+       "format": "junit",
+       "failed_with": 1
+      }
+     ],
+     "step_manifest": {
+      "steps": [
+       {
+        "id": "ac-1-1",
+        "command": "npm test -- tests/export.test.ts",
+        "result_file": "reports/junit.xml",
+        "minutes": 5,
+        "read_only": [
+         {
+          "path": "tests/export.test.ts"
+         }
+        ]
+       }
+      ],
+      "put_back": {
+       "base": [
+        {
+         "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        }
+       ],
+       "folders": [
+        {
+         "path": "tests"
+        }
+       ],
+       "keep": [
+        {
+         "path": "src/export.ts"
+        }
+       ],
+       "steps": [
+        "ac-1-1"
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "invalid": [
+   {
+    "why": "a list of support files",
     "doc": {
      "criteria": {
       "version": 2,
@@ -3796,9 +3587,6 @@
         "read_only": [
          {
           "path": "tests/export.test.ts"
-         },
-         {
-          "path": "vitest.config.ts"
          }
         ]
        }
@@ -3812,9 +3600,6 @@
        "folders": [
         {
          "path": "tests"
-        },
-        {
-         "path": "."
         }
        ],
        "keep": [
@@ -3828,9 +3613,7 @@
       }
      }
     }
-   }
-  ],
-  "invalid": [
+   },
    {
     "why": "no check",
     "doc": {
@@ -3841,12 +3624,6 @@
      "start_commit": "5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
      "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
      "checks": [],
-     "support": [
-      {
-       "path": "vitest.config.ts",
-       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      }
-     ],
      "step_manifest": {
       "steps": [
        {
@@ -3857,9 +3634,6 @@
         "read_only": [
          {
           "path": "tests/export.test.ts"
-         },
-         {
-          "path": "vitest.config.ts"
          }
         ]
        }
@@ -3873,9 +3647,6 @@
        "folders": [
         {
          "path": "tests"
-        },
-        {
-         "path": "."
         }
        ],
        "keep": [
@@ -3909,12 +3680,6 @@
        "failed_with": 1
       }
      ],
-     "support": [
-      {
-       "path": "vitest.config.ts",
-       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      }
-     ],
      "step_manifest": {
       "steps": [
        {
@@ -3925,9 +3690,6 @@
         "read_only": [
          {
           "path": "tests/export.test.ts"
-         },
-         {
-          "path": "vitest.config.ts"
          }
         ]
        }
@@ -3941,9 +3703,6 @@
        "folders": [
         {
          "path": "tests"
-        },
-        {
-         "path": "."
         }
        ],
        "keep": [
@@ -3977,12 +3736,6 @@
        "failed_with": 1
       }
      ],
-     "support": [
-      {
-       "path": "vitest.config.ts",
-       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      }
-     ],
      "step_manifest": {
       "steps": [
        {
@@ -3993,9 +3746,6 @@
         "read_only": [
          {
           "path": "tests/export.test.ts"
-         },
-         {
-          "path": "vitest.config.ts"
          }
         ]
        }
@@ -4009,9 +3759,6 @@
        "folders": [
         {
          "path": "tests"
-        },
-        {
-         "path": "."
         }
        ],
        "keep": [
@@ -4045,12 +3792,6 @@
        "failed_with": 0
       }
      ],
-     "support": [
-      {
-       "path": "vitest.config.ts",
-       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      }
-     ],
      "step_manifest": {
       "steps": [
        {
@@ -4061,9 +3802,6 @@
         "read_only": [
          {
           "path": "tests/export.test.ts"
-         },
-         {
-          "path": "vitest.config.ts"
          }
         ]
        }
@@ -4077,9 +3815,6 @@
        "folders": [
         {
          "path": "tests"
-        },
-        {
-         "path": "."
         }
        ],
        "keep": [
@@ -4113,12 +3848,6 @@
        "failed_with": 1
       }
      ],
-     "support": [
-      {
-       "path": "vitest.config.ts",
-       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      }
-     ],
      "step_manifest": {
       "steps": [
        {
@@ -4129,9 +3858,6 @@
         "read_only": [
          {
           "path": "tests/export.test.ts"
-         },
-         {
-          "path": "vitest.config.ts"
          }
         ]
        }

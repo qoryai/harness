@@ -1,24 +1,24 @@
 // The check of the type verification: verification.json, against
 // schemas/verification.schema.json, the verification format of qory's contract, and the rules
-// that the schema cannot state: target_version is a full commit id, each live criterion of
-// the criteria version that criteriaTarget of lib/build.cjs returns is in matrix or in
-// not_verified, once, the evidence of a met criterion with a demo check names its scenario,
-// and, in a check, no state is above the record that the verb matrix wrote, and each failed
-// scenario of that record is in failed_scenarios.
+// that the schema cannot state: target_version is a full commit id, criteria_version is
+// present and is the version of the acceptance criteria that the lock that qory ran locks,
+// each live criterion of that version is in matrix or in not_verified, once (criteriaVersion
+// of lib/build.cjs), and, in a check, no state is above the record that the verb matrix
+// wrote, and each failed scenario of that record is in failed_scenarios. In a push, a met
+// criterion with a demo check needs demo evidence that shows it met, as matrix judges it. For a
+// work item with no acceptance criteria (changeDescription of lib/build.cjs), no criteria are
+// read, and only the record of matrix --no-criteria is compared.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { COMMIT, MATRIX_RECORD, characters, isObject, jsonFile, liveCriteria, paths,
-    short, wrongQuotes } = lib;
+  const { COMMIT, MATRIX_RECORD, byDemo, changeDescription, characters, criteriaVersion,
+    isObject, jsonFile, paths, short } = lib;
 
   const FILE = 'verification.json';
 
-  // The evidence of a criterion that a demo proves: the film or the pictures, and the id of the
-  // scenario, which Qory Apiary links to the scenario's evidence.
-  const DEMO = /^(?:Demo video|Pictures): scenario-[1-9][0-9]?(?![0-9A-Za-z-])/;
 
   // A state, from the highest: the record of matrix is the ceiling of the file.
   const RANK = { met: 2, not_met: 1, not_verified: 0 };
@@ -61,26 +61,14 @@ module.exports = (lib) => {
     }
   }
 
-  // demoForm finds the evidence of each met criterion with a demo check that has no demo form.
-  function demoForm(run, data, byId) {
-    run.did('demo evidence');
-    data.matrix.forEach((row, place) => {
-      const criterion = byId.get(row.criterion);
-      if (!criterion || !criterion.check.startsWith('Demo: ') || row.state !== 'met' ||
-        DEMO.test(row.evidence)) return;
-      run.find(`Write the evidence of ${row.criterion} as "Demo video: scenario-N" or ` +
-        `"Pictures: scenario-N".\n/matrix/${place}/evidence of ${FILE} is ` +
-        `${short(row.evidence, 60)}.`);
-    });
-  }
-
   // aboveRecord finds a state of the file above the record that the verb matrix wrote, in a
   // check, and a record that is missing or that matrix did not write: a verification typed by
   // hand has no record. A criterion that the record lacks counts as not verified. A failed
-  // scenario of the record that the file lacks is a finding too.
+  // scenario of the record that the file lacks is a finding too. form is the arguments of the
+  // matrix that writes the record.
   // shortcut: the push reads no record; the guard stops an edit after step 8. Replace if
   // qory's push check gets the checkout.
-  function aboveRecord(run, data) {
+  function aboveRecord(run, data, form = '--version <N>') {
     if (run.context.mode !== 'check') return;
     run.did('matrix record');
     const file = path.join(run.context.root, MATRIX_RECORD);
@@ -95,7 +83,7 @@ module.exports = (lib) => {
       }
     }
     if (!isObject(record) || typeof record.commit !== 'string' || !Array.isArray(record.matrix)) {
-      run.find(`Run matrix --version <N> to write ${MATRIX_RECORD}.\n${cause} A state in ` +
+      run.find(`Run matrix ${form} to write ${MATRIX_RECORD}.\n${cause} A state in ` +
         `${FILE} needs the record of matrix.`);
       return;
     }
@@ -123,11 +111,37 @@ module.exports = (lib) => {
     }
   }
 
+  // demoRows finds, in a push, each met row of a criterion of live with the check
+  // `Demo: <title>` whose demo evidence in the push store does not show it met on
+  // target_version, as byDemo of lib/demo-evidence.cjs judges it for matrix. The record of
+  // matrix is in the session, so the push judges the evidence again. It runs whatever
+  // criteria_version is: a met row of a criterion that live lacks is not judged here. A
+  // target_version that is no commit id is a finding already, so it judges nothing then.
+  function demoRows(run, data, live) {
+    if (run.context.mode !== 'push' || !COMMIT.test(data.target_version)) return;
+    run.did('demo evidence');
+    const demos = new Map(live.map((one) => [one.id, /^Demo: (.+)$/.exec(one.check || '')]));
+    for (const row of data.matrix) {
+      const demo = row.state === 'met' && demos.get(row.criterion);
+      if (!demo) continue;
+      const got = byDemo(run.context, demo[1].trim(), data.target_version);
+      if (got.state === 'met') continue;
+      run.find(got.state === 'not_met'
+        ? `Run matrix again, or set ${row.criterion} to not_met in ${FILE} with the line below ` +
+          `as its evidence.\n${got.text}`
+        : `Put ${row.criterion} in not_verified of ${FILE}, or run matrix again.\n` +
+          `${got.reason}`);
+    }
+  }
+
   // verification reads the criteria first: a finding of that read is the one finding, so that
   // the line for a member comes before any finding of the format.
   function verification(run, files) {
-    const live = liveCriteria(run, 'the verification');
-    if (!live) return;
+    const { context } = run;
+    const described = changeDescription(context) !== null;
+    const judged = described ? null : criteriaVersion(run, 'the verification',
+      { plugin: context.plugin, env: context.env || process.env }, 'check verification');
+    if (!described && !judged) return;
     const data = jsonFile(run, 'verification', FILE, files.get(FILE));
     if (!data) return;
     // The contract's grammar of target_version fits a version of any target; the target of a
@@ -138,14 +152,40 @@ module.exports = (lib) => {
         `${short(data.target_version, 80)}, and a full id is 40 or 64 lower-case hexadecimal ` +
         'digits.');
     }
+    if (described) {
+      aboveRecord(run, data, '--no-criteria');
+      return;
+    }
+    const { live } = judged;
+    // The schema, qory's file byte for byte, has criteria_version optional for a work item
+    // with no acceptance criteria; a work item with criteria needs it.
+    if (data.criteria_version === undefined) {
+      run.find(`Set criteria_version of ${FILE} to ${judged.number}, or run matrix again.\n` +
+        'The work item has acceptance criteria.');
+      return;
+    }
+    // criteria_version is the version that the rows are judged against, the one that the lock
+    // that qory ran locks, which qory compares, or without a snapshot the version of
+    // criteriaText.
+    // shortcut: a push and end --offline read no launch snapshot, as their containers have
+    // none. They compare no criteria_version, and check the criteria of the rows only when
+    // criteria_version is the version that their store has; the check in the session compared
+    // both. Replace it when qory mounts the snapshot there.
+    const snapshotless = context.mode === 'push' || context.offline;
+    if (!snapshotless) {
+      run.did('criteria version');
+      if (data.criteria_version !== judged.number) {
+        run.find(`Run matrix again, or set criteria_version of ${FILE} to ${judged.number}.\n` +
+          `It is ${data.criteria_version}, and the run reads version ${judged.number} of the ` +
+          'acceptance criteria.');
+      }
+    }
     const all = entries(data);
-    criteriaOnce(run, all, live);
-    // A criterion quoted in an evidence or a reason, whatever the form of the text.
-    run.did('quotes');
-    const byId = new Map(live.map((criterion) => [criterion.id, criterion]));
-    for (const entry of all) wrongQuotes(run, entry.text, byId, `${entry.where} of ${FILE}`);
-    demoForm(run, data, byId);
+    if (!snapshotless || data.criteria_version === judged.number) {
+      criteriaOnce(run, all, live);
+    }
     aboveRecord(run, data);
+    demoRows(run, data, live);
     for (const entry of all) {
       characters(run, FILE, entry.where, entry.text);
       paths(run, FILE, entry.where, entry.text);

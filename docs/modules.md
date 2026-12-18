@@ -24,9 +24,9 @@ docs/                             extend.md and this page
 ```
 
 The modules are `core`, `software-factory`, `browser-screens`, `harness-authoring`, and
-the nine plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
-`playwright`, `drizzle`, `postgresql` and `redis`. The plugins of a factory are modules for
-its tools, and sit below the factory, so the nine are in
+the ten plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
+`playwright`, `drizzle`, `postgresql`, `redis` and `docker-compose`. The plugins of a factory
+are modules for its tools, and sit below the factory, so the ten are in
 `modules/software-factory/plugins/`. `exports.modules` in `qory.yaml` lists each of them
 with its name and its folder, such as
 `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project selects it by name:
@@ -51,6 +51,7 @@ process.yaml            the process template of a factory
 check-commands.json     commands for the kinds of checks of a build plan
 change-commands.json    commands that change the files of a checkout
 surface-rules.json      which files of a change are screens or other surfaces
+app-images.json         the image resolver of a tool that starts the app
 ```
 
 A module has only the files that it needs: no module of this repository has an
@@ -92,7 +93,9 @@ skill and what it contains, then the skill's instructions.
 A role note is a skill whose text the harness puts in the start of an agent. Its front
 matter has two more keys: `notes_for`, the role or the list of roles whose agents get the
 note, such as `developer`, and `paths`, the globs of the files of the work for which they
-get it, such as `["**/*.py", "pyproject.toml"]`. A note matches on paths alone:
+get it, such as `["**/*.py", "pyproject.toml"]`. A glob matches a path from the top of the
+folder of the run that has the file, and a folder of the work matches when a glob matches a
+file below it. A note matches on paths alone:
 `redis-client` of `redis` reaches a file named after Redis, such as `lib/redis.ts`, and not
 every file that imports a Redis client. The plugins of the software factory ship role notes,
 such as `vitest-tests` of `vitest`.
@@ -111,16 +114,30 @@ needs no change to the harness.
   surface, a part of the product that a change can reach, such as `browser-screens`, the
   screens in a browser.
 
-The schemas are `check-commands.schema.json` and `change-commands.schema.json` in
-`schemas/` of `running-a-software-workflow`, and `surface-rules.schema.json` in `schemas/`
-of `running-a-workflow`.
+A module may also ship `app-images.json`, an object with `command`, the image resolver, and
+`files`, the names of the top-level files of a project that the resolver reads. The
+resolver lists the images that the app pulls when it starts. When the build plan has a
+`serve` row, the lock writes the command as `start.resolve` of the step manifest if the
+commit of the locked checks has one of `files` at its top folder. Two modules that match
+stop the lock. `docker-compose` has one for Docker Compose. Another tool's resolver is
+another module with this file.
+
+The schemas are `check-commands.schema.json`, `change-commands.schema.json` and
+`app-images.schema.json` in `schemas/` of `running-a-software-workflow`, and
+`surface-rules.schema.json` in `schemas/` of `running-a-workflow`.
 
 A plugin of the software factory lists generic rows, such as the add of its package
 manager. The module of a repository adds rows, or replaces a row, such as with an add with
-the filter option of a folder of a monorepo. When two modules offer a command for one kind
-or one name, the repository picks the module under `harness.extensions.software-factory` of
-its `qory.yaml`: `check_commands` for a kind of check, `change_commands` for a change
-command.
+the filter option of a folder of a monorepo.
+
+When two modules offer a command for one kind or one name, the repository picks the module
+under `harness.extensions.software-factory` of its `qory.yaml`: `check_commands` for a kind
+of check, `targeted` or `serve`, `change_commands` for a change command.
+
+No module offers the commands of `install`, `lint`, `types`, `build` and `test`. They are
+those that `commands` of the repository's `qory.yaml` sets, such as `test: npm test`, which
+qory passes to the harness as `qory.commands` in `inputs.json`. A kind that is not set runs
+nothing.
 
 ## Agents
 
@@ -150,6 +167,13 @@ An agent that the table does not list sets no `model` key.
 An agent whose front matter has a `writes` key, such as `writes: walkthrough.md` of
 `walkthrough-writer`, writes only the files that the key lists, each a path below the
 artifact folder of the run. The tool guard denies the agent a write of any other file.
+
+Each agent that can write files writes its report to the file `.reports/<agent>-<n>.md`
+of the artifact folder whose path the session gives it at each start. When the agent wrote
+no such file, the session writes the report that the agent returned there. A read-only
+agent, such as `spec-reviewer` or `code-explorer`, lists Write in its `tools` key and has
+`writes: []`. Where the tool guard runs, that report file is the one file that it writes,
+and no other agent writes it. On Copilot CLI, qory leaves Write out of the agent's tools.
 
 ## References to other entries
 

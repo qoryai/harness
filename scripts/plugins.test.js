@@ -49,8 +49,8 @@ test(
   for (const name of NAMES) {
     const manifest = fs.readFileSync(path.join(PLUGINS, name, 'qory-module.yaml'), 'utf8');
     assert.match(manifest, new RegExp(`^name: ${name}$`, 'm'), name);
-    // Only pnpm reaches a host: the npm registry, for its change commands add and update and
-    // its install command.
+    // Only pnpm declares a host: the npm registry, for its change commands add and update and
+    // its install command. A declared host opens nothing: the policy of the run sets the hosts.
     assert.match(manifest, name === 'pnpm' ? /^egress: \[registry\.npmjs\.org\]$/m
       : /^egress: \[\]$/m, name);
     assert.equal(exported.get(name), `software-factory/plugins/${name}`,
@@ -84,8 +84,7 @@ test('each check-commands.json, change-commands.json and surface-rules.json pass
       assert.deepEqual(schema.errors(loaded, readJson(full), `${name}/${file}`), [], full);
     }
   }
-  assert.deepEqual(found.commands.sort(), ['nextjs', 'playwright', 'pnpm', 'typescript',
-    'vitest']);
+  assert.deepEqual(found.commands.sort(), ['nextjs', 'playwright', 'vitest']);
   assert.deepEqual(found.changes.sort(), ['drizzle', 'pnpm']);
   assert.deepEqual(found.rules, ['nextjs']);
   assert.deepEqual(readJson(path.join(PLUGINS, 'nextjs/surface-rules.json')).screens,
@@ -108,21 +107,15 @@ const MANAGERS = [['pnpm-lock.yaml', PNPM], ['package-lock.json', 'npx'], ['yarn
 test('each module has one row set per package manager, pnpm first', () => {
   const rows = (name) => readJson(path.join(PLUGINS, name, 'check-commands.json'))
     .map((row) => `${row.kind} ${row.when.join(',')} ${row.command}`);
-  assert.deepEqual(rows('typescript'), [
-    ...MANAGERS.map(([lock, run]) => `types ${lock} ${run} tsc --noEmit`),
-    ...MANAGERS.flatMap(([lock, run]) => ['eslint.config.*', '.eslintrc.*']
-      .map((config) => `lint ${lock},${config} ${run} eslint .`))]);
-  assert.deepEqual(rows('nextjs'), [
-    ...MANAGERS.map(([lock, run]) => `build ${lock} ${run} next build`),
-    ...MANAGERS.map(([lock, run]) => `serve ${lock} ${run} next dev`)]);
+  assert.deepEqual(rows('nextjs'), MANAGERS.map(([lock, run]) =>
+    `serve ${lock} ${run} next dev`));
   const vitest = (run) => `${run} vitest run --reporter=default --reporter=junit ` +
     '--outputFile.junit=node_modules/.cache/qory/junit.xml';
-  assert.deepEqual(rows('vitest'), ['targeted', 'full'].flatMap((kind) =>
-    MANAGERS.map(([lock, run]) => `${kind} ${lock} ${vitest(run)}`)));
+  assert.deepEqual(rows('vitest'), MANAGERS.map(([lock, run]) =>
+    `targeted ${lock} ${vitest(run)}`));
   // The targeted rows run the unit tests only, so a Playwright spec matches no row.
   for (const row of readJson(path.join(PLUGINS, 'vitest/check-commands.json'))) {
-    assert.deepEqual(row.tests, row.kind === 'targeted' ? ['**/*.test.ts', '**/*.test.tsx']
-      : undefined);
+    assert.deepEqual(row.tests, ['**/*.test.ts', '**/*.test.tsx']);
   }
   // Playwright offers targeted only: the variable sets the JUnit file, so that the project
   // needs no reporter in its config, and --output keeps test-results/ out of the checkout.
@@ -132,18 +125,6 @@ test('each module has one row set per package manager, pnpm first', () => {
     assert.deepEqual([row.tests, row.result], [SPEC_GLOBS,
       { file: PLAYWRIGHT_JUNIT, format: 'junit' }]);
   }
-});
-
-test('pnpm offers one install row, with the store folder of its variables', () => {
-  // Catches: a row with no --store-dir, whose pnpm uses another store than the session and
-  // stops pnpm add (ERR_PNPM_UNEXPECTED_STORE), as the step gets no variable of the module.
-  assert.deepEqual(readJson(path.join(PLUGINS, 'pnpm/check-commands.json')), [{
-    kind: 'install', when: ['pnpm-lock.yaml'],
-    command: 'pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store' }]);
-  const store = /^ {2}pnpm_config_store_dir: (.+)$/m.exec(fs.readFileSync(path.join(PLUGINS,
-    'pnpm/qory-module.yaml'), 'utf8'))[1];
-  assert.ok(readJson(path.join(PLUGINS, 'pnpm/check-commands.json'))[0].command
-    .endsWith(` --store-dir ${store}`));
 });
 
 test('the settings of nextjs allow its skill and its agent, and nothing else', () => {
@@ -200,7 +181,7 @@ function composed() {
 
 const home = () => path.join(composed(), '.qory/harness');
 
-test('a compose with the nine modules has 7 reviewers and 11 role notes', () => {
+test('a compose with the nine modules has 7 reviewers and 12 role notes', () => {
   const rows = readJson(path.join(home(), 'roles.json')).roles;
   const reviewers = rows.filter((row) => row.role === 'agents/reviewers');
   assert.deepEqual(reviewers.map((row) => row.agent), ['code-reviewer', 'test-reviewer',
@@ -210,18 +191,22 @@ test('a compose with the nine modules has 7 reviewers and 11 role notes', () => 
     '**/middleware.ts', '**/next.config.*', '**/env.ts']);
   const notes = readJson(path.join(home(), 'role-notes.json')).notes;
   const roles = (...names) => names.map((name) => `agents/${name}`);
-  const all = roles('developer', 'debugger', 'check-writer', 'reviewers');
+  const all = roles('developer', 'debugger', 'check-writer', 'check-review', 'reviewers');
+  // The writers and the reviewer of a proposal and the writer of a spec get the notes on the
+  // packages that move together.
+  const drafts = roles('proposal-author', 'proposal-review', 'spec-author');
   const data = roles('developer', 'debugger', 'planner', 'reviewers');
   assert.deepEqual(Object.fromEntries(notes.map((note) => [note.name,
     `${note.module} ${note.layer} ${note.roles.join(',')}`])), {
     'drizzle-migrations': `drizzle 0 ${data}`,
-    'nextjs-build-plan': `nextjs 0 ${roles('planner')}`,
+    'nextjs-build-plan': `nextjs 0 ${[...roles('planner'), ...drafts]}`,
     'nextjs-code': `nextjs 0 ${all}`,
     'nextjs-exploring': `nextjs 0 ${roles('explorer')}`,
     'playwright-tests': `playwright 0 ${all}`,
-    'pnpm-packages': `pnpm 0 ${data}`,
+    'pnpm-packages': `pnpm 0 ${[...data, ...drafts]}`,
     'postgresql-changes': `postgresql 0 ${data}`,
     'react-components': `react 0 ${all}`,
+    'react-packages': `react 0 ${drafts}`,
     'redis-client': `redis 0 ${roles('developer', 'debugger', 'reviewers')}`,
     'typescript-code': `typescript 0 ${all}`,
     'vitest-tests': `vitest 0 ${all}`,
@@ -244,9 +229,9 @@ test('a compose with pnpm sets the pnpm store to /tmp/pnpm-store for the launch'
 // and returns the exit status and the lines of stdout.
 let runs = 0;
 // walled stands for the wall of a run, which the verb command needs, and more is added to the
-// environment.
-function call(argv, { cwd = composed(), walled = false, more = {} } = {}) {
-  const artifacts = path.join(tmp, `artifacts-${++runs}`);
+// environment. Calls that give the same artifacts share that artifact folder.
+function call(argv, { cwd = composed(), walled = false, more = {},
+  artifacts = path.join(tmp, `artifacts-${++runs}`) } = {}) {
   fs.mkdirSync(path.join(artifacts, '.reports'), { recursive: true });
   let out = '';
   let err = '';
@@ -261,11 +246,14 @@ function call(argv, { cwd = composed(), walled = false, more = {} } = {}) {
   return { status, out, err, lines: out.split('\n').filter(Boolean) };
 }
 
-// picked returns the role notes that agent gets for file, and the count left out.
-function picked(agent, file) {
+// picked returns the role notes that agent gets for file, a path or a list of paths, and the
+// count left out. With artifacts, the start is recorded in that artifact folder. With ranked,
+// the call passes --ranked, as the workflow of the checks does.
+function picked(agent, file, artifacts, ranked = false) {
   const list = path.join(tmp, `files-${++runs}.txt`);
-  fs.writeFileSync(list, `${file}\n`);
-  const result = call(['notes', agent, '--files', list]);
+  fs.writeFileSync(list, [].concat(file).map((one) => `${one}\n`).join(''));
+  const result = call(['notes', agent, '--files', list, ...(ranked ? ['--ranked'] : [])],
+    artifacts ? { artifacts } : {});
   assert.equal(result.status, 0, result.out + result.err);
   const names = result.lines.map((line) => /^Role note: ([a-z0-9-]+) /.exec(line))
     .filter(Boolean).map((match) => match[1]);
@@ -289,6 +277,11 @@ test('sample files get the role notes of their tools', () => {
     ['acceptance-check-writer', 'e2e/orders.spec.ts', ['playwright-tests', 'typescript-code']],
     ['acceptance-check-writer', 'lib/redis.ts', ['typescript-code']],
     ['build-planner', 'package.json', ['nextjs-build-plan', 'pnpm-packages']],
+    // The three notes on package.json are all that the writers of Explore and Shape get, so
+    // pnpm-packages is never left out.
+    ['proposal-writer', 'package.json', ['nextjs-build-plan', 'pnpm-packages', 'react-packages']],
+    ['proposal-reviewer', 'pnpm-lock.yaml', ['pnpm-packages']],
+    ['spec-writer', 'package.json', ['nextjs-build-plan', 'pnpm-packages', 'react-packages']],
     ['code-explorer', 'package.json', ['nextjs-exploring']],
     ['data-reviewer', 'drizzle/0001_orders.sql', ['drizzle-migrations', 'postgresql-changes']],
     ['nextjs-reviewer', 'app/orders/actions.ts', ['nextjs-code', 'typescript-code']],
@@ -297,6 +290,45 @@ test('sample files get the role notes of their tools', () => {
     assert.equal(expected.length, names.length, `${agent}: ${file}: a note is not in the index`);
     assert.deepEqual(picked(agent, file), [expected.slice(0, 3), Math.max(names.length - 3, 0)],
       `${agent}: ${file}`);
+  }
+});
+
+// The workflow lists the check paths first and passes --ranked, so the check writer and
+// check-reviewer get the note of the check's test tool, also when the code files after it
+// match more notes.
+test('the check writer and check-reviewer get the note of the test tool of a check', () => {
+  const files = ['tests/e2e/orders.spec.ts', 'app/orders/page.tsx', 'app/orders/actions.ts'];
+  for (const agent of ['acceptance-check-writer', 'check-reviewer']) {
+    assert.deepEqual(picked(agent, files, undefined, true),
+      [['playwright-tests', 'typescript-code', 'nextjs-code'], 1], agent);
+  }
+  // With the code files first, the note of the test tool is the one left out.
+  assert.deepEqual(picked('acceptance-check-writer', [...files.slice(1), files[0]], undefined,
+    true), [['nextjs-code', 'react-components', 'typescript-code'], 1]);
+  // The start of a developer or a reviewer of a change passes no --ranked, so the order of its
+  // files does not matter: it keeps the notes in the order of the stack, react among them.
+  for (const agent of ['software-developer', 'nextjs-reviewer']) {
+    const [first, left] = picked(agent, files);
+    assert.ok(first.includes('react-components'), `${agent}: ${first}`);
+    assert.deepEqual(picked(agent, [...files.slice(1), files[0]]), [first, left], agent);
+  }
+});
+
+// Explore and Shape run notes with --tree for the proposal writer, the proposal reviewer and
+// the spec writer: in a checkout of a pnpm app with Next.js, each gets the three notes on
+// package.json, and none is left out.
+test('the writers and the reviewer of Explore and Shape get the notes on packages', () => {
+  const cwd = checkoutWith('package.json', 'pnpm-lock.yaml', 'app/page.tsx');
+  const inputs = path.join(tmp, `inputs-${++runs}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ ticket: { title: 'Move the framework' },
+    target: { system: 'example.com', path: 'example-org/web' } }));
+  for (const agent of ['proposal-writer', 'proposal-reviewer', 'spec-writer']) {
+    const result = call(['notes', agent, '--tree', '--inputs', inputs], { cwd });
+    assert.equal(result.status, 0, result.out + result.err);
+    const names = result.lines.map((line) => /^Role note: ([a-z0-9-]+) /.exec(line))
+      .filter(Boolean).map((match) => match[1]).sort();
+    assert.deepEqual(names, ['nextjs-build-plan', 'pnpm-packages', 'react-packages'], agent);
+    assert.match(result.out, /: 3 role notes, 0 left out\.$/m, agent);
   }
 });
 
@@ -327,15 +359,11 @@ const TESTS = '`**/*.test.ts`, `**/*.test.tsx`';
 const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRIGHT_JUNIT} | junit`;
 
 // expectedLines returns the lines of the verb for the package manager whose commands start
-// with run, with a lint line when lint is true. The targeted lines come in the order of the
-// modules in qory.yaml: playwright, then vitest.
-const expectedLines = (run, lint = true) => [
+// with run. The targeted lines come in the order of the modules in qory.yaml: playwright, then
+// vitest.
+const expectedLines = (run) => [
   `targeted | ${playwrightLine(run)} | ${SPECS} | module: playwright`,
   `targeted | ${vitestLine(run)} | ${TESTS} | ${JUNIT} | module: vitest`,
-  ...(lint ? [`lint | ${run} eslint . | none | none | none | module: typescript`] : []),
-  `types | ${run} tsc --noEmit | none | none | none | module: typescript`,
-  `build | ${run} next build | none | none | none | module: nextjs`,
-  `full | ${vitestLine(run)} | none | ${JUNIT} | module: vitest`,
   `serve | ${run} next dev | none | none | none | module: nextjs`,
   'App address: http://localhost:3000',
 ];
@@ -345,9 +373,6 @@ test('the verb commands prints the rows of the package manager of the checkout',
     expectedLines(PNPM));
   assert.deepEqual(commandLines('package-lock.json', '.eslintrc.json'), expectedLines('npx'));
   assert.deepEqual(commandLines('yarn.lock', 'eslint.config.js'), expectedLines('yarn'));
-  // With no ESLint configuration at the top, no module offers lint.
-  assert.deepEqual(commandLines('yarn.lock', 'web/eslint.config.js'),
-    expectedLines('yarn', false));
   // With two lockfiles, the first row of each kind whose when applies counts: pnpm, then npm.
   assert.deepEqual(commandLines('yarn.lock', 'package-lock.json', 'pnpm-lock.yaml',
     '.eslintrc.cjs'), expectedLines(PNPM));
@@ -499,7 +524,7 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
     assert.match(ask(words) || '', new RegExp(`^Run checks\\.cjs command ${name} in place of `),
       words.join(' '));
   }
-  const checkRows = ['typescript', 'nextjs', 'vitest', 'playwright'].flatMap((name) =>
+  const checkRows = ['nextjs', 'vitest', 'playwright'].flatMap((name) =>
     readJson(path.join(PLUGINS, name, 'check-commands.json'))).map((row) => row.command);
   // The guard reads the words right after pnpm, its options and the values that may follow
   // them, so a word of a row later in the command is no run. The hook passes the words of the

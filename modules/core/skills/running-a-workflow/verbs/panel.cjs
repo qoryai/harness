@@ -88,28 +88,71 @@ function readPaths(file) {
 }
 
 // changed returns the paths that file lists, one per line, or separated by NUL when the file
-// has one: each from the top of the working folder, with a leading ./ left out, each once. A
-// line may end in CR LF.
-function changed(file) {
+// has one: each from the top of the working folder, with a leading ./ and one / at the end of
+// a folder, such as docs/guides/, left out, each once. A line may end in CR LF.
+const changed = (file) => listedPaths(file).paths;
+
+// listedPaths returns { paths, folders }: the paths of changed, and the set of those that a line
+// gave with one / at the end.
+function listedPaths(file) {
   const text = readPaths(file);
   const lines = text.includes('\0') ? text.split('\0') : text.split(/\r?\n/);
   const paths = [];
+  const folders = new Set();
   const seen = new Set();
   lines.forEach((line, place) => {
     if (line === '') return;
-    const one = line.replace(/^(?:\.\/)+/, '');
+    const one = line.replace(/^(?:\.\/)+/, '').replace(/(?<=[^/])\/$/, '');
     const parts = one.split('/');
     if (one.startsWith('/') || one.startsWith('"') || CONTROL.test(one) ||
       parts.some((part) => part === '' || part === '.' || part === '..')) {
       throw new Missing('Write each line of the file of --files as a path from the top of the ' +
         'working folder.', [`Line ${place + 1} of ${file}, ${quote(line)}, is not.`]);
     }
+    if (one !== line.replace(/^(?:\.\/)+/, '')) folders.add(one);
     if (!seen.has(one)) {
       seen.add(one);
       paths.push(one);
     }
   });
-  return paths;
+  return { paths, folders };
+}
+
+// folderTest returns a function that tells whether a path of the change is a folder: a path
+// that the file of --files gave with one / at the end, as folders of listedPaths has it, or a
+// folder, no link, below top.
+function folderTest(folders, top) {
+  return (one) => {
+    if (folders.has(one)) return true;
+    try {
+      return fs.lstatSync(path.join(top, one)).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+}
+
+// folderEntry returns { name, inside } of one, a path of the file of --files: for
+// `<name>: <path>`, where names has name, a folder of the run other than the working folder,
+// that name and the path after it, a path from the top of that folder with no empty, . or ..
+// part. Any other path is one of the working folder: '.' and one as it is.
+function folderEntry(one, names) {
+  const at = one.indexOf(': ');
+  const inside = one.slice(at + 2);
+  if (at > 0 && names.has(one.slice(0, at)) && inside !== '' && !inside.startsWith('/') &&
+    !inside.split('/').some((part) => part === '' || part === '.' || part === '..')) {
+    return { name: one.slice(0, at), inside };
+  }
+  return { name: '.', inside: one };
+}
+
+// matcher returns a function that tells whether a path of the change matches patterns, the globs
+// of a member: a path matches as a file, and a folder, as folderTest finds it, also when a glob
+// matches a path below it, such as docs/guides for **/*.md.
+function matcher(patterns, folders, top) {
+  const isFolder = folderTest(folders, top);
+  return (one) => matchesAny(patterns, one) ||
+    (isFolder(one) && patterns.some((pattern) => pattern.matchesBelow(one)));
 }
 
 // workingTop returns the first folder from cwd upward that has a .git entry, else cwd.
@@ -215,11 +258,12 @@ function panel(io, options) {
           `${group} in ${file}.`]);
     }
   });
-  const paths = changed(path.resolve(io.cwd, options.files));
+  const { paths, folders } = listedPaths(path.resolve(io.cwd, options.files));
+  const top = workingTop(io.cwd);
   const earlier = options.previous === null ? [] : previousFindings(io, options.previous);
   const listed = rows.map((row, place) => ({
     name: names[place],
-    files: row.patterns ? paths.filter((one) => matchesAny(row.patterns, one)) : paths,
+    files: row.patterns ? paths.filter(matcher(row.patterns, folders, top)) : paths,
     open: mineOf(earlier, row.agent).filter((one) => one.state === 'open').length,
   }));
   const withInput = listed.filter((member) => member.files.length > 0 || member.open > 0);
@@ -279,6 +323,10 @@ function panel(io, options) {
 
 module.exports = {
   changed,
+  listedPaths,
+  folderEntry,
+  folderTest,
+  workingTop,
   folderBytes,
   verbs: {
     panel: {

@@ -10,9 +10,11 @@
 //
 // The file lies outside every entry of the module: qory composes a module's other files
 // whatever its exclude or only leaves out, so a stack that composes only some skills of core
-// still has the program of each push check that core declares.
+// still has the program of each push check that core declares. A home with copies lacks the
+// skills that the stack leaves out, and without running-a-workflow the push exits 3.
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 
 // TYPES are the types that core declares push checks for in qory-module.yaml.
@@ -29,7 +31,13 @@ if (require.main === module) {
       // <home>/modules/core/scripts/push-check.cjs, as qory started it.
       const core = path.dirname(path.dirname(path.resolve(process.argv[1])));
       const checks = path.join(core, 'skills', 'running-a-workflow', 'checks.cjs');
-      process.exitCode = require(checks).main(argv, { plugin: core });
+      if (!fs.existsSync(checks)) {
+        process.stderr.write("Add running-a-workflow to the stack's core skills.\nThe push " +
+          `check runs ${checks}, which does not exist.\n`);
+        process.exitCode = 3;
+      } else {
+        process.exitCode = require(checks).main(argv, { plugin: core });
+      }
     }
   } catch (error) {
     process.stderr.write(`${error.stack}\n`);

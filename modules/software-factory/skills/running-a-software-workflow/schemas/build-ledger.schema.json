@@ -11,14 +11,12 @@
   "properties": {
     "steps": {
       "type": "array",
-      "maxItems": 100,
       "items": {
         "$ref": "#/$defs/step"
       }
     },
     "escalations": {
       "type": "array",
-      "maxItems": 20,
       "items": {
         "$ref": "#/$defs/escalation"
       }
@@ -85,6 +83,32 @@
             "failed"
           ]
         },
+        "folder": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "folder_bases": {
+          "description": "A step of the fast track with no folder: each other folder of the run where it committed, with the commit where it began there.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "folder",
+              "base"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "folder": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "base": {
+                "$ref": "#/$defs/commit"
+              }
+            }
+          }
+        },
         "base": {
           "$ref": "#/$defs/commit"
         },
@@ -99,6 +123,10 @@
             "blocking",
             "non-blocking"
           ]
+        },
+        "last_point": {
+          "type": "string",
+          "pattern": "^p[1-9][0-9]{0,2}$"
         },
         "notes": {
           "type": "array",
@@ -116,14 +144,12 @@
         },
         "attempts": {
           "type": "array",
-          "maxItems": 3,
           "items": {
             "$ref": "#/$defs/attempt"
           }
         },
         "pushed": {
           "type": "array",
-          "maxItems": 4,
           "items": {
             "$ref": "#/$defs/version"
           }
@@ -131,6 +157,19 @@
         "report": {
           "type": "string",
           "maxLength": 8192
+        },
+        "lock": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "already_met": {
+          "type": "array",
+          "maxItems": 512,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^ac-[1-9][0-9]*$"
+          }
         },
         "reply": {
           "type": "object",
@@ -155,8 +194,7 @@
         },
         "replays": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 100
+          "minimum": 0
         },
         "started_at": {
           "$ref": "#/$defs/time"
@@ -247,7 +285,6 @@
           "enum": [
             "short-path",
             "plan-limit",
-            "ledger-full",
             "check-judged-wrong",
             "findings-open",
             "preflight",

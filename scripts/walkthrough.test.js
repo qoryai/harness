@@ -1,5 +1,5 @@
 // Tests of the verb files of the checks script, which writes .reports/changed-files.json from
-// the base and head of the newest pull-request version. scripts/check.sh runs them. The check
+// the base and head of the change. scripts/check.sh runs them. The check
 // of the walkthrough that reads the record is tested in scripts/build-verify.test.js.
 'use strict';
 
@@ -29,13 +29,15 @@ const write = (file, text) => {
 };
 
 // layout returns the core folder of a plugin whose modules folder links core and
-// software-factory, so that the registry loads the real checks.
-function layout() {
+// software-factory, so that the registry loads the real checks. With inputs, the folder is in a
+// harness home with that inputs.json.
+function layout(inputs) {
   const modules = path.join(next('home'), 'modules');
   fs.mkdirSync(modules, { recursive: true });
   for (const name of ['core', 'software-factory']) {
     fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
   }
+  if (inputs) write(path.join(modules, '..', 'inputs.json'), inputs);
   return path.join(modules, 'core');
 }
 
@@ -47,8 +49,10 @@ const lines = (count, word = 'line') => Array.from({ length: count }, (_, at) =>
 // pull(base, head) returns. change, a function of the checkout folder, makes the head commit.
 // stub, when set, is the body of a sh function stub(), which a wrapper of git calls with the
 // arguments of git: it returns 0 when it has answered the call, exits to fail it, and returns
-// 1 to let the real git run.
-function work({ change, pull = (base, head) => ({ base, head }), attributes = '', stub } = {}) {
+// 1 to let the real git run. inputs, when set, is a function of the base commit that returns the
+// inputs.json of the harness home.
+function work({ change, pull = (base, head) => ({ base, head }), attributes = '', stub,
+  inputs } = {}) {
   const dir = next('work');
   fs.mkdirSync(dir, { recursive: true });
   const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args],
@@ -91,7 +95,7 @@ exit 1
 `, { mode: 0o755 });
   const store = path.join(dir, '.qory', 'artifacts');
   fs.mkdirSync(store, { recursive: true });
-  return { dir, store, bin, base, head, plugin: layout() };
+  return { dir, store, bin, base, head, plugin: layout(inputs && inputs(base)) };
 }
 
 function files(wk) {
@@ -207,6 +211,170 @@ test('files: no base, no head, no commit of the checkout, or no pull request is 
   refuses(work({ change: ok, pull: () => null }), /^Run files after Build pushed its pull request\./);
 });
 
+// takenIn returns the inputs.json of a run of a work item taken in from a change request, whose
+// branch starts at base. entry and more replace members of the change request and of qory.
+const takenIn = (base, entry = {}, more = {}) => ({ qory: { run_id: 'run_1',
+  harness_extensions: {}, start_commits: [], start_artifacts: '', branch_base: { commit: base,
+    tree: 'b'.repeat(40) }, change_requests: [{ name: 'orders-12-0a1b2c3d', folder: '.',
+    collection: 'example/orders', ref: '12', why: 'source', write_path: 'export-orders',
+    base_ref: 'main', ...entry }], ...more } });
+
+test('files: the change of a taken-in item is from the base of its change request to HEAD', () => {
+  const ok = (dir) => write(path.join(dir, 'a.txt'), 'changed\n');
+  // No pull-request version is stored, as in each run of such an item.
+  const wk = work({ change: ok, pull: () => null, inputs: (base) => takenIn(base) });
+  const got = files(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual([record(wk).base, record(wk).head], [wk.base, wk.head]);
+  assert.deepEqual(Object.keys(byPath(record(wk))), ['a.txt']);
+  // Two commits with no history in common, as in a checkout of depth 1: no merge base is there.
+  const shallow = work({ change: ok, pull: () => null, inputs: (base) => takenIn(base) });
+  const tree = childProcess.execFileSync('git', ['-C', shallow.dir, 'rev-parse', 'HEAD^{tree}'],
+    { encoding: 'utf8' }).trim();
+  const alone = childProcess.execFileSync('git', ['-C', shallow.dir, '-c', 'user.name=t', '-c',
+    'user.email=t@example.com', 'commit-tree', tree, '-m', 'alone'], { encoding: 'utf8' }).trim();
+  childProcess.execFileSync('git', ['-C', shallow.dir, 'reset', '-q', '--hard', alone]);
+  assert.equal(files(shallow).status, 0);
+  assert.deepEqual([record(shallow).base, record(shallow).head], [shallow.base, alone]);
+});
+
+test('files: a taken-in item with no base stops, and any other item reads its pull request', () => {
+  const ok = (dir) => write(path.join(dir, 'a.txt'), 'changed\n');
+  const refuses = (inputs, line) => {
+    const wk = work({ change: ok, inputs });
+    const got = files(wk);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], line);
+    assert.ok(!fs.existsSync(path.join(wk.store, '.reports', 'changed-files.json')));
+  };
+  refuses((base) => takenIn(base, {}, { branch_base: undefined }),
+    'Write no walkthrough: the change request has no known start commit.');
+  refuses((base) => takenIn(base, {}, { branch_base: { commit: 'a'.repeat(40),
+    tree: 'b'.repeat(40) } }), 'Give the checkout the base commit aaaaaaaaaaaa, then run files ' +
+    'again.');
+  // Another item's run may have a change request that a person named in the working folder.
+  const inputs = () => takenIn('a'.repeat(40), { why: 'named' });
+  const wk = work({ change: ok, inputs });
+  assert.equal(files(wk).status, 0);
+  assert.equal(record(wk).base, wk.base);
+  const none = files(work({ change: ok, inputs, pull: () => null }));
+  assert.equal(none.status, 3);
+  assert.match(none.lines[0], /^Run files after Build pushed its pull request\./);
+});
+
+// FOLDER is the name of the folder of a change request other than the working folder, and
+// OTHER that folder.
+const FOLDER = 'web-12-1a2b3c4d';
+const OTHER = `.qory/change-requests/${FOLDER}`;
+
+// another makes OTHER in wk a git checkout with a base commit and a head commit, which
+// change, a function of the folder, makes, and returns { base, head }.
+function another(wk, change) {
+  const dir = path.join(wk.dir, OTHER);
+  fs.mkdirSync(dir, { recursive: true });
+  const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args],
+    { encoding: 'utf8' }).trim();
+  const commit = (message) => {
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty',
+      '-m', message);
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  write(path.join(dir, 'a.txt'), lines(4));
+  write(path.join(dir, 'old.txt'), lines(20, 'move'));
+  write(path.join(dir, '.gitattributes'), 'gen/** linguist-generated\n');
+  const base = commit('base');
+  change(dir);
+  return { base, head: commit('head') };
+}
+
+// named returns the inputs.json of a run whose working folder has no change request, with
+// entries, each an entry of qory.change_requests.
+const named = (...entries) => ({ qory: { run_id: 'run_1', harness_extensions: {},
+  start_commits: [], start_artifacts: '', change_requests: entries.map((entry, at) => ({
+    name: FOLDER, folder: OTHER, collection: 'example/web', ref: String(12 + at), why: 'named',
+    write_path: 'fix-cart', ...entry })) } });
+const homeOf = (wk) => path.join(wk.plugin, '..', '..', 'inputs.json');
+
+test('files: a change in another folder of the run is listed with the name of its folder', () => {
+  // The working folder and the other folder each change a.txt: the same path is two files.
+  const wk = work({ change: (dir) => write(path.join(dir, 'a.txt'), 'changed\n'),
+    inputs: () => named({}) });
+  const other = another(wk, (dir) => {
+    write(path.join(dir, 'a.txt'), `${lines(4)}one more\n`);
+    fs.renameSync(path.join(dir, 'old.txt'), path.join(dir, 'new.txt'));
+    write(path.join(dir, 'gen/out.js'), 'x\n');
+  });
+  // Two change requests of one branch share the folder, which is listed once.
+  const cut = { commit: other.base, tree: 'b'.repeat(40) };
+  write(homeOf(wk), named({ branch_base: cut }, { branch_base: cut }));
+  const got = files(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  const doc = record(wk);
+  assert.deepEqual(Object.keys(doc), ['base', 'head', 'changed_lines', 'files', 'folders']);
+  assert.deepEqual(doc.folders, [{ name: FOLDER, folder: OTHER, base: other.base,
+    head: other.head }]);
+  assert.deepEqual([doc.base, doc.head], [wk.base, wk.head]);
+  const by = byPath(doc);
+  assert.deepEqual(Object.keys(by), ['a.txt', `${FOLDER}: a.txt`, `${FOLDER}: gen/out.js`,
+    `${FOLDER}: new.txt`]);
+  assert.deepEqual(by[`${FOLDER}: a.txt`], { path: `${FOLDER}: a.txt`, status: 'M',
+    old_path: null, similarity: null, binary: false, added: 1, deleted: 0, generated: false });
+  assert.equal(by[`${FOLDER}: new.txt`].old_path, `${FOLDER}: old.txt`);
+  // The .gitattributes of that folder marks its generated files.
+  assert.equal(by[`${FOLDER}: gen/out.js`].generated, true);
+  // changed_lines counts every folder: 10 deleted and 1 added in the working folder, 2 there.
+  assert.equal(doc.changed_lines, 10 + 1 + 1 + 1);
+  assert.match(got.lines.at(-1), /: 4 files, 13 changed lines\.$/);
+});
+
+test('files: another folder with no base, no commit, or no checkout at its top stops', () => {
+  const refuses = (setup, line, cause) => {
+    const wk = work({ change: (dir) => write(path.join(dir, 'a.txt'), 'changed\n'),
+      inputs: () => named({}) });
+    setup(wk);
+    const got = files(wk);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.equal(got.lines[0], line);
+    if (cause) assert.equal(got.lines[1].trim(), cause);
+    assert.ok(!fs.existsSync(path.join(wk.store, '.reports', 'changed-files.json')));
+  };
+  const ok = (dir) => write(path.join(dir, 'a.txt'), 'x\n');
+  refuses((wk) => another(wk, ok),
+    'Write no walkthrough: the change request has no known start commit.',
+    `The entry of ${OTHER} in qory.change_requests has no branch_base: the branch meets its ` +
+    'base branch at no commit or at several, or qory could not read where.');
+  refuses((wk) => {
+    another(wk, ok);
+    write(homeOf(wk), named({ branch_base: { commit: 'a'.repeat(40), tree: 'b'.repeat(40) } }));
+  }, `Give ${OTHER} the base commit aaaaaaaaaaaa, then run files again.`);
+  refuses((wk) => {
+    fs.mkdirSync(path.join(wk.dir, OTHER), { recursive: true });
+    childProcess.execFileSync('git', ['-C', path.join(wk.dir, OTHER), 'init', '-q']);
+    write(homeOf(wk), named({ branch_base: { commit: wk.base, tree: 'b'.repeat(40) } }));
+  }, 'Start the run again from the work item.', `The checkout ${OTHER} has no commit.`);
+  // A plain folder, where git would read the working folder: no diff of it under the name.
+  refuses((wk) => {
+    fs.mkdirSync(path.join(wk.dir, OTHER), { recursive: true });
+    write(homeOf(wk), named({ branch_base: { commit: wk.base, tree: 'b'.repeat(40) } }));
+  }, 'Start the run again from the work item.',
+  `${OTHER} is not the top folder of a git checkout.`);
+  // A link to a checkout elsewhere is no folder of the run either.
+  refuses((wk) => {
+    const away = work({ change: ok });
+    fs.mkdirSync(path.dirname(path.join(wk.dir, OTHER)), { recursive: true });
+    fs.symlinkSync(away.dir, path.join(wk.dir, OTHER));
+    write(homeOf(wk), named({ branch_base: { commit: away.base, tree: 'b'.repeat(40) } }));
+  }, 'Start the run again from the work item.',
+  `${OTHER} is not the top folder of a git checkout.`);
+  // A folder that qory does not write, such as one outside .qory/change-requests.
+  refuses((wk) => write(homeOf(wk), named({ folder: '../elsewhere' })),
+    'Start the run again with qory, which writes inputs.json: the run\'s lists cannot be read.',
+    'an entry of qory.change_requests has a folder other than . and .qory/change-requests/' +
+    '<name>, so the start of the run is unknown.');
+});
+
 test('files: a file under .qory is left out, and an unchanged range has no file', () => {
   const wk = work({ change: (dir) => write(path.join(dir, '.qory/note.txt'), 'x\n') });
   assert.equal(files(wk).status, 0);
@@ -280,10 +448,11 @@ const FACTORY = path.join(MODULES, 'software-factory');
 const read = (...parts) => fs.readFileSync(path.join(FACTORY, ...parts), 'utf8');
 
 test('the agents of the walkthrough have their tier, tools, guardrails and stops', () => {
-  // The writer lists the one file that it writes, which the tool guard holds it to.
+  // The writer lists the one file that it writes, which the tool guard holds it to, and the
+  // reviewer lists none: it writes only its report file.
   const cases = {
     'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write', 'writes: walkthrough.md'],
-    'walkthrough-reviewer': ['thinking', 'Read, Grep, Glob, Skill', null] };
+    'walkthrough-reviewer': ['thinking', 'Read, Grep, Glob, Skill, Write', 'writes: \\[\\]'] };
   for (const [name, [tier, tools, writes]] of Object.entries(cases)) {
     const text = read('agents', `${name}.md`);
     assert.match(text, new RegExp(`^---\\nname: ${name}\\n`));
@@ -292,30 +461,64 @@ test('the agents of the walkthrough have their tier, tools, guardrails and stops
     for (const heading of ['## Guardrails', '## Stop conditions', '## Expected output']) {
       assert.ok(text.includes(`\n${heading}\n`), `${name}: ${heading}`);
     }
-    assert.ok(text.replace(/\s+/g, ' ').includes('A walkthrough that fails blocks nothing'), name);
     assert.doesNotMatch(text, /\$\{qory:skills\/(?:running-a|workflow-)/, name);
   }
   assert.ok(read('agents', 'walkthrough-writer.md').includes('Tool exception: Write, because'));
-  assert.ok(read('agents', 'walkthrough-writer.md').replace(/\s+/g, ' ')
-    .includes('on the verified commit, with the risk on merge'));
 });
 
-test('the skills of the walkthrough state the layout and cite the limits of the check', () => {
+test('the agents of the walkthrough read the criteria that the verification checked', () => {
+  // Catches: an agent that reads the newest criteria, while the verification judged the
+  // version that matrix wrote as criteria_version, so the rows name a newer version.
+  for (const name of ['walkthrough-writer', 'walkthrough-reviewer']) {
+    const text = read('agents', `${name}.md`).replace(/\s+/g, ' ');
+    assert.ok(text.includes('the acceptance criteria that the verification checked: ' +
+      '`<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`. `<N>` is ' +
+      '`criteria_version` of the draft `verification.json`. `<start>` is the folder in ' +
+      '`qory.start_artifacts` of the input file, or the artifact folder when that member is ' +
+      '`""`. In `<start>/index.json`, take the entries of `acceptance-criteria` that have an ' +
+      '`approved_version` and are not withdrawn: the version with the largest `number`, of ' +
+      'those with no `cancelled` set to `true`, has no `withdrawn` set to `true`. Of them, ' +
+      'take the entry whose `name` is `main`, missing or empty, else the one entry. ' +
+      '`<name>` is its `name`, or `main` when it has none.'), name);
+    assert.doesNotMatch(text, /newest `acceptance-criteria`/, name);
+  }
+});
+
+test('the agents and skills of the walkthrough cover every folder of the run', () => {
+  // Catches: a writer or reviewer that reads one diff, or the files of the working folder
+  // alone, and a source of another folder that the skills do not state.
+  const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
+  for (const name of ['walkthrough-writer', 'walkthrough-reviewer']) {
+    const text = flat('agents', `${name}.md`);
+    assert.ok(text.includes('When the run changed other folders, the prompt has one more line ' +
+      'for each, `<name>: <path>`: the path of the diff of the folder ' +
+      '`.qory/change-requests/<name>` of the working folder. A file of that folder is `<name>: ' +
+      '<path>` in the list of the changed files, and you read it at ' +
+      '`.qory/change-requests/<name>/<path>`.'), name);
+  }
+  const writing = flat('skills', 'writing-walkthroughs', 'SKILL.md');
+  for (const words of ['lists each file of such a folder as `<name>: <path>`',
+    'Write each source in that folder as `` `<name>: <path>:<line>` ``, also in `Shown by`.',
+    'The same path in two folders is two files.',
+    'the diff of each folder', 'against the file at the commit of its folder']) {
+    assert.ok(writing.includes(words), words);
+  }
+  const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
+  for (const words of ['Each file line against the diff of its folder',
+    'or at the `head` of its folder in `folders`']) {
+    assert.ok(checking.includes(words), words);
+  }
+});
+
+test('the skills of the walkthrough state the layout, and the check has no group limit', () => {
   const writing = read('skills', 'writing-walkthroughs', 'SKILL.md');
   const checking = read('skills', 'checking-walkthroughs', 'SKILL.md');
-  const { LIMITS } = require(path.join(FACTORY,
-    'skills/running-a-software-workflow/types/walkthrough.cjs'));
-  assert.equal(LIMITS.MAX_WHY_WORDS, 120);
-  assert.equal(LIMITS.MAX_GROUPS, 7);
-  assert.equal(LIMITS.MAX_DIAGRAMS, 2);
-  assert.equal(LIMITS.SHORT_CHANGE, 30);
-  for (const text of [writing, checking]) {
-    for (const heading of ['What and why', 'Changes, in <order rule>', 'Criteria',
-      'Risk on merge', 'Not checked']) assert.ok(text.includes(`## ${heading}`), heading);
-    assert.ok(text.includes('120 words') && text.includes('7 '), 'limits');
-  }
+  for (const heading of ['What and why', 'Changes, in <order rule>', 'Criteria',
+    'Risk on merge', 'Not checked']) assert.ok(writing.includes(`## ${heading}`), heading);
+  assert.ok(!checking.includes('at most 7 '), 'limits');
   assert.ok(writing.includes('shortcut: after more than one Build run'));
-  assert.ok(writing.includes('shortcut: the push check reads'));
+  // The check reads no list of changed files, so no shortcut names one.
+  assert.ok(!writing.includes('shortcut: the push check reads'));
   assert.ok(writing.includes('Nothing.'));
 });
 
@@ -323,8 +526,7 @@ test('the skills and agents say what happens to a claim or a file that still fai
   const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
   const skills = [flat('skills', 'writing-walkthroughs', 'SKILL.md'),
     flat('skills', 'checking-walkthroughs', 'SKILL.md')];
-  const agents = [flat('agents', 'walkthrough-writer.md'), flat('agents', 'walkthrough-reviewer.md')];
-  for (const text of [...skills, ...agents]) {
+  for (const text of skills) {
     // Verify's run has no outbox, so no check reads a file at its end: the session pushes no
     // walkthrough that is red, and the run ends as it would have without one.
     assert.match(text, /pushes no walkthrough/);
@@ -337,9 +539,4 @@ test('the skills and agents say what happens to a claim or a file that still fai
   }
   assert.ok(skills[0].includes('Write no note under a false claim'));
   assert.ok(skills[0].includes('keeps its line and its group'));
-  for (const text of agents) {
-    assert.ok(text.includes('no note under a false claim'));
-    assert.ok(text.includes('only what could not be checked') || text.includes('cannot check'));
-  }
-  assert.ok(agents[0].includes('keeps its place in its group'));
 });

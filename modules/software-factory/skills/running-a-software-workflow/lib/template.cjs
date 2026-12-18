@@ -5,20 +5,40 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PROCESS = path.join(__dirname, '..', '..', '..', 'process.yaml');
+// The folder of the module of this skill. Where qory copied the skill into the plugin folder of
+// a runtime, as in each walled run, it is that plugin folder, and the other files of the module
+// are in <home>/modules.
+const MODULE = path.join(__dirname, '..', '..', '..');
+// The name of that module, as lib/run-lists.cjs has it.
+const NAME = 'software-factory';
+const PROCESS = path.join(MODULE, 'process.yaml');
 // The folder of the JSON Schema files of the types of this module.
 const SCHEMAS = path.join(__dirname, '..', 'schemas');
 
 let limits = null;
 
+// processText returns the text of process.yaml of the composed module NAME, which moduleFolders
+// of lib, the library of core, finds from MODULE, or else of MODULE. It throws the Missing of
+// a file that cannot be read, which no session can fix.
+function processText(lib) {
+  const module = lib.moduleFolders(MODULE).find(({ name }) => name === NAME);
+  const file = module ? path.join(module.folder, 'process.yaml') : PROCESS;
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    throw Object.assign(new lib.Missing('Compose the harness with qory again: process.yaml ' +
+      'cannot be read.', [`${file} cannot be read.`]), { fault: 'harness' });
+  }
+}
+
 // sizeLimit returns the size_limit of type under artifact_types in process.yaml, in bytes:
 // the most that Qory Apiary takes for a file of the type, so that a draft check refuses what
-// a push refuses. It reads the file once. A type with no size_limit there is a fault of the
-// harness, and sizeLimit throws.
-function sizeLimit(type) {
+// a push refuses. It reads the file once, as processText reads it for lib. A type with no
+// size_limit there is a fault of the harness, and sizeLimit throws.
+function sizeLimit(type, lib) {
   if (!limits) {
     limits = new Map();
-    const text = fs.readFileSync(PROCESS, 'utf8').replace(/\r\n?/g, '\n');
+    const text = processText(lib).replace(/\r\n?/g, '\n');
     const start = text.indexOf('\nartifact_types:\n');
     let name = null;
     for (const line of start < 0 ? [] : text.slice(start + 1).split('\n').slice(1)) {
@@ -51,49 +71,17 @@ function trackIds(text = fs.readFileSync(PROCESS, 'utf8')) {
   return ids;
 }
 
-// stageList returns each stage under stages of the process template text, in order, as
-// { name, offers, unless, when, loops }: offers is true for the stage whose gate offers the
-// tracks, unless and when are the track id of that condition of the stage, or null, and loops
-// has the track id of each `when` in its sequence.
-function stageList(text) {
-  const all = text.replace(/\r\n?/g, '\n');
-  const start = all.indexOf('\n  stages:\n');
-  const stages = [];
-  for (const line of start < 0 ? [] : all.slice(start + 1).split('\n').slice(1)) {
-    if (/^ {0,2}\S/.test(line)) break;
-    if (/^ {4}- /.test(line)) {
-      stages.push({ name: null, offers: false, unless: null, when: null, loops: [] });
-    }
-    const stage = stages.at(-1);
-    if (!stage) continue;
-    const name = /^ {6}name: (.+)$/.exec(line);
-    if (name) stage.name = name[1].trim();
-    if (/^ {6}gate: .*\btracks: \[/.test(line)) stage.offers = true;
-    const condition = /^( {6}| {8,})(unless|when): \{track: ([a-z0-9-]+)\}$/.exec(line);
-    if (condition && condition[1].length === 6) stage[condition[2]] = condition[3];
-    if (condition && condition[1].length > 6 && condition[2] === 'when') {
-      stage.loops.push(condition[3]);
-    }
-  }
-  return stages;
+// startStages returns { id, name } of each stage in start_stage.from of process.yaml, in that
+// order: the stages where a work item taken in from a change request can start. It reads the
+// process.yaml of the composed module, as processText of lib finds it, and the name of each
+// stage from the stage lists. An id of no stage is left out.
+function startStages(lib) {
+  const text = processText(lib).replace(/\r\n?/g, '\n');
+  const from = /\n {6}start_stage:\n(?: {8}.*\n)*? {8}from: \[([^\]\n]*)\]/.exec(text);
+  const names = new Map([...text.matchAll(/\n {8}- id: (st_[0-9a-z]+)\n {10}name: (.+)/g)]
+    .map(([, id, name]) => [id, name]));
+  return (from ? from[1].split(',') : []).map((id) => id.trim()).filter((id) => names.has(id))
+    .map((id) => ({ id, name: names.get(id) }));
 }
 
-// firstStage returns the name of the first stage that a work item on track runs after the
-// gate that offers the tracks, such as Shape for standard, or null with no such stage. text is
-// process.yaml unless a test gives another.
-function firstStage(track, text = fs.readFileSync(PROCESS, 'utf8')) {
-  const stages = stageList(text);
-  const gate = stages.findIndex((stage) => stage.offers);
-  const runs = (stage) => stage.unless !== track && (stage.when === null || stage.when === track);
-  const found = gate < 0 ? null : stages.slice(gate + 1).find(runs);
-  return found ? found.name : null;
-}
-
-// trackStage returns the name of the stage whose sequence has a part only for track, such as
-// Build for fast-track, or null with no such stage.
-function trackStage(track, text = fs.readFileSync(PROCESS, 'utf8')) {
-  const found = stageList(text).find((stage) => stage.loops.includes(track));
-  return found ? found.name : null;
-}
-
-module.exports = { SCHEMAS, firstStage, sizeLimit, trackIds, trackStage };
+module.exports = { SCHEMAS, sizeLimit, startStages, trackIds };

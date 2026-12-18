@@ -1,6 +1,6 @@
 // The part of the preflight that waits, which lib/preflight.cjs starts with node and waits for.
 // It reads { serve, browser, setups, runs, typed, credentials, startMs, actionMs, signedInMs,
-// limitMs, browserMs, proc, resultFile } as JSON on stdin:
+// limitMs, browserMs, proc, resultFile, hold } as JSON on stdin:
 // - serve is { command, url, cwd, log }. First it sends a GET to url: when a response comes,
 //   another process already serves that address, and the app counts as not started. Else it
 //   runs `sh -c '<command>'` in cwd, in a new process group, with the mark of
@@ -8,7 +8,8 @@
 //   stderr in the file log, and sends a GET to url every
 //   250 ms until a response with a status below 500 comes back, the command exits with
 //   other than 0, or startMs passes. A command that starts the app in the background and
-//   exits 0 still counts once the address returns a response.
+//   exits 0 still counts once the address returns a response. With no command, as in the step
+//   film, where qory started the app, it only sends the GETs, and starts and stops nothing.
 // - typed are the names of the variables that the demo scripts type, in a setup or a step,
 //   which the serve command does not get. credentials are the names of the variables of the
 //   run's credentials, as credentialNames of lib/run-lists.cjs returns them, which the serve
@@ -21,7 +22,7 @@
 //   A run with capture, { kind, dir, name, widths }, stores a film, pictures or page pictures
 //   in dir, as lib/capture.cjs lists, and its result has capture.
 // Then it stops the browser, the process group of the command and each process with its
-// mark: SIGTERM, then SIGKILL 5 seconds later. proc is the folder of the process table, as
+// mark: SIGTERM, then SIGKILL 12 seconds later. proc is the folder of the process table, as
 // lib/supervise.cjs reads it; only a test sets it. It stops them also on SIGTERM, SIGINT and
 // SIGHUP, on an error that nothing catches, and within PARENT_MS of the end of its parent. A
 // watcher in the process group of the command kills the process group of the browser and
@@ -33,6 +34,11 @@
 // signIns has { ok, why, outside, browser } per setup, runs is set instead of signIns when
 // spec.runs is, with { ok, step, why, outside } per script, and unfinished is null or the
 // reason in one clause.
+// With hold, for the checks of verbs/run.cjs, it writes the result to resultFile once the app
+// started or did not, and keeps a started app running until it gets SIGUSR2. Then it stops
+// the app and writes the result again, to resultFile with .stopped after its name. With hold,
+// each file is written under a .part name and renamed, so the parent, which waits for the
+// name, never reads it half written.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -45,11 +51,13 @@ const { BROWSER_START_MS, Browser } = require('./browser.cjs');
 const { FILM_HEIGHT, capture, diskFault } = require('./capture.cjs');
 const { replay, signIn } = require('./replay.cjs');
 const { runKey } = require('./secrets.cjs');
-const { MARK, marker } = require('./supervise.cjs');
+const { commandEnv, marker } = require('./supervise.cjs');
 
 const POLL_MS = 250;
 const REQUEST_MS = 2000;
-const GRACE_MS = 5000;
+// Docker's own stop timeout of 10 s and a margin, so docker compose up stops its containers,
+// also those whose main process ignores SIGTERM.
+const GRACE_MS = 12000;
 const PARENT_MS = 500;
 // The limit of the sign-ins with no limitMs in the spec, as the most of lib/preflight.cjs.
 const LIMIT_MS = 570000;
@@ -155,24 +163,25 @@ function openLog(file) {
 }
 
 // serveEnv returns the environment of the runner without each variable whose name runKey of
-// lib/secrets.cjs matches in credentials, such as GITHUB_TOKEN or QORY_RUN_KEY, and without
-// each variable of typed, the names that a type action of a demo script types, and with MARK
-// set to value. Any other variable passes, whatever its name, such as DATABASE_PASSWORD. In a
+// lib/secrets.cjs matches in credentials, such as GITHUB_TOKEN or QORY_RUN_KEY, without
+// each variable of typed, the names that a type action of a demo script types, and, as
+// commandEnv of lib/supervise.cjs, without the variables that mark an agent and with MARK set
+// to value. Any other variable passes, whatever its name, such as DATABASE_PASSWORD. In a
 // walled run, a secret of the run reaches the runner only as a placeholder of the gateway, so
 // a variable that passes is a variable of the workspace or a placeholder. Only the serve
 // command gets this environment: a test command of a check, which lib/supervise.cjs starts,
-// runs with the session's environment.
+// runs with the session's environment without the variables that mark an agent.
 function serveEnv(value, typed, credentials) {
   const skip = new Set(typed);
-  const env = Object.fromEntries(Object.entries(process.env)
-    .filter(([name]) => !runKey(name, credentials) && !skip.has(name)));
-  return { ...env, [MARK]: value };
+  return commandEnv(Object.fromEntries(Object.entries(process.env)
+    .filter(([name]) => !runKey(name, credentials) && !skip.has(name))), value);
 }
 
 // start runs the serve command and resolves to { started, ran, why }. typed are the names
 // that the demo scripts type, and credentials the credential list, the names with which
 // serveEnv removes variables.
 async function start(serve, startMs, proc, typed, credentials, until) {
+  if (!serve.command) return answered(serve.url, startMs, until);
   if (await statusOf(serve.url) !== null) {
     return { started: false, ran: false, why: `another process already returns a response at ` +
       `${serve.url}, so the run did not start the serve command` };
@@ -201,11 +210,24 @@ async function start(serve, startMs, proc, typed, credentials, until) {
       return { started: false, ran: true,
         why: `the command ${how} before the address of the app returned a response` };
     }
-    if (Date.now() > until) {
-      return { started: false, ran: true, why: status === null
-        ? `the address returned no response within ${startMs / 1000} s`
-        : `the address returned status ${status} for ${startMs / 1000} s` };
-    }
+    if (Date.now() > until) return { started: false, ran: true, why: noAnswer(status, startMs) };
+    await sleep(POLL_MS);
+  }
+}
+
+// noAnswer returns why an address whose last status was status, or null for no response, did not
+// answer within startMs.
+const noAnswer = (status, startMs) => (status === null
+  ? `the address returned no response within ${startMs / 1000} s`
+  : `the address returned status ${status} for ${startMs / 1000} s`);
+
+// answered sends a GET to url every POLL_MS until a response with a status below 500 comes back,
+// and resolves to { started, ran: false, why }: started is false when none came by until.
+async function answered(url, startMs, until) {
+  for (;;) {
+    const status = await statusOf(url);
+    if (status !== null && status < 500) return { started: true, ran: false, why: null };
+    if (Date.now() > until) return { started: false, ran: false, why: noAnswer(status, startMs) };
     await sleep(POLL_MS);
   }
 }
@@ -343,6 +365,11 @@ async function main() {
     allowance.until = spec.runs && spec.runs.length ? started + spec.startMs : Infinity;
     result.app = await start(spec.serve, spec.startMs, proc, typed, spec.credentials,
       Math.min(allowance.until, Date.now() + spec.startMs));
+    if (spec.hold) {
+      const done = new Promise((resolve) => { process.once('SIGUSR2', resolve); });
+      held(spec.resultFile, `${JSON.stringify(result)}\n`);
+      if (result.app.started) await done;
+    }
     const [key, work] = (spec.runs || []).length ? ['runs', runs]
       : (spec.setups || []).length ? ['signIns', signIns] : [null, null];
     if (result.app.started && spec.browser && work) {
@@ -365,9 +392,17 @@ async function main() {
   }
   if (aborted) return;
   const text = `${JSON.stringify(result)}\n`;
-  if (spec.resultFile) fs.writeFileSync(spec.resultFile, text, { flag: 'wx', mode: 0o600 });
+  if (spec.hold) held(`${spec.resultFile}.stopped`, text);
+  else if (spec.resultFile) fs.writeFileSync(spec.resultFile, text, { flag: 'wx', mode: 0o600 });
   else fs.writeSync(1, text);
   process.exit(0);
+}
+
+// held writes text to file for a parent that waits for its name: to the new file file.part,
+// then renamed to file.
+function held(file, text) {
+  fs.writeFileSync(`${file}.part`, text, { flag: 'wx', mode: 0o600 });
+  fs.renameSync(`${file}.part`, file);
 }
 
 main().catch((error) => abort(3, `${(error && error.stack) || error}\n`));
