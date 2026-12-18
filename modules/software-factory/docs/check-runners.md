@@ -406,7 +406,7 @@ file (`skills/running-a-software-workflow/verbs/film.cjs:1067-1106`). In `record
 ## The verb screens
 
 `screens` reads the surface rules with `readRules`, the code of `surfaces`
-(`modules/core/skills/running-a-workflow/lib/surfaces.cjs:35-40`,
+(`modules/core/skills/running-a-workflow/lib/surfaces.cjs:33-38`, `:86-91`,
 `skills/running-a-software-workflow/verbs/screens.cjs:385`). In a session with no harness
 home, it exits 3 with the line of `surfaces`: "Run surfaces in a session that qory
 launched: this checks.cjs is in no harness home." It exits 2 on wrong arguments, and

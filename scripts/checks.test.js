@@ -5345,7 +5345,8 @@ test('surfaces: rules in another form and wrong arguments', () => {
   }
 });
 
-const { readRules } = require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
+const { readDemoSurface, readRules } =
+  require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
 
 test('surfaces: readRules returns the screens of a file; surfaces prints the same lines', () => {
   // example-docs lists browser-screens, which only the rows of example-web map: a surface is a
@@ -5372,6 +5373,71 @@ test('surfaces: readRules returns no screens for a file without screens', () => 
   const [read] = readRules(deps.plugin);
   assert.equal(read.module, 'example-web');
   assert.deepEqual(read.screens, []);
+});
+
+// DEMO is a demo_surface whose references are files of the module example-term, which
+// demoSetup writes.
+const DEMO = { surface: 'terminal-screens', skill: 'scripting-terminal', address: { kind: 'none' },
+  script_schema: 'example-term/actions.schema.json', replay: 'example-term/replay.cjs' };
+
+// demoSetup returns surfaceSetup of rules, with the files that DEMO names in example-term.
+function demoSetup(rules) {
+  const setup = surfaceSetup({ files: ['a.ts'], rules });
+  const folder = path.join(setup.home, 'modules', 'example-term');
+  fs.mkdirSync(path.join(folder, 'skills', 'scripting-terminal'), { recursive: true });
+  for (const name of ['actions.schema.json', 'replay.cjs', 'skills/scripting-terminal/SKILL.md']) {
+    fs.writeFileSync(path.join(folder, name), '{}');
+  }
+  return setup;
+}
+
+test('surfaces: a file with only demo_surface passes, and readRules skips it', () => {
+  const { deps, home } = demoSetup({ 'example-term': { demo_surface: DEMO },
+    'example-web': WEB_RULES });
+  assert.deepEqual(readRules(deps.plugin).map(({ module }) => module), ['example-web']);
+  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check'), { module: 'example-term',
+    surface: 'terminal-screens', skill: 'scripting-terminal', address: { kind: 'none' },
+    scriptSchema: path.join(home, 'modules', 'example-term', 'actions.schema.json'),
+    replay: path.join(home, 'modules', 'example-term', 'replay.cjs') });
+  assert.equal(readDemoSurface(surfaceSetup({ files: ['a.ts'] }).deps.plugin, 'demo check'), null);
+});
+
+test('surfaces: a demo_surface in another form stops with exit 3', () => {
+  const pattern = { kind: 'pattern', pattern: '^tcp://' };
+  for (const [demo, cause] of [
+    [{ ...DEMO, replay: undefined }, /breaks its schema:$/],
+    [{ ...DEMO, replay: 'example-term/../core/x.cjs' }, /breaks its schema:$/],
+    [{ ...DEMO, address: { kind: 'pattern' } }, /breaks its schema:$/],
+    [{ ...DEMO, address: { kind: 'url', pattern: '^x' } }, /breaks its schema:$/],
+    [{ ...DEMO, replay: 'example-term/missing.cjs' },
+      /whose reference example-term\/missing\.cjs is no regular file\.$/],
+    [{ ...DEMO, skill: 'other-skill' },
+      /whose skill other-skill has no SKILL\.md in the module example-term\.$/],
+    [{ ...DEMO, address: { ...pattern, pattern: '(' } },
+      /whose address pattern is no regular expression\.$/],
+  ]) {
+    const { deps } = demoSetup({ 'example-term': { demo_surface: demo } });
+    assert.throws(() => readDemoSurface(deps.plugin, 'demo check'), (error) => {
+      assert.equal(error.message,
+        'Fix the surface rules of a module, then compose the harness with qory again.');
+      assert.match(error.more[0], cause);
+      return true;
+    }, JSON.stringify(demo));
+  }
+  const { deps } = demoSetup({ 'example-term': { demo_surface: { ...DEMO, address: pattern } } });
+  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check').address, pattern);
+});
+
+test('surfaces: two modules with demo_surface stop with exit 3 and name both', () => {
+  const { deps } = demoSetup({ 'example-term': { demo_surface: DEMO },
+    'example-two': { demo_surface: DEMO } });
+  assert.throws(() => readDemoSurface(deps.plugin, 'demo check'), (error) => {
+    assert.equal(error.message, 'Keep demo_surface in the surface rules of one module, then ' +
+      'compose the harness with qory again.');
+    assert.deepEqual(error.more, ['The modules example-term and example-two each have one, and a ' +
+      'demo scenario names no surface.']);
+    return true;
+  });
 });
 
 test('surfaces: screens in another form stop with exit 3', () => {
@@ -5456,6 +5522,7 @@ test('surfaces: a workflow-checks.cjs gets readRules, reach and changed in the l
   const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
   const surfaces = require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
   assert.equal(LIBRARY.readRules, surfaces.readRules);
+  assert.equal(LIBRARY.readDemoSurface, surfaces.readDemoSurface);
   assert.equal(LIBRARY.reach, surfaces.reach);
   assert.equal(LIBRARY.changed,
     require('../modules/core/skills/running-a-workflow/verbs/panel.cjs').changed);

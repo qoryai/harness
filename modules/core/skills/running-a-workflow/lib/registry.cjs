@@ -121,10 +121,11 @@ const LIBRARY = Object.freeze({
   globs: require('./globs.cjs'),
   hasTarget: require('./run-target.cjs').hasTarget,
   registryOf: points.registryOf,
-  // The surface rules of the modules, the surfaces that paths reach by them, and the paths of
-  // a file of --files, as the verb surfaces reads them, with the folders among them and the
-  // top of the checkout that panel reads them in.
+  // The surface rules of the modules, the surfaces that paths reach by them, the demo surface
+  // of the harness, and the paths of a file of --files, as the verb surfaces reads them, with
+  // the folders among them and the top of the checkout that panel reads them in.
   readRules: require('./surfaces.cjs').readRules,
+  readDemoSurface: require('./surfaces.cjs').readDemoSurface,
   reach: require('./surfaces.cjs').reach,
   changed: require('../verbs/panel.cjs').changed,
   listedPaths: require('../verbs/panel.cjs').listedPaths,

@@ -86,9 +86,29 @@ test('each check-commands.json, change-commands.json and surface-rules.json pass
   }
   assert.deepEqual(found.commands.sort(), ['nextjs', 'playwright', 'vitest']);
   assert.deepEqual(found.changes.sort(), ['drizzle', 'pnpm']);
-  assert.deepEqual(found.rules, ['nextjs']);
+  assert.deepEqual(found.rules, ['browser-screens', 'nextjs']);
   assert.deepEqual(readJson(path.join(PLUGINS, 'nextjs/surface-rules.json')).screens,
     ['browser-screens']);
+});
+
+test('the demo surface of browser-screens resolves in a composed home', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-surface-'));
+  try {
+    const plugin = require('./composed-home.js').compose(home);
+    const { readDemoSurface } = require(path.join(WORKFLOW, 'lib/surfaces.cjs'));
+    const demo = readDemoSurface(plugin, 'demo surface');
+    assert.equal(demo.module, 'browser-screens');
+    assert.deepEqual(demo.address, { kind: 'url' });
+    assert.equal(fs.realpathSync(demo.replay),
+      fs.realpathSync(path.join(SOFTWARE, 'lib/preflight-run.cjs')));
+    assert.equal(fs.realpathSync(demo.scriptSchema),
+      fs.realpathSync(path.join(MODULES, 'browser-screens/schemas/browser-actions.schema.json')));
+    // The demo author loads the skill that step-roles.json starts for the script step.
+    assert.equal(demo.skill,
+      readJson(path.join(MODULES, 'browser-screens/step-roles.json')).script.skill);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
 
 // The prefix of a pnpm row: the option before exec keeps pnpm exec from installing first.
