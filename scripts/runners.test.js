@@ -9228,7 +9228,8 @@ test('report-build --variables: writes points.json with the one point, and remov
   }
   for (const argv of [['--variables', 'SITE-URL'], ['--variables', 'A,A'], ['--variables'],
     ['--drop', '--variables', 'A'], ['--fast', '--escalate', '--variables', 'A'],
-    ['--variables', 'A', '--variables', 'B']]) {
+    ['--variables', 'A', '--variables', 'B'], ['--variables', ''],
+    ['--fast', '--inputs', path.join(dir, '.qory/in/inputs.json'), '--variables']]) {
     assert.equal(bcall(dir, ['report-build', ...argv]).status, 2, argv.join(' '));
   }
 });

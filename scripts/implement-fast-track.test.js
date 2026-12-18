@@ -566,12 +566,13 @@ function session(w) {
     fs.copyFileSync(path.join(w.in, name), path.join(w.plugin ? path.dirname(w.plugin) : HOME,
       name));
   }
-  const call = (...argv) => {
+  // at runs the call in the folder cwd, such as the checkout of a folder of the run.
+  const at = (cwd, ...argv) => {
     let out = '';
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: w.plugin || PLUGIN, qory: w.qory,
+      cwd, artifacts: [w.artifacts], env, plugin: w.plugin || PLUGIN, qory: w.qory,
       ...(w.preflight ? { preflight: w.preflight } : {}),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
@@ -580,6 +581,8 @@ function session(w) {
     first.check(status, err);
     return { status, out, err, lines: out.split('\n').filter(Boolean) };
   };
+  const call = (...argv) => at(w.repo, ...argv);
+  call.at = at;
   call.run = run;
   call.env = env;
   call.outbox = outbox;
@@ -885,6 +888,39 @@ test('a fast-track change in another folder of the run is made, proved and froze
   submit(w, call);
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ready.status, 0, ready.out + ready.err);
+});
+
+test('a step stopped for a variable that is not set reverts its commit in each checkout ' +
+  'where it committed', () => {
+  contains(WORKFLOW, 'In the working folder, run `<skill folder>/checks.cjs revert-attempt ' +
+    '--base <base>`, with the `base` of the last row of `steps`');
+  contains(WORKFLOW, 'In the checkout of each folder of its `folder_bases`, run it with the ' +
+    '`base` of that folder.');
+  const name = 'web-12-1a2b3c4d';
+  const w = work({ change: `The label "Go" becomes "OK" in \`${name}: locales/en.json\`.` });
+  const folder = inFolder(w, name);
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [[`.qory/change-requests/${name}/locales/en.json`, EN('OK')]]);
+  const commit = commitChange(w, 'Change the label "Go" to "OK"', folder);
+  const failed = call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER);
+  assert.equal(failed.status, 0, failed.out + failed.err);
+  const row = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1);
+  const there = git(folder, w.env, 'rev-parse', `${commit}^`);
+  assert.deepEqual(row.folder_bases, [{ folder: name, base: there }]);
+  // The base of the row is a commit of the working folder, which the folder's checkout lacks.
+  const wrong = call.at(folder, 'revert-attempt', '--base', row.base);
+  assert.equal(wrong.status, 3, wrong.out + wrong.err);
+  assert.match(wrong.lines[0], /^Give --base a commit of this checkout/, wrong.out);
+  const here = call('revert-attempt', '--base', row.base);
+  assert.equal(here.status, 0, here.out + here.err);
+  assert.match(here.lines.at(-1), /^Nothing to revert: /);
+  const reverted = call.at(folder, 'revert-attempt', '--base', there);
+  assert.equal(reverted.status, 0, reverted.out + reverted.err);
+  assert.equal(git(folder, w.env, 'rev-parse', 'HEAD^'), commit);
+  assert.equal(git(folder, w.env, 'rev-parse', 'HEAD^{tree}'),
+    git(folder, w.env, 'rev-parse', `${there}^{tree}`));
 });
 
 test('a change of another kind in another folder of the run goes to a member', () => {
@@ -1443,8 +1479,8 @@ test('a build red for a variable that is not set, also on the start commit, ends
     DEVELOPER);
   assert.equal(failed.status, 0, failed.out + failed.err);
   // The session reverts the commit to the base of the step's row.
-  contains(text, 'Run `<skill folder>/checks.cjs revert-attempt --base <base>`, with the `base` ' +
-    'of the last row of `steps`');
+  contains(text, 'In the working folder, run `<skill folder>/checks.cjs revert-attempt --base ' +
+    '<base>`, with the `base` of the last row of `steps`');
   const base = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1).base;
   assert.equal(base, w.startCommit);
   const reverted = call('revert-attempt', '--base', base);

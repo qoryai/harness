@@ -431,9 +431,9 @@ module.exports = (lib) => {
       ? rest.slice(escalating ? 1 : 0) : [what, ...rest]).filter((one) => one !== undefined),
     '--variables');
     const names = typeof value === 'string' ? value.split(',') : [];
-    const variables = value === undefined ? undefined : names.length <= MAX_VARIABLES &&
-      names.every((one, at) => VARIABLE_NAME.test(one) && names.indexOf(one) === at)
-      ? names : null;
+    const listed = names.length > 0 && names.length <= MAX_VARIABLES &&
+      names.every((one, at) => VARIABLE_NAME.test(one) && names.indexOf(one) === at);
+    const variables = value === undefined ? undefined : listed ? names : null;
     const { inputs, rest: other } = takeInputs(more);
     return { dropping, fast, escalating, variables, inputs, other };
   }

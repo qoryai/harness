@@ -86,10 +86,10 @@ Give the line "Working folder: read" at each start of the developer.
    - When the first line of `prove` starts with "Commit the change of the fast track", do
      "A session with no commit", and run no later call.
    - Any other `prove` that exits with 1: do "Escalation", and run no later call.
-   - A red `run` whose output in `.reports/runs/` says that a variable is not set, such as
-     `Missing required env var: SITE_URL`: do "A variable that is not set", and run no later
-     call. When the report of the developer quotes such lines of a `run`, do that section in
-     place of that `run`.
+   - A red `run` of lint or build whose output in `.reports/runs/` says that a variable is
+     not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set",
+     and run no later call. When the report of the developer quotes such lines of lint or
+     build, do that section in place of that `run`.
    - Any other call that exits with 1, a `run` whose last line says red, or a red `freeze`,
      whose last line starts with "Froze nothing" or "Checked": do "A step that fails", and
      run no later call.
@@ -184,10 +184,11 @@ Set no value of the variable: take none from `.env.example`, and guess none.
 2. When its last line says red and its output says that the same variables are not set:
    1. Run `step end <step> failed --report <file>`, with the report of the developer and
       `--attempt <agent>,developer,thinking`.
-   2. Run `<skill folder>/checks.cjs revert-attempt --base <base>`, with the `base` of the
-      last row of `steps` in `<folder>/.reports/build-ledger.json`, in the checkout of the
-      `--folder` of that `run` if it has one. qory pushes the commit and its revert, and the
-      next run does the step again as its next pass.
+   2. In the working folder, run `<skill folder>/checks.cjs revert-attempt --base <base>`,
+      with the `base` of the last row of `steps` in `<folder>/.reports/build-ledger.json`.
+      In the checkout of each folder of its `folder_bases`, run it with the `base` of that
+      folder. qory pushes the commits and their reverts, and the next run does the step
+      again as its next pass. With 1, 2 or 3, end as "Failures" lists for the checks script.
    3. Run `<skill folder>/checks.cjs report-build --fast --variables <names> --inputs
       <inputs>`, with the names of those variables split by commas, such as
       `SITE_URL,API_KEY`. With 2, 3 or 4, end as "Failures" lists for the checks script.
