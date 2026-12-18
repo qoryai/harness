@@ -430,7 +430,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:395-463`):
   (`skills/running-a-software-workflow/lib/report-build.cjs:409-429`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
-  (`skills/running-a-software-workflow/verbs/report-build.cjs:138-165`). qory maps each
+  (`skills/running-a-software-workflow/verbs/report-build.cjs:136-163`). qory maps each
   commit to its step and reads no other member of an entry, so it needs no change for
   `folder`. A run with one folder reads as before.
 - `## Checks`: a table with one row for each locked check. `Start` is its result on the
@@ -460,7 +460,7 @@ compared: the check runs no proof of the kind
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
-(`skills/running-a-software-workflow/verbs/report-build.cjs:199-216`,
+(`skills/running-a-software-workflow/verbs/report-build.cjs:197-214`,
 `modules/core/skills/running-a-workflow/lib/outbox.cjs:160-171`).
 
 ## A check on the start commit
@@ -468,7 +468,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:409-466`). The start commit is the `base`
+(`skills/running-a-software-workflow/verbs/run.cjs:410-466`). The start commit is the `base`
 of the attempt's first row in the build ledger on the fast track (`attemptBase`), the `base` of
 the folder's first row on another track, else the commit of `qory.start_commits`. HEAD
 descends from it. The copy has each entry that git ignores in the checkout, such as installed
@@ -492,9 +492,9 @@ Before `report-build`, on both tracks, the session commits the step's change and
 A row of the fast track has no folder and commits in each folder of the change, so its `base`
 is that of the working folder, and the session also reverts each folder of its `folder_bases`
 with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:474-491`). qory
-pushes the commits, and the next run starts on the revert: `step begin` runs the step as its next pass, its change is a new commit
-that the proof and `steps` of `pull-request.json` take, and the change of the stopped pass is
-in no step.
+pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
+next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
+and the change of the stopped pass is in no step.
 
 ## The changed files of every folder
 
