@@ -4551,13 +4551,21 @@ test('result readers: a module adds a format with one reader file', () => {
   assert.deepEqual(REGISTRY.readersOf(path.join(tmp, 'no-home')).formats, []);
 });
 
-test('result readers: a module whose folder core does not trust adds no reader, and none loads', () => {
+test('result readers: a module that core does not trust, or linked from outside, adds no reader',
+  () => {
   // Catches: a module of the repository that ships code which judges its own run.
   const marker = path.join(tmp, `reader-loaded-${readerCount + 1}`);
   const plugin = readerModules({ repo: { 'lines.cjs': `require('fs').writeFileSync(${JSON.stringify(marker)}, '');\n${LINES}` } });
   const got = REGISTRY.readersOf(plugin);
   assert.deepEqual(got.formats, []);
   assert.equal(got.readerOf('lines'), null);
+  assert.equal(fs.existsSync(marker), false);
+  // Catches: a module linked into the home from outside the folder of core, which loads
+  // although core's list has the hash of its folder.
+  const outside = path.join(tmp, `reader-outside-${readerCount}`);
+  fs.renameSync(path.join(plugin, '..', 'repo'), outside);
+  fs.symlinkSync(outside, path.join(plugin, '..', 'repo'));
+  assert.deepEqual(REGISTRY.readersOf(plugin, trustedIn(plugin, 'repo')).formats, []);
   assert.equal(fs.existsSync(marker), false);
   // The stack's own readers load from a home: their folder is in core's list.
   assert.deepEqual(REGISTRY.readersOf(READERS).formats, ['gotest', 'junit', 'libtest', 'tap',

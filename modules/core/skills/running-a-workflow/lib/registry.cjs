@@ -165,6 +165,12 @@ const CONTROL_NAME = /[\u0000-\u001f\u007f-\u009f]/;
 // control character, and past MAX_DEPTH, MAX_ENTRIES or MAX_BYTES. So require, which loads
 // a file from its real path, reads only the files that the hash covers.
 function treeHash(folder) {
+  return hashedTree(folder).hash;
+}
+
+// hashedTree returns { hash, pairs } of folder: hash as treeHash returns it, and pairs the
+// sorted pairs that it hashed, so a caller lists the same files that the hash covers.
+function hashedTree(folder) {
   const pairs = [];
   let entries = 0;
   const walk = (dir, under, depth) => {
@@ -189,7 +195,7 @@ function treeHash(folder) {
   };
   walk(fs.realpathSync(folder), '', 0);
   pairs.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return crypto.createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
+  return { hash: crypto.createHash('sha256').update(JSON.stringify(pairs)).digest('hex'), pairs };
 }
 
 // readTrusted returns the hashes of TRUSTED. A list that cannot be read is a fault of the
@@ -250,24 +256,40 @@ function trustedFile(skillFolder, trusted) {
 // moduleFiles returns { module, name, file } of each .cjs file right in <module>/<folder> of
 // each composed module of pluginFolder, by module and then by name: name is the file name
 // without .cjs, and file is its real path. It reads a folder only when its real folder has a
-// hash of trusted, by default the list of TRUSTED, so the code it returns is the stack's own:
-// the folder of any other module, such as one of the workspace, gives no file.
-function moduleFiles(pluginFolder, folder, trusted = readTrusted()) {
+// hash of trusted, by default the list of TRUSTED, and takes the names from the files that the
+// hash covers. It lists a file only when its real path is in the folder of the harness's own
+// modules, the real folder of the module core of the home, or modules, which only a test sets,
+// so the code it returns is the stack's own: the folder of any other module, such as one of the
+// workspace, gives no file.
+function moduleFiles(pluginFolder, folder, trusted = readTrusted(), modules = null) {
+  const folders = moduleFolders(pluginFolder);
+  let own = modules;
+  try {
+    own = own || path.dirname(fs.realpathSync(folders.find(({ name }) => name === 'core').folder));
+  } catch {
+    return [];
+  }
   const files = [];
-  for (const { name: module, folder: home } of moduleFolders(pluginFolder)) {
+  for (const { name: module, folder: home } of folders) {
     let real;
-    let entries;
+    let tree;
     try {
       real = fs.realpathSync(path.join(home, folder));
-      if (!trusted.includes(treeHash(real))) continue;
-      entries = fs.readdirSync(real, { withFileTypes: true });
+      tree = hashedTree(real);
     } catch {
       continue;
     }
-    for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
-      if (!entry.isFile() || !entry.name.endsWith('.cjs')) continue;
-      files.push({ module, name: entry.name.slice(0, -'.cjs'.length),
-        file: path.join(real, entry.name) });
+    if (!trusted.includes(tree.hash)) continue;
+    for (const [name] of tree.pairs) {
+      if (name.includes('/') || !name.endsWith('.cjs')) continue;
+      let file;
+      try {
+        file = fs.realpathSync(path.join(real, name));
+      } catch {
+        continue;
+      }
+      if (!file.startsWith(`${own}${path.sep}`)) continue;
+      files.push({ module, name: name.slice(0, -'.cjs'.length), file });
     }
   }
   return files;
