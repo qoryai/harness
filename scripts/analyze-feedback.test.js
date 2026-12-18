@@ -1911,7 +1911,7 @@ test('the answer to a question about a criterion that Build cannot meet gets a p
 
 // screen returns the question about a screen change that Build asks, with no item in its
 // about, answered with answer, in the words of the question of Build: Add AC-4 proposes the
-// criterion, then the steps of its demo.
+// criterion. A step table after a blank line is no part of the wording.
 const ADD_AC4 = 'Add AC-4: "Demo: A member filters the order list by status"';
 const UNDO = 'Undo the screen change';
 const FILTER = 'A member filters the order list by status, and the list shows only the orders ' +
