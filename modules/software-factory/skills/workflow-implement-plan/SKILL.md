@@ -77,10 +77,10 @@ the planner and the plan reviewer.
 
 ## Removed demo scenarios
 
-1. Read `<folder>/demo-scenarios/main/v<S>/demo-scenarios.md`, where `<S>` is the
-   `newest_version` of `demo-scenarios`. With no version, skip this section. A scenario is
-   removed when its heading `### <id>: <title>` has the line `Removed, because <the
-   reason>.` after it, or when the file has no heading with its id.
+1. Read `<folder>/demo-scenarios/main/v<S>/demo-scenarios.md`, with `<S>` the `number` of the
+   version that `approved_version` of `demo-scenarios` names; with none, skip this section.
+   A scenario is removed when its heading `### <id>: <title>` has the line `Removed, because
+   <the reason>.` after it, or when the file has no heading with its id.
 2. For each `demo-script` named as a removed scenario whose newest version is not withdrawn
    and whose `writer` has not the `kind` `person`, run
    `<qory> artifact push demo-script --name <scenario> --withdraw`. With a failure

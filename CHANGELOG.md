@@ -4623,6 +4623,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `write-acceptance-checks` reads the approved acceptance criteria, as `changes`, the lock
+  and the build plan do. Before, it read the newest version, which may be one that does not
+  count.
+- `implement-plan` withdraws the demo scripts of the scenarios that the approved demo
+  scenarios remove, as `demo check` reads them. Before, it read the newest version, so a
+  newer version that does not count could withdraw a script that was then written again.
 - A member that a schema forbids, such as `tests` in a `serve` row of `check-commands.json`,
   gets the finding "Remove <member> of <file>." Before, the finding asked to write the member
   in another form, and no form passed.
