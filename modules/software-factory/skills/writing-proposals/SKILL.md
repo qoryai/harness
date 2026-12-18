@@ -133,7 +133,8 @@ Write `## Track` in one of two forms:
   Write each changed file in a code span, as `## Sources` lists it, and nothing else: each
   changed text or value goes in double quotes, such as "#2563eb" becomes "#1d4ed8". Then
   "Reason: " and why the change keeps what the product does, judged against each changed
-  file, in at most 300 characters after "Reason: ". For example:
+  file, in one short sentence of about 12 words, in at most 300 characters after "Reason: ".
+  For example:
 
   ```text
   Fast track: a text that the product shows. The label "Go" becomes "OK" in `i18n/en.json`.
