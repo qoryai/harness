@@ -416,8 +416,8 @@ function beginLocked(io, root, ledger, { id, workflow, files, notes, given, fold
     : []);
   const top = highest(rows, id);
   // shortcut: a pass made while a note was open has no row with the inputs of the files alone,
-  // so after all notes close no row matches, a new pass runs, and it fails with "the session
-  // changed no file". The full fix keeps the hash of the files alone as a member of each row
+  // so after all notes close no row matches, a new pass runs, and it fails with "the run
+  // changed nothing". The full fix keeps the hash of the files alone as a member of each row
   // and replays on it.
   const same = notes && top && top.state === 'done' ? highest({ steps: rows.steps.filter((row) =>
     row.state === 'done' && row.inputs === hash) }, id) : null;

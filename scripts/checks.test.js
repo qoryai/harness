@@ -7728,7 +7728,7 @@ test('questions: in a check with a Blocked: line on the criterion, a new questio
 
 // screenQuestion returns a new question about a change of the order list that no criterion
 // plans a demo for, with changes, in the words that the question of Build has: Add AC-4 with
-// the criterion and its steps, or Keep.
+// the criterion, or Keep.
 function screenQuestion(changes = {}) {
   return q7({
     question: 'Add a demo of the changed order list to the acceptance criteria?',

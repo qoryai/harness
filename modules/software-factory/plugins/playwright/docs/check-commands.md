@@ -57,6 +57,7 @@ The command sets the reporters and the result file, so the project needs no chan
   path of the test file relative to the `testDir` of the config, such as
   `orders/list.spec.ts` for `e2e/orders/list.spec.ts` with `testDir: './e2e'`. With no
   `file`, `run targeted` takes the file of a failed test from the `classname`: the one path
-  of the run that ends in it. The failed test then runs once more alone. Code:
+  of the run that ends in it. When no path or two paths end in it, no failed test of the run
+  runs once more alone. Code:
   `modules/software-factory/skills/running-a-software-workflow/lib/junit.cjs:174-176` and
   `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs:397-406`.
