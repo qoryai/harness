@@ -33,7 +33,8 @@ with `./` is relative to the current folder
   agent to write its report with a file write tool. So the guard denies only a command that
   writes into `.reports/`, as the tool guard reads a write of a locked file, and a command
   whose writes it cannot read, such as `python3 -c`, with `.reports` in its text or after a
-  `cd` into `.reports` (`hooks/tool-guard.cjs`, `writesInto`). Each deny names the program.
+  `cd` into `.reports` (`hooks/tool-guard.cjs`, `writesInto`). Each deny names the program,
+  or the redirect, so `checks.cjs ... > .reports/a.json` is denied for its redirect.
 - Gemini CLI, Cursor and Copilot CLI run `reports-guard.cjs` without the tool guard, so
   `decide` loads `writesInto` from `hooks/tool-guard.cjs` when the command contains
   `.reports`. All five runtimes read a command with one parser.
@@ -46,10 +47,10 @@ with `./` is relative to the current folder
 - A call of 80 MB on Cursor, and a field of 40 MB before a `.reports` write on Copilot CLI,
   ran past the 10 s of the hook, although the guard read the 8 s clock before the call. So
   the guard adds up the length of the text before it reads any text, and denies a call past
-  8 MiB (`hooks/reports-guard.cjs:447-450`).
+  8 MiB (`hooks/reports-guard.cjs:450-453`).
 - `/dev/zero` as the first word of a command made the hook grow to 44.8 GB, and a FIFO would
   block it. So the guard reads that word as a file only when it is a regular file of the
-  size of `checks.cjs` (`hooks/reports-guard.cjs:230-235`).
+  size of `checks.cjs` (`hooks/reports-guard.cjs:233-238`).
 
 ## When a hook fails
 
@@ -63,7 +64,7 @@ The documentation of each runtime says this about a hook that fails:
   preToolUse hook (hook errored)".
 
 So each entry file of Gemini CLI, Cursor and Copilot CLI calls `safeDecide`
-(`hooks/reports-guard.cjs:440-442`). When `decide` throws, the entry file prints the deny
+(`hooks/reports-guard.cjs:443-445`). When `decide` throws, the entry file prints the deny
 of its runtime and exits with the code that blocks there: 2 on Cursor. The entry file cannot
 catch a crash outside `decide`, such as running out of memory or an error before
 `safeDecide`.

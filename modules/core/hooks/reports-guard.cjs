@@ -141,13 +141,16 @@ const ENV_SHELL_REASON = 'Name no .env file in the command, such as .gemini/.env
 // The first line of a deny for a command whose first word is a device, a pipe or a socket; the
 // second line contains that word.
 const SPECIAL_REASON = 'Start the command with a program or a script, not a device, pipe or socket.\n';
-// The denies of a shell command that writes into .reports/ with the program tool, and of one
-// that names .reports/ with a program whose writes the guard cannot read. Each is one line; the
-// second passes 100 characters with any program name.
-const shellWriteReason = (tool) =>
-  `This command writes into .reports/ with ${short(tool)}; only checks.cjs writes there.`;
-const shellOpaqueReason = (tool) => `${short(tool)} can write into .reports/, and the guard ` +
-  'cannot read what it writes; read the file with cat or jq.';
+// The denies of a shell command that writes into .reports/ with the program tool, or with a
+// redirect, and of one that names .reports/ with a program whose writes the guard cannot read.
+// Each is one line of at most 100 characters: a longer program name ends in ….
+const fit = (tool, rest) => (tool.length + rest.length > 100
+  ? `${tool.slice(0, 99 - rest.length)}…` : tool);
+const WRITE_REST = 'This command writes into .reports/ with ; only checks.cjs writes there.';
+const shellWriteReason = (tool) => `This command writes into .reports/ with ${fit(tool,
+  WRITE_REST)}; only checks.cjs writes there.`;
+const OPAQUE_REST = ' can write files the guard cannot read; read .reports/ with cat or jq.';
+const shellOpaqueReason = (tool) => `${fit(tool, OPAQUE_REST)}${OPAQUE_REST}`;
 
 // strings returns each [key, text] of value: each string in it, with the key it is under. It
 // walks a list, not a recursion: a call nested 3,000 levels deep overflowed the call stack.
@@ -420,8 +423,8 @@ function decide({ kind, args, env = process.env, script = process.argv[1] }) {
       const found = require('./tool-guard.cjs').writesInto(command, REPORTS, {
         skip: (text) => runsChecks(text, env, script), now: clock, until });
       if (found) {
-        return found.how === 'write' ? shellWriteReason(found.tool)
-          : shellOpaqueReason(found.tool);
+        if (found.how === 'opaque') return shellOpaqueReason(found.tool);
+        return shellWriteReason(found.how === 'redirect' ? 'a redirect' : found.tool);
       }
     }
     const spelled = words(command).find(({ value }) => ENV_FILE.test(value));

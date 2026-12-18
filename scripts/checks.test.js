@@ -13699,7 +13699,7 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     assert.match(denied('shell', { command }), SHELL_WRITE, command);
   }
   assert.match(denied('shell', { command: `node /tmp/fake/running-a-workflow/checks.cjs report a .reports/a-1.md` }),
-    /^node can write into \.reports\//);
+    /^node can write files the guard cannot read/);
   for (const command of [`${checks} report spec-reviewer /tmp/qory-artifacts/.reports/spec-reviewer-1.md`,
     `node "$QORY_HARNESS_HOME/modules/core/skills/running-a-workflow/checks.cjs" report a .reports/a-1.md 2>&1`,
     `$\{QORY_HARNESS_HOME}/modules/core/skills/running-a-workflow/checks.cjs end /w/.reports`,
@@ -13761,13 +13761,13 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     `${checks} report a .reports/a-1.md; echo $?`, `${checks} report a x && ls .reports`]) {
     assert.equal(denied('shell', { command }), null, command);
   }
-  for (const [command, tool] of [['echo x > .reports/a.json', 'echo'],
-    ['echo x >> .reports/a.md', 'echo'], ['tee .reports/x', 'tee'], ['cp a .reports/', 'cp'],
+  for (const [command, tool] of [['echo x > .reports/a.json', 'a redirect'],
+    ['echo x >> .reports/a.md', 'a redirect'], ['tee .reports/x', 'tee'], ['cp a .reports/', 'cp'],
     ['mv .reports/a b', 'mv'], ['rm .reports/a.json', 'rm'], ["sed -i 's/a/b/' .reports/a.md", 'sed'],
-    ["sh -c 'echo x > .reports/a'", 'sh'], ['echo "step (1) done" > .reports/a.md', 'echo'],
-    [`${checks} report a x > .reports/a.json`, 'checks.cjs'],
+    ["sh -c 'echo x > .reports/a'", 'a redirect'], ['echo "step (1) done" > .reports/a.md', 'a redirect'],
+    [`${checks} report a x > .reports/a.json`, 'a redirect'],
     ['echo "$(ls; rm .reports/end.json)"', 'rm'], ['cd .qory/artifacts/.reports && rm end.json', 'rm'],
-    ["cd .reports; echo '{}' > end.json", 'echo']]) {
+    ["cd .reports; echo '{}' > end.json", 'a redirect']]) {
     assert.equal(denied('shell', { command }), shellWriteReason(tool), command);
   }
   for (const [command, tool] of [['node -e "require(\'fs\').writeFileSync(\'.reports/a.json\', \'x\')"', 'node'],

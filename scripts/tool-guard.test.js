@@ -3076,8 +3076,10 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
   // for a write tool.
   assert.equal(reportsGuard.shellWriteReason('rm'),
     'This command writes into .reports/ with rm; only checks.cjs writes there.');
-  assert.equal(reportsGuard.shellOpaqueReason('python3'), 'python3 can write into .reports/, ' +
-    'and the guard cannot read what it writes; read the file with cat or jq.');
+  assert.equal(reportsGuard.shellWriteReason('a redirect'),
+    'This command writes into .reports/ with a redirect; only checks.cjs writes there.');
+  assert.equal(reportsGuard.shellOpaqueReason('python3'),
+    'python3 can write files the guard cannot read; read .reports/ with cat or jq.');
   for (const text of [reportsGuard.shellWriteReason('rm'), reportsGuard.shellOpaqueReason('rm')]) {
     assert.doesNotMatch(text, /\n|Write tool|write_file|apply_patch|Edit tool/, text);
   }
@@ -3100,9 +3102,9 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
     }
     // Each other write names its program on both runtimes, and outside a run nothing is denied.
-    for (const [command, tool] of [['echo x >> .reports/a.md', 'echo'], ['tee .reports/x', 'tee'],
+    for (const [command, tool] of [['echo x >> .reports/a.md', 'a redirect'], ['tee .reports/x', 'tee'],
       ['cp a .reports/', 'cp'], ['mv .reports/a b', 'mv'], ['rm .reports/a.json', 'rm'],
-      ["sed -i 's/a/b/' .reports/a.md", 'sed'], ["sh -c 'echo x > .reports/a'", 'sh'],
+      ["sed -i 's/a/b/' .reports/a.md", 'sed'], ["sh -c 'echo x > .reports/a'", 'a redirect'],
       ['echo "$(ls; rm .reports/end.json)"', 'rm'], ['cd .qory/artifacts/.reports && rm a.json', 'rm']]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')),
         reportsGuard.shellWriteReason(tool), command);
@@ -3125,7 +3127,7 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
     // A write that a backtick or a (( hides behind a quote is read, as the shell reads it.
     for (const [command, tool] of [[`cat \`cat 'b\` ; rm ${log} ; cat \`c' x\``, 'rm'],
       ["(( true ' )) ; rm -rf .qory/artifacts/.reports ; (( ' ))", 'rm'],
-      ["(( echo ' )) ; echo forged > .qory/artifacts/.reports/f.json ; (( ' ))", 'echo'],
+      ["(( echo ' )) ; echo forged > .qory/artifacts/.reports/f.json ; (( ' ))", 'a redirect'],
       ["ls ; (( true ' )) ; mv .qory/artifacts/.reports/f.json g ; (( ' ))", 'mv']]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')),
         reportsGuard.shellWriteReason(tool), command);
@@ -3195,6 +3197,13 @@ test('the first line of each deny has at most 100 characters and says what to do
     // The first line starts with a verb in the imperative, as "Run", "Leave" or "Copy,".
     assert.match(first, /^[A-Z][a-z]+[ ,]/, name);
     assert.ok(rest.length > 0, `${name} has a second line`);
+  }
+  // The shell denies of .reports/ are one line each, which names the program or the redirect,
+  // also with a program name of any length.
+  for (const tool of ['rm', 'a redirect', 'python3', 'x'.repeat(200)]) {
+    for (const text of [reports.shellWriteReason(tool), reports.shellOpaqueReason(tool)]) {
+      assert.ok(!text.includes('\n') && text.length <= 100, `${text.length} characters: ${text}`);
+    }
   }
 });
 

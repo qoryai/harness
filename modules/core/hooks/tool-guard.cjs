@@ -403,17 +403,17 @@ function shellArgs(segment) {
 // writesInto returns { how, tool } for the first simple command of command that reaches a
 // path that named matches, with tool the name of the command, or null. how is 'write' for a
 // command of WRITERS, a subcommand of SUB_WRITERS, sed -i, perl -i or a find that writes, with
-// named in its text, and for a redirect to such a path. how is 'opaque' for a command with
-// named in its text that opaque or shellArgs finds, unless skip returns true for its text, and
-// for a command that xargs or parallel runs in a call with named in its text. A command that
-// runs in a folder that named matches, after a cd, counts as one with named in its text, and
-// its redirect to a relative path as one to such a path. A call of read-only commands, as
-// readsOnlyCall reads it, reaches nothing.
+// named in its text, and 'redirect' for a redirect to such a path. how is 'opaque' for a
+// command with named in its text that opaque or shellArgs finds, unless skip returns true for
+// its text, and for a command that xargs or parallel runs in a call with named in its text.
+// A command that runs in a folder that named matches, after a cd, counts as one with named in
+// its text, and its redirect to a relative path as one to such a path. A call of read-only
+// commands, as readsOnlyCall reads it, reaches nothing.
 // A piece that segments marks inside is text of the command before it, unless the call has a
 // backtick, a (( or a $(, where a quote holds commands or the shell reads a quote other than
-// segments does, as in `cat \`cat 'b\` ; rm <path>`. A backslash before a line break outside the
-// dropBodies drops joins the lines, as the shell does. With no meter, the work spends from a
-// budget that ends at until, a time of the clock now.
+// segments does, as in `cat \`cat 'b\` ; rm <path>`. Outside the bodies that dropBodies
+// drops, a backslash before a line break joins the lines, as the shell does. With no meter,
+// the work spends from a budget that ends at until, a time of the clock now.
 function writesInto(command, named, { skip = () => false, now = Date.now,
   until = now() + TIME_LIMIT } = {}) {
   const read = () => {
@@ -441,8 +441,9 @@ function writesInto(command, named, { skip = () => false, now = Date.now,
       const writer = WRITERS.has(tool) || subWrites(head.words) || inPlace(tool, head.words) ||
         findParts(head.words).writes;
       const targets = [...redirectWords(whole).flatMap(braces), ...redirectTargets(head)];
-      if (writer || targets.some((one) => named.test(one) || (moved && !/^['"]?[/~]/.test(one)))) {
-        return { how: 'write', tool };
+      if (writer) return { how: 'write', tool };
+      if (targets.some((one) => named.test(one) || (moved && !/^['"]?[/~]/.test(one)))) {
+        return { how: 'redirect', tool };
       }
       if ((opaque(head) || shellArgs(head)) && !skip(head.text)) return { how: 'opaque', tool };
     }
