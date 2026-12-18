@@ -3724,9 +3724,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session starts no `submission-writer`, writes no outbox file and no file into the
   checkout, and reads the build plan only from `qory.start_artifacts`. The stack test also
   fails a `plan` on a workflow whose access is not `write`.
-- The reviewer agents, `judging-findings`, `reviewing-changes` and the six checking skills
-  read the values of the review from `qory.hook_session`, in the session of a hook's agent,
-  or from `qory.review_session`, as an agent of a review session.
+- `judging-findings`, `reviewing-changes` and the six checking skills read the values of
+  the review from `qory.hook_session`, in the session of a hook's agent, or from
+  `qory.review_session`, as an agent of a review session. The reviewer agents read only
+  `qory.review_session`.
 - `running-a-workflow` lists both ways of a round of review. The text of the `reviewers`
   key of Build, which was never built, is gone from the docs; the group role `reviewers`
   stays, for `checks.cjs panel`.

@@ -51,9 +51,9 @@ Stop and write no file when a skill cannot be loaded, the write is denied, or:
   `commit` or the file at `diff` cannot be read, also of an entry of `repositories`. In a
   review session, also `reports` is missing from `qory.review_session`.
 - `previous_findings` is given, and the file at its path cannot be read.
-- `qory.start_artifacts` is missing from the input file, or the newest version of the
-  acceptance criteria, the spec or the build plan in its folder cannot be read, as "What the
-  review reads" or "No acceptance criteria" of `checking-acceptance` lists.
+- `qory.start_artifacts` is missing from the input file, or the approved version of the
+  acceptance criteria, or the newest spec or build plan, in its folder cannot be read, as
+  "What the review reads" or "No acceptance criteria" of `checking-acceptance` lists.
 
 With no `previous_findings`, the stage has no earlier finding of a reviewer: go on. Go on
 with no `build_report` or readable `suite_result`. With no `outputs`, check no text of a

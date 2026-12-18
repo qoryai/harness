@@ -19,7 +19,7 @@ where that folder exists, else `.qory/artifacts`. In `<start>/index.json`, for e
 `acceptance-criteria`, `spec` and `build-plan`, leave out each entry of `artifacts` whose
 newest version with no `cancelled: true` has `withdrawn: true`. Take the entry left named
 `main`, missing or empty, else the one entry left. Read `<start>/<type>/<name>/v<N>/<file>`:
-`<N>` is its `newest_version`, for `acceptance-criteria` the `number` of the version that
+`<N>` is its `newest_version`, or for `acceptance-criteria` the `number` of the version that
 its `approved_version` names, `<name>` its `name` or `main`, and `<file>` is
 `acceptance-criteria.json`, `spec.md` or `build-plan.md`. When `qory.start_artifacts` is
 missing, or a file cannot be read, or `<name>` is not a folder name of letters, digits, `.`,
