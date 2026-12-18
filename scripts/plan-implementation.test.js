@@ -528,7 +528,7 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   assert.ok(text.includes('with `; ` between two criteria'));
   assert.match(text, /never write an\s+id alone, such as `AC-1` or `ac-1`/);
   assert.match(text, /each Check path of a test file is also in the Files of the same row/);
-  assert.match(text, /line `App address: <url>`/);
+  assert.match(text, /line `App address: <address>`/);
   assert.match(text, /The Commands table keeps\s+its six columns/);
   assert.match(text, /at most 7 deliverables/);
   // The checks script finds an App address line with no serve command, and the reverse.

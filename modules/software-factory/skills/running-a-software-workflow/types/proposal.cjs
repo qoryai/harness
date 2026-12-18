@@ -59,16 +59,25 @@ module.exports = (lib) => {
   const TRACK_REASON = 300;
 
 
-  // serveAddress finds, in ## Commands with a serve command, no line "App address: <url>",
-  // one whose value is no http or https URL, or one whose host breaks the host rule of
-  // lib/plan.cjs: film pages opens the changed pages under that address.
+  // serveAddress finds, in ## Commands with a serve command, an App address that does not
+  // fit the address of the demo surface, as the check of build-plan finds it in ## Summary
+  // (surfaceAddress of lib/check-commands.cjs); on a surface whose kind is url, or with none,
+  // no line "App address: <url>", one whose value is no http or https URL, or one whose host
+  // breaks the host rule of lib/plan.cjs: film pages opens the changed pages under that
+  // address.
   function serveAddress(run, part) {
     run.did('app address');
-    const { value, url, badHost } = appAddress(part.lines);
+    const { value, plain, url, badHost } = appAddress(part.lines);
     const section = `## ${part.title}`;
     // find is run.find, with a long first line cut as folderLines cuts it.
     const find = (text) => run.find(part.title === 'Commands' ? text
       : folderLines(text, section));
+    const demo = lib.demoAddress(run.context.plugin, 'check');
+    if (demo.kind !== 'url') {
+      const found = lib.surfaceAddress(value, plain, demo, `${section} of proposal.md`);
+      if (found) find(found);
+      return;
+    }
     if (value === null) {
       find(`Add the line "App address: <url>" under the table of ${section} of ` +
         'proposal.md.\nThe pictures of the changed pages open the app there. Write an http ' +

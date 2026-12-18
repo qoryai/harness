@@ -119,7 +119,7 @@ that kind that the session gives you,
 `module: <name>` as Source. Copy each `targeted`
 line into a separate row, with its `{path}` or `{folder}` unchanged, and narrow its Test
 files to the files that the tool's config runs, such as its include list or test folder. A
-line `App address: <url>` after the `serve` line gives the address.
+line `App address: <address>` after the `serve` line gives the address.
 
 ## No full test suite
 
@@ -131,8 +131,10 @@ command, so never ask a person for it.
 
 ## The app address
 
-With a `serve` command, the Summary has the line `App address: <url>`, outside a code block,
-with an `http` or `https` address in backticks. The Commands table keeps its six columns.
+With a `serve` command, the Summary has the line `App address: <address>`, outside a code
+block, with the address in backticks. `demo surface` prints the kind of address: with `url`,
+an `http` or `https` address; with `pattern`, an address that the pattern matches; with
+`none`, no line. The Commands table keeps its six columns.
 
 ## An example
 

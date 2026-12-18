@@ -1565,14 +1565,23 @@ test('a red freeze ends the session with the cause of its lines', () => {
 // screenPlugin returns the plugin of PLUGIN in a harness home with the modules core and
 // software-factory, and a module example-web whose surface rules map locales/** to the screen browser-screens, or with screen
 // false, to texts, a surface that is no screen.
-function screenPlugin(screen) {
+function screenPlugin(screen, address) {
   const home = fresh('harness');
   fs.mkdirSync(path.join(home, 'modules', 'example-web'), { recursive: true });
   fs.symlinkSync(CORE, path.join(home, 'modules', 'core'));
   fs.symlinkSync(SOFTWARE, path.join(home, 'modules', 'software-factory'));
-  // browser-screens has the demo surface whose replay program film pages starts.
-  fs.symlinkSync(path.join(CORE, '..', 'browser-screens'),
-    path.join(home, 'modules', 'browser-screens'));
+  // browser-screens has the demo surface whose replay program film pages starts; with
+  // address, a copy has that address.
+  const screens = path.join(home, 'modules', 'browser-screens');
+  if (address) {
+    fs.cpSync(path.join(CORE, '..', 'browser-screens'), screens, { recursive: true });
+    const file = path.join(screens, 'surface-rules.json');
+    const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
+    rules.demo_surface.address = address;
+    fs.writeFileSync(file, JSON.stringify(rules));
+  } else {
+    fs.symlinkSync(path.join(CORE, '..', 'browser-screens'), screens);
+  }
   fs.writeFileSync(path.join(home, 'modules/example-web/surface-rules.json'), JSON.stringify({
     rules: [{ glob: 'locales/**', surface: screen ? 'browser-screens' : 'texts' }],
     screens: ['browser-screens'] }));
@@ -1809,6 +1818,13 @@ test('a picture that cannot be taken ends nothing, and the build report lists no
   assert.equal(film.status, 3, film.out + film.err);
   assert.equal(`${film.out}${film.err}`.split('\n')[0], 'Add the line "App address: <url>" to ' +
     '## Commands of the proposal, then get it approved.');
+  // On a demo surface whose address kind is none, the replay program starts the app, so
+  // film pages needs no address and takes any path.
+  bare.plugin = screenPlugin(true, { kind: 'none' });
+  bare.preflight = PICTURES;
+  const none = session(bare)('film', 'pages', '/orders', ...I(bare));
+  assert.equal(none.status, 0, none.out + none.err);
+  assert.match(none.lines.at(-1), /^Took 3 pictures of 1 page in \.film\/pages\//);
 });
 
 // RESTORE is lib/restore.cjs of film pages, with the library of core that it reads.

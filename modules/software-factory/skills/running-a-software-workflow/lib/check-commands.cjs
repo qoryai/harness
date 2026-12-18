@@ -90,6 +90,24 @@ module.exports = (lib) => {
     return /^https?:\/\//.test(value);
   }
 
+  // surfaceAddress returns the finding of an App address whose value and plain are as
+  // appAddress of lib/plan.cjs returns them, on demo, an address of demoAddress whose kind is
+  // none or pattern, with where the place of its line, such as "## Summary of build-plan.md":
+  // on none, any line; on pattern, no line or a value that the pattern does not match whole.
+  // It returns null when the address fits.
+  function surfaceAddress(value, plain, demo, where) {
+    if (demo.kind === 'none') {
+      return value === null ? null : `Remove the line App address from ${where}.\nThe demo ` +
+        `surface ${demo.surface} has no address.`;
+    }
+    const needs = `The demo surface ${demo.surface} needs an address that matches ` +
+      `${quote(short(demo.pattern, 80))}.`;
+    if (value === null) return `Add the line "App address: <address>" to ${where}.\n${needs}`;
+    if (fitsAddress(plain, demo)) return null;
+    return `Set the App address in ${where} to an address of the demo surface.\n${needs} The ` +
+      `value is ${quote(short(value, 80))}.`;
+  }
+
   // moduleRows returns { name, rows } of each module with a file base, check-commands.json,
   // change-commands.json or app-images.json, in the order of moduleFolders. A file that is no
   // regular file, has more than MAX_BYTES or breaks the schema of base exits 3, with each
@@ -464,7 +482,8 @@ module.exports = (lib) => {
   }
 
   return {
-    demoAddress, fitsAddress, offeredCommands, lineText, moduleSource, checkoutFiles, isTop,
+    demoAddress, fitsAddress, surfaceAddress, offeredCommands, lineText, moduleSource,
+    checkoutFiles, isTop,
     sharedFile, placeholders,
     testsRule,
     testFiles, COMMAND_COLUMNS, PLACEHOLDER, RERUN_FIELDS, rerunFields, moduleRows, applies,

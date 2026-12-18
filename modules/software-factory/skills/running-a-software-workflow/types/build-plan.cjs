@@ -423,22 +423,9 @@ module.exports = (lib) => {
     run.did('app address');
     const { value, plain, url, badHost } = appAddress(part.lines);
     const demo = lib.demoAddress(run.context.plugin, 'check');
-    if (demo.kind === 'none') {
-      if (value !== null) {
-        run.find(`Remove the line App address from ## Summary of ${FILE}.\nThe demo surface ` +
-          `${demo.surface} has no address.`);
-      }
-      return;
-    }
-    if (demo.kind === 'pattern') {
-      if (value === null) {
-        run.find(`Add the line "App address: <address>" to ## Summary of ${FILE}.\nThe demo ` +
-          `surface ${demo.surface} needs an address that matches ${short(demo.pattern, 80)}.`);
-      } else if (!lib.fitsAddress(plain, demo)) {
-        run.find(`Set the App address in ## Summary of ${FILE} to an address of the demo ` +
-          `surface.\nThe demo surface ${demo.surface} needs an address that matches ` +
-          `${short(demo.pattern, 80)}. The value is ${short(value, 80)}.`);
-      }
+    if (demo.kind !== 'url') {
+      const found = lib.surfaceAddress(value, plain, demo, `## Summary of ${FILE}`);
+      if (found) run.find(found);
       return;
     }
     if (value === null) {

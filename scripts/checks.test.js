@@ -389,6 +389,35 @@ test('proposal: a serve row is optional, and its command needs the App address u
     /^Give the kind serve one row in ## Commands of proposal\.md\.$/);
 });
 
+// addressHome returns the plugin folder of a composed home whose demo surface has address.
+function addressHome(address) {
+  const root = fs.mkdtempSync(path.join(tmp, 'address-home-'));
+  const plugin = composed.compose(root);
+  const module = path.join(root, 'modules', 'browser-screens');
+  fs.unlinkSync(module);
+  fs.cpSync(path.join(MODULES, 'browser-screens'), module, { recursive: true });
+  const file = path.join(module, 'surface-rules.json');
+  const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
+  rules.demo_surface.address = address;
+  fs.writeFileSync(file, JSON.stringify(rules));
+  return plugin;
+}
+
+test('proposal: the App address under the table follows the address kind of the demo surface',
+  () => {
+    const SERVE = '| serve | `npm run dev` | none | none | none | none | found: `package.json:6` |';
+    const at = (value) => ['', `App address: ${value}`];
+    const none = { plugin: addressHome({ kind: 'none' }) };
+    passes(push(withCommands(SERVE), 'proposal', undefined, none));
+    fails(push(withCommands(SERVE, ...at('`http://localhost:3000/`')), 'proposal', undefined,
+      none), /^Remove the line App address from ## Commands of proposal\.md\. The demo surface browser-screens has no address\.$/);
+    const pattern = { plugin: addressHome({ kind: 'pattern', pattern: 'tcp://localhost:[0-9]+' }) };
+    passes(push(withCommands(SERVE, ...at('`tcp://localhost:7000`')), 'proposal', undefined,
+      pattern));
+    fails(push(withCommands(SERVE, ...at('`http://localhost:3000/`')), 'proposal', undefined,
+      pattern), /^Set the App address in ## Commands of proposal\.md to an address of the demo surface\./);
+  });
+
 test('proposal: the cells of a row of ## Commands follow the rules of a build plan', () => {
   const serve = (cells) => `| serve | \`npm run dev\` | ${cells} | none | found: \`package.json:6\` |`;
   const address = ['', 'App address: `http://localhost:3000/`'];

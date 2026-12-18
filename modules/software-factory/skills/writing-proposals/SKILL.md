@@ -177,8 +177,10 @@ recommended option. For that kind, the rules above apply as with no module line.
 With no full test suite, write the track Standard.
 
 When the `serve` row has a command, write one line under the table: `App address: ` and the
-app's `http` or `https` address in backticks, from the code explorer's report, a file, or
-the line `App address: <url>` after the `serve` module line.
+app's address in backticks, from the code explorer's report, a file, or the line
+`App address: <address>` after the `serve` module line. `demo surface` prints the kind of
+address: with `url`, an `http` or `https` address; with `pattern`, an address that the
+pattern matches; with `none`, no line.
 
 ## The sources
 
