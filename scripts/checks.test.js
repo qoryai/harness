@@ -13781,6 +13781,35 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     ['cat .reports/x.sh | bash', 'bash'], ["python3 <<'PY'\nopen('.reports/a.json','w')\nPY", 'python3']]) {
     assert.equal(denied('shell', { command }), shellOpaqueReason(tool), command);
   }
+  // A redirect glued to its target, or after a quote with a ; | ( or ), writes into .reports/;
+  // a program with .reports in the text of any command of the call, a read or a cd too, is denied.
+  for (const command of [
+    'echo x >.reports/a.json',
+    'cat /tmp/x 1>.reports/a.json',
+    'cat /tmp/x &>.reports/a.json',
+    'cat /tmp/x &>>.reports/a.json',
+    'cat /tmp/x >|.reports/a.json',
+    'cat /tmp/x 1<>.reports/a.json',
+    'cat /tmp/x <>.reports/a.json',
+    'exec 3>.reports/a.json; echo x >&3',
+    'gunzip -c /tmp/x.gz >.reports/a.json',
+    'echo "a; cat" > .reports/a.md',
+    'echo "x | cat" > .reports/a.md',
+    'echo "done; ls" >> .reports/end.json',
+    'echo "see (ls) cat" > .reports/a.md',
+    'echo "step (1) done" > .reports/a.md']) {
+    assert.equal(denied('shell', { command }), shellWriteReason('a redirect'), command);
+  }
+  for (const [command, tool] of [
+    ['cd .reports && python3 w.py', 'python3'],
+    ['cd .reports; python3 /tmp/w.py', 'python3'],
+    ['pushd .reports && make', 'make'],
+    ['ls .reports; python3 /tmp/w.py', 'python3'],
+    ['cat .reports/a.json; python3 /tmp/w.py', 'python3'],
+    ['cd .reports && curl -o a.json http://x', 'curl'],
+    ['cd .reports && node -r /tmp/e.js /x/checks.cjs', 'node']]) {
+    assert.equal(denied('shell', { command }), shellOpaqueReason(tool), command);
+  }
   for (const command of ['cd .reports && ls', 'cd .reports && cat a.json > /tmp/x',
     `cd .reports && ${checks} report a a-1.md`]) {
     assert.equal(denied('shell', { command }), null, command);

@@ -410,7 +410,11 @@ function shellArgs(segment) {
 // a command that darkOf reads, with tool the name of that program, or null for a first word
 // that is empty; a call of read-only commands, as readsOnlyCall reads it, has none. A command
 // for which skip returns true is never dark, as checks.cjs, which writes into the folder.
-// With no meter, the work spends from a budget that ends at until, a time of the clock now.
+// For the dark command, the text of each command of the call counts, also a read that
+// readShell leaves out. segments also cuts a command at a ; | ( or ) in quotes, so a
+// redirect is also read as if its command had no quotes, as looseTargets reads it: a target
+// that named matches is a write. With no meter, the work spends from a budget that ends at
+// until, a time of the clock now.
 function writesInto(command, named, { skip = () => false, now = Date.now,
   until = now() + TIME_LIMIT } = {}) {
   const read = () => {
@@ -419,6 +423,9 @@ function writesInto(command, named, { skip = () => false, now = Date.now,
     const all = segments(text, cwd);
     const how = { realOf: real, spend: (units) => charge(units), cwd, listed: new Map(),
       fold: (full) => full };
+    if (all.some((one) => looseTargets(one.text).some((word) => named.test(word)))) {
+      return { how: 'write', tool: 'a redirect' };
+    }
     const folders = foldersOf(all, named);
     for (const one of all.filter(segmentWrites)) {
       if (!folders.some((full) => pathHits(one, full, true, how) ||
@@ -430,7 +437,7 @@ function writesInto(command, named, { skip = () => false, now = Date.now,
     }
     if (readsOnlyCall(text, cwd)) return null;
     const { dark, read: readOf } = darkOf(text, all, cwd, skip);
-    if (!dark || !readOf().some((one) => named.test(one.text))) return null;
+    if (!dark || ![...all, ...readOf()].some((one) => named.test(one.text))) return null;
     const fed = FED.exec(fedText(dark.text));
     const name = path.basename(dark.words[0] || '');
     return { how: 'opaque', tool: name ? `${fed ? `${fed[2]} ` : ''}${name}` : null };
@@ -438,16 +445,27 @@ function writesInto(command, named, { skip = () => false, now = Date.now,
   return meter ? read() : metered(budget(until, WAIT_LIMIT, now), read);
 }
 
+// looseTargets returns the word after each >, >>, >|, >& and <> of text, as the shell would
+// read it with no quotes in text, without its quotes and backslashes. A >& to a stream, as
+// in 2>&1, and a stream such as /dev/null, write no file.
+function looseTargets(text) {
+  charge(1 + (text.length >> 8));
+  return [...text.matchAll(/>>?[|&]?[ \t]*(\S*)/g)].map((match) => match[1].replace(/['"\\]/g, ''))
+    .filter((word) => !/^\d*-?$/.test(word) && !NO_FILE.test(word));
+}
+
 // foldersOf returns the full paths of the folders whose path named matches that the commands
 // of all, the segments of a call, reach: the part of a word up to the end of the name that
 // named matches, from each folder that the command runs in, and each such folder that the
-// command runs in.
+// command runs in. A word with a redirect, as in >.reports/a.json, counts from its target.
 function foldersOf(all, named) {
   const out = new Set();
   for (const one of all) {
     for (const from of one.cwds) {
-      for (const word of [...plainWords(one.words), from]) {
-        charge(1 + (word.length >> 8));
+      for (const each of [...plainWords(one.words), ...redirectTargets(one), from]) {
+        charge(1 + (each.length >> 8));
+        const word = each.slice(Math.max(each.lastIndexOf('>'), each.lastIndexOf('<')) + 1)
+          .replace(/^[|&]/, '');
         const at = word.search(named);
         if (at < 0) continue;
         const end = word.indexOf('/', at + 1);

@@ -33,15 +33,16 @@ with `./` is relative to the current folder
   agent to write its report with a file write tool. So the guard reads a command as the tool
   guard reads a write of a locked file, with each `.reports` folder of the command as the
   target (`hooks/tool-guard.cjs`, `writesInto`): it denies a write into `.reports/`, and a
-  program whose writes it cannot read, such as `python3 -c` or `sh`, in a command with
-  `.reports` in its text. `checks.cjs` is no such program. Each deny names the program, or
-  the redirect, so `checks.cjs ... > .reports/a.json` is denied for its redirect.
+  program whose writes it cannot read, such as `python3 -c` or `sh`, in a call with
+  `.reports` in the text of any command, also a `cd` or a read. `checks.cjs` is no such
+  program. A redirect is also read as if its command had no quotes, as the guard splits
+  `echo "a; b" > .reports/a.md` at the quoted `;`. Each deny names the program, or the
+  redirect, so `checks.cjs ... > .reports/a.json` is denied for its redirect.
 - Gemini CLI, Cursor and Copilot CLI run `reports-guard.cjs` without the tool guard, so
   `decide` loads `writesInto` from `hooks/tool-guard.cjs` when the command contains
   `.reports`. All five runtimes read a command with one parser.
 - As for a locked file, a path that a variable builds passes, as in `D=.reports;
-  rm $D/a.json` and `for f in .reports/*.json; do rm "$f"; done`, and so does a program
-  after a `cd` into `.reports` with no `.reports` in its own text: the guard reads the text
+  rm $D/a.json` and `for f in .reports/*.json; do rm "$f"; done`: the guard reads the text
   of the command and runs no shell.
 
 ## The time and size limits of one hook

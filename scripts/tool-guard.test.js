@@ -3137,6 +3137,37 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       assert.equal(guard(make('Bash', { command }, 'implementer')),
         reportsGuard.shellWriteReason('rm'), command);
     }
+    // A redirect glued to its target, or after a quote with a ; | ( or ), writes into
+    // .reports/; a program with .reports in the text of any command of the call is denied.
+    for (const command of [
+      'echo x >.reports/a.json',
+      'cat /tmp/x 1>.reports/a.json',
+      'cat /tmp/x &>.reports/a.json',
+      'cat /tmp/x &>>.reports/a.json',
+      'cat /tmp/x >|.reports/a.json',
+      'cat /tmp/x 1<>.reports/a.json',
+      'cat /tmp/x <>.reports/a.json',
+      'exec 3>.reports/a.json; echo x >&3',
+      'gunzip -c /tmp/x.gz >.reports/a.json',
+      'echo "a; cat" > .reports/a.md',
+      'echo "x | cat" > .reports/a.md',
+      'echo "done; ls" >> .reports/end.json',
+      'echo "see (ls) cat" > .reports/a.md',
+      'echo "step (1) done" > .reports/a.md']) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellWriteReason('a redirect'), command);
+    }
+    for (const [command, tool] of [
+      ['cd .reports && python3 w.py', 'python3'],
+      ['cd .reports; python3 /tmp/w.py', 'python3'],
+      ['pushd .reports && make', 'make'],
+      ['ls .reports; python3 /tmp/w.py', 'python3'],
+      ['cat .reports/a.json; python3 /tmp/w.py', 'python3'],
+      ['cd .reports && curl -o a.json http://x', 'curl'],
+      ['cd .reports && node -r /tmp/e.js /x/checks.cjs', 'node']]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellOpaqueReason(tool), command);
+    }
     // A program whose writes the guard cannot read is denied.
     for (const [command, tool] of [['ls .qory/artifacts/.reports | xargs rm', 'xargs rm'],
       ['rg --pre rm x .qory/artifacts/.reports', 'rg'],
