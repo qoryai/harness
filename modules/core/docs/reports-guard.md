@@ -19,42 +19,30 @@ with `./` is relative to the current folder
   message in an `echo`, on all five runtimes. It also denies a folder named `.env`. So
   `echo .env >> .gitignore` and `printf '.env\n' >> .gitignore` are denied. A patch or a
   write tool can add the line `.env` to `.gitignore`: the guard reads only the file headers
-  of a patch (`hooks/reports-guard.cjs:106-109`), and the text that a write tool writes is
+  of a patch (`hooks/reports-guard.cjs:107-110`), and the text that a write tool writes is
   no path.
 - A command reaches `.env` past the guard when it applies a patch from a file, such as
   `patch -p1 < fix.patch`: its text has no `.env`. The here-document form is denied. In a
-  run on Claude Code and Codex, the tool guard does not read a command of read-only
-  programs, as for `.reports/`, so `cat .env` passes there.
+  run on Claude Code and Codex, the tool guard reads a command of read-only programs only
+  for a write into `.reports/`, so `cat .env` passes there.
 
 ## Shell commands that name .reports
 
 - In run 44, the guard denied `checks.cjs feedback points; echo "exit $?"; ls .reports`,
   because it passed `checks.cjs` only with nothing before or after it, and its deny told the
-  agent to write its report with a file write tool. So the guard denies only a command that
-  writes into `.reports/`, as the tool guard reads a write of a locked file, and a command
-  whose writes it cannot read, such as `python3 -c`, with `.reports` in its text or after a
-  `cd` into `.reports` (`hooks/tool-guard.cjs`, `writesInto`). Each deny names the program,
-  or the redirect, so `checks.cjs ... > .reports/a.json` is denied for its redirect.
+  agent to write its report with a file write tool. So the guard reads a command as the tool
+  guard reads a write of a locked file, with each `.reports` folder of the command as the
+  target (`hooks/tool-guard.cjs`, `writesInto`): it denies a write into `.reports/`, and a
+  program whose writes it cannot read, such as `python3 -c` or `sh`, in a command with
+  `.reports` in its text. `checks.cjs` is no such program. Each deny names the program, or
+  the redirect, so `checks.cjs ... > .reports/a.json` is denied for its redirect.
 - Gemini CLI, Cursor and Copilot CLI run `reports-guard.cjs` without the tool guard, so
   `decide` loads `writesInto` from `hooks/tool-guard.cjs` when the command contains
-  `.reports`. On Claude Code and Codex, a command of reads that contains `.reports` reaches
-  `reports-guard.cjs` too. All five runtimes read a command with one parser.
-- A first version joined the pieces of a command that it read as one word, a comment or a
-  here-document, and read only the joined text. Each wrong read of a quote then let a write
-  pass, as in `ls # it's` before a line that writes. So the guard reads each piece of a
-  command for a write on its own, and reads the word after a `>` as if the piece had no
-  quotes. Only a piece inside a quote of a read-only command, such as `grep 'a|b'`, on the
-  line of that command, is read as part of it for a program the guard cannot read. Where the
-  guard cannot read the quotes, as with a backtick, `${`, a comment or a here-document, it
-  denies a command with `.reports` that writes any file or runs such a program, as one whose
-  writes it cannot read. Where the program is unsure, the deny names none.
-- So some reads are denied: a path after the `)` of a `$(`, as in
-  `grep x $(echo a) .reports/b`, a quoted `>` after a `cd` into `.reports`, a quoted `|`
-  or a redirect to another file beside a `${` or a comment, and a quote that starts on the
-  line after a `\` at a line end.
-- A path that a variable or the output of another command builds passes, as in
-  `D=.reports; rm $D/a.json` and `find .reports | while read f; do rm "$f"; done`: the guard
-  reads the text of the command and runs no shell, as the tool guard does for a locked file.
+  `.reports`. All five runtimes read a command with one parser.
+- As for a locked file, a path that a variable builds passes, as in `D=.reports;
+  rm $D/a.json` and `for f in .reports/*.json; do rm "$f"; done`, and so does a program
+  after a `cd` into `.reports` with no `.reports` in its own text: the guard reads the text
+  of the command and runs no shell.
 
 ## The time and size limits of one hook
 
@@ -64,7 +52,7 @@ with `./` is relative to the current folder
   8 MiB (`hooks/reports-guard.cjs:453-456`).
 - `/dev/zero` as the first word of a command made the hook grow to 44.8 GB, and a FIFO would
   block it. So the guard reads that word as a file only when it is a regular file of the
-  size of `checks.cjs` (`hooks/reports-guard.cjs:236-241`).
+  size of `checks.cjs` (`hooks/reports-guard.cjs:231-236`).
 
 ## When a hook fails
 
