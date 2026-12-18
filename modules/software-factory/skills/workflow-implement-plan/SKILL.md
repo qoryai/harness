@@ -124,7 +124,7 @@ A folder of the run is an entry of `qory.change_requests` whose `why` is `source
 - A locked check of a Check cell `<name>: <path>` has that `path` and the `repository`
   `<name>`.
 - Before step 3 of "A change to the build plan" for a step in such a folder, run `git -C
-  .qory/change-requests/<name> stash push --include-untracked -- ':/' ':!/.qory'`. In its
+  .qory/change-requests/<name> stash push --include-untracked -- ':/' ':!/[.]qory/*'`. In its
   step 4, give the planner the line `Folders: <name> at <folder>; <name> at <folder>`, one
   item per folder, in the order of the list, and for each folder the line "Module lines of
   <name>:", then the lines that `<skill folder>/checks.cjs commands --inputs <inputs>
@@ -214,7 +214,7 @@ Run `step end <id> failed --report <file>`, with the newest report of the debugg
 three `--attempt` lines.
 
 When this session ran no `step end <id> done`, skip "The submission", run `git stash push
---include-untracked -- ':/' ':!/.qory'`, and end as "Points" of `running-a-workflow` lists,
+--include-untracked -- ':/' ':!/[.]qory/*'`, and end as "Points" of `running-a-workflow` lists,
 with one `run_again` point, the line of this section, and `changes-requested`.
 <!-- shortcut: a session that `resume` started counts no step done before the restart; count
 from `qory.start_commits` once qory writes it. -->
@@ -263,7 +263,7 @@ Set no value of the variable: take none from `.env.example`, and guess none.
 
 Run `step end <id> failed --report <file>`, with the newest report of the agent and one
 `--attempt` per start of an attempt of the step. Skip "The submission", run `git stash push
---include-untracked -- ':/' ':!/.qory'`, and end as "Points" of `running-a-workflow` lists,
+--include-untracked -- ':/' ':!/[.]qory/*'`, and end as "Points" of `running-a-workflow` lists,
 with `changes-requested` and one `go_back` point: "The approved acceptance checks were
 lost."
 
@@ -342,7 +342,7 @@ criterion for a screen change: `, or the path of the writer's "Blocked:" line.
      and this step for each new path outside the Files.
   2. Run `step end <id> failed --report <folder>/.reports/outside-files.md`, with one
      `--attempt` per start of an attempt of the step.
-  3. Run `git stash push --include-untracked -- ':/' ':!/.qory'`, and end as steps 2 and 3
+  3. Run `git stash push --include-untracked -- ':/' ':!/[.]qory/*'`, and end as steps 2 and 3
      of "A plan that must change" list.
 - **The writer's line** `Blocked: needs a demo criterion for a screen change: <path>`: end
   as "A plan that must change" lists.

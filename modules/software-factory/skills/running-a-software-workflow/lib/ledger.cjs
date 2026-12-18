@@ -425,9 +425,9 @@ module.exports = (lib) => {
     if (files.length && last && last.state === 'failed') {
       const cause = `The failed step ${last.id} left ${count(files.length)} changed.`;
       return { findings: [folder === '.'
-        ? `Run git stash push --include-untracked -- ':/' ':!/.qory', then step begin ` +
+        ? `Run git stash push --include-untracked -- ':/' ':!/[.]qory/*', then step begin ` +
           `again.\n${cause}`
-        : elsewhere("stash push --include-untracked -- ':/' ':!/.qory'", cause)], members: {},
+        : elsewhere("stash push --include-untracked -- ':/' ':!/[.]qory/*'", cause)], members: {},
       answer: true };
     }
     if (files.length) {
