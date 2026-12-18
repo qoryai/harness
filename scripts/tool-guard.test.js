@@ -19,9 +19,12 @@ const lockCache = require(path.join(MODULES, 'core', 'skills', 'running-a-workfl
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const guardModule = require(path.join(HOOKS, 'tool-guard.cjs'));
 const { clearCache } = require(path.join(HOOKS, 'end-gate.cjs'));
-// The first line of each deny of reports-guard.cjs for a shell command that reaches .reports/.
+// The start of the deny of reports-guard.cjs for a shell command that writes into .reports/,
+// and the end of the one for a program whose writes the guard cannot read, before and after
+// the name of the program.
 const reportsGuard = require(path.join(HOOKS, 'reports-guard.cjs'));
-const SHELL_START = reportsGuard.SHELL_REASON.split('\n')[0];
+const SHELL_START = reportsGuard.shellWriteReason('\0').split('\0')[0];
+const OPAQUE_END = reportsGuard.shellOpaqueReason('\0').split('\0')[1];
 const { lockedFiles, patchPaths, budget, writesOf } = guardModule;
 const { shSpawn } = require('./sh-fakes.js');
 // The runtime adapters, by the name that a test passes as runtime. A call with no runtime, or
@@ -2396,12 +2399,21 @@ test('each entry file prints the deny of its runtime', () => {
     content: '{}' }, 'implementer')), 'Write no file under .reports/');
   denied(run('claude', claude('Edit', { file_path: `${RUN_FOLDER}/.reports/starts.json.lock` },
     'implementer')), 'Write no file under .reports/');
-  // checks.cjs of the harness alone is the one command that reaches .reports/.
+  // checks.cjs of the harness passes, also with other commands around it, as in run 44, where
+  // a read of .reports/ after it was denied; python3 -c with a path under .reports/ is denied.
   const checks = path.join(home, 'modules', 'core', 'skills', 'running-a-workflow', 'checks.cjs');
+  const python = `rm -rf ${RUN_FOLDER}/.film/pages/; python3 -c "import json;d=json.load(` +
+    `open('${RUN_FOLDER}/.reports/build-ledger.json'));print(d['steps'][-1])" 2>&1 | head -5`;
   for (const runtime of ['claude', 'codex']) {
-    const input = (runtime === 'claude' ? claude : codex)('Bash',
-      { command: `node ${checks} end ${RUN_FOLDER}/.reports/results.json` }, 'implementer');
-    assert.equal(run(runtime, input), null, runtime);
+    const make = runtime === 'claude' ? claude : codex;
+    for (const command of [`node ${checks} end ${RUN_FOLDER}/.reports/results.json`,
+      `${checks} feedback points; echo "exit $?"; ls ${RUN_FOLDER} ${RUN_FOLDER}/.reports 2>&1 ` +
+        '| head',
+      `${checks} report a ${RUN_FOLDER}/.reports/a-1.md && ls ${RUN_FOLDER}/.reports`]) {
+      assert.equal(run(runtime, make('Bash', { command }, 'implementer')), null, command);
+    }
+    assert.equal(run(runtime, make('Bash', { command: python }, 'implementer'))
+      .permissionDecisionReason, reportsGuard.shellOpaqueReason('python3'), runtime);
   }
 });
 
@@ -3060,17 +3072,19 @@ test('a ~ at the start of a word is the home folder, as the shell expands it', (
 test('a call that reaches .reports/ is denied on Claude Code and on Codex', () => {
   const shell = SHELL_START;
   const starts = (reason, start) => firstLine(reason, start);
-  // The text sends an agent's .md report to the file write tool, by no runtime's name for it,
-  // and keeps the shell for checks.cjs, which makes the folder.
-  const text = reportsGuard.SHELL_REASON;
-  // The first line sends the .md report to the file write tool, and allows the checks.cjs
-  // command that a skill gives with a .reports/ path, with nothing after it, such as
-  // "; echo $?".
-  assert.ok(text.startsWith('Write an agent\'s .md report with a file write tool; run ' +
-    'checks.cjs alone, with nothing after it.\n'), text);
-  assert.ok(text.split('\n')[0].length <= 100, text);
-  assert.match(text, /in a shell, only checks\.cjs reaches \.reports\//i);
-  assert.doesNotMatch(text, /Write tool|write_file|apply_patch|Edit tool/);
+  // Each deny of a shell command is one line that names the program, and no runtime's name
+  // for a write tool.
+  assert.equal(reportsGuard.shellWriteReason('rm'),
+    'This command writes into .reports/ with rm; write files there with your file tool.');
+  assert.equal(reportsGuard.shellWriteReason('a redirect'),
+    'This command writes into .reports/ with a redirect; write files there with your file tool.');
+  assert.equal(reportsGuard.shellOpaqueReason('python3'),
+    'python3 can write files the guard cannot read; read .reports/ with cat or jq.');
+  assert.equal(reportsGuard.shellOpaqueReason(null),
+    'This command can write files the guard cannot read; read .reports/ with cat or jq.');
+  for (const text of [reportsGuard.shellWriteReason('rm'), reportsGuard.shellOpaqueReason('rm')]) {
+    assert.doesNotMatch(text, /\n|Write tool|write_file|apply_patch|Edit tool/, text);
+  }
   for (const make of [claude, codex]) {
     for (const command of ['echo {} > .qory/artifacts/.reports/results.json',
       'rm -rf .qory/artifacts/.reports', 'mkdir -p .qory/artifacts/.reports',
@@ -3084,29 +3098,82 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       'implementer')), shell);
     // A call of read-only commands only reads .reports/, as the running-checks skill says.
     for (const command of ['ls .reports', 'cat .qory/artifacts/.reports/build-ledger.json',
+      "jq '.steps | length' .qory/artifacts/.reports/build-ledger.json",
       'tail .qory/artifacts/.reports/runs/x.log', 'grep -rn red .qory/artifacts/.reports/runs',
       'cd .qory/artifacts && head -n 20 .reports/results.json', 'ls .qory/artifacts/.r*']) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
     }
+    // Each other write names its program on both runtimes, and outside a run nothing is denied.
+    for (const [command, tool] of [['echo x >> .reports/a.md', 'a redirect'], ['tee .reports/x', 'tee'],
+      ['cp a .reports/', 'cp'], ['mv .reports/a b', 'mv'], ['rm .reports/a.json', 'rm'],
+      ["sed -i 's/a/b/' .reports/a.md", 'sed'], ["sh -c 'echo x > .reports/a'", 'a redirect'],
+      ['echo "$(ls; rm .reports/end.json)"', 'rm'], ['cd .qory/artifacts/.reports && rm a.json', 'rm']]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellWriteReason(tool), command);
+      assert.equal(guard(make('Bash', { command }, 'implementer'), {}), null, command);
+    }
+    assert.equal(guard(make('Bash', { command: 'node -e "require(\'fs\').writeFileSync(' +
+      '\'.reports/a.json\', \'x\')"' }, 'implementer')), reportsGuard.shellOpaqueReason('node'));
     // A | or line break inside single quotes is text, as in the grep of run 30.
     const log = '.qory/artifacts/.reports/runs/x-0.log';
     for (const command of [`grep -n -I -- 'passed\\|failed (' ${log}`, `grep -n 'a\nb' ${log}`]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
     }
-    // Every other form keeps the strict reading.
-    for (const command of [`grep -n 'a|b' ${log} | tee copy.log`, `grep -n $'a|b' ${log}`,
-      `grep -n 'a|b' \\\n${log}`, `grep -n 'a|b' "$(rm -rf x)" ${log}`,
-      `grep -n 'a|b' "\`rm -rf x\`" ${log}`, `cat \`cat 'b\` ; rm ${log} ; cat \`c' x\``,
-      `grep -n 'a|b' $(rm -rf x) ${log}`,
-      "(( true ' )) ; rm -rf .qory/artifacts/.reports ; (( ' ))",
-      "(( echo ' )) ; echo forged > .qory/artifacts/.reports/f.json ; (( ' ))",
-      "ls ; (( true ' )) ; mv .qory/artifacts/.reports/f.json g ; (( ' ))"]) {
-      starts(guard(make('Bash', { command }, 'implementer')), shell);
+    // A copy out of .reports/ reaches no file in .reports/.
+    assert.equal(guard(make('Bash', { command: 'cat .qory/artifacts/.reports/f.json > copy.json' },
+      'implementer')), null);
+    // A write that a backtick or a (( hides behind a quote is read, as the shell reads it.
+    for (const [command, tool] of [[`cat \`cat 'b\` ; rm ${log} ; cat \`c' x\``, 'rm'],
+      ["(( true ' )) ; rm -rf .qory/artifacts/.reports ; (( ' ))", 'rm'],
+      ["(( echo ' )) ; echo forged > .qory/artifacts/.reports/f.json ; (( ' ))", 'a redirect'],
+      ["ls ; (( true ' )) ; mv .qory/artifacts/.reports/f.json g ; (( ' ))", 'mv']]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellWriteReason(tool), command);
     }
-    for (const command of ['cat .qory/artifacts/.reports/f.json > copy.json',
-      'ls .qory/artifacts/.reports | xargs rm', 'rg --pre rm x .qory/artifacts/.reports',
-      'sort -o .qory/artifacts/.reports/f.json x']) {
-      starts(guard(make('Bash', { command }, 'implementer')), shell);
+    // A command substitution is read as a command of its own: its write into .reports/ is
+    // denied, and a read with a quoted | in it passes.
+    for (const command of [`grep -n 'a|b' "$(rm -rf ${log})" x`,
+      `grep -n 'a|b' "\`rm -rf ${log}\`" x`, `grep -n 'a|b' $(rm -rf ${log}) x`]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellWriteReason('rm'), command);
+    }
+    // A redirect glued to its target, or after a quote with a ; | ( or ), writes into
+    // .reports/; a program with .reports in the text of any command of the call is denied.
+    for (const command of [
+      'echo x >.reports/a.json',
+      'cat /tmp/x 1>.reports/a.json',
+      'cat /tmp/x &>.reports/a.json',
+      'cat /tmp/x &>>.reports/a.json',
+      'cat /tmp/x >|.reports/a.json',
+      'cat /tmp/x 1<>.reports/a.json',
+      'cat /tmp/x <>.reports/a.json',
+      'exec 3>.reports/a.json; echo x >&3',
+      'gunzip -c /tmp/x.gz >.reports/a.json',
+      'echo "a; cat" > .reports/a.md',
+      'echo "x | cat" > .reports/a.md',
+      'echo "done; ls" >> .reports/end.json',
+      'echo "see (ls) cat" > .reports/a.md',
+      'echo "step (1) done" > .reports/a.md']) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellWriteReason('a redirect'), command);
+    }
+    for (const [command, tool] of [
+      ['cd .reports && python3 w.py', 'python3'],
+      ['cd .reports; python3 /tmp/w.py', 'python3'],
+      ['pushd .reports && make', 'make'],
+      ['ls .reports; python3 /tmp/w.py', 'python3'],
+      ['cat .reports/a.json; python3 /tmp/w.py', 'python3'],
+      ['cd .reports && curl -o a.json http://x', 'curl'],
+      ['cd .reports && node -r /tmp/e.js /x/checks.cjs', 'node']]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellOpaqueReason(tool), command);
+    }
+    // A program whose writes the guard cannot read is denied.
+    for (const [command, tool] of [['ls .qory/artifacts/.reports | xargs rm', 'xargs rm'],
+      ['rg --pre rm x .qory/artifacts/.reports', 'rg'],
+      ['sort -o .qory/artifacts/.reports/f.json x', 'sort']]) {
+      assert.equal(guard(make('Bash', { command }, 'implementer')),
+        reportsGuard.shellOpaqueReason(tool), command);
     }
     // A * matches no leading dot, so it reaches no .reports folder.
     for (const command of ['ls .qory/artifacts/*', 'rm x{a,b}', 'cat src/*.ts',
@@ -3153,9 +3220,8 @@ test('a write through a dangling link into .qory/build/ is denied', () => {
 test('the first line of each deny has at most 100 characters and says what to do', () => {
   const reports = require(path.join(HOOKS, 'reports-guard.cjs'));
   const texts = { ...guardModule.REASONS, WRITE_REASON: reports.WRITE_REASON,
-    SHELL_REASON: reports.SHELL_REASON, FAILED_REASON: reports.FAILED_REASON,
-    SPECIAL_REASON: reports.SPECIAL_REASON };
-  assert.ok(Object.keys(texts).length >= 22, Object.keys(texts).join(' '));
+    FAILED_REASON: reports.FAILED_REASON, SPECIAL_REASON: reports.SPECIAL_REASON };
+  assert.ok(Object.keys(texts).length >= 21, Object.keys(texts).join(' '));
   for (const [name, text] of Object.entries(texts)) {
     const [first, ...rest] = text.split('\n');
     assert.ok(first.length <= 100, `${name}: ${first.length} characters: ${first}`);
@@ -3163,11 +3229,16 @@ test('the first line of each deny has at most 100 characters and says what to do
     assert.match(first, /^[A-Z][a-z]+[ ,]/, name);
     assert.ok(rest.length > 0, `${name} has a second line`);
   }
+  // The shell denies of .reports/ are one line each, which names the program or the redirect.
+  for (const tool of ['rm', 'a redirect', 'python3']) {
+    for (const text of [reports.shellWriteReason(tool), reports.shellOpaqueReason(tool)]) {
+      assert.ok(!text.includes('\n') && text.length <= 100, `${text.length} characters: ${text}`);
+    }
+  }
 });
 
 test('a read-only command with a variable setting is opaque', () => {
   const opaque = 'Run the checks with no file path or';
-  const reports = SHELL_START;
   const set = (target) => [`printf '\\x2d-pre=rm' | RIPGREP_CONFIG_PATH=/dev/stdin rg x ${target}`,
     `export RIPGREP_CONFIG_PATH=/dev/stdin; rg x ${target}`,
     `env RIPGREP_CONFIG_PATH=/dev/stdin rg x ${target}`, `declare -x R=1; rg x ${target}`,
@@ -3182,7 +3253,8 @@ test('a read-only command with a variable setting is opaque', () => {
       firstLine(guard(make('Bash', { command }, 'implementer')), 'Leave .qory/build/ as it is');
     }
     for (const command of set('.qory/artifacts/.reports')) {
-      firstLine(guard(make('Bash', { command }, 'implementer')), reports);
+      const reason = guard(make('Bash', { command }, 'implementer'));
+      assert.ok(reason && reason.endsWith(OPAQUE_END), `${command}: ${reason}`);
     }
     // A variable before another command, or exported for a path that reaches nothing, passes.
     for (const command of ['rg x checks', 'LC_ALL=C grep -rn x src', 'export X=1; rg x src',
@@ -3665,8 +3737,11 @@ test('a disk that ignores case reads U+017F as s and U+212A as k: the guard does
       reports.WRITE_REASON, file);
   }
   const shell = (command) => reports.decide({ kind: 'shell', args: { command }, env: RUN });
-  for (const command of ['rm .reportſ/end.json', 'cat ".reportſ"', 'cd x/.REPORTſ']) {
+  for (const command of ['rm .reportſ/end.json', 'rm -r x/.REPORTſ']) {
     assert.ok(shell(command).startsWith(SHELL_START), command);
+  }
+  for (const command of ['cat ".reportſ"', 'cd x/.REPORTſ']) {
+    assert.equal(shell(command), null, command);
   }
   // Near misses stay open: another letter, and the folder without its slash.
   for (const file of ['.reportſ', '.reportz/end.json', '.reports/end.jsonſ',
@@ -3816,7 +3891,8 @@ test('the first word of a command is read only as a file of the size of checks.c
     const report = (file) => reports.decide({ ...run,
       args: { command: `${file} report a .reports/a-1.md` } });
     assert.equal(report(path.join(dir, 'same.cjs')), null);
-    assert.ok(report(path.join(dir, 'changed.cjs')).startsWith(SHELL_START));
+    assert.equal(report(path.join(dir, 'changed.cjs')),
+      reportsGuard.shellOpaqueReason('changed.cjs'));
   } finally {
     fs.readFileSync = readFileSync;
     fs.readSync = readSync;

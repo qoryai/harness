@@ -11,9 +11,9 @@
 //   the cache of the run that lib/lock-cache.cjs keeps;
 // - a write below $QORY_HARNESS_HOME when it lies below the working folder, where the guard
 //   runs from and reads the file of each agent;
-// - a write of .reports/*.json and a shell command whose text names .reports/, other than
-//   checks.cjs alone and a command of read-only commands, as readsOnlyCall reads it, by the
-//   rules of reports-guard.cjs;
+// - a write of .reports/*.json, a shell command that writes into .reports/ and one that names
+//   .reports/ with a command whose writes the guard cannot read, other than checks.cjs, by the
+//   rules of reports-guard.cjs, which reads the command with writesInto;
 // - a write from the main session, a call for which agent of the adapter returns null,
 //   outside the artifact folder. A reviewer of a change and the agent of a hook, which qory
 //   starts as the main agent of its session with qory.review or qory.hook_session in
@@ -398,6 +398,82 @@ function shellArgs(segment) {
   // matchAll reads a copy of SHELL_C, so the lastIndex of SHELL_C stays 0 for other reads.
   const [match] = segment.text.matchAll(SHELL_C);
   return match !== undefined && segment.text.slice(match.index + match[0].length).trim() !== '';
+}
+
+// writesInto returns { how, tool } for command, a shell command, when it can write into a
+// folder whose path named matches, or null. It reads the command as readShell reads a write
+// of a locked file, with each such folder as the target: a folder that a word of the command
+// names, from the folders that the command runs in, and a folder that it runs in after a cd.
+// how is 'write' for a command that pathHits finds to write in the folder, or that writes
+// finds to write a name of it, with tool the name of the program or 'a redirect'. how is
+// 'opaque' for a call whose dark command, as darkOf finds it, comes with named in the text of
+// a command that darkOf reads, with tool the name of that program, or null for a first word
+// that is empty; a call of read-only commands, as readsOnlyCall reads it, has none. A command
+// for which skip returns true is never dark, as checks.cjs, which writes into the folder.
+// For the dark command, the text of each command of the call counts, also a read that
+// readShell leaves out. segments also cuts a command at a ; | ( or ) in quotes, so a
+// redirect is also read as if its command had no quotes, as looseTargets reads it: a target
+// that named matches is a write. With no meter, the work spends from a budget that ends at
+// until, a time of the clock now.
+function writesInto(command, named, { skip = () => false, now = Date.now,
+  until = now() + TIME_LIMIT } = {}) {
+  const read = () => {
+    const text = dropBodies(command);
+    const cwd = process.cwd();
+    const all = segments(text, cwd);
+    const how = { realOf: real, spend: (units) => charge(units), cwd, listed: new Map(),
+      fold: (full) => full };
+    if (all.some((one) => looseTargets(one.text).some((word) => named.test(word)))) {
+      return { how: 'write', tool: 'a redirect' };
+    }
+    const folders = foldersOf(all, named);
+    for (const one of all.filter(segmentWrites)) {
+      if (!folders.some((full) => pathHits(one, full, true, how) ||
+        names(full, one.cwds, cwd).some((name) => writes(one, name)))) continue;
+      const tool = path.basename(plainWords(one.words)[0] || '');
+      const writer = WRITERS.has(tool) || subWrites(one.words) || inPlace(tool, one.words) ||
+        findParts(one.words).writes;
+      return { how: 'write', tool: writer ? tool : 'a redirect' };
+    }
+    if (readsOnlyCall(text, cwd)) return null;
+    const { dark, read: readOf } = darkOf(text, all, cwd, skip);
+    if (!dark || ![...all, ...readOf()].some((one) => named.test(one.text))) return null;
+    const fed = FED.exec(fedText(dark.text));
+    const name = path.basename(dark.words[0] || '');
+    return { how: 'opaque', tool: name ? `${fed ? `${fed[2]} ` : ''}${name}` : null };
+  };
+  return meter ? read() : metered(budget(until, WAIT_LIMIT, now), read);
+}
+
+// looseTargets returns the word after each >, >>, >|, >& and <> of text, as the shell would
+// read it with no quotes in text, without its quotes and backslashes. A >& to a stream, as
+// in 2>&1, and a stream such as /dev/null, write no file.
+function looseTargets(text) {
+  charge(1 + (text.length >> 8));
+  return [...text.matchAll(/>>?[|&]?[ \t]*(\S*)/g)].map((match) => match[1].replace(/['"\\]/g, ''))
+    .filter((word) => !/^\d*-?$/.test(word) && !NO_FILE.test(word));
+}
+
+// foldersOf returns the full paths of the folders whose path named matches that the commands
+// of all, the segments of a call, reach: the part of a word up to the end of the name that
+// named matches, from each folder that the command runs in, and each such folder that the
+// command runs in. A word with a redirect, as in >.reports/a.json, counts from its target.
+function foldersOf(all, named) {
+  const out = new Set();
+  for (const one of all) {
+    for (const from of one.cwds) {
+      for (const each of [...plainWords(one.words), ...redirectTargets(one), from]) {
+        charge(1 + (each.length >> 8));
+        const word = each.slice(Math.max(each.lastIndexOf('>'), each.lastIndexOf('<')) + 1)
+          .replace(/^[|&]/, '');
+        const at = word.search(named);
+        if (at < 0) continue;
+        const end = word.indexOf('/', at + 1);
+        out.add(path.resolve(from, end < 0 ? word : word.slice(0, end)));
+      }
+    }
+  }
+  return [...out];
 }
 
 // The commands that make or move entries at a destination, any of which can be a link: a
@@ -2385,17 +2461,20 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
       `${reviewShown(who.type)}.` : null;
   }
   if (call.kind !== 'write' && call.kind !== 'shell') return null;
-  // reports-guard.cjs denies a write of .reports/*.json and a shell command that names
-  // .reports/ other than checks.cjs alone, with the same reasons on each runtime. It reads a
-  // shell command without the bodies that dropBodies finds to be text, which no command runs.
+  // reports-guard.cjs denies a write of .reports/*.json, a shell command that writes into
+  // .reports/ and one that names .reports/ with a command whose writes the guard cannot read,
+  // with the same reasons on each runtime. It reads a shell command without the
+  // bodies that dropBodies finds to be text, which no command runs.
   const args = call.form === 'patch' ? { paths: call.paths }
     : call.kind === 'shell' ? { command: dropBodies(call.command) } : call.input;
   // The files of a patch that the shell call runs are checked as those of a patch write, as
   // dropBodies drops the patch, a body that apply_patch reads.
-  // A shell command of read-only commands only reads .reports/, as a reader of a locked file.
+  // A shell command of read-only commands gets only the deny of a write into .reports/, as
+  // a reader of a locked file gets only that of a write.
   const given = adapter.cwd(input);
   const reads = call.kind === 'shell' && readsOnlyCall(call.command, callFolder(given));
-  const reports = (reads ? null : reportsGuard.decide({ kind: call.kind, env, script, args })) ||
+  const reports = (reads ? reportsGuard.reportsShell(args.command, env, script)
+    : reportsGuard.decide({ kind: call.kind, env, script, args })) ||
     (call.kind === 'shell' && call.paths.length
       ? reportsGuard.decide({ kind: 'write', env, script, args: { paths: call.paths } }) : null);
   if (reports) return reports;
@@ -2813,14 +2892,13 @@ function reaches(parts, files, folder, root, { realOf, fold, spend, cwd }) {
   return null;
 }
 
-// readShell returns the reason to deny a shell command: it writes .qory/build/, home, the
-// harness home below the working folder, or a file of the lock, as its text shows, or an
-// opaque command of it reaches one of them. lockOf returns the files of the lock; with nocase,
-// a name matches in any case. It spends a unit of spend for each comparison.
-function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
-  spend(command.length >> 10);
-  const all = segments(command, cwd);
-  const parts = all.filter(segmentWrites);
+// darkOf returns { dark, read } for command, a shell command, and all, its segments from cwd.
+// dark is the first command whose writes the guard does not read, or null: an opaque one, a
+// writer or an opaque command that xargs or parallel runs, a shell with words after its -c
+// text, one whose first word is odd, or the first of a call that renames commands. read
+// returns the commands whose text counts for dark, as readShell reads them. A command for
+// which skip returns true is never dark.
+function darkOf(command, all, cwd, skip = null) {
   // A writer or an opaque command that xargs or parallel runs takes its paths from its
   // input, which the guard does not read. $QORY_HARNESS_HOME, the path of the checks
   // script, is plain when the call names QORY_HARNESS_HOME nowhere else, so nothing in it
@@ -2843,9 +2921,34 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   const odd = oddHead(all.heads, named);
   const renames = DEFINITION.test(command) || all.heads.some(({ first }) =>
     NAME_TABLES.has((/^([A-Za-z_]\w*)(?:\[[^\]]*\])?\+?=/.exec(first) || [])[1]));
-  const dark = all.find(opaque) || all.find((one) => FED.test(fedText(one.text)) &&
-    (segmentWrites(one) || opaque(one))) || all.find(shellArgs) ||
-    all.find((one) => oddWord(one.text)) || (renames && all[0]);
+  const pool = skip ? all.filter((one) => !skip(one.text)) : all;
+  const dark = pool.find(opaque) || pool.find((one) => FED.test(fedText(one.text)) &&
+    (segmentWrites(one) || opaque(one))) || pool.find(shellArgs) ||
+    pool.find((one) => oddWord(one.text)) || (renames && pool[0]);
+  const read = () => {
+    const plain = named ? homeless : command;
+    // In a call that is not plain, a variable setting with no command counts too, as in
+    // `X=<file>; node y.js "$X"`: its text, and each word of its value as the shell unquotes
+    // it, as in X=chec""ks/a.ts.
+    const sets = command.match(/(?:^|[\s;&|()])[A-Za-z_]\w*=[^;&|\n]*/g) || [];
+    const values = sets.flatMap((one) => one.slice(one.indexOf('=') + 1).split(/\s+/))
+      .filter(Boolean);
+    return PASSES_ON.test(plain) || odd !== undefined || renames
+      ? [...all, { text: sets.join('\n'), words: values, cwds: [cwd] }]
+      : all.filter((one) => !readsQuietly(one));
+  };
+  return { dark: dark || null, read };
+}
+
+// readShell returns the reason to deny a shell command: it writes .qory/build/, home, the
+// harness home below the working folder, or a file of the lock, as its text shows, or an
+// opaque command of it reaches one of them. lockOf returns the files of the lock; with nocase,
+// a name matches in any case. It spends a unit of spend for each comparison.
+function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
+  spend(command.length >> 10);
+  const all = segments(command, cwd);
+  const parts = all.filter(segmentWrites);
+  const { dark, read: readOf } = darkOf(command, all, cwd);
   if (!parts.length && !dark) return null;
   const cwds = [...new Set(parts.flatMap((one) => one.cwds))];
   const known = new Map();
@@ -2887,16 +2990,7 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   // plain call has quiet reads: one with a $, a backtick, a pipe, a here-document, coproc or
   // a redirect to a file descriptor above 2 keeps every command, as each can pass a word of
   // one command on to another, and so does one with an oddHead or a function definition.
-  const plain = named ? homeless : command;
-  // In a call that is not plain, a variable setting with no command counts too, as in
-  // `X=<file>; node y.js "$X"`: its text, and each word of its value as the shell unquotes
-  // it, as in X=chec""ks/a.ts.
-  const sets = command.match(/(?:^|[\s;&|()])[A-Za-z_]\w*=[^;&|\n]*/g) || [];
-  const values = sets.flatMap((one) => one.slice(one.indexOf('=') + 1).split(/\s+/))
-    .filter(Boolean);
-  const read = PASSES_ON.test(plain) || odd !== undefined || renames
-    ? [...all, { text: sets.join('\n'), words: values, cwds: [cwd] }]
-    : all.filter((one) => !readsQuietly(one));
+  const read = readOf();
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {
     const shown = under(reached.file, root) ? path.relative(root, reached.file) : reached.file;
@@ -3540,4 +3634,4 @@ const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 
 module.exports = { decide, budget, lockedFiles, patchPaths, callOf, run, reportName, writesOf,
-  linkedAll, LINKED_MOST, throughHome, REASONS };
+  linkedAll, LINKED_MOST, throughHome, writesInto, REASONS };

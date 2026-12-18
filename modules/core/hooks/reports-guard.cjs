@@ -13,11 +13,14 @@
 //   which a word is .env, or becomes .env when the shell removes quotes and backslashes. Gemini
 //   CLI loads .env into its environment, and a hook inherits it, so a variable in it such as
 //   BASH_ENV changes the hook. .env.example passes;
-// - a shell command whose text contains .reports, unless it runs the harness's checks.cjs and
-//   nothing else: the first word, after node, is a path to checks.cjs, or to a copy with the
-//   same bytes, and the command has no ; & | < > ` $( or line break, except a 2>&1 at its end.
-//   decide reads that file only if it has the size of checks.cjs, and denies a first word that
-//   is a device, a pipe or a socket.
+// - a shell command that writes into a folder .reports, and one with .reports in its text and
+//   a command whose writes the guard cannot read, such as python3 -c or a script, as
+//   writesInto of tool-guard.cjs reads a write of a locked file, on every runtime. Plain reads
+//   such as cat, jq and ls pass, and so does checks.cjs of the harness with other commands before
+//   or after it: the first word, after node, is a path to checks.cjs, or to a copy with the
+//   same bytes. A redirect from checks.cjs into .reports is a write. decide reads that file
+//   only if it has the size of checks.cjs, and denies a first word that is a device, a pipe or
+//   a socket.
 // decide reads the text of a call and runs no shell, so a name that a glob, braces, a ~, a
 // variable or a script builds passes. A hook has 10 s: from 8 s after the start of the hook
 // process, safeDecide denies each call without reading it, and a hook process denies the call
@@ -139,9 +142,13 @@ const ENV_SHELL_REASON = 'Name no .env file in the command, such as .gemini/.env
 // The first line of a deny for a command whose first word is a device, a pipe or a socket; the
 // second line contains that word.
 const SPECIAL_REASON = 'Start the command with a program or a script, not a device, pipe or socket.\n';
-const SHELL_REASON = 'Write an agent\'s .md report with a file write tool; run checks.cjs ' +
-  'alone, with nothing after it.\nIn a shell, only checks.cjs reaches .reports/: it makes the ' +
-  'folder and writes the .json files there, which contain the report checks and the counts.';
+// The denies of a shell command that writes into .reports/ with the program tool, or with a
+// redirect, and of one that names .reports/ with a program whose writes the guard cannot read.
+const shellWriteReason = (tool) => `This command writes into .reports/ with ${tool}; write ` +
+  'files there with your file tool.';
+// With no tool, the opaque line names no program.
+const shellOpaqueReason = (tool) => `${tool || 'This command'} can write files the guard ` +
+  'cannot read; read .reports/ with cat or jq.';
 
 // strings returns each [key, text] of value: each string in it, with the key it is under. It
 // walks a list, not a recursion: a call nested 3,000 levels deep overflowed the call stack.
@@ -406,7 +413,8 @@ function decide({ kind, args, env = process.env, script = process.argv[1] }) {
     const command = args !== null && typeof args === 'object' ? args.command : undefined;
     if (typeof command !== 'string') return null;
     if (runsChecks(command, env, script)) return null;
-    if (REPORTS.test(command)) return SHELL_REASON;
+    const reports = reportsShell(command, env, script, false);
+    if (reports) return reports;
     const spelled = words(command).find(({ value }) => ENV_FILE.test(value));
     if (spelled !== undefined) {
       return `${ENV_SHELL_REASON}\nThe shell turns the word ${spelled.raw} into ${spelled.value}.`;
@@ -415,6 +423,23 @@ function decide({ kind, args, env = process.env, script = process.argv[1] }) {
     return special === null ? null : SPECIAL_REASON + special;
   }
   return null;
+}
+
+// reportsShell returns the deny of command, a shell command in a run, that can write into
+// .reports/, as writesInto of tool-guard.cjs reads it, or null. checks.cjs alone passes, and
+// so does checks.cjs as a command of the call, as no command of it is dark. checks is whether
+// command is checks.cjs alone, when the caller has read it already.
+function reportsShell(command, env = process.env, script = process.argv[1], checks = undefined) {
+  if (!env.QORY_RUN_ID || !REPORTS.test(command)) return null;
+  if (checks ?? runsChecks(command, env, script)) return null;
+  // tool-guard.cjs requires this file, so it loads here, after this file has loaded. The read
+  // ends by HOOK_MS of the hook process. No entry file calls decide later, as safeDecide
+  // denies first; another caller gets HOOK_MS from the call.
+  const until = clock() < HOOK_MS ? HOOK_MS : clock() + HOOK_MS;
+  const found = require('./tool-guard.cjs').writesInto(command, REPORTS, {
+    skip: (text) => runsChecks(text, env, script), now: clock, until });
+  if (!found) return null;
+  return found.how === 'opaque' ? shellOpaqueReason(found.tool) : shellWriteReason(found.tool);
 }
 
 // The deny of a call that made decide throw. The second line has the error.
@@ -560,5 +585,6 @@ function safeDecide(call) {
 
 module.exports = { readStdin, readGuardInput, INPUT_REASON, decide, safeDecide, runsChecks,
   withoutRedirect, reportsJson, foldCase,
-  REPORTS, WRITE_REASON, ENV_REASON, ENV_SHELL_REASON, SHELL_REASON, FAILED_REASON,
-  SPECIAL_REASON };
+  REPORTS, WRITE_REASON, ENV_REASON, ENV_SHELL_REASON, shellWriteReason, shellOpaqueReason,
+  reportsShell,
+  FAILED_REASON, SPECIAL_REASON };

@@ -16,25 +16,44 @@ with `./` is relative to the current folder
 ## Commands that the guard denies by design
 
 - The shell rule for `.env` denies a command with the word `.env` as text, such as a
-  message in an `echo`, on all five runtimes, as the rule for `.reports/` does. It also
-  denies a folder named `.env`. So `echo .env >> .gitignore` and
-  `printf '.env\n' >> .gitignore` are denied. A patch or a write tool can add the line
-  `.env` to `.gitignore`: the guard reads only the file headers of a patch
-  (`hooks/reports-guard.cjs:104-107`), and the text that a write tool writes is no path.
+  message in an `echo`, on all five runtimes. It also denies a folder named `.env`. So
+  `echo .env >> .gitignore` and `printf '.env\n' >> .gitignore` are denied. A patch or a
+  write tool can add the line `.env` to `.gitignore`: the guard reads only the file headers
+  of a patch (`hooks/reports-guard.cjs:107-110`), and the text that a write tool writes is
+  no path.
 - A command reaches `.env` past the guard when it applies a patch from a file, such as
   `patch -p1 < fix.patch`: its text has no `.env`. The here-document form is denied. In a
-  run on Claude Code and Codex, the tool guard does not read a command of read-only
-  programs, as for `.reports/`, so `cat .env` passes there.
+  run on Claude Code and Codex, the tool guard reads a command of read-only programs only
+  for a write into `.reports/`, so `cat .env` passes there.
+
+## Shell commands that name .reports
+
+- In run 44, the guard denied `checks.cjs feedback points; echo "exit $?"; ls .reports`,
+  because it passed `checks.cjs` only with nothing before or after it, and its deny told the
+  agent to write its report with a file write tool. So the guard reads a command as the tool
+  guard reads a write of a locked file, with each `.reports` folder of the command as the
+  target (`hooks/tool-guard.cjs`, `writesInto`): it denies a write into `.reports/`, and a
+  program whose writes it cannot read, such as `python3 -c` or `sh`, in a call with
+  `.reports` in the text of any command, also a `cd` or a read. `checks.cjs` is no such
+  program. A redirect is also read as if its command had no quotes, as the guard splits
+  `echo "a; b" > .reports/a.md` at the quoted `;`. Each deny names the program, or the
+  redirect, so `checks.cjs ... > .reports/a.json` is denied for its redirect.
+- Gemini CLI, Cursor and Copilot CLI run `reports-guard.cjs` without the tool guard, so
+  `decide` loads `writesInto` from `hooks/tool-guard.cjs` when the command contains
+  `.reports`. All five runtimes read a command with one parser.
+- As for a locked file, a path that a variable builds passes, as in `D=.reports;
+  rm $D/a.json` and `for f in .reports/*.json; do rm "$f"; done`: the guard reads the text
+  of the command and runs no shell.
 
 ## The time and size limits of one hook
 
 - A call of 80 MB on Cursor, and a field of 40 MB before a `.reports` write on Copilot CLI,
   ran past the 10 s of the hook, although the guard read the 8 s clock before the call. So
   the guard adds up the length of the text before it reads any text, and denies a call past
-  8 MiB (`hooks/reports-guard.cjs:430-433`).
+  8 MiB (`hooks/reports-guard.cjs:455-458`).
 - `/dev/zero` as the first word of a command made the hook grow to 44.8 GB, and a FIFO would
   block it. So the guard reads that word as a file only when it is a regular file of the
-  size of `checks.cjs` (`hooks/reports-guard.cjs:224-229`).
+  size of `checks.cjs` (`hooks/reports-guard.cjs:231-236`).
 
 ## When a hook fails
 
@@ -48,7 +67,7 @@ The documentation of each runtime says this about a hook that fails:
   preToolUse hook (hook errored)".
 
 So each entry file of Gemini CLI, Cursor and Copilot CLI calls `safeDecide`
-(`hooks/reports-guard.cjs:423-425`). When `decide` throws, the entry file prints the deny
+(`hooks/reports-guard.cjs:448-450`). When `decide` throws, the entry file prints the deny
 of its runtime and exits with the code that blocks there: 2 on Cursor. The entry file cannot
 catch a crash outside `decide`, such as running out of memory or an error before
 `safeDecide`.
