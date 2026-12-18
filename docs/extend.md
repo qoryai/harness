@@ -292,7 +292,7 @@ A demo surface is the part of the product that the demo scripts of Build run on,
   in core's `trusted-checks.json`, as a `result-readers` folder does, or the checks stop with
   exit 3 and run nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). It reads
   its spec as JSON on stdin and writes its result to `resultFile`, as
-  `lib/preflight-run.cjs:1-48` of `running-a-software-workflow` describes. It looks for the
+  `lib/preflight-run.cjs:1-49` of `running-a-software-workflow` describes. It looks for the
   tool of the surface first: with none, its result has `missing`, `{ part, first, why, text,
   fix }`, and a run of a script starts no app. With `serve` null it only looks for its tool:
   `film` asks so before it clears the folder of its film, and `preflight` with no serve
