@@ -2786,7 +2786,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Each track in `process.yaml` has a one-line `description` of at most 100 characters and
+- Each track in `process.yaml` has a one-line `description` of at most 80 characters and
   an optional `hint` of at most 300, which Qory Apiary shows behind an icon. The schema
   types the tracks. The reason for a track is one short sentence of about 12 words.
 - A finding is `blocking` only when it breaks an acceptance criterion, loses data, opens a

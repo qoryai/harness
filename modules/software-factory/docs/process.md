@@ -85,7 +85,7 @@ the work" in `skills/workflow-analyze-feedback/SKILL.md`):
   Explore's gate offers `standard` and `fast-track` (`process.yaml:57`), so every later
   stage may have a condition on either.
 - Each track under `tracks` (`process.yaml:24-31`) has an `id`, a `name`, a `description`
-  of one line of at most 100 characters, and an optional `hint` of plain text of at most 300
+  of one line of at most 80 characters, and an optional `hint` of plain text of at most 300
   characters. At the gate, Qory Apiary shows the name with the description, and the hint
   behind an icon.
 - `when` skips the item while its condition is not met, and `unless` while it is met. A
