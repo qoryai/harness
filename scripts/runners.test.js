@@ -4683,10 +4683,10 @@ test('rerun templates: rerunCommand puts each field in a positional parameter, a
 });
 
 // rerunTool returns a checkout whose tool/junit.js writes out/r.xml: with no argument, a passed
-// test and a failed test named failed, of the file tests/a.test.js unless noFile; with
-// arguments, one test named by its first argument, which passes unless still is set, and each
-// argument as a line of out/args.txt.
-function rerunTool(failed, { noFile = false, still = false } = {}) {
+// test and a failed test named failed, of the file tests/a.test.js unless noFile, and of the
+// class classname; with arguments, one test named by its first argument, which passes unless
+// still is set, and each argument as a line of out/args.txt.
+function rerunTool(failed, { noFile = false, still = false, classname = 'suite' } = {}) {
   const dir = fs.mkdtempSync(path.join(tmp, 'rerun-'));
   fs.mkdirSync(path.join(dir, 'tool'));
   fs.mkdirSync(path.join(dir, 'out'));
@@ -4694,7 +4694,7 @@ function rerunTool(failed, { noFile = false, still = false } = {}) {
 const xml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const args = process.argv.slice(2);
 const file = ${noFile ? "''" : "' file=\"tests/a.test.js\"'"};
-const one = (name, failed) => \`<testcase classname="suite" name="\${xml(name)}"\${file}>\` +
+const one = (name, failed) => \`<testcase classname="${classname}" name="\${xml(name)}"\${file}>\` +
   (failed ? '<failure/>' : '') + '</testcase>';
 const cases = args.length ? one(args[0], ${still}) : one('passed', false) + one(${JSON.stringify(failed)}, true);
 if (args.length) fs.writeFileSync('out/args.txt', args.join('\\n'));
@@ -4749,6 +4749,13 @@ test('rerun templates: a test that fails again alone, or lacks a field, is red',
   assert.deepEqual(outside.findings.at(-1), ['Fix each failed test: none ran again alone.',
     'The result file has a failed test in a file that is not a path of the run, or that git ' +
     'does not track.']);
+  // Catches: a test with no file attribute whose classname is a path of tests, run by a
+  // template with no {file} although that file may not run alone.
+  const byClass = rerunOf(rerunTool('b', { noFile: true, classname: 'tests/a.test.js' }),
+    'node tool/junit.js {name}', () => false);
+  assert.equal(byClass.state, 'red');
+  assert.deepEqual(byClass.findings.at(-1), outside.findings.at(-1));
+  assert.deepEqual(byClass.reruns, []);
 });
 
 // ---- the build plan's Files ----------------------------------------------------------------

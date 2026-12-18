@@ -432,10 +432,9 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
         return noRerun(`${failures.length} tests failed, and at most ${MAX_RERUNS} tests run ` +
           'again.');
       }
-      // A failed test runs alone only from a path of the run, when the result file or
-      // the template gives its file.
-      if (failures.some((test) => (test.file || filled.fields.includes('file')) &&
-        !allowed(fileOf(test)))) {
+      // A failed test runs alone only from a path of the run, when its file is known,
+      // whatever the template has.
+      if (failures.some((test) => fileOf(test) !== null && !allowed(fileOf(test)))) {
         return noRerun(outside);
       }
       runs = failures.map((test) => ({ name: test.name, tests: [test], text: filled.command,
