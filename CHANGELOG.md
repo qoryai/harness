@@ -1595,8 +1595,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   no verb of the checks script runs. A `qory.hook_session` with no usable `report` allows no
   write. The end check runs no check in that session, because qory checks the hook's report
   after its agent exits. `reviewing-changes` takes the report path from
-  `qory.hook_session.report` first, then `qory.review.report`, then the report folder of a
-  review session.
+  `qory.hook_session.report` first, then the report folder of a review session.
 - The review session of Build. `workflow-review-implementation` reviews the change inside
   its session: it starts each member of the group role `reviewers` that `checks.cjs panel`
   starts for the paths of the change, in turn, as agents of the session. `code-reviewer`,
@@ -2253,7 +2252,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   proposal with no push check, so the checks of the fast track bind only walled runs.
 - `reviewing-changes`, a skill of `core` that a reviewer of a change loads. The reviewer
   reads the whole change once per round at a frozen state, has no shell and no network, and
-  writes one JSON file, its report, to the path in `qory.review.report` of `inputs.json`.
+  writes one JSON file, its report, to the path that `inputs.json` names.
   The report has a `reviewer` and a list of findings. Each finding has a `severity` of
   `blocking` or `non-blocking`, a `quote`, a `problem`, a `fix`, a `proof` of at most 1,000
   characters that starts with `failing check`, `failing input` or, only for `non-blocking`,
@@ -2264,8 +2263,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `judging-findings`, a skill of `software-factory` that a reviewer of a change to software
   loads with `reviewing-changes`. It defines a blocking finding as "a bug, a security hole,
   data loss, a broken acceptance criterion or a failing test; every other finding is
-  non-blocking", and lists the values that the run passes the reviewer in `qory.review`:
-  `commit`, `diff`, `suite_result`, `previous_findings`, `build_report` and `report`.
+  non-blocking", and lists the values that the run passes the reviewer: `commit`, `diff`,
+  `suite_result`, `previous_findings`, `build_report` and `report`.
 - `checks.cjs findings open <file>` prints `Fix first: <id> (<severity>, <file>:<line>):
   <point>` for each finding of `open-findings.json`, the findings of the latest round of
   review that qory writes to the inputs folder of the next session, `blocking` ones first. It
@@ -3726,7 +3725,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checkout, and reads the build plan only from `qory.start_artifacts`. The stack test also
   fails a `plan` on a workflow whose access is not `write`.
 - The reviewer agents, `judging-findings`, `reviewing-changes` and the six checking skills
-  read the values of the review from `qory.review`, in a separate session of a reviewer,
+  read the values of the review from `qory.hook_session`, in the session of a hook's agent,
   or from `qory.review_session`, as an agent of a review session.
 - `running-a-workflow` lists both ways of a round of review. The text of the `reviewers`
   key of Build, which was never built, is gone from the docs; the group role `reviewers`
@@ -4630,8 +4629,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and the Verify reviewers named `qory.review`, which qory does not write.
 - On the fast track, a session with no commit and no open finding fails with the one cause
   "the run changed nothing". Before, the skill also gave "the session changed no file".
-- The points "The feedback ... changes the approved criteria." and "The run wrote no text
-  of the change, because ..." no longer claim what a member or qory will do next.
+- The point "The feedback ... changes the approved criteria." and the last line "The run
+  wrote no text of the change, because ..." no longer claim what a member or qory will do
+  next.
 - The Add AC-N option of the question about a screen change with no demo proposes the
   criterion alone. Before, it also proposed the steps of the demo, which a member approved
   and no run kept.
