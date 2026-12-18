@@ -5951,10 +5951,10 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     [targeted(['a'.repeat(201)]), starts('Cut /0/tests/0 of FILE to at most 200 characters.')],
     // Only targeted has tests.
     [[{ kind: 'serve', when: ['x'], command: 'x', tests: ['x'],
-      address: 'http://localhost:3000/' }], starts('Write /0/tests of FILE in another form.')],
+      address: 'http://localhost:3000/' }], starts('Remove /0/tests of FILE.')],
     [[{ kind: 'serve', when: ['x'], command: 'x' }], /^Add the member address to \/0 of /],
     [[{ kind: 'serve', when: ['x'], command: 'x', address: 'http://localhost:3000/',
-      result: RESULT }], starts('Write /0/result of FILE in another form.')],
+      result: RESULT }], starts('Remove /0/result of FILE.')],
     [[{ kind: 'serve', when: [], command: 'x', address: 'http://localhost:3000/' }],
       starts('Give /0/when of FILE at least 1 entry.')],
     [[{ kind: 'serve', when: ['x'], command: 'a | b', address: 'http://localhost:3000/' }],
@@ -6138,7 +6138,7 @@ test('commands: each first line that names a module file keeps at most 100 chara
     [serve({ when: [] }), /^Give \/0\/when of .* at least 1 entry\.$/],
     [serve({ command: 'a | b' }), /^Remove U\+007C from \/0\/command of /],
     [serve({ zz: 1 }), /^Remove the member "zz" from \/0 of /],
-    [serve({ result: RESULT }), /^Write \/0\/result of .* in another form\.$/],
+    [serve({ result: RESULT }), /^Remove \/0\/result of .*\.$/],
   ]) {
     const plugin = commandModules({ [name]: rows });
     assert.match(firstLine(plugin), pattern);
@@ -6606,7 +6606,7 @@ test('commands: a kind that the schema gains takes no placeholder and no tests',
     'that it matches its pattern.\nOnly a targeted command has {path} or {folder}. It is ' +
     '"tool {path}".']);
   const [tests, ...more] = errors({ tests: ['x'] });
-  assert.match(tests, /^Write \/0\/tests of the file in another form\./);
+  assert.match(tests, /^Remove \/0\/tests of the file\./);
   assert.deepEqual(more, []);
 });
 

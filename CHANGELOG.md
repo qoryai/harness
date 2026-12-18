@@ -4623,6 +4623,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A member that a schema forbids, such as `tests` in a `serve` row of `check-commands.json`,
+  gets the finding "Remove <member> of <file>." Before, the finding asked to write the member
+  in another form, and no form passed.
 - The guard of `.reports` reads a shell command as the tool guard reads a write of a locked
   file, with `.reports/` as the target. It denies a command that writes into `.reports/`, and
   one with `.reports` in its text and a program whose writes it cannot read, such as
