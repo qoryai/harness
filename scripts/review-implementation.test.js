@@ -320,7 +320,7 @@ test('each reviewer reads qory.hook_session, or qory.review_session in a review 
     const text = agent(name);
     says(text, 'You write one file: the report, at the path `report` that "The values of the ' +
       'review" of `judging-findings` lists');
-    says(text, 'has neither `qory.review` nor `qory.review_session`');
+    says(text, '- The input file cannot be read or has no `qory.review_session`.');
     says(text, 'In a review session, also `reports` is missing from `qory.review_session`.');
     says(text, '`previous_findings` is given, and the file at its path cannot be read.');
     says(text, 'With no `previous_findings`, the stage has no earlier finding of a reviewer: ' +

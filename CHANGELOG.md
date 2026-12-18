@@ -1894,9 +1894,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts the reviewer of that word. `code-reviewer`, `test-reviewer` and
   `acceptance-reviewer` are no members of the group. The `reviewers` key of Build, which
   makes qory start the group, is not built yet.
-- `acceptance-reviewer` reads `qory.review.submission` of its `inputs.json`, when it
-  exists: the title and the description of the pull request, as qory stores them. A
-  claim in them that the diff or the records of the run do not show is a finding.
+- `acceptance-reviewer` reads the title and the description of the pull request, as qory
+  stores them, when they exist. A claim in them that the diff or the records of the run do
+  not show is a finding.
 - The agent `submission-writer` and the skill `writing-submissions` in `software-factory`.
   The agent writes the title and the four-part description (`## Problem`, `## Change`,
   `## Tests`, `## Disclosed`) of the pull request to `.reports/submission.md`, then
@@ -3849,9 +3849,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     the push, and the end check refuses a file that has one. The type has no `verdict`,
     `ref`, `repositories` or `no_draft` member. In `reference.address`, `system` and `path`
     are both required.
-  - `check submission` is `check pull-request`. `acceptance-reviewer` reads
-    `qory.review.outputs` in place of `qory.review.submission`: the entry for
-    `pull-request` has the `title` and the `text`.
+  - `check submission` is `check pull-request`. `acceptance-reviewer` reads `outputs` of
+    `qory.review_session`: the entry for `pull-request` has the `title` and the `text`.
 - A process with `submit:` or the type `submission` delivers nothing until it is updated to
   the type `pull-request`.
 - One rule for the characters of a string in the JSON Schemas of `software-factory`: a

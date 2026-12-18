@@ -65,7 +65,7 @@ Its proof is a `failing input`: the file and line.
 
 Stop and write no file when a skill cannot be loaded, the write is denied, or:
 
-- The input file cannot be read or has neither `qory.review` nor `qory.review_session`.
+- The input file cannot be read or has no `qory.review_session`.
 
 - `commit`, `diff` or `report` is missing from the values of the review, or the copy at
   `commit` or the file at `diff` cannot be read, also of an entry of `repositories`. In a
