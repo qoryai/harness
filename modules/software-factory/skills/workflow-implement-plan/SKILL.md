@@ -184,7 +184,11 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       targeted checks of the step. A call that exits with 1, a `scope` whose last line
       starts with "Checked", or a `run` whose last line says red, is red. A `run locked`
       that exits with 3 and whose first line starts with `Write the acceptance checks
-      again` ends the step as "Lost acceptance checks" lists.
+      again` ends the step as "Lost acceptance checks" lists. A red `run lint`, `run
+      types`, `run build` or `run targeted` whose output in `.reports/runs/` says that a
+      variable is not set, such as `Missing required env var: SITE_URL`, goes to "A variable
+      that is not set" before any later call. When the report of the agent quotes such lines
+      of such a `run`, do that section in place of that `run`.
    6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
       With exit 1, or a last line that starts with "Froze nothing", the attempt is red; with
       exit 0 and another last line, it is green.
@@ -229,6 +233,31 @@ End with "The run stopped, because the checks still fail after 3 changes to <the
 change d-2, "Send the refund"`, for a deliverable, "the fix of a review finding" for a
 finding of the review, "the fix of a finding of Verify" for a finding of Verify, and `the
 fix of the feedback "<words>"` for a feedback point, with its line `Words of p<N>: <words>`.
+
+## A variable that is not set
+
+Set no value of the variable: take none from `.env.example`, and guess none.
+
+1. Run `<skill folder>/checks.cjs run <kind> --inputs <inputs> --start` once in the step,
+   with the kind, the paths and the `--folder <name>` of that `run`. It runs the check on the
+   start commit. When an earlier attempt of the step ran it, take that result.
+2. When its last line says red and its output says that the same variables are not set:
+   1. Run `step end <id> failed --report <file>`, with the newest report of the agent and
+      one `--attempt` per start of an attempt of the step.
+   2. Commit the change with the two commands of "The end", then run
+      `<skill folder>/checks.cjs revert-attempt --base <base>`, with the `base` of the last
+      row of `steps` in `<folder>/.reports/build-ledger.json`, in the checkout of its
+      `folder`, else in the working folder. qory pushes the commit and its revert, and the
+      next run does the step again as its next pass. With 1, 2 or 3, end as "Failures" lists
+      for the checks script.
+   3. Run `<skill folder>/checks.cjs report-build --variables <names> --inputs <inputs>`,
+      with the names of those variables split by commas, such as `SITE_URL,API_KEY`. With
+      2, 3 or 4, end as "Failures" lists for the checks script.
+   4. Do no later step, skip "The submission", and end as "Points" of `running-a-workflow`
+      lists, from its `check points` on, with the `points.json` of step 2.3, and no other
+      point.
+3. Otherwise, the attempt is red, with the lines of that `run` or those that the agent
+   quotes.
 
 ## Lost acceptance checks
 

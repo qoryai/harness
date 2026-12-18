@@ -19,6 +19,13 @@
 // the folder's entry, and its limits, and the record has the name as folder. run locked takes
 // no --folder.
 //
+// With --start, run targeted, lint, types and build run the same command in a copy of the
+// checkout at its start commit, outside the working folder, and remove the copy after
+// (startCopy). The start commit is the base of the attempt's first row in the build ledger on
+// the fast track, and the base of the folder's first row on another track (startOf). The copy
+// has the entries of the checkout that git ignores, such as installed dependencies, but none
+// under .qory. The last line says red or green as for the checkout.
+//
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. In Verify, qory runs each locked check in
 // a step container before the session, and again in a copy with the unlisted files beside the
@@ -36,6 +43,7 @@
 
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const git = require('../lib/git.cjs');
@@ -68,12 +76,18 @@ const PATH = /^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/;
 const isPath = (text) => PATH.test(text) &&
   text.split('/').every((part) => part && part !== '.' && part !== '..');
 
-// takeAgain returns { again, rest }: again is true for --second-run in args, null when it is
-// there twice, else false, and rest the other arguments.
-function takeAgain(args) {
-  const rest = args.filter((one) => one !== '--second-run');
+// takeFlag returns { set, rest }: set is true for flag in args, null when it is there twice,
+// else false, and rest the other arguments.
+function takeFlag(args, flag) {
+  const rest = args.filter((one) => one !== flag);
   const count = args.length - rest.length;
-  return { again: count > 1 ? null : count === 1, rest };
+  return { set: count > 1 ? null : count === 1, rest };
+}
+
+// takeAgain returns { again, rest }: takeFlag of --second-run.
+function takeAgain(args) {
+  const { set, rest } = takeFlag(args, '--second-run');
+  return { again: set, rest };
 }
 
 // The line of an --inputs without a path, or given twice.
@@ -187,7 +201,25 @@ module.exports = (lib) => {
   // object qory.review_session, in a run or not, no kind starts a
   // command from the checkout: targeted, lint, types and build exit 3, and run locked reads
   // the step results, from the home copy only.
-  function run(io, kind, paths, given, artifacts, again = false, folder = undefined) {
+  function run(io, kind, paths, given, artifacts, again = false, folder = undefined,
+    atStart = false) {
+    if (!atStart) return runIn(io, kind, paths, given, artifacts, again, folder, null);
+    let copy = null;
+    try {
+      return runIn(io, kind, paths, given, artifacts, again, folder, (here, read, name) => {
+        copy = startCopy(io, here.top, startOf(io, read, here, name));
+        return copy;
+      });
+    } finally {
+      // An error of the removal is one line, and an error of the copy or the check stays.
+      const left = copy && secondRuns.removeCopy(copy, 'run --start');
+      if (left) io.err.write(`${left}\n`);
+    }
+  }
+
+  // runIn runs the check of run. toStart is null, or with --start a function of the checkout,
+  // the read of --inputs and the folder name that returns the copy at the start commit.
+  function runIn(io, kind, paths, given, artifacts, again, folder, toStart) {
     const member = starts.reviewOf(io, kind === 'locked' ? 'run locked' : `run ${kind}`);
     if (member && kind !== 'locked') throw starts.inReview(kind, member);
     const fromHome = kind === 'locked' && (starts.runId(io, 'run locked') || member);
@@ -219,7 +251,9 @@ module.exports = (lib) => {
     // fit returns a finding whose first line names section, cut as folderLines cuts it.
     const fit = (text) => (section === '## Commands' ? text : lib.folderLines(text, section));
     const plan = lib.readPlan(pinned, { none: true, folder: place.name });
-    const work = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
+    const here = git.checkout(Missing, { ...io, cwd: place.cwd }, lib.runId);
+    const work = toStart ? git.checkout(Missing, { ...io, cwd: toStart(here, read, place.name) },
+      lib.runId) : here;
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
     // targeted takes the test command of qory.yaml, which covers each path.
@@ -270,7 +304,8 @@ module.exports = (lib) => {
       at: new Date().toISOString(),
     };
     const done = finish(io, record, base);
-    const where = `on ${short(work.commit)}${changed.length ? ' with uncommitted changes' : ''}`;
+    const where = `on ${toStart ? 'the start commit ' : ''}${short(work.commit)}` +
+      `${changed.length ? ' with uncommitted changes' : ''}`;
     if (work.excluded) {
       return done('red', [work.excluded.split('\n')], `Ran no ${kind} command ${where}.`, {},
         true);
@@ -319,7 +354,8 @@ module.exports = (lib) => {
       // of a check. Also with --folder, it is the app of ## Commands, at the top of the run's
       // checkout, as the lock writes it for Verify.
       const app = appOf(io, lib.readPlan(pinned, { none: true }));
-      const top = app && git.top(Missing, io.cwd, io.env);
+      const top = app && (toStart && folder === undefined ? work.top
+        : git.top(Missing, io.cwd, io.env));
       const ran = withApp(io, app, top, minutes, `run ${kind}`, (env) => {
         const deadline = Date.now() + minutes * (io.minuteMs || 60000);
         return groups.map((one, at) => runner.targeted({ cwd: work.top,
@@ -369,6 +405,53 @@ module.exports = (lib) => {
       reruns: result.reruns,
       logs: result.logs.map((log) => log.split('/').pop()),
     }, Boolean(result.unknown));
+  }
+
+  // startOf returns the start commit of here, the checkout of the folder name of the run, for
+  // run --start, with read the read of --inputs: on the fast track the base of the attempt's
+  // first row in the build ledger (attemptBase of lib/feedback.cjs), on another track the base
+  // of the folder's first row. HEAD descends from it. With none, it exits 3.
+  function startOf(io, read, here, name) {
+    const ok = (commit) => typeof commit === 'string' &&
+      git.descends(here.top, io.env, commit, here.commit);
+    const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
+    let steps = [];
+    try {
+      const ledger = lib.readLedger(lib.artifactFolder(io));
+      if (ledger && Array.isArray(ledger.steps)) steps = ledger.steps.filter(lib.isObject);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const first = read && read.track === lib.TRACK_LISTS.track
+      ? lib.attemptBase(steps, name, here.commit, lib.TRACK_STEP)
+      : (steps.find((row) => folderOf(row) === name && ok(row.base)) || {}).base;
+    if (ok(first)) return first;
+    throw new Missing('Run --start only after step begin, from the checkout of the work.',
+      ['The build ledger has no start commit of this checkout that HEAD descends from.']);
+  }
+
+  // startCopy writes a copy of the checkout at top, at commit, to a new folder of the system's
+  // temporary folder, and returns that folder; run removes it. The copy has each entry that git
+  // ignores in the checkout, such as installed dependencies, but none under .qory, and no
+  // untracked file that git does not ignore.
+  // shortcut: it copies each ignored entry, build output too; copy fewer when a copy is too slow.
+  function startCopy(io, top, commit) {
+    const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'qory-start-')));
+    try {
+      secondRuns.clone(io, top, folder, commit, 'Run --start again');
+      const ignored = git.ok(Missing, top, ['ls-files', '-z', '--others', '--ignored',
+        '--exclude-standard', '--directory'], 'Run --start in the checkout of the work',
+      { env: io.env }).split('\0').filter(Boolean).map((one) => one.replace(/\/$/, ''));
+      for (const rel of ignored.filter((one) => one !== '.qory' && !one.startsWith('.qory/'))) {
+        fs.cpSync(path.join(top, rel), path.join(folder, rel), { recursive: true,
+          verbatimSymlinks: true });
+      }
+      return folder;
+    } catch (error) {
+      const left = secondRuns.removeCopy(folder, 'run --start');
+      if (left) io.err.write(`${left}\n`);
+      throw error;
+    }
   }
 
   // repositoryRow returns { command } of kind, a fast kind or test, as the qory.yaml of the
@@ -1108,9 +1191,9 @@ module.exports = (lib) => {
   return {
     run: {
       usage: ['run targeted [<path>...] [--inputs <path> [--folder <name>]] ' +
-        '[--artifacts <folder>]',
+        '[--artifacts <folder>] [--start]',
         'run lint | run types | run build [--inputs <path> [--folder <name>]] ' +
-        '[--artifacts <folder>]',
+        '[--artifacts <folder>] [--start]',
         'run locked [<criterion>...] [--second-run] [--inputs <path>] [--artifacts <folder>]'],
       args: (io, kind, all) => {
         const { value: folder, rest } = takeValue(all, '--folder');
@@ -1123,7 +1206,7 @@ module.exports = (lib) => {
           return 'Give --folder with --inputs <path>.';
         }
         const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
-        const { again, rest: paths } = takeAgain(more);
+        const { again, rest: paths } = takeAgain(more.filter((one) => one !== '--start'));
         if (inputs === null) return INPUTS_USAGE;
         if (artifacts === null) return ARTIFACTS_USAGE;
         if (again === null) return 'Give --second-run once.';
@@ -1137,8 +1220,9 @@ module.exports = (lib) => {
         const { value: folder, rest } = takeValue(all, '--folder');
         const { inputs, rest: other } = takeInputs(rest);
         const { value: artifacts, rest: more } = takeValue(other, '--artifacts');
-        const { again, rest: paths } = takeAgain(more);
-        return run(io, kind, paths, inputs, artifacts, again, folder);
+        const { set: atStart, rest: left } = takeFlag(more, '--start');
+        const { again, rest: paths } = takeAgain(left);
+        return run(io, kind, paths, inputs, artifacts, again, folder, atStart);
       },
     },
   };

@@ -13,13 +13,13 @@ section "Checks" of `running-a-workflow` describes, with these forms:
 
 ```
 <skill folder>/checks.cjs run targeted ['<path>'...] [--inputs <path> [--folder <name>]]
-    [--artifacts <folder>]
+    [--artifacts <folder>] [--start]
 <skill folder>/checks.cjs run lint [--inputs <path> [--folder <name>]]
-    [--artifacts <folder>]
+    [--artifacts <folder>] [--start]
 <skill folder>/checks.cjs run types [--inputs <path> [--folder <name>]]
-    [--artifacts <folder>]
+    [--artifacts <folder>] [--start]
 <skill folder>/checks.cjs run build [--inputs <path> [--folder <name>]]
-    [--artifacts <folder>]
+    [--artifacts <folder>] [--start]
 <skill folder>/checks.cjs run locked [<criterion>...] [--inputs <path>]
     [--artifacts <folder>]
 <skill folder>/checks.cjs scope <step> | --plan [--base <commit>]
@@ -74,11 +74,13 @@ with "A new check must fail a test before the build."
    change, after each change, until they are green.
 3. After each agent of a step, the session runs `scope <step>`, then `run lint`,
    `run types`, `run build` and `run targeted`, then `freeze <step>`.
-4. A reviewer runs `diff --from <commit>`, with the commit that the session passes, and
+4. A red check whose output says that a variable is not set runs once more, by the session,
+   with `--start`, on the start commit.
+5. A reviewer runs `diff --from <commit>`, with the commit that the session passes, and
    reads the file whose path the line prints.
-5. `probe <patch> targeted <path>` proves a planted fault, with the patch in a file in the
+6. `probe <patch> targeted <path>` proves a planted fault, with the patch in a file in the
    artifact folder. A review session runs no `probe` and no `run` but `run locked`.
-6. In Build, the session runs `run locked`, as an early warning.
+7. In Build, the session runs `run locked`, as an early warning.
 
 The targeted commands come from the newest version of `build-plan` that qory pulled at the
 start of the run. `run lint`, `run types` and `run build` run the command that `commands` of

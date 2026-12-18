@@ -566,12 +566,13 @@ function session(w) {
     fs.copyFileSync(path.join(w.in, name), path.join(w.plugin ? path.dirname(w.plugin) : HOME,
       name));
   }
-  const call = (...argv) => {
+  // at runs the call in the folder cwd, such as the checkout of a folder of the run.
+  const at = (cwd, ...argv) => {
     let out = '';
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: w.plugin || PLUGIN, qory: w.qory,
+      cwd, artifacts: [w.artifacts], env, plugin: w.plugin || PLUGIN, qory: w.qory,
       ...(w.preflight ? { preflight: w.preflight } : {}),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
@@ -580,6 +581,8 @@ function session(w) {
     first.check(status, err);
     return { status, out, err, lines: out.split('\n').filter(Boolean) };
   };
+  const call = (...argv) => at(w.repo, ...argv);
+  call.at = at;
   call.run = run;
   call.env = env;
   call.outbox = outbox;
@@ -856,6 +859,11 @@ test('a fast-track change in another folder of the run is made, proved and froze
   const linted = call('run', 'lint', ...I(w), '--folder', name);
   assert.equal(linted.status, 0, linted.out + linted.err);
   assert.equal(linted.lines.at(-1), `Ran lint on ${commit.slice(0, 12)}: green.`);
+  // --start runs it on the folder's start commit, where the attempt began there.
+  const atStart = call('run', 'lint', ...I(w), '--folder', name, '--start');
+  assert.equal(atStart.status, 0, atStart.out + atStart.err);
+  assert.equal(atStart.lines.at(-1), 'Ran lint on the start commit ' +
+    `${git(folder, w.env, 'rev-parse', `${commit}^`).slice(0, 12)}: green.`);
   const built = call('run', 'build', ...I(w), '--folder', name);
   assert.equal(built.status, 0, built.out + built.err);
   fs.writeFileSync(path.join(folder, 'locales/en.json'), EN('OK FIXME'));
@@ -880,6 +888,35 @@ test('a fast-track change in another folder of the run is made, proved and froze
   submit(w, call);
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ready.status, 0, ready.out + ready.err);
+});
+
+test('a step stopped for a variable that is not set reverts its commit in each checkout ' +
+  'where it committed', () => {
+  contains(WORKFLOW, 'In the working folder, run `<skill folder>/checks.cjs revert-attempt ' +
+    '--base <base>`, with the `base` of the last row of `steps`');
+  contains(WORKFLOW, 'In the checkout of each folder of its `folder_bases`, run it with the ' +
+    '`base` of that folder.');
+  const name = 'web-12-1a2b3c4d';
+  const w = work({ change: `The label "Go" becomes "OK" in \`${name}: locales/en.json\`.` });
+  const folder = inFolder(w, name);
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, [[`.qory/change-requests/${name}/locales/en.json`, EN('OK')]]);
+  const commit = commitChange(w, 'Change the label "Go" to "OK"', folder);
+  const failed = call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER);
+  assert.equal(failed.status, 0, failed.out + failed.err);
+  const row = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1);
+  const there = git(folder, w.env, 'rev-parse', `${commit}^`);
+  assert.deepEqual(row.folder_bases, [{ folder: name, base: there }]);
+  const here = call('revert-attempt', '--base', row.base);
+  assert.equal(here.status, 0, here.out + here.err);
+  assert.match(here.lines.at(-1), /^Nothing to revert: /);
+  const reverted = call.at(folder, 'revert-attempt', '--base', there);
+  assert.equal(reverted.status, 0, reverted.out + reverted.err);
+  assert.equal(git(folder, w.env, 'rev-parse', 'HEAD^'), commit);
+  assert.equal(git(folder, w.env, 'rev-parse', 'HEAD^{tree}'),
+    git(folder, w.env, 'rev-parse', `${there}^{tree}`));
 });
 
 test('a change of another kind in another folder of the run goes to a member', () => {
@@ -1400,6 +1437,98 @@ test('a red build check ends the session after lint passed', () => {
     ['run build', 0]]);
   assert.match(ran[2][1].lines.at(-1), /^Ran build on [0-9a-f]{12}: red\.$/);
   failedEnd(w, call, written, 'its build check failed');
+});
+
+// buildsOn returns the commits of the records of run build in the artifact folder.
+const buildsOn = (artifacts) => {
+  const folder = path.join(artifacts, '.reports', 'runs');
+  return (fs.existsSync(folder) ? fs.readdirSync(folder) : [])
+    .filter((one) => one.endsWith('.json'))
+    .map((one) => JSON.parse(fs.readFileSync(path.join(folder, one), 'utf8')))
+    .filter((one) => one.kind === 'build').map((one) => one.commit);
+};
+
+// NEEDS_URL is a build command that fails while SITE_URL is not set.
+const NEEDS_URL = 'node -e "if (!process.env.SITE_URL) { console.log(\'Missing required env ' +
+  'var: SITE_URL\'); process.exit(1); }"';
+
+test('a build red for a variable that is not set, also on the start commit, ends the step ' +
+  'with one point of its names, and the next session does the step again', () => {
+  const w = work({ build: true });
+  const data = JSON.parse(read(w.inputs));
+  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
+    commands: { ...data.qory.commands, build: NEEDS_URL } } }));
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  // The developer quotes the red lines of run build in its report.
+  for (const [name, text] of [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]]) {
+    writeFile(w, name, text);
+  }
+  const written = report(w, 'software-developer', developerReport(w, ['locales/en.json',
+    'locales/de.json']).replace('"Ran lint."\n', '"Ran lint."\n- run build: red; "Missing ' +
+    'required env var: SITE_URL"\n'));
+  const quoted = call('report', 'software-developer', written);
+  assert.equal(quoted.status, 0, quoted.out + quoted.err);
+  const commit = commitChange(w, 'Change the label "Go" to "OK"');
+  // The session runs the calls before run build, and does the section in place of run build.
+  contains(section(WORKFLOW, 'The step'), 'do "A variable that is not set", and run no later call');
+  contains(section(WORKFLOW, 'The step'), 'When the report of the developer quotes such lines ' +
+    'of lint or build, do that section in place of that `run`.');
+  for (const argv of [['prove'], ['run', 'lint']]) {
+    assert.equal(call(...argv, ...I(w)).status, 0, argv.join(' '));
+  }
+  assert.deepEqual(buildsOn(w.artifacts), []);
+  const text = section(WORKFLOW, 'A variable that is not set');
+  contains(text, 'take none from `.env.example`, and guess none');
+  // The build at the start commit, the base of the attempt's row, is red for the same variable.
+  const atStart = call('run', 'build', ...I(w), '--start');
+  assert.equal(atStart.status, 0, atStart.out);
+  assert.equal(atStart.lines.at(-1), `Ran build on the start commit ${w.startCommit.slice(0, 12)}: red.`);
+  assert.deepEqual(buildsOn(w.artifacts), [w.startCommit]);
+  const failed = call('step', 'end', 'small-change', 'failed', '--report', written, '--attempt',
+    DEVELOPER);
+  assert.equal(failed.status, 0, failed.out + failed.err);
+  // The session reverts the commit to the base of the step's row.
+  contains(text, 'In the working folder, run `<skill folder>/checks.cjs revert-attempt --base ' +
+    '<base>`, with the `base` of the last row of `steps`');
+  const base = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps.at(-1).base;
+  assert.equal(base, w.startCommit);
+  const reverted = call('revert-attempt', '--base', base);
+  assert.equal(reverted.status, 0, reverted.out + reverted.err);
+  assert.match(reverted.lines.at(-1), /^Reverted to the tree of [0-9a-f]{12} in commit /);
+  contains(text, '`<skill folder>/checks.cjs report-build --fast --variables <names> --inputs ' +
+    '<inputs>`');
+  const built = call('report-build', '--fast', '--variables', 'SITE_URL', ...I(w));
+  assert.equal(built.status, 0, built.out + built.err);
+  const points = path.join(w.artifacts, 'points.json');
+  assert.deepEqual(JSON.parse(read(points)), [{ text: 'SITE_URL is not set.',
+    action: 'run_again', variables: ['SITE_URL'] }]);
+  assert.equal(call('check', 'points', points).status, 0);
+  const ended = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
+    [`run verdict escalate --points ${points}`]);
+  assert.equal(fs.existsSync(path.join(call.outbox, 'pull-request')), false);
+  assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD^'), commit);
+  // The next session starts at the pushed revert, with the variable set, and does the step as
+  // pass 2: the change, the four checks, the report and the output file.
+  const next = laterSession(w);
+  next.env.SITE_URL = 'http://localhost:3000';
+  const begun = begin(w, next);
+  assert.equal(begun.lines.at(-1), 'Run small-change as pass 2: start its agent, then run ' +
+    'step end.');
+  const again = changed(w, next, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]]);
+  const redone = commitChange(w, 'Change the label "Go" to "OK"');
+  assert.deepEqual(checks(w, next).map(([verb, got]) => [verb, got.status, got.lines.at(-1)]),
+    [['prove', 0, `Passed: 2 changed paths prove "${TEXT_KIND}".`],
+      ['run lint', 0, `Ran lint on ${redone.slice(0, 12)}: green.`],
+      ['run build', 0, `Ran build on ${redone.slice(0, 12)}: green.`],
+      ['freeze small-change', 0, `Passed: 2 changed paths prove "${TEXT_KIND}", 1 commit with ` +
+        'no key.']]);
+  assert.equal(next('step', 'end', 'small-change', 'done', '--report', again, '--attempt',
+    DEVELOPER).status, 0);
+  const { handoff } = submit(w, next);
+  assert.deepEqual(JSON.parse(read(handoff)).steps, [{ commit: redone, step: 'small-change' }]);
 });
 
 test('a red freeze ends the session with the cause of its lines', () => {

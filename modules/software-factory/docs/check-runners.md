@@ -430,7 +430,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:395-463`):
   (`skills/running-a-software-workflow/lib/report-build.cjs:409-429`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
-  (`skills/running-a-software-workflow/verbs/report-build.cjs:130-157`). qory maps each
+  (`skills/running-a-software-workflow/verbs/report-build.cjs:136-163`). qory maps each
   commit to its step and reads no other member of an entry, so it needs no change for
   `folder`. A run with one folder reads as before.
 - `## Checks`: a table with one row for each locked check. `Start` is its result on the
@@ -460,8 +460,39 @@ compared: the check runs no proof of the kind
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
-(`skills/running-a-software-workflow/verbs/report-build.cjs:191-208`,
+(`skills/running-a-software-workflow/verbs/report-build.cjs:197-214`,
 `modules/core/skills/running-a-workflow/lib/outbox.cjs:160-171`).
+
+## A check on the start commit
+
+`run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
+`run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
+temporary folder, and removes the copy after
+(`skills/running-a-software-workflow/verbs/run.cjs:410-455`). The start commit is the `base`
+of the attempt's first row in the build ledger on the fast track (`attemptBase`), and the
+`base` of the folder's first row on another track; with none, the verb exits 3. HEAD descends
+from it. The copy has each entry that git ignores in the checkout, such as installed
+packages, but none under `.qory`, and no other untracked file. The verb takes `--folder <name>`
+as `run` does. The last line reads `Ran build on the start commit <commit>: red.`, or green.
+
+A session runs it once for a check whose output says that a variable is not set. When the check
+is red there too for the same variables, `report-build --variables <names>`, with or without
+`--fast`, writes `points.json` with one `run_again` point, such as `{"text": "SITE_URL is not
+set.", "action": "run_again", "variables": ["SITE_URL"]}`, and removes an earlier output file.
+It writes no build report and checks no name: `--variables` with no value writes a point with no
+name (`skills/running-a-software-workflow/verbs/report-build.cjs:396-409`, `:422-436`). `check
+points`, and so the end check, accepts `variables` only with `run_again`: 1 to 32 different
+names, each of the pattern `VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, as qory's verdict
+schema states (`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`).
+
+Before `report-build`, on both tracks, the session commits the step's change and runs
+`revert-attempt --base` with the `base` of the step's row, in the checkout of the row's folder.
+A row of the fast track has no folder and commits in each folder of the change, so its `base`
+is that of the working folder, and the session also reverts each folder of its `folder_bases`
+with the `base` there (`skills/running-a-software-workflow/lib/ledger.cjs:474-491`). qory
+pushes the commits, and the next run starts on the revert: `step begin` runs the step as its
+next pass, its change is a new commit that the proof and `steps` of `pull-request.json` take,
+and the change of the stopped pass is in no step.
 
 ## The changed files of every folder
 
@@ -496,8 +527,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:215-233`, `:249-251`, `:265`,
-`:1110-1120`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:247-267`, `:283-285`, `:299`,
+`:1193-1203`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

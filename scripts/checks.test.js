@@ -4150,12 +4150,27 @@ test('points: a run_again point may have a fix, by the rules of a text', () => {
   fails(checkPoints([{ ...AGAIN, fix: '' }]), /^Write the fix of point 1 as text of 1 to 500 characters/);
 });
 
+test('points: a run_again point may have variables, 1 to 32 different names', () => {
+  const ONE = { text: 'SITE_URL is not set.', action: 'run_again', variables: ['SITE_URL'] };
+  passes(checkPoints([ONE]));
+  passes(checkPoints([{ ...ONE, variables: Array.from({ length: 32 }, (x, at) => `V_${at}`) }]));
+  fails(checkPoints([{ ...ANSWER, variables: ['SITE_URL'] }]), /^Remove variables from point 1: only a point with the action run_again has them\.$/);
+  fails(checkPoints([{ ...ONE, action: 'go_back' }]), /^Remove variables from point 1: only a point with the action run_again has them\.$/);
+  fails(checkPoints([{ ...ONE, variables: [] }]), /^Set the variables of point 1 to a list of 1 to 32 names\. The variables of point 1 are a list of 0\.$/);
+  fails(checkPoints([{ ...ONE, variables: Array.from({ length: 33 }, (x, at) => `V_${at}`) }]), /^Set the variables of point 1 to a list of 1 to 32 names\. The variables of point 1 are a list of 33\.$/);
+  fails(checkPoints([{ ...ONE, variables: 'SITE_URL' }]), /^Set the variables of point 1 to a list of 1 to 32 names\. The variables of point 1 are a string\.$/);
+  fails(checkPoints([{ ...ONE, variables: ['SITE_URL', 'SITE_URL'] }]), /^Name each variable of point 1 once\. "SITE_URL" is there twice\.$/);
+  for (const bad of ['1ST', 'SITE-URL', '', 'A B', 7]) {
+    fails(checkPoints([{ ...ONE, variables: ['SITE_URL', bad] }]), /^Set each variable of point 1 to a name of at most 128 letters, digits and _, not first a digit\./);
+  }
+});
+
 test('points: the list has 1 to 20 points, each an object', () => {
   fails(checkPoints({ points: [AGAIN] }), /^Write points\.json as a JSON list of points: it is an object\.$/);
   fails(checkPoints([]), /^Write 1 to 20 points in points\.json: it has 0\.$/);
   fails(checkPoints(Array(21).fill(AGAIN)), /^Write 1 to 20 points in points\.json: it has 21\.$/);
   fails(checkPoints([AGAIN, 'The checks failed.']), /^Write point 2 of points\.json as an object: it is a string\.$/);
-  fails(checkPoints([{ ...AGAIN, why: 'x' }]), /^Remove why from point 1: a point has only text, action, question and fix\.$/);
+  fails(checkPoints([{ ...AGAIN, why: 'x' }]), /^Remove why from point 1: a point has only text, action, question, fix and variables\.$/);
   const root = fixture();
   write(root, 'points.json', '[');
   const broken = call({ cwd: tmp, artifacts: [root] }, ['check', 'points', path.join(root, 'points.json')]);

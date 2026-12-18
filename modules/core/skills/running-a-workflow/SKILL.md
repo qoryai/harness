@@ -191,6 +191,8 @@ of this skill's lines and findings. Each point has these members, and no other:
 - `question`: only with `answer`, the id of an open question in `questions.json` at the top
   of the artifact folder.
 - `fix`: only with `run_again` or `go_back`, and only where a skill lists one.
+- `variables`: only with `run_again`, and only where a skill lists them: the names of the
+  variables that are not set.
 
 With more than 20 points, keep 19, the `go_back` or `answer` points first, and add a
 `run_again` point: "The run left out <m> more points." Run

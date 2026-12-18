@@ -75,16 +75,16 @@ jobs:
       # `inputs`, `harness` and `variables` of the step film, that the acceptance lock writes.
       # It writes qory.credential_variables to each inputs.json, and the compose's
       # exclude_lines to .qory/harness-report.json. It takes the description and hint of
-      # each track of process.yaml.
+      # each track of process.yaml, and `variables` on a run_again point of a verdict.
       # Move to a release when one has them.
-      QORY_COMMIT: 6796ee1cfc09f00f93268405134569cc2bc0a388
+      QORY_COMMIT: 23390281cef3252e2e7f2f30b4945217299de89a
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
       # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
       # QORY_SOURCE to the folder of that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 6796ee1cfc09f00f93268405134569cc2bc0a388
+      QORY_CONTRACTS_COMMIT: 23390281cef3252e2e7f2f30b4945217299de89a
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -979,6 +979,81 @@ test('run: on the fast track, lint and build run the commands of qory.yaml', () 
     /^Ran no build command on [0-9a-f]{12}: qory\.yaml sets none\.$/);
 });
 
+// STARTED is the build tool of startRepo: it fails without the ignored file deps/lib.js, without
+// SITE_URL, with BROKEN in src/a.js, and with the untracked file src/new.js.
+const STARTED = `const fs = require('fs');
+if (!fs.existsSync('deps/lib.js')) { console.log('deps/lib.js is missing'); process.exit(1); }
+if (!process.env.SITE_URL) { console.log('Missing required env var: SITE_URL'); process.exit(1); }
+if (fs.readFileSync('src/a.js', 'utf8').includes('BROKEN')) process.exit(1);
+if (fs.existsSync('src/new.js')) process.exit(1);
+`;
+
+// startRepo returns a checkout whose start commit has the build tool STARTED, a later commit
+// that breaks the build, an ignored deps/lib.js and an untracked src/new.js, with start and
+// head, its two commits.
+function startRepo() {
+  const dir = checkout(null);
+  const start = commitFiles(dir, 'tools', { 'tool/build.js': STARTED,
+    '.gitignore': '.qory/\ndeps/\n' });
+  write(dir, 'deps/lib.js', 'exports.x = 1;\n');
+  const head = commitFiles(dir, 'change', { 'src/a.js': '// BROKEN\n' });
+  write(dir, 'src/new.js', 'exports.y = 2;\n');
+  return { dir, start, head };
+}
+
+const startCopies = () => fs.readdirSync(temporary).filter((name) => name.startsWith('qory-start-'));
+
+// ledgerAt writes the build ledger of the checkout dir with one row of Implement plan at base.
+const ledgerAt = (dir, base) => write(dir, '.qory/artifacts/.reports/build-ledger.json',
+  JSON.stringify({ steps: [{ id: 'deliverable:d-1', pass: 1, kind: 'deliverable',
+    workflow: 'implement-plan', inputs: 'a'.repeat(64), state: 'failed', base, attempts: [],
+    replays: 0, started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' }],
+  escalations: [] }));
+
+test('run --start: runs the check in a copy of the start commit with the ignored files, and ' +
+  'removes it', () => {
+  const { dir, start, head } = startRepo();
+  const inputs = inputsFile({ qory: { harness_extensions: {}, commands: {
+    build: 'node tool/build.js' } } });
+  ledgerAt(dir, start);
+  const env = { SITE_URL: 'http://localhost:3000' };
+  const here = call(dir, ['run', 'build', '--inputs', inputs], { env });
+  assert.equal(here.status, 0, here.out);
+  assert.match(here.lines.at(-1), /^Ran build on [0-9a-f]{12} with uncommitted changes: red\.$/);
+  const green = call(dir, ['run', 'build', '--inputs', inputs, '--start'], { env });
+  assert.equal(green.status, 0, green.out);
+  assert.equal(green.lines.at(-1), `Ran build on the start commit ${start.slice(0, 12)}: green.`);
+  const record = lastRecord(dir);
+  assert.deepEqual([record.commit, record.state, record.clean], [start, 'green', true]);
+  assert.deepEqual(startCopies(), []);
+  // Red at the start commit too, for the variable that is not set.
+  const red = call(dir, ['run', 'build', '--start', '--inputs', inputs]);
+  assert.equal(red.status, 0, red.out);
+  assert.equal(red.lines.at(-1), `Ran build on the start commit ${start.slice(0, 12)}: red.`);
+  const log = path.join(dir, '.qory/artifacts/.reports/runs', `${lastRecord(dir).logs[0]}`);
+  assert.match(fs.readFileSync(log, 'utf8'), /Missing required env var: SITE_URL/);
+  assert.deepEqual(startCopies(), []);
+  // The checkout is as it was.
+  assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
+  assert.ok(fs.existsSync(path.join(dir, 'src/new.js')));
+});
+
+test('run --start: the start commit is the base of the first row in the build ledger; with ' +
+  'none, --start exits 3', () => {
+  const { dir, start } = startRepo();
+  const inputs = inputsFile({ qory: { harness_extensions: {}, commands: {
+    build: 'node tool/build.js' } } });
+  const env = { SITE_URL: 'http://localhost:3000' };
+  const none = call(dir, ['run', 'build', '--start', '--inputs', inputs], { env });
+  assert.equal(none.status, 3, none.out);
+  assert.equal(none.lines[0], 'Run --start only after step begin, from the checkout of the work.');
+  ledgerAt(dir, start);
+  const atBase = call(dir, ['run', 'build', '--start', '--inputs', inputs], { env });
+  assert.equal(atBase.lines.at(-1), `Ran build on the start commit ${start.slice(0, 12)}: green.`,
+    atBase.out);
+  assert.deepEqual(startCopies(), []);
+});
+
 // TEST is the test command that the qory.yaml of a checkout sets: it exits 2 with FAKE_LINT.
 const TEST = { test: 'node tool/lint.js' };
 
@@ -9131,6 +9206,41 @@ test('report-build: runs from a copy of the skill in the plugin folder of a home
   const got = bcall(dir, ['report-build'], { plugin: path.dirname(skills) });
   assert.equal(got.status, 0, got.out + got.err);
   assert.ok(fs.existsSync(outboxPath(dir)));
+});
+
+test('report-build --variables: writes points.json with the one point, and removes the output ' +
+  'file', () => {
+  const { dir } = buildRepo();
+  const points = path.join(dir, '.qory/artifacts/points.json');
+  for (const [argv, text] of [
+    [['--fast', '--variables', 'SITE_URL'], 'SITE_URL is not set.'],
+    [['--variables', 'A_1,B'], 'A_1 and B are not set.'],
+    [['--fast', '--variables', 'A,B,C'], 'A, B and C are not set.']]) {
+    assert.equal(bcall(dir, ['report-build']).status, 0);
+    assert.ok(fs.existsSync(outboxPath(dir)));
+    const got = bcall(dir, ['report-build', ...argv]);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.equal(got.lines.at(-1), `Wrote points.json: ${text}`);
+    assert.deepEqual(JSON.parse(fs.readFileSync(points, 'utf8')), [{ text,
+      action: 'run_again', variables: argv.at(-1).split(',') }]);
+    assert.equal(fs.existsSync(outboxPath(dir)), false);
+    const checked = call(dir, ['check', 'points', points]);
+    assert.equal(checked.status, 0, checked.out + checked.err);
+  }
+  // check points has a finding for the point of a wrong name or of no name, so that the end
+  // check refuses it.
+  for (const [argv, first] of [[['--variables', 'SITE-URL'], 'Set each variable of point 1 ' +
+    'to a name of at most 128 letters, digits and _, not first a digit.'],
+  [['--variables', ''], 'Set the variables of point 1 to a list of 1 to 32 names.'],
+  [['--fast', '--inputs', path.join(dir, '.qory/in/inputs.json'), '--variables'],
+    'Set the variables of point 1 to a list of 1 to 32 names.']]) {
+    const got = bcall(dir, ['report-build', ...argv]);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.equal(fs.existsSync(outboxPath(dir)), false);
+    const checked = call(dir, ['check', 'points', points]);
+    assert.equal(checked.lines[0], first, argv.join(' '));
+    assert.match(checked.out + checked.err, /; 1 finding\.$/m);
+  }
 });
 
 test('report-build: ## Replies has the reply of each done row of a fix, in the order of the ' +
