@@ -374,8 +374,7 @@ skip it by `qory.start_commits` once qory writes it. -->
    `<folder>` and the path of the build plan. Check its report,
    `<folder>/.reports/submission-writer-1.md`. A failed start or a `blocked` report ends
    the run as "Failures" lists, with "The run wrote no text of the change, because <the
-   cause>, so qory pushes the commits of the steps without it." in place of the line of its
-   case "Any other case".
+   cause>." in place of the line of its case "Any other case".
 2. Run `<skill folder>/checks.cjs report-build --inputs <inputs>`.
    - With 0 and a last line that starts with "Wrote no file", start the submission writer
      again with its lines quoted, and run `report-build` again, at most twice. When its last

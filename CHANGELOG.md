@@ -4623,6 +4623,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The points "The feedback ... changes the approved criteria." and "The run wrote no text
+  of the change, because ..." no longer claim what a member or qory will do next.
 - The Add AC-N option of the question about a screen change with no demo proposes the
   criterion alone. Before, it also proposed the steps of the demo, which a member approved
   and no run kept.

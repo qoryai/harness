@@ -2904,8 +2904,8 @@ test('each text that the skill ends with passes the check of the text of a point
     ['The feedback "<words>" cannot be built as written: <the cause in one clause>.'],
     ['The feedback removes "<criterion text>", and the change already has <the built part, in ' +
       'one clause>.'],
-    ['The feedback "<words>" changes the approved criteria, so a member decides it.'],
-    ['The feedback "<words>" changes the approved demo scenarios, so a member decides it.'],
+    ['The feedback "<words>" changes the approved criteria.'],
+    ['The feedback "<words>" changes the approved demo scenarios.'],
     ['The feedback "<words>" is not <kind>: <reason>.'],
     ['The run could not write the change to AC-2, "<first sentence>", that you asked for.'],
     ['The run could not write the change to the <words> that you asked for.'],
