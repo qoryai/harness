@@ -3122,14 +3122,13 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
     for (const command of [`grep -n -I -- 'passed\\|failed (' ${log}`, `grep -n 'a\nb' ${log}`]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
     }
-    // A read with a quoted |, a pipe to a writer of another file, and a copy out of .reports/
-    // reach no file in .reports/. A line that a backslash joins is read on its own.
+    // A read with a quoted | or a line joined by a backslash, a pipe to a writer of another
+    // file, and a copy out of .reports/ reach no file in .reports/.
     for (const command of [`grep -n 'a|b' ${log} | tee copy.log`, `grep -n $'a|b' ${log}`,
-      `grep -n 'a|b' ${log}; echo "exit $?"`, 'cat .qory/artifacts/.reports/f.json > copy.json']) {
+      `grep -n 'a|b' \\\n${log}`, `grep -n 'a|b' ${log}; echo "exit $?"`,
+      'cat .qory/artifacts/.reports/f.json > copy.json']) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
     }
-    assert.equal(guard(make('Bash', { command: `grep -n 'a|b' \\\n${log}` }, 'implementer')),
-      reportsGuard.shellOpaqueReason(null));
     // A write that a backtick or a (( hides behind a quote is read, as the shell reads it.
     for (const [command, tool] of [[`cat \`cat 'b\` ; rm ${log} ; cat \`c' x\``, 'rm'],
       ["(( true ' )) ; rm -rf .qory/artifacts/.reports ; (( ' ))", 'rm'],
@@ -3161,8 +3160,7 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       ["cat <<'EOF' | sh\ncp /tmp/x .reports/a.json\nEOF", 'cp'],
       ["cat <<'EOF' > /tmp/s.sh && sh /tmp/s.sh\ncp /tmp/x .reports/a.json\nEOF", 'cp'],
       ['ls .reports # see \\\ncp /tmp/x .reports/a.json', 'cp'],
-      ['echo a\\ #b ; cp /tmp/x .reports/a.json', 'cp'], ['echo ${x/ #/y} ; cp /tmp/x .reports/a.json', 'cp'],
-      ['rm "x;ls" .reports/end.json # c', null]]) {
+      ['echo a\\ #b ; cp /tmp/x .reports/a.json', 'cp'], ['echo ${x/ #/y} ; cp /tmp/x .reports/a.json', 'cp']]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')),
         reportsGuard.shellWriteReason(tool), command);
     }
@@ -3172,7 +3170,9 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       ["cat <<'EOF' | python3\nopen('.reports/a.json','w')\nEOF", 'python3'],
       ["ls # it's\npython3 -c \"open('.reports/a.json','w')\"", null],
       ["python3 -c \"\ncat = '.reports/a.json'\nopen(cat,'w')\"", 'python3'],
-      ["grep 'a|b' $(rm -rf x) .qory/artifacts/.reports/x.log", null]]) {
+      ["grep 'a|b' $(rm -rf x) .qory/artifacts/.reports/x.log", null],
+      ['rm "x;ls" .reports/end.json # c', null],
+      ['jq . .qory/artifacts/.reports/a.json > /tmp/out.json # save', null]]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')),
         reportsGuard.shellOpaqueReason(tool), command);
     }

@@ -46,11 +46,11 @@ with `./` is relative to the current folder
   quotes. Only a piece inside a quote of a read-only command, such as `grep 'a|b'`, on the
   line of that command, is read as part of it for a program the guard cannot read. Where the
   guard cannot read the quotes, as with a backtick, `${`, a comment or a here-document, it
-  denies a command with `.reports` that writes any file or runs such a program. Where the
-  program is unsure, the deny names none.
+  denies a command with `.reports` that writes any file or runs such a program, as one whose
+  writes it cannot read. Where the program is unsure, the deny names none.
 - So some reads are denied: a path after the `)` of a `$(`, as in
-  `grep x $(echo a) .reports/b`, a line that a backslash joins, a quoted `>` after a `cd` into
-  `.reports`, and a quoted `|` beside a `${`.
+  `grep x $(echo a) .reports/b`, a quoted `>` after a `cd` into `.reports`, and a quoted `|`
+  or a redirect to another file beside a `${` or a comment.
 - A path that a variable or the output of another command builds passes, as in
   `D=.reports; rm $D/a.json` and `find .reports | while read f; do rm "$f"; done`: the guard
   reads the text of the command and runs no shell, as the tool guard does for a locked file.

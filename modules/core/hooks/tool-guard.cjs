@@ -414,8 +414,9 @@ function shellArgs(segment) {
 // readsOnlyCall reads it, reaches nothing. Otherwise the opaque verdicts come from the two
 // texts that quoteRead returns: in flat each command is whole, and in waived only the quotes
 // of a read-only command are joined to it. A call whose quotes quoteRead does not read is
-// denied as opaque when it names named and runs a command that is opaque. With no meter, the
-// work spends from a budget that ends at until, a time of the clock now.
+// denied as opaque, with no tool, when it names named and a piece of it writes any file or
+// runs a command that is opaque. With no meter, the work spends from a budget that ends at
+// until, a time of the clock now.
 function writesInto(command, named, { skip = () => false, now = Date.now,
   until = now() + TIME_LIMIT } = {}) {
   const read = () => {
@@ -452,7 +453,7 @@ function writesInto(command, named, { skip = () => false, now = Date.now,
     }
     if (!named.test(text)) return null;
     if (raw.some((one) => segmentWrites(one) || looseTargets(one.text).length)) {
-      return { how: 'write', tool: null };
+      return { how: 'opaque', tool: null };
     }
     const opaques = raw.filter(runs);
     if (!opaques.length) return null;
@@ -499,6 +500,8 @@ const SPLITS = /[;&|\n()`]/;
 // the same _ in each quote that a command of READ_ONLY opens after its first word and that
 // ends on the line of that word, and with each $( ) in such a quote as _: so a piece inside
 // the quote is read as part of the command, and the commands of the $( ) are read in flat.
+// In both, a backslash and a line break outside quotes are two spaces, as the shell joins
+// the lines.
 function quoteRead(text) {
   if (UNREAD.test(text)) return null;
   charge(1 + (text.length >> 6));
@@ -568,6 +571,8 @@ function quoteRead(text) {
       const next = text[at + 1];
       if (next === '\n') {
         cmd.out.push('  ');
+        waived[at] = ' ';
+        waived[at + 1] = ' ';
         line += 1;
       } else if (next !== undefined) {
         cmd.out.push('\\', SPLITS.test(next) ? '_' : next);

@@ -13777,7 +13777,6 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
   }
   // Each piece of a command is read for a write on its own: in a comment, a here-document body
   // or a quoted word. A program in a quote is named only where the command is whole.
-  const anyWrite = shellWriteReason(null);
   const anyOpaque = shellOpaqueReason(null);
   for (const [command, line] of [
     ["cat .reports/end.json  # don't edit by hand\necho '{\"passed\":true}' > .reports/end.json",
@@ -13801,7 +13800,11 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     ["rg --pre python3 'a|b' .reports/x", shellOpaqueReason('rg')],
     ['cp /tmp/x "a;b" .reports/a.json', shellWriteReason('cp')],
     ['echo "a;cat" > .reports/x # c', shellWriteReason('a redirect')],
-    ['rm "x;ls" .reports/end.json # c', anyWrite], ['cp "/tmp/a;cat" .reports/a.json ${X}', anyWrite],
+    // Where the guard cannot read the quotes, a call that writes any file is denied as opaque.
+    ['rm "x;ls" .reports/end.json # c', anyOpaque], ['cp "/tmp/a;cat" .reports/a.json ${X}', anyOpaque],
+    ['jq . .reports/a.json > /tmp/out.json # save', anyOpaque],
+    ['echo "${HOME}" > /tmp/x; cat .reports/a.json', anyOpaque],
+    ['ls .reports | wc -l > /tmp/n  # count', anyOpaque],
     ["ls $$'a\\' ; python3 w.py .reports/x ; echo '\\'", anyOpaque],
     [`grep -n 'a|b' "$(rm -rf .reports/x.log)" y`, shellWriteReason('rm')],
     // A piece after the ) of a $( that starts outside quotes is read on its own.
@@ -13809,7 +13812,9 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     ["R=$(jq -r '.steps[] | .name' .reports/build-ledger.json)", null],
     [`echo "$(jq -r '.steps | length' .reports/b.json)"`, null],
     ["grep -n 'a|b' .reports/runs/x.log | head -$(echo 5)", null],
-    [`grep -n 'a|b' "$(rm -rf x)" .reports/x.log`, null]]) {
+    [`grep -n 'a|b' "$(rm -rf x)" .reports/x.log`, null],
+    // A backslash before a line break joins the lines, as the shell does.
+    ['ls -la \\\n.reports', null], ["jq -r '.steps[]' \\\n.reports/b.json", null]]) {
     assert.equal(denied('shell', { command }), line, command);
   }
   for (const command of ['cd .reports && ls', 'cd .reports && cat a.json > /tmp/x',
