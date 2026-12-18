@@ -91,9 +91,10 @@ function readRules(plugin) {
 }
 
 // readDemoSurface returns the demo surface of the composed harness, the demo_surface of the one
-// file of readFiles that has it, as { module, surface, skill, address, scriptSchema, replay },
-// with scriptSchema and replay as absolute paths in <home>/modules, or null when no file has
-// one. verb is the verb of the line for a call with no home. Two files with demo_surface, a
+// file of readFiles that has it, as { module, surface, skill, address, scriptSchema, replay,
+// references }, with scriptSchema and replay as absolute paths in <home>/modules, and
+// references { scriptSchema, replay } as the file has them, or null when no file has one.
+// verb is the verb of the line for a call with no home. Two files with demo_surface, a
 // reference that is no regular file, a skill with no SKILL.md in the module, and a pattern
 // that is no regular expression throw a Missing.
 function readDemoSurface(plugin, verb) {
@@ -132,7 +133,7 @@ function readDemoSurface(plugin, verb) {
     }
   }
   return { module, surface: demo.surface, skill: demo.skill, address: { ...demo.address },
-    scriptSchema, replay };
+    scriptSchema, replay, references: { scriptSchema: demo.script_schema, replay: demo.replay } };
 }
 
 // reach returns { reached, unknown } for the paths of a change. For each module, the first of

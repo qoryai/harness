@@ -1570,6 +1570,9 @@ function screenPlugin(screen) {
   fs.mkdirSync(path.join(home, 'modules', 'example-web'), { recursive: true });
   fs.symlinkSync(CORE, path.join(home, 'modules', 'core'));
   fs.symlinkSync(SOFTWARE, path.join(home, 'modules', 'software-factory'));
+  // browser-screens has the demo surface whose replay program film pages starts.
+  fs.symlinkSync(path.join(CORE, '..', 'browser-screens'),
+    path.join(home, 'modules', 'browser-screens'));
   fs.writeFileSync(path.join(home, 'modules/example-web/surface-rules.json'), JSON.stringify({
     rules: [{ glob: 'locales/**', surface: screen ? 'browser-screens' : 'texts' }],
     screens: ['browser-screens'] }));

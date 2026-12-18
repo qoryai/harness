@@ -24,8 +24,14 @@ const PROCESS = path.join(MODULES, 'software-factory/process.yaml');
 const MANIFEST = path.join(MODULES, 'software-factory/qory-module.yaml');
 const SAMPLES = require('./testdata/build-verify-samples.json');
 const core = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/schema.cjs'));
-// schema.load takes the type alone here: the schemas of the software module.
-const schema = { ...core, load: (type) => core.load(path.join(SKILL, 'schemas'), type) };
+// scriptSchema returns the schema of a demo script with the browser actions of browser-screens,
+// as the checks compose it in HOME_PLUGIN.
+const { scriptSchema } = require(path.join(SKILL, 'lib/demo-script.cjs'))(
+  require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs')).LIBRARY);
+// schema.load takes the type alone here: the schemas of the software module, and for
+// demo-script the script with the actions of the demo surface of HOME_PLUGIN.
+const schema = { ...core, load: (type) => (type === 'demo-script'
+  ? scriptSchema(HOME_PLUGIN, 'check') : core.load(path.join(SKILL, 'schemas'), type)) };
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
 const { folderOf } = require('./composed-home.js');
@@ -46,11 +52,12 @@ const T = '2026-11-15T10:00:00Z';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'build-verify-test-')));
 // HOME_PLUGIN is the plugin folder of a home with the modules core and software-factory, whose
-// readers read the Result formats of a build plan; no other module adds its files.
+// readers read the Result formats of a build plan, and browser-screens, the demo surface; no
+// other module adds its files.
 const HOME_PLUGIN = (() => {
   const modules = path.join(tmp, 'home', 'modules');
   fs.mkdirSync(modules, { recursive: true });
-  for (const name of ['core', 'software-factory']) {
+  for (const name of ['core', 'software-factory', 'browser-screens']) {
     fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
   }
   return path.join(modules, 'core');

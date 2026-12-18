@@ -1,5 +1,6 @@
 // What the push check of demo-script and the verbs demo and preflight share: the Evidence line
-// of a scenario, the comparison of a script with its scenario, and the read of a draft script.
+// of a scenario, the comparison of a script with its scenario, the schema of a script on the
+// demo surface of the stack, and the read of a draft script.
 'use strict';
 
 const fs = require('node:fs');
@@ -16,9 +17,48 @@ const FOLDER = '.demo';
 const EVIDENCE = /^Evidence: (film|pictures)$/;
 // The most done script steps of a scenario in the build ledger: the first pass and 2 corrections.
 const MOST_ROWS = 3;
+// The fix and the cause of a stack with no demo surface.
+const NO_SURFACE = 'Add a module with a demo surface to the stack.';
+const NO_SURFACE_CAUSE = 'No module of the composed harness has demo_surface in its ' +
+  'surface-rules.json.';
 
 module.exports = (lib) => {
   const { MAX_BYTES, Missing, isObject, parseJson, readFile, schema, short, stepRows } = lib;
+
+  // surfaceOf returns the demo surface of the harness of plugin, as readDemoSurface of core
+  // reads it for verb, or throws the Missing of a stack with none.
+  function surfaceOf(plugin, verb) {
+    const surface = plugin ? lib.readDemoSurface(plugin, verb) : null;
+    if (!surface) throw new Missing(NO_SURFACE, [NO_SURFACE_CAUSE]);
+    return surface;
+  }
+
+  // scriptSchema returns the schema of a demo script on the demo surface of the harness of
+  // plugin, as schema.load returns one: schemas/demo-script.schema.json with its $defs/action
+  // set to the schema of one action that the surface names, whose $defs join those of the
+  // script. An action schema that defines step or action throws Missing.
+  function scriptSchema(plugin, verb) {
+    const surface = surfaceOf(plugin, verb);
+    const script = schema.load(SCHEMAS, 'demo-script');
+    const actions = schema.load(path.dirname(surface.scriptSchema),
+      path.basename(surface.scriptSchema, '.schema.json'));
+    const action = { ...actions.schema };
+    const defs = action.$defs || {};
+    delete action.$defs;
+    delete action.$schema;
+    if ('step' in defs || 'action' in defs) {
+      throw new Missing('Rename $defs/step and $defs/action in the action schema of the demo ' +
+        `surface.
+${surface.scriptSchema} defines one, and the demo script has both.`);
+    }
+    const whole = { ...script.schema, $defs: { ...script.schema.$defs, ...defs, action } };
+    return { file: script.file, schema: whole, patterns: schema.compile(whole, script.file) };
+  }
+
+  // scriptErrors returns the findings of data, the demo script called name, against
+  // scriptSchema of plugin, as schema.errors returns them.
+  const scriptErrors = (plugin, data, name, verb) =>
+    schema.errors(scriptSchema(plugin, verb), data, name);
 
   // evidenceOf returns film or pictures from the Evidence line of scenario, or null.
   function evidenceOf(scenario) {
@@ -131,9 +171,9 @@ module.exports = (lib) => {
 
   // draftScript returns the draft demo script of scenario id in the artifact folder root,
   // .demo/<id>.json, as { text, data }, or null when there is none. A draft that cannot be read,
-  // breaks the schema of demo-script, or is the script of another scenario throws Missing with
+  // breaks scriptSchema of plugin, or is the script of another scenario throws Missing with
   // the fix.
-  function draftScript(root, id) {
+  function draftScript(root, id, plugin) {
     const shown = path.join(FOLDER, `${id}.json`);
     const got = boundedText(path.join(root, shown));
     if (got.why === 'unreadable' && !fs.existsSync(path.join(root, shown))) return null;
@@ -142,7 +182,7 @@ module.exports = (lib) => {
         `${MAX_BYTES} bytes.`);
     }
     const data = parseJson(got.text, shown, null);
-    const found = schema.errors(schema.load(SCHEMAS, 'demo-script'), data, `${id}.json`);
+    const found = scriptErrors(plugin, data, `${id}.json`, 'demo');
     if (found.length || !isObject(data)) {
       throw new Missing(`Run demo write ${id} again.\n${shown} breaks its schema: ` +
         `${found.length ? found[0].split('\n')[0] : 'it is no object'}`);
@@ -155,8 +195,8 @@ module.exports = (lib) => {
   }
 
   // draftScripts returns the data of each draft demo script in the artifact folder root, in the
-  // order of the scenarios.
-  function draftScripts(root) {
+  // order of the scenarios, as draftScript reads them for plugin.
+  function draftScripts(root, plugin) {
     let names;
     try {
       names = fs.readdirSync(path.join(root, FOLDER));
@@ -166,7 +206,7 @@ module.exports = (lib) => {
     return names.filter((name) => /^scenario-[1-9][0-9]?\.json$/.test(name))
       .map((name) => name.slice(0, -'.json'.length))
       .sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]))
-      .map((id) => draftScript(root, id))
+      .map((id) => draftScript(root, id, plugin))
       .filter(Boolean)
       .map((one) => one.data);
   }
@@ -231,6 +271,7 @@ module.exports = (lib) => {
     return accepted(read(store, pulled));
   }
 
-  return { DEMO_FOLDER: FOLDER, MOST_ROWS, acceptedScenarios, boundedText, doneRows, draftScript,
-    draftScripts, evidenceOf, ledgerOf, runVariables, scriptFindings, within };
+  return { DEMO_FOLDER: FOLDER, MOST_ROWS, NO_SURFACE, acceptedScenarios, boundedText, doneRows,
+    draftScript, draftScripts, evidenceOf, ledgerOf, runVariables, scriptErrors, scriptFindings,
+    scriptSchema, surfaceOf, within };
 };

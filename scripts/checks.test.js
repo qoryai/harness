@@ -5398,7 +5398,8 @@ test('surfaces: a file with only demo_surface passes, and readRules skips it', (
   assert.deepEqual(readDemoSurface(deps.plugin, 'demo check'), { module: 'example-term',
     surface: 'terminal-screens', skill: 'scripting-terminal', address: { kind: 'none' },
     scriptSchema: path.join(home, 'modules', 'example-term', 'actions.schema.json'),
-    replay: path.join(home, 'modules', 'example-term', 'replay.cjs') });
+    replay: path.join(home, 'modules', 'example-term', 'replay.cjs'),
+    references: { scriptSchema: DEMO.script_schema, replay: DEMO.replay } });
   assert.equal(readDemoSurface(surfaceSetup({ files: ['a.ts'] }).deps.plugin, 'demo check'), null);
 });
 

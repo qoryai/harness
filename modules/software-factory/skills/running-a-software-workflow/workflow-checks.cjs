@@ -34,7 +34,7 @@
 // commits the tree of the commit where the work branch was cut, the verb report-build,
 // which writes build-report.md and the outbox file of the pull request, the verb matrix,
 // which writes the draft verification.json of Verify from records, and the verb demo, which
-// checks that the harness has the skill scripting-demos and builds a demo script from the
+// checks that the harness has a demo surface and builds a demo script from the
 // actions of the demo author, the verb film, which stores the film or the pictures of a
 // demo script and the pictures of pages, the verb changes, which lists the criteria that
 // changed since the newest acceptance lock and writes .qory/build/changes.json, the verb files,

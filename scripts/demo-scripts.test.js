@@ -31,8 +31,10 @@ const AT = '2026-11-15T09:00:00Z';
 const ACTIONS_2 = '\\.demo\\/scenario-2\\.actions\\.json';
 const FIX_SCENARIO_2 =
   'Fix the scenario scenario-2 in the demo scenarios.';
-// NO_MODULE is the fix of demo check when no module of the stack ships scripting-demos.
-const NO_MODULE = 'Add a module that writes demo scripts, such as browser-screens.';
+// NO_MODULE is the fix of demo check when no module of the stack has a demo surface.
+const NO_MODULE = 'Add a module with a demo surface to the stack.';
+// LOAD is the line of demo check that names the skill of the demo surface of browser-screens.
+const LOAD = 'Load the skill scripting-demos of module browser-screens.';
 // ONE_SCENARIO is the demo scenarios with scenario-2 removed, so one scenario is left.
 const ONE_SCENARIO = SCENARIOS.replace(/### scenario-2[\s\S]*$/,
   '### scenario-2: Read the closed day\n\nRemoved, because the day moved to tests.\n');
@@ -141,7 +143,7 @@ test('demo check lists the scenarios that have no demo script', () => {
   const got = call(root, ['demo', 'check']);
   assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines,
-    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.']);
+    [LOAD, 'Write the demo script of scenario-1, from version 1 of the demo scenarios.']);
   assert.deepEqual(
     call(artifacts(SCENARIOS, ['scenario-1', 'scenario-2']), ['demo', 'check']).lines,
     ['No demo script to write: each scenario has one.']);
@@ -168,7 +170,8 @@ test('demo check in a run reads the App address of the build plan only with --in
   const given = call(root, ['demo', 'check', '--inputs', path.join(home, 'inputs.json')], plugin,
     pulls(root).deps);
   assert.deepEqual(given.lines,
-    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.'], given.out);
+    [LOAD, 'Write the demo script of scenario-1, from version 1 of the demo scenarios.'],
+    given.out);
 });
 
 // THREE is the demo scenarios with scenario-3 added, a copy of scenario-2.
@@ -201,8 +204,8 @@ function proposed(fields = {}, criteria = null, approve = true) {
 
 const ANSWER = { decision: 'an_1', decision_at: AT };
 // each returns the lines of demo check that lists ids, from version number of the scenarios.
-const each = (number, ...ids) => [`Write the demo script of ${ids.join(', ')}, from version ` +
-  `${number} of the demo scenarios.`];
+const each = (number, ...ids) => [LOAD, `Write the demo script of ${ids.join(', ')}, from ` +
+  `version ${number} of the demo scenarios.`];
 
 test('demo check and demo write read only the approved demo scenarios', () => {
   // Build proposed scenario-3 before any person answered: version 2 has no link.
@@ -304,7 +307,7 @@ test('demo write records the approved version, and the push check takes the scri
     fs.cpSync(path.join(root, 'demo-scenarios/main', folder),
       path.join(store, 'demo-scenarios/main', folder), { recursive: true });
   }
-  const push = (name) => call(store, ['push', 'demo-script', name], CORE,
+  const push = (name) => call(store, ['push', 'demo-script', name], OUTSIDE,
     { cwd: store, artifacts: [] });
   const passed = push(file);
   assert.equal(passed.status, 0, passed.out + passed.err);
@@ -320,14 +323,14 @@ test('demo write records the approved version, and the push check takes the scri
     /Set \/title of scenario-1\.json to the title of scenario-1\./);
 });
 
-test('demo check fails with the fix when a scenario exists and no module ships scripting-demos',
+test('demo check fails with the fix when a scenario exists and no module has a demo surface',
   () => {
     const got = call(artifacts(), ['demo', 'check'], withoutScreens());
     assert.equal(got.status, 1, got.out);
     assert.deepEqual(got.lines, [
       NO_MODULE,
       '  The approved demo scenarios, version 1, have 2 scenarios, and no module of the ' +
-        'composed harness ships the skill scripting-demos.',
+        'composed harness has demo_surface in its surface-rules.json.',
       'Wrote no demo script.']);
   });
 
@@ -567,20 +570,21 @@ test('demo check in a composed harness with one scenario: the exit follows brows
           { main: require(path.join(skill, 'checks.cjs')).main, cwd: checkout });
         const where = `${folder}, with the module ${withModule}`;
         assert.equal(got.status, withModule ? 0 : 1, `${where}\n${got.out}${got.err}`);
-        assert.equal(got.lines[0], withModule
-          ? 'Write the demo script of scenario-1, from version 1 of the demo scenarios.'
+        assert.deepEqual(withModule ? got.lines : got.lines[0], withModule
+          ? [LOAD, 'Write the demo script of scenario-1, from version 1 of the demo scenarios.']
           : NO_MODULE, where);
       }
     }
   });
 
-test('demo check reads no folder beside a plugin folder that is no module of the home', () => {
-  // The plugin folder is in a home that qory composed with no inputs.json, outside a run: a
-  // checks.cjs in no home is no proof of a session outside a run. running-a-workflow is a real
-  // folder with a link to each entry of its source, as qory places a skill with a reference,
-  // so the walk to the home starts from the plugin folder.
+test('demo check counts a skill folder scripting-demos for nothing without a demo surface', () => {
+  // The plugin folder is in a home that qory composed with no inputs.json, outside a run, and
+  // with no browser-screens. running-a-workflow is a real folder with a link to each entry of
+  // its source, as qory places a skill with a reference, so the walk to the home starts from
+  // the plugin folder.
   const root = fs.mkdtempSync(path.join(tmp, 'beside-home-'));
   homes.compose(root);
+  fs.unlinkSync(path.join(root, 'modules', 'browser-screens'));
   const plugin = path.join(root, 'plugin');
   const core = path.join(MODULES, 'core', 'skills', 'running-a-workflow');
   fs.mkdirSync(path.join(plugin, 'skills', 'running-a-workflow'), { recursive: true });
@@ -598,8 +602,8 @@ test('demo check reads no folder beside a plugin folder that is no module of the
   fs.mkdirSync(path.join(plugin, 'skills/scripting-demos'));
   fs.writeFileSync(path.join(plugin, 'skills/scripting-demos/SKILL.md'), 'x\n');
   const within = check();
-  assert.equal(within.status, 0, within.out);
-  assert.match(within.lines[0], /^Write the demo script of scenario-1/);
+  assert.equal(within.status, 1, within.out);
+  assert.equal(within.lines[0], NO_MODULE);
 });
 
 // --artifacts gives the folder of the pulled build plans, so demo check reads the build plan
@@ -609,7 +613,7 @@ test('demo check with --artifacts reads the scenarios of the session folder', ()
   const got = call(artifacts(ONE_SCENARIO), ['demo', 'check', '--artifacts', plans]);
   assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines,
-    ['Write the demo script of scenario-1, from version 1 of the demo scenarios.']);
+    [LOAD, 'Write the demo script of scenario-1, from version 1 of the demo scenarios.']);
 });
 
 test('demo write builds the title, the expected results and the evidence from the scenario', () => {
@@ -773,7 +777,7 @@ test('demo check lists the scenario of a withdrawn demo script as still to write
   index.artifacts.find((one) => one.name === 'scenario-2').versions[0].withdrawn = true;
   fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
   assert.deepEqual(call(root, ['demo', 'check']).lines,
-    ['Write the demo script of scenario-2, from version 1 of the demo scenarios.']);
+    [LOAD, 'Write the demo script of scenario-2, from version 1 of the demo scenarios.']);
 });
 
 test('demo write refuses a scenario that is removed or not in the demo scenarios', () => {
@@ -792,7 +796,8 @@ test('a session on a test application writes one script per scenario, with made 
   const root = artifacts();
   const first = call(root, ['demo', 'check']);
   assert.deepEqual(first.lines,
-    ['Write the demo script of scenario-1, scenario-2, from version 1 of the demo scenarios.']);
+    [LOAD, 'Write the demo script of scenario-1, scenario-2, from version 1 of the demo ' +
+      'scenarios.']);
   const written = new Map();
   for (const [id, value] of [['scenario-1', ONE], ['scenario-2', TWO]]) {
     actions(root, id, value);
@@ -817,16 +822,20 @@ test('a session on a test application writes one script per scenario, with made 
     ['No demo script to write: each scenario has one.']);
 });
 
-test('demo surface is no verb: it exits 2 with the usage of demo', () => {
+test('demo surface prints the demo surface, and exits 1 with the fix when there is none', () => {
   const got = call(artifacts(), ['demo', 'surface']);
-  assert.equal(got.status, 2, got.err);
-  assert.equal(got.out, '');
-  assert.match(got.err, /^Give demo check, or demo write or demo run with a scenario id\.\n/);
-  assert.doesNotMatch(got.err, /demo surface/);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(got.lines, ['Surface: browser-screens, from the module browser-screens.',
+    'Address: url.', 'Actions: browser-screens/schemas/browser-actions.schema.json',
+    'Replay: software-factory/skills/running-a-software-workflow/lib/preflight-run.cjs', LOAD]);
+  const none = call(artifacts(), ['demo', 'surface'], withoutScreens());
+  assert.equal(none.status, 1, none.out);
+  assert.deepEqual(none.lines, [NO_MODULE, '  No module of the composed harness has ' +
+    'demo_surface in its surface-rules.json.', 'Found no demo surface.']);
 });
 
-test('demo takes check, write or run with a scenario id, and no other argument', () => {
-  for (const argv of [['demo'], ['demo', 'surface'], ['demo', 'check', 'x'], ['demo', 'write'],
+test('demo takes check, surface, write or run with a scenario id, and no other argument', () => {
+  for (const argv of [['demo'], ['demo', 'surface', 'x'], ['demo', 'check', 'x'], ['demo', 'write'],
     ['demo', 'run'], ['demo', 'run', 'x'], ['demo', 'check', 'scenario-1', 'scenario-2'],
     ['demo', 'write', 'scenario-0'], ['demo', 'write', 'scenario-1', 'x'], ['demo', 'other']]) {
     assert.equal(call(artifacts(), argv).status, 2, argv.join(' '));
@@ -955,7 +964,7 @@ test('demo check refuses a script with an action that is not listed', () => {
   }), ['demo', 'check']);
   assert.equal(got.status, 0, got.out);
   assert.match(got.lines[0],
-    /^Use only open, click, type, press and wait in scenario-1, then run demo write scenario-1\.$/);
+    /^Use only the actions of browser-screens in scenario-1, then run demo write scenario-1\.$/);
 });
 
 // The share of a film for waits: 535 s of the runner less the 120 s that the app, the browser
@@ -1050,7 +1059,8 @@ test('a change to a frozen script starts check-reviewer, and a third correction 
   // The script that passed is frozen: the same script is no correction.
   ledger(root, ['script:scenario-1'], [first]);
   assert.deepEqual(call(root, ['demo', 'check', 'scenario-1']).lines,
-    ['Write the demo script of scenario-1, scenario-2, from version 1 of the demo scenarios.']);
+    [LOAD, 'Write the demo script of scenario-1, scenario-2, from version 1 of the demo ' +
+      'scenarios.']);
   // A change to it is the first correction, and check-reviewer reads it.
   changed(root, 'scenario-1', '.hours');
   const second = text(root, 'scenario-1');
@@ -1088,7 +1098,7 @@ test('a faulty script after one pass asks for the correction step', () => {
   ledger(root, ['script:scenario-1'], ['x']);
   const got = call(root, ['demo', 'check', 'scenario-1']);
   assert.equal(got.status, 0, got.out);
-  assert.equal(got.lines.at(-2), 'Write scenario-1 again as the step ' +
+  assert.equal(got.lines.at(-3), 'Write scenario-1 again as the step ' +
     'script:scenario-1#2, then run demo check scenario-1.');
 });
 
@@ -1108,6 +1118,55 @@ test('demo check refuses a step that opens an address outside the App address', 
     assert.equal(got.lines[1], `  The step opens ${url}.`);
   }
   assert.equal(opens('/orders').status, 0);
+});
+
+// surfaceHome returns the plugin folder of a composed home whose browser-screens is a copy
+// with demo_surface changed by change.
+function surfaceHome(change) {
+  const root = fs.mkdtempSync(path.join(tmp, 'surface-home-'));
+  const plugin = homes.compose(root);
+  const module = path.join(root, 'modules', 'browser-screens');
+  fs.unlinkSync(module);
+  fs.cpSync(path.join(MODULES, 'browser-screens'), module, { recursive: true });
+  const file = path.join(module, 'surface-rules.json');
+  const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
+  change(rules.demo_surface);
+  fs.writeFileSync(file, JSON.stringify(rules));
+  return plugin;
+}
+
+test('demo check compares no open with the App address on a surface whose address is none',
+  () => {
+    const root = drafted(['scenario-1'], (id, script) => {
+      script.steps[0].actions = [...script.steps[0].actions,
+        { do: 'open', url: 'https://other.example/x' }];
+    });
+    plan(root, 'http://localhost:3000');
+    const got = call(root, ['demo', 'check'], surfaceHome((demo) => {
+      demo.address = { kind: 'none' };
+    }));
+    assert.equal(got.status, 0, got.out);
+    assert.deepEqual(got.lines, [LOAD,
+      'Write the demo script of scenario-1, scenario-2, from version 1 of the demo scenarios.']);
+  });
+
+test('demo check and the check of demo-script refuse an action that the surface refuses', () => {
+  // The surface allows only wait: the click of scenario-1 is a fault.
+  const plugin = surfaceHome(() => {});
+  const actionsFile = path.join(path.dirname(plugin), 'browser-screens', 'schemas',
+    'browser-actions.schema.json');
+  const only = JSON.parse(fs.readFileSync(actionsFile, 'utf8'));
+  only.oneOf = [{ $ref: '#/$defs/wait' }];
+  fs.writeFileSync(actionsFile, JSON.stringify(only));
+  const root = drafted(['scenario-1']);
+  const got = call(root, ['demo', 'check'], plugin);
+  assert.equal(got.status, 0, got.out);
+  assert.equal(got.lines[0], 'Use only the actions of browser-screens in scenario-1, then run ' +
+    'demo write scenario-1.');
+  const pushed = call(root, ['check', 'demo-script', path.join(root, DRAFT('scenario-1'))],
+    plugin);
+  assert.equal(pushed.status, 0, pushed.out);
+  assert.equal(pushed.lines[0], 'Write /setup/0 of scenario-1.json in exactly one of its 1 forms.');
 });
 
 test('demo check refuses a sign-in step that opens an address outside the App address', () => {
@@ -1252,7 +1311,8 @@ test('demo run exits 3 with the fix when the machine has no browser', () => {
   const none = call(root, ['demo', 'run', 'scenario-1'], OUTSIDE, { cwd: git,
     preflight: { browsers: [] } });
   assert.equal(none.status, 3, none.out);
-  assert.equal(none.lines[0], 'Add a browser to the dev container, then run preflight again.');
+  assert.equal(none.lines[0],
+    'Add a browser to .devcontainer/devcontainer.json, then run preflight again.');
   const missing = call(artifacts(), ['demo', 'run', 'scenario-1']);
   assert.equal(missing.status, 3, missing.out);
   assert.equal(missing.lines[0],

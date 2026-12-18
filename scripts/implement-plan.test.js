@@ -307,15 +307,16 @@ test('the session scripts the demos after the last deliverable and before the fi
     contains(demos, 'Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.');
     contains(demos, 'With 0 and a last line that starts with "No demo script to write", skip ' +
       'the rest of this section.');
-    contains(demos, 'With 1 and the first line "Add a module that writes demo scripts, ' +
-      'such as browser-screens.", start no agent, and end as "Points" of `running-a-workflow` ' +
-      'lists, with one `run_again` point. Its text is "The demo scenarios need a module that ' +
-      'scripts demos, and this workspace has none, so the run wrote no demo script." and its ' +
-      '`fix` is that first line.');
+    contains(demos, 'With 1 and the first line "Add a module with a demo surface to the ' +
+      'stack.", start no agent, and end as "Points" of `running-a-workflow` lists, with one ' +
+      '`run_again` point. Its text is "The demo scenarios need a module that scripts demos, ' +
+      'and this workspace has none, so the run wrote no demo script." and its `fix` is that ' +
+      'first line.');
     contains(demos, 'With 2 or 3, end as "Failures" lists, with the step "the check of the demo ' +
       'scripts".');
-    contains(demos, 'Otherwise load the skill `scripting-demos`, and follow it for the ' +
-      'scenarios that `demo check` names.');
+    contains(demos, 'Otherwise load the skill that the line "Load the skill <skill> of ' +
+      'module <module>." of `demo check` names, and follow it for the scenarios that `demo ' +
+      'check` names.');
     // The skill and the role are named in plain words: a ${qory:...} reference would fail the
     // compose of a stack with no module that ships them, and a stack has no optional role.
     assert.doesNotMatch(WORKFLOW, /\$\{qory:(skills\/scripting-demos|agents\/demo-author)\}/);

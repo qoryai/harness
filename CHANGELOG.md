@@ -8,6 +8,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A module adds a demo surface with the member `demo_surface` of its `surface-rules.json`:
+  the surface, the skill of the demo author, how the app is reached (`address.kind` `url`,
+  `none` or `pattern`), the schema of one action and the replay program. `browser-screens`
+  has the browser one. The schema of `demo-script` takes the actions of the demo surface,
+  and `preflight`, `demo run` and `film` start its replay program. `demo surface` prints it.
+  Two modules with one stop the checks with exit 3.
 - A module adds a Result format with one file: `result-readers/<format>.cjs` at the top of
   its folder, beside `check-commands.json`. `software-factory` ships the readers of `junit`,
   `gotest` (`go test -json`), `libtest` (the text of `cargo test`), `tap` (TAP 13 and 14)
@@ -2811,6 +2817,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `demo check` exits 1 with "Add a module with a demo surface to the stack." when no module
+  has `demo_surface`, in place of a check for the skill `scripting-demos`. With a script to
+  write, fix or review, it prints "Load the skill <skill> of module <module>.", and
+  `implement-plan` loads that skill. A script with an action that the demo surface refuses
+  gets "Use only the actions of <surface> in <scenario>".
+- The replay program looks for the browser, not `preflight`: with no browser, `demo run` and
+  `film` print "Add a browser to .devcontainer/devcontainer.json, then run preflight again.",
+  and `film` keeps no earlier film of the scenario. A `preflight` with no serve command
+  checks no part.
 - Each track in `process.yaml` has a one-line `description` of at most 80 characters and
   an optional `hint` of at most 300, which Qory Apiary shows behind an icon. The schema
   types the tracks. The reason for a track is one short sentence of about 12 words.

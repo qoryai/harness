@@ -251,6 +251,46 @@ The rules find screens of any kind. To record the demo of a screen, the stack al
 module that writes demo scripts for that kind of screen, such as `browser-screens` for
 screens in a browser. `film pages` takes its pictures in a browser.
 
+## Add a demo surface
+
+A demo surface is the part of the product that the demo scripts of Build run on, such as
+`browser-screens`, the screens in a browser. One module of the harness has it, as the member
+`demo_surface` of its `surface-rules.json`. `browser-screens` has this one
+(`modules/browser-screens/surface-rules.json`):
+
+```json
+{"demo_surface": {"surface": "browser-screens", "skill": "scripting-demos",
+  "address": {"kind": "url"},
+  "script_schema": "browser-screens/schemas/browser-actions.schema.json",
+  "replay": "software-factory/skills/running-a-software-workflow/lib/preflight-run.cjs"}}
+```
+
+- `surface` is the name of the surface, and `skill` the skill of the module that the demo
+  author loads. `demo check` prints "Load the skill <skill> of module <module>.", and
+  `implement-plan` loads that skill.
+- `address` is how the app of a demo is reached: `url`, the http or https App address of the
+  build plan; `none`, no address; or `pattern`, an address that matches `pattern`.
+- `script_schema` and `replay` are references `<module>/<path>` of files in the modules folder
+  of the harness home, with no `.` or `..` part. `script_schema` is the JSON Schema of one
+  action of a demo script: the checks put it in the place of `$defs/action` of
+  `demo-script.schema.json` (`scriptSchema` of `lib/demo-script.cjs` of
+  `running-a-software-workflow`). Its `$defs` must not define `step` or `action`.
+- `replay` is the program that `preflight`, `demo run` and `film` start with node. It reads
+  its spec as JSON on stdin and writes its result to `resultFile`, as
+  `lib/preflight-run.cjs:1-49` of `running-a-software-workflow` describes. It looks for the
+  tool of the surface first: with none, its result has `missing`, `{ part, first, why, text,
+  fix }`, and a run of a script starts no app. A run with `capture` stores its frames or
+  pictures in `capture.dir`.
+- The action words that the checks read are shared by every surface: a secret is typed only
+  as `{"do": "type", "variable": "<NAME>"}`, a wait is `{"do": "wait", "timeout_ms": <ms>}`,
+  and an open is `{"do": "open", "url": "<url>"}`.
+
+`demo surface` prints the demo surface of the composed harness. Two modules with
+`demo_surface`, a reference to no file, a `skill` with no `SKILL.md` in the module, or a
+`pattern` that is no regular expression stop the checks with exit 3 and "Fix the surface
+rules of a module, then compose the harness with qory again." With no demo surface, `demo
+check` exits 1 with "Add a module with a demo surface to the stack."
+
 ## Change the lists of the fast track
 
 The `software` stack adds Explore, whose proposal states a track: the standard track or the

@@ -308,11 +308,12 @@ test('film recode: a capture file with a frame that is no object or a link is re
 // runnerOf returns a runner that returns the result of one run, with the members of run, and the
 // frames or the pictures that it wrote before it stopped: film is { frames, starts, end } and
 // pictures a list of file names. app is the result of the start of the app.
-function runnerOf(run, { film, pictures, app } = {}) {
+function runnerOf(run, { film, pictures, app, missing } = {}) {
   const file = `${next('runner')}.cjs`;
   fs.writeFileSync(file, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
-const dir = spec.runs[0] && spec.runs[0].capture ? spec.runs[0].capture.dir : null;
+const one = (spec.runs || [])[0];
+const dir = one && one.capture ? one.capture.dir : null;
 const run = ${JSON.stringify(run)};
 const film = ${JSON.stringify(film || null)};
 const pictures = ${JSON.stringify(pictures || null)};
@@ -330,11 +331,19 @@ if (dir && pictures) {
   run.capture = { kind: 'pictures', files: pictures };
 }
 const result = { app: ${JSON.stringify(app || { started: true, ran: true, why: null })},
-  signIns: [], runs: [run], unfinished: null };
+  signIns: [], runs: [run], unfinished: null, part: 'the browser',
+  ${missing ? `missing: ${JSON.stringify(missing)},` : ''} };
 fs.writeFileSync(spec.resultFile, JSON.stringify(result) + '\\n', { flag: 'wx' });
 `);
   return file;
 }
+
+// NO_BROWSER is the missing of a replay program on a machine with no browser.
+const NO_BROWSER = { part: 'the browser',
+  first: 'End the session with points.json: the dev container has no browser.',
+  why: 'No browser such as /usr/bin/chromium exists on this machine.',
+  text: 'The dev container has no browser, so the run could not open the app.',
+  fix: 'Add a browser to .devcontainer/devcontainer.json.' };
 
 // failing returns a checkout with the script of scenario-1 of the kind and the steps of one(),
 // and a film that runs the runner of run, and an ffmpeg that writes a film of 100 bytes.
@@ -600,8 +609,10 @@ test('film: each cause that the session sorts ends with a Kind line, and a failu
   assert.deepEqual([noFfmpeg.status, kind(noFfmpeg)], [3, 'outside']);
   assert.equal(noFfmpeg.out.split('\n')[0], 'Add ffmpeg to the dev container, then run film again.');
   const noBrowser = call(['film', 'scenario-1', '--artifacts', absent.plan], { ...absent.deps,
-    preflight: { ...absent.deps.preflight, browsers: [path.join(tmp, 'none')] } });
+    preflight: { ...absent.deps.preflight, runner: runnerOf(ok, { missing: NO_BROWSER }) } });
   assert.deepEqual([noBrowser.status, kind(noBrowser)], [3, 'outside']);
+  assert.equal(noBrowser.out.split('\n')[0],
+    'Add a browser to .devcontainer/devcontainer.json, then run preflight again.');
   // A browser that fails in the run is outside, and an app that does not start is a setup.
   const broken = failing(script('scenario-1'), { ok: false, step: 0, browser: true,
     why: 'the browser failed: it did not start' });
@@ -853,8 +864,10 @@ test('film: with neither --inputs nor --artifacts it reads no build plan and exi
 
 test('preflight: a retry that passes removes the points that the failed one wrote, and keeps others', () => {
   const here = checkout([script('scenario-1')]);
-  const plan = pinnedPlan(['App address: `http://127.0.0.1:4010/`'], 'none');
-  const missing = { ...here.deps, preflight: { browsers: [path.join(tmp, 'none')] } };
+  const plan = here.plan;
+  const ok = { ok: true, step: null, why: null, outside: null };
+  const missing = { ...here.deps, preflight: { runner: runnerOf(ok, { missing: NO_BROWSER }) } };
+  here.deps.preflight = { runner: runnerOf(ok) };
   const failed = call(['preflight', '--artifacts', plan], missing);
   assert.equal(failed.status, 1, failed.out + failed.err);
   const file = path.join(here.root, 'points.json');

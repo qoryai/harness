@@ -209,7 +209,7 @@ function freePort() {
 function run({ dir, root }, parts, { env = {}, plugin = OUTSIDE, ...options } = {}) {
   const io = { cwd: dir, home: process.env.HOME, plugin,
     env: { ...process.env, ...env }, preflight: { startMs: 5000, ...options } };
-  const done = preflight.preflight(io, root, { scripts: [], ...parts });
+  const done = preflight.preflight(io, root, { scripts: [], replay: RUNNER, ...parts });
   // Each finding starts with the step for the session, within 100 characters.
   const first = watch();
   done.findings.forEach((finding) => first.firstLine(finding.split('\n')[0]));
@@ -319,23 +319,26 @@ test('preflight: an app whose address does not respond in time is missing', () =
   assert.equal(points(here.root)[0].text, P02_TEXT);
 });
 
-test('preflight: no browser writes the point of the browser, and with no serve checks no app', () => {
+test('preflight: no browser writes the point of the browser, and with no serve checks no part', async () => {
   const here = checkout();
-  const done = run(here, { serve: null, scripts: [script('scenario-1', SIGN_IN)] },
-    { browsers: [path.join(tmp, 'no-browser')] });
+  const port = await freePort();
+  const done = run(here, { serve: { command: 'node app/server.cjs',
+    url: `http://127.0.0.1:${port}/`, cwd: here.dir }, scripts: [script('scenario-1', SIGN_IN)] },
+  { browsers: [path.join(tmp, 'no-browser')], env: { APP_PORT: String(port) } });
   assert.equal(done.status, 1);
   assert.equal(done.findings[0].split('\n')[0],
     'End the session with points.json: the dev container has no browser.');
   assert.equal(done.findings[0].split('\n')[2], `The fix of its point: ${P01.fix}`);
-  assert.match(done.last, /^Checked the browser: 1 of 1 part is missing/);
+  assert.equal(done.findings[0].split('\n')[3], 'Kind: outside');
+  assert.match(done.last, /^Checked the browser and the app: 1 of 2 parts is missing/);
   assert.deepEqual(points(here.root), [P01]);
   assert.equal(call(['check', 'points', path.join(here.root, 'points.json')],
     { cwd: here.dir }).status, 0);
-  // With a browser and no serve command, the preflight passes.
-  const passed = run(checkout(), { serve: null }, { browsers: [process.execPath] });
+  // With no serve command, no demo runs, so the preflight runs no replay program.
+  const passed = run(checkout(), { serve: null, replay: path.join(tmp, 'no-program.cjs') });
   assert.equal(passed.status, 0);
-  assert.equal(passed.last, 'Checked the browser: each part is there, and no app or sign-in: ' +
-    'the build plan has no serve command.');
+  assert.equal(passed.last, 'Checked no part: the build plan has no serve command, so no demo ' +
+    'runs.');
 });
 
 test('preflight: a missing browser and a stopped app write two points, and keep the earlier ones', () => {
@@ -434,7 +437,7 @@ test('preflight: the demo scripts are the newest versions that index.json counts
   write('scenario-10', 1, script('scenario-10', []));
   write('scenario-2', 2, script('scenario-2', SIGN_IN));
   index([entry('scenario-10', [[1]]), entry('scenario-2', [[1], [2]])]);
-  const io = { cwd: tmp, home: process.env.HOME };
+  const io = { cwd: tmp, home: process.env.HOME, plugin: OUTSIDE };
   const read = () => preflight.demoScripts(root, io)
     .map((one) => [one.scenario, one.setup.length]);
   assert.deepEqual(read(), [['scenario-2', 4], ['scenario-10', 0]]);
@@ -615,7 +618,8 @@ async function runSteps(actions, value) {
   one.steps = actions.map((list, place) => ({ step: place + 1, title: 'Step.', expected: 'Seen.',
     actions: list }));
   return preflight.runScript(io, here.root, { serve: { command: 'node app/server.cjs',
-    url: `http://127.0.0.1:${port}/`, cwd: here.dir }, script: one, keyFix: KEY_FIX });
+    url: `http://127.0.0.1:${port}/`, cwd: here.dir }, script: one, keyFix: KEY_FIX,
+    replay: RUNNER });
 }
 
 test('runScript: a script whose setup and steps pass runs once and passes',
@@ -636,14 +640,35 @@ test('runScript: a step that fails ends the run with its number, and a failed si
   assert.equal(wrong.run.step, 0);
 });
 
-test('runScript: with no browser on the machine, it runs nothing', () => {
+test('runScript: with no browser on the machine, the runner starts no app and returns missing',
+  () => {
+    const here = checkout();
+    const io = { cwd: here.dir, home: process.env.HOME, plugin: OUTSIDE, env: process.env,
+      preflight: { browsers: [path.join(tmp, 'no-browser')] } };
+    const started = path.join(here.dir, 'started');
+    const given = { serve: { command: `touch ${started}`, url: 'http://127.0.0.1:9/',
+      cwd: here.dir }, script: script('scenario-1', SIGN_IN), replay: RUNNER };
+    const got = preflight.runScript(io, here.root, { ...given, keyFix: KEY_FIX });
+    assert.deepEqual(got, { missing: { part: 'the browser',
+      first: 'End the session with points.json: the dev container has no browser.',
+      why: 'No browser such as /usr/bin/chromium exists on this machine.',
+      text: P01.text, fix: P01.fix } });
+    assert.equal(fs.existsSync(started), false);
+  });
+
+test('runScript: with no runner injected, it starts the replay program of the call', () => {
   const here = checkout();
-  const io = { cwd: here.dir, home: process.env.HOME, plugin: OUTSIDE, env: process.env,
-    preflight: { browsers: [path.join(tmp, 'no-browser')] } };
-  const given = { serve: { command: 'true', url: 'http://127.0.0.1:9/', cwd: here.dir },
-    script: script('scenario-1', SIGN_IN) };
-  const got = preflight.runScript(io, here.root, { ...given, keyFix: KEY_FIX });
-  assert.deepEqual(got, { browser: null });
+  const program = path.join(tmp, 'replay-program.cjs');
+  fs.writeFileSync(program, `const fs = require('fs');
+const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+const result = { app: { started: true, ran: true, why: null }, signIns: [],
+  runs: [{ ok: true, step: null, why: spec.serve.command, outside: null }], unfinished: null };
+fs.writeFileSync(spec.resultFile, JSON.stringify(result) + '\\n', { flag: 'wx' });
+`);
+  const io = { cwd: here.dir, home: process.env.HOME, plugin: OUTSIDE, env: process.env };
+  const got = preflight.runScript(io, here.root, { serve: { command: 'the-app', url: null,
+    cwd: here.dir }, script: script('scenario-1', SIGN_IN), keyFix: KEY_FIX, replay: program });
+  assert.deepEqual(got.run, { ok: true, step: null, why: 'the-app', outside: null });
 });
 
 test('runScript: a call without keyFix throws an Error that names keyFix', () => {
@@ -1025,7 +1050,7 @@ test('preflight: a process of the serve command that leaves its group stops with
 function appSpec(here, port, wait, more = {}) {
   return { serve: { command: `APP_PORT=${port} node app/server.cjs`,
     url: `http://127.0.0.1:${wait}/`, cwd: here.dir, log: path.join(here.dir, 'serve.log') },
-  browser: null, setups: [], startMs: 60000, actionMs: 1000, signedInMs: 1000,
+  browsers: [], setups: [], startMs: 60000, actionMs: 1000, signedInMs: 1000,
   limitMs: 60000, ...more };
 }
 
@@ -1092,7 +1117,7 @@ test('preflight: a runner whose parent ends stops its browser and removes its fo
   const port = await freePort();
   const folder = path.join(here.dir, 'tmp');
   fs.mkdirSync(folder);
-  const spec = appSpec(here, port, port, { browser: BROWSER, browserMs: BROWSER_MS,
+  const spec = appSpec(here, port, port, { browsers: [BROWSER], browserMs: BROWSER_MS,
     limitMs: BROWSER_MS + 30000, setups: [{ actions: [{ do: 'open', url: '/sign-in' },
       { do: 'wait', text: 'Never shown', timeout_ms: 60000 }], names: [] }] });
   spec.serve.command = `echo $PPID > runner.pid; ${spec.serve.command}`;
@@ -1148,7 +1173,7 @@ test('preflight: SIGKILL of the runner stops the process group of the browser', 
   const grandchild = path.join(here.dir, 'grandchild.pid');
   const browser = fakeBrowser(here, `sh -c "trap '' HUP TERM; exec sleep 92" &\n` +
     `echo $! > '${grandchild}'\nexec sleep 91`);
-  const spec = appSpec(here, port, port, { browser: browser.file, browserMs: 30000,
+  const spec = appSpec(here, port, port, { browsers: [browser.file], browserMs: 30000,
     setups: [{ actions: SIGN_IN, names: ['DEMO_PASSWORD'] }] });
   const child = childProcess.spawn(process.execPath, [RUNNER], { stdio: ['pipe', 'ignore',
     'ignore'] });
@@ -1213,7 +1238,7 @@ test('preflight: a runner that fails while it waits for the app stops the app', 
 test('preflight: sign-ins past the limit of the runner stop, with the app', { skip: NO_BROWSER }, async () => {
   const here = checkout();
   const port = await freePort();
-  const ran = await runner(appSpec(here, port, port, { browser: BROWSER, limitMs: 4000,
+  const ran = await runner(appSpec(here, port, port, { browsers: [BROWSER], limitMs: 4000,
     browserMs: BROWSER_MS, setups: [{ actions: [{ do: 'open', url: '/sign-in' },
       { do: 'wait', text: 'Order 1042', timeout_ms: 30000 }], names: [] }] }));
   assert.equal(ran.status, 0);
@@ -1238,7 +1263,7 @@ test('preflight: sign-ins past the limit of the runner stop, with the app', { sk
 test('preflight: the replay gets only the variables that its setup lists', { skip: NO_BROWSER }, async () => {
   const here = checkout();
   const port = await freePort();
-  const ran = await runner(appSpec(here, port, port, { browser: BROWSER, browserMs: BROWSER_MS,
+  const ran = await runner(appSpec(here, port, port, { browsers: [BROWSER], browserMs: BROWSER_MS,
     limitMs: BROWSER_MS + 30000, setups: [{ actions: [{ do: 'open', url: '/sign-in' },
       { do: 'type', target: '#password', variable: 'DEMO_PASSWORD' }], names: [] }] }),
   { env: { DEMO_PASSWORD: 'parcel-blue-41' } });
@@ -2462,8 +2487,8 @@ test('film: a slow start of the app and a sign-in that waits too long stop the r
   const here = checkout();
   const port = await freePort();
   // The app starts after 1.5 s, and the sign-in waits up to 60 s for a text that never shows.
-  const spec = appSpec(here, port, port, { browser: BROWSER, browserMs: BROWSER_MS, startMs: 5000,
-    limitMs: 120000, runs: [{ setup: [{ do: 'open', url: '/orders' },
+  const spec = appSpec(here, port, port, { browsers: [BROWSER], browserMs: BROWSER_MS,
+    startMs: 5000, limitMs: 120000, runs: [{ setup: [{ do: 'open', url: '/orders' },
       { do: 'wait', text: 'a text that never shows', timeout_ms: 60000 }],
     steps: [[{ do: 'open', url: '/orders' }]], names: [] }] });
   spec.serve.command = `sleep 1.5; APP_PORT=${port} node app/server.cjs`;
@@ -2482,8 +2507,8 @@ test('film: a start deadline with under 1 s left says the time ran out, not "did
   const here = checkout();
   const port = await freePort();
   // The app answers about 2.1 s after the start of the runner, of the 2.5 s of the deadline.
-  const spec = appSpec(here, port, port, { browser: BROWSER, browserMs: BROWSER_MS, startMs: 2500,
-    limitMs: 120000, runs: [{ setup: SIGN_IN, steps: [[{ do: 'open', url: '/orders' }]],
+  const spec = appSpec(here, port, port, { browsers: [BROWSER], browserMs: BROWSER_MS,
+    startMs: 2500, limitMs: 120000, runs: [{ setup: SIGN_IN, steps: [[{ do: 'open', url: '/orders' }]],
       names: [] }] });
   spec.serve.command = `sleep 1.8; APP_PORT=${port} node app/server.cjs`;
   const [one] = JSON.parse((await runner(spec)).out).runs;
@@ -2493,17 +2518,17 @@ test('film: a start deadline with under 1 s left says the time ran out, not "did
   assert.doesNotMatch(one.why, /did not start within/);
 });
 
-test('film: a machine with no browser exits before it makes the folder, and the earlier film stays', async () => {
+test('film: on a machine with no browser, the replay program of browser-screens stops the film and leaves no folder', async () => {
   const here = await faked('ok', FAKE_FFMPEG, ['/nonexistent/browser']);
-  const earlier = path.join(here.film, 'scenario-1');
-  fs.mkdirSync(earlier, { recursive: true });
-  fs.writeFileSync(path.join(earlier, 'scenario-1.mp4'), 'earlier film');
-  const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
+  // No runner of a test: the replay program of the demo surface looks for the browser.
+  const deps = { ...here.deps, preflight: { ...here.deps.preflight, runner: undefined } };
+  const done = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
   assert.equal(done.status, 3, done.out + done.err);
-  assert.equal(done.out.split('\n')[0],
-    'Add a browser to the dev container, then run preflight again.');
-  assert.equal(fs.readFileSync(path.join(earlier, 'scenario-1.mp4'), 'utf8'), 'earlier film');
-  const pages = call(['film', 'pages', '/orders', '--artifacts', here.plan], here.deps);
+  assert.deepEqual(done.out.split('\n').slice(0, 3), [
+    'Add a browser to .devcontainer/devcontainer.json, then run preflight again.',
+    '  No browser such as /usr/bin/chromium exists on this machine.', '  Kind: outside']);
+  assert.deepEqual(fs.readdirSync(here.film), []);
+  const pages = call(['film', 'pages', '/orders', '--artifacts', here.plan], deps);
   assert.equal(pages.status, 3, pages.out + pages.err);
   assert.equal(fs.existsSync(path.join(here.film, 'pages')), false);
 });
@@ -2569,7 +2594,7 @@ fs.writeFileSync(spec.resultFile, JSON.stringify(result) + '\\n', { flag: 'wx' }
   const io = { env: process.env, preflight: { browsers: [process.execPath], runner: fake } };
   const given = { serve: { command: 'true', url: 'http://127.0.0.1:1/', cwd: here.dir },
     script: script('scenario-1', SIGN_IN), capture: { kind: 'film', dir: here.dir },
-    keyFix: KEY_FIX };
+    keyFix: KEY_FIX, replay: RUNNER };
   const done = preflight.runScript(io, here.root, given);
   assert.equal(done.run.capture.frames.length, 40000);
   assert.ok(JSON.stringify(done.run.capture).length > 1024 * 1024);

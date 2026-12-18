@@ -1,7 +1,7 @@
 // The preflight: before the first demo of the app, it checks the parts of the dev container
 // that a demo of the app needs, and writes a point run_again with its fix for each part that
 // is missing, so that the session ends with escalate (checks.cjs end):
-// 1. a browser: the first of BROWSERS of lib/browser.cjs that exists, and that starts;
+// 1. the tool of the demo surface, such as a browser, which its replay program looks for;
 // 2. the app: the serve command of the build plan starts it, and a GET of the address of
 //    the line "App address:" in the Summary of the plan returns a response;
 // 3. the sign-in: each setup of the demo scripts that types a variable passes once in the
@@ -9,19 +9,18 @@
 //    another origin than the app's, sends no request to another host and port than the
 //    app's, and opens no new window.
 // With no serve command, it checks no app and no sign-in. The sign-in needs the browser and
-// the app, so with either missing it checks no sign-in. lib/preflight-run.cjs runs parts 2
-// and 3, which wait for the app and the browser.
+// the app, so with either missing it checks no sign-in. The replay program of the demo
+// surface of the stack, lib/preflight-run.cjs for browser-screens, runs the three parts.
 'use strict';
 
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { NEW_WINDOW, findBrowser } = require('./browser.cjs');
+const { NEW_WINDOW } = require('./browser.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS, STOP_MS } = require('./budget.cjs');
 const git = require('./git.cjs');
 const { ACTION_MS, SIGNED_IN_MS, signInSetups, variablesOf } = require('./replay.cjs');
-const { SCHEMAS } = require('./template.cjs');
 const { credentialNames } = require('./run-lists.cjs');
 const { runKey } = require('./secrets.cjs');
 const startOf = require('./start.cjs');
@@ -52,6 +51,7 @@ const signInMs = (actions, actionMs, signedInMs) => PAGE_MS + signedInMs +
 // the words of its fallback when the value would break the rules of a point, as a value with
 // a line break does.
 const TEXTS = {
+  // A browser that failed during the sign-in.
   browser: () => ({
     text: 'The dev container has no browser, so the run could not open the app.',
     fix: 'Add a browser to .devcontainer/devcontainer.json.',
@@ -84,7 +84,6 @@ const TEXTS = {
 // The first line of the finding of each part: the step for the session, within 100
 // characters, where the fix of a point may be longer.
 const FIRST = {
-  browser: 'End the session with points.json: the dev container has no browser.',
   broken: 'End the session with points.json: the browser of the dev container failed.',
   app: 'End the session with points.json: the app did not start in the dev container.',
   signIn: 'End the session with points.json: the sign-in to the app failed.',
@@ -94,8 +93,9 @@ const FIRST = {
 // The line that ends each finding, for the session to sort: a cause that no change to the
 // repository repairs, "Kind: outside", or one that a change repairs, "Kind: setup". A sign-in
 // that fails is a setup fault, except one that types a variable that the workspace lacks.
-const KIND = { browser: 'outside', signIn: 'outside', signInSetup: 'setup', app: 'setup',
-  outside: 'setup' };
+// missing is the tool of the demo surface that the machine lacks.
+const KIND = { missing: 'outside', browser: 'outside', signIn: 'outside', signInSetup: 'setup',
+  app: 'setup', outside: 'setup' };
 const FALLBACK = {
   app: 'the serve command of the build plan',
   signIn: 'the sign-in variables of the demo scripts',
@@ -262,7 +262,7 @@ module.exports = (lib) => {
       });
       scripts.push(withCause('a demo script breaks its format rules', () => {
         const data = parseJson(text, words, null);
-        const found = schema.errors(schema.load(SCHEMAS, 'demo-script'), data, `${name}.json`);
+        const found = lib.scriptErrors(io.plugin, data, `${name}.json`, 'preflight');
         if (found.length) {
           throw new Missing(`Push a demo script of ${name} that passes its check, then pull it.`,
             [`${words} breaks its schema: ${found[0].split('\n')[0]}`]);
@@ -302,12 +302,12 @@ module.exports = (lib) => {
       `${Math.ceil(limitMs / 1000)} s.`);
   }
 
-  // waited runs lib/preflight-run.cjs on spec and returns its result. With past, a function
-  // that returns the Missing of a run that the limit stopped, a stop throws that Missing. The
-  // runner writes the result to a file next to the log of the serve command, which waited
-  // removes on each exit, so that a long list of frames needs no larger buffer.
-  // io.preflight.runner, which only a test sets, is another script.
-  function waited(io, spec, past) {
+  // waited runs program, the replay program of the demo surface, on spec and returns its
+  // result. With past, a function that returns the Missing of a run that the limit stopped, a
+  // stop throws that Missing. The program writes the result to a file next to the log of the
+  // serve command, which waited removes on each exit, so that a long list of frames needs no
+  // larger buffer. io.preflight.runner, which only a test sets, is another script.
+  function waited(io, spec, past, program) {
     const limitMs = spec.limitMs + STOP_MS;
     const file = path.join(path.dirname(spec.serve.log), `result-${process.pid}.json`);
     fs.rmSync(file, { force: true });
@@ -316,7 +316,7 @@ module.exports = (lib) => {
     let result;
     try {
       ran = childProcess.spawnSync(process.execPath,
-        [(io.preflight || {}).runner || RUNNER], {
+        [(io.preflight || {}).runner || program], {
           input: JSON.stringify({ ...spec, credentials: names, resultFile: file }),
           env: io.env, encoding: 'utf8',
           timeout: limitMs, killSignal: 'SIGTERM', maxBuffer: 1024 * 1024,
@@ -522,57 +522,62 @@ module.exports = (lib) => {
   // preflight checks the parts and returns { status, findings, last, points }. root is the
   // artifact folder of the session, which gets points.json and the log of the serve command.
   // serve is null, or { command, url, cwd } of the build plan. scripts are the demo scripts.
+  // replay is the replay program of the demo surface. With no serve, it checks no part.
   // io.preflight may set browsers, the paths and names to look for, the times startMs,
   // actionMs, signedInMs, browserMs and maxMs, the most for the runner, and proc, the folder
   // of the process table for the runner.
-  function preflight(io, root, { serve, scripts }) {
+  function preflight(io, root, { serve, scripts, replay }) {
+    if (!serve) {
+      clearPoints(root);
+      return { status: 0, findings: [], points: [], last: 'Checked no part: the build plan has ' +
+        'no serve command, so no demo runs.' };
+    }
     const options = io.preflight || {};
-    const browser = findBrowser(io.env, options.browsers);
-    const setups = serve ? signInSetups(scripts) : [];
+    const setups = signInSetups(scripts);
     keyOfQory(setups.flatMap((setup) => setup.names), credentials(io),
       'Remove the key from the demo scripts, then run preflight again.',
       (name) => `A setup types ${name}, which is a secret of this run.`);
     const found = [];
-    const did = ['the browser'];
-    if (!browser) found.push({ kind: 'browser', part: 'the browser', why: 'No browser such as ' +
-      '/usr/bin/chromium exists on this machine.' });
-    if (serve) {
-      did.push('the app');
-      const log = path.join(root, '.reports', 'preflight', 'serve.log');
-      fs.mkdirSync(path.dirname(log), { recursive: true });
-      const startMs = options.startMs || START_MS;
-      const actionMs = options.actionMs || ACTION_MS;
-      const signedInMs = options.signedInMs || SIGNED_IN_MS;
-      // The time of the start, of each sign-in by its actions, and of the rest of the runner.
-      const limitMs = Math.min(startMs + MORE_MS + setups.reduce((sum, setup) =>
-        sum + signInMs(setup.actions, actionMs, signedInMs), 0), options.maxMs || MAX_MS);
-      const result = waited(io, {
-        serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
-        browser, setups: setups.map(({ actions, names }) => ({ actions, names })),
-        typed: typedNames(scripts),
-        startMs, actionMs, signedInMs, limitMs, browserMs: options.browserMs,
-        proc: options.proc,
-      });
-      if (!result.app.started) {
-        found.push({ kind: 'app', part: 'the app', value: serve.command, why: `${result.app.why}.` +
-          `${result.app.ran ? ` The output of the command is in ${log}.` : ''}` });
-      } else if (browser && setups.length) {
-        did.push('the sign-in');
-        const results = hidden(result.signIns, typedValues(setups, io.env));
-        found.push(...signInFound(setups, results).map((one) => (one.kind === 'outside'
-          ? { ...one, value: { address: serve.url, origin: one.value.origin } } : one)));
-      }
+    const did = [];
+    const log = path.join(root, '.reports', 'preflight', 'serve.log');
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    const startMs = options.startMs || START_MS;
+    const actionMs = options.actionMs || ACTION_MS;
+    const signedInMs = options.signedInMs || SIGNED_IN_MS;
+    // The time of the start, of each sign-in by its actions, and of the rest of the runner.
+    const limitMs = Math.min(startMs + MORE_MS + setups.reduce((sum, setup) =>
+      sum + signInMs(setup.actions, actionMs, signedInMs), 0), options.maxMs || MAX_MS);
+    const result = waited(io, {
+      serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
+      browsers: options.browsers, setups: setups.map(({ actions, names }) => ({ actions, names })),
+      typed: typedNames(scripts),
+      startMs, actionMs, signedInMs, limitMs, browserMs: options.browserMs,
+      proc: options.proc,
+    }, null, replay);
+    if (result.part) did.push(result.part);
+    if (result.missing) {
+      const { part, first, why, text, fix } = result.missing;
+      found.push({ kind: 'missing', part, first, why, point: { text, action: 'run_again', fix } });
+    }
+    did.push('the app');
+    if (!result.app.started) {
+      found.push({ kind: 'app', part: 'the app', value: serve.command, why: `${result.app.why}.` +
+        `${result.app.ran ? ` The output of the command is in ${log}.` : ''}` });
+    } else if (!result.missing && setups.length) {
+      did.push('the sign-in');
+      const results = hidden(result.signIns, typedValues(setups, io.env));
+      found.push(...signInFound(setups, results).map((one) => (one.kind === 'outside'
+        ? { ...one, value: { address: serve.url, origin: one.value.origin } } : one)));
     }
     const checked = `Checked ${joined(did)}`;
     if (!found.length) {
       clearPoints(root);
-      const signIn = !serve ? ', and no app or sign-in: the build plan has no serve command'
-        : !setups.length ? ', and no sign-in: no demo script types a variable in its setup'
-          : '';
+      const signIn = !setups.length
+        ? ', and no sign-in: no demo script types a variable in its setup' : '';
       return { status: 0, findings: [], points: [], last: `${checked}: each part is there` +
         `${signIn}.` };
     }
-    const points = found.map((one) => pointOf(one.kind, one.value));
+    const points = found.map((one) => one.point || pointOf(one.kind, one.value));
     savePoints(root, points);
     const findings = found.map((one, at) => `${one.first || FIRST[one.kind]}\n${one.why}\n` +
       `The fix of its point: ${points[at].fix}\nKind: ${KIND[one.kind]}`);
@@ -603,21 +608,20 @@ module.exports = (lib) => {
       'this run.');
   }
 
-  // runScript runs script, a demo script, once in the browser with video off: the runner starts
-  // the app of serve, { command, url, cwd }, replays the setup as a sign-in, then each step. It
-  // returns { browser: null } when the machine has no browser, else { app, run, log }: run is
+  // runScript runs script, a demo script, once with video off through replay, the replay
+  // program of the demo surface: it starts the app of serve, { command, url, cwd }, replays the
+  // setup as a sign-in, then each step. It returns { missing } when the machine lacks the tool
+  // of the surface, as the program has it, else { app, run, log }: run is
   // { ok, step, why, outside } as lib/preflight-run.cjs has it, with no typed value in it, or
   // null when the runner returned none. The time is that of preflight for the same actions.
   // With capture, { kind, dir, name, widths } of lib/capture.cjs, the runner stores what that
   // file lists in dir, and run has capture, what it returns, besides. A script that types a
   // variable of the run's credentials throws, before the app starts, the Missing of typedKey.
   // A call without keyFix is a fault of the code, and throws an Error.
-  function runScript(io, root, { serve, script, capture, keyFix }) {
+  function runScript(io, root, { serve, script, capture, keyFix, replay }) {
     if (typeof keyFix !== 'string' || !keyFix) throw new Error('runScript needs keyFix');
     typedKey(io, script, keyFix);
     const options = io.preflight || {};
-    const browser = findBrowser(io.env, options.browsers);
-    if (!browser) return { browser: null };
     const log = path.join(root, '.reports', 'preflight', 'serve.log');
     fs.mkdirSync(path.dirname(log), { recursive: true });
     const startMs = options.startMs || START_MS;
@@ -629,11 +633,13 @@ module.exports = (lib) => {
     const limitMs = scriptLimitMs(options, actions);
     const result = waited(io, {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
-      browser, setups: [], runs: [{ setup: script.setup, steps, names, capture }], typed: names,
+      browsers: options.browsers, setups: [],
+      runs: [{ setup: script.setup, steps, names, capture }], typed: names,
       startMs, actionMs, signedInMs, limitMs, browserMs: options.browserMs, proc: options.proc,
-    }, capture && capture.kind !== 'pages' && ((ms) => stopped(script, capture.kind, ms)));
+    }, capture && capture.kind !== 'pages' && ((ms) => stopped(script, capture.kind, ms)), replay);
+    if (result.missing) return { missing: result.missing };
     const [run] = hidden(result.runs || [], typedValues([{ names, actions }], io.env));
-    return { browser, app: result.app, run: run || null, log };
+    return { app: result.app, run: run || null, log };
   }
 
   return { preflight, runScript, typedKey, scriptLimitMs, serveOf, serveStart, demoScripts,
