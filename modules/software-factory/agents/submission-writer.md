@@ -1,6 +1,6 @@
 ---
 name: submission-writer
-description: Writes the title and the text of the pull request of a Build run. Use in implement-plan, review-implementation and implement-fast-track.
+description: Writes the title and the text of the pull request of a Build run. Use in implement-plan and implement-fast-track.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:balanced}
 ---

@@ -246,11 +246,10 @@ test('the session writes the text of the change after the last step, and not on 
   contains(submission, 'with one `run_again` point: "The change is not ready, because the ' +
     'text of the change still breaks the rules for it."');
   contains(submission, 'With exit 3 and the first line `Build the change in fewer commits`');
-  // The steps committed, so the last line after a failure of the writer is that qory pushes
-  // them with no text.
-  contains(submission, 'with "The run wrote no text of the change, because <the cause>, so ' +
-    'qory pushes the commits of the steps without it." in place of the line of its case "Any ' +
-    'other case".');
+  // The last line after a failure of the writer names its cause, and no claim of what qory
+  // does next.
+  contains(submission, 'with "The run wrote no text of the change, because <the cause>." in ' +
+    'place of the line of its case "Any other case".');
   assert.doesNotMatch(oneLine(submission), /pushed no change/);
   // A fix of a non-blocking finding that needs a change to the build plan fails and leaves the
   // session at its end, as a done step does.

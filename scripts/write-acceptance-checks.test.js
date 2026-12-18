@@ -151,8 +151,10 @@ test('the skill starts the writer, then the reviewer', () => {
 
 test('the skill reads the criteria, and ends with run_again for a Tests criterion, no path', () => {
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
-  says(order, '`<folder>/acceptance-criteria/main/v<M>/acceptance-criteria.json`, where `<N>` ' +
-    'and `<M>` are the `newest_version` of each in `index.json`.');
+  // The criteria are the approved version, which changes, the lock and the build plan read.
+  says(order, '`<folder>/acceptance-criteria/main/v<M>/acceptance-criteria.json`. In ' +
+    '`index.json`, `<N>` is the `newest_version` of `build-plan`, and `<M>` the `number` of ' +
+    'the version that `approved_version` of `acceptance-criteria` names.');
   says(order, 'each entry of `criteria` whose `check` is `Tests` and that has no `removed` ' +
     'member');
   // A live Tests criterion that no row with a check path lists: no agent, no push, no passed.

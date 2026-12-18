@@ -139,10 +139,10 @@ When the writer lists an item under "What only a person can settle", or reports
 `Blocked: needs a change to criterion` or `Blocked: needs a new criterion`, push nothing
 for the group, keep one `answer` point for it, and take the next group. Start the questions
 writer with the writer's report, then check and push the questions as steps 5 and 8 list.
-The text of the point is "The feedback "<words>" changes the approved criteria, so a member
-decides it.", or, for a group of `demo-scenarios`, "The feedback "<words>" changes the
-approved demo scenarios, so a member decides it.", with `<words>` the text after "Words of
-<decision>: ", and its `question` is the id of the question that the questions writer adds.
+The text of the point is "The feedback "<words>" changes the approved criteria.", or, for
+a group of `demo-scenarios`, "The feedback "<words>" changes the approved demo scenarios.",
+with `<words>` the text after "Words of <decision>: ", and its `question` is the id of the
+question that the questions writer adds.
 
 After the last group, run `<qory> artifact pull` and `feedback points` again, and take each
 new JSON line as above.
@@ -174,7 +174,7 @@ of these, by the words that follow in the context:
 - "removes", in a question whether to keep the part that is built: "The feedback
   removes "<criterion text>", and the change already has <the built part, in one clause>."
 - "adds", "changes" or "removes", in any other question: "The feedback "<words>" changes the
-  approved criteria, so a member decides it."
+  approved criteria."
 
 ## Feedback that cannot be sorted
 

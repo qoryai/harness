@@ -360,11 +360,10 @@ your workflow lists, then:
    - `about`: `{"type": "acceptance-criteria", "name": "main"}`, with no `item`.
    - `options`, exactly two, each with a `title` and an `explanation`:
      1. `Add AC-<N>: "Demo: <what the demo shows>"`, with `recommended` set to `true`
-        and with `proposal`: the text of the new criterion, a blank line, then the step
-        table of its demo scenario. Its explanation is "Build plans against the new
-        criterion, and Verify records a demo of the <screen>. Recommended, because members
-        see this change.". `<N>` is one more than the largest id number in the newest
-        criteria, removed ones included.
+        and with `proposal`: the text of the new criterion. Its explanation is "Build
+        plans against the new criterion, and Verify records a demo of the <screen>.
+        Recommended, because members see this change.". `<N>` is one more than the largest
+        id number in the newest criteria, removed ones included.
      2. `Undo the screen change`, with no `proposal`, and the explanation "Build undoes
         the change to <paths> in its next round, and adds no demo."
 2. Write one `answer` point on that question: "The change alters a screen that the

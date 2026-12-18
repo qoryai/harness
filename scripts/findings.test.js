@@ -131,9 +131,9 @@ test('reviewing-changes has the steps to write one file and, when the reviewer c
   // In a hook session the path is qory.hook_session.report, the first case of the list.
   assert.match(REVIEWING,
     /Its path is the first of these that `inputs\.json` has:\s+- `qory\.hook_session\.report`;/);
+  // qory writes no qory.review, so the list has no such case.
+  assert.ok(!REVIEWING.includes('qory.review.report'));
   assert.ok(REVIEWING.indexOf('qory.hook_session.report') <
-    REVIEWING.indexOf('qory.review.report'));
-  assert.ok(REVIEWING.indexOf('qory.review.report') <
     REVIEWING.indexOf('`<reports>/<your agent name>.json`'));
   // In a hook session the earlier findings are in qory.hook_session, with source hook-<index>.
   const flat = REVIEWING.replace(/\s+/g, ' ');
@@ -211,8 +211,11 @@ test('judging-findings defines a blocking finding word for word, and lists the v
     assert.match(JUDGING, new RegExp(`^- \`${name}\`: `, 'm'), name);
   }
   assert.match(JUDGING, /\$\{qory:skills\/reviewing-changes\}/);
-  // The values come from qory.review, or from qory.review_session in a review session.
-  assert.match(JUDGING, /Read each value from `qory\.review`\./);
+  // A hook's agent reviews the checkout and reads previous_findings from qory.hook_session; a
+  // review session reads each value from qory.review_session. qory writes no qory.review.
+  assert.ok(JUDGING.replace(/\s+/g, ' ').includes('Review the work in the checkout, and read ' +
+    '`previous_findings` from `qory.hook_session`.'));
+  assert.ok(!/qory\.review\b(?!_)/.test(JUDGING));
   assert.match(JUDGING, /Read each value from `qory\.review_session`, which qory writes:/);
   assert.match(JUDGING, /`report`\s+is `<reports>\/<your agent name>\.json`, where `<reports>` is/);
   // The words that core may not contain are in this skill, which is why it is in software-factory.
@@ -825,7 +828,7 @@ function sessionFolder(reports, suite = SUITES.passed) {
 const round = (dir, suite, names) => call(['findings', 'round', dir, '--reviewers',
   names.join(','), '--suite', suite]);
 
-test('findings round: a blocking finding exits 1, prints its proof and writes no file', () => {
+test('findings round: a blocking finding exits 0, prints its proof and writes no file', () => {
   const { dir, suite } = sessionFolder({
     'code-reviewer': { reviewer: 'code-reviewer', findings: [LATER, REVIEWED] },
     'test-reviewer': { reviewer: 'test-reviewer', findings: [] } });

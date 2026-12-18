@@ -473,7 +473,10 @@ It has ` +
     })) {
       add('Write', `in one of its ${schema.anyOf.length} forms`, 'It fits none');
     }
-    if (schema.not) {
+    // A not of {} forbids the member in any form.
+    if (kind(schema.not) === 'object' && !Object.keys(schema.not).length) {
+      found.push(`Remove ${where}.\nThe schema allows no value there.${whole}`);
+    } else if (schema.not) {
       const trial = [];
       visit(schema.not, node, at, trial, false);
       if (!trial.length) add('Write', 'in another form', `The schema excludes ${shown(node)}`);

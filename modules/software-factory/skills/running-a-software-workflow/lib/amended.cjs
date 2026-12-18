@@ -34,7 +34,7 @@ module.exports = (lib) => {
   const ORDER = ['acceptance-criteria', 'demo-scenarios'];
   const DEMO = /^Demo: \S/;
   // The title of the option that adds a criterion, as lib/screen-question.cjs checks it, and
-  // the blank line between the criterion and the steps of its demo in its proposal.
+  // the blank line that ends the wording of a new criterion in its proposal.
   const ADD = /^Add (AC-[1-9][0-9]*): /;
   const PARTS = /\n[ \t]*\n/;
   // The reason of `removed` of a criterion that a run added and a member undid, as
@@ -141,9 +141,9 @@ module.exports = (lib) => {
   // change_option/1 makes it. When a member edits the wording, with_wording/3 of the work item
   // page writes the note: the label, a space, the wording, then a blank line before any note
   // of the member. With no edit, the wording is the proposal. With no item, the proposal is the
-  // wording of a new criterion: the part before the first blank line, as the steps of a demo
-  // may follow it, and the label of an edit is "Add:", as with_wording/3 writes it, or
-  // "Add AC-5:" of an option titled so. A pick of another option has none.
+  // wording of a new criterion: the part before the first blank line, and the label of an
+  // edit is "Add:", as with_wording/3 writes it, or "Add AC-5:" of an option titled so. A pick
+  // of another option has none.
   function wordingOf(question, paired) {
     const item = isObject(question.about) ? question.about.item : undefined;
     const change = proposed(question, paired);

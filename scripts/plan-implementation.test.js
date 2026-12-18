@@ -3347,9 +3347,7 @@ const offerQuestion = (changes = {}) => ({
   options: [
     { title: OFFER.add, recommended: true, explanation: OFFER.addWhy,
       proposal: 'A member filters the order list by status, and the list shows only the ' +
-        'orders of that status.\n\n| Step | Action | What the viewer sees | Screen |\n' +
-        '|---|---|---|---|\n| 1 | Pick the status Shipped. | The list shows only the shipped ' +
-        'orders. | `order-list` |' },
+        'orders of that status.' },
     { title: OFFER.undo, explanation: OFFER.undoWhy },
   ],
   state: 'open', asked: { run: 1, at: T }, ...changes,
@@ -3424,7 +3422,7 @@ test('a screen change with no demo: one question with two options and an answer 
   delete bare.proposal;
   const noProposal = ask(offerQuestion({ options: [bare, undo] }));
   assert.equal(noProposal.status, 0, noProposal.out);
-  assert.match(noProposal.out, /Write the criterion and the steps of its demo in proposal/);
+  assert.match(noProposal.out, /Write the criterion in proposal/);
   // The answer point on the question passes the check of points.
   ask(offerQuestion());
   fs.writeFileSync(points, JSON.stringify([{ text: OFFER.point, action: 'answer',

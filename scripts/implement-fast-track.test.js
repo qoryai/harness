@@ -133,8 +133,10 @@ test('the session reads the approved proposal, starts the developer once and com
   contains(none, '"The build report did not change, so the run pushed no new version."');
   contains(section(read(CORE, 'skills/running-a-workflow/SKILL.md'), 'The end'), 'end with "The <output> did not ' +
     'change, so the run pushed no new version."');
-  contains(none, 'With no open finding, do "A step that fails", with the cause "the session ' +
-    'changed no file".');
+  // The cause of that case is in the list of "A step that fails", once.
+  contains(none, 'With no open finding, do "A step that fails".');
+  contains(section(WORKFLOW, 'A step that fails'), 'a session with no commit and no open ' +
+    'finding: "the run changed nothing"');
   // Each call of the checks script on the change has the inputs of the run, which have the track.
   // `prove` alone is the name of the verb in a sentence, not a call.
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {

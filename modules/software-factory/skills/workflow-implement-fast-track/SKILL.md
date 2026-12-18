@@ -145,8 +145,7 @@ No exit of a call of this section ends the run or fails the step.
   developer and `--attempt <agent>,developer,thinking`, and take the next point.
 - With an open finding, run the same `step end`, skip "The submission", and do "The end",
   with the line "The build report did not change, so the run pushed no new version."
-- With no open finding, do "A step that fails", with the cause "the session changed no
-  file".
+- With no open finding, do "A step that fails".
 
 ## A step that fails
 

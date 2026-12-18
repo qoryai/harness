@@ -34,8 +34,7 @@ Load each skill when its step comes, and no other:
 
 The prompt contains the path of the input file, and for a work item with no acceptance
 criteria, the lines of that item. Read `qory.review_session` and
-`qory.start_artifacts` in it. Where a skill lists a value of `qory.review`, read the member
-of the same name in `qory.review_session`. `suite_result`, when it exists, is the path of
+`qory.start_artifacts` in it. `suite_result`, when it exists, is the path of
 the file with the suite result. The working folder is empty; read the change in the
 read-only folder at `commit_folder`. `repositories`, when it exists, lists the other folders
 of the change, as `judging-findings` lists. The log of each locked check, which qory ran
