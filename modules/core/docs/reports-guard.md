@@ -32,13 +32,14 @@ with `./` is relative to the current folder
   because it passed `checks.cjs` only with nothing before or after it, and its deny told the
   agent to write its report with a file write tool. So the guard denies only a command that
   writes into `.reports/`, as the tool guard reads a write of a locked file, and a command
-  whose writes it cannot read, such as `python3 -c`, with `.reports` in its text
-  (`hooks/tool-guard.cjs`, `writesInto`). Each deny names the program.
+  whose writes it cannot read, such as `python3 -c`, with `.reports` in its text or after a
+  `cd` into `.reports` (`hooks/tool-guard.cjs`, `writesInto`). Each deny names the program.
 - Gemini CLI, Cursor and Copilot CLI run `reports-guard.cjs` without the tool guard, so
   `decide` loads `writesInto` from `hooks/tool-guard.cjs` when the command contains
   `.reports`. All five runtimes read a command with one parser.
-- A path that a variable builds passes, as in `D=.reports; rm $D/a.json`: the guard reads
-  the text of the command and runs no shell, as the tool guard does for a locked file.
+- A path that a variable or the output of another command builds passes, as in
+  `D=.reports; rm $D/a.json` and `find .reports | while read f; do rm "$f"; done`: the guard
+  reads the text of the command and runs no shell, as the tool guard does for a locked file.
 
 ## The time and size limits of one hook
 

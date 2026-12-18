@@ -405,11 +405,13 @@ function shellArgs(segment) {
 // command of WRITERS, a subcommand of SUB_WRITERS, sed -i, perl -i or a find that writes, with
 // named in its text, and for a redirect to such a path. how is 'opaque' for a command with
 // named in its text that opaque or shellArgs finds, unless skip returns true for its text, and
-// for a command that xargs or parallel runs in a call with named in its text. A call of
-// read-only commands, as readsOnlyCall reads it, reaches nothing.
+// for a command that xargs or parallel runs in a call with named in its text. A command that
+// runs in a folder that named matches, after a cd, counts as one with named in its text, and
+// its redirect to a relative path as one to such a path. A call of read-only commands, as
+// readsOnlyCall reads it, reaches nothing.
 // A piece that segments marks inside is text of the command before it, unless the call has a
-// backtick or a ((, where the shell reads a quote other than segments does, as in
-// `cat \`cat 'b\` ; rm <path>`. A backslash before a line break outside the bodies that
+// backtick, a (( or a $(, where a quote holds commands or the shell reads a quote other than
+// segments does, as in `cat \`cat 'b\` ; rm <path>`. A backslash before a line break outside the
 // dropBodies drops joins the lines, as the shell does. With no meter, the work spends from a
 // budget that ends at until, a time of the clock now.
 function writesInto(command, named, { skip = () => false, now = Date.now,
@@ -418,26 +420,30 @@ function writesInto(command, named, { skip = () => false, now = Date.now,
     const text = dropBodies(command).replace(/(^|[^\\])((?:\\\\)*)\\\n/g, '$1$2 ');
     if (readsOnlyCall(text, process.cwd())) return null;
     const all = segments(text);
-    const nameOf = (one) => path.basename(plainWords(one.words).find(Boolean) || '');
+    const nameOf = (one) => path.basename(plainWords(one.words).find(Boolean) || 'sh');
+    const base = process.cwd();
     const fed = all.find((one) => FED.test(fedText(one.text)) &&
       (segmentWrites(one) || opaque(one)));
     if (fed && named.test(text)) {
       return { how: 'opaque', tool: `${FED.exec(fedText(fed.text))[2]} ${nameOf(fed)}` };
     }
     const groups = [];
-    const quotes = !/`|\(\(/.test(text);
+    const quotes = !/`|\(\(|\$\(/.test(text);
     for (const one of all) {
       if (quotes && one.inside && groups.length) groups[groups.length - 1].push(one);
       else groups.push([one]);
     }
     for (const [head, ...rest] of groups) {
       const whole = head.text + rest.map((one) => one.before + one.text).join('');
-      if (!named.test(whole)) continue;
+      const moved = !named.test(base) && head.cwds.some((dir) => named.test(dir));
+      if (!moved && !named.test(whole)) continue;
       const tool = nameOf(head);
       const writer = WRITERS.has(tool) || subWrites(head.words) || inPlace(tool, head.words) ||
         findParts(head.words).writes;
       const targets = [...redirectWords(whole).flatMap(braces), ...redirectTargets(head)];
-      if (writer || targets.some((one) => named.test(one))) return { how: 'write', tool };
+      if (writer || targets.some((one) => named.test(one) || (moved && !/^['"]?[/~]/.test(one)))) {
+        return { how: 'write', tool };
+      }
       if ((opaque(head) || shellArgs(head)) && !skip(head.text)) return { how: 'opaque', tool };
     }
     return null;

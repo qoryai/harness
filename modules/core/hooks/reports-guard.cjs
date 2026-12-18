@@ -142,8 +142,8 @@ const ENV_SHELL_REASON = 'Name no .env file in the command, such as .gemini/.env
 // second line contains that word.
 const SPECIAL_REASON = 'Start the command with a program or a script, not a device, pipe or socket.\n';
 // The denies of a shell command that writes into .reports/ with the program tool, and of one
-// that names .reports/ with a program whose writes the guard cannot read. Each is one line, which
-// a long program name takes past 100 characters.
+// that names .reports/ with a program whose writes the guard cannot read. Each is one line; the
+// second passes 100 characters with any program name.
 const shellWriteReason = (tool) =>
   `This command writes into .reports/ with ${short(tool)}; only checks.cjs writes there.`;
 const shellOpaqueReason = (tool) => `${short(tool)} can write into .reports/, and the guard ` +

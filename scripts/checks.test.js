@@ -13765,12 +13765,19 @@ test('reports-guard denies writes of .reports/*.json in a run, except through ch
     ['echo x >> .reports/a.md', 'echo'], ['tee .reports/x', 'tee'], ['cp a .reports/', 'cp'],
     ['mv .reports/a b', 'mv'], ['rm .reports/a.json', 'rm'], ["sed -i 's/a/b/' .reports/a.md", 'sed'],
     ["sh -c 'echo x > .reports/a'", 'sh'], ['echo "step (1) done" > .reports/a.md', 'echo'],
-    [`${checks} report a x > .reports/a.json`, 'checks.cjs']]) {
+    [`${checks} report a x > .reports/a.json`, 'checks.cjs'],
+    ['echo "$(ls; rm .reports/end.json)"', 'rm'], ['cd .qory/artifacts/.reports && rm end.json', 'rm'],
+    ["cd .reports; echo '{}' > end.json", 'echo']]) {
     assert.equal(denied('shell', { command }), shellWriteReason(tool), command);
   }
   for (const [command, tool] of [['node -e "require(\'fs\').writeFileSync(\'.reports/a.json\', \'x\')"', 'node'],
-    ['find .reports -name "*.json" | xargs rm', 'xargs rm']]) {
+    ['find .reports -name "*.json" | xargs rm', 'xargs rm'],
+    ['X="$(ls; python3 w.py .reports/end.json)"', 'python3'], ['cd .reports && python3 w.py', 'python3']]) {
     assert.equal(denied('shell', { command }), shellOpaqueReason(tool), command);
+  }
+  for (const command of ['cd .reports && ls', 'cd .reports && cat a.json > /tmp/x',
+    `jq .a "$(ls .reports/*.json | head -1)"`, `cd .reports && ${checks} report a a-1.md`]) {
+    assert.equal(denied('shell', { command }), null, command);
   }
   // Outside a run, and for any other tool, it denies nothing.
   assert.equal(decide({ kind: 'shell', args: { command: 'rm .reports/a.json' }, env: {}, script }), null);

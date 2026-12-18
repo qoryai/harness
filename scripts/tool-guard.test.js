@@ -3094,6 +3094,7 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
       'implementer')), shell);
     // A call of read-only commands only reads .reports/, as the running-checks skill says.
     for (const command of ['ls .reports', 'cat .qory/artifacts/.reports/build-ledger.json',
+      "jq '.steps | length' .qory/artifacts/.reports/build-ledger.json; echo $?",
       'tail .qory/artifacts/.reports/runs/x.log', 'grep -rn red .qory/artifacts/.reports/runs',
       'cd .qory/artifacts && head -n 20 .reports/results.json', 'ls .qory/artifacts/.r*']) {
       assert.equal(guard(make('Bash', { command }, 'implementer')), null, command);
@@ -3101,7 +3102,8 @@ test('a call that reaches .reports/ is denied on Claude Code and on Codex', () =
     // Each other write names its program on both runtimes, and outside a run nothing is denied.
     for (const [command, tool] of [['echo x >> .reports/a.md', 'echo'], ['tee .reports/x', 'tee'],
       ['cp a .reports/', 'cp'], ['mv .reports/a b', 'mv'], ['rm .reports/a.json', 'rm'],
-      ["sed -i 's/a/b/' .reports/a.md", 'sed'], ["sh -c 'echo x > .reports/a'", 'sh']]) {
+      ["sed -i 's/a/b/' .reports/a.md", 'sed'], ["sh -c 'echo x > .reports/a'", 'sh'],
+      ['echo "$(ls; rm .reports/end.json)"', 'rm'], ['cd .qory/artifacts/.reports && rm a.json', 'rm']]) {
       assert.equal(guard(make('Bash', { command }, 'implementer')),
         reportsGuard.shellWriteReason(tool), command);
       assert.equal(guard(make('Bash', { command }, 'implementer'), {}), null, command);
