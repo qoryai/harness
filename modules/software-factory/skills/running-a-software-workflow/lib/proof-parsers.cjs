@@ -224,11 +224,12 @@ module.exports = (lib) => {
 
   // kindDataWhy returns why entry, the entry of kind in kind_data, does not fit the plugins of
   // list, or null: each key of the entry is one of members or one that a plugin claims, each
-  // key that a plugin claims is in the entry, and the plugin accepts its value.
+  // key that a plugin claims is in the entry, and the plugin accepts its value. With no
+  // plugins, as for checks that run with no harness home, no key is checked.
   function kindDataWhy(list, kind, entry, members) {
     const claimed = new Set([...members, ...list.flatMap((plugin) => plugin.kindData[kind] || [])]);
     const other = Object.keys(entry).find((key) => !claimed.has(key));
-    if (other !== undefined) return `has the key ${quote(other)}`;
+    if (list.length && other !== undefined) return `has the key ${quote(other)}`;
     for (const plugin of list) {
       for (const key of plugin.kindData[kind] || []) {
         if (!Object.hasOwn(entry, key)) return `has no ${key}`;
