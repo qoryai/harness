@@ -4686,6 +4686,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When the work moves a tool, such as Playwright, and the binary of its new version, such as
+  a browser, is missing, the developer runs the change command, then the check. Before, the
+  developer stopped as blocked and did not move the tool.
 - The third failed end check writes `fault.json` to the outbox folder in place of points, so
   that the run pauses as a problem in Qory, also after a recorded `passed`, when its findings
   have points, when the workflow's line under `unfinished` applies, and beside a
