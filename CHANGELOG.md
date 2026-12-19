@@ -4622,6 +4622,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `checks.cjs check questions` no longer refuses a question stored earlier with no `about`
+  when it is asked again.
 - `checks.cjs resume` goes through in a working folder with no git checkout, such as the
   empty folder of a review session, and records no head for it. Before, it exited 3, so the
   review session started no reviewer.

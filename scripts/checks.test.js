@@ -7553,6 +7553,8 @@ test('questions: each question has an about of one of its two forms', () => {
   assert.ok(about);
   exactly(add(none), 'Add about to q7: {"work_item": true}, or the type and name of an ' +
     'output.\n  q7 has no about.');
+  // A question that the newest questions have with no about keeps none.
+  passes(questionsAfter(() => {}, (byId) => { delete byId('q1').about; }));
   // A list or an object shows as its kind, and a scalar as its JSON.
   for (const [form, shown] of [[{ work_item: false }, 'an object'], [{ type: 'spec' }, 'an object'],
     [['work_item'], 'a list'], ['the work item', '"the work item"'], [3, '3'], [null, 'null']]) {
