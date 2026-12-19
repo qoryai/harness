@@ -393,6 +393,10 @@ A run goes back only for work that the plan must do again:
   another way, and reports `Blocked: needs a change to criterion <ac-N>`.
 - One of them cannot follow a member's answer, nor meet its intent another way, and reports
   `Blocked: needs a change to the answer of <question id>`.
+- A member's note lists a criterion of the step in its `criteria` and asks for other than
+  what that criterion states. A developer or the debugger reports `Blocked: needs a change
+  to criterion <ac-N>: a member's note asks for <what the note asks>`, and the planner
+  changes the criterion to what the note asks.
 - A step changed a screen file outside the Files of its plan: the row of the step has the
   line `Blocked: needs a file that the plan does not list: <path>`.
 - The change has a screen file that no demo criterion covers: `checks.cjs screens` prints it

@@ -2679,9 +2679,18 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
       '"Changed:". Only when no way exists, change no file, and report `Blocked: needs a ' +
       'change to criterion <ac-N>: <the change>` or `Blocked: needs a change to the answer ' +
       'of <question id>: <what blocks it>`.');
+    // A member's note that lists a criterion of the step goes back to the planner.
+    contains(section(text, 'Stop conditions'), 'If, in a step `deliverable:<id>` or ' +
+      '`fix:<id>`, a note lists a criterion of the step in its `criteria` and asks for other ' +
+      'than what that criterion states, change no file, and report `Blocked: needs a change ' +
+      'to criterion <ac-N>: a member\'s note asks for <what the note asks>`. When the note ' +
+      'differs only from the build plan, report `Blocked: needs a change to the ' +
+      'build plan: a member\'s note asks for <what the note asks>`.');
     assert.match(section(text, 'Expected output'),
       /\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n/);
   }
+  contains(step, 'Pass the notes unchanged: never tell the agent to follow a criterion or ' +
+    'the build plan over a note.');
   contains(section(skill('running-a-software-workflow'), 'A blocked answer'), 'such an ' +
     'agent\'s "Blocked:" line');
   contains(section(skill('running-a-software-workflow'), 'A blocked criterion'), 'a "Blocked:" ' +

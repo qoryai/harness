@@ -1418,6 +1418,28 @@ test('go-back records changes-requested with a go_back point for each criterion,
   assert.equal(JSON.parse(read(first.w.artifacts, '.reports', 'go-back.json')).length, 1);
 });
 
+test('go-back keeps the cause of a member\'s note in the point of its criterion', () => {
+  // Catches: a go-back point that drops why the criterion changes, so the planner, which
+  // rewords a criterion for "a member's note asks for", keeps the approved words.
+  const made = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: 'Change: none\n' +
+    'Blocked: needs a change to criterion ac-2: a member\'s note asks for a limit of 500 rows.' }]);
+  const index = JSON.parse(read(made.w.artifacts, 'index.json'));
+  index.artifacts.push({ type: 'acceptance-criteria', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'av_criteria', number: 1,
+      writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [] }] });
+  fs.writeFileSync(path.join(made.w.artifacts, 'index.json'), JSON.stringify(index));
+  fs.mkdirSync(path.join(made.w.artifacts, 'acceptance-criteria', 'main', 'v1'),
+    { recursive: true });
+  fs.writeFileSync(path.join(made.w.artifacts, 'acceptance-criteria/main/v1',
+    'acceptance-criteria.json'), JSON.stringify({ summary: 'One criterion covers the export.',
+    criteria: [{ id: 'ac-2', text: 'The export has at most 100 rows.', check: 'Tests' }] }));
+  const result = goBack(made);
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')), [
+    { text: 'AC-2, "The export has at most 100 rows", cannot be met as approved: a member\'s ' +
+      'note asks for a limit of 500 rows.', action: 'go_back' }]);
+});
+
 test('go-back records one go_back point for the files that the plan does not list', () => {
   const line = (name) => `Blocked: needs a file that the plan does not list: app/${name}.tsx`;
   const made = builtWork([{ id: 'deliverable:d-1', state: 'failed',
