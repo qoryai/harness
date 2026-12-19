@@ -2671,8 +2671,8 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
     contains(section(text, 'Stop conditions'), 'If, in a step `deliverable:<id>` or ' +
       '`fix:<id>`, a note lists a criterion of the step in its `criteria` and asks for other ' +
       'than what that criterion states, change no file, and report `Blocked: needs a change ' +
-      'to criterion <ac-N>: a member\'s note asks for <what the note asks>`. When it asks for ' +
-      'other than only what the build plan states, report `Blocked: needs a change to the ' +
+      'to criterion <ac-N>: a member\'s note asks for <what the note asks>`. When the note ' +
+      'differs only from the build plan, report `Blocked: needs a change to the ' +
       'build plan: a member\'s note asks for <what the note asks>`.');
     assert.match(section(text, 'Expected output'),
       /\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n/);
