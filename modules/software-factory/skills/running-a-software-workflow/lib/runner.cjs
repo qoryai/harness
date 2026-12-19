@@ -793,19 +793,25 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result };
   }
 
-  // fetch runs command, a fetch command of a composed module, once in cwd, for at most minutes
-  // and never past cap, with its output in log, a file of .reports/runs/. when says when it
-  // runs, such as "after command add". It returns { state, findings, result }: green only when
-  // it exits 0. The fix of a red fetch is a report: each fetch runs once, so a call again runs
-  // none.
+  // The first line of a red install command, which running-checks ends as a point.
+  const INSTALL_FIX = 'Report to a member that the install command of qory.yaml failed, so ' +
+    'no check ran.';
+
+  // fetch runs command, a fetch command of a composed module, or with kind install the
+  // install command of qory.yaml, once in cwd, for at most minutes and never past cap, with
+  // its output in log, a file of .reports/runs/. when says when it runs, such as "after
+  // command add". It returns { state, findings, result }: green only when it exits 0. The fix
+  // of a red fetch is a report, and a red install ends the run as a point: each runs once, so
+  // a call again runs none.
   function fetch({ cwd, when, command, minutes, log, env, minuteMs = 60000, cap = Infinity,
-    proc }) {
+    proc, kind = 'fetch' }) {
     const limitMs = minutes * minuteMs;
     const capped = cap < Date.now() + limitMs;
     const result = execute({ cwd, command, paths: [],
       limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
-    const cause = (text) => [`Report to a member that a fetch failed ${when}.`,
-      `${text} ${lib.cut(command, 60)} fetches the binaries of the installed versions.`];
+    const cause = kind === 'install' ? (text) => [INSTALL_FIX, text]
+      : (text) => [`Report to a member that a fetch failed ${when}.`,
+        `${text} ${lib.cut(command, 60)} fetches the binaries of the installed versions.`];
     const reason = exitReason({
       timeout: (most) => cause(ranPast(most)),
       capped: () => cause(CAPPED),
