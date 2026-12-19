@@ -3468,8 +3468,8 @@ const AGENT_REPORT = /^([a-z0-9][a-z0-9-]*)-([0-9]{1,9})\.md$/;
 // reportKept returns the start of the deny of a write of the report file of another agent, with
 // name, the agent's name as reportName reads it, or null when the guard reads none.
 const reportKept = (name) => 'Write only your own report file, .reports/<your name>-<n>.md, ' +
-  `with your file write tool.\n${name === null ? '' : `Your name is ${name}. `}Only its ` +
-  'agent writes a report file. ';
+  'with your file write tool.\nOnly the agent of a report file writes it. ' +
+  (name === null ? '' : `Your name is ${name}. `);
 
 // ownReport reports whether call is the write of the report file of its agent:
 // <artifacts>/.reports/<name>-<n>.md, with name as reportName reads it for who, the agent of

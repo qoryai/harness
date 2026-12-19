@@ -1494,10 +1494,6 @@ test('the guard denies the command of a change row run directly, in every sessio
     `node ${checks} command add x`]) {
     assert.equal(run(command, 'harness:software-developer'), null, command);
   }
-  // The developer deletes a file of the checkout that its plan row lists.
-  for (const command of ['rm src/old.test.ts', 'git rm src/old.test.ts']) {
-    assert.equal(run(command, 'harness:software-developer'), null, command);
-  }
   // With no module that offers change commands, nothing is denied by this rule.
   assert.equal(call(claude('Bash', { command: 'fake-pm add x' }), 'claude', {},
     { script: rolesGuardHome([]).script }), null);
@@ -1510,6 +1506,19 @@ test('the guard denies the command of a change row run directly, in every sessio
   assert.equal(badRun(`node ${checks} report --inputs in.json`), null);
   firstLine(badRun(`node ${checks} report --inputs in.json && ls`),
     'Write change-commands.json of the module fake as valid JSON.');
+});
+
+test('the developer may delete a file of the checkout that no lock lists', () => {
+  // Catches: a guard that denies the developer `rm` of a file in the checkout, and an agent file
+  // that does not allow that command.
+  const { call } = liftCase();
+  const home = changeHome();
+  assert.equal(call(claude('Bash', { command: 'rm src/old.test.ts' },
+    'harness:software-developer'), 'claude', {}, { script: home.script }), null);
+  const agent = fs.readFileSync(path.join(MODULES, 'software-factory', 'agents',
+    'software-developer.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(agent.includes('You run no command, except `rm <path>` on a file that the step ' +
+    'deletes,'));
 });
 
 test('the guard names the row that qory.yaml picks for a name that two modules offer', () => {
@@ -4403,8 +4412,13 @@ test('a report file with the role in place of the agent name is denied, with tha
   const type = 'harness:software-developer';
   const reason = firstLine(call(writeAs(path.join(reports, 'developer-5.md'), type)),
     'Write only your own report file');
-  assert.match(reason.split('\n')[1], /^Your name is software-developer\. /);
+  assert.match(reason.split('\n')[1], / Your name is software-developer\. The call writes /);
   assert.equal(call(writeAs(path.join(reports, 'software-developer-5.md'), type)), null);
+  // With no name that the guard reads, as for a type with no prefix of the runtime, the deny
+  // shows none.
+  const unnamed = firstLine(call(writeAs(path.join(reports, 'developer-5.md'),
+    'software-developer')), 'Write only your own report file');
+  assert.doesNotMatch(unnamed, /Your name is/);
 });
 
 test('a reviewer writes only its reports', () => {

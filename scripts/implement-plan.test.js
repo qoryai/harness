@@ -2694,7 +2694,7 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
   contains(section(skill('running-a-software-workflow'), 'A blocked answer'), 'such an ' +
     'agent\'s "Blocked:" line');
   contains(section(skill('running-a-software-workflow'), 'A blocked criterion'), 'a "Blocked:" ' +
-    'line of the agent of `planner`, `check-writer`, `developer` or `debugger`');
+    'line of the planner, the check writer, the developer or the debugger');
   const w = work();
   const call = session(w);
   lockFirst(w, call);
