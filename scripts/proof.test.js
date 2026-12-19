@@ -370,9 +370,10 @@ test('prove: a folder of why source gets no proof of the change since branch_bas
 test('prove: the change since branch_base is proved against the kind', () => {
   const got = pushedRun({ 'docs/hours.md': 'Open from 8  to 20.\n',
     'src/app.js': 'exports.a = 2;\n' })();
+  // No commit lies since the base, so the findings take a file out of the change.
   const found = fails(got,
-    /^Take "src\/app\.js" out of the commits since the base: it is not a document file\./,
-    /^Take "docs\/hours\.md" out of the commits since the base: it only adds or removes white/);
+    /^Take "src\/app\.js" out of the change: it is not a document file\./,
+    /^Take "docs\/hours\.md" out of the change: it only adds or removes white/);
   assert.equal(found[0], ALREADY);
   assert.equal(got.lines.at(-1), 'Checked 2 changed paths against "a document": 2 findings.');
 });
@@ -1385,6 +1386,19 @@ test('prove: a git older than 2.44 is a finding to propose the standard track', 
   fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = "--version" ]; then echo "git version 2.30.1"; exit 0; fi\ndone\nexec ${real} "$@"\n`, { mode: 0o755 });
   const got = call(run.dir, ['prove', '--inputs', run.inputs()], { env: { ...ENV, PATH: `${bin}:${ENV.PATH}` } });
   fails(got, /^Propose the standard track: the git of this machine is older than 2\.44\. The proof needs git 2\.44 or later, and the machine has git version 2\.30\./);
+});
+
+test('the paths and commits of a proof come from the head that it read, not from a HEAD that moved', () => {
+  const git = require(path.join(SKILL, 'lib/git.cjs'));
+  const run = scene(BASE);
+  const tree = sh(run.dir, 'rev-parse', 'HEAD^{tree}');
+  const head = commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  // HEAD moves after the proof read head: the commit of src/app.js must not count.
+  commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
+  assert.deepEqual(git.treeChanges(Error, run.dir, ENV, tree, head), ['docs/hours.md']);
+  assert.deepEqual(git.changedSince(Error, run.dir, ENV, run.base, head), ['docs/hours.md']);
+  assert.deepEqual(git.commitsSince(Error, run.dir, ENV, run.base, head, null)
+    .map((one) => one.commit), [head]);
 });
 
 test('prove: a partial clone says that it lacks objects, and a deleted object says forged', () => {

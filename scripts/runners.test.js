@@ -11388,8 +11388,8 @@ test('merge_start: each folder of a run has the members of its entry of qory.cha
       unfinished_merge_commits: [kept], branch_base: base }),
     entry('r-3', '.qory/change-requests/r-3', {})] });
   const read = (folder) => readStart(top.dir, inputs, env, undefined, undefined, folder);
-  const paths = (m, from, start) => git.changedSince(CORE.Missing, m.dir, env, from, undefined,
-    git.baseMerge(m.dir, env, start.merge)).sort();
+  const paths = (m, from, start) => git.changedSince(CORE.Missing, m.dir, env, from,
+    git.head(m.dir, env), undefined, git.baseMerge(m.dir, env, start.merge)).sort();
   assert.deepEqual(paths(top, top.draft, read('.')), ['conflict.txt', 'y.txt']);
   assert.deepEqual(readStart(top.dir, inputs, env), read('.'));
   const other = read('.qory/change-requests/r-2');

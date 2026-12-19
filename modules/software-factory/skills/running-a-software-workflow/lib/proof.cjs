@@ -141,10 +141,11 @@ module.exports = (lib) => {
   // shown returns file for a line: with a key or a secret value of the environment masked.
   const shown = (ctx, file) => secrets.shown(file, ctx.values);
 
-  // takeOut returns the finding for a file that the commits must not change.
-  const takeOut = (ctx, file, why, ...cause) => finding(
-    fitted(shown(ctx, file), (name) => `Take ${name} out of the commits since the base: ${why}.`),
-    ...cause);
+  // takeOut returns the finding for a file that the change must not touch. With ctx.already,
+  // the change is that of the branch since branch_base, and no commit lies since the base.
+  const takeOut = (ctx, file, why, ...cause) => finding(fitted(shown(ctx, file), (name) =>
+    `Take ${name} out of the ${ctx.already ? 'change' : 'commits since the base'}: ${why}.`),
+  ...cause);
 
   // late reports whether the time budget of the proof is spent, and adds the finding, once.
   function late(ctx, found) {
@@ -422,7 +423,7 @@ module.exports = (lib) => {
     const limits = { files: bound.files || MOST_FILES, ms: bound.ms || BUDGET_MS };
     const deadline = Date.now() + limits.ms;
     try {
-      objects.verifyHistory({ top, env, base, merge, deadline });
+      objects.verifyHistory({ top, env, base, head, merge, deadline });
       return proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
         deadline, cut });
     } catch (error) {
@@ -454,17 +455,18 @@ module.exports = (lib) => {
   function proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
     deadline, cut }) {
     const left = () => Math.max(1000, deadline - Date.now());
-    const since = git.changedSince(Missing, top, env, base, left(), merge);
-    const commits = merge ? git.commitsSince(Missing, top, env, base, merge, left()) : [];
+    const since = git.changedSince(Missing, top, env, base, head, left(), merge);
+    const commits = merge ? git.commitsSince(Missing, top, env, base, head, merge, left()) : [];
     const merged = commits.some(({ from }) => from[0] === merge.start ||
       merge.unfinished.has(from[0]));
     // The checkout and branch_base can have no history (depth 1), so the proof compares the
     // two trees. After a merge of the base, branch_base is the merged base.
     const tree = !since.length && !merged && cut ? cut.tree : null;
-    if (tree) objects.verifyHistory({ top, env, base: head, also: [tree], deadline });
-    const paths = tree ? git.treeChanges(Missing, top, env, tree, left()) : since;
+    if (tree) objects.verifyHistory({ top, env, base: head, head, also: [tree], deadline });
+    const paths = tree ? git.treeChanges(Missing, top, env, tree, head, left()) : since;
     const mark = tree ? { already: true } : {};
     const ctx = { top, env, base: tree || base, merge, merged, commits, head, paths, lists,
+      already: Boolean(tree),
       values: secrets.secretValues(env), net: null, left: false, limits, deadline,
       spent: false, areas: [], stopped: [],
       parsers: { dir: where.dir || parsers.PARSERS, leave: Boolean(where.leave) } };

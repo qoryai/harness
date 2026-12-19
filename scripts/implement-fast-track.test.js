@@ -2016,6 +2016,18 @@ test('a session of round 2 that fixes no finding ends its step as done, with no 
   assert.equal(ran[0][1].lines[0], NO_COMMIT);
   contains(section(WORKFLOW, 'The step'), 'When the first line of `prove` starts with ' +
     '"Commit the change of the fast track"');
+  // With qory.branch_base, prove proves the change of the branch. With an open finding, that
+  // line too leads to "A session with no commit", and the session runs no later call.
+  const data = JSON.parse(read(w.inputs));
+  data.qory.branch_base = { commit: w.startCommit,
+    tree: git(w.repo, w.env, 'rev-parse', `${w.startCommit}^{tree}`) };
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const proved = call('prove', ...I(w));
+  assert.equal(proved.status, 0, proved.out + proved.err);
+  assert.equal(proved.lines[0], 'The branch already has the change.');
+  contains(section(WORKFLOW, 'The step'), 'In a step `fix:p<N>`, or with an open finding, ' +
+    'when the first line of `prove` is "The branch already has the change.", do "A session ' +
+    'with no commit"');
   const verdicts = logOf(w).filter((line) => line.startsWith('run verdict')).length;
   // "A session with no commit": with an open finding, the step ends as done.
   const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
@@ -2023,6 +2035,10 @@ test('a session of round 2 that fixes no finding ends its step as done, with no 
   assert.equal(ended.status, 0, ended.out + ended.err);
   assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((row) =>
     [row.id, row.pass, row.state]), [['small-change', 1, 'done'], ['small-change', 2, 'done']]);
+  // With an open finding, the change of the branch does not count for the report either.
+  const built = call('report-build', '--fast', ...I(w));
+  assert.equal(built.status, 1, built.out + built.err);
+  assert.equal(built.lines[0], NO_COMMIT);
   // No submission: the session writes no output file and pushes no version of the report.
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ready.status, 0, ready.out + ready.err);
