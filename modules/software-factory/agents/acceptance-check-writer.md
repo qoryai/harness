@@ -99,6 +99,8 @@ are about, and repeat your newest report's lists, updated.
 - If a check needs a file outside the check scope of its row, or does not fail with a failed
   test after 5 runs, and the start commit does not meet its criterion, report the "Blocked:"
   line of that case.
+- If `run` exits with 3 and its first line starts with "Report to a member that the install
+  command", report `Blocked: the install command of qory.yaml failed`.
 - If writing a file fails, report `blocked` with the file and the folders' state.
 
 ## Expected output

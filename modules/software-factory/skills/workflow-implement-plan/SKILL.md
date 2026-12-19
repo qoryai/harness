@@ -172,8 +172,7 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       `Blocked: needs a demo criterion for a screen change:` as "A screen file with no
       demo" lists, and `Blocked: needs a change to criterion` or `Blocked: needs a change to
       the answer of` as "A plan that must change" lists. `Blocked: needs the acceptance
-      checks written again` ends it as "Lost acceptance checks" lists, and `Blocked: the
-      install command of qory.yaml failed` as "A failed install" lists. Any other `blocked`
+      checks written again` ends it as "Lost acceptance checks" lists. Any other `blocked`
       report ends the run as "Failures" lists.
    4. Write to `<folder>/.notes/step-files.txt` the lines that
       `git -c core.quotePath=false diff --name-only --no-renames <base>` and
@@ -190,9 +189,7 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       targeted checks of the step. A call that exits with 1, a `scope` whose last line
       starts with "Checked", or a `run` whose last line says red, is red. A `run locked`
       that exits with 3 and whose first line starts with `Write the acceptance checks
-      again` ends the step as "Lost acceptance checks" lists. A `run` that exits with 3 and
-      whose first line starts with "Report to a member that the install command" ends the
-      step as "A failed install" lists. A red `run lint`, `run
+      again` ends the step as "Lost acceptance checks" lists. A red `run lint`, `run
       types`, `run build` or `run targeted` whose output in `.reports/runs/` says that a
       variable is not set, such as `Missing required env var: SITE_URL`, goes to "A variable
       that is not set" before any later call. When the report of the agent quotes such lines
@@ -241,13 +238,6 @@ End with "The run stopped, because the checks still fail after 3 changes to <the
 change d-2, "Send the refund"`, for a deliverable, "the fix of a review finding" for a
 finding of the review, "the fix of a finding of Verify" for a finding of Verify, and `the
 fix of the feedback "<words>"` for a feedback point, with its line `Words of p<N>: <words>`.
-
-## A failed install
-
-Run `step end <id> failed --report <file>`, with the newest report of the agent and one
-`--attempt` per start of an attempt of the step. Do no later step, skip "The submission",
-and end as "Points" of `running-a-workflow` lists, with one `run_again` point:
-"The install command of qory.yaml failed, so no check ran."
 
 ## A variable that is not set
 
