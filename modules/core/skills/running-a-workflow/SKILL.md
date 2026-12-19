@@ -108,8 +108,8 @@ pushed <output> with review findings left.", so that a member decides on those f
 
 ## Failures
 
-A start that fails and a report with `blocked` end the run as "Points" lists, with a line
-of this section. A draft reviewer's last word is
+A start that fails and a report with `blocked` end the run with a line of this section: as
+"Points" lists, or with `fault.json` where its case says so. A draft reviewer's last word is
 `clean` or `changes-needed`, and every other agent's is `done`. A finding has `person` or
 `writer`, `direction` or `no direction`, and `break` or `no break`; `sentence` comes only
 with `writer`, `no direction` and `no break`.
@@ -131,33 +131,38 @@ words, such as "the check of the proposal before its review". The cause is one o
 - exit 2: "its format checks got arguments that they do not take";
 - exit 3: "its format checks could not read <what, in plain words>".
 
-When `qory.outbox` of the input file is an absolute path, write that line to
-`<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file there, and run
-`<skill folder>/checks.cjs end <folder> --inputs <input file>`. Then, also when `end` is
+To stop the run with a line: when `qory.outbox` of the input file is an absolute path,
+write the line to `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file
+there, and run `<skill folder>/checks.cjs end <folder> --inputs <input file>`. When the
+checks script cannot run, write it as `{"reason": "<the line>"}` to `fault.json` in the
+folder `qory.outbox` of the input file instead, and run no `end`. Then, also when `end` is
 refused or fails, write no `points.json`, run no verdict command, and end the session with
 the line of the stop, also under a higher workflow. When `qory.outbox` is no absolute path,
 end as "Points" lists, with the line of the stop and no more calls.
 
 Before the first push, push nothing and use one of these lines:
 
-- A "Blocked:" line that starts with `input file`: "The run could not read the ticket's
-  input file, so it pushed no <output>."
+- A "Blocked:" line that starts with `input file`: stop the run with "The run could not read
+  the ticket's input file, so it pushed no <output>."
 - One that another skill of your workflow lists, with the line and the point it lists.
 - One that starts with `needs <type>`, where `<type>` has only lower-case letters, digits
   and hyphens and is not `a`, with an `answer` point: "The work item has no version of the
   <type>, which the <output> rests on, so the run pushed no <output>."
-- The first pull fails: "The run could not pull the artifacts of the work item."
+- The first pull fails: stop the run with "The run could not pull the artifacts of the work
+  item."
 - Any other case: "<The work> did not finish: <the cause>." The work is what the person
   asked for, in their words, such as "The review of the proposal" or `Change "<its
   title>"`. The cause is what it means for the person, in at most 15 words they know. It
-  names no file, folder, lock, store, step or agent. When running the work again cannot
-  help, put the person's next step in `fix`, such as "Tell the person who runs Qory."
+  names no file, folder, lock, store, step or agent. For a start that fails, or a
+  "Blocked:" line of a form that no skill of your workflow lists, stop the run with the
+  line.
 
-When the push of `<output>` is still refused after the third attempt, use "The run could not
-push its <output>." When a later step fails, also when you cannot take the time, push
-nothing more, and use "The run pushed the <output>, but not its questions or replies." When
-you pushed no `<output>`, because no file changed, use "The run stopped before it pushed its
-questions or replies, and the <output> did not change."
+When the push of `<output>` is still refused after the third attempt, stop the run with "The
+run could not push its <output>." When a later step fails, also when you cannot take the
+time, push nothing more, and stop the run with "The run pushed the <output>, but not its
+questions or replies." When you pushed no `<output>`, because no file changed, stop the run
+with "The run stopped before it pushed its questions or replies, and the <output> did not
+change."
 
 ## Points
 

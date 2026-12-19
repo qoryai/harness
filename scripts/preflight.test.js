@@ -352,6 +352,108 @@ test('preflight: no browser writes the point of the browser, and with no serve c
   assert.equal(found.last, passed.last);
 });
 
+// A missing part is a fault of the factory, not a decision for a member: with an outbox
+// folder in the inputs of the run, the preflight writes fault.json in place of points, and the
+// end check stops the run with it, also beside a point that the member would else decide on.
+test('preflight: with an outbox folder, a missing part writes fault.json and the run stops', () => {
+  const here = checkout();
+  const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
+  fs.mkdirSync(outbox, { recursive: true });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
+  const member = { text: 'The proposal does not state which customers see the new price.',
+    action: 'run_again' };
+  fs.writeFileSync(path.join(here.root, 'points.json'), JSON.stringify([member]));
+  const done = run(here, { serve: null, inputs }, { browsers: [path.join(tmp, 'no-browser')] });
+  assert.equal(done.status, 1);
+  const [first, , fix, kind] = done.findings[0].split('\n');
+  assert.equal(first, 'End the session with fault.json: the dev container has no browser.');
+  assert.equal(fix, `The fix: ${P01.fix}`);
+  assert.equal(kind, 'Kind: outside');
+  // The last line is the line that ends the session, in the form of a stop of running-checks,
+  // with the cause of the first line of the result of the replay program, which lacks its tool.
+  assert.equal(done.last, 'The run stopped at the app check, because the dev container has no ' +
+    'browser.');
+  for (const skill of ['software-factory/skills/running-checks',
+    'browser-screens/skills/scripting-demos']) {
+    const text = fs.readFileSync(path.join(MODULES, skill, 'SKILL.md'), 'utf8')
+      .replace(/\s+/g, ' ');
+    assert.ok(text.includes('starts with "The run stopped at"'), skill);
+  }
+  const reason = `${P01.text} ${P01.fix}`;
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(here.root, 'fault.json'), 'utf8')),
+    { reason });
+  // The points.json of the member stays as it was: the preflight adds no point.
+  assert.deepEqual(points(here.root), [member]);
+  // The end check writes the fault to the outbox and runs no verdict, so the run pauses.
+  const { args, env } = stub();
+  const ended = call(['end', here.root, '--inputs', inputs], { env, plugin: RUN_PLUGIN });
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.match(ended.err, /Checked fault\.json, so the run stops: wrote it to the outbox/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+    { reason });
+  assert.equal((fs.existsSync(args) ? fs.readFileSync(args, 'utf8') : '').split('\n')
+    .filter((line) => line.startsWith('run verdict')).length, 0);
+  // A retry that passes removes the fault.json that the preflight wrote.
+  const passed = run(here, { serve: null, inputs }, { browsers: [process.execPath] });
+  assert.equal(passed.status, 0);
+  assert.equal(fs.existsSync(path.join(here.root, 'fault.json')), false);
+  assert.deepEqual(points(here.root), [member]);
+  // A fault.json that another step wrote stays.
+  const other = { reason: 'The run stopped at the check of the plan, because its format ' +
+    'checks could not start.' };
+  fs.writeFileSync(path.join(here.root, 'fault.json'), JSON.stringify(other));
+  assert.equal(run(here, { serve: null, inputs }, { browsers: [process.execPath] }).status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(here.root, 'fault.json'), 'utf8')),
+    other);
+});
+
+// outboxInputs returns the path of a new inputs.json of run-1 with an outbox folder.
+function outboxInputs() {
+  const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
+  fs.mkdirSync(outbox, { recursive: true });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
+  return inputs;
+}
+
+// Only a part whose fix is Qory's, a tool such as the browser, stops the run: a part that a
+// change to the repository or a setting of the workspace fixes stays a point, also with an
+// outbox folder. With both, the fault wins, and the line names the cause of each part.
+test('preflight: with an outbox folder, a part of the repository stays a point, and a tool stops the run', () => {
+  const inputs = outboxInputs();
+  // The app is a part of the repository: a point, as with no outbox folder.
+  const app = checkout();
+  const stopped = run(app, { serve: { command: 'exit 3', url: 'http://127.0.0.1:9/',
+    cwd: app.dir }, inputs }, { browsers: [process.execPath] });
+  assert.equal(stopped.status, 1);
+  assert.match(stopped.last, /points\.json has a point run_again for each\.$/);
+  assert.equal(points(app.root)[0].text, P02_TEXT);
+  assert.equal(fs.existsSync(path.join(app.root, 'fault.json')), false);
+  // A missing browser that the preflight looks for itself, with no demo surface.
+  const bare = checkout();
+  const none = run(bare, { serve: null, replay: null, inputs },
+    { browsers: [path.join(tmp, 'no-browser')] });
+  assert.equal(none.last, 'The run stopped at the app check, because the dev container has ' +
+    'no browser.');
+  assert.ok(fs.existsSync(path.join(bare.root, 'fault.json')));
+  // A missing browser and a stopped app: fault.json with both fixes, and no point.
+  const both = checkout();
+  const done = run(both, { serve: { command: 'exit 3', url: 'http://127.0.0.1:9/',
+    cwd: both.dir }, scripts: [script('scenario-1', SIGN_IN)], inputs }, { browsers: [] });
+  assert.equal(done.status, 1);
+  assert.equal(done.findings.length, 2);
+  assert.equal(done.last, 'The run stopped at the app check, because the dev container has no ' +
+    'browser and the app did not start in the dev container.');
+  const { reason } = JSON.parse(fs.readFileSync(path.join(both.root, 'fault.json'), 'utf8'));
+  assert.ok(reason.startsWith(`${P01.text} ${P01.fix} ${P02_TEXT} Make exit 3 start the app`),
+    reason);
+  assert.equal(fs.existsSync(path.join(both.root, 'points.json')), false);
+  for (const finding of done.findings) {
+    assert.match(finding.split('\n')[0], /^End the session with fault\.json: /);
+  }
+});
+
 test('preflight: with no browser, the app of the serve command still starts and is checked',
   async () => {
     const here = checkout();
@@ -1594,6 +1696,28 @@ test('preflight verb: with the app stopped, the session ends escalate, and the p
   assert.equal(ended.status, 0, ended.out + ended.err);
   assert.deepEqual(fs.readFileSync(args, 'utf8').split('\n')
     .filter((line) => line.startsWith('run verdict')), [`run verdict escalate --points ${file}`]);
+});
+
+test('preflight verb: --inputs with an outbox folder stops the run on a missing browser', async () => {
+  const here = checkout();
+  assert.equal(childProcess.spawnSync('git', ['-C', here.dir, 'init', '-q']).status, 0);
+  const port = await freePort();
+  const pinned = pinnedPlan([`App address: \`http://127.0.0.1:${port}/\``], 'node app/missing.cjs');
+  demoScript(here.root);
+  // As qory writes the inputs of a run, with the folder of the build plans and an outbox.
+  const inputs = path.join(here.dir, 'inputs.json');
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {}, start_commits: [],
+    start_artifacts: pinned, outbox: path.join(here.dir, '.qory', 'outbox') } }));
+  fs.mkdirSync(path.join(here.dir, '.qory', 'outbox'), { recursive: true });
+  const deps = { cwd: here.dir, artifacts: [here.root],
+    preflight: { browsers: [path.join(tmp, 'no-browser')], startMs: 5000 } };
+  const done = call(['preflight', '--inputs', inputs], deps);
+  assert.equal(done.status, 1, done.out + done.err);
+  const lines = done.out.trim().split('\n');
+  assert.equal(lines[0], 'End the session with fault.json: the dev container has no browser.');
+  assert.match(lines.at(-1), /^The run stopped at the app check, because the dev container has no browser and the app did not start in the dev container\.$/);
+  assert.ok(fs.existsSync(path.join(here.root, 'fault.json')));
+  assert.equal(fs.existsSync(path.join(here.root, 'points.json')), false);
 });
 
 test('demo run: a script that passes prints its sha256, and a step that fails gets its fix',

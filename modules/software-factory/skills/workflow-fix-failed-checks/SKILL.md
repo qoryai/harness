@@ -10,8 +10,9 @@ This workflow requires subagents.
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}, with `<workflow>` `fix-failed-checks` and
 `<output>` "fix". The stage has this one workflow and no loop, so an end through "Points"
-records `escalate`. Without a skill, end with "The run could not load the rules it needs, so
-it changed no code."
+records `escalate`. Without a skill, end the session with "The run could not load the rules
+it needs, so it changed no code.", after you write it as `{"reason": "<the line>"}` to
+`fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
 
 `<inputs>` is the input file, and `<start>` its `qory.start_artifacts`, or the artifact
 folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.
@@ -90,6 +91,8 @@ stays. Keep one point, with the check's name as `<Check>`:
 - For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later
   check, and end as "A blocked criterion" or "A blocked answer" of
   `running-a-software-workflow` lists, without its `step end`.
+- For a line `Blocked: no tool can`, run no later check, and stop the run with the line of
+  "Any other case" of "Failures" of `running-a-workflow`.
 - After the developer: "<Check> could not be fixed."
 - In any other case, once: "The failed checks could not be fixed."
 

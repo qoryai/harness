@@ -10,8 +10,10 @@ This workflow requires subagents.
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<output>` is `acceptance-lock`, in plain
 words "acceptance lock", `<workflow>` is `write-acceptance-checks`, and what changed is the
-checks that changed. Without one, push nothing and end with "The run could not load the
-rules it needs, so it pushed no acceptance lock."
+checks that changed. Without one, push nothing and end the session with "The run could not
+load the rules it needs, so it pushed no acceptance lock.", after you write it as
+`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
+when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. Give each Bash call of `run locked` the timeout 3600000
@@ -122,9 +124,9 @@ reviewer and the questions writer.
    end as "Failures" lists.
    - A line that starts with "Report to a member" or "Fix the setup": start no writer, and
      end as "Failures" lists.
-   - A line that starts with "Push again": start no writer, and end as "Points" lists, with
-     one `run_again` point, "Qory lacks the newest acceptance lock, so the run could not
-     lock the checks.", whose `fix` is "Tell the person who runs Qory."
+   - A line that starts with "Push again": start no writer, and stop the run as "Failures"
+     of `running-a-workflow` lists, with "Qory lacks the newest acceptance lock, so the run
+     could not lock the checks."
    - A line that starts with "Keep acceptance-lock version <N>": start no writer and push
      nothing more. Copy `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json` to
      `<folder>/acceptance-lock.json` with Read and Write, and do steps 9 and 10 with lock

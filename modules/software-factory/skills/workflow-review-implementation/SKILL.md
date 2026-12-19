@@ -104,8 +104,8 @@ Then decide, in this order, and go no further when a case ends the run:
 3. `<criteria>` is `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`, with
    `criteria.version` of `<lock>` as `<V>`. When it does not exist, run
    `<qory> artifact pull acceptance-criteria --version <V>`. When the pull fails, or the
-   file still does not exist, end as "Failures" lists, with "The review didn't start: the
-   acceptance criteria couldn't be read."
+   file still does not exist, stop the run as "Failures" of `running-a-workflow` lists, with
+   "The review didn't start: the acceptance criteria couldn't be read."
 
 ## The reviewers
 

@@ -2800,33 +2800,35 @@ function brokenDraft(w) {
 }
 
 // endThrice runs the end check of a session three times on a draft that fails its check, and
-// returns the three results. A stage never ends as failed: the third check records escalate,
-// whatever qory.workflow.judges is.
+// returns the three results. A stage never ends as failed: with an outbox folder, the third
+// check stops the run with fault.json, whatever qory.workflow.judges is.
 function endThrice(w, call, inputs) {
   brokenDraft(w);
   return [1, 2, 3].map(() => call('end', w.artifacts, '--inputs', inputs));
 }
 
-const escalates = (w, results) => {
+const stops = (w, results, inputs) => {
   assert.deepEqual(results.map((one) => one.status), [1, 1, 0]);
-  assert.match(results[2].out + results[2].err, new RegExp('; check 3 of 3, so the run ends: ' +
-    'wrote 1 point to points\\.json, and \\S+ run verdict escalate exited with 0'));
-  assert.deepEqual(logOf(w).filter((line) => line.startsWith('run verdict')),
-    [`run verdict escalate --points ${path.join(w.artifacts, 'points.json')}`]);
+  assert.match(results[2].out + results[2].err, new RegExp('; check 3 of 3, so the run stops: ' +
+    'wrote fault\\.json in the outbox, and the session ends with no verdict\\.'));
+  assert.deepEqual(logOf(w).filter((line) => line.startsWith('run verdict')), []);
+  assert.equal(fs.existsSync(path.join(w.artifacts, 'points.json')), false);
+  const fault = path.join(JSON.parse(read(inputs)).qory.outbox, 'fault.json');
+  assert.match(JSON.parse(read(fault)).reason, /^The run stopped at the end check, because /);
 };
 
-test('an implement-plan session whose end check fails three times records escalate', () => {
+test('an implement-plan session whose end check fails three times stops the run', () => {
   const w = work();
   const call = session(w);
   assert.equal(call('resume').status, 0);
   // The inputs of implement-plan have judges false.
-  escalates(w, endThrice(w, call, w.inputs));
+  stops(w, endThrice(w, call, w.inputs), w.inputs);
 });
 
 // The qory.workflow of a review-implementation session, as qory writes it.
 const REVIEW_WORKFLOW = { judges: true, name: 'review-implementation' };
 
-test('a review-implementation session whose end check fails three times records escalate', () => {
+test('a review-implementation session whose end check fails three times stops the run', () => {
   const w = work();
   const call = session(w);
   assert.equal(call('resume').status, 0);
@@ -2835,13 +2837,13 @@ test('a review-implementation session whose end check fails three times records 
   const inputs = path.join(fresh('in'), 'inputs.json');
   const qory = JSON.parse(read(w.inputs)).qory;
   composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW } });
-  escalates(w, endThrice(w, call, inputs));
+  stops(w, endThrice(w, call, inputs), inputs);
 });
 
 // The stage has reviewers both when the member is true and when it is a group role.
 for (const reviewers of [true, 'reviewers']) {
   test(`a review-implementation session with qory.stage.reviewers ${JSON.stringify(reviewers)} ` +
-    'records escalate at the third end check', () => {
+    'stops the run at the third end check', () => {
     const w = work();
     const call = session(w);
     assert.equal(call('resume').status, 0);
@@ -2849,7 +2851,7 @@ for (const reviewers of [true, 'reviewers']) {
     const qory = JSON.parse(read(w.inputs)).qory;
     composed.writeInputs(inputs, { qory: { ...qory, workflow: REVIEW_WORKFLOW,
       stage: { reviewers } } });
-    escalates(w, endThrice(w, call, inputs));
+    stops(w, endThrice(w, call, inputs), inputs);
   });
 }
 
@@ -2976,10 +2978,11 @@ test('the end check finds no change for a session that makes no commit, or with 
       '  Not committed: notes/new.txt (1 in all)');
   });
 
+// With no outbox folder, the third failed check escalates with its points.
 test('at the third end check with changes, the point says that the run left them', () => {
   const w = work();
   const call = session(w);
-  const inputs = buildInputs(w);
+  const inputs = buildInputs(w, { outbox: undefined });
   // The first check fails on a draft alone, and the next two on a change.
   brokenDraft(w);
   const first = call('end', w.artifacts, '--inputs', inputs);
@@ -3081,14 +3084,14 @@ test('the end check reads each checkout, hides a key in a path, and skips a fold
   assert.ok(!(ended.out + ended.err).includes('example-value-1234'));
 });
 
-test('escalates with the point that the run left changes uncommitted', () => {
+test('with no outbox folder, escalates with the point that the run left changes uncommitted', () => {
   const w = work();
   const call = session(w);
   // An end.json that cannot be read counts as the last check.
   fs.mkdirSync(path.join(w.artifacts, '.reports'), { recursive: true });
   fs.writeFileSync(path.join(w.artifacts, '.reports', 'end.json'), '{');
   writeFile(w, 'notes/new.txt', 'new\n');
-  const ended = call('end', w.artifacts, '--inputs', buildInputs(w));
+  const ended = call('end', w.artifacts, '--inputs', buildInputs(w, { outbox: undefined }));
   assert.equal(ended.status, 0, ended.out);
   const points = path.join(w.artifacts, 'points.json');
   assert.deepEqual(JSON.parse(read(points)), [{ text: 'The run left changes uncommitted.',

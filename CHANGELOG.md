@@ -4689,6 +4689,29 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - When the work moves a tool, such as Playwright, and the binary of its new version, such as
   a browser, is missing, the developer runs the change command, then the check. Before, the
   developer stopped as blocked and did not move the tool.
+- The third failed end check writes `fault.json` to the outbox folder in place of points, so
+  that the run pauses as a problem in Qory, also after a recorded `passed`, when its findings
+  have points, when the workflow's line under `unfinished` applies, and beside a
+  `points.json` of the session. Before, the session escalated with those points to a member.
+  A session of a workflow under `ends_without_verdict` in a round before the last still ends
+  with no verdict first, and a session that recorded another verdict still escalates.
+- `preflight` with an outbox folder in `--inputs` writes `fault.json` when the browser or the
+  tool of the demo surface is missing or fails, with the fix of each missing part, and the
+  session stops the run with "The run stopped at the app check, because <cause>.". Before,
+  each part became a point for a member. A sign-in, an app that did not start and a page
+  outside the app stay points, since their fix is a workspace variable or a change to the
+  repository.
+- A start of an agent that fails, a `Blocked:` line of a form that no skill of the workflow
+  lists, an input file that cannot be read, a first pull that fails, a push that is still
+  refused or a later step that fails stop the run with `fault.json`, as a stop of the checks
+  script does, so that the run pauses as a problem in Qory, in each workflow. So do a pull
+  of the acceptance criteria that fails, a store that lacks the newest acceptance lock, a
+  preflight that exits 3 while demo scripts are written, and a film that lacks a tool.
+  Rules of the run or a checks script that cannot load or run stop the run too: the session
+  writes `fault.json` to the outbox folder itself, when it has one. A developer or debugger
+  that no tool lets make a file of the step reports `Blocked: no tool can <what>`, which
+  stops the run. Before, each became a point for a member, some with the fix "Tell the
+  person who runs Qory.".
 - A project that moves to a newer Playwright gets the Chromium build that the new version
   needs. The module `playwright` sets `fetch` in `qory-module.yaml` to
   `node_modules/.bin/playwright install chromium`. The install of a locked step runs the
