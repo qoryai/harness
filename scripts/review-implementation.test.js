@@ -1448,6 +1448,27 @@ test('go-back records one go_back point for a step at the limit of changes to th
   assert.equal(goBack(other).status, 0);
 });
 
+test('go-back records one go_back point when the acceptance checks were lost', () => {
+  // The line of run locked, which the session gives as the report, and the line of a developer,
+  // with the words of the report after it, of two steps: one point for both.
+  const made = builtWork([
+    { id: 'deliverable:d-1', state: 'failed', report: 'Write the acceptance checks again: the ' +
+      'checkout lacks the commit of acceptance-lock version 1.\nChecked nothing: the run could ' +
+      'not read its input.\n' },
+    { id: 'deliverable:d-2', state: 'failed', report: 'Change: none\nBlocked: needs the ' +
+      'acceptance checks written again. I ran `checks.cjs run locked ac-1`.\nblocked\n' }]);
+  const result = goBack(made);
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')),
+    [{ text: 'The approved acceptance checks were lost.', action: 'go_back' }]);
+  assert.deepEqual(result.lines, ['The approved acceptance checks were lost.',
+    'Start no reviewer: the run recorded changes-requested with that point.']);
+  // The line quoted inside a sentence is no cause.
+  const quoted = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: 'It exited 3 ' +
+    'with "Write the acceptance checks again: the checkout lacks the commit."\n' }]);
+  assert.match(goBack(quoted).lines[0], /^Go on: /);
+});
+
 test('go-back goes on with no such line, and reads only the failed rows that built reads', () => {
   const on = ['Go on: the last implement-plan session of this run reported no change that ' +
     'the plan must make.'];
