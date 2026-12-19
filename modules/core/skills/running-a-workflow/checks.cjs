@@ -124,7 +124,10 @@
 // one point run_again for each kind of problem that it found, after each point of a
 // `points.json` that exists and passes the check of a point, at most 20 in all, runs
 // `run verdict escalate --points <folder>/points.json`, and exits 0 so that the session can
-// end. All these commands use /qory/qory, or qory from PATH when /qory/qory does not exist.
+// end. In a review session, when the file of --inputs has qory.review_session.reports,
+// points.json is in session/ of that folder in place of <folder>, and check points takes it
+// there. All
+// these commands use /qory/qory, or qory from PATH when /qory/qory does not exist.
 // starts.json, local.json, results.json, end.json, points.json, points-<name>.json, the locks
 // starts.json.lock and results.json.lock with their .break files, the
 // draft that lock <file> fills, the files of the ledger and `.reports/preflight/serve.log`,

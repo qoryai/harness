@@ -20,6 +20,7 @@ folder too; a new helper or fixture of a check, below a folder of the check scop
 that row, which is its Check path, and each folder of its Files that is the first folder of
 the Check path or lies below it, as `writing-acceptance-checks` lists; and
 `acceptance-lock.json`, only at the top of the artifact folder. You change no other file.
+A check keeps its build copies and temporary files in the system's temporary folder.
 
 You run no command, except
 `<skill folder>/checks.cjs run targeted '<path>'... --inputs <path>`; for the checks of a

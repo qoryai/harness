@@ -348,7 +348,7 @@ module.exports = (lib) => {
       .map((change) => ({ line: missing(change), point: null }))
       .concat(faults);
     missed.push(...review(io, home));
-    if (fs.existsSync(path.join(io.root, 'points.json'))) return missed;
+    if (fs.existsSync(io.points)) return missed;
     const result = (point) => ([item, name]) => ({
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +
         'session has no points.json.',

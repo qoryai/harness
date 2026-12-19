@@ -10,9 +10,11 @@
 // run that is not on the fast track, it writes no file and removes an earlier output file.
 // When film pages took pictures in .film/pages/ of the artifact folder, the first section of
 // the report of the fast track has a line for each pictured page (lib/report-build.cjs).
-// A session of the fast track that made no commit gets no report, unless ## Left out has more
-// lines for points outside the fast track than the newest version of build-report.md has
-// (newOutside of lib/report-build.cjs): then the verb writes build-report.md alone, reads no
+// A session of the fast track that made no commit proves the change since qory.branch_base,
+// which an earlier run committed, only in step small-change with no open finding (firstRound).
+// Otherwise it gets no report, unless ## Left out has more lines for points outside the fast
+// track than the newest version of build-report.md has (newOutside of
+// lib/report-build.cjs): then the verb writes build-report.md alone, reads no
 // submission.md, and removes an earlier output file, because qory has no new commit to send.
 // For a work item taken in from a change request (takenIn of lib/build.cjs), the change request
 // is there already: the verb writes build-report.md alone, reads no submission.md and no
@@ -252,8 +254,10 @@ module.exports = (lib) => {
   // on the fast track only when the member track of the inputs file is fast-track and ## Track
   // has a kind (lib/plan.cjs). It throws Missing for a proposal that is missing or in no pulled
   // folder, and for a run on the standard track. With escalating and the member track
-  // fast-track, a ## Track with no kind returns { kind: null } and proves nothing.
-  function proved(io, inputs, top, escalating = false) {
+  // fast-track, a ## Track with no kind returns { kind: null } and proves nothing. The change
+  // since qory.branch_base counts when the session has no commit only in the first round of
+  // dataOf() (firstRound).
+  function proved(io, inputs, top, dataOf, escalating = false) {
     const file = path.resolve(io.cwd, inputs);
     const planned = starts.planIo(io, undefined, starts.readStart(io.cwd, file, io.env));
     if (!planned.pinned) {
@@ -276,9 +280,14 @@ module.exports = (lib) => {
       throw new Missing('Run report-build without --fast.\nThe run is on the standard track: ' +
         'track of inputs.json is not fast-track, or ## Track has no kind.');
     }
-    return { ...lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: file, track }),
-      kind: track.kind };
+    return { ...lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: file, track,
+      branch: firstRound(dataOf()) }), kind: track.kind };
   }
+
+  // firstRound reports whether the newest step of data is small-change, with no open finding:
+  // a session in a later round, or of a point of feedback, that made no commit made no change.
+  const firstRound = (data) => (data.ledger.steps.at(-1) || {}).id === lib.TRACK_STEP &&
+    !(data.round && data.round.findings.length);
 
   // gathered returns { root, top, data } for the verb: the artifact folder, the checkout and
   // what gatherReport returns. It throws Missing with no build ledger.
@@ -303,9 +312,10 @@ module.exports = (lib) => {
   // A ## Track with no kind writes points.json alone: the session began no step, so it has no
   // build ledger and no report.
   function escalate(io, inputs) {
-    const proof = proved(io, inputs, git.top(Missing, io.cwd, io.env), true);
-    const { root, data } = proof.kind ? gathered(io, inputs)
-      : { root: artifactFolder(io), data: null };
+    let gather = null;
+    const proof = proved(io, inputs, git.top(Missing, io.cwd, io.env),
+      () => (gather = gathered(io, inputs)).data, true);
+    const { root, data } = gather || { root: artifactFolder(io), data: null };
     const found = lib.escalation(data, proof.kind, proof);
     if (!found) {
       dropOutput(io, inputs, true);
@@ -353,7 +363,7 @@ module.exports = (lib) => {
       body: fast ? lib.renderFast(data, kind, null, lib.picturedPages(root))
         : lib.renderReport(data) });
     if (fast) {
-      const proof = proved(io, inputs, top);
+      const proof = proved(io, inputs, top, () => data);
       kind = proof.kind;
       if (proof.empty === true && lib.newOutside(data)) {
         return alone(io, inputs, rendered(), 'the session made no commit');

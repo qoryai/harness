@@ -4210,15 +4210,15 @@ test('the checks script runs each verb of a review session there', () => {
     'starts run-1 verify-implementation-1-walkthrough-reviewer 3',
     `findings round ${review.reports} --reviewers tamper-reviewer,verification-reviewer`,
     'notes tamper-reviewer', 'starts run-1 verify-implementation-1-tamper-reviewer 3',
-    `notes code-reviewer --files ${folder}/.notes/changed-files.txt`,
-    `panel --names code-reviewer,test-reviewer --files ${folder}/.notes/changed-files.txt`,
+    `notes code-reviewer --files ${review.reports}/changed-files.txt`,
+    `panel --names code-reviewer,test-reviewer --files ${review.reports}/changed-files.txt`,
     `notes code-reviewer --files ${folder}/.notes/code-reviewer-files.txt`,
     // review-implementation lists the screen files of the change, with the input file of the home.
-    `screens --inputs ${inHome} --files ${folder}/.notes/changed-files.txt`,
+    `screens --inputs ${inHome} --files ${review.reports}/changed-files.txt`,
     `screens --inputs ${path.join(next('session-in'), 'in', 'inputs.json')} --files ` +
-      `${folder}/.notes/changed-files.txt`,
+      `${review.reports}/changed-files.txt`,
     // It writes the whole list of the screen files to a file of the notes folder.
-    `screens --inputs ${inHome} --files ${folder}/.notes/changed-files.txt --list ` +
+    `screens --inputs ${inHome} --files ${review.reports}/changed-files.txt --list ` +
       `${folder}/.notes/screen-files.txt`];
   for (const verb of verbs) {
     assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} ${verb}`)), null, verb);
@@ -4270,6 +4270,16 @@ test('in a review session, the main session and other agents keep the rules of a
   }
   assert.equal(call(write(path.join(runFolder, 'points.json'))), null);
   firstLine(call(write(file)), 'Start an agent to change');
+  // It writes its lists and session/points.json in the reports folder, and no report of a
+  // reviewer: qory reads each .json file at the top as one.
+  for (const name of ['changed-files.txt', 'folder-paths.txt',
+    path.join('session', 'points.json')]) {
+    assert.equal(call(write(path.join(reports, name))), null, name);
+  }
+  for (const name of ['code-reviewer.json', 'points.json', 'other.txt',
+    path.join('sub', 'points.json'), path.join('session', 'other.json')]) {
+    firstLine(call(write(path.join(reports, name))), 'Start an agent to change');
+  }
   // Another agent writes in the working folder and elsewhere, as in any run.
   for (const type of ['implementer', 'worker', 'reviewer-notes']) {
     assert.equal(call(writeAs(file, type)), null, type);

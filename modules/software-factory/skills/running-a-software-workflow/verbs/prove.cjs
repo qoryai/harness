@@ -7,9 +7,10 @@
 // session counts as none. The run is on the fast track only when the member track of the
 // inputs.json of --inputs is fast-track and ## Track of the proposal has a kind; on the
 // standard track, it proves nothing and exits 0. With findings it exits 1, but 0 when no commit
-// lies since the start, with the first line "Commit the change of the fast track". Without
-// --inputs, the run is on the standard track; in a run, startOnly of lib/start.cjs stops such a
-// call first.
+// lies since the start, with the first line "Commit the change of the fast track". When the
+// proof is of the change since qory.branch_base, which an earlier run committed, the first line
+// is "The branch already has the change.". Without --inputs, the run is on the standard track;
+// in a run, startOnly of lib/start.cjs stops such a call first.
 'use strict';
 
 const path = require('node:path');
@@ -73,12 +74,13 @@ module.exports = (lib) => {
     }
     const done = lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: context.inputs,
       base: given.base, track });
+    const first = done.already ? ['The branch already has the change.'] : [];
     if (!done.findings.length) {
-      io.print([], `Passed: ${plural(done.count, 'changed path')} prove ${quote(track.kind)}.`);
+      io.print(first, `Passed: ${plural(done.count, 'changed path')} prove ${quote(track.kind)}.`);
       return 0;
     }
-    io.print(done.findings, `Checked ${plural(done.count, 'changed path')} against ` +
-      `${quote(track.kind)}: ${plural(done.findings.length, 'finding')}.`);
+    io.print([...first, ...done.findings], `Checked ${plural(done.count, 'changed path')} ` +
+      `against ${quote(track.kind)}: ${plural(done.findings.length, 'finding')}.`);
     // A run with no commit since the start is an answer: the session commits the change.
     return done.empty === true ? 0 : 1;
   }

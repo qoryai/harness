@@ -73,6 +73,8 @@ break of those is no finding. Judge the rest:
   answer; a reason with no source; a decision that breaks a person's answer or its limits.
   A decision inside the limits of an answer that gave the choice back, and a record of a
   change, are no finding when their `follows` lists the answered question.
+- A question that stays answered or stays decided gets no finding on its `question`,
+  `options` or `context`: the writer may not change them.
 - A question, open or decided, on a part that comes with the asked part, as the rule
   "Decide or ask" lists, is a finding, and so is an option that leaves such a part behind.
 - The only changes add a question, or withdraw an open or decided question.

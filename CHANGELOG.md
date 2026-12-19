@@ -4626,6 +4626,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   "Standard track.", ends the session before any agent starts, with one point that
   `report-build --fast --escalate` writes: "The approved proposal has no Fast track change.".
   Before, the skill had no step for it, and `report-build --fast --escalate` exited 3.
+- An acceptance check keeps its build copies and temporary files in the system's temporary
+  folder. Before, a check could copy dependencies as hard links under `.qory`, so qory
+  committed and pushed nothing.
+- A review session writes the lists of the changed files in its reports folder,
+  `qory.review_session.reports`, the one folder it may write, and `points.json` in `session/`
+  there, since qory reads each `.json` file at the top as a reviewer's report. `check points`,
+  the end check and the tool guard read them there. Before, the writes in the artifact folder
+  were denied, so the session could not end with its points.
+- With no commit since the start commit, the proof of the fast track proves the paths that
+  differ between the tree of `qory.branch_base` and the tree of `HEAD`, and `prove` prints
+  the first line "The branch already has the change.". A session in step `small-change` with
+  no open finding counts a pass as done. Before, a run again of a fast-track change that an
+  earlier run had pushed ended with "the run changed nothing".
+- A reviewer of questions raises no finding on the question, options or context of a
+  question that stays answered or stays decided: the writer may not change them, so such a
+  finding stopped the run.
 - A build whose checkout lacks the commit of the acceptance lock goes back to its plan with
   the point "The approved acceptance checks were lost.": `go-back` reads the line `Blocked:
   needs the acceptance checks written again` or the line `Write the acceptance checks again:`

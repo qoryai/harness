@@ -367,6 +367,7 @@ module.exports = (lib) => {
       ...unknown.map((one) => unknownLine(plainText(one.shown)))];
     const file = path.resolve(io.cwd, given.list);
     try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, lines.map((line) => `${line}\n`).join(''));
       // The session of the list, for the end check of a review session.
       require('./built.cjs').facts(lib).mark(io, file);
