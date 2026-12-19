@@ -23,7 +23,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   name its format, and `short-path.json` reads `**/<lang>/LC_MESSAGES/*.po` as gettext.
   Properties and Android XML files are read once a module adds a pattern with their format
   to `short-path.json`. A module adds a format with one file, `text-formats/<id>.cjs`,
-  under the trust hash.
+  under the trust hash. JSON is such a file too, so with no harness home no format is
+  read.
 - A module adds a demo surface with the member `demo_surface` of its `surface-rules.json`:
   the surface, the skill of the demo author, how the app is reached (`address.kind` `url`,
   `none` or `pattern`), the schema of one action and the replay program, a file of the
@@ -40,7 +41,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the run check that a composed module reads it: the finding lists the formats that the
   modules read. Two modules that ship one format stop the run with exit 3. A reader loads
   only from a folder whose hash core's `trusted-checks.json` lists, so a module of a
-  repository adds none.
+  repository adds none. JUnit is such a reader too, so with no harness home no format is
+  read.
 - A targeted row of `check-commands.json` and of the build plan's `## Commands` has a
   rerun template: `rerun`, and the column `Rerun` after `Result format`, a command or
   `none`. Each failed test runs once more alone with the template, filled with its `{file}`,
@@ -2854,7 +2856,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   pattern matches whole. A `serve` row needs no `address` in the schema. On a `none`
   surface, `film pages` takes any path as a page.
 - The replay program looks for the browser, not `preflight`: with no browser, `demo run` and
-  `film` print "Add a browser to .devcontainer/devcontainer.json, then run preflight again.".
+  `film` print "Add a browser to the dev container, then run preflight again.", as before.
+  The fix of the point is "Add a browser to the dev container."
   `film` and a `preflight` with no serve command start it with no serve, so that it only
   looks for the browser: `film` keeps the earlier film, as before.
 - Each track in `process.yaml` has a one-line `description` of at most 80 characters and

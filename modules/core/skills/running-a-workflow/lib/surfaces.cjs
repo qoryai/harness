@@ -100,9 +100,8 @@ function readRules(plugin) {
 // nothing. replay is the file that moduleFiles of lib/registry.cjs lists in the folder replay
 // of its module, with trusted: the program that runs is the stack's own. verb is the verb of
 // the line for a call with no home.
-// Two files with demo_surface, a reference that is no regular file, a replay in no trusted
-// folder, a skill with no SKILL.md in the module, and a pattern that is no regular expression
-// throw a Missing.
+// Two files with demo_surface, a reference that is no regular file and a replay in no trusted
+// folder throw a Missing.
 function readDemoSurface(plugin, verb, trusted) {
   const { home, files } = readFiles(plugin, verb);
   // registry.cjs requires this file, so it is required here, once both are loaded.
@@ -122,7 +121,7 @@ function readDemoSurface(plugin, verb, trusted) {
       'harness with qory again.', [`The modules ${held.map((one) => one.module).join(' and ')} ` +
       'each have one, and a demo scenario names no surface.']);
   }
-  const [{ module, folder, file, data }] = held;
+  const [{ module, file, data }] = held;
   const demo = data.demo_surface;
   const fault = (line) => new Missing(FIX, [`${file} has a demo_surface whose ${line}.`]);
   const regular = (reference) => {
@@ -142,16 +141,6 @@ function readDemoSurface(plugin, verb, trusted) {
     .find((one) => one.module === owner && `${one.name}.cjs` === program);
   if (!trustedReplay) {
     throw fault(`replay ${demo.replay} is no file of a folder replay that the harness trusts`);
-  }
-  if (!fs.existsSync(path.join(folder, 'skills', demo.skill, 'SKILL.md'))) {
-    throw fault(`skill ${demo.skill} has no SKILL.md in the module ${module}`);
-  }
-  if (demo.address.kind === 'pattern') {
-    try {
-      new RegExp(demo.address.pattern, 'u');
-    } catch {
-      throw fault('address pattern is no regular expression');
-    }
   }
   return { module, surface: demo.surface, skill: demo.skill, address: { ...demo.address },
     scriptSchema, replay: trustedReplay.file,

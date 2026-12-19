@@ -4592,8 +4592,6 @@ test('result readers: two modules with one format exit 3 and name both', () => {
     (error) => error instanceof LIB.Missing &&
     error.message === 'Remove result-readers/lines.cjs from the module alpha or the module beta.' &&
     error.more[0] === 'Both modules ship a reader of the format lines.');
-  const bad = readerModules({ alpha: { 'lines.cjs': 'module.exports = { name: 1 };\n' } });
-  assert.throws(() => REGISTRY.readersOf(bad, trustedIn(bad, 'alpha')), /^Error: Fix result-readers\/lines.cjs of the module alpha: export name, empty and counts\.$/);
 });
 
 test('result readers: a format with no reader names the formats, on the line of its fix', () => {

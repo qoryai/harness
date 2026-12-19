@@ -306,8 +306,8 @@ test('the session scripts the demos after the last deliverable and before the fi
     contains(demos, 'Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.');
     contains(demos, 'With 0 and a last line that starts with "No demo script to write", skip ' +
       'the rest of this section.');
-    contains(demos, 'With 1 and the first line "Add a module with a demo surface to the ' +
-      'stack.", start no agent, and end as "Points" of `running-a-workflow` lists, with one ' +
+    contains(demos, 'With 1 and the first line "Add a module that films demos, such as ' +
+      'browser-screens, to the harness.", start no agent, and end as "Points" of `running-a-workflow` lists, with one ' +
       '`run_again` point. Its text is "The demo scenarios need a module that scripts demos, ' +
       'and this workspace has none, so the run wrote no demo script." and its `fix` is that ' +
       'first line.');

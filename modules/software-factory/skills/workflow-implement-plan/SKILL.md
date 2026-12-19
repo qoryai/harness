@@ -95,11 +95,11 @@ the planner and the plan reviewer.
 1. Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.
    - With 0 and a last line that starts with "No demo script to write", skip the rest of
      this section.
-   - With 1 and the first line "Add a module with a demo surface to the stack.", start no
-     agent, and end as "Points" of `running-a-workflow` lists, with one `run_again` point.
-     Its text is "The demo scenarios need a module that scripts demos, and this workspace
-     has none, so the run wrote no demo script." and its `fix` is that first line. Print the
-     first line of `demo check` in your output.
+   - With 1 and the first line "Add a module that films demos, such as browser-screens, to
+     the harness.", start no agent, and end as "Points" of `running-a-workflow` lists, with
+     one `run_again` point. Its text is "The demo scenarios need a module that scripts
+     demos, and this workspace has none, so the run wrote no demo script." and its `fix` is
+     that first line. Print the first line of `demo check` in your output.
    - With 2 or 3, end as "Failures" lists, with the step "the check of the demo scripts".
 2. Otherwise load the skill that the line "Load the skill <skill> of module <module>." of
    `demo check` names, and follow it for the scenarios that `demo check` names. When it

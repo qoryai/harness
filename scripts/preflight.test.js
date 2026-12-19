@@ -88,7 +88,7 @@ const NO_FILM = NO_BROWSER || (FFMPEG && FFPROBE ? false : 'no ffmpeg and ffprob
 const P01 = {
   text: 'The dev container has no browser, so the run could not open the app.',
   action: 'run_again',
-  fix: 'Add a browser to .devcontainer/devcontainer.json.',
+  fix: 'Add a browser to the dev container.',
 };
 const P02_TEXT = 'The app did not start in the dev container, so the run could not check the app.';
 const P03_FIX = 'Ask an owner or admin of your organisation to add each sign-in variable with ' +
@@ -2559,7 +2559,7 @@ test('film: a machine with no browser exits before it makes the folder, and the 
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
   assert.equal(done.status, 3, done.out + done.err);
   assert.deepEqual(done.out.split('\n').slice(0, 3), [
-    'Add a browser to .devcontainer/devcontainer.json, then run preflight again.',
+    'Add a browser to the dev container, then run preflight again.',
     '  No browser such as /usr/bin/chromium exists on this machine.', '  Kind: outside']);
   assert.equal(fs.readFileSync(path.join(earlier, 'scenario-1.mp4'), 'utf8'), 'earlier film');
   assert.deepEqual(fs.readdirSync(here.film), ['scenario-1']);

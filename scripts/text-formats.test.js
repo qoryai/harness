@@ -154,11 +154,8 @@ test('text formats: a module adds a format with one file, only when core trusts 
   assert.deepEqual([...formats(plugin).keys()], []);
 });
 
-test('text formats: a format of another shape, or two formats with one id, is a fault', () => {
+test('text formats: two formats with one id are a fault', () => {
   const faults = [
-    [{ one: { 'bad.cjs': 'module.exports = { id: "lines", form: "x" };\n' } },
-      /^Fix text-formats\/bad\.cjs of the module one: export id, form, parse and layout\.$/,
-      'parse is no function.'],
     [{ one: { 'lines.cjs': LINES }, two: { 'more.cjs': LINES } },
       /^Remove text-formats\/more\.cjs from the module two, or text-formats\/lines\.cjs from the module one\.$/,
       'Both formats have the id "lines".'],

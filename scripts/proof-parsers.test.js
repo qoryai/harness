@@ -1120,11 +1120,8 @@ test('parser plugins: a module adds a language with one plugin file', () => {
   assert.deepEqual(parsers.plugins(plugin), []);
 });
 
-test('parser plugins: a plugin of another shape, or a claim that two plugins make, is a fault', () => {
+test('parser plugins: a claim that two plugins make is a fault', () => {
   const faults = [
-    [{ one: { 'bad.cjs': 'module.exports = { id: "Bad" };\n' } },
-      /^Fix parsers\/bad\.cjs of the module one: export id, extensions, modes, needs, kindData, validate and dump\.$/,
-      'id is no text of lower-case letters, digits and hyphens.'],
     [{ one: { 'fake.cjs': FAKE }, two: { 'other.cjs': FAKE.replace("id: 'fake'", "id: 'other'") } },
       /^Remove parsers\/other\.cjs from the module two, or parsers\/fake\.cjs from the module one\.$/,
       'Both plugins claim the extension ".fake".'],
@@ -1145,9 +1142,9 @@ test('parser plugins: an interpreter that is missing or too old stops the check 
     `needs: { program: { command: ${JSON.stringify(command)}, version: '${version}', ` +
     "versionArgs: ['-c', 'echo 3.1'] } }");
   const missing = (command) => [`Run the proof where ${command} exists.`,
-    `${command} is the interpreter that the proof of a comment runs, and it is missing.`];
+    `${command} is the interpreter that the proof runs, and it is missing.`];
   const old = (command, version) => [`Run the proof where ${command} ${version} or later exists.`,
-    `${command} is the interpreter that the proof of a comment runs, and it is version 3.1.`];
+    `${command} is the interpreter that the proof runs, and it is version 3.1.`];
   for (const [command, version, stop] of [['/bin/sh', '3.1', null], ['/bin/sh', '3.2', old],
     ['/nonexistent/sh', '1.0', missing], ['sh', '3.0', null], ['no-such-program', '1.0', missing]]) {
     const { plugin, trusted } = pluginHome({ one: { 'fake.cjs': program(command, version) } });

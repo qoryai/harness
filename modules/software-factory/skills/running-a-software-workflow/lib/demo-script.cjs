@@ -18,7 +18,7 @@ const EVIDENCE = /^Evidence: (film|pictures)$/;
 // The most done script steps of a scenario in the build ledger: the first pass and 2 corrections.
 const MOST_ROWS = 3;
 // The fix and the cause of a stack with no demo surface.
-const NO_SURFACE = 'Add a module with a demo surface to the stack.';
+const NO_SURFACE = 'Add a module that films demos, such as browser-screens, to the harness.';
 const NO_SURFACE_CAUSE = 'No module of the composed harness has demo_surface in its ' +
   'surface-rules.json.';
 
@@ -36,7 +36,7 @@ module.exports = (lib) => {
   // scriptSchema returns the schema of a demo script on the demo surface of the harness of
   // plugin, as schema.load returns one: schemas/demo-script.schema.json with its $defs/action
   // set to the schema of one action that the surface names, whose $defs join those of the
-  // script. An action schema that defines step or action throws Missing.
+  // script.
   function scriptSchema(plugin, verb) {
     const surface = surfaceOf(plugin, verb);
     const script = schema.load(SCHEMAS, 'demo-script');
@@ -46,11 +46,6 @@ module.exports = (lib) => {
     const defs = action.$defs || {};
     delete action.$defs;
     delete action.$schema;
-    if ('step' in defs || 'action' in defs) {
-      throw new Missing('Rename $defs/step and $defs/action in the action schema of the demo ' +
-        `surface.
-${surface.scriptSchema} defines one, and the demo script has both.`);
-    }
     const whole = { ...script.schema, $defs: { ...script.schema.$defs, ...defs, action } };
     return { file: script.file, schema: whole, patterns: schema.compile(whole, script.file) };
   }

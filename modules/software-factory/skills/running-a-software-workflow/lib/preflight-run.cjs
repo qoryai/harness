@@ -67,7 +67,7 @@ const NO_BROWSER = {
   first: 'End the session with points.json: the dev container has no browser.',
   why: 'No browser such as /usr/bin/chromium exists on this machine.',
   text: 'The dev container has no browser, so the run could not open the app.',
-  fix: 'Add a browser to .devcontainer/devcontainer.json.',
+  fix: 'Add a browser to the dev container.',
 };
 
 const POLL_MS = 250;

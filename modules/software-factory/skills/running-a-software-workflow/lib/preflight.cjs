@@ -56,7 +56,7 @@ const signInMs = (actions, actionMs, signedInMs) => PAGE_MS + signedInMs +
 const TEXTS = {
   browser: () => ({
     text: 'The dev container has no browser, so the run could not open the app.',
-    fix: 'Add a browser to .devcontainer/devcontainer.json.',
+    fix: 'Add a browser to the dev container.',
   }),
   app: (command) => ({
     text: 'The app did not start in the dev container, so the run could not check the app.',
@@ -611,10 +611,6 @@ module.exports = (lib) => {
   // it found missing: with nothing found, it clears points.json, and its last line ends with
   // passed, else it writes a point for each found part.
   function ended(root, did, found, passed) {
-    if (!did.length) {
-      clearPoints(root);
-      return { status: 0, findings: [], points: [], last: `Checked no part${passed}.` };
-    }
     const checked = `Checked ${joined(did)}`;
     if (!found.length) {
       clearPoints(root);

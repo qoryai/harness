@@ -32,7 +32,7 @@ const ACTIONS_2 = '\\.demo\\/scenario-2\\.actions\\.json';
 const FIX_SCENARIO_2 =
   'Fix the scenario scenario-2 in the demo scenarios.';
 // NO_MODULE is the fix of demo check when no module of the stack has a demo surface.
-const NO_MODULE = 'Add a module with a demo surface to the stack.';
+const NO_MODULE = 'Add a module that films demos, such as browser-screens, to the harness.';
 // LOAD is the line of demo check that names the skill of the demo surface of browser-screens.
 const LOAD = 'Load the skill scripting-demos of module browser-screens.';
 // ONE_SCENARIO is the demo scenarios with scenario-2 removed, so one scenario is left.
@@ -1366,7 +1366,7 @@ test('demo run exits 3 with the fix when the machine has no browser', () => {
     preflight: { browsers: [] } });
   assert.equal(none.status, 3, none.out);
   assert.equal(none.lines[0],
-    'Add a browser to .devcontainer/devcontainer.json, then run preflight again.');
+    'Add a browser to the dev container, then run preflight again.');
   const missing = call(artifacts(), ['demo', 'run', 'scenario-1']);
   assert.equal(missing.status, 3, missing.out);
   assert.equal(missing.lines[0],

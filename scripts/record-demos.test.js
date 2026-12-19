@@ -349,7 +349,7 @@ const NO_BROWSER = { part: 'the browser',
   first: 'End the session with points.json: the dev container has no browser.',
   why: 'No browser such as /usr/bin/chromium exists on this machine.',
   text: 'The dev container has no browser, so the run could not open the app.',
-  fix: 'Add a browser to .devcontainer/devcontainer.json.' };
+  fix: 'Add a browser to the dev container.' };
 
 // failing returns a checkout with the script of scenario-1 of the kind and the steps of one(),
 // and a film that runs the runner of run, and an ffmpeg that writes a film of 100 bytes.
@@ -618,7 +618,7 @@ test('film: each cause that the session sorts ends with a Kind line, and a failu
     preflight: { ...absent.deps.preflight, runner: runnerOf(ok, { missing: NO_BROWSER }) } });
   assert.deepEqual([noBrowser.status, kind(noBrowser)], [3, 'outside']);
   assert.equal(noBrowser.out.split('\n')[0],
-    'Add a browser to .devcontainer/devcontainer.json, then run preflight again.');
+    'Add a browser to the dev container, then run preflight again.');
   // A browser that fails in the run is outside, and an app that does not start is a setup.
   const broken = failing(script('scenario-1'), { ok: false, step: 0, browser: true,
     why: 'the browser failed: it did not start' });

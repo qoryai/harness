@@ -5477,10 +5477,6 @@ test('surfaces: a demo_surface in another form stops with exit 3', () => {
       /whose replay example-term\/replay\/missing\.cjs is no file of a folder replay that /],
     [{ ...DEMO, script_schema: 'example-term/missing.schema.json' },
       /whose reference example-term\/missing\.schema\.json is no regular file\.$/],
-    [{ ...DEMO, skill: 'other-skill' },
-      /whose skill other-skill has no SKILL\.md in the module example-term\.$/],
-    [{ ...DEMO, address: { ...pattern, pattern: '(' } },
-      /whose address pattern is no regular expression\.$/],
   ]) {
     const { deps, trusted } = demoSetup({ 'example-term': { demo_surface: demo } });
     assert.throws(() => readDemoSurface(deps.plugin, 'demo check', trusted), (error) => {

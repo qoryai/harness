@@ -27,15 +27,9 @@ module.exports = (lib) => {
   const { Missing, moduleFiles } = lib;
   const loaded = new Map();
 
-  // load returns the reader of file, the result-readers/<format>.cjs of the module name, or
-  // exits 3 when the file lacks one of its exports.
-  function load(file, format, name) {
+  // load returns the reader of file, a result-readers/<format>.cjs.
+  function load(file) {
     const reader = require(file);
-    if (!reader || typeof reader.name !== 'string' || typeof reader.empty !== 'string' ||
-      typeof reader.counts !== 'function') {
-      throw new Missing(`Fix ${FOLDER}/${format}.cjs of the module ${name}: export name, ` +
-        'empty and counts.', ['name and empty are texts, and counts is a function.']);
-    }
     return Object.freeze({ name: reader.name, empty: reader.empty, counts: reader.counts,
       failureSkipsFile: reader.failureSkipsFile === true });
   }
@@ -59,7 +53,7 @@ module.exports = (lib) => {
       found.set(format, { name, file });
     }
     const readers = new Map([...found].sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([format, { name, file }]) => [format, load(file, format, name)]));
+      .map(([format, { name, file }]) => [format, load(file)]));
     const got = Object.freeze({ formats: Object.freeze([...readers.keys()]),
       readerOf: (format) => readers.get(format) || null });
     loaded.set(id, got);

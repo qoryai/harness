@@ -48,10 +48,7 @@ const { callTableForm } = require('./display-positions.cjs');
 // qory.parsers_path of inputs.json once qory writes it.
 const PARSERS = '/opt/qory/parsers/node_modules';
 const FOLDER = 'parsers';
-const ID = /^[a-z][a-z0-9-]*$/;
-const EXTENSION = /^\.[a-z0-9]+$/;
 const VERSION = /^(\d+)\.(\d+)$/;
-const MODES = ['comment', 'text', 'look'];
 // The plugin of a file that a pattern of token_files of the kind "a look-only change" matches.
 const TOKENS = 'tokens';
 const TEXT = 'a text value in a code file';
@@ -77,7 +74,7 @@ function spawn(Missing, program, args, input, folder, limit = LIMIT_MS) {
   if (ran.error) {
     if (ran.error.code === 'ENOENT') {
       throw new Missing(`Run the proof where ${program} exists.`,
-        [`${program} is the interpreter that the proof of a comment runs, and it is missing.`]);
+        [`${program} is the interpreter that the proof runs, and it is missing.`]);
     }
     return { problem: ran.error.code === 'ETIMEDOUT'
       ? `${path.basename(program)} did not finish the parse within ${limit / 1000} s`
@@ -96,42 +93,6 @@ function inFolder(work) {
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
-}
-
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const texts = (value) => Array.isArray(value) && value.every((one) => typeof one === 'string');
-
-// shapeWhy returns why plugin, the exports of a file, is no plugin, or null.
-function shapeWhy(plugin) {
-  if (!plugin || typeof plugin.id !== 'string' || !ID.test(plugin.id)) {
-    return 'id is no text of lower-case letters, digits and hyphens';
-  }
-  if (!isObject(plugin.extensions) || !Object.entries(plugin.extensions).every(([ext, variant]) =>
-    EXTENSION.test(ext) && typeof variant === 'string' && ID.test(variant))) {
-    return 'extensions is no object from a lower-case extension, such as ".ts", to a variant';
-  }
-  if (!texts(plugin.modes) || !plugin.modes.length ||
-    !plugin.modes.every((mode) => MODES.includes(mode))) {
-    return 'modes is no list of comment, text and look';
-  }
-  const { needs } = plugin;
-  const packages = isObject(needs) && isObject(needs.packages) &&
-    Object.values(needs.packages).every(texts);
-  const program = isObject(needs) && isObject(needs.program) &&
-    typeof needs.program.command === 'string' && needs.program.command !== '' &&
-    typeof needs.program.version === 'string' && VERSION.test(needs.program.version) &&
-    texts(needs.program.versionArgs);
-  if (!isObject(needs) || Object.keys(needs).length !== 1 || !(packages || program)) {
-    return 'needs has neither packages, lists of names by variant, nor program, with a ' +
-      'command, a version major.minor and versionArgs';
-  }
-  if (!isObject(plugin.kindData) || !Object.values(plugin.kindData).every(texts)) {
-    return 'kindData is no object from a kind to the keys that the plugin claims';
-  }
-  if (typeof plugin.validate !== 'function' || typeof plugin.dump !== 'function') {
-    return 'validate or dump is no function';
-  }
-  return null;
 }
 
 // which returns the path of the program name in an absolute folder of the list PATH, or null.
@@ -186,9 +147,8 @@ module.exports = (lib) => {
 
   // plugins returns the parser plugins of the composed modules of pluginFolder, by module and
   // then by name, each the exports of its file with module, the name of its module, and file,
-  // its path. trusted is the list of hashes that moduleFiles takes, by default core's. A file
-  // that exports no plugin, and two plugins that claim one id, extension or key of kind_data,
-  // throw a Missing with the fix.
+  // its path. trusted is the list of hashes that moduleFiles takes, by default core's. Two
+  // plugins that claim one id, extension or key of kind_data throw a Missing with the fix.
   function plugins(pluginFolder, trusted) {
     const files = moduleFiles(pluginFolder, FOLDER, trusted);
     const key = JSON.stringify(files);
@@ -197,11 +157,6 @@ module.exports = (lib) => {
     const owners = new Map();
     for (const { module, name, file } of files) {
       const plugin = require(file);
-      const why = shapeWhy(plugin);
-      if (why) {
-        throw new Missing(`Fix ${FOLDER}/${name}.cjs of the module ${module}: export id, ` +
-          'extensions, modes, needs, kindData, validate and dump.', [`${why}.`]);
-      }
       const claims = [`the id ${quote(plugin.id)}`,
         ...Object.keys(plugin.extensions).map((ext) => `the extension ${quote(ext)}`),
         ...Object.entries(plugin.kindData).flatMap(([kind, keys]) =>
@@ -266,7 +221,7 @@ module.exports = (lib) => {
     const found = path.isAbsolute(command) ? command : which(command, env.PATH);
     if (!found || !fs.existsSync(found)) {
       throw new Missing(`Run the proof where ${command} exists.`,
-        [`${command} is the interpreter that the proof of a comment runs, and it is missing.`]);
+        [`${command} is the interpreter that the proof runs, and it is missing.`]);
     }
     const real = rootOnly(found);
     if (!real) {
@@ -279,7 +234,7 @@ module.exports = (lib) => {
     const shown = ran.status === 0 ? String(ran.stdout).trim() : '';
     if (!VERSION.test(shown) || !atLeast(shown, version)) {
       throw new Missing(`Run the proof where ${command} ${version} or later exists.`,
-        [`${command} is the interpreter that the proof of a comment runs, and it is ` +
+        [`${command} is the interpreter that the proof runs, and it is ` +
           `${shown ? `version ${shown}` : 'of no version that it prints'}.`]);
     }
     const got = { path: real, version: shown };

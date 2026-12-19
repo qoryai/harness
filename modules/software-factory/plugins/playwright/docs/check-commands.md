@@ -60,5 +60,5 @@ The command sets the reporters and the result file, so the project needs no chan
   `file`, `run targeted` takes the file from the `classname`: the one path of the run that
   ends in it. When no path or more than one path ends in it, no failed test of the run runs
   once more alone. Code: `modules/software-factory/result-readers/lib/junit.cjs:175-176`,
-  and lines 410-416 and 445-447 of
+  and lines 407-413 and 441-443 of
   `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs`.
