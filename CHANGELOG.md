@@ -4622,6 +4622,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- With no commit since the start commit, the proof of the fast track proves the paths that
+  differ between the tree of `qory.branch_base` and the tree of `HEAD`, and `prove` prints
+  the first line "The branch already has the change.". A session in step `small-change` with
+  no open finding counts a pass as done. Before, a run again of a fast-track change that an
+  earlier run had pushed ended with "the run changed nothing".
 - A reviewer of questions raises no finding on the question, options or context of a
   question that stays answered or stays decided: the writer may not change them, so such a
   finding stopped the run.
