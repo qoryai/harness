@@ -122,7 +122,7 @@ files to the files that the tool's config runs, such as its include list or test
 line `App address: <address>` after the `serve` line gives the address. A line
 `change | <name> | <command> | module: <name>` is a change command, which the developer runs
 with `checks.cjs command <name>` to add a package or make a file, such as a resized image:
-it is no row of the table.
+it is no row of the table. Name it in the Change of the deliverable that needs it.
 
 ## No full test suite
 

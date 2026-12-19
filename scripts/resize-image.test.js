@@ -66,7 +66,7 @@ function resize(top, args, { shell = SHELLS[0], env = process.env } = {}) {
   return { status: got.status, line: got.stderr.split('\n')[0], err: got.stderr };
 }
 
-// size returns [width, height] of a PNG, GIF or WebP (VP8 or VP8L) file.
+// size returns [width, height] of a PNG, GIF or WebP (VP8, VP8L or VP8X) file.
 function size(file) {
   const data = fs.readFileSync(file);
   if (data.subarray(1, 4).toString() === 'PNG') {
@@ -76,6 +76,7 @@ function size(file) {
   assert.equal(data.subarray(8, 12).toString(), 'WEBP', file);
   const chunk = data.subarray(12, 16).toString();
   if (chunk === 'VP8 ') return [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff];
+  if (chunk === 'VP8X') return [data.readUIntLE(24, 3) + 1, data.readUIntLE(27, 3) + 1];
   assert.equal(chunk, 'VP8L', file);
   const bits = data.readUInt32LE(21);
   return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
