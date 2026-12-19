@@ -660,7 +660,7 @@ test('prove: an interpreter that the proof needs and the machine lacks stops wit
   }
 });
 
-test('prove: a python3 in a folder that the user can write stops with exit 3 and does not run', () => {
+test('prove: a python3 in a folder that the user can write exits 3 and does not run', () => {
   // Catches: an interpreter that an agent can replace, which runs in the proof.
   const bin = path.join(tmp, `user-python-${++count}`);
   const ran = path.join(tmp, `user-python-ran-${count}`);
@@ -672,10 +672,9 @@ test('prove: a python3 in a folder that the user can write stops with exit 3 and
   const got = call(run.dir, ['prove', '--inputs', run.inputs()],
     { env: { ...ENV, PATH: `${bin}:${ENV.PATH}` } });
   assert.equal(got.status, 3, got.out + got.err);
-  assert.match(got.out + got.err, /^Run the proof where python3 exists\.$/m);
-  assert.ok((got.out + got.err).includes(`\n  A user other than root can change ` +
-    `${path.join(bin, 'python3')}, the python3 that the proof of a comment runs.\n`),
-  got.out + got.err);
+  assert.match(got.out + got.err, /^Run the proof where only root can change python3\.$/m);
+  assert.ok((got.out + got.err).includes(
+    `\n  A user other than root can change ${path.join(bin, 'python3')}.\n`), got.out + got.err);
   assert.equal(fs.existsSync(ran), false);
 });
 
@@ -686,7 +685,7 @@ const NO_ROOT_PYTHON = !rootOnly(ROOT_PYTHON) ? `only root can change no ${ROOT_
     'import sys; print("%d.%d" % sys.version_info[:2])'], { encoding: 'utf8' }).stdout.trim())
     ? false : `${ROOT_PYTHON} is older than 3.9`;
 
-test('prove: a python3 that only root can change proves a comment', { skip: NO_ROOT_PYTHON }, () => {
+test('prove: a root-only python3 proves a comment', { skip: NO_ROOT_PYTHON }, () => {
   const needs = require(path.join(MODULES, 'software-factory/parsers/python.cjs')).needs.program;
   const command = needs.command;
   needs.command = ROOT_PYTHON;

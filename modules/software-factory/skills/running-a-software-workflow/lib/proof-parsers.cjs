@@ -270,9 +270,8 @@ module.exports = (lib) => {
     }
     const real = rootOnly(found);
     if (!real) {
-      throw new Missing(`Run the proof where ${command} exists.`,
-        [`A user other than root can change ${found}, the ${command} that the proof of a ` +
-          'comment runs.']);
+      throw new Missing(`Run the proof where only root can change ${command}.`,
+        [`A user other than root can change ${found}.`]);
     }
     const ran = inFolder((folder) => childProcess.spawnSync(real, versionArgs, { cwd: folder,
       env: { PATH: '/nonexistent', LC_ALL: 'C' }, timeout: LIMIT_MS, killSignal: 'SIGKILL',

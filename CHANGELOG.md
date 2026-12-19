@@ -2839,7 +2839,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   exists.", as a missing one does. The note "Python 3.13 parses no t-string" names the
   version that ran, and a Python of 3.14 or later has none.
 - The deny list of "a text value in a code file" is the member `deny` of its entry in
-  `kind_data` of `short-path.json`, and its call tables are those of the parser plugins.
+  `kind_data` of `short-path.json`, and its call tables are those of the parser plugins. A
+  key of that entry that no plugin claims is refused only when the parser plugins load: a
+  check with no harness home loads none and reads no such key.
 - `demo check` exits 1 with "Add a module with a demo surface to the stack." when no module
   has `demo_surface`, in place of a check for the skill `scripting-demos`. With a script to
   write, fix or review, it prints "Load the skill <skill> of module <module>.", and

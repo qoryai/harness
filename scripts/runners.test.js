@@ -464,7 +464,8 @@ test('run targeted: a failed file of the second row runs again with the command 
 });
 
 test('run targeted: a file and a test that pass only alone are files or tests in the lines', () => {
-  const rerun = targetedRow('e2e', 'e2e/**').replace('| none |', '| `node tool/args.js e2e {name}` |');
+  const rerun = targetedRow('e2e', 'e2e/**')
+    .replace('| none |', '| `node tool/args.js e2e {name}` |');
   const dir = tools([UNIT, rerun]);
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/a.spec.js'],
     { env: { FAKE_FLAKY: 'tests/a.test.js,e2e/a.spec.js' } });
