@@ -10,9 +10,11 @@
 // run that is not on the fast track, it writes no file and removes an earlier output file.
 // When film pages took pictures in .film/pages/ of the artifact folder, the first section of
 // the report of the fast track has a line for each pictured page (lib/report-build.cjs).
-// A session of the fast track that made no commit gets no report, unless ## Left out has more
-// lines for points outside the fast track than the newest version of build-report.md has
-// (newOutside of lib/report-build.cjs): then the verb writes build-report.md alone, reads no
+// A session of the fast track that made no commit proves the change since qory.branch_base,
+// which an earlier run committed, only in step small-change with no open finding (firstRound).
+// Otherwise it gets no report, unless ## Left out has more lines for points outside the fast
+// track than the newest version of build-report.md has (newOutside of
+// lib/report-build.cjs): then the verb writes build-report.md alone, reads no
 // submission.md, and removes an earlier output file, because qory has no new commit to send.
 // For a work item taken in from a change request (takenIn of lib/build.cjs), the change request
 // is there already: the verb writes build-report.md alone, reads no submission.md and no

@@ -128,8 +128,10 @@ test('the session reads the approved proposal, starts the developer once and com
   // line of prove decides it, not whether step 6 made a commit. The change that an earlier run
   // committed counts as done only in step small-change with no open finding.
   contains(step, 'When the first line of `prove` starts with "Commit the change of the fast ' +
-    'track", or is "The branch already has the change." in a step `fix:p<N>` or with an open ' +
-    'finding, do "A session with no commit", and run no later call.');
+    'track", do "A session with no commit", and run no later call.');
+  contains(step, 'In a step `fix:p<N>`, or with an open finding, when the first line of ' +
+    '`prove` is "The branch already has the change.", do "A session with no commit", and run ' +
+    'no later call.');
   const none = section(WORKFLOW, 'A session with no commit');
   contains(none, 'skip "The submission", and do "The end"');
   contains(none, '"The build report did not change, so the run pushed no new version."');
@@ -2049,6 +2051,37 @@ test('a later session with no commit and no open finding fails its step: the run
   assert.equal(ran[0][1].lines[0], NO_COMMIT);
   failedEnd(w, call, written, 'the run changed nothing', true);
   assert.equal(versions(w, 'build-report'), 1);
+});
+
+test('a later session with no commit or open finding is done on the change of the branch', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  writeNotes(w, [{ ...REQUEST, note: 'Keep "OK" on the button.' }]);
+  // qory gives branch_base, the commit where the work branch was cut.
+  const data = JSON.parse(read(w.inputs));
+  data.qory.branch_base = { commit: w.startCommit,
+    tree: git(w.repo, w.env, 'rev-parse', `${w.startCommit}^{tree}`) };
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const call = laterSession(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = report(w, 'software-developer', developerReport(w, ['none']));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  // prove and freeze prove the change of the branch, and the step ends done.
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
+    ['run build', 0], ['freeze small-change', 0]]);
+  assert.deepEqual(ran[0][1].lines, ['The branch already has the change.',
+    `Passed: 2 changed paths prove "${TEXT_KIND}".`]);
+  const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  // The submission writes the report and the output file, and the end check passes.
+  const { handoff } = submit(w, call);
+  assert.equal(fs.existsSync(handoff), true);
+  assert.equal(versions(w, 'build-report'), 2);
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
 });
 
 // The point that analyze-feedback sorts from the note of Request changes, in its first version.

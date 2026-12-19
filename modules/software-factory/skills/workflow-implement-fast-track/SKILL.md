@@ -83,9 +83,10 @@ Give the line "Working folder: read" at each start of the developer.
    `run lint --inputs <inputs> --folder <name>`, `run build --inputs <inputs> --folder
    <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each folder of the
    change.
-   - When the first line of `prove` starts with "Commit the change of the fast track", or is
-     "The branch already has the change." in a step `fix:p<N>` or with an open finding, do
+   - When the first line of `prove` starts with "Commit the change of the fast track", do
      "A session with no commit", and run no later call.
+   - In a step `fix:p<N>`, or with an open finding, when the first line of `prove` is "The
+     branch already has the change.", do "A session with no commit", and run no later call.
    - Any other `prove` that exits with 1: do "Escalation", and run no later call.
    - A red `run` of lint or build whose output in `.reports/runs/` says that a variable is
      not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set",
