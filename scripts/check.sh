@@ -44,6 +44,8 @@
 # 14. No agent reaches a skill running-a-* or workflow-*: rule_agent_reach.
 # 15. The front matter of each text file is strict YAML: rule_front_matter, with PLAIN_AWK,
 #     whose comment lists the first characters, the block headers and the lines it reads.
+# 16. Each name in allowed_skills of a stack is a skill of a module of the stack, or the
+#     list is "*" alone: rule_allowed_skills, with LIST_AWK and MODULE_NAMES_AWK.
 # A module is each folder that module_dirs prints: each folder right under modules/, and each
 # deeper folder with a qory-module.yaml, such as the plugins of the software factory under
 # modules/software-factory/plugins/. Every rule reads the files of a module inside another
@@ -1184,6 +1186,65 @@ EOF
 	[ -z "$OUT" ]
 }
 
+# Reads a stack, and prints each entry of the list under the top-level key KEY, a flow list
+# [a, b] or a block list of - lines, with no quotes and no comment.
+LIST_AWK='
+function plain(s) { gsub(/["\047 \t]/, "", s); return s }
+{ sub(/\r$/, ""); sub(/(^|[ \t])#.*$/, "") }
+on && /^[^ \t-]/ { on = 0 }
+$0 ~ "^[\"\047]?" key "[\"\047]?[ \t]*:" { on = 1; sub(/^[^:]*:/, "") }
+on { value = value " " $0 }
+END {
+	gsub(/[][]/, " ", value)
+	gsub(/(^|[ \t])-[ \t]/, " ", value)
+	count = split(value, items, /[, \t]+/)
+	for (i = 1; i <= count; i++) if (plain(items[i]) != "") print plain(items[i])
+}
+'
+
+# Reads a stack, and prints the name of each entry of its modules key.
+MODULE_NAMES_AWK='
+{ sub(/\r$/, ""); sub(/(^|[ \t])#.*$/, "") }
+on && /^[^ \t-]/ { on = 0 }
+/^["\047]?modules["\047]?[ \t]*:/ { on = 1; next }
+on && /^[ \t]*-[ \t]*name[ \t]*:/ { sub(/^[^:]*:/, ""); gsub(/["\047 \t]/, ""); print }
+'
+
+# rule_allowed_skills DIR: rule 16, each name in allowed_skills of a stack is a skill that a
+# module of the stack ships in its skills folder, or the list is "*" alone, which allows
+# every skill. A pattern such as review-* is no skill name.
+rule_allowed_skills() {
+	OUT=
+	dirs=$(module_dirs "$1") || return 1
+	skills=$(skill_files "$1")
+	for stack in "$1"/stacks/*/qory-stack.yaml; do
+		[ -f "$stack" ] || continue
+		names=$(awk -v key=allowed_skills "$LIST_AWK" "$stack")
+		[ "$names" = '*' ] && continue
+		file=${stack#"$1"/}
+		printf '%s\n' "$names" | grep -Fxq '*' &&
+			add "Remove \"*\" or the names from allowed_skills of $file: \"*\" allows every skill, so it stands alone."
+		shipped=$(awk "$MODULE_NAMES_AWK" "$stack" | while IFS= read -r module; do
+			printf '%s\n' "$dirs" | while IFS= read -r dir; do
+				[ "${dir##*/}" = "$module" ] || continue
+				printf '%s\n' "$skills" | while IFS= read -r skill; do
+					case $skill in
+					("./$dir/skills/"*) basename "$(dirname "$skill")" ;;
+					esac
+				done
+			done
+		done)
+		while IFS= read -r name; do
+			[ -n "$name" ] && [ "$name" != '*' ] || continue
+			printf '%s\n' "$shipped" | grep -Fxq -- "$name" ||
+				add "Remove $name from allowed_skills of $file: no module of the stack ships a skill $name."
+		done <<EOF
+$names
+EOF
+	done
+	[ -z "$OUT" ]
+}
+
 # rule_orchestrators DIR: rule 8, a workflow-* skill orchestrates: it refers to no skill except
 # run-artifacts, running-a-* and workflow-* skills, names no other skill of modules/
 # outside a code fence, starts at least one agent, and contains the sentence that the workflow requires subagents. A one-word name
@@ -1956,7 +2017,7 @@ done
 # Each rule must fail on a bad file, so each bad file below breaks one rule. The first
 # check shows that the files of the fixture break none.
 fixture
-for rule in rule_sections rule_tools rule_model rule_moments rule_words rule_allow rule_workflows rule_orchestrators rule_core_words; do
+for rule in rule_sections rule_tools rule_model rule_moments rule_words rule_allow rule_workflows rule_allowed_skills rule_orchestrators rule_core_words; do
 	expect_passes "fixture: $rule passes on the good files" "$rule" "$FIX"
 done
 
@@ -3192,6 +3253,26 @@ expect_passes "rule 14 passes when the skills of the agent reach no workflow ski
 	rule_agent_reach "$R14"
 rule_front_matter "$ROOT" || fail "rule 15: the front matter of each file is strict YAML"
 pass "rule 15: the front matter of each file is strict YAML"
+fixture
+stack_with 'modules:\n  - name: sample\nallowed_skills:\n  - sample-skill # the one skill'
+workflow_skill sample-skill sample-skill
+expect_passes "rule 16 passes on a skill of a module of the stack" rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\nallowed_skills: ["*"]'
+expect_passes "rule 16 passes on \"*\" alone" rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\nallowed_skills: [sample-skill, other-skill]'
+expect_broken "rule 16 fails on a name that no module ships" \
+	"Remove other-skill from allowed_skills" rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\nallowed_skills: [sample-*]'
+expect_broken "rule 16 fails on a pattern" "Remove sample-* from allowed_skills" \
+	rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\nallowed_skills: ["*", sample-skill]'
+expect_broken "rule 16 fails on \"*\" with a name" 'Remove "*" or the names' \
+	rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: core\nallowed_skills: [sample-skill]'
+expect_broken "rule 16 fails on a skill of a module outside the stack" \
+	"Remove sample-skill from allowed_skills" rule_allowed_skills "$FIX"
+rule_allowed_skills "$ROOT" || fail "rule 16: each allowed skill of a stack is a skill of its modules"
+pass "rule 16: each allowed skill of a stack is a skill of its modules"
 rule_background "$ROOT" || fail "rule 6: the settings of software-factory set the variable for the foreground"
 pass "rule 6: the settings of software-factory set the variable for the foreground"
 rule_allow "$ROOT" || fail "rule 6: the settings of software-factory allow each skill and agent"
