@@ -186,7 +186,7 @@ qory.yaml failed`, end the run as this section lists. It comes before every line
 workflow for that call or report, such as one that ends it as "Failures". Start no agent.
 After `step begin` and before `step end`, run `step end <id> failed` as the "Failures" of
 your workflow lists. Push nothing more, and end as "Points" of `running-a-workflow` lists,
-with one `run_again` point: "The install command of qory.yaml failed, so no check ran."
+with one `run_again` point: "The install command in qory.yaml failed."
 
 ## The build ledger
 
