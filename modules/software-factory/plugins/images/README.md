@@ -6,11 +6,11 @@ from another one in the checkout, such as a smaller copy of a logo. It offers th
 
 ## When to use it
 
-Use it when a change of your checkout needs image files made from the images it has. No
-stack has this module: list it under `harness.modules` in your `qory.yaml`, as [Use a plugin
-of the software factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory)
-shows. The image that runs the agents needs `ffmpeg`, and an encoder of each format that
-it writes, such as `libwebp` for WebP.
+Use it when a change of your checkout needs image files made from the images it has. The
+`software` stack has this module. If your `qory.yaml` extends the `software` stack, do not
+list `images` under `harness.modules`: the compose stops with "Remove one of the two sources
+of module images." The image that runs the agents needs `ffmpeg`, and an encoder of each
+format that it writes, such as `libwebp` for WebP.
 
 ## Parts
 
