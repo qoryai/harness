@@ -4627,6 +4627,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   needs the acceptance checks written again` or the line `Write the acceptance checks again:`
   of `run locked` in the failed step. Before, `go-back` read neither line, said "Go on", and
   every run of Implement plan stopped at `run locked` again.
+- Implement plan records no verdict when the acceptance checks were lost: it ends the step
+  failed and leaves the point to `go-back` of the review. Before, it recorded
+  `changes-requested`, which qory refuses for a workflow that does not judge.
 - The stash that sets aside the changes of a failed step excludes `.qory` with
   `':!/[.]qory/*'`. Before, it excluded `':!/.qory'`, and where git ignores `/.qory` the
   stash exited 1 and left the changes in the checkout.
