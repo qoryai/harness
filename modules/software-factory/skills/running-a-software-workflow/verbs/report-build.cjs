@@ -24,7 +24,9 @@
 // member wrote a note after the pass that went to a member for it, and, once the step has
 // ended, a changed file in a sensitive area or any other finding of the proof. It reads no
 // submission.md, writes no output file and removes an earlier one. With no cause it prints the
-// first line "No case.", writes no file, removes an earlier output file, and exits 0.
+// first line "No case.", writes no file, removes an earlier output file, and exits 0. With the
+// member track fast-track and a ## Track with no kind, it writes points.json alone, with the
+// one point of the cause track, before any step begins.
 // report-build --variables <names>, with or without --fast before it, writes points.json with one
 // point run_again for a check that is red because the variables of <names>, one name or more
 // split by commas, are not set, with the names as its member variables. It writes no other file
@@ -249,8 +251,9 @@ module.exports = (lib) => {
   // track of the approved proposal in qory.start_artifacts, with that kind as kind. The run is
   // on the fast track only when the member track of the inputs file is fast-track and ## Track
   // has a kind (lib/plan.cjs). It throws Missing for a proposal that is missing or in no pulled
-  // folder, and for a run on the standard track.
-  function proved(io, inputs, top) {
+  // folder, and for a run on the standard track. With escalating and the member track
+  // fast-track, a ## Track with no kind returns { kind: null } and proves nothing.
+  function proved(io, inputs, top, escalating = false) {
     const file = path.resolve(io.cwd, inputs);
     const planned = starts.planIo(io, undefined, starts.readStart(io.cwd, file, io.env));
     if (!planned.pinned) {
@@ -265,6 +268,9 @@ module.exports = (lib) => {
     if (!track) {
       throw new Missing('Pull the proposal, then run report-build --fast again.\n' +
         'The pulled artifacts have no proposal, so the track of the run is unknown.');
+    }
+    if (!track.fast && escalating && planned.track === lib.TRACK_LISTS.track) {
+      return { kind: null };
     }
     if (!track.fast) {
       throw new Missing('Run report-build without --fast.\nThe run is on the standard track: ' +
@@ -294,9 +300,12 @@ module.exports = (lib) => {
   // one point, after it removed an earlier output file: qory sends no pull request for this
   // session. The report is written first, so that points.json is the newest file of the
   // session. No case is an answer, not a failure: the first line "No case." and exit 0.
+  // A ## Track with no kind writes points.json alone: the session began no step, so it has no
+  // build ledger and no report.
   function escalate(io, inputs) {
-    const { root, top, data } = gathered(io, inputs);
-    const proof = proved(io, inputs, top);
+    const proof = proved(io, inputs, git.top(Missing, io.cwd, io.env), true);
+    const { root, data } = proof.kind ? gathered(io, inputs)
+      : { root: artifactFolder(io), data: null };
     const found = lib.escalation(data, proof.kind, proof);
     if (!found) {
       dropOutput(io, inputs, true);
@@ -310,11 +319,13 @@ module.exports = (lib) => {
     }
     if (dropOutput(io, inputs) === 'failed') return 3;
     const point = { text: found.text, action: 'run_again' };
-    writeAll([{ target: path.join(root, lib.BUILD_REPORT_FILE),
-      body: lib.renderFast(data, proof.kind, found, lib.picturedPages(root)) },
-    { target: path.join(root, POINTS), body: `${JSON.stringify([point], null, 2)}\n` }]);
+    const report = data ? [{ target: path.join(root, lib.BUILD_REPORT_FILE),
+      body: lib.renderFast(data, proof.kind, found, lib.picturedPages(root)) }] : [];
+    writeAll([...report,
+      { target: path.join(root, POINTS), body: `${JSON.stringify([point], null, 2)}\n` }]);
     // The last line is cut at its length, so it names the case and not the text of the point.
-    io.print([], `Wrote ${lib.BUILD_REPORT_FILE} and ${POINTS} for the case ${found.cause}.`);
+    io.print([], `Wrote ${report.length ? `${lib.BUILD_REPORT_FILE} and ` : ''}${POINTS} ` +
+      `for the case ${found.cause}.`);
     return 0;
   }
 

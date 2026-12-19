@@ -4622,6 +4622,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On the fast track, a proposal whose `## Track` has no Fast track change, such as
+  "Standard track.", ends the session before any agent starts, with one point that
+  `report-build --fast --escalate` writes: "The approved proposal has no Fast track change.".
+  Before, the skill had no step for it, and `report-build --fast --escalate` exited 3.
 - `checks.cjs resume` goes through in a working folder with no git checkout, such as the
   empty folder of a review session, and records no head for it. Before, it exited 3, so the
   review session started no reviewer.
