@@ -4744,6 +4744,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When the tool guard denies an agent's write of another report file, the deny shows the
+  agent's name, which starts the name of its report file. In `running-a-workflow`, the
+  session names a report by the agent's name, never by its role, such as `developer`.
+- The developer deletes a file that the step deletes, with `rm <path>`. Before, it stopped
+  with `Blocked: no tool can delete <file>`.
 - Every software run has the change command `image`: the `software` stack includes the
   `images` plugin. Remove `images` from `harness.modules` of a `qory.yaml` that extends the
   `software` stack, or the compose stops with "Remove one of the two sources of module

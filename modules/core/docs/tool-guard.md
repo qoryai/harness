@@ -54,7 +54,7 @@ modules into the home, where the guard keeps them.
 ## Add a runtime to the guard
 
 The guard reads each fact of a runtime from its runtime adapter,
-`hooks/runtime-<runtime>.cjs`. `hooks/tool-guard.cjs:3554-3575` lists the members of a
+`hooks/runtime-<runtime>.cjs`. `hooks/tool-guard.cjs:3581-3594` lists the members of a
 runtime adapter. To add a runtime:
 
 1. Add `hooks/runtime-<runtime>.cjs`. If the runtime sends and reads the same fields as

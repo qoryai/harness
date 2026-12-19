@@ -233,9 +233,9 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
 
 ## A blocked criterion
 
-In a Build workflow, a "Blocked:" line of the agent of `planner`, `check-writer`,
-`developer` or `debugger` that starts with `needs a change to criterion <ac-N>` ends the run
-as this section lists, unless "Back to the plan" lists it.
+In a Build workflow, a "Blocked:" line of the planner, the check writer, the developer or
+the debugger that starts with `needs a change to criterion <ac-N>` ends the run as this
+section lists, unless "Back to the plan" lists it.
 
 1. Run `step end <id> failed` for the agent's step.
 2. Start `questions-writer` as "Points" of `running-a-workflow` lists, with the line
