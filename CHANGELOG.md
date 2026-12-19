@@ -59,7 +59,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   rerun template: `rerun`, and the column `Rerun` after `Result format`, a command or
   `none`. Each failed test runs once more alone with the template, filled with its `{file}`,
   `{classname}` and `{name}` as arguments of the shell, under the limits of the reruns by
-  file. Every `## Commands` table of a build plan and a proposal has the column.
+  file. A planner writes the column in every `## Commands` table of a build plan and a
+  proposal; a table without it reads as `Rerun` `none` in each row, and `implement-plan` may
+  add the column with `none` to such a build plan.
 - A check whose output says that a variable is not set runs once more, on the start commit:
   `run <kind> --start` runs it in a copy of the checkout outside the working folder, with the
   files that git ignores, and removes the copy. When it is red there too for the same
@@ -4698,6 +4700,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When a `run` exits with 3 and "Push a build plan that passes its check.", the developer
+  and the debugger report `Blocked: the checks cannot read the build plan`, and the run
+  stops with `fault.json` in `implement-plan` and `fix-failed-checks`. Before, they reported
+  a change to the build plan, and the run sent it back to the planner.
 - When the work moves a tool, such as Playwright, and the binary of its new version, such as
   a browser, is missing, the developer runs the change command, then the check. Before, the
   developer stopped as blocked and did not move the tool.
