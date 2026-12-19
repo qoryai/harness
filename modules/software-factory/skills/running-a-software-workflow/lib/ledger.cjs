@@ -314,10 +314,16 @@ module.exports = (lib) => {
   // origin returns the head at which the session starts, which resume records: the head of the
   // working folder, or, in a run with other folders, an object with the head of the working
   // folder under '.' and the head of each other folder under its name. A folder whose
-  // checkout cannot be read, such as in a session that has none, is left out, and so are all
-  // when inputs.json cannot list them: step begin in such a folder stops (originOf).
+  // checkout cannot be read, such as in a session that has none, is left out, the working
+  // folder too, and so are all other folders when inputs.json cannot list them: step begin in
+  // such a folder stops (originOf). qory gives a review session an empty working folder.
   function origin(io) {
-    const top = head(io);
+    let top;
+    try {
+      top = head(io);
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
     const heads = {};
     try {
       for (const { name } of starts.homeFolders(io, 'resume')) {
@@ -330,6 +336,7 @@ module.exports = (lib) => {
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
     }
+    if (top === undefined) return heads;
     return Object.keys(heads).length ? { '.': top, ...heads } : top;
   }
 

@@ -38,12 +38,15 @@
 // criterion <ac-N>: <the change>", "Blocked: needs a change to the answer of <question id>: <what
 // blocks it>" or "Blocked: needs a demo criterion for a screen change: <path>" of a developer or
 // the debugger, or a line "Blocked: needs a file that the plan does not list: <path>" that screens
-// <step> wrote, or a line "Blocked: needs the build plan done again: ..." that step end wrote at
-// the limit of changes to the build plan. With --screens, it reads only the lines "needs a demo
-// criterion for a screen change: <path>" of that file, which screens --list wrote for the paths of
-// the change. A point shows <path> as screens wrote it, `<name>: <path>` for a file of another
-// folder of the run. For each criterion, each answer, the screen files together, the files that the
-// plan does not list together and each step at the limit it writes one point go_back to
+// <step> wrote, a line "Blocked: needs the build plan done again: ..." that step end wrote at
+// the limit of changes to the build plan, or a line "Blocked: needs the acceptance checks written
+// again" of a developer or the debugger, or "Write the acceptance checks again: ..." of run locked,
+// when the checkout lacks the commit of the lock. With --screens, it reads only the lines "needs a
+// demo criterion for a screen change: <path>" of that file, which screens --list wrote for the
+// paths of the change. A point shows <path> as screens wrote it, `<name>: <path>` for a file of
+// another folder of the run. For each criterion, each answer, the screen files together, the files
+// that the plan does not list together, each step at the limit and the lost acceptance checks
+// together it writes one point go_back to
 // .reports/go-back.json, checks it as check points checks a point, runs `<qory> run verdict
 // changes-requested --points` with that file, and prints each point and the line of the
 // verdict, which starts "Start no reviewer:". Qory Apiary starts the stage again only where the
@@ -88,6 +91,12 @@ const FILE_STOP = new RegExp(`${STOPPED}needs a file that the plan does not list
 // The line that step end wrote to the report of a failed step that needs a change to the
 // build plan when the run was at its limit of such changes (lib/ledger.cjs, PLAN_LIMIT_LINE).
 const PLAN_LIMIT_STOP = new RegExp(`${STOPPED}needs the build plan done again:`);
+// The line of a developer or the debugger whose run locked stopped on a lock whose commit the
+// checkout lacks, and the first line of that stop of run locked (verbs/run.cjs).
+const LOST_STOP = new RegExp(`${STOPPED}needs the acceptance checks written again|` +
+  '^Write the acceptance checks again:');
+// The text of the point of lost acceptance checks.
+const LOST_TEXT = 'The approved acceptance checks were lost.';
 // The most paths of screen files in the text of a point, and the most points of a verdict.
 const SCREEN_PATHS = 3;
 const MAX_POINTS = 20;
@@ -397,13 +406,14 @@ const make = (lib) => {
     throw new Missing('Send this line to the harness maintainers.', [finding.split('\n')[0]]);
   }
 
-  // stopsOf returns { criteria, answers, screens, files, limits } of the Blocked: lines of
-  // rows, the rows of one session: the reason of each criterion id and of each question id,
-  // the paths of the screen files, the paths of the files that the plan does not list, and
-  // the rows at the limit of changes to the build plan, each once, from the report of each
-  // failed row whose step no later row ended done.
+  // stopsOf returns { criteria, answers, screens, files, limits, lost } of the Blocked: lines
+  // of rows, the rows of one session: the reason of each criterion id and of each question id,
+  // the paths of the screen files, the paths of the files that the plan does not list, the
+  // rows at the limit of changes to the build plan, and the rows whose acceptance checks were
+  // lost, each once, from the report of each failed row whose step no later row ended done.
   function stopsOf(rows) {
-    const out = { criteria: new Map(), answers: new Map(), screens: [], files: [], limits: [] };
+    const out = { criteria: new Map(), answers: new Map(), screens: [], files: [], limits: [],
+      lost: [] };
     rows.forEach((row, at) => {
       if (row.state !== 'failed' || row.id === 'plan' || typeof row.report !== 'string' ||
         rows.slice(at + 1).some((one) => one.id === row.id && one.state === 'done')) return;
@@ -419,6 +429,7 @@ const make = (lib) => {
         const file = FILE_STOP.exec(line);
         if (file && !out.files.includes(file[1])) out.files.push(file[1]);
         if (PLAN_LIMIT_STOP.test(line) && !out.limits.includes(row)) out.limits.push(row);
+        if (LOST_STOP.test(line) && !out.lost.includes(row)) out.lost.push(row);
       }
     });
     return out;
@@ -589,7 +600,7 @@ const make = (lib) => {
     const stops = screens === null
       ? stopsOf(lastSession(rowsOf(root), current.run, current.session))
       : { criteria: new Map(), answers: new Map(), screens: screenFile(io, screens),
-        files: [], limits: [] };
+        files: [], limits: [], lost: [] };
     const points = [
       ...[...stops.criteria].map(([id, reason]) => criterionTexts(io, root, id, reason)),
       ...[...stops.answers].map(([id, reason]) => answerTexts(io, root, id, reason)),
@@ -597,6 +608,7 @@ const make = (lib) => {
       ...(stops.files.length ? [pathTexts('The change needs a file that the plan does not ' +
         'list', stops.files)] : []),
       ...stops.limits.map((row) => limitTexts(stepOf(io, inputs, row, root))),
+      ...(stops.lost.length ? [[LOST_TEXT]] : []),
     ].slice(0, MAX_POINTS).map((texts) => pointOf(io, texts, 'go_back'));
     if (!points.length) {
       io.out.write(screens === null
