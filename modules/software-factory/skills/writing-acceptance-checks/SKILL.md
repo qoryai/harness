@@ -35,8 +35,8 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
   gets a corrected reply`.
 - Take each value that a test asserts, such as a version, a number or a limit, from the
   newest approved criterion, or from the build plan where the criterion has none. A value in
-  an existing file or an older lock counts for nothing. Assert no value that another
-  criterion states: the check of that criterion tests it.
+  an existing file or an older lock counts for nothing. Assert no value that only a
+  criterion outside the row states: the check of that criterion tests it.
 - Call the code through its public functions, routes or commands, where the build plan puts
   it, with that area's test framework and helpers.
 - A check has no skip, xfail or only mark of any runtime.
