@@ -1786,8 +1786,9 @@ test('the skill gives a comment on the words of a criterion to the planner, and 
   const planner = flat(agent('build-planner'));
   says(planner, 'For each criterion on the line whose check is `Tests`, change its `text` in ' +
     '`acceptance-criteria.json` at the top of the artifact folder to say what the person asks');
-  says(planner, 'No other "Fix first:" line changes a criterion, whatever it ' +
-    'names.');
+  says(planner, 'No other "Fix first:" line changes a criterion, whatever it names, except ' +
+    'one with "a member\'s note asks for": change the `text` of its criterion to what that ' +
+    'note in the notes asks, as for "Feedback changes:".');
   says(planner, 'When the build cannot meet the words that the person asks for, report ' +
     '`Blocked: needs a change to criterion <ac-N>: <the change>`.');
   const sorting = flat(skill('sorting-feedback'));

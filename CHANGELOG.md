@@ -4622,6 +4622,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When a member's note lists a criterion of the step in its `criteria` and asks for other
+  than what that criterion states, the developer and the debugger change no file and report
+  `Blocked: needs a change to criterion <ac-N>: a member's note asks for <what the note
+  asks>`, so the run goes back to the plan. The planner changes the criterion to what the
+  note asks. When the note differs only from the build plan, they report `Blocked: needs a
+  change to the build plan` with the same reason, and the run changes the plan. Implement
+  plan passes the notes unchanged. An acceptance check asserts no value that only a
+  criterion outside its row states. Before, the run built the approved criterion and the old
+  build plan over the note.
 - On the fast track, a proposal whose `## Track` has no Fast track change, such as
   "Standard track.", ends the session before any agent starts, with one point that
   `report-build --fast --escalate` writes: "The approved proposal has no Fast track change.".
