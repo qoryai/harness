@@ -192,6 +192,9 @@ A `targeted` row may have `rerun`, the command that runs one failed test alone, 
 `{classname}` and `{name}` from the fields of the failed test that the reader returns, and
 passes each value as an argument, never as shell text. A failed test whose field is null
 gets no rerun, and the check is red. Without `rerun`, a failed test runs again by its file.
+A `## Commands` table of a build plan or a proposal written before the column `Rerun` reads
+as `Rerun` `none` in each row. A change to such a build plan in `implement-plan` may add the
+column, with `none` in each row.
 
 A format that no composed module reads is red, and the finding lists the formats that the
 modules read. Two modules that ship one format stop the run with exit 3.

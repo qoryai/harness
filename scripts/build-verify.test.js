@@ -2479,6 +2479,29 @@ test('build-plan: a plan of implement-plan may add paths and rows, and keeps the
   passes(planCheck(planned(), WIDER), 'build-plan');
 });
 
+test('build-plan: a plan of implement-plan may add the column Rerun, with none in each row',
+  () => {
+  // Catches: a plan written before the column Rerun, which the planner could neither keep,
+  // when the column was required, nor change by adding the column.
+  const old = PLAN.split('\n').map((line) => (line.startsWith('| Kind ') ||
+    line.startsWith('| targeted ') || line.startsWith('| serve ') ? line.replace(' none |', '')
+    .replace(' Rerun |', '') : line.replace(/^\|---\|---\|---\|---\|---\|---\|---\|$/,
+    '|---|---|---|---|---|---|'))).join('\n');
+  assert.ok(old.includes('| Result format | Source |') && old.includes('| junit | repository:'));
+  const root = fixture();
+  version(root, 'build-plan', 'main', 1, 'build-plan.md', old);
+  listed(root, 'build-plan', 1, 'av_bp1');
+  passes(planPush(root, old), 'build-plan');
+  passes(planPush(root, PLAN), 'build-plan');
+  passes(planCheck(root, PLAN), 'build-plan');
+  // The column with another value than none, or with another change, is still a change.
+  fails(planPush(root, PLAN.replace('| junit | none |', '| junit | `npm test -- {file}` |')),
+    KEEP_COMMANDS);
+  fails(planPush(root, COMMANDS), KEEP_COMMANDS);
+  // A plan whose version before has the column keeps it.
+  fails(planPush(planned(), old), KEEP_COMMANDS);
+});
+
 test('build-plan: a plan of implement-plan keeps each section of a folder and each row\'s folder',
   () => {
   const web = 'example-web-1a2b3c4d';

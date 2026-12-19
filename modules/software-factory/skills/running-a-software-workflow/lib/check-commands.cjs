@@ -45,6 +45,23 @@ const RERUN_PLACEHOLDER = /(?<!\$)\{(?:file|classname|name)\}/g;
 // The columns of the table ## Commands of a build plan and of a proposal.
 const COMMAND_COLUMNS = ['Kind', 'Command', 'Test files', 'Result file', 'Result format',
   'Rerun', 'Source'];
+// The place of Rerun in COMMAND_COLUMNS, and the columns of the table that plans and proposals
+// had before the column Rerun: a stored version may still have them.
+const RERUN_AT = COMMAND_COLUMNS.indexOf('Rerun');
+const OLD_COMMAND_COLUMNS = COMMAND_COLUMNS.filter((name) => name !== 'Rerun');
+
+// withRerun returns found, a table as table of core's lib/markdown.cjs reads it, with the
+// header COMMAND_COLUMNS and the Rerun none in each row when its header is OLD_COMMAND_COLUMNS,
+// else found unchanged.
+function withRerun(found) {
+  if (!found || found.header.join('|') !== OLD_COMMAND_COLUMNS.join('|')) return found;
+  const cells = (row) => Array.from({ length: Math.max(row.length, RERUN_AT) },
+    (unused, at) => (row[at] === undefined ? '' : row[at]));
+  return { ...found, header: [...COMMAND_COLUMNS], rows: found.rows.map((row) => {
+    const all = cells(row);
+    return [...all.slice(0, RERUN_AT), 'none', ...all.slice(RERUN_AT)];
+  }) };
+}
 
 module.exports = (lib) => {
   const { Missing, cut, globs, moduleFolders, plainLine, pluginHome, quote, readDemoSurface,
@@ -484,8 +501,8 @@ module.exports = (lib) => {
   return {
     demoAddress, fitsAddress, surfaceAddress, offeredCommands, lineText, moduleSource,
     checkoutFiles, isTop, sharedFile, placeholders, testsRule, testFiles, COMMAND_COLUMNS,
-    PLACEHOLDER, RERUN_FIELDS, rerunFields, moduleRows, applies, listed, CHANGE_FILE,
-    APP_IMAGES_FILE, fileLabel,
+    OLD_COMMAND_COLUMNS, withRerun, PLACEHOLDER, RERUN_FIELDS, rerunFields, moduleRows, applies,
+    listed, CHANGE_FILE, APP_IMAGES_FILE, fileLabel,
     // The kinds whose row has Test files and whose command may have a placeholder, in words
     // with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS], verb),
