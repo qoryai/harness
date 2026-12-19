@@ -9,6 +9,8 @@ const RUNNING = /^running (\d+) tests?$/;
 const TEST = /^test (.+) \.\.\. (ok|FAILED|ignored(?:, .*)?)$/;
 const RESULT = /^test result: \S+\. (\d+) passed; (\d+) failed; (\d+) ignored;/;
 
+const testWords = (count) => `${count} ${count === 1 ? 'test' : 'tests'}`;
+
 // counts returns { tests, failed, skipped, failures, cases, mismatch } of text, as
 // lib/result-readers.cjs of the skill running-a-software-workflow lists them, or null when
 // text has no line "running N tests".
@@ -23,7 +25,7 @@ function counts(text) {
     const line = raw.replace(/\r$/, '');
     const running = RUNNING.exec(line);
     if (running) {
-      if (block) fault(`the run of ${block.stated} tests has no test result line`);
+      if (block) fault(`the run of ${testWords(block.stated)} has no test result line`);
       block = { stated: Number(running[1]), ok: 0, failed: 0, ignored: 0 };
       runs += 1;
       continue;
@@ -54,7 +56,7 @@ function counts(text) {
     }
   }
   if (!runs) return null;
-  if (block) fault(`the run of ${block.stated} tests has no test result line`);
+  if (block) fault(`the run of ${testWords(block.stated)} has no test result line`);
   return out;
 }
 

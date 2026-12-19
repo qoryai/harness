@@ -311,8 +311,8 @@ test('run targeted: a run with zero tests is red', () => {
 // ARGS is a test tool of a targeted row: `node tool/args.js <name> <argument>...` adds its
 // arguments as one line to calls-<name>.log, and writes one test per argument that is no
 // option to out/<name>.xml, or one test with no such argument. The test of a .js file fails
-// when the file throws, and the test of the argument in FAKE_FLAKY fails in the first call of
-// <name>.
+// when the file throws, and the test of each argument in FAKE_FLAKY, a list with commas, fails
+// in the first call of <name>.
 const ARGS = `
 const fs = require('fs');
 const path = require('path');
@@ -322,7 +322,7 @@ const first = !fs.existsSync(log);
 fs.appendFileSync(log, JSON.stringify(args) + '\\n');
 const named = args.filter((one) => !one.startsWith('--'));
 const cases = (named.length ? named : ['all']).map((one) => {
-  let failed = first && one === process.env.FAKE_FLAKY;
+  let failed = first && (process.env.FAKE_FLAKY || '').split(',').includes(one);
   if (one.endsWith('.js')) {
     try { require(path.resolve(one)); } catch { failed = true; }
   }
@@ -461,6 +461,19 @@ test('run targeted: a failed file of the second row runs again with the command 
   assert.deepEqual(record.reruns, [{ file: 'e2e/a.spec.js', state: 'green' }]);
   assert.deepEqual([record.groups.map((one) => one.state), record.logs.length],
     [['green', 'green'], 3]);
+});
+
+test('run targeted: a file and a test that pass only alone are files or tests in the lines', () => {
+  const rerun = targetedRow('e2e', 'e2e/**').replace('| none |', '| `node tool/args.js e2e {name}` |');
+  const dir = tools([UNIT, rerun]);
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/a.spec.js'],
+    { env: { FAKE_FLAKY: 'tests/a.test.js,e2e/a.spec.js' } });
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(lastRecord(dir).reruns, [{ file: 'tests/a.test.js', state: 'green' },
+    { test: 'e2e/a.spec.js', state: 'green' }]);
+  assert.deepEqual(got.lines.slice(0, 2), ['Make 2 files or tests pass when run with the other ' +
+    'tests.', '  "tests/a.test.js", "e2e/a.spec.js" passed only when run alone.']);
+  assert.match(got.lines.at(-1), /: green, 2 tests, 2 files or tests green only alone\.$/);
 });
 
 // FOLDER is a test tool of a targeted row with {folder}: `node tool/folder.js <name>
@@ -4638,7 +4651,7 @@ test('result readers: libtest reads the text of cargo test, each binary a run', 
     .mismatch, 'a test result line counts 2 passed, 1 failed and 1 ignored, and its test lines ' +
     'count 1, 1 and 1');
   assert.equal(summary('libtest', text.split('\n').slice(0, 24).join('\n')).mismatch,
-    'the run of 1 tests has no test result line');
+    'the run of 1 test has no test result line');
 });
 
 test('result readers: tap reads TAP 13 and 14, each top-level point a test', () => {

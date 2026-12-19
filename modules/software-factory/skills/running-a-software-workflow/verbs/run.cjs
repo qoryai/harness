@@ -379,19 +379,22 @@ module.exports = (lib) => {
         minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     }
     const { counts } = result;
-    // A rerun is of a file, or of a test with a rerun template.
-    const unit = result.reruns.some((one) => one.test !== undefined) ? 'test' : 'file';
-    const alone = result.reruns.filter((one) => one.state === 'green')
-      .map((one) => one.file ?? one.test);
+    const green = result.reruns.filter((one) => one.state === 'green');
+    const alone = green.map((one) => one.file ?? one.test);
+    // A rerun is of a file, or of a test with a rerun template; the runs of several rows may
+    // have both.
+    const kinds = new Set(green.map((one) => (one.test !== undefined ? 'test' : 'file')));
+    const [unit, units] = kinds.size === 1 ? [[...kinds][0], `${[...kinds][0]}s`]
+      : ['file or test', 'files or tests'];
     // A file or test that passed only alone gets a separate line before the last line.
     const flaky = result.state === 'green' && alone.length
-      ? [`Make ${alone.length === 1 ? `one ${unit}` : `${alone.length} ${unit}s`} pass when ` +
+      ? [`Make ${alone.length === 1 ? `one ${unit}` : `${alone.length} ${units}`} pass when ` +
         `run with the other tests.\n${alone.slice(0, 3).map((one) => quote(shown(one)))
-          .join(', ')}${alone.length > 3 ? ` and ${alone.length - 3} more ${unit}s` : ''} ` +
+          .join(', ')}${alone.length > 3 ? ` and ${alone.length - 3} more ${units}` : ''} ` +
         'passed only when run alone.'] : [];
     const told = [
       counts ? `, ${plural(counts.tests, 'test')}` : '',
-      flaky.length ? `, ${plural(alone.length, unit)} green only alone` : '',
+      flaky.length ? `, ${plural(alone.length, unit, units)} green only alone` : '',
     ].join('');
     // A red run that the checks step needs prints no finding: its failed test is the result
     // that the step needs.
