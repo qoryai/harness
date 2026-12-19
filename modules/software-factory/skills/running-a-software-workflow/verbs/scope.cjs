@@ -681,8 +681,9 @@ module.exports = (lib) => {
 
   // stepBase returns the commit where the step of found began: the base of its running row in
   // .reports/build-ledger.json of the artifact folder of io, which step begin writes, of the
-  // folder of found, when HEAD descends from it, else HEAD, the parent of the commit that
-  // freeze makes. A ledger that cannot be read has no row.
+  // folder of found, when it descends from the start commit of inputs.json and HEAD descends
+  // from it, else HEAD, the parent of the commit that freeze makes. A ledger that cannot be
+  // read has no row.
   // shortcut: a session can edit .reports/build-ledger.json, so a forged base can pass a step
   // that changes none of its Files. Replace it when freeze reads the stored ledger.
   function stepBase(io, found) {
@@ -699,8 +700,10 @@ module.exports = (lib) => {
       (typeof one.folder === 'string' ? one.folder : '.') === found.name);
     const base = row && typeof row.base === 'string' && git.COMMIT.test(row.base) ? row.base
       : null;
-    return base && git.git(top, ['merge-base', '--is-ancestor', base, commit], { env: io.env })
-      .status === 0 ? base : commit;
+    const follows = (from, to) => git.git(top, ['merge-base', '--is-ancestor', from, to],
+      { env: io.env }).status === 0;
+    return base && found.base && follows(found.base, base) && follows(base, commit) ? base
+      : commit;
   }
 
   // notBuilt returns { red, line } for freeze of a deliverable step that commits tree, or null

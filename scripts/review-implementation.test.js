@@ -828,10 +828,10 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
   // The tool checks a deliverable at its freeze only, so a later fix: step can undo it.
   says(tools, 'A tool checks that a deliverable changes its Files only when it freezes its ' +
     'step: a later `fix:` step that undoes the change is a finding of step 3.');
-  // Each case in which notBuilt prints "Did not check that <id> changes its Files".
-  says(tools, 'So is a deliverable whose Files the diff does not change, when a Files path is ' +
-    'under `.qory` or in a further repository, or none is in the copy of the first folder, or ' +
-    'the input file has no `qory.branch_base`, or the checkout lacks its tree.');
+  // freeze passes a step that takes back an earlier step's change, and skips the check in some
+  // cases, so the reviewer judges each deliverable whose Files the diff does not change.
+  says(tools, 'So is a deliverable whose Files the diff does not change, unless its Change ' +
+    'takes back what an earlier deliverable added.');
   assert.doesNotMatch(tools, /or whose Files the work branch does not change/);
   says(section(skill('checking-acceptance'), 'Earlier findings'), 'Close as `dismissed` each ' +
     'earlier finding that "What the tools check" lists as no finding.');

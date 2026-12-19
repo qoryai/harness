@@ -5513,11 +5513,12 @@ test('freeze: a step that removes the file of an earlier step changes its Files'
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'remove');
   const head = sh(dir, 'rev-parse', 'HEAD');
   // ledger writes the build ledger of the session, which step begin writes, with the running
-  // row of d-2, which began at base.
-  const ledger = (base) => write(dir, '.qory/artifacts/.reports/build-ledger.json',
+  // row of d-2, which began at base, with the members of more.
+  const ledger = (base, more = {}) => write(dir, '.qory/artifacts/.reports/build-ledger.json',
     JSON.stringify({ steps: [{ id: 'deliverable:d-2', pass: 1, kind: 'deliverable',
       workflow: 'implement-plan', inputs: 'a'.repeat(64), state: 'running', base,
-      attempts: [], replays: 0, started_at: '2026-11-15T10:00:00Z' }], escalations: [] }));
+      attempts: [], replays: 0, started_at: '2026-11-15T10:00:00Z', ...more }],
+    escalations: [] }));
   const freeze = (given = inputs, at = head) => {
     const got = call(dir, ['freeze', 'deliverable:d-2', '--inputs', given]);
     assert.equal(got.status, 0, got.out);
@@ -5528,14 +5529,18 @@ test('freeze: a step that removes the file of an earlier step changes its Files'
     `${cut.slice(0, 12)} passed.`;
   // With no ledger, the step began at HEAD, and no tree that freeze compares has a Files path
   // of d-2: the check does not run.
-  assert.deepEqual(freeze(), ['Did not check that d-2 changes its Files: none of them is in ' +
-    'this repository.', passed]);
+  const skipped = ['Did not check that d-2 changes its Files: none of them is in this ' +
+    'repository.', passed];
+  assert.deepEqual(freeze(), skipped);
   // The row of the step began at the commit of d-1: the removal is a change of the step.
   ledger(added);
   assert.deepEqual(freeze(), [passed]);
   // A base that HEAD does not descend from counts as none.
   ledger('f'.repeat(40));
-  assert.equal(freeze().length, 2);
+  assert.deepEqual(freeze(), skipped);
+  // A running row of the step in another folder counts as none.
+  ledger(added, { folder: 'api' });
+  assert.deepEqual(freeze(), skipped);
   // A step of d-2 that began before a commit of d-1 and changes no file of d-2: the red line
   // has the base of its row, not HEAD.
   const began = commitFiles(dir, 'deliverable:d-2', { 'docs/z.md': 'Z.\n' });
@@ -5548,6 +5553,10 @@ test('freeze: a step that removes the file of an earlier step changes its Files'
   assert.deepEqual(freeze(from, later).slice(0, 2), ['Make the change of d-2 in its Files, or ' +
     'report that the build plan needs a change.', `  Its Files are as at ${began.slice(0, 12)}, ` +
     `where the step began, and ${began.slice(0, 12)}, where the branch began.`]);
+  // A base from before the start commit of inputs.json counts as none: the step began at HEAD.
+  ledger(added);
+  assert.equal(freeze(from, later)[1], `  Its Files are as at ${later.slice(0, 12)}, where the ` +
+    `step began, and ${began.slice(0, 12)}, where the branch began.`);
 });
 
 test('the push step runs with only node and git: no hook, file system monitor or GIT_ variable runs', () => {

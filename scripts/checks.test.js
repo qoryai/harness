@@ -13358,14 +13358,15 @@ test('Failures: a push still refused and rules that cannot load stop the run in 
   }
   assert.ok(read('workflow-analyze-request').includes('`run-artifacts` cannot be loaded: stop ' +
     'the run with "The run could not load the rules it needs, so it pushed no proposal."'));
-  // A start of an agent that fails, and a plan that the planner left as it was, are Qory's
-  // too; a finding that stays keeps its point.
-  assert.ok(read('workflow-implement-plan').includes('When the plan does not change, a start ' +
-    'of an agent fails, or the push fails, run `step end plan failed`, then ' + STOP + '"The ' +
-    'run could not change the build plan for <the step>, so <the step> is not built."'));
-  assert.ok(read('workflow-implement-plan').includes('When the second start of the planner or ' +
-    'of the reviewer still leaves a finding, run `step end plan failed`, then do step 8, and ' +
-    'end with that line.'));
+  // A start of an agent that fails, and a plan that the planner left as it was or could not
+  // make pass check, are Qory's too; a finding of the reviewer that stays keeps its point.
+  assert.ok(read('workflow-implement-plan').includes('When the plan does not change, the ' +
+    'second start of the planner still leaves a finding of `check`, a start of an agent ' +
+    'fails, or the push fails, run `step end plan failed`, then ' + STOP + '"The run could ' +
+    'not change the build plan for <the step>, so <the step> is not built."'));
+  assert.ok(read('workflow-implement-plan').includes('When the second start of the reviewer ' +
+    'still leaves a finding, run `step end plan failed`, then do step 8, and end with that ' +
+    'line.'));
   assert.ok(read('workflow-plan-implementation').includes('When the push fails, run `step end ' +
     'plan failed` and ' + STOP + '"The run could not push its demo scenarios."'));
   assert.ok(read('workflow-review-implementation').includes('When the pull fails, or the file ' +
