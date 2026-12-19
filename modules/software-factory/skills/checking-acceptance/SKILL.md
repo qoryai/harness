@@ -73,9 +73,8 @@ folder, or the input file has no `qory.branch_base`, or the checkout lacks its t
 
    In a review session, close an earlier finding of this step whose proof is a `failing
    check` as `dismissed`. Judge the `file` of each other earlier finding of this step from
-   the diff again, and repeat it or close it as `fixed`. In a session that qory starts for
-   this review alone, neither repeat nor close an earlier finding of this step: it stays
-   open.
+   the diff again, and repeat it or close it as `fixed`. In the session of a hook's agent,
+   neither repeat nor close an earlier finding of this step: it stays open.
 8. A change that meets every criterion and builds every deliverable, with no finding of
    step 7, gets an empty `findings` list.
 

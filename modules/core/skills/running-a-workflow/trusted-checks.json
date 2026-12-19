@@ -2,9 +2,9 @@
   "about": "The sha256 of each folder of the stack's modules whose code the checks script loads: each skill folder with a workflow-checks.cjs, each result-readers folder, each replay folder, each parsers folder, and each text-formats folder. Each hash is of the JSON of the sorted pairs of path and sha256 of each .js, .cjs, .mjs, .json and .node file in the real folder, as treeHash of lib/registry.cjs computes it. The harness's own checks compare the list with the folders under modules/.",
   "sha256": [
     "017eff219103c56e922fbbdf51125815f5139a57eaca04445e17fecdc2af7394",
+    "27143584cfd98ca44f9a2db272d4dfa13c4040a612cd453b55b1064b308cfce8",
     "5cb6a78c4a63da2d74ee61bd58bfcdb5509a1b86d4a52cabf6c13f7d2e21ef2e",
     "72b0433ba9371792a524fbe64db2720011de79464a02137a8f49ec37bd79605f",
-    "848bbf295ecfb8b494afa4c142c661de52c46093ed1351b3013031ad43706466",
-    "c9e9b07bac4b2ace9e46b0b354c82e6dc67d33529dfe84027f71feee6145766c"
+    "848bbf295ecfb8b494afa4c142c661de52c46093ed1351b3013031ad43706466"
   ]
 }

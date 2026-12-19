@@ -178,13 +178,14 @@ test('the session runs screens and passes the line of the files that the script 
     'as `file`, in the form that `judging-findings` lists.');
   assert.doesNotMatch(rest, /step 7/);
   // An earlier finding of the script follows the lines of the prompt; a judged one is judged
-  // again in a review session, and a session of qory.review gets no line, so it stays open.
+  // again in a review session, and the session of a hook's agent gets no line, so it stays
+  // open.
   says(steps, 'In a review session, close an earlier finding of this step whose proof is a ' +
     '`failing check` as `dismissed`.');
   says(steps, 'Judge the `file` of each other earlier finding of this step from the diff ' +
     'again, and repeat it or close it as `fixed`.');
-  says(steps, 'In a session that qory starts for this review alone, neither repeat nor close ' +
-    'an earlier finding of this step: it stays open.');
+  says(steps, 'In the session of a hook\'s agent, neither repeat nor close an earlier finding ' +
+    'of this step: it stays open.');
   says(section(checking, 'Earlier findings'), 'for the findings of your role, except a ' +
     'finding of step 7 that stays open as that step lists.');
   const judging = skill('judging-findings');
@@ -301,9 +302,9 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
   assert.equal(doc.match(/only Build's review and the tamper review read/g).length, 2);
 });
 
-test('each reviewer reads qory.review, or qory.review_session in a review session', () => {
+test('each reviewer reads qory.hook_session, or qory.review_session in a review session', () => {
   const judging = skill('judging-findings');
-  says(judging, 'In a session for this review alone, `inputs.json` has `qory.review`.');
+  says(judging, 'In the session of a hook\'s agent, `inputs.json` has `qory.hook_session`.');
   says(judging, 'In a session of `review-implementation`, `inputs.json` has ' +
     '`qory.review_session`.');
   says(judging, SESSION_VALUES);
@@ -319,7 +320,7 @@ test('each reviewer reads qory.review, or qory.review_session in a review sessio
     const text = agent(name);
     says(text, 'You write one file: the report, at the path `report` that "The values of the ' +
       'review" of `judging-findings` lists');
-    says(text, 'has neither `qory.review` nor `qory.review_session`');
+    says(text, '- The input file cannot be read or has no `qory.review_session`.');
     says(text, 'In a review session, also `reports` is missing from `qory.review_session`.');
     says(text, '`previous_findings` is given, and the file at its path cannot be read.');
     says(text, 'With no `previous_findings`, the stage has no earlier finding of a reviewer: ' +

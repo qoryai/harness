@@ -34,7 +34,7 @@ const { FOLDERS } = require('./start.cjs');
 const FIRST_FEW_BYTES = 8000;
 // The most paths of one call of git checkout.
 const CHUNK = 500;
-// The file of the folders and the changed files, which the tamper review reads.
+// The file of the folders and the changed files.
 const FOLDERS_FILE = path.join('.reports', 'check-folders.json');
 // The folders below the top folder of the run's repository that hold other repositories: the
 // further repositories, which qory fetches read-only, and the folders of change requests.

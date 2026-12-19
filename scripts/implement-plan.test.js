@@ -257,11 +257,10 @@ test('the session writes the text of the change after the last step, and not on 
   contains(submission, 'with one `run_again` point: "The change is not ready, because the ' +
     'text of the change still breaks the rules for it."');
   contains(submission, 'With exit 3 and the first line `Build the change in fewer commits`');
-  // The steps committed, so the last line after a failure of the writer is that qory pushes
-  // them with no text.
-  contains(submission, 'with "The run wrote no text of the change, because <the cause>, so ' +
-    'qory pushes the commits of the steps without it." in place of the line of its case "Any ' +
-    'other case".');
+  // The last line after a failure of the writer names its cause, and no claim of what qory
+  // does next.
+  contains(submission, 'with "The run wrote no text of the change, because <the cause>." in ' +
+    'place of the line of its case "Any other case".');
   assert.doesNotMatch(oneLine(submission), /pushed no change/);
   // A fix of a non-blocking finding that needs a change to the build plan fails and leaves the
   // session at its end, as a done step does.
@@ -1071,8 +1070,8 @@ function endsWithPoint(w, call, step) {
   const line = /End with "(The run stopped, because [^"]+)"/.exec(failed)[1];
   contains(failed, 'with one `run_again` point, the line of this section, and ' +
     '`changes-requested`.');
-  contains(failed, 'run `git stash push --include-untracked -- \':/\' \':!/.qory\'`');
-  git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/.qory');
+  contains(failed, 'run `git stash push --include-untracked -- \':/\' \':!/[.]qory/*\'`');
+  git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/[.]qory/*');
   assert.equal(git(w.repo, w.env, 'status', '--porcelain', '--untracked-files=all'), '');
   const points = path.join(w.artifacts, 'points.json');
   fs.writeFileSync(points, JSON.stringify([{ text: line.replace('<the step>', step),
@@ -1844,7 +1843,7 @@ test('a plan change that adds a screen file with no live Demo: ends with the scr
   assert.doesNotMatch(five, /could not change|plan that does not change|step 8/);
   // Step 3 of "Outside the Files" asks no member: the plan can list the file.
   inOrder(section(WORKFLOW, 'A screen file with no demo'), '- **Outside the Files:**',
-    '3. Run `git stash push --include-untracked -- \':/\' \':!/.qory\'`, and end as steps 2 ' +
+    '3. Run `git stash push --include-untracked -- \':/\' \':!/[.]qory/*\'`, and end as steps 2 ' +
       'and 3 of "A plan that must change" list.');
   assert.doesNotMatch(oneLine(section(WORKFLOW, 'A screen file with no demo')),
     /A screen change with no demo/);
@@ -2213,11 +2212,11 @@ test('a screen file outside the Files: the paths are restored, and the step ends
   assert.deepEqual([row.state, row.report], ['failed', read(outside)]);
   // The session stashes the other changes of the step, so the end check finds no change
   // outside a commit, and no finding on the report that screens wrote.
-  contains(screen, '3. Run `git stash push --include-untracked -- \':/\' \':!/.qory\'`');
+  contains(screen, '3. Run `git stash push --include-untracked -- \':/\' \':!/[.]qory/*\'`');
   const dirty = call('end', w.artifacts, '--inputs', buildInputs(w));
   assert.match(dirty.out, /Not committed: /, JSON.stringify([dirty.status, dirty.err,
     git(w.repo, w.env, 'status', '--porcelain')]));
-  git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/.qory');
+  git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/[.]qory/*');
   const last = call('end', w.artifacts, '--inputs', buildInputs(w));
   assert.doesNotMatch(last.out, /Not committed: |outside-files/, last.out);
   const back = session(w, call, '2')('go-back', '--inputs', w.inputs);
@@ -2768,7 +2767,7 @@ test('a lock whose commit the checkout lacks stops run locked, and the run goes 
     const text = /one `go_back` point: "([^"]+)"/.exec(lost)[1];
     assert.equal(call('step', 'end', id, 'failed', '--report', written, '--attempt', DEVELOPER)
       .status, 0);
-    git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/.qory');
+    git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/[.]qory/*');
     const points = path.join(w.artifacts, 'points.json');
     fs.writeFileSync(points, JSON.stringify([{ text, action: 'go_back' }]));
     const checked = call('check', 'points', points);
@@ -3202,7 +3201,7 @@ test('the skill runs each step in the folder of its row or of its finding\'s fil
   contains(section(WORKFLOW, 'A step'), 'with each check path of the build plan in its folder ' +
     'that is not the path of a locked check');
   contains(folder, 'run `git -C .qory/change-requests/<name> stash push --include-untracked -- ' +
-    '\':/\' \':!/.qory\'`');
+    '\':/\' \':!/[.]qory/*\'`');
   contains(folder, 'give the planner the line `Folders: <name> at <folder>; <name> at ' +
     '<folder>`, one item per folder');
   contains(skill('changing-code'), 'With the line "Folder: <name> at <folder>", the step is in ' +

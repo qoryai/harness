@@ -656,9 +656,10 @@ test('ledger: an edit outside a step fails step begin or step end', () => {
   const left = begin(call, w, 'deliverable:d-2');
   assert.equal(left.status, 0, left.out);
   assert.deepEqual(left.lines.slice(0, 2), ["Run git stash push --include-untracked -- ':/' " +
-    "':!/.qory', then step begin again.", '  The failed step deliverable:d-2 left 2 files changed.']);
+    "':!/[.]qory/*', then step begin again.",
+    '  The failed step deliverable:d-2 left 2 files changed.']);
   assert.equal(pushes(w), before2, 'step begin pushes nothing');
-  git(w, 'stash', 'push', '--include-untracked', '--', ':/', ':!/.qory');
+  git(w, 'stash', 'push', '--include-untracked', '--', ':/', ':!/[.]qory/*');
   assert.equal(fs.existsSync(path.join(w.repo, '.qory', 'note.json')), true);
   assert.match(git(w, 'stash', 'show', '--include-untracked', '--name-only', 'stash@{0}'),
     /^README\.md\ndraft\.txt$/);
@@ -803,10 +804,10 @@ test('ledger: after a crash, the next session stashes the crashed step\'s change
   assert.equal(next('resume').status, 0);
   const left = begin(next, w, 'deliverable:d-2');
   assert.equal(left.status, 0, left.out);
-  assert.deepEqual(left.lines, ["Run git stash push --include-untracked -- ':/' ':!/.qory', " +
+  assert.deepEqual(left.lines, ["Run git stash push --include-untracked -- ':/' ':!/[.]qory/*', " +
     'then step begin again.', '  The failed step deliverable:d-2 left 2 files changed.',
   'Started no row of deliverable:d-2: the ledger is unchanged.']);
-  git(w, 'stash', 'push', '--include-untracked', '--', ':/', ':!/.qory');
+  git(w, 'stash', 'push', '--include-untracked', '--', ':/', ':!/[.]qory/*');
   const again = begin(next, w, 'deliverable:d-2');
   assert.equal(again.lines.at(-1), 'Run deliverable:d-2 as pass 2: start its agent, then run ' +
     'step end.');
@@ -839,9 +840,9 @@ test('ledger: after a crash with a commit, the next session returns to the crash
   assert.equal(mark.origin, left);
   assert.deepEqual(mark.crashed, ['deliverable:d-2\n1']);
   assert.deepEqual(begin(next, w, 'deliverable:d-2').lines.slice(0, 2), ['Run git stash push ' +
-    "--include-untracked -- ':/' ':!/.qory', then step begin again.", '  The failed step ' +
+    "--include-untracked -- ':/' ':!/[.]qory/*', then step begin again.", '  The failed step ' +
     'deliverable:d-2 left 1 file changed.']);
-  git(w, 'stash', 'push', '--include-untracked', '--', ':/', ':!/.qory');
+  git(w, 'stash', 'push', '--include-untracked', '--', ':/', ':!/[.]qory/*');
   // A second resume in the session, as after a failed push, keeps the crash.
   assert.equal(next('resume').status, 0);
   const reset = begin(next, w, 'deliverable:d-2');
@@ -3548,7 +3549,7 @@ test('ledger: a row of another folder replays no step of the working folder', ()
 test('ledger: ledger.cjs writes the stash and the reset lines out whole', () => {
   const text = fs.readFileSync(path.join(MODULES, 'software-factory/skills/' +
     'running-a-software-workflow/lib/ledger.cjs'), 'utf8').replace(/\s+/g, ' ');
-  for (const line of ['Run git stash push --include-untracked -- \':/\' \':!/.qory\'',
+  for (const line of ['Run git stash push --include-untracked -- \':/\' \':!/[.]qory/*\'',
     'Run git reset --keep ']) {
     assert.ok(text.includes(line), line);
   }
@@ -3566,7 +3567,7 @@ test('ledger: the command after a failed step in another folder names its checko
   const stash = step('fix:f2');
   assert.equal(stash.status, 0, stash.out);
   assert.deepEqual(stash.lines.slice(0, 3), ['Run the git command below, then step begin again.',
-    '  git -C .qory/change-requests/r-2 stash push --include-untracked -- \':/\' \':!/.qory\'',
+    '  git -C .qory/change-requests/r-2 stash push --include-untracked -- \':/\' \':!/[.]qory/*\'',
     '  The failed step fix:f1 left 1 file changed.']);
   fs.rmSync(path.join(f.repo, 'left.txt'));
   assert.equal(step('fix:f2').status, 0);

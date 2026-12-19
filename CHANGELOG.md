@@ -790,9 +790,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   accepts, and Build goes back to its plan. See the skill `checking-acceptance`.
 - The questions check reads the question about a screen change that no demo criterion
   covers. It has 2 options: `Add AC-N: "Demo: <what the demo shows>"` with the text of the
-  new criterion and the steps of its demo in `proposal`, two parts with a blank line between
-  them, and `Undo the screen change` with no `proposal`. Its `context` has the paragraphs
-  `**Why:**` and `**Checked:**`, and its `about` is the acceptance criteria with no `item`.
+  new criterion in `proposal`, and `Undo the screen change` with no `proposal`. Its `context`
+  has the paragraphs `**Why:**` and `**Checked:**`, and its `about` is the acceptance
+  criteria with no `item`.
 - The triager sorts an answer to that question by the option that the member picked:
   `Add AC-N` as a `criterion-change` of `acceptance-criteria` with no item, and
   `Undo the screen change` as a `fix`. The check of `feedback` fails a new answer with no
@@ -1628,8 +1628,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   no verb of the checks script runs. A `qory.hook_session` with no usable `report` allows no
   write. The end check runs no check in that session, because qory checks the hook's report
   after its agent exits. `reviewing-changes` takes the report path from
-  `qory.hook_session.report` first, then `qory.review.report`, then the report folder of a
-  review session.
+  `qory.hook_session.report` first, then the report folder of a review session.
 - The review session of Build. `workflow-review-implementation` reviews the change inside
   its session: it starts each member of the group role `reviewers` that `checks.cjs panel`
   starts for the paths of the change, in turn, as agents of the session. `code-reviewer`,
@@ -1652,7 +1651,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A build plan has no `locked` row in `## Commands`: each locked check runs with the command
   of the `targeted` row of its path, and `{folder}` in a `targeted` command covers a tool
   that runs a folder. A plan with a `locked` row gets the finding "Remove the locked row
-  from ## Commands of build-plan.md: the targeted rows replace it."
+  from ## Commands of build-plan.md: the table has no kind locked."
 - The tool guard knows a review session: a session whose `inputs.json` has
   `qory.review_session` as an object. There it allows agent starts, and an agent whose type
   ends in `-reviewer` writes only `<reports>/<agent>.json`, with a name of lower-case
@@ -1928,9 +1927,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   starts the reviewer of that word. `code-reviewer`, `test-reviewer` and
   `acceptance-reviewer` are no members of the group. The `reviewers` key of Build, which
   makes qory start the group, is not built yet.
-- `acceptance-reviewer` reads `qory.review.submission` of its `inputs.json`, when it
-  exists: the title and the description of the pull request, as qory stores them. A
-  claim in them that the diff or the records of the run do not show is a finding.
+- `acceptance-reviewer` reads the title and the description of the pull request, as qory
+  stores them, when they exist. A claim in them that the diff or the records of the run do
+  not show is a finding.
 - The agent `submission-writer` and the skill `writing-submissions` in `software-factory`.
   The agent writes the title and the four-part description (`## Problem`, `## Change`,
   `## Tests`, `## Disclosed`) of the pull request to `.reports/submission.md`, then
@@ -2286,7 +2285,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   proposal with no push check, so the checks of the fast track bind only walled runs.
 - `reviewing-changes`, a skill of `core` that a reviewer of a change loads. The reviewer
   reads the whole change once per round at a frozen state, has no shell and no network, and
-  writes one JSON file, its report, to the path in `qory.review.report` of `inputs.json`.
+  writes one JSON file, its report, to the path that `inputs.json` names.
   The report has a `reviewer` and a list of findings. Each finding has a `severity` of
   `blocking` or `non-blocking`, a `quote`, a `problem`, a `fix`, a `proof` of at most 1,000
   characters that starts with `failing check`, `failing input` or, only for `non-blocking`,
@@ -2297,8 +2296,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `judging-findings`, a skill of `software-factory` that a reviewer of a change to software
   loads with `reviewing-changes`. It defines a blocking finding as "a bug, a security hole,
   data loss, a broken acceptance criterion or a failing test; every other finding is
-  non-blocking", and lists the values that the run passes the reviewer in `qory.review`:
-  `commit`, `diff`, `suite_result`, `previous_findings`, `build_report` and `report`.
+  non-blocking", and lists the values that the run passes the reviewer: `commit`, `diff`,
+  `suite_result`, `previous_findings`, `build_report` and `report`.
 - `checks.cjs findings open <file>` prints `Fix first: <id> (<severity>, <file>:<line>):
   <point>` for each finding of `open-findings.json`, the findings of the latest round of
   review that qory writes to the inputs folder of the next session, `blocking` ones first. It
@@ -3779,9 +3778,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   session starts no `submission-writer`, writes no outbox file and no file into the
   checkout, and reads the build plan only from `qory.start_artifacts`. The stack test also
   fails a `plan` on a workflow whose access is not `write`.
-- The reviewer agents, `judging-findings`, `reviewing-changes` and the six checking skills
-  read the values of the review from `qory.review`, in a separate session of a reviewer,
-  or from `qory.review_session`, as an agent of a review session.
+- `judging-findings`, `reviewing-changes` and the six checking skills read `previous_findings`
+  and `report` from `qory.hook_session`, in the session of a hook's agent, and the values of
+  the review from `qory.review_session`, as an agent of a review session. The reviewer agents
+  read only `qory.review_session`.
 - `running-a-workflow` lists both ways of a round of review. The text of the `reviewers`
   key of Build, which was never built, is gone from the docs; the group role `reviewers`
   stays, for `checks.cjs panel`.
@@ -3904,9 +3904,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     the push, and the end check refuses a file that has one. The type has no `verdict`,
     `ref`, `repositories` or `no_draft` member. In `reference.address`, `system` and `path`
     are both required.
-  - `check submission` is `check pull-request`. `acceptance-reviewer` reads
-    `qory.review.outputs` in place of `qory.review.submission`: the entry for
-    `pull-request` has the `title` and the `text`.
+  - `check submission` is `check pull-request`. `acceptance-reviewer` reads `outputs` of
+    `qory.review_session`: the entry for `pull-request` has the `title` and the `text`.
 - A process with `submit:` or the type `submission` delivers nothing until it is updated to
   the type `pull-request`.
 - One rule for the characters of a string in the JSON Schemas of `software-factory`: a
@@ -4680,6 +4679,31 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The family of a model id drops a prefix of dotted words, so the verification counts
   `us.anthropic.claude-sonnet-4-5` as the family `claude`. Before, the family was
   `us.anthropic.claude`.
+- The stash that sets aside the changes of a failed step excludes `.qory` with
+  `':!/[.]qory/*'`. Before, it excluded `':!/.qory'`, and where git ignores `/.qory` the
+  stash exited 1 and left the changes in the checkout.
+- The Playwright docs no longer say that a failed test of a `targeted` run never runs
+  again alone: `run targeted` takes its file from the `classname` and runs it.
+- A hook's reviewer reviews the work in the checkout and reads `previous_findings` from
+  `qory.hook_session`, where qory writes it. Before, `judging-findings`, `reviewing-changes`
+  and the Verify reviewers named `qory.review`, which qory does not write.
+- On the fast track, a session with no commit and no open finding fails with the one cause
+  "the run changed nothing". Before, the skill also gave "the session changed no file".
+- The point "The feedback ... changes the approved criteria." and the last line "The run
+  wrote no text of the change, because ..." no longer claim what a member or qory will do
+  next.
+- The Add AC-N option of the question about a screen change with no demo proposes the
+  criterion alone. Before, it also proposed the steps of the demo, which a member approved
+  and no run kept.
+- `write-acceptance-checks` reads the approved acceptance criteria, as `changes`, the lock
+  and the build plan do. Before, it read the newest version, which may be one that does not
+  count.
+- `implement-plan` withdraws the demo scripts of the scenarios that the approved demo
+  scenarios remove, as `demo check` reads them. Before, it read the newest version, so a
+  newer version that does not count could withdraw a script that was then written again.
+- A member that a schema forbids, such as `tests` in a `serve` row of `check-commands.json`,
+  gets the finding "Remove <member> of <file>." Before, the finding asked to write the member
+  in another form, and no form passed.
 - The guard of `.reports` reads a shell command as the tool guard reads a write of a locked
   file, with `.reports/` as the target. It denies a command that writes into `.reports/`, and
   one with `.reports` in its text and a program whose writes it cannot read, such as

@@ -148,7 +148,7 @@ test('the skill starts the writer, then the reviewer', () => {
   // The checkout keeps no file of the failed step, which qory would commit after the session.
   // The two verdict commands, each in the literal form that qory allows this session.
   says(section(WORKFLOW, 'Failures'), 'When the starts of an agent ran out, run `git stash ' +
-    'push --include-untracked -- \':/\' \':!/.qory\'` after `step end checks failed`, and ' +
+    'push --include-untracked -- \':/\' \':!/[.]qory/*\'` after `step end checks failed`, and ' +
     'record the verdict with `<qory> run verdict changes-requested --points ' +
     '<folder>/points.json`, as an end as "Back to the plan" ' +
     'does. Any other end through "Points" records it with `<qory> run verdict escalate ' +
@@ -162,8 +162,10 @@ test('the skill starts the writer, then the reviewer', () => {
 
 test('the skill reads the criteria, and ends with run_again for a Tests criterion, no path', () => {
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
-  says(order, '`<folder>/acceptance-criteria/main/v<M>/acceptance-criteria.json`, where `<N>` ' +
-    'and `<M>` are the `newest_version` of each in `index.json`.');
+  // The criteria are the approved version, which changes, the lock and the build plan read.
+  says(order, '`<folder>/acceptance-criteria/main/v<M>/acceptance-criteria.json`. In ' +
+    '`index.json`, `<N>` is the `newest_version` of `build-plan`, and `<M>` the `number` of ' +
+    'the version that `approved_version` of `acceptance-criteria` names.');
   says(order, 'each entry of `criteria` whose `check` is `Tests` and that has no `removed` ' +
     'member');
   // A live Tests criterion that no row with a check path lists: no agent, no push, no passed.
@@ -862,7 +864,7 @@ test('an invalid report at the third review stores no lock, and the next session
   assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps[0].state, 'failed');
   assert.ok(!fs.existsSync(path.join(w.store, 'acceptance-lock')));
   // The next session, on a new checkout, writes the same checks, reviews and locks them.
-  git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/.qory');
+  git(w.repo, w.env, 'stash', 'push', '-q', '--include-untracked', '--', ':/', ':!/[.]qory/*');
   const next = session(w);
   begin(w, next, 2);
   writeChecks(w, next);
@@ -4062,7 +4064,8 @@ test('the writer and the skill write a check of another folder in that folder', 
     'path `<folder>/<path>`');
   says(folders, 'is the file `<folder>/<path>`.');
   for (const form of ['give `step begin` and each `step end checks` `--folder <name>`',
-    '`git -C .qory/change-requests/<name> stash push --include-untracked -- \':/\' \':!/.qory\'`',
+    '`git -C .qory/change-requests/<name> stash push --include-untracked -- ' +
+      '\':/\' \':!/[.]qory/*\'`',
     'When `step begin` prints "Run the git command below", run the line under it.']) {
     says(folders, form);
   }

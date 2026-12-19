@@ -433,9 +433,9 @@ function main(argv, deps = {}) {
   const [verb, what, ...given] = argv;
   const offline = verb === 'end' && what === '--offline';
   io.summaryToErr = ['check', 'push', 'end', 'destinations'].includes(verb);
-  // Only a verb that is none of VERBS, and a usage, read the registry here: starts, begin,
-  // panel and fixes never load it. A verb that the registry may add fails with the registry's
-  // error, exit 3, because a usage would hide that error.
+  // Only a verb that is none of VERBS, and a usage, read the registry here: starts, begin and
+  // fixes never load it, and panel loads it only with --previous. A verb that the registry
+  // may add fails with the registry's error, exit 3, because a usage would hide that error.
   let verbs = VERBS;
   if (verb && !Object.hasOwn(VERBS, verb)) {
     try {
