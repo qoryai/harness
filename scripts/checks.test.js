@@ -5794,6 +5794,25 @@ test('reading-the-work and reviewing-drafts read a file with Read when a search 
       drafts.indexOf('## Sentence rules')).includes(rule), 'reviewing-drafts');
   });
 
+// A spec writer edited the copy of a spec written before the form changed, and kept its
+// tables of today and after in every part that no word concerned.
+test('a writer rewrites a copied part whose form its skill no longer asks for', () => {
+  const flat = (file) => fs.readFileSync(path.join(MODULES, file, 'SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const work = flat('core/skills/reading-the-work');
+  assert.ok(work.slice(work.indexOf('## Change only what a word concerns'),
+    work.indexOf('## Read an answer')).includes('Rewrite each part of the copy whose form ' +
+    '`artifact-text` and your artifact\'s skill no longer ask for, such as a table of today ' +
+    'and after, in the form that they ask for, and keep every fact.'), 'reading-the-work');
+  assert.ok(flat('core/skills/artifact-text').includes('is as that version has it, unless its ' +
+    'form is one that this skill or the artifact\'s skill no longer asks for: then it has the ' +
+    'form they ask for, with the same facts.'), 'artifact-text');
+  assert.ok(flat('software-factory/skills/writing-specs').includes('Write each rule of the ' +
+    'copy that is in a table as a point of its part'), 'writing-specs');
+  assert.ok(flat('software-factory/skills/checking-specs').includes('Each rule is a point of ' +
+    'its part, never a row of a table.'), 'checking-specs');
+});
+
 // ---- Time and size ------------------------------------------------------------------------
 
 // HOSTILE are lines of about 200 KB that made a pattern of the script take seconds or more.
@@ -5824,7 +5843,7 @@ test('a hostile line of 200 KB takes less than 5 s in every check', () => {
     // Five copies of 50000 characters keep proposal.md below 256 KB, so that its checks run.
     const cut = line.slice(0, 50000);
     write(root, 'proposal.md', `## Summary\n\n${cut}\n\n## Proposed solution\n\n${cut}\n\n### Part\n\n` +
-      `| Day | Today | After |\n|---|---|---|\n| ${cut} | a | ${cut} |\n\n## Sources\n\n- ${cut}\n`);
+      `| Day | Opens | Closes |\n|---|---|---|\n| ${cut} | a | ${cut} |\n\n## Sources\n\n- ${cut}\n`);
     write(root, 'decision-record.md', `## Decisions\n\n### \`decision-1\`: a\n\n- Decision: ${line}\n`);
     // The check of sources.json reads the why of a source.
     write(root, 'sources.json', { sources: [{ kind: 'page', ref: 'https://help.example.com/hours',

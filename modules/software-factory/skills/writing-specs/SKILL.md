@@ -13,7 +13,8 @@ the form of both drafts, before you write.
 Write `spec.md` and `acceptance-criteria.json` at the top of the artifact folder. Follow the
 direction of the newest `proposal/main/v<N>/` and each value that an answer or a decided
 question settles. Edit the copy of the newest `spec` or `acceptance-criteria` that the run
-made. Write no commit id, and remove each one that the copy has.
+made. Write each rule of the copy that is in a table as a point of its part, as "The spec"
+lists. Write no commit id, and remove each one that the copy has.
 
 ## The spec
 

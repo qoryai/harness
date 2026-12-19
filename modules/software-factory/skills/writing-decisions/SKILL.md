@@ -17,7 +17,8 @@ Write the record in `decision-record.md` at the top of the artifact folder.
   write no draft, and report `Blocked: needs spec` or `Blocked: needs acceptance-criteria`.
 - Follow the direction of the newest `proposal/main/v<N>/`.
 - Edit the copy of the newest `decision-record` that the run made, only in the decisions
-  that a word, a finding or a changed criterion concerns.
+  that a word, a finding or a changed criterion concerns, and in each part whose form this
+  skill no longer asks for, as `reading-the-work` lists.
 - Take how the target works today from the code explorer's report and the files a decision
   rests on, and from no public page outside the newest proposal's `sources.json`.
 

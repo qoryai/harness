@@ -50,6 +50,9 @@ The run copies each file of the newest version of your artifact to the top of th
 folder before your first start, unless your artifact's skill lists another start. Edit them
 in place: change only what an answer, a review comment, a note or a finding concerns, what
 that change makes wrong, and what your artifact's skill needs, and keep every other byte.
+Rewrite each part of the copy whose form `artifact-text` and your artifact's skill no longer
+ask for, such as a table of today and after, in the form that they ask for, and keep every
+fact. Where your artifact's skill says to keep every other byte, keep the form too.
 
 Only when the run tells you that its copy failed, copy each file of the newest version
 yourself, unchanged, then edit the copy, and list it under "What you read:" as
