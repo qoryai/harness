@@ -249,8 +249,9 @@ module.exports = (lib) => {
   // track of the approved proposal in qory.start_artifacts, with that kind as kind. The run is
   // on the fast track only when the member track of the inputs file is fast-track and ## Track
   // has a kind (lib/plan.cjs). It throws Missing for a proposal that is missing or in no pulled
-  // folder, and for a run on the standard track.
-  function proved(io, inputs, top) {
+  // folder, and for a run on the standard track. The change since qory.branch_base counts when
+  // the session has no commit only in the first round of data (firstRound).
+  function proved(io, inputs, top, data) {
     const file = path.resolve(io.cwd, inputs);
     const planned = starts.planIo(io, undefined, starts.readStart(io.cwd, file, io.env));
     if (!planned.pinned) {
@@ -270,9 +271,14 @@ module.exports = (lib) => {
       throw new Missing('Run report-build without --fast.\nThe run is on the standard track: ' +
         'track of inputs.json is not fast-track, or ## Track has no kind.');
     }
-    return { ...lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: file, track }),
-      kind: track.kind };
+    return { ...lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: file, track,
+      branch: firstRound(data) }), kind: track.kind };
   }
+
+  // firstRound reports whether the newest step of data is small-change, with no open finding:
+  // a session in a later round, or of a point of feedback, that made no commit made no change.
+  const firstRound = (data) => (data.ledger.steps.at(-1) || {}).id === lib.TRACK_STEP &&
+    !(data.round && data.round.findings.length);
 
   // gathered returns { root, top, data } for the verb: the artifact folder, the checkout and
   // what gatherReport returns. It throws Missing with no build ledger.
@@ -296,7 +302,7 @@ module.exports = (lib) => {
   // session. No case is an answer, not a failure: the first line "No case." and exit 0.
   function escalate(io, inputs) {
     const { root, top, data } = gathered(io, inputs);
-    const proof = proved(io, inputs, top);
+    const proof = proved(io, inputs, top, data);
     const found = lib.escalation(data, proof.kind, proof);
     if (!found) {
       dropOutput(io, inputs, true);
@@ -342,7 +348,7 @@ module.exports = (lib) => {
       body: fast ? lib.renderFast(data, kind, null, lib.picturedPages(root))
         : lib.renderReport(data) });
     if (fast) {
-      const proof = proved(io, inputs, top);
+      const proof = proved(io, inputs, top, data);
       kind = proof.kind;
       if (proof.empty === true && lib.newOutside(data)) {
         return alone(io, inputs, rendered(), 'the session made no commit');

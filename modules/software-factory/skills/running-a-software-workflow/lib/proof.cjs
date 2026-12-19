@@ -377,21 +377,22 @@ module.exports = (lib) => {
     'a look-only change': parsedProof('a look-only change'),
   };
 
-  // prove returns { findings, count, left }: the findings of the commits since the base of the
-  // checkout at cwd, proved against kind with the lists of the track, the count of the
+  // prove returns { findings, count, left }: the findings of the commits since the start commit
+  // of the checkout at cwd, proved against kind with the lists of the track, the count of the
   // paths that they touch, and whether a file was left to a later proof for a parser that the
-  // folder lacks, with parsers.leave. The base is the commit of qory.branch_base, where the work
-  // branch was cut, so that a run again proves the change that an earlier run pushed; without
-  // it, the start commit. With a path in a sensitive area, it also returns areas,
-  // the name of the area of each such finding, and with no commit since the base,
-  // empty: true. When the proof could not finish, stopped has each reason as a clause in plain
+  // folder lacks, with parsers.leave. With a path in a sensitive area, it also returns areas,
+  // the name of the area of each such finding, and with no commit since the start commit,
+  // empty: true. With no such commit, branch true, a folder that is not of why source and a
+  // qory.branch_base, it proves the paths that the tree of HEAD changes from the tree of
+  // branch_base instead, the change that an earlier run committed, and returns already: true.
+  // When the proof could not finish, stopped has each reason as a clause in plain
   // words for a member: no time left, a parser that is not installed, a git that is too old,
   // or too many files. The start commit is base, a full commit id, when given,
   // else qory.start_commits of the inputs.json at inputs; with both, they must be the same. A
   // missing or bad input throws Missing. folder is the folder of the run whose branch_base
   // counts, as readStart of lib/start.cjs takes it: '.', the working folder, by default.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
-    limits: bound = {}, folder = '.' }) {
+    limits: bound = {}, folder = '.', branch = true }) {
     if ((inputs === undefined || inputs === null) && !given) {
       throw new Missing('Give --inputs, or --base, to say where the commits of the run start.',
         ['The proof reads the start commit from qory.start_commits of inputs.json, or from ' +
@@ -403,10 +404,8 @@ module.exports = (lib) => {
     const head = git.head(top, env);
     if (!head) throw new Missing('Commit the change first: the checkout has no commit.');
     const io = { cwd, env };
-    const started = starts.baseOf(io, 'the proof', { top, commit: head }, given, start);
-    const base = start.branchBase ? start.branchBase.commit : started;
-    const named = start.branchBase ? 'the commit where the work branch was cut'
-      : 'the start commit';
+    const base = starts.baseOf(io, 'the proof', { top, commit: head }, given, start);
+    const cut = branch && !start.source ? start.branchBase : null;
     const merge = git.baseMerge(top, env, start.merge);
     const found = [];
     // The proof needs git 2.44 or later: GIT_NO_LAZY_FETCH, which stops a partial clone from
@@ -424,8 +423,8 @@ module.exports = (lib) => {
     const deadline = Date.now() + limits.ms;
     try {
       objects.verifyHistory({ top, env, base, merge, deadline });
-      return proveRange({ top, env, base, named, merge, head, kind, lists, where, found,
-        limits, deadline });
+      return proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
+        deadline, cut });
     } catch (error) {
       if (error instanceof Missing && /ETIMEDOUT/.test(error.message)) {
         found.push(finding('Propose the standard track: the proof ran out of time.',
@@ -449,23 +448,30 @@ module.exports = (lib) => {
     }
   }
 
-  // proveRange proves the commits from base, which named names, to head, once the objects that
-  // it reads match their ids; it throws Forged for a blob that does not.
-  function proveRange({ top, env, base, named, merge, head, kind, lists, where, found, limits,
-    deadline }) {
+  // proveRange proves the commits from base to head, once the objects that it reads match their
+  // ids; it throws Forged for a blob that does not. With no commit since base, it proves the
+  // change from the tree of cut, the branch_base of prove, when given.
+  function proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
+    deadline, cut }) {
     const left = () => Math.max(1000, deadline - Date.now());
-    const paths = git.changedSince(Missing, top, env, base, left(), merge);
+    const since = git.changedSince(Missing, top, env, base, left(), merge);
     const commits = merge ? git.commitsSince(Missing, top, env, base, merge, left()) : [];
     const merged = commits.some(({ from }) => from[0] === merge.start ||
       merge.unfinished.has(from[0]));
-    const ctx = { top, env, base, merge, merged, commits, head, paths, lists,
+    // The checkout and branch_base can have no history (depth 1), so the proof compares the
+    // two trees. After a merge of the base, branch_base is the merged base.
+    const tree = !since.length && !merged && cut ? cut.tree : null;
+    if (tree) objects.verifyHistory({ top, env, base: head, also: [tree], deadline });
+    const paths = tree ? git.treeChanges(Missing, top, env, tree, left()) : since;
+    const mark = tree ? { already: true } : {};
+    const ctx = { top, env, base: tree || base, merge, merged, commits, head, paths, lists,
       values: secrets.secretValues(env), net: null, left: false, limits, deadline,
       spent: false, areas: [], stopped: [],
       parsers: { dir: where.dir || parsers.PARSERS, leave: Boolean(where.leave) } };
     // A resolution may change nothing from the merge that qory started.
     if (!paths.length && !merged) {
       found.push(finding('Commit the change of the fast track: the commits since the base ' +
-        'change no file.', `HEAD is ${head.slice(0, 12)}, ${named} is ` +
+        'change no file.', `HEAD is ${head.slice(0, 12)}, the start commit is ` +
         `${base.slice(0, 12)}, and no commit lies between them.`));
       return { findings: found, count: 0, left: false, empty: true };
     }
@@ -473,7 +479,7 @@ module.exports = (lib) => {
       found.push(finding('Propose the standard track: the change has too many files.',
         `The change touches ${paths.length} files, and the fast track proves at most ` +
         `${limits.files}.`));
-      return { findings: found, count: paths.length, left: false,
+      return { findings: found, count: paths.length, left: false, ...mark,
         stopped: [`the change has ${paths.length} files, and the check reads at most ` +
           `${limits.files}`] };
     }
@@ -483,23 +489,24 @@ module.exports = (lib) => {
         `The kind ${quote(kind)} is none of the kinds that short-path.json and qory.yaml ` +
         'leave to the fast track.'));
       return { findings: found, count: paths.length, left: false, areas: ctx.areas,
-        stopped: ctx.stopped };
+        stopped: ctx.stopped, ...mark };
     }
     ctx.net = netChanges(ctx);
     PROOFS[kind](ctx, found);
     return { findings: found, count: paths.length, left: ctx.left, areas: ctx.areas,
-      stopped: ctx.stopped };
+      stopped: ctx.stopped, ...mark };
   }
 
   // proveTrack returns what prove returns, for the commits of the fast track of track, as
   // proposalTrack returns it, in each folder that it changes: '.', the working folder, as prove
   // proves it from cwd with base, and each lasting folder of the run of inputs whose name a
   // changed file of ## Track has before its path (lib.trackFolders), from its checkout as
-  // namedFolder of lib/start.cjs finds it, with its own start commit. A folder with no commit
-  // since its start counts as none while another one has a commit: the result is empty only
-  // when none has. A finding of another folder ends with the line "In the folder <name>.".
-  function proveTrack({ cwd, env, inputs, base, track, parsers: where }) {
-    const given = { env, inputs, kind: track.kind, lists: track.lists, parsers: where };
+  // namedFolder of lib/start.cjs finds it, with its start commit, and branch as prove takes it.
+  // A folder whose result is empty counts as none while another one has a change: the result
+  // is empty only when none has, and has already: true when each folder that counts has it.
+  // A finding of another folder ends with the line "In the folder <name>.".
+  function proveTrack({ cwd, env, inputs, base, track, parsers: where, branch }) {
+    const given = { env, inputs, kind: track.kind, lists: track.lists, parsers: where, branch };
     const got = inputs ? readQory(cwd, inputs, env) : { problem: true };
     const lasting = got.problem ? null : lib.lastingFolders(got.qory);
     const names = lasting ? lib.trackFolders(track.change, lasting) : [];
@@ -517,6 +524,7 @@ module.exports = (lib) => {
       left: some.some((one) => one.done.left),
       areas: some.flatMap((one) => one.done.areas || []),
       stopped: some.flatMap((one) => one.done.stopped || []),
+      ...(some.every((one) => one.done.already) ? { already: true } : {}),
     };
   }
 

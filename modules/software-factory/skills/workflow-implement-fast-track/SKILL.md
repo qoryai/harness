@@ -83,7 +83,8 @@ Give the line "Working folder: read" at each start of the developer.
    `run lint --inputs <inputs> --folder <name>`, `run build --inputs <inputs> --folder
    <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each folder of the
    change.
-   - When the first line of `prove` starts with "Commit the change of the fast track", do
+   - When the first line of `prove` starts with "Commit the change of the fast track", or is
+     "The branch already has the change." in a step `fix:p<N>` or with an open finding, do
      "A session with no commit", and run no later call.
    - Any other `prove` that exits with 1: do "Escalation", and run no later call.
    - A red `run` of lint or build whose output in `.reports/runs/` says that a variable is
@@ -206,8 +207,7 @@ Do this section in place of the rest of the run in the first of these cases:
     Run `step end small-change failed --escalated finding`, then do steps 2 to 4 of this
     section.
   - With the first line "No case.", go on with step 2 of "The step".
-- a red `prove` of step 7 of "The step" with any other first line than "Commit the change
-  of the fast track";
+- a red `prove` that step 7 of "The step" sends to "Escalation";
 - a red `freeze` with none of the two lines that "A step that fails" lists for it.
 
 1. Run `step end <step> failed --report <file>`, with the report of the developer and

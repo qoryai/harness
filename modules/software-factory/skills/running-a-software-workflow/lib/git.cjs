@@ -481,6 +481,14 @@ function changedSince(Missing, cwd, env, base, timeout, merge = null) {
   ])];
 }
 
+// treeChanges returns each path that the tree of HEAD changes from the tree tree. It reads
+// no commit, so a checkout with no history works.
+function treeChanges(Missing, cwd, env, tree, timeout) {
+  return ok(Missing, cwd, ['diff-tree', '-r', '--name-only', '-z', '--no-renames', tree,
+    'HEAD^{tree}', '--'], 'Run the proof again', { env, timeout })
+    .split('\0').filter(Boolean);
+}
+
 // unpushed returns the commits that qory pushes, oldest first, at most most + 1 of them:
 // with base, each commit of HEAD since base; without, each commit of HEAD that no
 // remote-tracking branch has. With a base, no remote-tracking ref counts, so a ref that
@@ -566,6 +574,7 @@ function checkout(Missing, io, runId) {
 
 module.exports = {
   SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, descends, changes, baseMerge, inProgress,
-  resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince, unpushed, emptyTree,
+  resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince, treeChanges,
+  unpushed, emptyTree,
   emptyBlob, names, isQory, checkout, stagedTree,
 };

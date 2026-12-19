@@ -125,9 +125,11 @@ test('the session reads the approved proposal, starts the developer once and com
     'red `freeze`, whose last line starts with "Froze nothing" or "Checked": do "A step that ' +
     'fails", and run no later call.');
   // A session with no commit since its start commit is no failed proof of a change: the first
-  // line of prove decides it, not whether step 6 made a commit.
+  // line of prove decides it, not whether step 6 made a commit. The change that an earlier run
+  // committed counts as done only in step small-change with no open finding.
   contains(step, 'When the first line of `prove` starts with "Commit the change of the fast ' +
-    'track", do "A session with no commit", and run no later call.');
+    'track", or is "The branch already has the change." in a step `fix:p<N>` or with an open ' +
+    'finding, do "A session with no commit", and run no later call.');
   const none = section(WORKFLOW, 'A session with no commit');
   contains(none, 'skip "The submission", and do "The end"');
   contains(none, '"The build report did not change, so the run pushed no new version."');
@@ -182,8 +184,7 @@ test('a change that is not for the fast track goes to a member: the skill lists 
   contains(text, '`<qory> artifact push build-report <folder>/build-report.md`. When the ' +
     'push fails, run steps 2 and 3 again, at most twice more.');
   assert.doesNotMatch(text, /step 4 of "The submission"/);
-  contains(text, 'a red `prove` of step 7 of "The step" with any other first line than ' +
-    '"Commit the change of the fast track"');
+  contains(text, 'a red `prove` that step 7 of "The step" sends to "Escalation";');
   contains(text, 'a red `freeze` with none of the two lines that "A step that fails" lists');
   // After a red prove or freeze, "No case." is a fault, read from the same line.
   contains(text, 'With the first line "No case." after a red `prove` or `freeze`, end as "A ' +
@@ -2276,6 +2277,12 @@ test('a point that the code already meets ends its step done with no commit, and
     'Change the label "Go" to "OK"');
   writeNotes(w, [REQUEST, RETURN]);
   sorted(w, 1, { ...OKAY, points: [{ ...OKAY.points[0], change: 'The button reads "OK".' }] });
+  // qory gives branch_base, the commit where the work branch was cut: the branch has the
+  // change of round 1 since it.
+  const data = JSON.parse(read(w.inputs));
+  data.qory.branch_base = { commit: w.startCommit,
+    tree: git(w.repo, w.env, 'rev-parse', `${w.startCommit}^{tree}`) };
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
   const call = laterSession(w);
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
   assert.equal(call('resume').status, 0);
@@ -2289,16 +2296,18 @@ test('a point that the code already meets ends its step done with no commit, and
       'Left out: none'));
   const reported = call('report', 'software-developer', written);
   assert.equal(reported.status, 0, reported.out + reported.err);
-  // prove finds no commit of the session: "A session with no commit" ends the step done.
+  // prove finds no commit of the session and proves the change of round 1; in a step
+  // fix:p<N>, "A session with no commit" ends the step done.
   const proved = call('prove', ...I(w));
   assert.equal(proved.status, 0, proved.out);
-  assert.equal(proved.lines[0], NO_COMMIT);
+  assert.equal(proved.lines[0], 'The branch already has the change.');
   contains(section(WORKFLOW, 'A session with no commit'), 'In a step `fix:p<N>`, run ' +
     '`step end <step> done --report <file>`');
   const ended = call('step', 'end', 'fix:p1', 'done', '--report', written, '--attempt',
     DEVELOPER);
   assert.equal(ended.status, 0, ended.out + ended.err);
-  // The submission finds no commit either: the session writes no report and ends.
+  // The submission finds no commit either: the change of round 1 does not count in a step
+  // fix:p<N>, so the session writes no report and ends.
   const built = call('report-build', '--fast', ...I(w));
   assert.equal(built.status, 1, built.out);
   assert.equal(built.lines[0], NO_COMMIT);

@@ -197,14 +197,19 @@ does (`qory docs/run.md`, "The merge of the base"):
 - With no `qory.merge_start`, and in a checkout that lacks that commit, one of its parents
   or their merge base, each commit counts from each of its parents, and the base's commits
   count.
-- The proof of the fast track proves the commits since `qory.branch_base`, where the work
-  branch was cut, so that a run again proves the change that an earlier run pushed; without
-  it, since the start commit. It compares the head with `merge_start`, or with that base
+- The proof of the fast track compares the head with `merge_start`, or with the start commit
   when that is an unfinished merge commit or has the merge already. A file that both the
   draft and the base changed can have conflict markers there, so the proof compares it with
   the base's version. A file that the base deleted and the draft changed is no change of the
   draft when the deletion is taken, and a new file when the file is kept
   (`skills/running-a-software-workflow/lib/proof.cjs`, `netChanges`).
+- With no commit since the start commit, in a folder that is not of `why: source`, the proof
+  proves the change that an earlier run committed: each path that differs between the tree
+  of `qory.branch_base` and the tree of `HEAD`. It reads no history, because qory checks out
+  the folder and fetches `branch_base` at depth 1. After a merge of the base, `branch_base`
+  is the merged base, so the base's files are no part of the change. `prove` then prints the
+  first line "The branch already has the change.", and `report-build --fast` proves that
+  change only in step `small-change` of a session with no open finding.
 - `readStart` reads the two members and `qory.branch_base` of one folder of the run: of the
   working folder, or of the entry of `qory.change_requests` with another folder
   (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). With `--folder <name>`,

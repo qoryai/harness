@@ -4622,9 +4622,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- The proof of the fast track proves the commits since `qory.branch_base`, where the work
-  branch was cut, and since the start commit only without it. Before, a run again of a
-  fast-track change that an earlier run had pushed ended with "the run changed nothing".
+- With no commit since the start commit, the proof of the fast track proves the paths that
+  differ between the tree of `qory.branch_base` and the tree of `HEAD`, and `prove` prints
+  the first line "The branch already has the change.". A session in step `small-change` with
+  no open finding counts a pass as done. Before, a run again of a fast-track change that an
+  earlier run had pushed ended with "the run changed nothing".
 - The stash that sets aside the changes of a failed step excludes `.qory` with
   `':!/[.]qory/*'`. Before, it excluded `':!/.qory'`, and where git ignores `/.qory` the
   stash exited 1 and left the changes in the checkout.
