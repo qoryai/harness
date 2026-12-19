@@ -12,7 +12,9 @@
 // each kind. In a session with a Docker daemon (Implement plan), with a serve row and an App
 // address in the build plan, run targeted and run locked start the app for the checks, or use
 // the one that answers at the address, and give each check QORY_APP_ADDRESS (withApp); in
-// Verify, qory starts it before the session.
+// Verify, qory starts it before the session. Before the first check of a session that runs
+// the project's tests, run targeted and run locked run the commands of qory.fetch once
+// (fetchOnce).
 // With --folder <name>, which needs --inputs, run targeted, lint, types and build run in the
 // checkout of the folder of that name in qory.change_requests of inputs.json (namedFolder of
 // lib/start.cjs), with the rows of ## Commands in <name> of the build plan, or the commands of
@@ -60,6 +62,9 @@ const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
 const KINDS = { targeted: 'targeted_checks', lint: 'fast_checks', types: 'fast_checks',
   build: 'fast_checks', locked: 'targeted_checks' };
 const FULL = 'full_suite';
+// The marker of the fetch before the first check of the session that runs the project's tests,
+// below HOME, where the fetch writes the binaries (fetchOnce).
+const FETCHED = path.join('.cache', 'qory', 'fetched.json');
 // The socket of a Docker daemon where the docker command looks first, as qory's nested Docker
 // gives it to a session of a workflow with docker: true, unless DOCKER_HOST names another
 // unix:// path.
@@ -145,14 +150,16 @@ module.exports = (lib) => {
     return { command: row.command, url: plan.address };
   };
 
-  // withApp returns checks(env), with the app of serve, { command, url } of appOf, running for
-  // the checks: started in cwd within minutes for verb, as the preflight starts it, or the app
-  // that already answers at url (appStarted of lib/preflight.cjs), and stopped after. env is
-  // the environment of io with QORY_APP_ADDRESS, http://<host>:<port>/ of the App address,
-  // bound to the harness home of io.env (lib/run-lists.cjs). A check adds its own paths to it.
-  // With no serve, env is that of io. An app that does not start exits 3 with its cause, and
-  // no check runs.
-  function withApp(io, serve, cwd, minutes, verb, checks) {
+  // withApp returns checks(env), the checks of verb that run the project's tests in project,
+  // the top of their checkout, after fetchOnce, with the app of serve, { command, url } of
+  // appOf, running for the checks: started in cwd within minutes for verb, as the preflight
+  // starts it, or the app that already answers at url (appStarted of lib/preflight.cjs), and
+  // stopped after. env is the environment of io with QORY_APP_ADDRESS, http://<host>:<port>/
+  // of the App address, bound to the harness home of io.env (lib/run-lists.cjs). A check adds
+  // its own paths to it. With no serve, env is that of io. An app that does not start exits 3
+  // with its cause, and no check runs.
+  function withApp(io, serve, cwd, minutes, verb, checks, project) {
+    fetchOnce(io, project, minutes, verb);
     if (!serve) return checks(io.env);
     const log = path.join(lib.artifactFolder(io), '.reports', 'preflight', 'serve.log');
     fs.mkdirSync(path.dirname(log), { recursive: true });
@@ -166,6 +173,49 @@ module.exports = (lib) => {
       return checks(env);
     } finally {
       stop();
+    }
+  }
+
+  // fetchOnce runs each command of qory.fetch of the inputs.json of the harness home of io in
+  // top, in order, until one fails, once per session: before the first check of verb that runs
+  // the project's tests, each for at most minutes. They fetch the binaries of a tool, such as
+  // its browsers, to HOME, which the setup of the run does not share with the session. The
+  // marker FETCHED in HOME has the commands that ran, so a session with a new HOME fetches
+  // again; with it, or outside a run, nothing runs. The record of the fetch is in
+  // .reports/runs/. A failed fetch exits 3 with its finding, and no check runs; the call again
+  // runs the check.
+  function fetchOnce(io, top, minutes, verb) {
+    const qory = starts.homeQory(io, verb);
+    if (!qory) return;
+    const got = repositorySettings.fetchOf(qory);
+    if (got.problem) throw new Missing(got.problem, got.more);
+    const root = lib.artifactFolder(io);
+    const marker = path.join(io.env.HOME || os.homedir(), FETCHED);
+    if (!got.fetch.length || fs.existsSync(marker)) return;
+    const record = newRecord(root);
+    const fetched = [];
+    let findings = [];
+    for (const command of got.fetch) {
+      const log = record.log(fetched.length);
+      const ran = runner.fetch({ cwd: top, when: `before ${verb}`, command, minutes, log,
+        env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
+      fetched.push({ command, exit: ran.result.exit, signal: ran.result.signal,
+        timed_out: Boolean(ran.result.timedOut),
+        seconds: Math.round((ran.result.ms || 0) / 1000), log: path.basename(log) });
+      if (ran.findings.length) {
+        findings = ran.findings;
+        break;
+      }
+    }
+    const state = findings.length ? 'red' : 'green';
+    lib.writeJson(marker, { commands: fetched.map((one) => one.command), state }, 'HOME');
+    record.write({ verb: 'fetch', before: verb, state, fetch: fetched,
+      reasons: findings.flat(), logs: fetched.map((one) => one.log),
+      at: new Date().toISOString() });
+    if (findings.length) {
+      const error = new Missing(findings[0][0], findings[0].slice(1));
+      error.alone = true;
+      throw error;
     }
   }
 
@@ -364,7 +414,7 @@ module.exports = (lib) => {
           logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
           allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep,
           minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin }));
-      });
+      }, work.top);
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
         groups[0].command);
@@ -373,6 +423,7 @@ module.exports = (lib) => {
     } else {
       // On the fast track, run targeted runs the test command, with the limit of the full
       // suite: its exit status is the result.
+      if (full) fetchOnce(io, work.top, minutes, `run ${kind}`);
       result = runner.fast({ cwd: work.top, kind: full ? 'test' : kind, verb: kind,
         command: row.command, minutes, logOf: record.log, env: io.env,
         words: full ? runner.planWords('test', { key: FULL }) : undefined,
@@ -1023,7 +1074,7 @@ module.exports = (lib) => {
           skipped: got.counts.skipped },
         log: got.log.split('/').pop(),
       };
-    }));
+    }), cwd);
     // A change during the last check, or by a process that it left, shows only at the end.
     if (!swapped.length) {
       swapped = changedFiles(at, def, lock, 'run locked again', 'run locked');

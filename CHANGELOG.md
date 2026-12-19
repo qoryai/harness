@@ -4686,6 +4686,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A project that moves to a newer Playwright gets the Chromium build that the new version
+  needs. The module `playwright` sets `fetch` in `qory-module.yaml` to
+  `node_modules/.bin/playwright install chromium`. The install of a locked step runs the
+  `fetch` commands after the install command, and the verb `command` runs them after an add or
+  update that changes the lockfile. The verb `run` runs them once per session, before the
+  first check that runs the project's tests. Before, the browser tests failed: the image had
+  only the build of the old version.
 - The family of a model id drops a prefix of dotted words, so the verification counts
   `us.anthropic.claude-sonnet-4-5` as the family `claude`. Before, the family was
   `us.anthropic.claude`.
