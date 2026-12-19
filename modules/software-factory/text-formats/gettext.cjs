@@ -22,8 +22,8 @@ function unquote(quoted) {
 }
 
 // scan returns { entries, quotes } of text, or { problem }: entries has { ctxt, id, plural,
-// strs } of each entry, and quotes the [start, end) range of each quoted string of a msgstr
-// with the entry that it is of.
+// strs } of each entry, and quotes the [start, end) range of each msgstr field, from its first
+// quote to its last, with the entry that it is of: a reword may wrap the text into more lines.
 function scan(text) {
   const entries = [];
   const quotes = [];
@@ -63,7 +63,8 @@ function scan(text) {
     else entry.strs[field.index === undefined ? '' : field.index] += value;
     if (field.name.startsWith('msgstr')) {
       const from = start + line.indexOf(quoted);
-      quotes.push({ range: [from, from + quoted.length], entry });
+      if (head) quotes.push({ range: [from, from + quoted.length], entry });
+      else quotes[quotes.length - 1].range[1] = from + quoted.length;
     }
   }
   return { entries, quotes };
@@ -97,12 +98,14 @@ function parse(text) {
   return { value };
 }
 
-// layout returns text with each quoted string of a msgstr replaced by one mark, but those of
-// the header, with helpers.layout.
+// layout returns text with each msgstr field replaced by one mark, but those of the header,
+// with helpers.layout. A byte order mark at the start stays in the layout, and scan reads the
+// text after it.
 function layout(text, helpers) {
-  const { quotes } = scan(text);
+  const bom = text.startsWith('\uFEFF') ? 1 : 0;
+  const { quotes } = scan(text.slice(bom));
   return helpers.layout(text, [], quotes.filter(({ entry }) => !isHeader(entry))
-    .map(({ range }) => range));
+    .map(({ range }) => [range[0] + bom, range[1] + bom]));
 }
 
 module.exports = { id: 'gettext', form: 'a PO file', parse, layout };

@@ -107,6 +107,21 @@ for (const [id, one] of Object.entries(CASES)) {
   });
 }
 
+test('text formats: gettext keeps the layout when a reword wraps a msgstr into more lines', () => {
+  const format = FORMATS.get('gettext');
+  const two = 'msgid "Open"\nmsgstr ""\n"Öffnen Sie "\n"die Datei"\n';
+  const three = 'msgid "Open"\nmsgstr ""\n"Öffnen Sie "\n"die gespeicherte "\n"Datei"\n';
+  assert.equal(format.layout(three), format.layout(two));
+  assert.notEqual(format.layout(`${two}# note\n`), format.layout(two));
+});
+
+test('text formats: gettext lays out a file that starts with a byte order mark', () => {
+  const format = FORMATS.get('gettext');
+  const file = '\uFEFFmsgid "Save"\nmsgstr "Speichern"\n';
+  assert.equal(format.layout(file.replace('Speichern', 'Sichern')), format.layout(file));
+  assert.notEqual(format.layout(file), format.layout(file.slice(1)));
+});
+
 // formatHome returns { plugin, trusted }: the plugin folder of a home whose modules are core
 // and, for each key of byModule, a module with each file of its value in its folder
 // text-formats, and core's trusted list with the hash of each such folder.
