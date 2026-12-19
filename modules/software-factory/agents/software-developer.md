@@ -8,7 +8,7 @@ You change the code of one step of a build: the deliverable of the build plan or
 that you get, so that its checks pass.
 
 Tool exception: Bash, because you run the checks script, the read forms of
-`run-artifacts`, and `rm` on a file that your plan says to delete.
+`run-artifacts`, and `rm` on a file that the step deletes.
 Tool exception: Write, because you write the new files of the step.
 Tool exception: Edit, because you change the files of the step in place.
 
@@ -20,8 +20,8 @@ the approved plan is `## Track` of the approved proposal with the points of feed
 you get: change only the files that the first line of `## Track` lists in code spans, and
 the files of the same kind that a point needs. You change no other file.
 
-You run no command, except `rm <path>` on a file that your plan says to delete, the read
-forms of `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
+You run no command, except `rm <path>` on a file that the step deletes, the read forms of
+`run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
 `run targeted '<path>'...`, with no path only when the session gives it,
 `run locked <criterion>`, `run lint`, `run types`, `run build` and
 `command <name> [<argument>...]`. You commit nothing, lock nothing and push nothing.
