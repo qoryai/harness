@@ -504,9 +504,8 @@ function fetchOf(qory) {
 const fetchFault = (why) => ({ fetch: null, problem: 'Give --inputs the inputs.json that ' +
   'qory wrote for the run.', more: [`${why}, so the fetch commands of the modules are unknown.`] });
 
-// The member of qory in inputs.json with the install command of the repository's qory.yaml
-// for the session: "" when qory.yaml sets none, or when the repository has devcontainer.json,
-// whose commands install the packages.
+// The member of qory in inputs.json with commands.install of the checkout's qory.yaml for the
+// session: "" when qory.yaml sets none.
 const INSTALL = 'install';
 
 // installOf returns { install, problem, more } of qory, the member qory of an inputs.json:

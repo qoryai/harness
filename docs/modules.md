@@ -170,8 +170,8 @@ as the lockfile after an add. The verb `run` runs them once per session, before 
 check that runs the project's tests.
 
 The setup of a run installs the packages in a separate container, so the agent's container
-may lack them. qory passes the install command of `qory.yaml` as `qory.install`, or `""`
-when there is none or the repository has `devcontainer.json`. The verb `run` runs
+may lack them. qory passes `commands.install` of the checkout's `qory.yaml` as
+`qory.install`, or `""` when the checkout sets none. The verb `run` runs
 `qory.install` once per session, before the first check of any kind and before the fetch,
 at the top of the checkout, with the time limit of the full suite. An empty or absent
 `qory.install` runs nothing. A failed install stops the check, and the session ends the run

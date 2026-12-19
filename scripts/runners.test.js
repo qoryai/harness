@@ -719,8 +719,8 @@ test('run targeted: the first check of a session runs qory.install, then qory.fe
   // Catches: a session whose tests run without the packages that the install command of
   // qory.yaml installs, which the setup of the run installed in another container; an install
   // after the fetch, which may need its packages, or before every check; and an install for
-  // an empty or absent qory.install, as an older qory or a repository with devcontainer.json
-  // writes it.
+  // an empty qory.install, as qory writes it for a qory.yaml with no install command, or an
+  // absent one, as an older qory writes it.
   const dir = checkout();
   const home = fs.mkdtempSync(path.join(tmp, 'install-'));
   const plugin = composed.runHome(home);
