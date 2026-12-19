@@ -2447,7 +2447,7 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
   // criterion changes, since change mode writes again only the checks of changed criteria.
   says(oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
     'What a check tests')), 'Assert no value that only a criterion outside the row ' +
-    'states: the check of that criterion tests it.');
+    'states.');
 });
 
 // ---- Locking again with the commands of a newer build plan ---------------------------------

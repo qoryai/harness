@@ -79,10 +79,12 @@ in the line "Pages:" of your report, so that the session runs `film pages` for t
   intent another way, and list the change under "Changed:". Only when no way exists, change
   no file, and report `Blocked: needs a change to criterion <ac-N>: <the change>` or
   `Blocked: needs a change to the answer of <question id>: <what blocks it>`.
-- If, in a step `deliverable:<id>` or `fix:<id>`, a note in the notes lists a criterion of
-  the step in its `criteria` and asks for other than that criterion or the build plan
-  states, change no file, and report `Blocked: needs a change to criterion <ac-N>: a
-  member's note asks for <what the note asks>`.
+- If, in a step `deliverable:<id>` or `fix:<id>`, a note lists a criterion of the step in
+  its `criteria` and asks for other than what that criterion states, change no file, and
+  report `Blocked: needs a change to criterion <ac-N>: a member's note asks for <what the
+  note asks>`. When it asks for other than only what the build plan states, report
+  `Blocked: needs a change to the build plan: a member's note asks for <what the note
+  asks>`.
 - In a step `fix:<id>`, if the finding to fix is a screen change that the acceptance
   criteria plan no demo for, change no file, and report
   `Blocked: needs a demo criterion for a screen change: <path>`, with the `file` of the

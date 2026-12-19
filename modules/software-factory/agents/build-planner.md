@@ -55,10 +55,10 @@ of `feedback.json`. For each criterion on the line whose check is
 to say what the person asks, as "Stop conditions" lists. "Fix first: p<N>: Add <ac-N>:
 <change>" adds that criterion, with the `check` `Tests`; "Fix first: p<N>: Remove <ac-N>:
 <change>" marks it removed. Plan against the result, and list each change under "Changed:".
-No other "Fix first:" line changes a criterion, whatever it names, but one that has "a
-member's note asks for": change that criterion's `text` to what the note asks, as for
-"Feedback changes:". When the build cannot meet the words that the person asks for, report
-`Blocked: needs a change to criterion <ac-N>: <the change>`.
+No other "Fix first:" line changes a criterion, whatever it names, except one with "a
+member's note asks for": change the `text` of its criterion to what that note in the notes
+asks, as for "Feedback changes:". When the build cannot meet the words that the person asks
+for, report `Blocked: needs a change to criterion <ac-N>: <the change>`.
 
 When you start again, fix the findings, and repeat your newest list, changed.
 

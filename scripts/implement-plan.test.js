@@ -2669,10 +2669,11 @@ test('a writer\'s line on a screen file, a criterion or an answer ends the step 
       'of <question id>: <what blocks it>`.');
     // A member's note that lists a criterion of the step goes back to the planner.
     contains(section(text, 'Stop conditions'), 'If, in a step `deliverable:<id>` or ' +
-      '`fix:<id>`, a note in the notes lists a criterion of the step in its `criteria` and ' +
-      'asks for other than that criterion or the build plan states, change no file, and ' +
-      'report `Blocked: needs a change to criterion <ac-N>: a member\'s note asks for <what ' +
-      'the note asks>`.');
+      '`fix:<id>`, a note lists a criterion of the step in its `criteria` and asks for other ' +
+      'than what that criterion states, change no file, and report `Blocked: needs a change ' +
+      'to criterion <ac-N>: a member\'s note asks for <what the note asks>`. When it asks for ' +
+      'other than only what the build plan states, report `Blocked: needs a change to the ' +
+      'build plan: a member\'s note asks for <what the note asks>`.');
     assert.match(section(text, 'Expected output'),
       /\nChanged:\n- <ac-N or question id>: <what changed> Why: <why>\n/);
   }
