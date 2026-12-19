@@ -641,6 +641,22 @@ test('prove: a file that needs a parser says so when the parsers are not install
   fails(got, /^Propose the standard track: the parsers are not installed\. The folder \/opt\/qory\/parsers\/node_modules has no typescript, which the proof of "src\/app\.js" needs\./);
 });
 
+test('prove: an interpreter that the proof needs and the machine lacks stops with exit 3', () => {
+  // Catches: a check that goes on without the interpreter, where main exits 3.
+  const needs = require(path.join(MODULES, 'software-factory/parsers/python.cjs')).needs.program;
+  const command = needs.command;
+  needs.command = '/nonexistent/python3';
+  try {
+    const run = scene({ ...BASE, 'src/app.py': 'a = 1  # one\n' }, COMMENT);
+    commit(run.dir, { 'src/app.py': 'a = 1  # two\n' });
+    const got = prove(run);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.match(got.out + got.err, /^Run the proof where \/nonexistent\/python3 exists\.$/m);
+  } finally {
+    needs.command = command;
+  }
+});
+
 test('prove: each line has its fix first, at most 100 characters, also for a long path', () => {
   const name = `${'a'.repeat(60)}/${'b'.repeat(60)}.md`;
   const run = scene({ [`docs/api/${name}`]: 'One.\n', 'src/app.js': 'exports.a = 1;\n' });
@@ -769,18 +785,18 @@ test('prove: a folder of languages groups the files of the same name', () => {
 
 test('prove: a gettext file of a language folder is read as a PO file with its group', () => {
   const po = (save, open) => `msgid ""\nmsgstr ""\n"Language: xx\\n"\n\nmsgid "Save"\nmsgstr "${save}"\n` +
-    (open ? `\nmsgid "Open %(name)s"\nmsgstr "${open}"\n` : '');
-  const files = { 'po/de/LC_MESSAGES/app.po': po('Speichern', 'Öffne %(name)s'),
-    'po/fr/LC_MESSAGES/app.po': po('Enregistrer', 'Ouvrir %(name)s') };
+    (open ? `\nmsgid "Open %s"\nmsgstr "${open}"\n` : '');
+  const files = { 'po/de/LC_MESSAGES/app.po': po('Speichern', 'Öffne %s'),
+    'po/fr/LC_MESSAGES/app.po': po('Enregistrer', 'Ouvrir %s') };
   const run = scene(files, TEXT);
-  commit(run.dir, { 'po/de/LC_MESSAGES/app.po': po('Sichern', 'Öffne %(name)s') });
+  commit(run.dir, { 'po/de/LC_MESSAGES/app.po': po('Sichern', 'Öffne %s') });
   passes(prove(run));
-  const renamed = scene(files, TEXT);
-  commit(renamed.dir, { 'po/de/LC_MESSAGES/app.po': po('Sichern', 'Öffne %(file)s') });
-  fails(prove(renamed), /^Restore the placeholders of "Open %\(name\)s" in "po\/de\/LC_MESSAGES\/app\.po"\./);
+  const changed = scene(files, TEXT);
+  commit(changed.dir, { 'po/de/LC_MESSAGES/app.po': po('Sichern', 'Öffne %d') });
+  fails(prove(changed), /^Restore the placeholders of "Open %s" in "po\/de\/LC_MESSAGES\/app\.po"\./);
   const lacking = scene({ ...files, 'po/fr/LC_MESSAGES/app.po': po('Enregistrer') }, TEXT);
-  commit(lacking.dir, { 'po/de/LC_MESSAGES/app.po': po('Speichern', 'Öffnen Sie %(name)s') });
-  fails(prove(lacking), /^Add the entry "Open %\(name\)s" to "po\/fr\/LC_MESSAGES\/app\.po"/);
+  commit(lacking.dir, { 'po/de/LC_MESSAGES/app.po': po('Speichern', 'Öffnen Sie %s') });
+  fails(prove(lacking), /^Add the entry "Open %s" to "po\/fr\/LC_MESSAGES\/app\.po"/);
   const broken = scene(files, TEXT);
   commit(broken.dir, { 'po/de/LC_MESSAGES/app.po': 'msgid "Save"\nmsgstr "Sichern\n' });
   fails(prove(broken), /^Write "po\/de\/LC_MESSAGES\/app\.po" as a PO file at both commits\./);

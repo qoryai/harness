@@ -37,14 +37,14 @@ module.exports = (lib) => {
   // langPatterns returns, for each file pattern of the kind, { regex, format }: the regular
   // expression that matches a path and gives the place of the code of the language in its
   // indices, and the text format of formats that the pattern names, json for a text. A format
-  // that formats lacks is a fault of short-path.json, and the Error names the file.
+  // that formats lacks throws a Missing that names short-path.json, and the check exits 3.
   function langPatterns(files, formats) {
     return files.map((item) => {
       const pattern = typeof item === 'string' ? item : item.pattern;
       const id = typeof item === 'string' ? 'json' : item.format;
       if (!formats.has(id)) {
-        throw new Error(`Fix ${FILE}: the entry ${quote(KIND)} has the format ${quote(id)}, ` +
-          'which no module of the harness has.');
+        throw new Missing('Fix short-path.json: name a format that a module of the harness has.',
+          [`${FILE} has the format ${quote(id)} in the entry ${quote(KIND)}.`]);
       }
       return {
         regex: new RegExp(
@@ -123,7 +123,7 @@ module.exports = (lib) => {
     return {
       all,
       sorted: [...all].sort(),
-      positional: all.filter((one) => /^%(?![{(])(?!\d+\$)/.test(one)),
+      positional: all.filter((one) => /^%(?!\{)(?!\d+\$)/.test(one)),
     };
   }
 

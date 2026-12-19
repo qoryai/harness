@@ -20,7 +20,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `gettext`, `properties` and `android-xml` besides JSON. A file pattern of the kind may
   name its format, and `short-path.json` reads `**/<lang>/LC_MESSAGES/*.po` as gettext. A
   module adds a format with one file, `text-formats/<id>.cjs`, under the trust hash.
-  A named printf placeholder such as `%(name)s` counts as a placeholder.
 - A module adds a demo surface with the member `demo_surface` of its `surface-rules.json`:
   the surface, the skill of the demo author, how the app is reached (`address.kind` `url`,
   `none` or `pattern`), the schema of one action and the replay program, a file of the
@@ -2832,11 +2831,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The proof of a Python file runs the `python3` of the PATH, 3.9 or later, in place of
-  `/usr/bin/python3`, and the proof of a shell file needs `/bin/bash` 5.0 or later. A machine
-  without either has the finding "Propose the standard track: the parsers are not
-  installed.", or leaves the file to the push step, where it stopped the check with exit 3.
-  The note "Python 3.13 parses no t-string" names the version that ran, and a Python of 3.14
-  or later has none.
+  `/usr/bin/python3`, and the proof of a shell file needs `/bin/bash` 5.0 or later. An older
+  one stops the check with exit 3 and "Run the proof where <interpreter> <version> or later
+  exists.", as a missing one does. The note "Python 3.13 parses no t-string" names the
+  version that ran, and a Python of 3.14 or later has none.
 - The deny list of "a text value in a code file" is the member `deny` of its entry in
   `kind_data` of `short-path.json`, and its call tables are those of the parser plugins.
 - `demo check` exits 1 with "Add a module with a demo surface to the stack." when no module

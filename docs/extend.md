@@ -220,10 +220,10 @@ needs a plugin in a module of the harness:
    the list lacks, so a module of a repository adds none: a plugin judges the change.
 
 A plugin with `needs.packages` loads its packages from `/opt/qory/parsers/node_modules` of
-qory's agent image. A plugin with `needs.program` runs an interpreter, such as `python3`, of
-the version that it names or later. A machine that lacks either has the finding "Propose the
-standard track: the parsers are not installed.". Two plugins that claim one id, extension or
-call table stop the checks with exit 3.
+qory's agent image; a machine without them has the finding "Propose the standard track:
+the parsers are not installed.". A plugin with `needs.program` runs an interpreter, such as
+`python3`, of the version that it names or later; a machine without it stops the check with
+exit 3. Two plugins that claim one id, extension or call table stop the checks with exit 3.
 
 [parsers]: ../modules/software-factory/skills/running-a-software-workflow/lib/proof-parsers.cjs
 
@@ -241,8 +241,8 @@ pattern ships with a format. Another format needs a module of the harness:
 3. Add the hash of the folder `text-formats` to `trusted-checks.json` of core, as for a
    parser plugin.
 
-Two formats with one id stop the checks with exit 3. A pattern whose format no module has
-is a fault of `short-path.json`, and its error names the file.
+Two formats with one id, and a pattern whose format no module has, stop the checks with
+exit 3.
 
 [formats]: ../modules/software-factory/skills/running-a-software-workflow/lib/text-formats.cjs
 

@@ -215,8 +215,7 @@ function dump({ bytes, mode, data, run, version, helpers }) {
   if (ran.status !== 0) {
     const [major, minor] = version.split('.').map(Number);
     return { problem: helpers.firstLine(ran.err, []) || `python exit ${ran.status}`,
-      note: major === 3 && minor < 14 ? ` Python ${version} parses no t-string, so a file ` +
-        'with one fails.' : '' };
+      note: major === 3 && minor < 14 ? ` Python ${version} parses no t-string.` : '' };
   }
   return { dump: ran.out };
 }

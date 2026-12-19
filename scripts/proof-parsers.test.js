@@ -1132,17 +1132,29 @@ test('parser plugins: a plugin of another shape, or a claim that two plugins mak
   }
 });
 
-test('parser plugins: an interpreter that is missing or too old is what the machine lacks', () => {
+test('parser plugins: an interpreter that is missing or too old stops the check with exit 3', () => {
+  // Catches: a check that goes on without the interpreter of a proof, as main stops it.
   const program = (command, version) => FAKE.replace("needs: { packages: { fake: [] } }",
     `needs: { program: { command: ${JSON.stringify(command)}, version: '${version}', ` +
     "versionArgs: ['-c', 'echo 3.1'] } }");
-  for (const [command, version, lack] of [['/bin/sh', '3.1', null], ['/bin/sh', '3.2', true],
-    ['/nonexistent/sh', '1.0', true], ['sh', '3.0', null], ['no-such-program', '1.0', true]]) {
+  const missing = (command) => [`Run the proof where ${command} exists.`,
+    `${command} is the interpreter that the proof of a comment runs, and it is missing.`];
+  const old = (command, version) => [`Run the proof where ${command} ${version} or later exists.`,
+    `${command} is the interpreter that the proof of a comment runs, and it is version 3.1.`];
+  for (const [command, version, stop] of [['/bin/sh', '3.1', null], ['/bin/sh', '3.2', old],
+    ['/nonexistent/sh', '1.0', missing], ['sh', '3.0', null], ['no-such-program', '1.0', missing]]) {
     const { plugin, trusted } = pluginHome({ one: { 'fake.cjs': program(command, version) } });
     const [one] = parsers.plugins(plugin, trusted);
-    const got = parsers.missing(one, 'fake', { env: ENV, programs: new Map() });
-    assert.deepEqual(got, lack && { cause: `The machine has no ${command} ${version} or later`,
-      here: `The machine has no ${command} ${version} or later` }, command);
+    const lack = () => parsers.missing(one, 'fake', { env: ENV, programs: new Map() });
+    if (!stop) {
+      assert.equal(lack(), null, command);
+      continue;
+    }
+    assert.throws(lack, (error) => {
+      assert.ok(error instanceof LIBRARY.Missing, command);
+      assert.deepEqual([error.message, ...error.more], stop(command, version));
+      return true;
+    });
   }
 });
 

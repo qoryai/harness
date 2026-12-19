@@ -179,8 +179,14 @@ test('text formats: a pattern of short-path.json with a format that no module ha
   Object.assign(lib, require(path.join(copy, 'lib/extensions.cjs'))(lib));
   Object.assign(lib, require(path.join(copy, 'lib/short-path.cjs'))(lib));
   const { productTextProof } = require(path.join(copy, 'lib/proof-text.cjs'))(lib);
-  assert.throws(() => productTextProof({ lists, paths: [], net: [] }, [], {}),
-    /^Error: Fix .*short-path\.json: the entry "a text that the product shows" has the format "yaml", which no module of the harness has\.$/);
+  // Catches: a crash where the check exits 3 with the fix.
+  assert.throws(() => productTextProof({ lists, paths: [], net: [] }, [], {}), (error) => {
+    assert.ok(error instanceof LIBRARY.Missing);
+    assert.equal(error.message, 'Fix short-path.json: name a format that a module of the harness has.');
+    assert.deepEqual(error.more, [`${file} has the format "yaml" in the entry "a text that the ` +
+      'product shows".']);
+    return true;
+  });
   files[files.length - 1] = { pattern: '**/<lang>.yml' };
   fs.writeFileSync(file, JSON.stringify(data));
   assert.throws(load, /has an object that is no \{ "pattern", "format" \} with the id of a format/);

@@ -342,6 +342,6 @@ test('comment proof: a Python before 3.14 parses no t-string, and the finding sa
   const run = scene({ 'a.py': 'x = 1\n' }, { 'a.py': 'x = t"{1}"\ny = (\n' });
   const got = prove(run);
   assert.equal(got.status, 1);
-  const note = `Python ${PYTHON.join('.')} parses no t-string, so a file with one fails.`;
+  const note = `Python ${PYTHON.join('.')} parses no t-string.`;
   assert.equal(got.out.includes(note), PYTHON[1] < 14, got.out);
 });

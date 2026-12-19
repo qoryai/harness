@@ -75,7 +75,7 @@ function spawn(Missing, program, args, input, folder, limit = LIMIT_MS) {
   if (ran.error) {
     if (ran.error.code === 'ENOENT') {
       throw new Missing(`Run the proof where ${program} exists.`,
-        [`${program} is the program that the proof runs, and it is missing.`]);
+        [`${program} is the interpreter that the proof of a comment runs, and it is missing.`]);
     }
     return { problem: ran.error.code === 'ETIMEDOUT'
       ? `${path.basename(program)} did not finish the parse within ${limit / 1000} s`
@@ -228,33 +228,40 @@ module.exports = (lib) => {
   const extensionsOf = (list, mode) => list.filter((plugin) => plugin.modes.includes(mode))
     .flatMap((plugin) => Object.keys(plugin.extensions)).sort();
 
-  // programOf returns { path, version } of the interpreter of plugin, or { lack }, the words of
-  // what the machine lacks, with env the environment of the proof. programs keeps each result
-  // for the proof.
+  // programOf returns { path, version } of the interpreter of plugin, with env the environment
+  // of the proof; programs keeps each one for the proof. An interpreter that is missing, or
+  // older than the plugin needs, throws a Missing, and the check exits 3.
   function programOf(plugin, env, programs) {
     if (programs.has(plugin.id)) return programs.get(plugin.id);
     const { command, version, versionArgs } = plugin.needs.program;
     const found = path.isAbsolute(command) ? command : which(command, env.PATH);
-    let got = { lack: `The machine has no ${command} ${version} or later` };
-    if (found && fs.existsSync(found)) {
-      const ran = inFolder((folder) => childProcess.spawnSync(found, versionArgs, { cwd: folder,
-        env: { PATH: '/nonexistent', LC_ALL: 'C' }, timeout: LIMIT_MS, killSignal: 'SIGKILL',
-        encoding: 'utf8' }));
-      const shown = ran.status === 0 ? String(ran.stdout).trim() : '';
-      if (VERSION.test(shown) && atLeast(shown, version)) got = { path: found, version: shown };
+    if (!found || !fs.existsSync(found)) {
+      throw new Missing(`Run the proof where ${command} exists.`,
+        [`${command} is the interpreter that the proof of a comment runs, and it is missing.`]);
     }
+    const ran = inFolder((folder) => childProcess.spawnSync(found, versionArgs, { cwd: folder,
+      env: { PATH: '/nonexistent', LC_ALL: 'C' }, timeout: LIMIT_MS, killSignal: 'SIGKILL',
+      encoding: 'utf8' }));
+    const shown = ran.status === 0 ? String(ran.stdout).trim() : '';
+    if (!VERSION.test(shown) || !atLeast(shown, version)) {
+      throw new Missing(`Run the proof where ${command} ${version} or later exists.`,
+        [`${command} is the interpreter that the proof of a comment runs, and it is ` +
+          `${shown ? `version ${shown}` : 'of no version that it prints'}.`]);
+    }
+    const got = { path: found, version: shown };
     programs.set(plugin.id, got);
     return got;
   }
 
-  // missing returns { cause, here } for what the machine lacks to dump a file of variant with
-  // plugin, or null: cause is the words of the finding, and here those of a check that leaves
-  // the file to the push step. dir is the folder of the packages, env the environment of the
-  // proof, and programs keeps the interpreters that the proof found.
+  // missing returns { cause, here } for the packages that the machine lacks to dump a file of
+  // variant with plugin, or null: cause is the words of the finding, and here those of a check
+  // that leaves the file to the push step. dir is the folder of the packages, env the
+  // environment of the proof, and programs keeps the interpreters that the proof found. An
+  // interpreter that the machine lacks throws, as programOf does.
   function missing(plugin, variant, { dir, env, programs }) {
     if (plugin.needs.program) {
-      const got = programOf(plugin, env, programs);
-      return got.lack ? { cause: got.lack, here: got.lack } : null;
+      programOf(plugin, env, programs);
+      return null;
     }
     const lack = (plugin.needs.packages[variant] || []).find((name) =>
       !fs.existsSync(path.join(dir, name, 'package.json')));
