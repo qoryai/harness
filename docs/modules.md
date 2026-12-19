@@ -135,6 +135,11 @@ The replay program of a demo surface, `replay/<name>.cjs`, has the same rule: th
 it only from a folder `replay` whose hash that list has. [Add a demo
 surface](extend.md#add-a-demo-surface) describes it.
 
+The parser plugins of the fast-track proofs, `parsers/<id>.cjs`, and the formats of
+translation files, `text-formats/<id>.cjs`, have the same rule. [Add a language to the
+fast-track proofs](extend.md#add-a-language-to-the-fast-track-proofs) and [Add a format of
+translation files](extend.md#add-a-format-of-translation-files) describe them.
+
 The schemas are `check-commands.schema.json`, `change-commands.schema.json` and
 `app-images.schema.json` in `schemas/` of `running-a-software-workflow`, and
 `surface-rules.schema.json` in `schemas/` of `running-a-workflow`.

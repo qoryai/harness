@@ -12,14 +12,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   "a look-only change" with one file: `parsers/<id>.cjs` at the top of its folder, which
   names its file extensions, modes, the parser packages or the interpreter that it needs,
   and its call table in `kind_data`. `software-factory` ships the plugins of TypeScript and
-  JavaScript, SQL, HTML, CSS and SCSS, design tokens, shell and Python, with the dumps of
-  before. A plugin loads only from a folder whose hash core's `trusted-checks.json` lists,
+  JavaScript, SQL, HTML, CSS and SCSS, design tokens, shell and Python, with the same dumps
+  as before. A plugin loads only from a folder whose hash core's `trusted-checks.json` lists,
   so a module of a repository adds none. Two plugins that claim one extension stop the
   checks with exit 3.
 - The proof of "a text that the product shows" reads translation files in the formats
   `gettext`, `properties` and `android-xml` besides JSON. A file pattern of the kind may
-  name its format, and `short-path.json` reads `**/<lang>/LC_MESSAGES/*.po` as gettext. A
-  module adds a format with one file, `text-formats/<id>.cjs`, under the trust hash.
+  name its format, and `short-path.json` reads `**/<lang>/LC_MESSAGES/*.po` as gettext.
+  Properties and Android XML files are read once a module adds a pattern with their format
+  to `short-path.json`. A module adds a format with one file, `text-formats/<id>.cjs`,
+  under the trust hash.
 - A module adds a demo surface with the member `demo_surface` of its `surface-rules.json`:
   the surface, the skill of the demo author, how the app is reached (`address.kind` `url`,
   `none` or `pattern`), the schema of one action and the replay program, a file of the
