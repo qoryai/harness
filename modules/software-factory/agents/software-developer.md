@@ -100,6 +100,8 @@ in the line "Pages:" of your report, so that the session runs `film pages` for t
   `Blocked: the note asks for more than the Fast track: <what the note asks for>`.
 - If `run locked` exits with 3 and its first line starts with `Write the acceptance
   checks again`, report `Blocked: needs the acceptance checks written again`.
+- If `run` exits with 3 and its first line starts with "Report to a member that the install
+  command", report `Blocked: the install command of qory.yaml failed`.
 - If writing a file fails, report `blocked` with the file and the state of the folders.
 
 ## Expected output

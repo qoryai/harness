@@ -16545,3 +16545,36 @@ test('an agent that asks or finds never raises again what a member answered or a
   assert.ok(!fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
     'managing-dependencies', 'SKILL.md'), 'utf8').includes('case 4'));
 });
+
+// read_denied_commands of software-factory: the commands that qory denies in a read run, each a
+// flow list of words on one line, as `  - [git, push]`.
+test('read_denied_commands lists different commands and leaves the read commands', () => {
+  const manifest = fs.readFileSync(path.join(MODULES, 'software-factory', 'qory-module.yaml'),
+    'utf8').split('\n');
+  const start = manifest.indexOf('read_denied_commands:');
+  assert.ok(start >= 0, 'software-factory sets read_denied_commands');
+  const commands = [];
+  for (const line of manifest.slice(start + 1)) {
+    if (/^[^ #]/.test(line)) break;
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    const match = /^ {2}- \[([^\]]+)\]$/.exec(line);
+    assert.ok(match, `not a command of words: ${line}`);
+    const words = match[1].split(', ');
+    assert.ok(words.every((word) => /^[a-z0-9-]+$/i.test(word)),
+      `a word with a space or quote: ${line}`);
+    commands.push(words.join(' '));
+  }
+  assert.ok(commands.length > 0, 'read_denied_commands lists a command');
+  assert.equal(new Set(commands).size, commands.length, 'each command is listed once');
+  for (const command of ['rm', 'rmdir', 'mv', 'cp', 'ln', 'mkdir', 'touch', 'chmod', 'dd', 'tee',
+    'truncate', 'git add', 'git commit', 'git push', 'git reset', 'git checkout', 'git clean',
+    'git config', 'git fetch', 'git pull', 'git -C', 'git -c', 'git --git-dir',
+    'git --work-tree', 'git remote', 'git submodule', 'git ls-remote', 'gh', 'curl', 'wget',
+    'nc', 'ssh', 'scp', 'rsync', 'npm', 'pnpm', 'yarn', 'pip', 'uv', 'go', 'cargo', 'gem',
+    'apt-get', 'npx', 'bun', 'deno', 'sudo', 'su']) {
+    assert.ok(commands.includes(command), `read_denied_commands lists ${command}`);
+  }
+  for (const command of ['ls', 'grep', 'find', 'qory', '/qory/qory', 'node', 'cat', 'git']) {
+    assert.ok(!commands.includes(command), `read_denied_commands leaves ${command} allowed`);
+  }
+});

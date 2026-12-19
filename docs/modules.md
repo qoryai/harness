@@ -82,6 +82,8 @@ Other modules set more keys, such as `roles` and `provides` (section "Agents"), 
 the plan. `software-factory` sets the same scope check for `build-plan` and `proposal`. A
 module can set `fetch`, a list of commands that fetch the binaries of its tool for the
 installed version, such as `node_modules/.bin/playwright install chromium` of `playwright`.
+`software-factory` sets `read_denied_commands`, the commands that a read run may not run
+([`read-access.md`](../modules/software-factory/docs/read-access.md)).
 The section "The module manifest" of [qory's specification][spec] defines every key.
 
 ## Skills
@@ -168,6 +170,14 @@ compose. The install of a locked step runs them after the install command, in th
 The verb `command` runs them after a change command that changed a path of its `when`, such
 as the lockfile after an add. The verb `run` runs them once per session, before the first
 check that runs the project's tests.
+
+The setup of a run installs the packages in a separate container, so the agent's container
+may lack them. qory passes `commands.install` of the checkout's `qory.yaml` as
+`qory.install`, or `""` when the checkout sets none. The verb `run` runs
+`qory.install` once per session, before the first check of any kind and before the fetch,
+at the top of the checkout, with the time limit of the full suite. An empty or absent
+`qory.install` runs nothing. A failed install stops the check, and the session ends the run
+with a point to run it again. A later call runs the check, and not the install again.
 
 ## Agents
 
