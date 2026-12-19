@@ -10,10 +10,8 @@ committed and prints the findings of the round.
 
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `review-implementation`,
-and `<output>` stands for "review of the change". Without one, start nothing and end the
-session with "The run could not load the rules it needs, so the review of the change did
-not start.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
-`qory.outbox` of the input file.
+and `<output>` stands for "review of the change". Without one, start nothing and end with
+"The run could not load the rules it needs, so the review of the change did not start."
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
@@ -149,10 +147,9 @@ ${qory:agents/acceptance-reviewer}.
    with `<previous>` at the end. Start each member of a `Start:` line in turn, each in the
    foreground. After "Run panel again with --after <n>", run it again so once those members
    returned, and start the members of its `Start:` lines. With 1, start no member, and end
-   the session with "The run stopped at the start of the reviewers, because the disk has no
-   room for their copies of the working folder.", after you write it as
-   `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file.
-   With 2 or more, end as "Failures" lists for the checks script.
+   as "Points" lists, with "The run stopped at the start of the reviewers, because the disk
+   has no room for their copies of the working folder." With 2 or more, end as "Failures"
+   lists for the checks script.
 
 Before each start, run `notes <agent> --files <paths>` and count the start with
 `review-implementation-1-<agent>` as `<name>`. When `starts` exits with 1, start no

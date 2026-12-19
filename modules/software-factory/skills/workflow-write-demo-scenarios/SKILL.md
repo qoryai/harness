@@ -10,7 +10,8 @@ ${qory:skills/running-a-workflow}, then ${qory:skills/running-a-software-workflo
 `<output>` is `demo-scenarios`, `<workflow>` is `write-demo-scenarios`, and what changed is
 the scenario ids. Without one, end the session with "The run could not load the rules it
 needs, so it pushed no demo scenarios.", after you write it as `{"reason": "<the line>"}`
-to `fault.json` in the folder `qory.outbox` of the input file.
+to `fault.json` in the folder `qory.outbox` of the input file when that is an absolute
+path.
 
 Give the line "Working folder: read" at each start of the scenario writer, the questions
 writer, the questions reviewer and the reply writer.

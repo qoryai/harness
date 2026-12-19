@@ -13,7 +13,7 @@ ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `record-demos
 "Failures", `<output>` stands for "demo evidence". Without one, start nothing and end the
 session with "The run could not load the rules it needs, so no demo was filmed.", after you
 write it as `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the
-input file.
+input file when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. `<id>` is a scenario id, such as `scenario-2`, and
@@ -32,8 +32,8 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
    <type> <id>, ....", or "none". With 3 and a first line that starts with "End the run,
    and film nothing: ", film nothing, withdraw nothing, and go to "The end". With 1, end the
    session with "The run stopped at the list of demos to film, because its format checks
-   could not load.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the
-   folder `qory.outbox` of the input file.
+   could not load.", after you write it as `{"reason": "<the line>"}` to `fault.json` in
+   the folder `qory.outbox` of the input file when that is an absolute path.
 3. For each `<type> <id>` of "To withdraw", run
    `<qory> artifact push <type> --name <id> --withdraw`. With a failure other than 4, end
    as "Failures" lists, with "The run could not withdraw the evidence of a removed demo

@@ -15,7 +15,7 @@ commit `b49421da`.
 
 `implement-plan` loads the skill that the line "Load the skill <skill> of module <module>."
 of `demo check` names, with no qory reference to the skill
-(`skills/workflow-implement-plan/SKILL.md:105-109`). The skill and its module come from the
+(`skills/workflow-implement-plan/SKILL.md:105-110`). The skill and its module come from the
 `demo_surface` member of that module's `surface-rules.json`, such as `scripting-demos` of
 `browser-screens` (`../browser-screens/surface-rules.json`). A qory reference, such as
 `${qory:skills/<name>}`, is a requirement, and it resolves only within the composed entries

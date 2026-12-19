@@ -1793,7 +1793,7 @@ test('the skill: film todo with no accepted version ends the run with nothing fi
   assert.ok(section('The order of the run').includes('With 1, end the session with "The run ' +
     'stopped at the list of demos to film, because its format checks could not load.", after ' +
     'you write it as `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of ' +
-    'the input file.'));
+    'the input file when that is an absolute path.'));
   // The line starts with the step that a person takes.
   assert.ok(section('The end').includes('"Accept the demo scenarios at their gate, or answer ' +
     'the open question about them. No demo scenario was filmed, because no version of them ' +

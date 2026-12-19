@@ -11,9 +11,7 @@ and the change under it. It changes no file, pushes no artifact and records no v
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `review-verification`,
 and `<output>` stands for "review of the verification". Without one, start nothing and end
-the session with "The run could not load the rules it needs, so the verification was not
-reviewed.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
-`qory.outbox` of the input file.
+with "The run could not load the rules it needs, so the verification was not reviewed."
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the path of the input file. `<reports>` is

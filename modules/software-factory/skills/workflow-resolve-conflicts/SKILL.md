@@ -12,7 +12,8 @@ ${qory:skills/running-a-software-workflow}, with `<workflow>` `resolve-conflicts
 `<output>` "merge". The stage has this one workflow and no loop, so an end through "Points"
 records `escalate`. Without a skill, take each merge back, and end the session with "The
 run could not load the rules it needs, so it changed no code.", after you write it as
-`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file.
+`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
+when that is an absolute path.
 
 `<inputs>` is the input file, and `<start>` its `qory.start_artifacts`, or the artifact
 folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.

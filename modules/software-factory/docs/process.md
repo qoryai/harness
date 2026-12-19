@@ -507,7 +507,7 @@ is `{track: fast-track}`.
   has `when`: at most 2 rounds of `implement-fast-track` and `review-fast-track`
   (`process.yaml:122-127`). The condition of a loop is a key of its entry, beside `loop`. A
   clean review leaves the loop. A second review with a blocking finding open ends
-  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:63-65`), and the
+  `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:61-63`), and the
   stage ends with `round_limit`, for a member.
 - When `## Track` of the approved proposal has no Fast track change, such as "Standard
   track.", `implement-fast-track` starts no agent and ends with `escalate` and one point,
@@ -531,7 +531,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:31-41`, `:133`).
+  (`skills/workflow-record-demos/SKILL.md:31-41`, `:137`).
 
 ## Folders of a run
 
@@ -554,7 +554,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:134-146`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:135-147`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -587,10 +587,10 @@ holds them.
   (`skills/workflow-analyze-request/SKILL.md:165-176`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:113-123`).
+  (`skills/workflow-plan-implementation/SKILL.md:114-124`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:141-162`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:142-163`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of
@@ -598,7 +598,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:108-132`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:108-133`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder

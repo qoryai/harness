@@ -90,9 +90,7 @@ test('the skill starts the members of the group reviewers that panel starts, in 
 });
 
 test('the skill starts no submission-writer and writes no build report or submission text', () => {
-  // The outbox gets only fault.json of a stop, written as the start line says.
-  const fault = 'to `fault.json` in the folder `qory.outbox` of the input file';
-  assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' ').split(fault).join(''),
+  assert.doesNotMatch(WORKFLOW,
     /submission-writer|QORY_SUBMISSION_HANDOFF|qory\.outbox|<outbox>|pull-request\.json/);
   assert.doesNotMatch(WORKFLOW, /report-build|build-report|artifact push/);
   says(WORKFLOW, 'Write nothing in the checkout. Start no agent that is not a reviewer.');

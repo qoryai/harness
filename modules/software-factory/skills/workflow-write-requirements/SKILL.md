@@ -11,7 +11,7 @@ ${qory:skills/running-a-workflow}, then ${qory:skills/running-a-software-workflo
 ids; in "Failures" and "The end", `<output>` is "spec and acceptance criteria". Without one,
 end the session with "The run could not load the rules it needs, so it pushed no spec.",
 after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
-`qory.outbox` of the input file.
+`qory.outbox` of the input file when that is an absolute path.
 
 Give the line "Working folder: read" at each start of the spec writer, the questions writer,
 the questions reviewer and the reply writer.

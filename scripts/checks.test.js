@@ -4710,8 +4710,7 @@ test('panel: the disk sets fewer places, and none exits 1', () => {
   const full = panelCall(none.deps, FIVE);
   assert.equal(full.status, 1, full.out);
   assert.deepEqual(full.lines.slice(0, 2), [
-    'Start no member, and stop the run with fault.json in the qory.outbox folder: the disk ' +
-      'has no room.',
+    'Start no member, and end the run as "Failures" lists: the disk has no room.',
     '  The disk has 1.0 GiB free, and each member needs 2.0 GiB, twice the size of the copy of ' +
       'the working folder for a reviewer.',
   ]);
@@ -13308,8 +13307,10 @@ test('Failures: a push still refused and rules that cannot load stop the run in 
   }
   assert.ok(read('workflow-analyze-request').includes('`run-artifacts` cannot be loaded: stop ' +
     'the run with "The run could not load the rules it needs, so it pushed no proposal."'));
-  assert.ok(read('workflow-implement-plan').includes('When the push fails, run `step end plan ' +
-    'failed`, then stop the run as "Failures" of `running-a-workflow` lists, with that line.'));
+  // A start of an agent that fails is Qory's too; a finding that stays keeps its point.
+  assert.ok(read('workflow-implement-plan').includes('When a start of an agent fails, or the ' +
+    'push fails, run `step end plan failed`, then stop the run as "Failures" of ' +
+    '`running-a-workflow` lists, with that line.'));
   assert.ok(read('workflow-plan-implementation').includes('When the push fails, run `step end ' +
     'plan failed` and ' + STOP + '"The run could not push its demo scenarios."'));
   assert.ok(read('workflow-review-implementation').includes('When the pull fails, or the file ' +
@@ -13321,24 +13322,28 @@ test('Failures: rules or a checks script that cannot load write fault.json to th
   () => {
   // Catches: a session that cannot load running-a-workflow, or whose checks script cannot
   // load, sent to a member as a point. Neither can take the route of "Failures", which runs
-  // that script, so the line itself writes the file where qory reads it.
+  // that script, so the line itself writes the file where qory reads it. A review session
+  // has no outbox folder, so its line ends the session alone.
   const dir = path.join(MODULES, 'software-factory/skills');
   const read = (name) => fs.readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8')
     .replace(/\s+/g, ' ');
   const WRITE = ', after you write it as `{"reason": "<the line>"}` to `fault.json` in the ' +
-    'folder `qory.outbox` of the input file.';
+    'folder `qory.outbox` of the input file when that is an absolute path.';
   const START = /end the session with "The run could not load the rules it needs[^"]*"/g;
   const workflows = fs.readdirSync(dir).filter((name) => name.startsWith('workflow-'));
+  const reviews = ['workflow-review-fast-track', 'workflow-review-implementation',
+    'workflow-review-verification'];
   let count = 0;
   for (const name of workflows) {
     const text = read(name);
-    assert.ok(!text.includes('end with "The run could not load the rules it needs'), name);
+    assert.equal(text.includes('end with "The run could not load the rules it needs'),
+      reviews.includes(name), name);
     for (const found of text.matchAll(START)) {
       assert.ok(text.startsWith(WRITE, found.index + found[0].length), `${name}: ${found[0]}`);
       count += 1;
     }
   }
-  assert.equal(count, 17);
+  assert.equal(count, 14);
   for (const [name, line] of [
     ['workflow-implement-plan', '"The run could not load the rules for a demo script, so it ' +
       'wrote no demo script."'],
@@ -13516,21 +13521,23 @@ test('end: a registry that cannot load stops no fault.json from reaching the out
   assert.equal(run().status, 3);
 });
 
-test('Failures: an exit 1 of the checks script writes fault.json to the outbox', () => {
+test('Failures: an exit 1 of the checks script writes fault.json to the outbox, but not in ' +
+  'a review session', () => {
   // An exit 1 is a script that cannot load or a disk with no room: Qory's to fix, not a
-  // member's, and the session writes the stop where qory reads it.
+  // member's, and the session writes the stop where qory reads it. A review session has no
+  // outbox folder, so its exit 1 stays a point.
   const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   const WRITE = ', after you write it as `{"reason": "<the line>"}` to `fault.json` in the ' +
-    'folder `qory.outbox` of the input file.';
+    'folder `qory.outbox` of the input file when that is an absolute path.';
   for (const [name, text] of [
     ['running-a-software-workflow', 'When `changes` exits with 1, end the session with "The ' +
       'run stopped at the comparison of the criteria with the acceptance lock, because its ' +
       'format checks could not load."' + WRITE],
-    ['workflow-review-implementation', 'With 1, start no member, and end the session with "The ' +
-      'run stopped at the start of the reviewers, because the disk has no room for their ' +
-      'copies of the working folder."' + WRITE + ' With 2 or more, end as "Failures" lists for ' +
-      'the checks script.'],
+    ['workflow-review-implementation', 'With 1, start no member, and end as "Points" lists, with ' +
+      '"The run stopped at the start of the reviewers, because the disk has no room for their ' +
+      'copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
+      'script.'],
   ]) {
     assert.ok(skill(name).includes(text), `${name}: ${text}`);
   }

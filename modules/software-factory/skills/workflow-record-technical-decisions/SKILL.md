@@ -10,7 +10,8 @@ ${qory:skills/running-a-workflow}, then ${qory:skills/running-a-software-workflo
 `<output>` is `decision-record`, `<workflow>` is `record-technical-decisions`, and what
 changed is decision ids. Without one, end the session with "The run could not load the
 rules it needs, so it pushed no decision record.", after you write it as
-`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file.
+`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
+when that is an absolute path.
 
 Give the line "Working folder: read" at each start of every agent.
 

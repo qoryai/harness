@@ -2112,8 +2112,8 @@ test('review-verification: no review session or no step results starts nothing',
     '`qory.review_session.commit` or its `criteria_version` is not `criteria.version` of the ' +
     'newest `acceptance-lock.json` in `qory.start_artifacts`. Go on.'));
   assert.ok(!oneLine(steps).includes('which is one blocking finding of the round'));
-  assert.ok(oneLine(REVIEW).includes('end the session with "The run could not load the rules ' +
-    'it needs, so the verification was not reviewed."'));
+  assert.ok(oneLine(REVIEW).includes('end with "The run could not load the rules it needs, so ' +
+    'the verification was not reviewed."'));
 });
 
 test('review-verification: no lock --verify, no write, no push and no verdict', () => {

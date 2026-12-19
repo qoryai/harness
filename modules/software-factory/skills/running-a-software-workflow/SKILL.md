@@ -427,4 +427,4 @@ In `plan-implementation` and `write-acceptance-checks`, right after `checks.cjs 
 When `changes` exits with 1, end the session with "The run stopped at the comparison of the
 criteria with the acceptance lock, because its format checks could not load.", after you
 write it as `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the
-input file.
+input file when that is an absolute path.
