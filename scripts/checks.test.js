@@ -13296,6 +13296,7 @@ test('Failures: a push still refused and rules that cannot load stop the run in 
   for (const [name, line] of [
     ['workflow-verify-implementation', '"The run could not push its verification."'],
     ['workflow-implement-fast-track', '"The run could not push its build report."'],
+    ['workflow-implement-plan', '"The run could not push its build report."'],
     ['workflow-record-demos', '"The run could not push its demo evidence."']]) {
     assert.ok(read(name).includes(STOP + line), name);
   }

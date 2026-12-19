@@ -398,9 +398,10 @@ skip it by `qory.start_commits` once qory writes it. -->
    - With exit 2, 3 or 4, end as "Failures" lists for the checks script.
 4. Push with `<qory> artifact push build-report <folder>/build-report.md`, as "Push only
    what changed" lists. When it fails, do steps 2 to 4 again, at most twice more. When the
-   third push fails, run `report-build --drop` as in step 3, then end with "The run could
-   not push its build report." as "Points" of `running-a-workflow` lists. When `--drop`
-   exits with 3, end as "Failures" lists for the checks script instead.
+   third push fails, run `report-build --drop` as in step 3, then stop the run as
+   "Failures" of `running-a-workflow` lists, with "The run could not push its build
+   report." When `--drop` exits with 3, end as "Failures" lists for the checks script
+   instead.
 5. Go back to the section that started this one.
 
 ## The end
