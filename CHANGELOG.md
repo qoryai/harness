@@ -4630,6 +4630,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Implement plan records no verdict when the acceptance checks were lost: it ends the step
   failed and leaves the point to `go-back` of the review. Before, it recorded
   `changes-requested`, which qory refuses for a workflow that does not judge.
+- `checks.cjs resume` goes through in a working folder with no git checkout, such as the
+  empty folder of a review session, and records no head for it. Before, it exited 3, so the
+  review session started no reviewer.
 - The stash that sets aside the changes of a failed step excludes `.qory` with
   `':!/[.]qory/*'`. Before, it excluded `':!/.qory'`, and where git ignores `/.qory` the
   stash exited 1 and left the changes in the checkout.
