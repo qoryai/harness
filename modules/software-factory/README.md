@@ -4,8 +4,9 @@ The `software-factory` module runs the work of a software-factory workspace: a Q
 workspace set up for work on code. Agents take each ticket through the stages Explore,
 Shape, Build, Verify and Release. Each stage runs workflows: sessions that start agents to
 write or review a document or a code change, check the result and push it. The `software`
-stack has this module, with `core` and `browser-screens`: write `stack: software` in the
-`extends` block of your `qory.yaml`, as [Extend the core stack](../../docs/extend.md) shows.
+stack has this module, with `core`, `browser-screens` and `images`: write `stack: software`
+in the `extends` block of your `qory.yaml`, as [Extend the core stack](../../docs/extend.md)
+shows.
 
 ## Workflows
 

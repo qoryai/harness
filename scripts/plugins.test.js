@@ -31,8 +31,8 @@ const SOFTWARE_SCHEMAS = path.join(SOFTWARE, 'schemas');
 const { watch } = require('./first-line.js');
 const { moduleDirs } = require('./module-dirs.cjs');
 
-// The names of the ten plugins of the compose of the tests, in the order that it lists them in
-// qory.yaml. The software stack has images, so the compose appends only the other nine.
+// The ten plugins of the compose of the tests: the nine of APPENDED, in the order that the
+// checkout's qory.yaml lists them, then images, which the software stack has.
 const NAMES = ['drizzle', 'postgresql', 'redis', 'playwright', 'vitest', 'pnpm', 'nextjs',
   'react', 'typescript', 'images'];
 const APPENDED = NAMES.filter((name) => name !== 'images');
