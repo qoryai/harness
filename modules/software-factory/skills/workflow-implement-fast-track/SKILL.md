@@ -33,6 +33,11 @@ Give the line "Working folder: read" at each start of the developer.
    has in a code span. A path `<name>: <path>` is in the folder
    `.qory/change-requests/<name>`: each `<name>` of an entry of `qory.change_requests` with
    `why` `source` is a folder of the change. Type none of the commands of `## Commands`.
+   When `## Track` has no line "Fast track: <kind>. <exact change>", start no agent and
+   begin no step. Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs
+   <inputs>`, which writes `<folder>/points.json` with one point. With exit 2, 3 or 4, end as
+   "Failures" lists for the checks script. Otherwise end as "Points" of `running-a-workflow`
+   lists, from its `check points` on, with that `points.json`, and no other point.
 3. Run `findings open <in>/open-findings.json`, as "Open findings of a review" of
    `running-a-workflow` lists. Each line `Fix first: <id>` or `Left unfixed: <id>` is one
    finding.

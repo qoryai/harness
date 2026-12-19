@@ -4622,6 +4622,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On the fast track, a proposal whose `## Track` has no Fast track change, such as
+  "Standard track.", ends the session before any agent starts, with one point that
+  `report-build --fast --escalate` writes: "The approved proposal has no Fast track change.".
+  Before, the skill had no step for it, and `report-build --fast --escalate` exited 3.
 - An acceptance check keeps its build copies and temporary files in the system's temporary
   folder. Before, a check could copy dependencies as hard links under `.qory`, so qory
   committed and pushed nothing.
