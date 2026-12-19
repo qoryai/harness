@@ -66,5 +66,5 @@ container of a read run, with the checkout mounted read-only.
 The workflows with `access: read` in `stacks/software/qory-stack.yaml` are analyze-request,
 write-requirements, record-technical-decisions, draw-mockups, write-demo-scenarios,
 write-specification, review-implementation, review-fast-track and review-verification.
-Their skills and the agents of `software-factory` name no command on the list. They run
-`ls -A`, `grep -r`, `find`, `/qory/qory` and the checks scripts.
+Their skills and agents run no command on the list. They run `ls -A`, `grep -r`, `find`,
+`/qory/qory` and the checks scripts.

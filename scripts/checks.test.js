@@ -16297,8 +16297,8 @@ test('an agent that asks or finds never raises again what a member answered or a
     'managing-dependencies', 'SKILL.md'), 'utf8').includes('case 4'));
 });
 
-// read_denied_commands of software-factory: the commands that qory denies in a run of a read
-// workflow, each a flow list of words on one line, as `  - [git, push]`.
+// read_denied_commands of software-factory: the commands that qory denies in a read run, each a
+// flow list of words on one line, as `  - [git, push]`.
 test('read_denied_commands lists different commands and leaves the read commands', () => {
   const manifest = fs.readFileSync(path.join(MODULES, 'software-factory', 'qory-module.yaml'),
     'utf8').split('\n');
