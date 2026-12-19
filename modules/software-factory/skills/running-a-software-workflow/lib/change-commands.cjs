@@ -207,6 +207,14 @@ module.exports = (lib) => {
   const changedPaths = (before, after) => [...new Set([...before.keys(), ...after.keys()])]
     .filter((file) => before.get(file) !== after.get(file)).sort();
 
+  // changedWhen reports whether changed, the paths that the command of row changed, has a path
+  // that a glob of when of row matches, such as the lockfile of an add: then the installed
+  // versions changed, and the verb runs the fetch commands of the modules.
+  const changedWhen = (row, changed) => {
+    const when = globs.compileGlobs(row.when);
+    return changed.some((file) => globs.matchesAny(when, file));
+  };
+
   // outsideFinding returns the finding, fix first, of the paths of changed that no glob of
   // writes of row matches, or null. tracked is the Set of the tracked paths after the command.
   // The fix is always to undo the change to the first such path, as a generated file outside
@@ -321,6 +329,6 @@ module.exports = (lib) => {
     return null;
   }
 
-  return { changeRows, rowFor, argumentProblem, snapshot, changedPaths, outsideFinding,
-    twoModules, picksOf, changeRefused: refused };
+  return { changeRows, rowFor, argumentProblem, snapshot, changedPaths, changedWhen,
+    outsideFinding, twoModules, picksOf, changeRefused: refused };
 };

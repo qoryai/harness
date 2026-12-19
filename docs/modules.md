@@ -79,8 +79,10 @@ artifact type, each with its command and the types that it reads. `core` checks
 
 Other modules set more keys, such as `roles` and `provides` (section "Agents"), and
 `scope_checks`: for a plan type, the one command that checks the paths of a change against
-the plan. `software-factory` sets the same scope check for `build-plan` and `proposal`. The
-section "The module manifest" of [qory's specification][spec] defines every key.
+the plan. `software-factory` sets the same scope check for `build-plan` and `proposal`. A
+module can set `fetch`, a list of commands that fetch the binaries of its tool for the
+installed version, such as `node_modules/.bin/playwright install chromium` of `playwright`.
+The section "The module manifest" of [qory's specification][spec] defines every key.
 
 ## Skills
 
@@ -157,6 +159,12 @@ No module offers the commands of `install`, `lint`, `types`, `build` and `test`.
 those that `commands` of the repository's `qory.yaml` sets, such as `test: npm test`, which
 qory passes to the harness as `qory.commands` in `inputs.json`. A kind that is not set runs
 nothing.
+
+qory passes the `fetch` commands of the composed modules as `qory.fetch`, in the order of the
+compose. The install of a locked step runs them after the install command, in the same entry.
+The verb `command` runs them after a change command that changed a path of its `when`, such
+as the lockfile after an add. The verb `run` runs them once per session, before the first
+check that runs the project's tests.
 
 ## Agents
 

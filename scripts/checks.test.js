@@ -6926,8 +6926,10 @@ test('commands: no module offers a kind that has no row, and the home is the plu
 // A fake tool of a fake module, so that no test names a real tool: add writes its arguments to
 // manifest.json and fake.lock and a file per argument under deps/, with HTTPS_PROXY in the
 // manifest; echo writes its arguments as they arrive; generate writes migrations/0001.sql;
-// stray changes notes.txt; fail prints a line and exits 4.
+// stray changes notes.txt; fail prints a line and exits 4; fetched adds the folder it runs in
+// to fetched.txt in tmp, as a fetch of the binaries of a tool.
 const FAKE_TOOL = path.join(tmp, 'fake-tool.cjs');
+const FETCHED = path.join(tmp, 'fetched.txt');
 fs.writeFileSync(FAKE_TOOL, [
   "const fs = require('node:fs');",
   'const [verb, ...args] = process.argv.slice(2);',
@@ -6943,6 +6945,8 @@ fs.writeFileSync(FAKE_TOOL, [
   "  fs.writeFileSync('migrations/0001.sql', 'x');",
   "} else if (verb === 'stray') fs.writeFileSync('notes.txt', 'changed');",
   "else if (verb === 'fail') { process.stdout.write('broken\\n'); process.exit(4); }",
+  `else if (verb === 'fetched') fs.appendFileSync(${JSON.stringify(FETCHED)}, ` +
+    "process.cwd() + '\\n');",
 ].join('\n'));
 const fakeRow = (name, extra = {}) => ({ name, when: ['fake.lock'],
   command: `${process.execPath} ${FAKE_TOOL} ${name}`, writes: ['manifest.json', 'fake.lock'],
@@ -6983,12 +6987,12 @@ function changeCheckout(more = {}) {
 }
 
 // changeCall runs checks.cjs command with argv in checkout, in a walled run unless walled is
-// false, with settings as the object software-factory of inputs.json, and returns the result
-// of call.
-function changeCall(plugin, checkout, argv, { walled = true, env = {}, settings } = {}) {
+// false, with settings as the object software-factory of inputs.json and the members of qory
+// in its qory, and returns the result of call.
+function changeCall(plugin, checkout, argv, { walled = true, env = {}, settings, qory = {} } = {}) {
   const inputs = path.join(tmp, `change-inputs-${++folders}.json`);
   fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: settings === undefined
-    ? {} : { 'software-factory': settings } } }));
+    ? {} : { 'software-factory': settings }, ...qory } }));
   const artifacts = path.join(tmp, `change-artifacts-${++folders}`);
   fs.mkdirSync(artifacts);
   const got = call({ cwd: checkout, plugin, artifacts: [artifacts], walled: () => walled,
@@ -7115,6 +7119,56 @@ test('command: a change outside the writes of the row is red, with the path in t
   fs.writeFileSync(path.join(dirty, 'notes.txt'), 'edited by the developer');
   fs.writeFileSync(path.join(dirty, 'draft.txt'), 'new file of the step');
   assert.equal(changeCall(plugin, dirty, ['add', 'left-pad']).status, 0);
+});
+
+test('command: a change of a path of when runs each fetch command in order, else none', () => {
+  // Catches: a session whose add of a newer tool version leaves the binaries of the older one,
+  // so its tests fail, and a fetch after a command that changed no lockfile.
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const tool = (verb) => `${process.execPath} ${FAKE_TOOL} ${verb}`;
+  const fetched = () => (fs.existsSync(FETCHED) ? fs.readFileSync(FETCHED, 'utf8') : '');
+  const recordOf = (got) => {
+    const runs = path.join(got.artifacts, '.reports', 'runs');
+    return JSON.parse(fs.readFileSync(path.join(runs, fs.readdirSync(runs)
+      .find((name) => name.endsWith('.json'))), 'utf8'));
+  };
+  fs.rmSync(FETCHED, { force: true });
+  // add changes fake.lock, a path of its when: both fetch commands run in the checkout.
+  const checkout = changeCheckout({ '.gitignore': 'deps/\n' });
+  const add = changeCall(plugin, checkout, ['add', 'left-pad'],
+    { qory: { fetch: [tool('fetched'), tool('fetched')] } });
+  assert.equal(add.status, 0, add.out);
+  const real = fs.realpathSync(checkout);
+  assert.equal(fetched(), `${real}\n${real}\n`);
+  const record = recordOf(add);
+  assert.deepEqual(record.fetch.map((one) => [one.command, one.exit]),
+    [[tool('fetched'), 0], [tool('fetched'), 0]]);
+  assert.equal(record.logs.length, 3);
+  // generate changes only migrations/: no fetch command runs.
+  fs.rmSync(FETCHED, { force: true });
+  fs.writeFileSync(path.join(checkout, 'fake.config.json'), '{}');
+  const generate = changeCall(plugin, checkout, ['generate'],
+    { qory: { fetch: [tool('fetched')] } });
+  assert.equal(generate.status, 0, generate.out);
+  assert.equal(fetched(), '');
+  assert.deepEqual(recordOf(generate).fetch, []);
+  // A failed fetch makes the call red and stops the fetch commands after it.
+  const failed = changeCall(plugin, changeCheckout({ '.gitignore': 'deps/\n' }),
+    ['add', 'left-pad'], { qory: { fetch: [tool('fail'), tool('fetched')] } });
+  assert.equal(failed.status, 1, failed.out);
+  assert.match(failed.findings[0], new RegExp('^Report to a member that a fetch failed after ' +
+    'command add\\. It exited 4\\. Its output is in \\.reports/runs/\\S+-1\\.log\\. .+ ' +
+    'fetches the binaries of the installed versions\\.$'));
+  assert.equal(fetched(), '');
+  const red = recordOf(failed);
+  assert.deepEqual(red.fetch.map((one) => [one.command, one.exit]), [[tool('fail'), 4]]);
+  assert.equal(red.logs.length, 2);
+  // A qory.fetch that is no list stops the call before the command runs.
+  const untouched = changeCheckout({ '.gitignore': 'deps/\n' });
+  const broken = changeCall(plugin, untouched, ['add', 'left-pad'], { qory: { fetch: 'x' } });
+  assert.equal(broken.status, 3, broken.out);
+  assert.match(broken.out, /qory\.fetch in inputs\.json is a string, not a list/);
+  assert.equal(fs.readFileSync(path.join(untouched, 'fake.lock'), 'utf8'), '{}\n');
 });
 
 test('command: change_commands in qory.yaml picks the row of a name that two modules offer', () => {
