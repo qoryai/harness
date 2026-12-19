@@ -122,9 +122,13 @@ test('the session reads the approved proposal, starts the developer once and com
     'red `freeze`, whose last line starts with "Froze nothing" or "Checked": do "A step that ' +
     'fails", and run no later call.');
   // A session with no commit since its start commit is no failed proof of a change: the first
-  // line of prove decides it, not whether step 6 made a commit.
+  // line of prove decides it, not whether step 6 made a commit. The change that an earlier run
+  // committed counts as done only in step small-change with no open finding.
   contains(step, 'When the first line of `prove` starts with "Commit the change of the fast ' +
     'track", do "A session with no commit", and run no later call.');
+  contains(step, 'In a step `fix:p<N>`, or with an open finding, when the first line of ' +
+    '`prove` is "The branch already has the change.", do "A session with no commit", and run ' +
+    'no later call.');
   const none = section(WORKFLOW, 'A session with no commit');
   contains(none, 'skip "The submission", and do "The end"');
   contains(none, '"The build report did not change, so the run pushed no new version."');
@@ -164,6 +168,7 @@ const FAST = named(require(path.join(SOFTWARE,
 // are the steps for the member.
 const KIND_TEXT = (kind, changes) => `The change is not ${kind}: ${changes} of another kind.`;
 const AREA_TEXT = (area) => `The change touches ${area}, a sensitive area.`;
+const TRACK_TEXT = `The approved proposal has no ${FAST} change.`;
 
 test('a change that is not for the fast track goes to a member: the skill lists the three cases, the report and the points', () => {
   const text = section(WORKFLOW, 'Escalation');
@@ -179,8 +184,7 @@ test('a change that is not for the fast track goes to a member: the skill lists 
   contains(text, '`<qory> artifact push build-report <folder>/build-report.md`. When the ' +
     'push fails, run steps 2 and 3 again, at most twice more.');
   assert.doesNotMatch(text, /step 4 of "The submission"/);
-  contains(text, 'a red `prove` of step 7 of "The step" with any other first line than ' +
-    '"Commit the change of the fast track"');
+  contains(text, 'a red `prove` that step 7 of "The step" sends to "Escalation";');
   contains(text, 'a red `freeze` with none of the two lines that "A step that fails" lists');
   // After a red prove or freeze, "No case." is a fault, read from the same line.
   contains(text, 'With the first line "No case." after a red `prove` or `freeze`, end as "A ' +
@@ -1413,6 +1417,46 @@ test('with no case of an escalation, report-build --fast --escalate writes no fi
   assert.equal(wrong.status, 2, wrong.out + wrong.err);
 });
 
+test('a proposal with no Fast track change goes to a member before any step: ' +
+  'one point, no report', () => {
+  const order = section(WORKFLOW, 'The order of the run');
+  inOrder(order, 'Type none of the commands of `## Commands`.',
+    'When `## Track` has no line "Fast track: <kind>. <exact change>", start no agent and ' +
+    'begin no step. Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs ' +
+    '<inputs>`', 'end as "Points" of `running-a-workflow` lists, from its `check points` on, ' +
+    'with that `points.json`, and no other point.', 'Run `findings open');
+  const w = work();
+  const standard = read(w.start, 'proposal/main/v1/proposal.md')
+    .replace(/Fast track: .*\n\nReason: .*\n/, 'Standard track.\n');
+  assert.match(standard, /\n## Track\n\nStandard track\.\n\n## Commands\n/);
+  for (const root of [w.artifacts, w.store, w.start]) {
+    fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), standard);
+  }
+  const call = session(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  // Without --escalate the verb still refuses the run.
+  assert.equal(call('report-build', '--fast', ...I(w)).status, 3);
+  const built = call('report-build', '--fast', '--escalate', ...I(w));
+  assert.equal(built.status, 0, built.out + built.err);
+  assert.equal(built.lines.at(-1), 'Wrote points.json for the case track.');
+  const points = path.join(w.artifacts, 'points.json');
+  assert.deepEqual(JSON.parse(read(points)), [{ text: TRACK_TEXT, action: 'run_again' }]);
+  assert.equal(fs.existsSync(path.join(w.artifacts, 'build-report.md')), false);
+  assert.equal(fs.existsSync(path.join(w.artifacts, '.reports/build-ledger.json')), false);
+  const sound = call('check', 'points', points);
+  assert.equal(sound.status, 0, sound.out + sound.err);
+  const ended = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
+    [`run verdict escalate --points ${points}`]);
+  // With another member track, the run is on the standard track, and --escalate refuses it too.
+  const other = work({ track: 'standard' });
+  const refused = session(other)('report-build', '--fast', '--escalate', ...I(other));
+  assert.equal(refused.status, 3, refused.out + refused.err);
+  assert.equal(refused.lines[0], 'Run report-build without --fast.');
+});
+
 test('a red lint check ends the session after the proof passed', () => {
   const w = work();
   const call = session(w);
@@ -2041,6 +2085,18 @@ test('a session of round 2 that fixes no finding ends its step as done, with no 
   assert.equal(ran[0][1].lines[0], NO_COMMIT);
   contains(section(WORKFLOW, 'The step'), 'When the first line of `prove` starts with ' +
     '"Commit the change of the fast track"');
+  // With qory.branch_base, prove proves the change of the branch. With an open finding, that
+  // line too leads to "A session with no commit", and the session runs no later call.
+  const data = JSON.parse(read(w.inputs));
+  data.qory.branch_base = { commit: w.startCommit,
+    tree: git(w.repo, w.env, 'rev-parse', `${w.startCommit}^{tree}`) };
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const proved = call('prove', ...I(w));
+  assert.equal(proved.status, 0, proved.out + proved.err);
+  assert.equal(proved.lines[0], 'The branch already has the change.');
+  contains(section(WORKFLOW, 'The step'), 'In a step `fix:p<N>`, or with an open finding, ' +
+    'when the first line of `prove` is "The branch already has the change.", do "A session ' +
+    'with no commit"');
   const verdicts = logOf(w).filter((line) => line.startsWith('run verdict')).length;
   // "A session with no commit": with an open finding, the step ends as done.
   const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
@@ -2048,6 +2104,10 @@ test('a session of round 2 that fixes no finding ends its step as done, with no 
   assert.equal(ended.status, 0, ended.out + ended.err);
   assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((row) =>
     [row.id, row.pass, row.state]), [['small-change', 1, 'done'], ['small-change', 2, 'done']]);
+  // With an open finding, the change of the branch does not count for the report either.
+  const built = call('report-build', '--fast', ...I(w));
+  assert.equal(built.status, 1, built.out + built.err);
+  assert.equal(built.lines[0], NO_COMMIT);
   // No submission: the session writes no output file and pushes no version of the report.
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ready.status, 0, ready.out + ready.err);
@@ -2076,6 +2136,37 @@ test('a later session with no commit and no open finding fails its step: the run
   assert.equal(ran[0][1].lines[0], NO_COMMIT);
   failedEnd(w, call, written, 'the run changed nothing', true);
   assert.equal(versions(w, 'build-report'), 1);
+});
+
+test('a later session with no commit or open finding is done on the change of the branch', () => {
+  const w = work();
+  passes(w, TEXT_KIND, [['locales/en.json', EN('OK')], ['locales/de.json', DE('OK')]],
+    'Change the label "Go" to "OK"');
+  writeNotes(w, [{ ...REQUEST, note: 'Keep "OK" on the button.' }]);
+  // qory gives branch_base, the commit where the work branch was cut.
+  const data = JSON.parse(read(w.inputs));
+  data.qory.branch_base = { commit: w.startCommit,
+    tree: git(w.repo, w.env, 'rev-parse', `${w.startCommit}^{tree}`) };
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const call = laterSession(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = report(w, 'software-developer', developerReport(w, ['none']));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  // prove and freeze prove the change of the branch, and the step ends done.
+  const ran = checks(w, call);
+  assert.deepEqual(ran.map(([verb, got]) => [verb, got.status]), [['prove', 0], ['run lint', 0],
+    ['run build', 0], ['freeze small-change', 0]]);
+  assert.deepEqual(ran[0][1].lines, ['The branch already has the change.',
+    `Passed: 2 changed paths prove "${TEXT_KIND}".`]);
+  const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  // The submission writes the report and the output file, and the end check passes.
+  const { handoff } = submit(w, call);
+  assert.equal(fs.existsSync(handoff), true);
+  assert.equal(versions(w, 'build-report'), 2);
+  const ready = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ready.status, 0, ready.out + ready.err);
 });
 
 // The point that analyze-feedback sorts from the note of Request changes, in its first version.
@@ -2304,6 +2395,12 @@ test('a point that the code already meets ends its step done with no commit, and
     'Change the label "Go" to "OK"');
   writeNotes(w, [REQUEST, RETURN]);
   sorted(w, 1, { ...OKAY, points: [{ ...OKAY.points[0], change: 'The button reads "OK".' }] });
+  // qory gives branch_base, the commit where the work branch was cut: the branch has the
+  // change of round 1 since it.
+  const data = JSON.parse(read(w.inputs));
+  data.qory.branch_base = { commit: w.startCommit,
+    tree: git(w.repo, w.env, 'rev-parse', `${w.startCommit}^{tree}`) };
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
   const call = laterSession(w);
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
   assert.equal(call('resume').status, 0);
@@ -2317,16 +2414,18 @@ test('a point that the code already meets ends its step done with no commit, and
       'Left out: none'));
   const reported = call('report', 'software-developer', written);
   assert.equal(reported.status, 0, reported.out + reported.err);
-  // prove finds no commit of the session: "A session with no commit" ends the step done.
+  // prove finds no commit of the session and proves the change of round 1; in a step
+  // fix:p<N>, "A session with no commit" ends the step done.
   const proved = call('prove', ...I(w));
   assert.equal(proved.status, 0, proved.out);
-  assert.equal(proved.lines[0], NO_COMMIT);
+  assert.equal(proved.lines[0], 'The branch already has the change.');
   contains(section(WORKFLOW, 'A session with no commit'), 'In a step `fix:p<N>`, run ' +
     '`step end <step> done --report <file>`');
   const ended = call('step', 'end', 'fix:p1', 'done', '--report', written, '--attempt',
     DEVELOPER);
   assert.equal(ended.status, 0, ended.out + ended.err);
-  // The submission finds no commit either: the session writes no report and ends.
+  // The submission finds no commit either: the change of round 1 does not count in a step
+  // fix:p<N>, so the session writes no report and ends.
   const built = call('report-build', '--fast', ...I(w));
   assert.equal(built.status, 1, built.out);
   assert.equal(built.lines[0], NO_COMMIT);

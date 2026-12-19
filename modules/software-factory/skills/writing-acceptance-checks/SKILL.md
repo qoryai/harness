@@ -25,6 +25,8 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 - Write a new helper or fixture only below a folder of the check scope of the same row.
 - Change no other file: not code under test, a file of another row, or a test setup file.
 - Write checks only in the working folder, never under `.qory/repositories`.
+- A check keeps its build copies and temporary files in the system's temporary folder: with a
+  hard link under `.qory`, qory commits and pushes nothing.
 
 ## What a check tests
 

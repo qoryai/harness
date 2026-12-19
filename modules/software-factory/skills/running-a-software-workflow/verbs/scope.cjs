@@ -301,7 +301,7 @@ module.exports = (lib) => {
     const changed = lib.changesOf(verb === 'scope' && git.inProgress(work.top, io.env, merge)
       ? { ...work, changed: git.resolved(Missing, work, io.env, merge) } : work, plan);
     const committed = base
-      ? git.changedSince(Missing, work.top, io.env, base, undefined, merge) : [];
+      ? git.changedSince(Missing, work.top, io.env, base, work.commit, undefined, merge) : [];
     const counted = [...new Set([...changed, ...committed])];
     // With the base from --inputs, a commit since the base may freeze an earlier step, so the
     // Files of the deliverables before the step judge a committed path too. Without --inputs,

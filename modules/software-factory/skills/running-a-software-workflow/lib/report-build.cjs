@@ -596,7 +596,9 @@ module.exports = (lib) => {
   // escalation returns why a session of the fast track goes to a member, or null with no
   // cause: { cause, text, pushed, kind, area, why }. data is what gather returned, kind
   // the kind words of the proposal, and proof what lib.prove returned for the commits of the
-  // session. The first cause that holds is the one: review, an open finding whose point
+  // session. With kind null, ## Track of the approved proposal has no kind, and the cause is
+  // track: the session began no step, so it reads neither data nor proof and has no report.
+  // Otherwise the first cause that holds is the one: review, an open finding whose point
   // starts with outside(); area, a changed path in a sensitive area; check, a proof that could
   // not finish; kind, any other finding of the proof. text is the text of the one point,
   // which has no fix; kind and area are the results of those checks of the commits for the
@@ -609,6 +611,10 @@ module.exports = (lib) => {
   // The text of the point of a review has the words of the finding only when the point then
   // passes the check of a point and the check of the report.
   function escalation(data, kind, proof) {
+    if (!kind) {
+      return { cause: 'track', why: [],
+        text: `The approved proposal has no ${trackName(lib.TRACK_LISTS.track)} change.` };
+    }
     const now = data.ledger.steps.at(-1);
     const begun = Boolean(now && now.state === 'running');
     const areas = begun ? [] : proof.areas || [];

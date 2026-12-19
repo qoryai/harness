@@ -2635,13 +2635,16 @@ test('the end checks the whole change with screens and keeps each screen file, w
   assert.equal(screens(file, null, ['--list', 'screen-files.txt']).status, 0);
   assert.equal(read(path.join(w.repo, 'screen-files.txt')), '');
   fs.rmSync(path.join(w.repo, 'screen-files.txt'));
-  // --list goes once, with its file, and its folder exists.
+  // --list goes once, with its file. screens makes its folder, and stops on one it cannot make.
   for (const args of [['--list', list, '--list', list], ['--list']]) {
     const wrong = screens(file, null, args);
     assert.equal(wrong.status, 2, wrong.lines.join('\n'));
     assert.equal(wrong.lines[0], 'Give --list once, with --files and the path of the file to write.');
   }
-  const absent = screens(file, null, ['--list', path.join(w.artifacts, 'no-folder', 'list.txt')]);
+  const made = path.join(w.artifacts, 'new-folder', 'list.txt');
+  assert.equal(screens(file, null, ['--list', made]).status, 0);
+  assert.equal(read(made), '');
+  const absent = screens(file, null, ['--list', path.join(made, 'list.txt')]);
   assert.equal(absent.status, 3, absent.lines.join('\n'));
   assert.match(absent.lines.join('\n'),
     /Give --list a file in a folder that exists, then run screens again\./);

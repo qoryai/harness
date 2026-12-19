@@ -137,8 +137,8 @@ test('the session runs screens and passes the line of the files that the script 
   'a screen file that the script finds is a finding only with no branch base', () => {
   const reviewers = section(WORKFLOW, 'The reviewers');
   // The script finds the screen files before panel starts the reviewers.
-  inOrder(reviewers, 'Write each path once, one per line, to `<folder>/.notes/changed-files.txt`',
-    'Also write them to `<folder>/.notes/folder-paths.txt`, which is `<folder paths>`: a path ' +
+  inOrder(reviewers, 'Write each path once, one per line, to `<reports>/changed-files.txt`',
+    'Also write them to `<reports>/folder-paths.txt`, which is `<folder paths>`: a path ' +
     'of the diff at `qory.review_session.diff` as it is, and a path of an entry as `<name>: ' +
     '<path>`',
     '2. Run `<skill folder>/checks.cjs screens --inputs <inputs> --files <folder paths> --list ' +
@@ -361,7 +361,7 @@ test('each reviewer reads every folder of the change, and a finding has the name
   // The session takes the paths of every diff, with no folder name, as qory does.
   inOrder(section(WORKFLOW, 'The reviewers'), 'Read the diff at `qory.review_session.diff`, ' +
     'and the `diff` of each entry of `repositories`.',
-    'Write each path once, one per line, to `<folder>/.notes/changed-files.txt`',
+    'Write each path once, one per line, to `<reports>/changed-files.txt`',
     // screens gets the paths with the name of each other folder, from its own file.
     'a path of an entry as `<name>: <path>`', 'When a diff cannot be read, end as ' +
     '"Failures" lists');
@@ -614,13 +614,12 @@ function diffPaths(text) {
 // members. It also writes w.folderPaths, the paths with the name of each other folder, for
 // screens. It returns the names that panel starts, in order.
 function reviewers(w, call, previous) {
-  const files = path.join(w.artifacts, '.notes/changed-files.txt');
-  fs.mkdirSync(path.dirname(files), { recursive: true });
+  const files = path.join(w.reports, 'changed-files.txt');
   const session = JSON.parse(read(w.inputs)).qory.review_session;
   const folders = [session, ...(session.repositories || [])];
   const paths = new Set(folders.flatMap((one) => diffPaths(read(one.diff))));
   fs.writeFileSync(files, `${[...paths].join('\n')}\n`);
-  w.folderPaths = path.join(w.artifacts, '.notes/folder-paths.txt');
+  w.folderPaths = path.join(w.reports, 'folder-paths.txt');
   fs.writeFileSync(w.folderPaths, `${folders.flatMap((one, at) => diffPaths(read(one.diff))
     .map((file) => (at ? `${one.name}: ${file}` : file))).join('\n')}\n`);
   const panel = call('panel', '--names', [...REVIEWERS, ...GROUP].join(', '), '--files', files,
@@ -751,9 +750,10 @@ test('a change in another folder counts for panel, notes and screens, and its fi
 });
 
 // written returns the files of the session's folders that no reviewer writes: the checkout's
-// changes and each file of the report folder that is no report.
+// changes and each file of the report folder that is no report and no list of the session.
 function written(w, names) {
-  const reports = new Set(names.map((name) => `${name}.json`));
+  const reports = new Set([...names.map((name) => `${name}.json`), 'changed-files.txt',
+    'folder-paths.txt']);
   return { checkout: git(w.repo, w.env, 'status', '--porcelain'),
     reports: fs.readdirSync(w.reports).filter((name) => !reports.has(name)) };
 }
@@ -1007,7 +1007,7 @@ test('a later round starts each reviewer with an open finding, which stays open 
 // w.gitLog, and the surface rules of a module in the home. The start artifacts are w.store,
 // whose build plan alone has the Files src/jobs/export.cjs and the folder src/pages/. The
 // artifact folder of the session alone has the acceptance criteria, version 1 with ac-1
-// checked by check, and paths as the paths of the change in .notes/changed-files.txt.
+// checked by check, and paths as the paths of the change in changed-files.txt of w.reports.
 function screenWork(check, paths) {
   const w = work(CLEAN);
   w.empty = fresh('empty');
@@ -1039,8 +1039,7 @@ function screenWork(check, paths) {
     'acceptance-criteria.json'), `${JSON.stringify({ summary: 'One criterion covers the export.',
     criteria: [{ id: 'ac-1', text: 'The export has at most the limit of rows', check }] },
   null, 2)}\n`);
-  w.paths = path.join(w.artifacts, '.notes', 'changed-files.txt');
-  fs.mkdirSync(path.dirname(w.paths), { recursive: true });
+  w.paths = path.join(w.reports, 'changed-files.txt');
   fs.writeFileSync(w.paths, paths.map((one) => `${one}\n`).join(''));
   return w;
 }
@@ -1125,6 +1124,7 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   const none = screenWork('Tests', ['src/pages/list.cjs']);
   fs.rmSync(path.join(none.home, 'modules', 'example-web', 'surface-rules.json'));
   const stale = path.join(none.artifacts, '.notes', 'screen-files.txt');
+  fs.mkdirSync(path.dirname(stale));
   fs.writeFileSync(stale, 'no screen rule matches: an/earlier/run.md\n');
   const noRules = screens(none, ['--list', stale]);
   assert.equal(noRules.status, 0, noRules.out + noRules.err);
@@ -1152,6 +1152,8 @@ test('with no rules that find screens, or a file that no rule matches, the sessi
   const docs = Array.from({ length: 22 }, (_, at) => `docs/page-${String(at).padStart(2, '0')}.md`);
   const wide = screenWork('Tests', [...docs, 'src/pages/list.cjs']);
   const list = path.join(wide.artifacts, '.notes', 'screen-files.txt');
+  // The session writes its lists in the reports folder, so screens makes the folder of --list.
+  assert.equal(fs.existsSync(path.dirname(list)), false);
   const most = screens(wide, ['--list', list]);
   assert.equal(most.status, 0, most.out + most.err);
   assert.deepEqual(passedLines(most.lines), ['Check the review for screen changes: no screen ' +

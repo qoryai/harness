@@ -443,11 +443,12 @@ function qoryFrom(merge, commit, parents) {
     ? merge.start : null;
 }
 
-// commitsSince returns { commit, from, qory } for each commit of HEAD since base: from is what
+// commitsSince returns { commit, from, qory } for each commit of head since base: from is what
 // countsFrom returns, and qory what qoryFrom returns. With merge, the commits of the base are
-// none of them.
-function commitsSince(Missing, cwd, env, base, merge, timeout) {
-  const out = ok(Missing, cwd, ['rev-list', '--parents', 'HEAD', '--not', base,
+// none of them. head is a commit id that the caller read once, so a HEAD that moves later
+// changes no list.
+function commitsSince(Missing, cwd, env, base, head, merge, timeout) {
+  const out = ok(Missing, cwd, ['rev-list', '--parents', head, '--not', base,
     ...(merge ? [merge.tip] : []), '--'], 'Give --base a commit of this checkout',
   { env, timeout });
   return out.split('\n').filter(Boolean).map((line) => {
@@ -457,28 +458,36 @@ function commitsSince(Missing, cwd, env, base, merge, timeout) {
   });
 }
 
-// changedSince returns each path that a commit between base and HEAD changes, so that a
-// path that a later commit changes back counts too. merge is what baseMerge returns. A path
-// under .qory of a commit with a qoryFrom counts from that one.
-function changedSince(Missing, cwd, env, base, timeout, merge = null) {
+// changedSince returns each path that a commit between base and head, a commit id, changes,
+// so that a path that a later commit changes back counts too. merge is what baseMerge returns.
+// A path under .qory of a commit with a qoryFrom counts from that one.
+function changedSince(Missing, cwd, env, base, head, timeout, merge = null) {
   const fix = 'Give --base a commit of this checkout';
   const split = (out) => out.split('\0').filter(Boolean);
   if (!merge) {
     return [...new Set(split(ok(Missing, cwd, ['log', '--no-show-signature', '--no-ext-diff',
       '--no-textconv', '--format=', '--name-only', '-z', '--no-renames', '-m',
-      `${base}..HEAD`, '--'], fix, { env, timeout })))];
+      `${base}..${head}`, '--'], fix, { env, timeout })))];
   }
   // git diff-tree compares the first commit of a line with each commit after it.
   const paths = (lines) => split(ok(Missing, cwd, ['diff-tree', '--stdin', '--root', '-r', '-m',
     '--no-commit-id', '--name-only', '-z', '--no-renames'], fix, { env, timeout,
     input: lines.map((line) => `${line.join(' ')}\n`).join('') }));
-  const all = commitsSince(Missing, cwd, env, base, merge, timeout);
+  const all = commitsSince(Missing, cwd, env, base, head, merge, timeout);
   const made = all.filter((one) => one.qory);
   return [...new Set([
     ...paths(all.filter((one) => !one.qory).map(({ commit, from }) => [commit, ...from])),
     ...paths(made.map(({ commit, from }) => [commit, ...from])).filter((file) => !isQory(file)),
     ...paths(made.map(({ commit, qory }) => [commit, qory])).filter(isQory),
   ])];
+}
+
+// treeChanges returns each path that the tree of head, a commit id, changes from the tree
+// tree. It reads no commit, so a checkout with no history works.
+function treeChanges(Missing, cwd, env, tree, head, timeout) {
+  return ok(Missing, cwd, ['diff-tree', '-r', '--name-only', '-z', '--no-renames', tree,
+    `${head}^{tree}`, '--'], 'Run the proof again', { env, timeout })
+    .split('\0').filter(Boolean);
 }
 
 // unpushed returns the commits that qory pushes, oldest first, at most most + 1 of them:
@@ -566,6 +575,7 @@ function checkout(Missing, io, runId) {
 
 module.exports = {
   SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, descends, changes, baseMerge, inProgress,
-  resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince, unpushed, emptyTree,
+  resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince, treeChanges,
+  unpushed, emptyTree,
   emptyBlob, names, isQory, checkout, stagedTree,
 };

@@ -33,6 +33,11 @@ Give the line "Working folder: read" at each start of the developer.
    has in a code span. A path `<name>: <path>` is in the folder
    `.qory/change-requests/<name>`: each `<name>` of an entry of `qory.change_requests` with
    `why` `source` is a folder of the change. Type none of the commands of `## Commands`.
+   When `## Track` has no line "Fast track: <kind>. <exact change>", start no agent and
+   begin no step. Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs
+   <inputs>`, which writes `<folder>/points.json` with one point. With exit 2, 3 or 4, end as
+   "Failures" lists for the checks script. Otherwise end as "Points" of `running-a-workflow`
+   lists, from its `check points` on, with that `points.json`, and no other point.
 3. Run `findings open <in>/open-findings.json`, as "Open findings of a review" of
    `running-a-workflow` lists. Each line `Fix first: <id>` or `Left unfixed: <id>` is one
    finding.
@@ -85,6 +90,8 @@ Give the line "Working folder: read" at each start of the developer.
    change.
    - When the first line of `prove` starts with "Commit the change of the fast track", do
      "A session with no commit", and run no later call.
+   - In a step `fix:p<N>`, or with an open finding, when the first line of `prove` is "The
+     branch already has the change.", do "A session with no commit", and run no later call.
    - Any other `prove` that exits with 1: do "Escalation", and run no later call.
    - A red `run` of lint or build whose output in `.reports/runs/` says that a variable is
      not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set",
@@ -206,8 +213,7 @@ Do this section in place of the rest of the run in the first of these cases:
     Run `step end small-change failed --escalated finding`, then do steps 2 to 4 of this
     section.
   - With the first line "No case.", go on with step 2 of "The step".
-- a red `prove` of step 7 of "The step" with any other first line than "Commit the change
-  of the fast track";
+- a red `prove` that step 7 of "The step" sends to "Escalation";
 - a red `freeze` with none of the two lines that "A step that fails" lists for it.
 
 1. Run `step end <step> failed --report <file>`, with the report of the developer and
