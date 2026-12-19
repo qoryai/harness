@@ -4710,7 +4710,8 @@ test('panel: the disk sets fewer places, and none exits 1', () => {
   const full = panelCall(none.deps, FIVE);
   assert.equal(full.status, 1, full.out);
   assert.deepEqual(full.lines.slice(0, 2), [
-    'Start no member, and end the run as "Failures" lists: the disk has no room.',
+    'Start no member, and stop the run with fault.json in the qory.outbox folder: the disk ' +
+      'has no room.',
     '  The disk has 1.0 GiB free, and each member needs 2.0 GiB, twice the size of the copy of ' +
       'the working folder for a reviewer.',
   ]);

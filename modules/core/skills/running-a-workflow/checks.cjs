@@ -213,8 +213,8 @@
 // line for each member with a path of the change that no earlier batch started, and, with
 // --after 0, a "Skip:" line for each member with no path of the change; then the line to
 // run panel again, then the line of what it checked. It exits 1 when the disk has room for
-// no member, and its first line then is the fix: start no member, and end the run as
-// "Failures" of SKILL.md lists. panel writes no file.
+// no member, and its first line then is the fix: start no member, and stop the run with
+// fault.json in the qory.outbox folder. panel writes no file.
 //
 // notes picks the role notes that an agent gets at its start. A role note is a skill with a
 // list of roles, a list of path globs and a layer, which qory lists in role-notes.json of the

@@ -302,9 +302,9 @@ function panel(io, options) {
   const room = `the disk has ${size(free)} free, and each member needs ${size(need)}`;
   const last = `Checked the group ${group}: ${count}, ${plural(places, 'place')}; ${room}.`;
   if (places === 0) {
-    lines.unshift('Start no member, and end the run as "Failures" lists: the disk has no ' +
-      `room.\nThe disk has ${size(free)} free, and each member needs ${size(need)}, twice the ` +
-      'size of the copy of the working folder for a reviewer.');
+    lines.unshift('Start no member, and stop the run with fault.json in the qory.outbox ' +
+      `folder: the disk has no room.\nThe disk has ${size(free)} free, and each member ` +
+      `needs ${size(need)}, twice the size of the copy of the working folder for a reviewer.`);
     for (const member of remaining) lines.push(wait(member));
     io.print(lines, last);
     return 1;
