@@ -4686,6 +4686,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When the work moves a tool, such as Playwright, and the binary of its new version, such as
+  a browser, is missing, the developer runs the change command, then the check. Before, the
+  developer stopped as blocked and did not move the tool.
 - A project that moves to a newer Playwright gets the Chromium build that the new version
   needs. The module `playwright` sets `fetch` in `qory-module.yaml` to
   `node_modules/.bin/playwright install chromium`. The install of a locked step runs the
