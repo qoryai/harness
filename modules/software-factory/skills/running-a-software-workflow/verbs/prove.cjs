@@ -79,7 +79,7 @@ module.exports = (lib) => {
     }
     io.print(done.findings, `Checked ${plural(done.count, 'changed path')} against ` +
       `${quote(track.kind)}: ${plural(done.findings.length, 'finding')}.`);
-    // A run with no commit since the start is an answer: the session commits the change.
+    // A run with no commit since the base is an answer: the session commits the change.
     return done.empty === true ? 0 : 1;
   }
 

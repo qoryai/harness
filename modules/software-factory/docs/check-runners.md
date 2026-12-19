@@ -197,7 +197,9 @@ does (`qory docs/run.md`, "The merge of the base"):
 - With no `qory.merge_start`, and in a checkout that lacks that commit, one of its parents
   or their merge base, each commit counts from each of its parents, and the base's commits
   count.
-- The proof of the fast track compares the head with `merge_start`, or with the start commit
+- The proof of the fast track proves the commits since `qory.branch_base`, where the work
+  branch was cut, so that a run again proves the change that an earlier run pushed; without
+  it, since the start commit. It compares the head with `merge_start`, or with that base
   when that is an unfinished merge commit or has the merge already. A file that both the
   draft and the base changed can have conflict markers there, so the proof compares it with
   the base's version. A file that the base deleted and the draft changed is no change of the

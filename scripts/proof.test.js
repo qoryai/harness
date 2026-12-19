@@ -308,6 +308,26 @@ test('prove: the base is --base, else the start commit of inputs.json', () => {
   assert.match(elsewhere.out, /^Run the proof in a checkout that qory\.start_commits in inputs\.json lists\./);
 });
 
+test('prove: with qory.branch_base, the proof starts at the commit where the work branch was cut', () => {
+  const run = scene(BASE);
+  // An earlier run pushed the change, and this run starts on it with no commit of its own.
+  const head = commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const cut = (at) => {
+    const inputs = run.inputs(head);
+    const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+    data.qory.branch_base = { commit: at, tree: sh(run.dir, 'rev-parse', `${at}^{tree}`) };
+    fs.writeFileSync(inputs, JSON.stringify(data));
+    return call(run.dir, ['prove', '--inputs', inputs]);
+  };
+  const got = cut(run.base);
+  passes(got);
+  assert.equal(got.lines.at(-1), 'Passed: 1 changed path prove "a document".');
+  const none = fails(cut(head), /^Commit the change of the fast track: the commits since the base change no file\./);
+  assert.match(none[0], /the commit where the work branch was cut is [0-9a-f]{12}, and no commit lies/);
+  // Without qory.branch_base, the proof starts at the start commit: no commit since.
+  fails(prove(run, head), /^Commit the change of the fast track: the commits since the base change no file\./);
+});
+
 // scope runs the call of qory's push step: scope --plan --inputs <inputs.json> --base <start
 // commit> --artifacts <folder>, in that order, as qory runs the scope check of the plan type.
 const scope = (run, base = run.base) => call(run.dir, ['scope', '--plan', '--inputs',

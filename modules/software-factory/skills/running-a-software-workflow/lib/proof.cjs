@@ -377,11 +377,13 @@ module.exports = (lib) => {
     'a look-only change': parsedProof('a look-only change'),
   };
 
-  // prove returns { findings, count, left }: the findings of the commits since the start commit
-  // of the checkout at cwd, proved against kind with the lists of the track, the count of the
+  // prove returns { findings, count, left }: the findings of the commits since the base of the
+  // checkout at cwd, proved against kind with the lists of the track, the count of the
   // paths that they touch, and whether a file was left to a later proof for a parser that the
-  // folder lacks, with parsers.leave. With a path in a sensitive area, it also returns areas,
-  // the name of the area of each such finding, and with no commit since the start commit,
+  // folder lacks, with parsers.leave. The base is the commit of qory.branch_base, where the work
+  // branch was cut, so that a run again proves the change that an earlier run pushed; without
+  // it, the start commit. With a path in a sensitive area, it also returns areas,
+  // the name of the area of each such finding, and with no commit since the base,
   // empty: true. When the proof could not finish, stopped has each reason as a clause in plain
   // words for a member: no time left, a parser that is not installed, a git that is too old,
   // or too many files. The start commit is base, a full commit id, when given,
@@ -401,7 +403,10 @@ module.exports = (lib) => {
     const head = git.head(top, env);
     if (!head) throw new Missing('Commit the change first: the checkout has no commit.');
     const io = { cwd, env };
-    const base = starts.baseOf(io, 'the proof', { top, commit: head }, given, start);
+    const started = starts.baseOf(io, 'the proof', { top, commit: head }, given, start);
+    const base = start.branchBase ? start.branchBase.commit : started;
+    const named = start.branchBase ? 'the commit where the work branch was cut'
+      : 'the start commit';
     const merge = git.baseMerge(top, env, start.merge);
     const found = [];
     // The proof needs git 2.44 or later: GIT_NO_LAZY_FETCH, which stops a partial clone from
@@ -419,8 +424,8 @@ module.exports = (lib) => {
     const deadline = Date.now() + limits.ms;
     try {
       objects.verifyHistory({ top, env, base, merge, deadline });
-      return proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
-        deadline });
+      return proveRange({ top, env, base, named, merge, head, kind, lists, where, found,
+        limits, deadline });
     } catch (error) {
       if (error instanceof Missing && /ETIMEDOUT/.test(error.message)) {
         found.push(finding('Propose the standard track: the proof ran out of time.',
@@ -444,9 +449,9 @@ module.exports = (lib) => {
     }
   }
 
-  // proveRange proves the commits from base to head, once the objects that it reads match their
-  // ids; it throws Forged for a blob that does not.
-  function proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
+  // proveRange proves the commits from base, which named names, to head, once the objects that
+  // it reads match their ids; it throws Forged for a blob that does not.
+  function proveRange({ top, env, base, named, merge, head, kind, lists, where, found, limits,
     deadline }) {
     const left = () => Math.max(1000, deadline - Date.now());
     const paths = git.changedSince(Missing, top, env, base, left(), merge);
@@ -460,7 +465,7 @@ module.exports = (lib) => {
     // A resolution may change nothing from the merge that qory started.
     if (!paths.length && !merged) {
       found.push(finding('Commit the change of the fast track: the commits since the base ' +
-        'change no file.', `HEAD is ${head.slice(0, 12)}, the start commit is ` +
+        'change no file.', `HEAD is ${head.slice(0, 12)}, ${named} is ` +
         `${base.slice(0, 12)}, and no commit lies between them.`));
       return { findings: found, count: 0, left: false, empty: true };
     }
