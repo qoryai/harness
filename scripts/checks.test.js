@@ -13521,6 +13521,28 @@ test('end: a registry that cannot load stops no fault.json from reaching the out
   assert.equal(run().status, 3);
 });
 
+test('Failures: a developer with no tool for the step stops the run, not a member point', () => {
+  // Catches: a missing tool of the factory reported as a change to the build plan, a criterion
+  // or a "needs <type>" line, each of which ends with a point for a member.
+  const read = (...parts) => fs.readFileSync(path.join(MODULES, 'software-factory', ...parts),
+    'utf8').replace(/\s+/g, ' ');
+  for (const agent of ['software-developer.md', 'software-debugger.md']) {
+    assert.ok(read('agents', agent).includes('- If no command you may run can make a file or ' +
+      'change that the step needs, change no file, and report `Blocked: no tool can <what>`.'),
+      agent);
+  }
+  // The form starts with no "needs", so "Failures" never takes it for a missing artifact; the
+  // workflows list no form for it, so it stops the run as a Blocked: line of no known form.
+  assert.ok(read('skills', 'workflow-implement-plan', 'SKILL.md').includes('Any other ' +
+    '`blocked` report ends the run as "Failures" lists.'));
+  assert.ok(read('skills', 'workflow-implement-fast-track', 'SKILL.md').includes('Any other ' +
+    '`blocked` report: run `step end <step> failed --report <file>`, then end as "Failures" ' +
+    'lists.'));
+  assert.ok(read('skills', 'workflow-fix-failed-checks', 'SKILL.md').includes('- For a line ' +
+    '`Blocked: no tool can`, run no later check, and stop the run with the line of "Any other ' +
+    'case" of "Failures" of `running-a-workflow`.'));
+});
+
 test('Failures: an exit 1 of the checks script writes fault.json to the outbox, but not in ' +
   'a review session', () => {
   // An exit 1 is a script that cannot load or a disk with no room: Qory's to fix, not a

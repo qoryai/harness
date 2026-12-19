@@ -91,6 +91,8 @@ stays. Keep one point, with the check's name as `<Check>`:
 - For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later
   check, and end as "A blocked criterion" or "A blocked answer" of
   `running-a-software-workflow` lists, without its `step end`.
+- For a line `Blocked: no tool can`, run no later check, and stop the run with the line of
+  "Any other case" of "Failures" of `running-a-workflow`.
 - After the developer: "<Check> could not be fixed."
 - In any other case, once: "The failed checks could not be fixed."
 
