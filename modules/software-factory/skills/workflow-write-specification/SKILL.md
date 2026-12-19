@@ -13,7 +13,9 @@ ${qory:skills/running-a-workflow}, then ${qory:skills/running-a-software-workflo
 apply to this skill's agents. Load ${qory:skills/workflow-write-requirements},
 ${qory:skills/workflow-record-technical-decisions}, ${qory:skills/workflow-draw-mockups} and
 ${qory:skills/workflow-write-demo-scenarios} when step 3 first reaches each. Without one,
-end with "The run could not load the rules it needs."
+end the session with "The run could not load the rules it needs.", after you write it as
+`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
+when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. Write each report in the turn of your next tool call.

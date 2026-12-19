@@ -275,10 +275,13 @@ The finding and the point:
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:69-83`,
   `skills/running-a-software-workflow/lib/secrets.cjs:198-200`).
 - Its point is `The run left changes uncommitted.` At the third failed end check,
-  the run ends with the verdict escalate, or with no verdict in `analyze-request` before the
-  last round of its loop, as the registry lists it under `ends_without_verdict`. A third
+  `analyze-request` before the last round of its loop ends with no verdict first, as the
+  registry lists it under `ends_without_verdict`. Otherwise, when the run has an outbox
+  folder and the session recorded no verdict other than `passed`, the run stops with
+  `fault.json` in place of the point; else it ends with the verdict escalate. With no outbox
+  folder, a third
   failed end check whose findings have no point sends no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:604-655`). It escalates
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:604-678`). It escalates
   with one point in place of no verdict, the line of the workflow under `unfinished` of
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
@@ -298,7 +301,7 @@ With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 wh
 no full commit id and tree id, also with `--due`
 (`skills/running-a-software-workflow/lib/start.cjs:165-171`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
-(`skills/running-a-software-workflow/lib/report-build.cjs:78-88`). When the checkout lacks
+(`skills/running-a-software-workflow/lib/report-build.cjs:83-93`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
 the commit where the work branch was cut."
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:250-253`).
@@ -349,7 +352,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:573-576`, `:643-649`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:611-614`, `:700-706`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -358,12 +361,12 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:561-576`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:598-614`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:714-715`, `:1185-1186`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
-`skills/running-a-software-workflow/lib/preflight.cjs:661-663`).
+`skills/running-a-software-workflow/lib/preflight.cjs:718-720`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:182-195`). The command can still
@@ -393,7 +396,7 @@ whole frame changes at every frame, such as random full-frame motion.
 
 With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
 manifest, after the steps of the checks and outside `put_back.steps`
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1520-1521`, `:1913-1915`).
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1535-1536`, `:1953-1956`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
 `/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
 run variables that the demo scripts list in `variables`. A type action of the variable
@@ -406,9 +409,22 @@ folder, and copies the film, captions and frames of each scenario to
 `QORY_STEP_OUTPUT/<id>/`, and for the evidence `pictures` the pictures too. When
 demo-reviewer finds a step that a picture cannot show, `record-demos` pushes that film. It
 writes the status and output of each scenario to `.qory/film-steps.json`, the step's result
-file (`skills/running-a-software-workflow/verbs/film.cjs:1081-1120`). In `record-demos`,
-`film result <id>` prints that output and exits with that status (`:1110-1148`), and
+file (`skills/running-a-software-workflow/verbs/film.cjs:1124-1165`). In `record-demos`,
+`film result <id>` prints that output and exits with that status (`:1174-1207`), and
 `film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
+
+Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
+them into the page while it records, so the film needs no later step
+(`skills/running-a-software-workflow/lib/browser.cjs:442-517`). They take no click, move no
+element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
+starts, so the ring shows also when the click opens another page. The ring has the colour of
+`highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
+`inputs.json`, so `lock` writes the colour into the step's command as
+`film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
+form (`verbs/film.cjs:153-172`, `types/acceptance-lock.cjs:1530-1545`). With no colour, or
+one that is longer than 64 characters, has a character other than a letter, a digit, a space
+and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
+`oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
 
 ## The verb screens
 
@@ -428,13 +444,15 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:395-463`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:417-486`):
 
-- `## Summary`: `Commit: <HEAD>. Review rounds: <N>.`, where `<N>` is
-  the highest round number. Each other folder of the run with a row of the build ledger adds
-  `Commit in <name>: <HEAD of that folder>.` before `Review rounds`, in the order of its
-  first row, and `## Steps` then has a column `Folder`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:409-429`). `steps` of
+- `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
+  done. **2 of 3 acceptance checks** green.": the steps whose newest pass is done, and the
+  locked checks green on the head, as the column `Head` of `## Checks` has them. With no
+  locked check, the second sentence is "The work item has no acceptance criteria." or "The
+  build has no acceptance check.". Each other folder of the run with a row of the build
+  ledger adds a column `Folder` to `## Steps`, empty for the working folder
+  (`skills/running-a-software-workflow/lib/report-build.cjs:400-415`, `:431-461`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:140-167`). qory maps each
@@ -445,18 +463,19 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:395-463`):
   newest done row `checks` of the ledger has its criterion in `already_met`, else `red`
   when the lock has `failed_with` above 0, else `unknown`. `Head` is its result in the
   newest clean record of `run locked` on the head.
-- `## Counts`: a table with `Replayed steps`, the sum of `replays` of the ledger rows;
+- `## Counts`: three points, `Replayed steps`, the sum of `replays` of the ledger rows;
   `Review rounds`, as in the summary; and `Returns`, the rounds with a blocking finding.
 - `## Not run`: a line `- <step>, pass <N>: <state>` for each ledger row that is not
-  `done`, or `None.`.
+  `done`, or `Every step is done.`.
+- A section with nothing to list has one short line, such as `No reply.` or `Nothing.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:398-404`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:420-426`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:211-227`, `:379-392`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:216-232`, `:384-397`).
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the

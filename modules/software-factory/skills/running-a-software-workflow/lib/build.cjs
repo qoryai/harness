@@ -19,7 +19,7 @@ module.exports = (lib) => {
     Missing, cut, headings, isObject, isRow, parseJson, quote, readFile, same, sections, table,
     topSections, lines, lacks, sentenceParts, short: brief, schema, moduleSource,
     COMMAND_COLUMNS, checkoutFiles, placeholders, plainLine, rerunFields, rowNumbers, sharedFile,
-    testFiles, testsRule, testKinds, pathKinds,
+    testFiles, testsRule, testKinds, pathKinds, withRerun,
   } = lib;
   // The kinds of the rows of ## Commands that plans had before the repository's qory.yaml set
   // these commands: a stored plan may still have them, and no reader reads them.
@@ -134,12 +134,13 @@ module.exports = (lib) => {
 
   // sectionTable returns the table of part, a section of file, whose header is columns, or
   // null after a finding. Each other table in the section is a finding, because no check
-  // reads its rows, and so is a second table with the columns.
+  // reads its rows, and so is a second table with the columns. A table of commands without
+  // the column Rerun reads as withRerun returns it.
   function sectionTable(run, file, part, columns) {
     const tables = [];
     for (let place = 0; place < part.lines.length;) {
       const found = isRow(part.lines[place]) ? table(part.lines, place) : null;
-      if (found) tables.push(found);
+      if (found) tables.push(columns === COMMAND_COLUMNS ? withRerun(found) : found);
       place = found ? found.end : place + 1;
     }
     const wanted = tables.filter((one) => same(one.header, columns));

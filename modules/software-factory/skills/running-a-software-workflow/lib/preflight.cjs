@@ -1,6 +1,9 @@
 // The preflight: before the first demo of the app, it checks the parts of the dev container
-// that a demo of the app needs, and writes a point run_again with its fix for each part that
-// is missing, so that the session ends with escalate (checks.cjs end):
+// that a demo of the app needs. When a part whose fix is Qory's, a tool such as a browser, is
+// missing and the run has an outbox folder, it writes fault.json with the fix of each missing
+// part, so that the run stops as a fault of the factory (checks.cjs end). Otherwise it writes
+// a point run_again with its fix for each missing part, so that the session ends with
+// escalate:
 // 1. the tool of the demo surface, such as a browser, which its replay program looks for;
 // 2. the app: the serve command of the build plan starts it, and a GET of the address of
 //    the line "App address:" in the Summary of the plan returns a response;
@@ -84,7 +87,10 @@ const TEXTS = {
   }),
 };
 // The first line of the finding of each part: the step for the session, within 100
-// characters, where the fix of a point may be longer.
+// characters, where the fix of a point may be longer. With fault.json, FAULT_FIRST takes the
+// place of POINTS_FIRST, also in the first line of the result of a replay program.
+const POINTS_FIRST = 'End the session with points.json:';
+const FAULT_FIRST = 'End the session with fault.json:';
 const FIRST = {
   browser: 'End the session with points.json: the dev container has no browser.',
   broken: 'End the session with points.json: the browser of the dev container failed.',
@@ -99,6 +105,10 @@ const FIRST = {
 // missing is the tool of the demo surface that the machine lacks.
 const KIND = { missing: 'outside', browser: 'outside', signIn: 'outside', signInSetup: 'setup',
   app: 'setup', outside: 'setup' };
+// The kinds whose fix is Qory's, a tool of the dev container, such as a browser that is missing
+// or failed: with an outbox folder, they stop the run with fault.json. The fix of each other
+// kind is a setting of the workspace or a change to the repository, so it stays a point.
+const QORY_KINDS = new Set(['missing', 'browser']);
 const FALLBACK = {
   app: 'the serve command of the build plan',
   signIn: 'the sign-in variables of the demo scripts',
@@ -146,8 +156,8 @@ const joined = (names) => (names.length < 2 ? names.join('')
 const cause = (words) => `Cause: ${words}.`;
 
 module.exports = (lib) => {
-  const { Context, Missing, Run, isObject, lacks, parseJson, plural, pointCheck, readFile,
-    schema, short, writeJson, MAX_POINTS } = lib;
+  const { Context, FAULT, Missing, Run, faultFile, isObject, lacks, parseJson, plural,
+    pointCheck, readFile, schema, short, writeJson, MAX_POINTS } = lib;
   const branches = require('./branch-commits.cjs')(lib);
 
   // withCause returns what read returns. A Missing that read throws gets the line of the
@@ -444,25 +454,51 @@ module.exports = (lib) => {
       ...unique.map((one) => one.text)])]);
   }
 
+  // saveFault writes reason to fault.json of root, in place of any file there, and adds it to
+  // the list of writtenFile, so that a later call that passes removes that file.
+  function saveFault(root, reason) {
+    writeJson(path.join(root, FAULT), { reason });
+    let before = [];
+    try {
+      before = JSON.parse(fs.readFileSync(writtenFile(root), 'utf8'));
+    } catch {
+      // No list yet, or one that cannot be read: this reason starts it.
+    }
+    fs.mkdirSync(path.dirname(writtenFile(root)), { recursive: true });
+    writeJson(writtenFile(root), [...new Set([...(Array.isArray(before) ? before : []), reason])]);
+  }
+
   // writtenFile returns the path of the file that lists the texts of the points that preflight
-  // wrote to points.json of root.
+  // wrote to points.json of root, and the reasons that it wrote to fault.json of root.
   const writtenFile = (root) => path.join(root, '.reports', 'preflight', 'points-written.json');
 
   // clearPoints removes from points.json of root the points that an earlier preflight wrote,
-  // and the file when no point is left: a retry that passes leaves no point of the fault that
-  // it repaired, so that no later end of the session reads a stale one. A point that another
-  // step wrote stays.
+  // and the file when no point is left, and fault.json of root when an earlier preflight wrote
+  // its reason: a retry that passes leaves no point or fault.json of the fault that it
+  // repaired, so that no later end of the session reads a stale one. A point or fault.json
+  // that another step wrote stays.
   function clearPoints(root) {
     const file = path.join(root, 'points.json');
     let written;
-    let list;
     try {
       written = JSON.parse(fs.readFileSync(writtenFile(root), 'utf8'));
+    } catch {
+      return;
+    }
+    if (!Array.isArray(written)) return;
+    const fault = path.join(root, FAULT);
+    try {
+      if (written.includes(JSON.parse(fs.readFileSync(fault, 'utf8')).reason)) fs.rmSync(fault);
+    } catch {
+      // No fault.json, or one that cannot be read: it stays as it is.
+    }
+    let list;
+    try {
       list = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch {
       return;
     }
-    if (!Array.isArray(written) || !Array.isArray(list)) return;
+    if (!Array.isArray(list)) return;
     const left = list.filter((one) => !(one && written.includes(one.text)));
     if (left.length) writeJson(file, left);
     else fs.rmSync(file, { force: true });
@@ -550,23 +586,25 @@ module.exports = (lib) => {
     ({ kind: 'missing', part, first, why, point: { text, action: 'run_again', fix } });
 
   // preflight checks the parts and returns { status, findings, last, points }. root is the
-  // artifact folder of the session, which gets points.json and the log of the serve command.
+  // artifact folder of the session, which gets fault.json or points.json and the log of the
+  // serve command. inputs is the path of the inputs file of the run, or undefined.
   // serve is null, or { command, url, cwd } of the build plan. scripts are the demo scripts.
   // replay is null, or the replay program of the demo surface. With no serve, it checks only
   // the tool of the surface, with toolCheck, or with no replay, the browser.
   // io.preflight may set browsers, the paths and names to look for, the times startMs,
   // actionMs, signedInMs, browserMs and maxMs, the most for the runner, and proc, the folder
   // of the process table for the runner.
-  function preflight(io, root, { serve, scripts, replay }) {
+  function preflight(io, root, { serve, scripts, replay, inputs }) {
     if (!serve) {
       const none = ', and no app or sign-in: the build plan has no serve command';
       if (!replay) {
-        return ended(root, ['the browser'], findBrowser(io.env, (io.preflight || {}).browsers)
-          ? [] : [{ kind: 'browser', part: 'the browser', why: 'No browser such as ' +
-            '/usr/bin/chromium exists on this machine.' }], none);
+        const browser = findBrowser(io.env, (io.preflight || {}).browsers);
+        return ended(root, inputs, ['the browser'], browser ? [] : [{ kind: 'browser',
+          part: 'the browser', why: 'No browser such as /usr/bin/chromium exists on this ' +
+            'machine.' }], none);
       }
       const tool = toolCheck(io, replay);
-      return ended(root, [tool.part], tool.missing ? [missingOf(tool.missing)] : [], none);
+      return ended(root, inputs, [tool.part], tool.missing ? [missingOf(tool.missing)] : [], none);
     }
     const options = io.preflight || {};
     const setups = signInSetups(scripts);
@@ -602,14 +640,17 @@ module.exports = (lib) => {
       found.push(...signInFound(setups, results).map((one) => (one.kind === 'outside'
         ? { ...one, value: { address: serve.url, origin: one.value.origin } } : one)));
     }
-    return ended(root, did, found, !setups.length
+    return ended(root, inputs, did, found, !setups.length
       ? ', and no sign-in: no demo script types a variable in its setup' : '');
   }
 
   // ended returns the result of preflight for did, the parts that it checked, and found, what
-  // it found missing: with nothing found, it clears points.json, and its last line ends with
-  // passed, else it writes a point for each found part.
-  function ended(root, did, found, passed) {
+  // it found missing: with nothing found, it clears points.json and fault.json, and its last
+  // line ends with passed. A part of QORY_KINDS is a fault of the factory, not a decision for
+  // a member: when one is found and the inputs file at inputs gives an outbox folder, it writes
+  // fault.json with the text and fix of the point of each found part as its reason, also of a
+  // part of another kind, since the fault stops the run. Else it writes a point for each.
+  function ended(root, inputs, did, found, passed) {
     const checked = `Checked ${joined(did)}`;
     if (!found.length) {
       clearPoints(root);
@@ -617,9 +658,25 @@ module.exports = (lib) => {
         `${passed}.` };
     }
     const points = found.map((one) => one.point || pointOf(one.kind, one.value));
-    savePoints(root, points);
-    const findings = found.map((one, at) => `${one.first || FIRST[one.kind]}\n${one.why}\n` +
-      `The fix of its point: ${points[at].fix}\nKind: ${KIND[one.kind]}`);
+    const stop = found.some((one) => QORY_KINDS.has(one.kind)) && Boolean(faultFile(inputs));
+    if (stop) saveFault(root, points.map((one) => `${one.text} ${one.fix}`).join(' '));
+    else savePoints(root, points);
+    const first = (one) => {
+      const line = one.first || FIRST[one.kind];
+      return stop && line.startsWith(POINTS_FIRST)
+        ? `${FAULT_FIRST}${line.slice(POINTS_FIRST.length)}` : line;
+    };
+    const findings = found.map((one, at) => `${first(one)}\n${one.why}\n` +
+      `The fix${stop ? '' : ' of its point'}: ${points[at].fix}\nKind: ${KIND[one.kind]}`);
+    // With fault.json, the last line is the line that ends the session, as the line of a stop
+    // of running-checks/SKILL.md: "The run stopped at the app check, because <cause>.", with
+    // the cause of each part from its first line, joined with "and".
+    if (stop) {
+      const causes = [...new Set(found.map((one) => (one.first || FIRST[one.kind])
+        .replace(/^End the session with [a-z]+\.json: /, '').replace(/\.$/, '')))];
+      return { status: 1, findings, points, last: 'The run stopped at the app check, because ' +
+        `${joined(causes)}.` };
+    }
     const parts = new Set(found.map((one) => one.part)).size;
     return { status: 1, findings, points, last: `${checked}: ${parts} of ` +
       `${plural(did.length, 'part')} ${parts === 1 ? 'is' : 'are'} missing, and ` +

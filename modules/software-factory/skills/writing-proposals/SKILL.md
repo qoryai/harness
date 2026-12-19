@@ -37,7 +37,7 @@ follows `## Track`, and "Another folder" adds `## Commands in <name>` after it.
 
 It follows the section "Markdown documents" of `artifact-text`, with its parts under
 `## Proposed solution`, except: the section "Limits" replaces its rules on the summary, the
-first paragraph of the background, a part's picture and points, and the word limit; the
+first paragraph of the background, a part's points, and the word limit; the
 section "Write the proposal" replaces its rule that every other line stays byte for byte;
 and a part opens with its destination line, as the section "Targets" lists.
 
@@ -49,12 +49,11 @@ outcome of the change.
 - The summary is the outcome only, written last from the parts. When a part stays open, its
   last sentence names each such part, such as "The start date waits for an answer."
 - The background starts with one paragraph on why the work exists.
-- The proposed solution opens with the recommendation in one sentence, then a table
-  "Alternative" | "Why not" for the alternatives you weighed. Each "Why not" states a cost
-  or a fact.
-- Each part has its picture, then points, one outcome per point. A single change is one
-  sentence, the part's first point, with no picture and no reason for having none.
-- Each row of a Today/After table changes something.
+- The proposed solution opens with the recommendation in one sentence, then one point per
+  alternative you weighed, `**<alternative>**: <why not>.` Each reason states a cost or a
+  fact.
+- Each part has points, one outcome per point, after its picture when it has one. A single
+  change is one sentence, the part's first point.
 
 ## Leave out
 
@@ -220,15 +219,14 @@ library or tool works, use web search and web fetch where the runtime has them.
 
 ## Pictures
 
-Each part starts with one picture, as `artifact-text` lists:
-a Mermaid diagram, a wireframe as the section "Wireframes" lists, or a Today/After table.
-Load ${qory:skills/visuals} before you draw or change a diagram or a wireframe, and draw by
-its rules. If it cannot be loaded, report `blocked`. Never draw a system architecture. A
-diagram that no word concerns stays as it is.
+A part may start with one picture, as `artifact-text` lists: a Mermaid diagram, or a
+wireframe as the section "Wireframes" lists. Load ${qory:skills/visuals} before you draw or
+change a diagram or a wireframe, and draw by its rules. If it cannot be loaded, report
+`blocked`. Never draw a system architecture. A diagram that no word concerns stays as it is.
 
-A code block is no picture. Add one after the picture of its part only when a person cannot
-understand the change without it: existing text from a file under `## Sources`, or a short
-sketch.
+A code block is no picture. Add one, after the picture of its part when it has one, only when
+a person cannot understand the change without it: existing text from a file under
+`## Sources`, or a short sketch.
 
 ## Wireframes
 
@@ -264,13 +262,13 @@ package and each other change. `managing-dependencies` defines a main package, a
 blocker. Each package that a person asks to move is a main package.
 
 - State the direction and its evidence in the recommendation.
-- Show each main package and each pair that moves in one Today/After table, one row each,
-  with "moves with" and the main package in the row of a pair, such as "View library, moves
-  with the framework | 2.2.5 | 2.3.1". A main package with no pair that moves is a single
-  change.
+- Show each main package and each pair that moves in one point each, with its version
+  today, an arrow and its version after, and with "moves with" and the main package in the
+  point of a pair, such as "**View library**, moves with the framework: 2.2.5 → 2.3.1". A
+  main package with no pair that moves is a single change.
 - Add one point on a blocker: "No blocker found in the 4.2.0 release notes and
   requirements.", or the blocker you found.
-- Write no other row or point on a package, and no change of behaviour.
+- Write no other point on a package, and no change of behaviour.
 - Propose the standard track. No kind of the section "The track" covers a manifest or a
   lockfile, so a move to newer versions never takes the fast track.
 

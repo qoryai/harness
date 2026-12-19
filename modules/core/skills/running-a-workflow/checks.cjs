@@ -120,7 +120,11 @@
 // report `<agent>-<n>.md`, except in a review session, when the file of --inputs has
 // qory.review_session. It checks no text of a report. It counts its failed checks in
 // `.reports/end.json`, and an end.json that cannot be read, or whose count is not a whole
-// number of 0 or more, counts as the last check. At the third, it writes `points.json` with
+// number of 0 or more, counts as the last check. At the third, a session of a workflow under
+// ends_without_verdict in a round before the last ends with no verdict first. Else, unless the
+// session recorded a verdict other than passed, when the outbox folder of qory.outbox takes
+// the file, it writes fault.json there with its first finding, runs no verdict and exits 0.
+// Otherwise it writes `points.json` with
 // one point run_again for each kind of problem that it found, after each point of a
 // `points.json` that exists and passes the check of a point, at most 20 in all, runs
 // `run verdict escalate --points <folder>/points.json`, and exits 0 so that the session can
@@ -128,7 +132,8 @@
 // points.json is in session/ of that folder in place of <folder>, and check points takes it
 // there. All
 // these commands use /qory/qory, or qory from PATH when /qory/qory does not exist.
-// starts.json, local.json, results.json, end.json, points.json, points-<name>.json, the locks
+// starts.json, local.json, results.json, end.json, points.json, fault.json,
+// points-<name>.json, the locks
 // starts.json.lock and results.json.lock with their .break files, the
 // draft that lock <file> fills, the files of the ledger and `.reports/preflight/serve.log`,
 // the output of the command that the verb preflight of the registry starts, are the only

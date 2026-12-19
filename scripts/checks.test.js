@@ -1613,7 +1613,8 @@ test('spec: a point "Mockup screen:" has exactly one screen id and no other word
 });
 
 test('spec: no image, also inside code; a wireframe drawn in text stays with the reviewer', () => {
-  const part = (text) => fixture(['spec.md', '- Stays: the rest', `${text}\n\n- Stays: the rest`]);
+  const part = (text) => fixture(['spec.md', '## Not in this work item',
+    `${text}\n\n## Not in this work item`]);
   // one asserts the finding as the only one.
   const one = (result, pattern) => {
     fails(result, pattern);
@@ -3462,9 +3463,8 @@ test('a word that asks for a screen the spec lacks: the spec writer can add its 
   assert.match(read('agents/spec-writer.md'),
     /under "A screen that a person asks for", with a `Mockup screen:` line/);
   // A spec with a new part for the screen and a new criterion for it passes the checks.
-  const part = '\n### Export screen\n\n| Rule | Today | After |\n|---|---|---|\n' +
-    '| Export of the saved replies | Not stated | A screen lists the replies to export |\n\n' +
-    '- Mockup screen: `export-replies`.\n';
+  const part = '\n### Export screen\n\n- Mockup screen: `export-replies`.\n' +
+    '- A screen lists the **saved replies** to export.\n';
   const root = fixture(['spec.md', '\n## Sources', `${part}\n## Sources`],
     editCriteria((data) => {
       data.criteria.push({ id: 'ac-5', text: 'The export screen lists the saved replies.',
@@ -3587,20 +3587,20 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
     'skills/writing-proposals/SKILL.md': [
       'such as each package that a person asks to move.',
       'Each package that a person asks to move is a main package.',
-      'with "moves with" and the main package in the row of a pair',
+      'with "moves with" and the main package in the point of a pair',
       'stays in the proposal, except in a move to newer versions, as the section "A move to ' +
         'newer versions" lists.',
       '## A move to newer versions When the work moves packages to newer versions',
       'Add one point on a blocker: "No blocker found in the 4.2.0 release notes and ' +
         'requirements.", or the blocker you found.',
-      'Write no other row or point on a package, and no change of behaviour.',
+      'Write no other point on a package, and no change of behaviour.',
       'No kind of the section "The track" covers a manifest or a lockfile, so a move to newer ' +
         'versions never takes the fast track',
     ],
     'skills/checking-proposals/SKILL.md': [
       'A package that a person asks to move is a main package, as `managing-dependencies` ' +
         'lists.',
-      'a row or point on another package than the main packages and their pairs, besides the ' +
+      'a point on another package than the main packages and their pairs, besides the ' +
         'point on a blocker, or a list of changes of behaviour, is a finding marked `writer`, ' +
         '`no direction` and `no break`',
     ],
@@ -3613,7 +3613,7 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       'Write each version as a number, never as a range, such as "the newest release inside ' +
         'its range".',
       'add "moves with" and the main package to its name',
-      'The table of `### Versions` is one rule with one criterion',
+      'The points of `### Versions` are one rule with one criterion',
       'Write each possible conflict in the background, after its first paragraph',
       'A rule rests on a page of the proposal\'s `sources.json`, or on a page that you read in ' +
         'this run and list under `## Sources`',
@@ -3625,7 +3625,7 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       'a technology or a plan, except a package, its version and a setting that a move to ' +
         'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
-      'The table of a `### Versions` part is one rule, with one criterion.',
+      'The points of a `### Versions` part are one rule, with one criterion.',
     ],
     'agents/spec-writer.md': [
       'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
@@ -3643,9 +3643,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'version, such as a framework\'s router, or the new version of the main package ' +
         'requires it at a version that the target\'s version does not meet.',
       'Never decide that packages move together from their names alone',
-      'Never ask about it, in an open or a decided question, and never offer an option, an ' +
-        'alternative or a row of the table "Alternative" and "Why not" that keeps it at its ' +
-        'old version.',
+      'Never ask about it, in an open or a decided question, and never offer an option or an ' +
+        'alternative that keeps it at its old version.',
       'Read the release notes and the requirements of the main package\'s new version for a ' +
         'blocker. Check no other package one by one',
       'The proposal lists each main package and each pair that moves, and no other package.',
@@ -3716,14 +3715,13 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   const GUARD = /A web query or a fetched address .*? or an address you found in the target\./;
   const guard = (file) => GUARD.exec(read(file))[0];
   assert.equal(guard('agents/spec-writer.md'), guard('agents/proposal-writer.md'));
-  // The spec of the example passes the checks: a Versions part with a row per package, a
+  // The spec of the example passes the checks: a Versions part with a point per package, a
   // setting in another part, and a possible conflict in the background.
-  const versions = '\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n' +
-    '| Framework | 4.1.3 | 4.2.0 |\n| Router, moves with the framework | 4.1.3 | 4.2.0 |\n' +
-    '| View library, moves with the framework | 2.2.5 | 2.3.1 |\n' +
-    '| Date library | 3.0.1 | 3.0.4 |\n\n' +
-    '### Settings\n\n| Rule | Today | After |\n|---|---|---|\n' +
-    '| Image-size option | Old name | New name |\n';
+  const versions = '\n### Versions\n\n- **Framework**: 4.1.3 → 4.2.0\n' +
+    '- **Router**, moves with the framework: 4.1.3 → 4.2.0\n' +
+    '- **View library**, moves with the framework: 2.2.5 → 2.3.1\n' +
+    '- **Date library**: 3.0.1 → 3.0.4\n\n' +
+    '### Settings\n\n- **Image-size option**: old name → new name\n';
   const root = fixture(['spec.md', '\n## Sources', `${versions}\n## Sources`],
     ['spec.md', '(https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k).\n',
       '(https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k).\n\nPossible conflict: ' +
@@ -3745,8 +3743,8 @@ test('a spec leaves internal work out of every summary, question, rule, point an
     'and mark a stored criterion on internal work removed, as Ids lists.'));
   assert.ok(writing.includes('Withdraw a decided question on internal work.'));
   const checking = read('skills/checking-specs/SKILL.md');
-  assert.ok(checking.includes('unless the writer\'s questions or a `Stays:` point cover it, or ' +
-    'it is internal work.'));
+  assert.ok(checking.includes('unless the writer\'s questions or a point of `## Not in this ' +
+    'work item` cover it, or it is internal work.'));
   assert.ok(checking.includes('No summary, question, rule, point or criterion is on internal ' +
     'work, such as lint, type checks, a build, passing tests or CI, also when the ticket asks ' +
     'for it.'));
@@ -7502,6 +7500,59 @@ test('command: a folder that git does not ignore, also one there before the call
     /^Undo the change to src\/new\.txt: command stray may not change it\./);
 });
 
+test('command: {module} of a row is the folder of its module, in single quotes', () => {
+  // Catches: a row that cannot reach the script that its module ships, because the command
+  // runs in the checkout and a folder with a space or a quote breaks the shell words.
+  const name = "it's a module";
+  const row = { name: 'tool', when: ['fake.lock'], writes: ['manifest.json'],
+    command: `${process.execPath} {module}/tool.cjs \${module}`,
+    arguments: { pattern: '[a-z]+', max: 1 } };
+  const plugin = changeModules({ [name]: [row] });
+  const folder = path.join(path.dirname(plugin), name);
+  fs.writeFileSync(path.join(folder, 'tool.cjs'), "require('node:fs').writeFileSync(" +
+    "'manifest.json', JSON.stringify({ at: __dirname, args: process.argv.slice(2) }));");
+  const checkout = changeCheckout();
+  const got = changeCall(plugin, checkout, ['tool', 'word']);
+  assert.equal(got.status, 0, got.out);
+  // ${module} is no placeholder: the shell reads it as a variable, which is empty here.
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(checkout, 'manifest.json'), 'utf8')),
+    { at: folder, args: ['word'] });
+  // The record has the command of the row as the module wrote it.
+  const runs = path.join(got.artifacts, '.reports', 'runs');
+  const record = JSON.parse(fs.readFileSync(path.join(runs, fs.readdirSync(runs)
+    .find((one) => one.endsWith('.json'))), 'utf8'));
+  assert.equal(record.command, row.command);
+});
+
+test('commands: lists the change commands whose when applies, after the check commands', () => {
+  // Catches: a planner and a developer who learn the names of the change commands only from
+  // the exit 3 of a name that no module offers.
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const line = (name) => `change | ${name} | ${process.execPath} ${FAKE_TOOL} ${name} | ` +
+    'module: fake';
+  const checkout = changeCheckout();
+  const listed = ['add', 'echo', 'stray', 'fail'].map(line);
+  const bare = commands(plugin, checkout);
+  assert.equal(bare.status, 0, bare.out);
+  assert.deepEqual(bare.lines, [...listed, 'No module offers check commands.']);
+  // An untracked file that git does not ignore counts for when, as the verb command reads it.
+  fs.writeFileSync(path.join(checkout, 'fake.config.json'), '{}');
+  assert.deepEqual(commands(plugin, checkout).lines,
+    [...['add', 'echo', 'generate', 'stray', 'fail'].map(line),
+      'No module offers check commands.']);
+  // Of two rows of one name in a module, the first that applies counts, and the check lines
+  // come first.
+  const both = changeModules({ fake: [fakeRow('add', { when: ['none.lock'] }), fakeRow('add')] });
+  fs.writeFileSync(path.join(path.dirname(both), 'fake', 'check-commands.json'), JSON.stringify([
+    { kind: 'serve', when: ['fake.lock'], command: 'fake serve',
+      address: 'http://localhost:3000' }]));
+  assert.deepEqual(commands(both, checkout).lines, [
+    'serve | fake serve | none | none | none | none | module: fake',
+    'App address: http://localhost:3000', line('add')]);
+  // A change-commands.json that breaks its schema exits 3.
+  assert.equal(commands(changeModules({ fake: '[{"name": "add"}]' }), checkout).status, 3);
+});
+
 // ---- Inputs that the checks cannot use -----------------------------------------------------
 
 test('review comments with no index.json exit 3', () => {
@@ -8139,14 +8190,17 @@ function template(skill, start, end, fill = []) {
     text.slice(from, to + end.length));
 }
 
-test('lock questions: the point of a store that lacks the lock passes the check of points', () => {
+// A store that lacks the newest lock is a fault of Qory: the run stops with the line, and with
+// no outbox folder the line is the one point, so it passes the check of points.
+test('lock questions: a store that lacks the lock stops the run with its line', () => {
   const skill = 'workflow-write-acceptance-checks';
+  assert.ok(flatSkill(skill).includes('start no writer, and stop the run as "Failures" of ' +
+    '`running-a-workflow` lists, with "Qory lacks the newest acceptance lock'));
+  assert.ok(!flatSkill(skill).includes('person who runs Qory'));
   const text = template(skill, '"Qory lacks the newest acceptance lock', 'checks."')
     .slice(1, -1);
-  const fix = template(skill, '"Tell the person who runs Qory."', '').slice(1, -1);
-  assert.equal(fix, 'Tell the person who runs Qory.');
   const root = blockedRun({ report: null, question: null,
-    points: [{ text, action: 'run_again', fix }] });
+    points: [{ text, action: 'run_again' }] });
   passes(check(root, 'points', path.join(root, 'points.json')));
 });
 
@@ -11582,6 +11636,37 @@ test('end: a points.json that breaks its rules is a finding, and its third check
   assert.equal(verdicts(args).length, 2);
 });
 
+// The third failed check is a fault of the factory, not a decision for a member: with an
+// outbox folder, it stops the run with fault.json in place of the points, also beside the
+// points that the session wrote for a member, which wait until the run is fixed.
+test('end: with an outbox, the third failed check stops the run beside points of the session', () => {
+  const root = fixture();
+  started(root, {});
+  const answer = { text: 'The spec does not say who sees the new price.', action: 'answer',
+    question: 'q3' };
+  const list = [answer, { ...answer, question: 'q1' }, AGAIN_POINT];
+  write(root, 'points.json', list);
+  older(root);
+  const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
+  fs.mkdirSync(outbox, { recursive: true });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
+  const { args, env } = stub();
+  const run = () => call({ cwd: tmp, plugin: RUN_PLUGIN, env }, ['end', root, '--inputs', inputs]);
+  const first = run();
+  fails(first, /^Fix the 1 finding of points\.json in the lines after this one:$/);
+  assert.match(first.lines.at(-1), /; check 1 of 3\. Fix them, then end again\. At check 3, the run stops with fault\.json\.$/);
+  fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
+  older(root);
+  const third = run();
+  passes(third);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
+  assert.match(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
+    /^The run stopped at the end check, because the session could not fix this in 3 checks: Fix the 1 finding of points\.json/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')), list);
+  assert.deepEqual(verdicts(args), []);
+});
+
 test('end: an Explore run that escalates with a run_again point and answer points', () => {
   // As after review findings that Explore could not settle: the first point run_again, and
   // an answer point for the open question that a person finding became.
@@ -12273,10 +12358,10 @@ test('end: with no point to write, the third failed check ends with no verdict',
   assert.match(verdicts(qory.args)[0], ESCALATED);
 });
 
-// With an outbox folder, the third failed check of a judging session that recorded no verdict
-// writes fault.json there, also in a round before the last, so that the run stops as a fault of
-// the harness and never reads as succeeded. In the last round, an unfinished line escalates.
-test('end: with no point to write and an outbox, the third failed check writes fault.json', () => {
+// With an outbox folder, the third failed check of a judging session writes fault.json there,
+// in a round before the last and in the last round, where an unfinished line would else reach a
+// member, so that the run stops as a fault of the harness and never reads as succeeded.
+test('end: with an outbox, the third failed check writes fault.json in place of a point', () => {
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
   const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
@@ -12295,16 +12380,17 @@ test('end: with no point to write and an outbox, the third failed check writes f
   later.run();
   assert.match(later.run().lines.at(-1), /; check 3 of 3, so end sends no verdict\.$/);
   assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
-  // In the last round, the line that the registry has under unfinished still escalates.
+  // In the last round, the line that the registry has under unfinished would reach a member:
+  // the fault stops the run in its place.
   const LINE = 'The notes could not be written.';
   const last = ending(true, 2, `unfinished: { 'write-notes': ${JSON.stringify(LINE)} },`);
-  assert.match(last.run().lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/);
+  assert.match(last.run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
   last.run();
-  assert.match(last.run().lines.at(-1), /; check 3 of 3, so the run ends: wrote 1 point /);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(last.root, 'points.json'), 'utf8')),
-    [{ text: LINE, action: 'run_again' }]);
-  assert.match(verdicts(last.qory.args)[0], ESCALATED);
-  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+  assert.match(last.run().lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json /);
+  assert.equal(fs.existsSync(path.join(last.root, 'points.json')), false);
+  assert.deepEqual(verdicts(last.qory.args), []);
+  assert.ok(fs.existsSync(path.join(outbox, 'fault.json')));
+  fs.rmSync(path.join(outbox, 'fault.json'));
   // In a round before the last, the fault stops the run: a later round would fail the same way.
   const { root, qory, run } = ending(true, 1);
   assert.match(run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
@@ -13126,15 +13212,36 @@ test('end: a missing outputs.json with an outbox that end cannot use writes no f
     'such folder, is a finding as any other: the run still escalates.'));
 });
 
-test('end: an agent that fails the end check three times still escalates with points', () => {
+// A session that fails the end check three times is a fault of the factory: with an outbox
+// folder, the run stops with fault.json, and no point reaches a member.
+test('end: an agent that fails the end check three times stops the run with fault.json', () => {
   const { root, outbox, args, run } = faultRun();
   assert.equal(run().status, 1);
   assert.equal(run().status, 1);
   const third = run();
   passes(third);
-  assert.match(third.lines.at(-1), THIRD_CHECK);
-  assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`]);
-  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
+  assert.deepEqual(verdicts(args), []);
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  assert.match(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
+    /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
+});
+
+// A judging session records passed before it ends. qory reads fault.json once the session ends,
+// whatever verdict it recorded, so the third failed check stops the run there too.
+test('end: after a recorded passed, the third failed check stops the run with fault.json', () => {
+  const qory = sessionsQory({ 1: { verdict: 'passed' } });
+  const { root, outbox, args, run } = faultRun(undefined, { qory: { ...qory,
+    env: inSession(qory, '1') } });
+  assert.match(run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
+  assert.equal(run().status, 1);
+  const third = run();
+  passes(third);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
+  assert.deepEqual(verdicts(args), []);
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  assert.match(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
+    /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
 });
 
 test('end: with no inputs file or no outbox, a fault.json changes nothing', () => {
@@ -13206,15 +13313,97 @@ test('end: when the outbox folder takes no fault.json, the run ends through poin
 test('Failures: a stop of the checks script writes fault.json in place of points', () => {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  assert.ok(text.includes('When `qory.outbox` of the input file is an absolute path, write ' +
-    'that line to `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file ' +
-    'there, and run `<skill folder>/checks.cjs end <folder> --inputs <input file>`.'));
+  assert.ok(text.includes('To stop the run with a line: when `qory.outbox` of the input file ' +
+    'is an absolute path, write the line to `<folder>/fault.json` as `{"reason": "<the line>"}`, ' +
+    'in place of any file there, and run `<skill folder>/checks.cjs end <folder> --inputs ' +
+    '<input file>`.'));
+  // A checks script that cannot run cannot run end either, nor can the end hook: the line goes
+  // to the outbox folder, where qory reads it.
+  assert.ok(text.includes('When the checks script cannot run, write it as `{"reason": "<the ' +
+    'line>"}` to `fault.json` in the folder `qory.outbox` of the input file instead, and run ' +
+    'no `end`.'));
+  // A start that fails and a Blocked: line of no known form are faults of the platform, not
+  // decisions for a member: they stop the run as the checks script does, and no point tells
+  // the member to reach the person who runs Qory.
+  assert.ok(text.includes('For a start that fails, or a "Blocked:" line of a form that no ' +
+    'skill of your workflow lists, stop the run with the line.'));
+  assert.ok(!text.includes('person who runs Qory'));
+  // An input file that cannot be read, a first pull and a push that fail are Qory's too.
+  for (const line of ['stop the run with "The run could not read the ticket\'s input file',
+    'stop the run with "The run could not pull the artifacts of the work item."',
+    'stop the run with "The run could not push its <output>."']) {
+    assert.ok(text.includes(line), line);
+  }
   // A refused end leaves fault.json in the artifact folder, and the end hook's end call takes
   // it to the outbox, as stopsOnFault shows: points.json and an escalate would stop that.
   assert.ok(text.includes('Then, also when `end` is refused or fails, write no `points.json`, ' +
     'run no verdict command, and end the session with the line of the stop'));
   assert.ok(text.includes('When `qory.outbox` is no absolute path, end as "Points" lists, with ' +
     'the line of the stop and no more calls.'));
+});
+
+test('Failures: a push still refused and rules that cannot load stop the run in each workflow',
+  () => {
+  // Catches: a store that refuses a push three times, or a harness whose rules do not load,
+  // sent to a member as a point. Neither has a fix in the workspace or the repository.
+  const read = (name) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', name,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const STOP = 'stop the run as "Failures" of `running-a-workflow` lists, with ';
+  for (const [name, line] of [
+    ['workflow-verify-implementation', '"The run could not push its verification."'],
+    ['workflow-implement-fast-track', '"The run could not push its build report."'],
+    ['workflow-implement-plan', '"The run could not push its build report."'],
+    ['workflow-record-demos', '"The run could not push its demo evidence."']]) {
+    assert.ok(read(name).includes(STOP + line), name);
+  }
+  assert.ok(read('workflow-analyze-request').includes('`run-artifacts` cannot be loaded: stop ' +
+    'the run with "The run could not load the rules it needs, so it pushed no proposal."'));
+  // A start of an agent that fails is Qory's too; a finding that stays keeps its point.
+  assert.ok(read('workflow-implement-plan').includes('When a start of an agent fails, or the ' +
+    'push fails, run `step end plan failed`, then stop the run as "Failures" of ' +
+    '`running-a-workflow` lists, with that line.'));
+  assert.ok(read('workflow-plan-implementation').includes('When the push fails, run `step end ' +
+    'plan failed` and ' + STOP + '"The run could not push its demo scenarios."'));
+  assert.ok(read('workflow-review-implementation').includes('When the pull fails, or the file ' +
+    'still does not exist, ' + STOP + '"The review didn\'t start: the acceptance criteria ' +
+    'couldn\'t be read."'));
+});
+
+test('Failures: rules or a checks script that cannot load write fault.json to the outbox',
+  () => {
+  // Catches: a session that cannot load running-a-workflow, or whose checks script cannot
+  // load, sent to a member as a point. Neither can take the route of "Failures", which runs
+  // that script, so the line itself writes the file where qory reads it. A review session
+  // has no outbox folder, so its line ends the session alone.
+  const dir = path.join(MODULES, 'software-factory/skills');
+  const read = (name) => fs.readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const WRITE = ', after you write it as `{"reason": "<the line>"}` to `fault.json` in the ' +
+    'folder `qory.outbox` of the input file when that is an absolute path.';
+  const START = /end the session with "The run could not load the rules it needs[^"]*"/g;
+  const workflows = fs.readdirSync(dir).filter((name) => name.startsWith('workflow-'));
+  const reviews = ['workflow-review-fast-track', 'workflow-review-implementation',
+    'workflow-review-verification'];
+  let count = 0;
+  for (const name of workflows) {
+    const text = read(name);
+    assert.equal(text.includes('end with "The run could not load the rules it needs'),
+      reviews.includes(name), name);
+    for (const found of text.matchAll(START)) {
+      assert.ok(text.startsWith(WRITE, found.index + found[0].length), `${name}: ${found[0]}`);
+      count += 1;
+    }
+  }
+  assert.equal(count, 14);
+  for (const [name, line] of [
+    ['workflow-implement-plan', '"The run could not load the rules for a demo script, so it ' +
+      'wrote no demo script."'],
+    ['workflow-record-demos', '"The run stopped at the list of demos to film, because its ' +
+      'format checks could not load."'],
+    ['workflow-verify-implementation', '"The run stopped at the matrix of the verification, ' +
+      'because its format checks could not load."']]) {
+    assert.ok(read(name).includes(`end the session with ${line}${WRITE}`), name);
+  }
 });
 
 test('The end: the result on the Run page claims only what the records show', () => {
@@ -13383,22 +13572,81 @@ test('end: a registry that cannot load stops no fault.json from reaching the out
   assert.equal(run().status, 3);
 });
 
-test('Failures: an exit 1 of the checks script ends as Points, with no fault.json', () => {
-  // The fault of "Failures" covers only a refusal, a script that cannot run, and exits 2 and 3.
+test('Failures: a developer with no tool for the step stops the run, not a member point', () => {
+  // Catches: a missing tool of the factory reported as a change to the build plan, a criterion
+  // or a "needs <type>" line, each of which ends with a point for a member.
+  const read = (...parts) => fs.readFileSync(path.join(MODULES, 'software-factory', ...parts),
+    'utf8').replace(/\s+/g, ' ');
+  for (const agent of ['software-developer.md', 'software-debugger.md']) {
+    assert.ok(read('agents', agent).includes('- If no command you may run can make a file or ' +
+      'change that the step needs, change no file, and report `Blocked: no tool can <what>`.'),
+      agent);
+  }
+  // The form starts with no "needs", so "Failures" never takes it for a missing artifact; the
+  // workflows list no form for it, so it stops the run as a Blocked: line of no known form.
+  assert.ok(read('skills', 'workflow-implement-plan', 'SKILL.md').includes('Any other ' +
+    '`blocked` report ends the run as "Failures" lists.'));
+  assert.ok(read('skills', 'workflow-implement-fast-track', 'SKILL.md').includes('Any other ' +
+    '`blocked` report: run `step end <step> failed --report <file>`, then end as "Failures" ' +
+    'lists.'));
+  assert.ok(read('skills', 'workflow-fix-failed-checks', 'SKILL.md').includes('- For a line ' +
+    '`Blocked: no tool can` or `Blocked: the checks cannot read the build plan`, run no later ' +
+    'check, and stop the run with the line of "Any other case" of "Failures" of ' +
+    '`running-a-workflow`.'));
+});
+
+test('Failures: a developer whose run cannot read the build plan stops the run, not a member ' +
+  'point', () => {
+  // Catches: an exit 3 of a run on the format of the build plan reported as a change to the
+  // build plan, which sends a planner that cannot fix the format and ends with a member point.
+  const read = (...parts) => fs.readFileSync(path.join(MODULES, 'software-factory', ...parts),
+    'utf8').replace(/\s+/g, ' ');
+  const line = '`Blocked: the checks cannot read the build plan`';
+  for (const agent of ['software-developer.md', 'software-debugger.md']) {
+    const text = read('agents', agent);
+    const rule = '- If a `run` exits with 3 and its first line is `Push a build plan that ' +
+      `passes its check.\`, change no file, and report ${line}.`;
+    assert.ok(text.includes(rule), agent);
+    // The rule comes before the line for a change to the build plan, which it replaces here.
+    assert.ok(text.indexOf(rule) < text.indexOf('`Blocked: needs a change to the build plan:'),
+      agent);
+  }
+  // The first line is that of a build plan that the run cannot read.
+  const plan = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'plan.cjs'), 'utf8');
+  assert.ok(plan.includes("fix: 'Push a build plan that passes its check.'"));
+  // The form starts with no "needs"; implement-plan and the fast track list no form for it,
+  // and fix-failed-checks stops the run with it.
+  assert.ok(read('skills', 'workflow-implement-plan', 'SKILL.md').includes('Any other ' +
+    '`blocked` report ends the run as "Failures" lists.'));
+  assert.ok(read('skills', 'workflow-implement-fast-track', 'SKILL.md').includes('Any other ' +
+    '`blocked` report: run `step end <step> failed --report <file>`, then end as "Failures" ' +
+    'lists.'));
+  for (const name of ['workflow-implement-plan', 'workflow-implement-fast-track']) {
+    assert.ok(!read('skills', name, 'SKILL.md').includes('the checks cannot read'), name);
+  }
+  assert.ok(read('skills', 'workflow-fix-failed-checks', 'SKILL.md').includes('- For a line ' +
+    `\`Blocked: no tool can\` or ${line}, run no later check, and stop the run with the line ` +
+    'of "Any other case" of "Failures" of `running-a-workflow`.'));
+});
+
+test('Failures: an exit 1 of the checks script writes fault.json to the outbox, but not in ' +
+  'a review session', () => {
+  // An exit 1 is a script that cannot load or a disk with no room: Qory's to fix, not a
+  // member's, and the session writes the stop where qory reads it. A review session has no
+  // outbox folder, so its exit 1 stays a point.
   const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const WRITE = ', after you write it as `{"reason": "<the line>"}` to `fault.json` in the ' +
+    'folder `qory.outbox` of the input file when that is an absolute path.';
   for (const [name, text] of [
-    ['running-a-software-workflow', 'When `changes` exits with 1, end as "Points" lists, with ' +
-      '"The run stopped at the ' +
-      'comparison of the criteria with the acceptance lock, because its format checks could ' +
-      'not load."'],
+    ['running-a-software-workflow', 'When `changes` exits with 1, end the session with "The ' +
+      'run stopped at the comparison of the criteria with the acceptance lock, because its ' +
+      'format checks could not load."' + WRITE],
     ['workflow-review-implementation', 'With 1, start no member, and end as "Points" lists, with ' +
       '"The run stopped at the start of the reviewers, because the disk has no room for their ' +
       'copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
       'script.'],
-    ['workflow-verify-implementation', 'With 1, end as "Points" lists, with "The run stopped at ' +
-      'the matrix of the verification, because its format checks could not load." With another ' +
-      'status, end as "Failures" lists for the checks script.'],
   ]) {
     assert.ok(skill(name).includes(text), `${name}: ${text}`);
   }
@@ -13767,11 +14015,12 @@ test('end-gate writes no fault.json when end.json records a verdict of the sessi
     return;
   }
   const { check } = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
-  // A session that ends through "Points": end fails three checks and stores escalate, and
-  // records its version for session 2 in end.json.
+  // A session that ends through "Points": with no outbox folder, end fails three checks and
+  // stores escalate, and records its version for session 2 in end.json.
   const qory = escalated();
   qory.env = { ...qory.env, QORY_SESSION: '2' };
   const ended = faultRun(undefined, { qory });
+  composed.writeInputs(ended.inputs, { qory: { run_id: 'run-1', harness_extensions: {} } });
   assert.equal(ended.run().status, 1);
   assert.equal(ended.run().status, 1);
   assert.match(ended.run().lines.at(-1), /so the run ends: .* escalate exited with 0/);

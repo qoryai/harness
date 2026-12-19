@@ -5923,6 +5923,49 @@ test('lock writes the step film with demo scenarios and an app, and only film ha
   }
 });
 
+test('lock writes the highlight of the run into the command of the step film, and a check reads it back only in that form', () => {
+  // Catches: a step film that draws its click rings in the harness's colour while the run gives
+  // Qory Apiary's, a highlight that breaks out of the quotes of the command, and a stored
+  // command that a check of the lock takes in another form.
+  const work = working();
+  const draft = clone(DRAFT);
+  draft.commit = commitAll(work);
+  const filmOf = (highlight) => {
+    const qory = homeRun(servedRoot());
+    const file = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
+    writeJson(file, { ...readJson(file), ...(highlight === undefined ? {} : { highlight }) });
+    const result = lock(servedRoot(), work, draft, qory);
+    exitsWith(result, 0);
+    return readJson(result.file);
+  };
+  const bare = 'node /opt/qory/harness/modules/core/skills/running-a-workflow/checks.cjs ' +
+    'film steps';
+  const written = filmOf('oklch(55% 0.2 250)');
+  assert.equal(written.step_manifest.steps.at(-1).command,
+    `${bare} --highlight 'oklch(55% 0.2 250)'`);
+  // None, or one of other characters or longer than 64, gives the step the harness's.
+  for (const other of [undefined, "red'; rm -rf ~; '", 'x'.repeat(65), 7, '-x']) {
+    assert.equal(filmOf(other).step_manifest.steps.at(-1).command, bare, JSON.stringify(other));
+  }
+  const verifyWith = (command) => {
+    const doc = clone(written);
+    doc.step_manifest.steps.at(-1).command = command;
+    const root = servedRoot();
+    stored(root, 1, doc);
+    return verify(root, work);
+  };
+  exitsWith(verifyWith(`${bare} --highlight 'oklch(55% 0.2 250)'`), 0);
+  // Another valid colour passes too: the lock that a run wrote holds the colour of that run.
+  exitsWith(verifyWith(`${bare} --highlight '#1d4ed8'`), 0);
+  exitsWith(verifyWith(bare), 0);
+  for (const command of [`${bare} --highlight 'red'; touch x '`, `${bare} --highlight red`,
+    `${bare} --highlight 'red' && true`, `${bare} --highlight '${'x'.repeat(65)}'`]) {
+    const result = verifyWith(command);
+    exitsWith(result, 1);
+    assert.match(result.lines[0], /the step manifest differs from the lock/, command);
+  }
+});
+
 // The image resolver of the plugin docker-compose, which its app-images.json names.
 const RESOLVER = 'node /opt/qory/harness/modules/docker-compose/resolve-images.cjs';
 

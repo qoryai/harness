@@ -12,6 +12,26 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a read run may not run, such as `rm`, `git push`, `git -C`, `curl` and `npm`. qory denies
   them in the settings of a walled read run on Codex and on Claude Code.
   `docs/read-access.md` lists what still gets through.
+- Each demo film of the software factory shows a cursor, and at each click a ring that
+  spreads and fades, drawn into the page while the film records. The ring has the colour of
+  `highlight` in the run's inputs, which Qory Apiary sets, and else `oklch(62% 0.15 70)`.
+  The acceptance lock writes the colour into the command of the step `film`, as `film steps
+  --highlight '<colour>'`; a colour longer than 64 characters, with a character other than a
+  letter, a digit, a space and `# % . , ( ) / -`, or with `-` first gives the default. The
+  pictures of steps and pages show neither mark. In a film, each click waits 250 ms after its ring starts, so
+  the ring shows also when the click opens another page.
+- The `images` plugin of the software factory offers the change command `image`, which
+  writes a resized copy of a PNG, JPEG, WebP or GIF image of the checkout with ffmpeg:
+  `checks.cjs command image logo.png logo-small.webp 200 50`. Its script refuses a path
+  outside the checkout, a link, a path with a newline, a path in `.git`, an output in
+  `.qory/` or in a path that git ignores, another format such as SVG, and a size that is no
+  whole number from 1 to 16383. WebP needs an ffmpeg with the `libwebp` encoder.
+- The `command` of a row of `change-commands.json` may have `{module}`, which the verb
+  `command` fills with the folder of the module, so a row runs a script that its module
+  ships. A row with an empty `when` applies to every checkout.
+- The verb `commands` lists the change commands that the modules offer for the checkout,
+  one line `change | <name> | <command> | module: <name>` each, after the check commands,
+  so the planner sees them.
 - A module adds a language to the proofs of "a comment", "a text value in a code file" and
   "a look-only change" with one file: `parsers/<id>.cjs` at the top of its folder, which
   names its file extensions, modes, the parser packages or the interpreter that it needs,
@@ -51,7 +71,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   rerun template: `rerun`, and the column `Rerun` after `Result format`, a command or
   `none`. Each failed test runs once more alone with the template, filled with its `{file}`,
   `{classname}` and `{name}` as arguments of the shell, under the limits of the reruns by
-  file. Every `## Commands` table of a build plan and a proposal has the column.
+  file. A planner writes the column in every `## Commands` table of a build plan and a
+  proposal; a table without it reads as `Rerun` `none` in each row, and `implement-plan` may
+  add the column with `none` to such a build plan.
 - A check whose output says that a variable is not set runs once more, on the start commit:
   `run <kind> --start` runs it in a copy of the checkout outside the working folder, with the
   files that git ignores, and removes the copy. When it is red there too for the same
@@ -2840,6 +2862,32 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Specs and proposals read as short points in place of tables. A spec opens with a summary
+  of two or three sentences with the key words in bold, and each part is short points, one
+  rule each. A change to something that exists reads in its point as old → new, such as
+  9:00 to 17:00 → 8:00 to 20:00; no table has "Today" and "After" columns, and no point says
+  "None" or "Not stated" for what is new. A table is only for a grid. Each text that the
+  product shows is quoted once, in the language of the document, with each translation in
+  brackets after it. A spec's exclusions are the points of one section,
+  `## Not in this work item`, before `## Sources`, in place of `Stays:` points in each part,
+  and a spec has at most 1,000 words without its sources. A `### Versions` part and a
+  proposal's move to newer versions list each package as old → new. A proposal part needs
+  no picture, and its alternatives are points, `**<alternative>**: <why not>.`, in place of
+  the table "Alternative" | "Why not". A decision record opens with `## Summary` of two or
+  three sentences.
+- Every Markdown text that members read follows the section "Markdown that members read" of
+  `artifact-text`: the point first, a heading per part with short points, bold key words,
+  quotes set apart, and a table only for a grid, with no column of how things are today and
+  no "None" for what is new. That covers the documents, the context of a question, a reply,
+  demo scenarios, the walkthrough, the build plan and the text of a change. A heading, line,
+  section or table whose form a skill sets, because a program reads it, keeps that form.
+- The build report of the standard track opens with a summary for a person, from the
+  records alone, such as "**3 of 4 steps** done. **2 of 3 acceptance checks** green." in
+  place of "Commit: <head>. Review rounds: 2.". The commits stay in `## Steps` and the
+  rounds in `## Review rounds` and `## Counts`. `## Counts` lists its three counts as points
+  in place of a `Count | Value` table. A section with nothing to list has one short line,
+  such as "No reply.", "No open finding.", "Every step is done." or "Nothing.", in place of
+  "None." or "none", on both tracks. `## Steps` and `## Checks` stay tables.
 - The proof of a Python file runs the `python3` of the PATH, 3.9 or later, in place of
   `/usr/bin/python3`, and the proof of a shell file needs `/bin/bash` 5.0 or later. An older
   one stops the check with exit 3 and "Run the proof where <interpreter> <version> or later
@@ -4690,6 +4738,40 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Every software run has the change command `image`: the `software` stack includes the
+  `images` plugin. Remove `images` from `harness.modules` of a `qory.yaml` that extends the
+  `software` stack, or the compose stops with "Remove one of the two sources of module
+  images."
+- When a `run` exits with 3 and "Push a build plan that passes its check.", the developer
+  and the debugger report `Blocked: the checks cannot read the build plan`, and the run
+  stops with `fault.json` in `implement-plan` and `fix-failed-checks`. Before, they reported
+  a change to the build plan, and the run sent it back to the planner.
+- When the work moves a tool, such as Playwright, and the binary of its new version, such as
+  a browser, is missing, the developer runs the change command, then the check. Before, the
+  developer stopped as blocked and did not move the tool.
+- The third failed end check writes `fault.json` to the outbox folder in place of points, so
+  that the run pauses as a problem in Qory, also after a recorded `passed`, when its findings
+  have points, when the workflow's line under `unfinished` applies, and beside a
+  `points.json` of the session. Before, the session escalated with those points to a member.
+  A session of a workflow under `ends_without_verdict` in a round before the last still ends
+  with no verdict first, and a session that recorded another verdict still escalates.
+- `preflight` with an outbox folder in `--inputs` writes `fault.json` when the browser or the
+  tool of the demo surface is missing or fails, with the fix of each missing part, and the
+  session stops the run with "The run stopped at the app check, because <cause>.". Before,
+  each part became a point for a member. A sign-in, an app that did not start and a page
+  outside the app stay points, since their fix is a workspace variable or a change to the
+  repository.
+- A start of an agent that fails, a `Blocked:` line of a form that no skill of the workflow
+  lists, an input file that cannot be read, a first pull that fails, a push that is still
+  refused or a later step that fails stop the run with `fault.json`, as a stop of the checks
+  script does, so that the run pauses as a problem in Qory, in each workflow. So do a pull
+  of the acceptance criteria that fails, a store that lacks the newest acceptance lock, a
+  preflight that exits 3 while demo scripts are written, and a film that lacks a tool.
+  Rules of the run or a checks script that cannot load or run stop the run too: the session
+  writes `fault.json` to the outbox folder itself, when it has one. A developer or debugger
+  that no tool lets make a file of the step reports `Blocked: no tool can <what>`, which
+  stops the run. Before, each became a point for a member, some with the fix "Tell the
+  person who runs Qory.".
 - A project that moves to a newer Playwright gets the Chromium build that the new version
   needs. The module `playwright` sets `fetch` in `qory-module.yaml` to
   `node_modules/.bin/playwright install chromium`. The install of a locked step runs the

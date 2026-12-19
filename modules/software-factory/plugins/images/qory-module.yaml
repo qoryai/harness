@@ -1,0 +1,6 @@
+apiVersion: qory.dev/v1alpha1
+name: images
+description: >-
+  The plugin of the software factory for images: the change command image, which writes a
+  resized copy of a raster image of the checkout with ffmpeg.
+egress: []

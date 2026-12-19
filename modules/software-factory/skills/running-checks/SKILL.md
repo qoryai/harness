@@ -1,6 +1,6 @@
 ---
 name: running-checks
-description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change, revert an attempt, check the dev container before the first demo of the app, or add a package or generate a file with the change command of a module, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove, revert-attempt, preflight and command of the checks script, when each runs, what counts as red, and the time limits.
+description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change, revert an attempt, check the dev container before the first demo of the app, or add a package, generate a file or make a file from another one with the change command of a module, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove, revert-attempt, preflight and command of the checks script, when each runs, what counts as red, and the time limits.
 ---
 
 # Running checks
@@ -151,9 +151,17 @@ checkout: Verify runs the locked checks first.". Follow the line.
 The output of the serve command is in `.reports/preflight/serve.log` of the artifact folder.
 With no `serve` command in the build plan, `preflight` checks the browser alone.
 
-For each missing part, `preflight` writes a point `run_again` with its fix to `points.json`
-of the artifact folder, and exits 1. Then change no code: run `check points` on
-`points.json`, and end the session.
+When a part is missing, `preflight` exits 1. Change no code.
+
+- When the browser or the tool of the demo surface is missing or fails, and the file that
+  you gave `--inputs` has an absolute `qory.outbox`, `preflight` writes the fix of each
+  missing part to `fault.json` of the artifact folder, and its last line starts with "The
+  run stopped at". Run `<skill folder>/checks.cjs end <artifact folder> --inputs <that
+  file>`. Then, also when `end` is refused or fails, write no `points.json`, run no verdict
+  command, and end the session with that last line.
+- Otherwise `preflight` writes a point `run_again` with its fix to `points.json` of the
+  artifact folder for each missing part: run `check points` on `points.json`, and end the
+  session.
 
 Exit 3 means that an input is missing or the check did not finish. The line of the output
 that starts with `Cause:` contains the cause, in the words of the line that ends the run,
@@ -236,8 +244,9 @@ Run each call of `preflight`, `demo run` and `film pages` with a tool timeout of
 ## Change commands
 
 `command <name> [<argument>...] --inputs <path>` runs a change command that a module offers,
-such as the one that adds a package or generates a migration. Only the developer and the
-debugger run it, and they add a package or generate a file only with this verb.
+such as the one that adds a package or generates a migration. A change command can also make
+a file from another one, such as a resized image. Only the developer and the debugger run
+it, and they add a package or generate a file only with this verb.
 
 1. Give the name, such as `add`. An unknown name exits 3 and lists the names.
 2. Give each argument as a separate word, with no leading `-`.

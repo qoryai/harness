@@ -47,6 +47,19 @@ const POPUP_MS = 2000;
 // The outside of a page whose new window has no request yet, or one to the app's origin.
 const NEW_WINDOW = 'a new window';
 
+// The colour of the click ring of a film when the run gives none or one that HIGHLIGHT_TEXT
+// refuses: the light --q-ring of Qory Apiary (apiary assets/css/app.css:124).
+const HIGHLIGHT = 'oklch(62% 0.15 70)';
+// A highlight is one CSS colour of 1 to 64 characters, as the run's inputs bound it. It lands
+// in the shell command of the step film and in the page that a film records, so it may have
+// only these characters: no quote, semicolon, brace, colon or backslash. It may not start with
+// -, which film steps would read as a flag.
+const HIGHLIGHT_TEXT = /^(?!-)[A-Za-z0-9 #%.,()/-]{1,64}$/;
+
+// highlightOf returns value when HIGHLIGHT_TEXT takes it, else fallback.
+const highlightOf = (value, fallback = HIGHLIGHT) =>
+  (typeof value === 'string' && HIGHLIGHT_TEXT.test(value) ? value : fallback);
+
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 // limited resolves as promise does, or rejects with an Error of why after ms.
@@ -426,6 +439,83 @@ const FOCUSED = `(() => {
     focused: Boolean(el && active && !frame && (active === el || el.contains(active))) };
 })()`;
 
+// The size in px of the click ring at its widest, and the time in ms that it spreads and fades.
+const RING_PX = 56;
+const RING_MS = 700;
+// The time in ms that a click of a film waits after its ring starts, so that the ring shows
+// spread also when the click opens another page, which ends the ring.
+const RING_HOLD_MS = 250;
+
+// The script that draws the marks of a film: an arrow cursor with its tip at x, y and, with
+// ring, a ring in colour that spreads from there and fades, and resolves RING_HOLD_MS after
+// the ring starts. With shown false, it hides the marks, and with shown true it shows them
+// again, and draws nothing. The marks are in a closed shadow root of the element qory-marks
+// after the body, fixed over the window and hidden from screen readers: they take no click,
+// move no element, and no selector of the page reaches inside them. The element is a manual
+// popover, shown again at each mark, so it paints above each modal dialog and popover of the
+// page, which no z-index does. Each style is set through the CSSOM, which a Content Security
+// Policy of the page allows. For a colour that the browser does not read, the ring has
+// fallback.
+const MARKS = `(x, y, colour, fallback, ring, shown) => {
+  const key = Symbol.for('qory.marks');
+  const set = (el, styles) => {
+    for (const [name, value] of Object.entries(styles)) {
+      el.style.setProperty(name, value, 'important');
+    }
+  };
+  let marks = window[key];
+  if (typeof shown === 'boolean') {
+    if (marks) set(marks.host, { visibility: shown ? 'visible' : 'hidden' });
+    return;
+  }
+  if (!marks || !marks.host.isConnected) {
+    const host = document.createElement('qory-marks');
+    host.setAttribute('aria-hidden', 'true');
+    host.popover = 'manual';
+    set(host, { all: 'initial', position: 'fixed', inset: '0', 'pointer-events': 'none',
+      'z-index': '2147483647', overflow: 'hidden', visibility: 'visible' });
+    const root = host.attachShadow({ mode: 'closed' });
+    const svg = 'http://www.w3.org/2000/svg';
+    const cursor = document.createElementNS(svg, 'svg');
+    for (const [name, value] of [['width', '20'], ['height', '27.5'], ['viewBox', '0 0 16 22']]) {
+      cursor.setAttribute(name, value);
+    }
+    const arrow = document.createElementNS(svg, 'path');
+    for (const [name, value] of [['d', 'M1 1 L1 17.5 L5.2 13.6 L8.1 20.2 L11 18.9 L8.2 12.5 ' +
+      'L13.9 12.5 Z'], ['fill', '#000'], ['stroke', '#fff'], ['stroke-width', '1.4'],
+      ['stroke-linejoin', 'round']]) {
+      arrow.setAttribute(name, value);
+    }
+    cursor.append(arrow);
+    set(cursor, { position: 'fixed', display: 'none', overflow: 'visible' });
+    root.append(cursor);
+    document.documentElement.append(host);
+    marks = { host, root, cursor };
+    window[key] = marks;
+  }
+  try {
+    if (marks.host.matches(':popover-open')) marks.host.hidePopover();
+    marks.host.showPopover();
+  } catch {
+    // A browser with no popover keeps the marks at the top z-index.
+  }
+  set(marks.cursor, { display: 'block', left: (x - 1.25) + 'px', top: (y - 1.25) + 'px' });
+  if (!ring) return;
+  const paint = CSS.supports('color', colour) ? colour : fallback;
+  const one = document.createElement('div');
+  set(one, { position: 'fixed', left: (x - ${RING_PX / 2}) + 'px', top: (y - ${RING_PX / 2}) + 'px',
+    width: '${RING_PX}px', height: '${RING_PX}px', 'box-sizing': 'border-box',
+    'border-radius': '50%', border: '3px solid ' + paint });
+  one.style.setProperty('box-shadow', '0 0 12px 4px color-mix(in srgb, ' + paint +
+    ' 55%, transparent)', 'important');
+  marks.root.insertBefore(one, marks.cursor);
+  one.animate([{ transform: 'scale(0.35)', opacity: 1 },
+    { transform: 'scale(0.9)', opacity: 0.9, offset: 0.45 },
+    { transform: 'scale(1.1)', opacity: 0 }], { duration: ${RING_MS}, easing: 'ease-out' })
+    .finished.catch(() => {}).then(() => one.remove());
+  return new Promise((resolve) => { setTimeout(resolve, ${RING_HOLD_MS}); });
+}`;
+
 // One tab of the app, in a new browser context that no other Page shares. It dismisses each
 // dialog of the page, such as an alert, which would stop the page until a person closes it.
 // With an origin, which page({ origin }) or guard sets, the page fails the load of each
@@ -445,11 +535,18 @@ class Page {
     this.origin = null;
     this.outside = null;
     this.loads = 0;
+    // The colour of the marks of a film, which showMarks sets, or null for no marks; and the
+    // place of the last click, where a new document gets the cursor.
+    this.marks = null;
+    this.pointer = null;
     // The new windows that wait for their first request, each a promise.
     this.popups = new Set();
     this.handler = (message) => {
       if (message.sessionId !== this.sessionId) return;
-      if (message.method === 'Page.loadEventFired') this.loads += 1;
+      if (message.method === 'Page.loadEventFired') {
+        this.loads += 1;
+        if (this.marks && this.pointer) this.mark(this.pointer, false);
+      }
       if (message.method === 'Page.javascriptDialogOpening') {
         this.send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {});
       }
@@ -587,8 +684,29 @@ class Page {
     }
   }
 
+  // showMarks makes each later click draw the cursor and a ring in colour, as MARKS draws them,
+  // for a film: colour when highlightOf takes it, else HIGHLIGHT.
+  showMarks(colour) {
+    this.marks = highlightOf(colour);
+  }
+
+  // mark draws the cursor at { x, y }, with ring the ring too. A page that cannot run the
+  // script, as during a load, gets no marks, and the click goes on.
+  async mark({ x, y }, ring) {
+    this.pointer = { x, y };
+    const args = JSON.stringify([x, y, this.marks, HIGHLIGHT, ring]);
+    await this.evaluate(`(${MARKS})(...${args})`).catch(() => {});
+  }
+
   async click(target, ms) {
-    const { x, y } = await this.locate(target, ms);
+    let { x, y } = await this.locate(target, ms);
+    if (this.marks) {
+      await this.mark({ x, y }, true);
+      // The element can move while the ring spreads, so the click takes its place again.
+      const again = await this.locate(target, ms);
+      if (again.x !== x || again.y !== y) await this.mark(again, false);
+      ({ x, y } = again);
+    }
     await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
     await this.send('Input.dispatchMouseEvent',
       { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
@@ -641,10 +759,20 @@ class Page {
   }
 
   // screenshot returns the PNG, or with format jpeg the JPEG, of the window of the page, as a
-  // Buffer.
-  async screenshot(format = 'png') {
-    const { data } = await this.send('Page.captureScreenshot', { format, quality: 80 });
-    return Buffer.from(data, 'base64');
+  // Buffer. The marks of a film show only with marks true, as in a frame of the film.
+  // shortcut: the film can have a frame without the marks while a picture is taken; replace
+  // when a reviewer reports the flicker.
+  async screenshot(format = 'png', { marks = false } = {}) {
+    const hide = Boolean(this.marks) && !marks;
+    const shown = (value) => this.evaluate(`(${MARKS})(...${JSON.stringify(
+      [0, 0, null, null, false, value])})`).catch(() => {});
+    if (hide) await shown(false);
+    try {
+      const { data } = await this.send('Page.captureScreenshot', { format, quality: 80 });
+      return Buffer.from(data, 'base64');
+    } finally {
+      if (hide) await shown(true);
+    }
   }
 
   // screencast calls onFrame with the JPEG, a Buffer, of each frame that the page paints, until
@@ -674,5 +802,5 @@ class Page {
   }
 }
 
-module.exports = { BROWSERS, BROWSER_START_MS: START_MS, Browser, FLAGS, NEW_WINDOW, Page,
-  findBrowser, keyOf, limited, originOf };
+module.exports = { BROWSERS, BROWSER_START_MS: START_MS, Browser, FLAGS, HIGHLIGHT, NEW_WINDOW,
+  Page, findBrowser, highlightOf, keyOf, limited, originOf };

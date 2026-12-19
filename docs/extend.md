@@ -104,13 +104,13 @@ If a tool of your module uses a credential, list its variable in the module, as 
 
 ## Use a plugin of the software factory
 
-This repository exports ten plugins of the software factory, one per tool: `typescript`,
-`react`, `nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql`, `redis` and
-`docker-compose`. Each plugin is a module for a tool of software work, so the ten sit below
-the factory, in
-`modules/software-factory/plugins/`. The `software` stack lists none of them. A
-repository that extends the `software` stack lists the modules of its tools under
-`modules`, by name:
+This repository exports eleven plugins of the software factory: `typescript`, `react`,
+`nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql`, `redis`, `docker-compose`
+and `images`. Each plugin is a module for a tool of software work, so the eleven sit below
+the factory, in `modules/software-factory/plugins/`. The `software` stack lists `images` and
+none of the other plugins, because the command `image` of `images` applies to every
+checkout. A repository that extends the `software` stack lists the modules of its other
+tools under `modules`, by name:
 
 ```yaml
 apiVersion: qory.dev/v1alpha1
@@ -121,6 +121,9 @@ harness:
     - source: {git: https://github.com/qoryai/harness, ref: <commit>, module: react}
     - source: {git: https://github.com/qoryai/harness, ref: <commit>, module: typescript}
 ```
+
+If it also lists `images`, the compose stops with "Remove one of the two sources of module
+images."
 
 Use the same `<commit>` in each line. List the most specific module first, such as `nextjs`
 before `react` and `typescript`: an agent gets at most 3 role notes at a start, in the
@@ -192,6 +195,9 @@ A `targeted` row may have `rerun`, the command that runs one failed test alone, 
 `{classname}` and `{name}` from the fields of the failed test that the reader returns, and
 passes each value as an argument, never as shell text. A failed test whose field is null
 gets no rerun, and the check is red. Without `rerun`, a failed test runs again by its file.
+A `## Commands` table of a build plan or a proposal written before the column `Rerun` reads
+as `Rerun` `none` in each row. A change to such a build plan in `implement-plan` may add the
+column, with `none` in each row.
 
 A format that no composed module reads is red, and the finding lists the formats that the
 modules read. Two modules that ship one format stop the run with exit 3.

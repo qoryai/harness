@@ -20,7 +20,7 @@ module.exports = (lib) => {
   const {
     COMMAND_COLUMNS, Context, Missing, artifactFolder, brief, globs, isObject, isRow, lines,
     PLACEHOLDER, RERUN_FIELDS, placeholders, plainLine, quote, readFile, rowNumbers, sections,
-    table, testFiles,
+    table, testFiles, withRerun,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -107,7 +107,7 @@ module.exports = (lib) => {
       one.folder !== '.');
 
   // trackFiles returns the text of each code span of change, the exact change of the fast
-  // track, where writing-proposals (SKILL.md:133: "Write each changed file in a code span")
+  // track, where writing-proposals (SKILL.md:132: "Write each changed file in a code span")
   // puts each changed file.
   function trackFiles(change) {
     return lib.codeSpans(change)
@@ -192,11 +192,13 @@ module.exports = (lib) => {
 
   // sectionRows returns the rows of the first table of the ## section title of text, each an
   // object by the header's names, or throws when the table has another header, with the fix
-  // and the subject of the cause that lack gives.
+  // and the subject of the cause that lack gives. A table of commands without the column Rerun
+  // reads as withRerun returns it.
   function sectionRows(text, title, columns, lack = BUILD_PLAN_LACK) {
     const part = sections(lines(text), 2).find((one) => one.title === title);
     const start = part ? part.lines.findIndex(isRow) : -1;
-    const found = start < 0 ? null : table(part.lines, start);
+    const read = start < 0 ? null : table(part.lines, start);
+    const found = columns === COMMAND_COLUMNS ? withRerun(read) : read;
     if (!found || found.header.join('|') !== columns.join('|')) {
       throw new Missing(`${lack.fix}\n${lack.has} no table with the columns ` +
         `${columns.join(', ')} under ## ${title}.`);

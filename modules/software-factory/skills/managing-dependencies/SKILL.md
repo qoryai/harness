@@ -25,10 +25,9 @@ that you read in this run. Never decide that packages move together from their n
 ## Packages that move together
 
 A coupled package moves with the main package, to the version that its new version shares or
-requires. Never ask about it, in an open or a decided question, and never offer an option,
-an alternative or a row of the table "Alternative" and "Why not" that keeps it at its old
-version. When a person's word keeps a coupled package back, follow that word, and never ask
-again about a point that a person answered.
+requires. Never ask about it, in an open or a decided question, and never offer an option
+or an alternative that keeps it at its old version. When a person's word keeps a coupled
+package back, follow that word, and never ask again about a point that a person answered.
 
 ## Explore
 
@@ -55,7 +54,7 @@ leave none behind, unless a person's word keeps it back.
 - A coupled package that a spec, a plan or a change leaves at its old version is a finding.
   In a draft, mark it `writer`, never `person`, also for a question or option that keeps it.
   A package that a person's word keeps back is no finding.
-- A proposal of such a move with a row or point on another package than the main packages
-  and their pairs, besides the point on a blocker, is a finding.
+- A proposal of such a move with a point on another package than the main packages and
+  their pairs, besides the point on a blocker, is a finding.
 - A spec that leaves out a package that moves, a settled version or a possible conflict is a
   finding.

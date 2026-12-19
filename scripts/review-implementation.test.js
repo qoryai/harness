@@ -225,8 +225,8 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     '3. `<criteria>` is `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`, ' +
     'with `criteria.version` of `<lock>` as `<V>`. When it does not exist, run `<qory> ' +
     'artifact pull acceptance-criteria --version <V>`. When the pull fails, or the file still ' +
-    'does not exist, end as "Failures" lists, with "The review didn\'t start: the acceptance ' +
-    'criteria couldn\'t be read."');
+    'does not exist, stop the run as "Failures" of `running-a-workflow` lists, with "The ' +
+    'review didn\'t start: the acceptance criteria couldn\'t be read."');
   says(section(WORKFLOW, 'The reviewers'), 'and `<lock>` and `<criteria>`, which ' +
     '`test-reviewer` gets after it, in that order, when they exist.');
   assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-(lock|criteria)/);
@@ -1745,6 +1745,6 @@ test('with no acceptance criteria, the acceptance reviewer gets the change descr
   // A change with criteria has the person's commits too.
   says(section(skill('checking-acceptance'), 'From a change request'), 'With acceptance ' +
     'criteria and a `change-description` in `<start>/index.json`, report in step 4 only ' +
-    'work that a rule or a `Stays:` point rules out, whoever wrote it.');
+    'work that a rule or a point of `## Not in this work item` rules out, whoever wrote it.');
   says(skill('judging-findings'), 'and the lines of "No acceptance criteria".');
 });
