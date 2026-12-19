@@ -10,8 +10,10 @@ checkout, and push and withdraw only `demo-video`, `screenshot` and `demo-eviden
 
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `record-demos`, and in
-"Failures", `<output>` stands for "demo evidence". Without one, start nothing and end with
-"The run could not load the rules it needs, so no demo was filmed."
+"Failures", `<output>` stands for "demo evidence". Without one, start nothing and end the
+session with "The run could not load the rules it needs, so no demo was filmed.", after you
+write it as `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the
+input file when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. `<id>` is a scenario id, such as `scenario-2`, and
@@ -28,9 +30,10 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
    end as "Failures" lists, with "No demo was filmed, because the run has no id."
 2. Run `<skill folder>/checks.cjs film todo`. It prints "To film: <ids>." and "To withdraw:
    <type> <id>, ....", or "none". With 3 and a first line that starts with "End the run,
-   and film nothing: ", film nothing, withdraw nothing, and go to "The end". With 1, end as
-   "Points" lists, with "The run stopped at the list of demos to film, because its format
-   checks could not load."
+   and film nothing: ", film nothing, withdraw nothing, and go to "The end". With 1, end the
+   session with "The run stopped at the list of demos to film, because its format checks
+   could not load.", after you write it as `{"reason": "<the line>"}` to `fault.json` in
+   the folder `qory.outbox` of the input file when that is an absolute path.
 3. For each `<type> <id>` of "To withdraw", run
    `<qory> artifact push <type> --name <id> --withdraw`. With a failure other than 4, end
    as "Failures" lists, with "The run could not withdraw the evidence of a removed demo
@@ -70,8 +73,8 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
 6. Run `<skill folder>/checks.cjs check demo-evidence --inputs <inputs> <folder>/<id>.json`.
    With findings, do the fix in its first line, at most twice. Then push `<qory> artifact
    push demo-evidence --name <id> <folder>/<id>.json`. When a push of steps 4 or 6 is still
-   refused after the third attempt, end with "The run could not push its demo evidence."
-   and record no verdict.
+   refused after the third attempt, stop the run as "Failures" of `running-a-workflow`
+   lists, with "The run could not push its demo evidence."
 
 ## The review
 
@@ -121,9 +124,13 @@ variable <name> has no value".
 
 ## An outside cause
 
-1. Write the film point.
-2. Run `<qory> run verdict escalate --points <folder>/points.json`, after `check points`,
-   and end with the text of the point.
+1. When the first line of the output starts with "Add AGENT_", a workspace variable has no
+   value: write the film point.
+2. Then run `<qory> run verdict escalate --points <folder>/points.json`, after `check
+   points`, and end with the text of the point.
+3. With any other first line, such as "Add ffmpeg to the dev container", the fix is in Qory:
+   write no point, and stop the run as "Failures" of `running-a-workflow` lists, with the
+   text that the film point would have.
 
 ## The end
 

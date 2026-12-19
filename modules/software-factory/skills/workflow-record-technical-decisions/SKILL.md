@@ -8,8 +8,10 @@ description: "Orchestrate one ticket's technical decision record."
 This workflow requires subagents. First load ${qory:skills/run-artifacts},
 ${qory:skills/running-a-workflow}, then ${qory:skills/running-a-software-workflow}. There,
 `<output>` is `decision-record`, `<workflow>` is `record-technical-decisions`, and what
-changed is decision ids. Without one, end with "The run could not load the rules it needs,
-so it pushed no decision record."
+changed is decision ids. Without one, end the session with "The run could not load the
+rules it needs, so it pushed no decision record.", after you write it as
+`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
+when that is an absolute path.
 
 Give the line "Working folder: read" at each start of every agent.
 

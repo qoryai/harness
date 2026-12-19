@@ -11,7 +11,9 @@ verification and records no verdict.
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `verify-implementation`,
 and in "Failures", `<output>` stands for "verification". Without one, start nothing and end
-with "The run could not load the rules it needs, so the change was not verified."
+the session with "The run could not load the rules it needs, so the change was not
+verified.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
+`qory.outbox` of the input file when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
@@ -74,9 +76,11 @@ end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs m
    the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <V>` once. It writes
    `<folder>/verification.json` and prints one last line, "<m> met, <n> not met, <k> not
-   verified at <commit>." With 1, end as "Points" lists, with
-   "The run stopped at the matrix of the verification, because its format checks could not
-   load." With another status, end as "Failures" lists for the checks script.
+   verified at <commit>." With 1, end the session with "The run stopped at the matrix of
+   the verification, because its format checks could not load.", after you write it as
+   `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
+   when that is an absolute path. With another status, end as "Failures" lists for the
+   checks script.
 7. Run `<skill folder>/checks.cjs check verification --inputs <inputs>
    <folder>/verification.json`. With findings and a first line that starts with "Pull
    version", run `<qory> artifact pull acceptance-criteria` and the check once more. With
@@ -86,7 +90,8 @@ end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs m
    verification that the run wrote breaks its format rules."
 8. Push with `<qory> artifact push verification <folder>/verification.json` in every round,
    with no `compare`, whatever its states. When the push is still refused after the third
-   attempt, end with "The run could not push its verification."
+   attempt, stop the run as "Failures" of `running-a-workflow` lists, with "The run could
+   not push its verification."
 9. Do "The walkthrough", then "The end".
 
 ## The walkthrough
