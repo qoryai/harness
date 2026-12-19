@@ -8,7 +8,9 @@ description: "Orchestrate the mockups of one ticket's screens."
 This workflow requires subagents. First load ${qory:skills/run-artifacts},
 ${qory:skills/running-a-workflow}, then ${qory:skills/running-a-software-workflow}. There,
 `<output>` is `mockup`, and `<workflow>` is `draw-mockups`.
-Without one, end with "The run could not load the rules it needs, so it pushed no mockup."
+Without one, end the session with "The run could not load the rules it needs, so it pushed
+no mockup.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
+`qory.outbox` of the input file.
 
 Give the line "Working folder: read" at each start of every agent.
 

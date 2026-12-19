@@ -10,8 +10,9 @@ This workflow requires subagents.
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<output>` is `build-plan`, `<workflow>`
 is `plan-implementation`, and what changed is the `d-N` ids; in "Failures" and "The end",
-`<output>` stands for "build plan". Without one, push nothing and end with "The run could
-not load the rules it needs, so it pushed no build plan."
+`<output>` stands for "build plan". Without one, push nothing and end the session with "The
+run could not load the rules it needs, so it pushed no build plan.", after you write it as
+`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill.
@@ -215,8 +216,10 @@ failed` and end as "Failures" lists.
 
    Then pull.
 
-When a finding stays after the second start of the reviewer, `starts` exits with 1, or the
-push fails, run `step end plan failed` and end as "Failures" lists.
+When a finding stays after the second start of the reviewer, or `starts` exits with 1, run
+`step end plan failed` and end as "Failures" lists. When the push fails, run `step end plan
+failed` and stop the run as "Failures" of `running-a-workflow` lists, with "The run could
+not push its demo scenarios."
 
 When the check at the end of the session prints "Write scenario-N again from its criteria,
 and push the demo scenarios.", do steps 2 to 4 for that scenario, also after "No criterion

@@ -13302,6 +13302,46 @@ test('Failures: a push still refused and rules that cannot load stop the run in 
   }
   assert.ok(read('workflow-analyze-request').includes('`run-artifacts` cannot be loaded: stop ' +
     'the run with "The run could not load the rules it needs, so it pushed no proposal."'));
+  assert.ok(read('workflow-implement-plan').includes('When the push fails, run `step end plan ' +
+    'failed`, then stop the run as "Failures" of `running-a-workflow` lists, with that line.'));
+  assert.ok(read('workflow-plan-implementation').includes('When the push fails, run `step end ' +
+    'plan failed` and ' + STOP + '"The run could not push its demo scenarios."'));
+  assert.ok(read('workflow-review-implementation').includes('When the pull fails, or the file ' +
+    'still does not exist, ' + STOP + '"The review didn\'t start: the acceptance criteria ' +
+    'couldn\'t be read."'));
+});
+
+test('Failures: rules or a checks script that cannot load write fault.json to the outbox',
+  () => {
+  // Catches: a session that cannot load running-a-workflow, or whose checks script cannot
+  // load, sent to a member as a point. Neither can take the route of "Failures", which runs
+  // that script, so the line itself writes the file where qory reads it.
+  const dir = path.join(MODULES, 'software-factory/skills');
+  const read = (name) => fs.readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const WRITE = ', after you write it as `{"reason": "<the line>"}` to `fault.json` in the ' +
+    'folder `qory.outbox` of the input file.';
+  const START = /end the session with "The run could not load the rules it needs[^"]*"/g;
+  const workflows = fs.readdirSync(dir).filter((name) => name.startsWith('workflow-'));
+  let count = 0;
+  for (const name of workflows) {
+    const text = read(name);
+    assert.ok(!text.includes('end with "The run could not load the rules it needs'), name);
+    for (const found of text.matchAll(START)) {
+      assert.ok(text.startsWith(WRITE, found.index + found[0].length), `${name}: ${found[0]}`);
+      count += 1;
+    }
+  }
+  assert.equal(count, 17);
+  for (const [name, line] of [
+    ['workflow-implement-plan', '"The run could not load the rules for a demo script, so it ' +
+      'wrote no demo script."'],
+    ['workflow-record-demos', '"The run stopped at the list of demos to film, because its ' +
+      'format checks could not load."'],
+    ['workflow-verify-implementation', '"The run stopped at the matrix of the verification, ' +
+      'because its format checks could not load."']]) {
+    assert.ok(read(name).includes(`end the session with ${line}${WRITE}`), name);
+  }
 });
 
 test('The end: the result on the Run page claims only what the records show', () => {
@@ -13483,9 +13523,6 @@ test('Failures: an exit 1 of the checks script ends as Points, with no fault.jso
       '"The run stopped at the start of the reviewers, because the disk has no room for their ' +
       'copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
       'script.'],
-    ['workflow-verify-implementation', 'With 1, end as "Points" lists, with "The run stopped at ' +
-      'the matrix of the verification, because its format checks could not load." With another ' +
-      'status, end as "Failures" lists for the checks script.'],
   ]) {
     assert.ok(skill(name).includes(text), `${name}: ${text}`);
   }

@@ -90,7 +90,9 @@ test('the skill starts the members of the group reviewers that panel starts, in 
 });
 
 test('the skill starts no submission-writer and writes no build report or submission text', () => {
-  assert.doesNotMatch(WORKFLOW,
+  // The outbox gets only fault.json of a stop, written as the start line says.
+  const fault = 'to `fault.json` in the folder `qory.outbox` of the input file';
+  assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' ').split(fault).join(''),
     /submission-writer|QORY_SUBMISSION_HANDOFF|qory\.outbox|<outbox>|pull-request\.json/);
   assert.doesNotMatch(WORKFLOW, /report-build|build-report|artifact push/);
   says(WORKFLOW, 'Write nothing in the checkout. Start no agent that is not a reviewer.');
@@ -225,8 +227,8 @@ test('the session passes the acceptance lock to the test reviewer, which judges 
     '3. `<criteria>` is `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`, ' +
     'with `criteria.version` of `<lock>` as `<V>`. When it does not exist, run `<qory> ' +
     'artifact pull acceptance-criteria --version <V>`. When the pull fails, or the file still ' +
-    'does not exist, end as "Failures" lists, with "The review didn\'t start: the acceptance ' +
-    'criteria couldn\'t be read."');
+    'does not exist, stop the run as "Failures" of `running-a-workflow` lists, with "The ' +
+    'review didn\'t start: the acceptance criteria couldn\'t be read."');
   says(section(WORKFLOW, 'The reviewers'), 'and `<lock>` and `<criteria>`, which ' +
     '`test-reviewer` gets after it, in that order, when they exist.');
   assert.doesNotMatch(WORKFLOW, /<start>\/acceptance-(lock|criteria)/);

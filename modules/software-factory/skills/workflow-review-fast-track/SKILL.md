@@ -11,8 +11,10 @@ nothing in the checkout, and reads no build plan, acceptance lock or build ledge
 
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `review-fast-track`, and
-`<output>` stands for "review of the change". Without one, start nothing and end with "The
-run could not load the rules it needs, so the review of the change did not start."
+`<output>` stands for "review of the change". Without one, start nothing and end the
+session with "The run could not load the rules it needs, so the review of the change did
+not start.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
+`qory.outbox` of the input file.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the path of the input file. `<folder>` is the artifact folder.

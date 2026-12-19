@@ -10,8 +10,9 @@ This workflow requires subagents.
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<output>` is `acceptance-lock`, in plain
 words "acceptance lock", `<workflow>` is `write-acceptance-checks`, and what changed is the
-checks that changed. Without one, push nothing and end with "The run could not load the
-rules it needs, so it pushed no acceptance lock."
+checks that changed. Without one, push nothing and end the session with "The run could not
+load the rules it needs, so it pushed no acceptance lock.", after you write it as
+`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. Give each Bash call of `run locked` the timeout 3600000

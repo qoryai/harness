@@ -1788,10 +1788,12 @@ test('the skill: film todo with no accepted version ends the run with nothing fi
   assert.ok(section('The order of the run').includes('With 3 and a first line that starts ' +
     'with "End the run, and film nothing: ", film nothing, withdraw nothing, and go to "The ' +
     'end".'));
-  // film todo exits 1 only when Node cannot load the checks script: a point, no fault.json.
-  assert.ok(section('The order of the run').includes('With 1, end as "Points" lists, with ' +
-    '"The run stopped at the list of demos to film, because its format checks could not ' +
-    'load."'));
+  // film todo exits 1 only when Node cannot load the checks script, which then cannot write
+  // fault.json either: the session writes it to the outbox itself.
+  assert.ok(section('The order of the run').includes('With 1, end the session with "The run ' +
+    'stopped at the list of demos to film, because its format checks could not load.", after ' +
+    'you write it as `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of ' +
+    'the input file.'));
   // The line starts with the step that a person takes.
   assert.ok(section('The end').includes('"Accept the demo scenarios at their gate, or answer ' +
     'the open question about them. No demo scenario was filmed, because no version of them ' +

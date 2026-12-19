@@ -10,8 +10,9 @@ This workflow requires subagents.
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `implement-plan`, and
 `<output>` is the code change; in the lines of "Failures", `<output>` stands for "change".
-Without one, start nothing and end with "The run could not load the rules it needs, so
-it changed no code."
+Without one, start nothing and end the session with "The run could not load the rules it
+needs, so it changed no code.", after you write it as `{"reason": "<the line>"}` to
+`fault.json` in the folder `qory.outbox` of the input file.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file, and `<in>` its folder. `<start>` is the folder in
@@ -103,8 +104,9 @@ the planner and the plan reviewer.
    - With 2 or 3, end as "Failures" lists, with the step "the check of the demo scripts".
 2. Otherwise load the skill that the line "Load the skill <skill> of module <module>." of
    `demo check` names, and follow it for the scenarios that `demo check` names. When it
-   cannot be loaded or read, end as "Failures" lists, with "The run could not load the rules
-   for a demo script, so it wrote no demo script."
+   cannot be loaded or read, end the session with "The run could not load the rules for a
+   demo script, so it wrote no demo script.", after you write it as
+   `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file.
 3. When the skill ends the run, end as it lists, and skip "The submission". Otherwise go on.
 
 ## The folder of a step
@@ -320,10 +322,11 @@ and 3 of "A plan that must change" list.
 
 After the push of step 7, end with "The run added to the build plan what <the step> needs,
 so the next round can build it." When the plan does not change, when the second start of the
-planner or of the reviewer still leaves a finding, when an agent fails, or when the push
-fails, run `step end plan failed`, then do step 8, and end with "The run could not change
-the build plan for <the step>, so <the step> is not built." `<the step>` is as "A step that
-fails" lists it.
+planner or of the reviewer still leaves a finding, or when an agent fails, run `step end
+plan failed`, then do step 8, and end with "The run could not change the build plan for
+<the step>, so <the step> is not built." When the push fails, run `step end plan failed`,
+then stop the run as "Failures" of `running-a-workflow` lists, with that line. `<the step>`
+is as "A step that fails" lists it.
 
 ## A screen file with no demo
 

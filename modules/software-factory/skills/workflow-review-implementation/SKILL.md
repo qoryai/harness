@@ -10,8 +10,10 @@ committed and prints the findings of the round.
 
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `review-implementation`,
-and `<output>` stands for "review of the change". Without one, start nothing and end with
-"The run could not load the rules it needs, so the review of the change did not start."
+and `<output>` stands for "review of the change". Without one, start nothing and end the
+session with "The run could not load the rules it needs, so the review of the change did
+not start.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
+`qory.outbox` of the input file.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
@@ -104,8 +106,8 @@ Then decide, in this order, and go no further when a case ends the run:
 3. `<criteria>` is `<folder>/acceptance-criteria/main/v<V>/acceptance-criteria.json`, with
    `criteria.version` of `<lock>` as `<V>`. When it does not exist, run
    `<qory> artifact pull acceptance-criteria --version <V>`. When the pull fails, or the
-   file still does not exist, end as "Failures" lists, with "The review didn't start: the
-   acceptance criteria couldn't be read."
+   file still does not exist, stop the run as "Failures" of `running-a-workflow` lists, with
+   "The review didn't start: the acceptance criteria couldn't be read."
 
 ## The reviewers
 

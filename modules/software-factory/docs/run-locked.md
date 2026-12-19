@@ -52,8 +52,8 @@ review shows the change.
 In Build, `review-implementation` passes `test-reviewer` the paths of the newest acceptance
 lock that counts and of the criteria version that the lock proves, `criteria.version`. It
 pulls that version when the artifact folder lacks it, and ends the run as a failure when it
-cannot read either file (`skills/workflow-review-implementation/SKILL.md:94-106`,
-`:156-160`). The review takes each helper, fixture, setup file and config of the test runner
+cannot read either file (`skills/workflow-review-implementation/SKILL.md:96-108`,
+`:158-162`). The review takes each helper, fixture, setup file and config of the test runner
 that the change adds, changes or deletes and that a locked check runs or reads. It judges
 whether the check still proves its criterion (`skills/checking-tests/SKILL.md:15-31`,
 `:54-60`). A dependency list or a lockfile is no test file there. The review covers every

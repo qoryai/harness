@@ -2034,6 +2034,9 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     'acceptance lock is out of date, so the change was not verified."'));
 });
 
+// FAULT_WRITE is how a line that stops the run writes fault.json to the outbox folder.
+const FAULT_WRITE = 'to `fault.json` in the folder `qory.outbox` of the input file';
+
 test('the skill starts no reviewer and records no verdict: the review session runs next', () => {
   for (const gone of ['## The reviewers', '## The round']) {
     assert.ok(!WORKFLOW.includes(gone), gone);
@@ -2051,7 +2054,8 @@ test('the skill starts no reviewer and records no verdict: the review session ru
   assert.doesNotMatch(WORKFLOW, /changes-requested --points/);
   assert.doesNotMatch(WORKFLOW,
     /submission-writer|QORY_SUBMISSION_HANDOFF|report-build|pull-request\.json/);
-  assert.doesNotMatch(WORKFLOW, /qory\.outbox|<outbox>/);
+  // The outbox gets only fault.json of a stop, written as the lines with FAULT_WRITE say.
+  assert.doesNotMatch(oneLine(WORKFLOW).split(FAULT_WRITE).join(''), /qory\.outbox|<outbox>/);
   assert.ok(oneLine(WORKFLOW).includes('Push only `verification` and `walkthrough`.'));
   assert.ok(oneLine(WORKFLOW).includes('Start no agent but the two walkthrough agents.'));
 });
@@ -2108,8 +2112,8 @@ test('review-verification: no review session or no step results starts nothing',
     '`qory.review_session.commit` or its `criteria_version` is not `criteria.version` of the ' +
     'newest `acceptance-lock.json` in `qory.start_artifacts`. Go on.'));
   assert.ok(!oneLine(steps).includes('which is one blocking finding of the round'));
-  assert.ok(oneLine(REVIEW).includes('end with "The run could not load the rules it needs, so ' +
-    'the verification was not reviewed."'));
+  assert.ok(oneLine(REVIEW).includes('end the session with "The run could not load the rules ' +
+    'it needs, so the verification was not reviewed."'));
 });
 
 test('review-verification: no lock --verify, no write, no push and no verdict', () => {
