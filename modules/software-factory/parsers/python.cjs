@@ -1,12 +1,12 @@
 // The parser plugin of Python: the dump of a .py file in comment and text mode. The program
-// PY_DUMP, run by python3 3.9 or later, the first on the PATH of the proof, prints the AST of
-// the file with ast.parse, which compiles and runs nothing, and the token stream without
-// comments, so that 0x10 and 16, or 'a' and "a", differ. A comment that a tool reads (noqa,
-// type:, pragma, pylint:, and the like), a shebang on line 1 and a coding line on line 1 or 2
-// are directives: the proof compares their text too. In text mode the program masks a string
-// only when it sits itself in a display position of the table python, which this plugin claims
-// in kind_data of short-path.json (lib/display-positions.cjs of running-a-software-workflow),
-// and the deny list of the data finds it plain. Python before 3.14 parses no t-string.
+// PY_DUMP, run by python3 3.9 or later, the first on the PATH of the proof, a file that only root
+// can change, prints the AST of the file with ast.parse, which compiles and runs nothing, and the
+// token stream without comments, so that 0x10 and 16, or 'a' and "a", differ. A comment that a tool
+// reads (noqa, type:, pragma, pylint:, and the like), a shebang on line 1 and a coding line on line
+// 1 or 2 are directives: the proof compares their text too. In text mode the program masks a string
+// only when it sits itself in a display position of the table python, which this plugin claims in
+// kind_data of short-path.json (lib/display-positions.cjs of running-a-software-workflow), and the
+// deny list of the data finds it plain. Python before 3.14 parses no t-string.
 'use strict';
 
 // The Python mirror of plainBy of lib/text-deny.cjs: the patterns are argv[2], as JSON, and the

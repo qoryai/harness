@@ -15,7 +15,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   JavaScript, SQL, HTML, CSS and SCSS, design tokens, shell and Python, with the same dumps
   as before. A plugin loads only from a folder whose hash core's `trusted-checks.json` lists,
   so a module of a repository adds none. Two plugins that claim one extension stop the
-  checks with exit 3.
+  checks with exit 3. The proof runs `/bin/bash`, and the first `python3` on the `PATH`, only
+  when its real file and each folder above it belong to root and no group or other user can
+  write them; else the check stops with exit 3.
 - The proof of "a text that the product shows" reads translation files in the formats
   `gettext`, `properties` and `android-xml` besides JSON. A file pattern of the kind may
   name its format, and `short-path.json` reads `**/<lang>/LC_MESSAGES/*.po` as gettext.

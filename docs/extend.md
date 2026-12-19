@@ -222,8 +222,10 @@ needs a plugin in a module of the harness:
 A plugin with `needs.packages` loads its packages from `/opt/qory/parsers/node_modules` of
 qory's agent image; a machine without them has the finding "Propose the standard track:
 the parsers are not installed.". A plugin with `needs.program` runs an interpreter, such as
-`python3`, of the version that it names or later; a machine without it stops the check with
-exit 3. Two plugins that claim one id, extension or call table stop the checks with exit 3.
+`python3`, of the version that it names or later: the first on the `PATH` for a name. The
+real file of the interpreter and each folder above it must belong to root, and no group or
+other user can write them. A machine without such an interpreter stops the check with exit
+3. Two plugins that claim one id, extension or call table stop the checks with exit 3.
 
 [parsers]: ../modules/software-factory/skills/running-a-software-workflow/lib/proof-parsers.cjs
 

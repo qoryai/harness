@@ -10,8 +10,10 @@
 // - modes: the modes that it dumps, of comment, text and look;
 // - needs: { packages: { <variant>: [<package>] } }, the packages of PARSERS that the dump
 //   loads, or { program: { command, version, versionArgs } }, the interpreter that the dump
-//   runs: command is an absolute path or a name that the PATH of the proof finds, and the
-//   machine needs version, major.minor, or later, as command prints it with versionArgs;
+//   runs: command is an absolute path or a name whose first file on the PATH of the proof
+//   counts, and the machine needs version, major.minor, or later, as command prints it with
+//   versionArgs. The real path of that file, and each folder above it, belong to root, and no
+//   group or other user can write them;
 // - kindData: an object from a kind to the keys of its entry in kind_data of short-path.json that
 //   the plugin claims, such as the call table javascript of "a text value in a code file";
 // - validate(kind, key, value, helpers): why the value of a key that it claims is in no form
@@ -148,6 +150,28 @@ function which(name, list) {
   return null;
 }
 
+// rootOnly returns the real path of file when that file and each folder above it, up to /,
+// belong to root and no group or other user can write them, or null: an agent can replace no
+// such file.
+function rootOnly(file) {
+  let real;
+  try {
+    real = fs.realpathSync(file);
+  } catch {
+    return null;
+  }
+  for (let at = real; ; at = path.dirname(at)) {
+    let stat;
+    try {
+      stat = fs.lstatSync(at);
+    } catch {
+      return null;
+    }
+    if (stat.uid !== 0 || (stat.mode & 0o022) !== 0) return null;
+    if (at === path.dirname(at)) return real;
+  }
+}
+
 // atLeast reports whether version, major.minor, is least or later.
 function atLeast(version, least) {
   const [major, minor] = VERSION.exec(version).slice(1).map(Number);
@@ -232,8 +256,9 @@ module.exports = (lib) => {
     .flatMap((plugin) => Object.keys(plugin.extensions)).sort();
 
   // programOf returns { path, version } of the interpreter of plugin, with env the environment
-  // of the proof; programs keeps each one for the proof. An interpreter that is missing, or
-  // older than the plugin needs, throws a Missing, and the check exits 3.
+  // of the proof, and path its real path; programs keeps each one for the proof. An interpreter
+  // that is missing, that rootOnly refuses before it runs, or that is older than the plugin
+  // needs throws a Missing, and the check exits 3.
   function programOf(plugin, env, programs) {
     if (programs.has(plugin.id)) return programs.get(plugin.id);
     const { command, version, versionArgs } = plugin.needs.program;
@@ -242,7 +267,13 @@ module.exports = (lib) => {
       throw new Missing(`Run the proof where ${command} exists.`,
         [`${command} is the interpreter that the proof of a comment runs, and it is missing.`]);
     }
-    const ran = inFolder((folder) => childProcess.spawnSync(found, versionArgs, { cwd: folder,
+    const real = rootOnly(found);
+    if (!real) {
+      throw new Missing(`Run the proof where ${command} exists.`,
+        [`A user other than root can change ${found}, the ${command} that the proof of a ` +
+          'comment runs.']);
+    }
+    const ran = inFolder((folder) => childProcess.spawnSync(real, versionArgs, { cwd: folder,
       env: { PATH: '/nonexistent', LC_ALL: 'C' }, timeout: LIMIT_MS, killSignal: 'SIGKILL',
       encoding: 'utf8' }));
     const shown = ran.status === 0 ? String(ran.stdout).trim() : '';
@@ -251,7 +282,7 @@ module.exports = (lib) => {
         [`${command} is the interpreter that the proof of a comment runs, and it is ` +
           `${shown ? `version ${shown}` : 'of no version that it prints'}.`]);
     }
-    const got = { path: found, version: shown };
+    const got = { path: real, version: shown };
     programs.set(plugin.id, got);
     return got;
   }

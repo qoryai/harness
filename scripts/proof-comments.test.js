@@ -7,7 +7,8 @@
 // outside comments fails, and a backquote command substitution with a comment fails.
 // The proof runs /bin/bash, as the plugin parsers/sh.cjs of software-factory says, and the
 // python3 of the PATH. Set PROOF_TEST_BASH to another path to run the tests on a machine whose
-// bash 5 is elsewhere; a test whose interpreter is missing, or too old, is skipped.
+// bash 5 is elsewhere; a test whose interpreter is missing, too old, or a file that a user
+// other than root can change (scripts/root-only.js), is skipped.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -20,6 +21,7 @@ const test = require('node:test');
 const MODULES = path.join(__dirname, '../modules');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
+const { rootOnly, firstOnPath } = require('./root-only.js');
 const composed = require('./composed-home.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const proofParsers = require(path.join(SKILL, 'lib/proof-parsers.cjs'));
@@ -41,9 +43,12 @@ function version(program, args) {
 const BASH = version(SH_PLUGIN.needs.program.command, ['-c', 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"']);
 const PYTHON = version('python3', ['-c',
   'import sys; print("%d.%d" % sys.version_info[:2])']);
-const NO_BASH = !BASH || BASH[0] < 5 ? `bash 5 is not at ${SH_PLUGIN.needs.program.command}` : false;
+const NO_BASH = !BASH || BASH[0] < 5 ? `bash 5 is not at ${SH_PLUGIN.needs.program.command}`
+  : !rootOnly(SH_PLUGIN.needs.program.command) ? 'a user other than root can change bash'
+    : false;
 const NO_PYTHON = !PYTHON || PYTHON[0] < 3 || PYTHON[1] < 9 ? 'python3 3.9 or later is not on the PATH'
-  : false;
+  : !rootOnly(firstOnPath('python3', ENV.PATH)) ? 'a user other than root can change python3'
+    : false;
 const OLD_PYTHON = NO_PYTHON || PYTHON[1] < 12 ? 'f-strings parse as one token before Python 3.12'
   : false;
 

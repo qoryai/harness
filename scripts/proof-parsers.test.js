@@ -5,7 +5,8 @@
 // commit and a head commit, and calls the proof as a function with the folder of the parsers:
 // /opt/qory/parsers/node_modules, or the folder in PROOF_TEST_PARSERS, with the packages that
 // qory's parsers folder pins. Without the packages, the tests are skipped, and so are the tests
-// of Python without python3 3.9 or later on the PATH. PROOF_TEST_BASH replaces /bin/bash.
+// of Python without python3 3.9 or later on the PATH, or with one that a user other than root
+// can change (scripts/root-only.js). PROOF_TEST_BASH replaces /bin/bash.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -14,6 +15,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const { rootOnly, firstOnPath } = require('./root-only.js');
 
 const MODULES = path.join(__dirname, '../modules');
 const { LIBRARY } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs'));
@@ -45,7 +47,9 @@ function versionOf(program, args) {
 }
 const PYTHON = versionOf('python3', ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])']);
 const PYTHON_MINOR = PYTHON && PYTHON.startsWith('3.') ? Number(PYTHON.split('.')[1]) : 0;
-const NO_PYTHON = PYTHON_MINOR >= 9 ? false : 'python3 3.9 or later is not on the PATH';
+const NO_PYTHON = PYTHON_MINOR < 9 ? 'python3 3.9 or later is not on the PATH'
+  : !rootOnly(firstOnPath('python3', ENV.PATH)) ? 'a user other than root can change python3'
+    : false;
 
 let count = 0;
 function sh(dir, ...args) {

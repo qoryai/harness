@@ -7,7 +7,8 @@
 // nothing, so a file that closes the wrapper and defines `echo` or `declare` runs nothing
 // either. A last line `: <random>` in the body shows that the file left the wrapper open: a dump
 // without that line fails the file. A directive is a shebang on line 1 and each line with
-// "shellcheck". bash is /bin/bash, which every workspace has, at version 5.0 or later.
+// "shellcheck". bash is /bin/bash, which every workspace has, at version 5.0 or later, a file
+// that only root can change.
 'use strict';
 
 const crypto = require('node:crypto');

@@ -16,15 +16,18 @@ const MODULES = path.join(__dirname, '../modules');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
 const composed = require('./composed-home.js');
+const { rootOnly } = require('./root-only.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { LIBRARY } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs'));
 // The proof of a shell file runs bash 5 at the path of the plugin parsers/sh.cjs, or
-// PROOF_TEST_BASH; the tests of shell files skip without it.
+// PROOF_TEST_BASH, a file that only root can change (scripts/root-only.js); the tests of shell
+// files skip without it.
 const SH_NEEDS = require(path.join(MODULES, 'software-factory/parsers/sh.cjs')).needs.program;
 if (process.env.PROOF_TEST_BASH) SH_NEEDS.command = process.env.PROOF_TEST_BASH;
-const NO_BASH = /^[5-9]\./.test(childProcess.spawnSync(SH_NEEDS.command,
-  ['-c', 'echo "${BASH_VERSION}"'], { encoding: 'utf8' }).stdout || '') ? false
-  : `bash 5 is not at ${SH_NEEDS.command}`;
+const NO_BASH = !/^[5-9]\./.test(childProcess.spawnSync(SH_NEEDS.command,
+  ['-c', 'echo "${BASH_VERSION}"'], { encoding: 'utf8' }).stdout || '')
+  ? `bash 5 is not at ${SH_NEEDS.command}`
+  : !rootOnly(SH_NEEDS.command) ? 'a user other than root can change bash' : false;
 // DENY is the deny list of the kind "a text value in a code file" in short-path.json.
 const DENY = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'))
   .kind_data['a text value in a code file'].deny;
@@ -652,6 +655,47 @@ test('prove: an interpreter that the proof needs and the machine lacks stops wit
     const got = prove(run);
     assert.equal(got.status, 3, got.out + got.err);
     assert.match(got.out + got.err, /^Run the proof where \/nonexistent\/python3 exists\.$/m);
+  } finally {
+    needs.command = command;
+  }
+});
+
+test('prove: a python3 in a folder that the user can write stops with exit 3 and does not run', () => {
+  // Catches: an interpreter that an agent can replace, which runs in the proof.
+  const bin = path.join(tmp, `user-python-${++count}`);
+  const ran = path.join(tmp, `user-python-ran-${count}`);
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'python3'), `#!/bin/sh\ntouch ${ran}\necho 3.12\n`,
+    { mode: 0o755 });
+  const run = scene({ ...BASE, 'src/app.py': 'a = 1  # one\n' }, COMMENT);
+  commit(run.dir, { 'src/app.py': 'a = 1  # two\n' });
+  const got = call(run.dir, ['prove', '--inputs', run.inputs()],
+    { env: { ...ENV, PATH: `${bin}:${ENV.PATH}` } });
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.match(got.out + got.err, /^Run the proof where python3 exists\.$/m);
+  assert.ok((got.out + got.err).includes(`\n  A user other than root can change ` +
+    `${path.join(bin, 'python3')}, the python3 that the proof of a comment runs.\n`),
+  got.out + got.err);
+  assert.equal(fs.existsSync(ran), false);
+});
+
+// ROOT_PYTHON is /usr/bin/python3 when it is 3.9 or later and only root can change it.
+const ROOT_PYTHON = '/usr/bin/python3';
+const NO_ROOT_PYTHON = !rootOnly(ROOT_PYTHON) ? `only root can change no ${ROOT_PYTHON}`
+  : /^3\.(9|[1-9]\d)$/.test(childProcess.spawnSync(ROOT_PYTHON, ['-c',
+    'import sys; print("%d.%d" % sys.version_info[:2])'], { encoding: 'utf8' }).stdout.trim())
+    ? false : `${ROOT_PYTHON} is older than 3.9`;
+
+test('prove: a python3 that only root can change proves a comment', { skip: NO_ROOT_PYTHON }, () => {
+  const needs = require(path.join(MODULES, 'software-factory/parsers/python.cjs')).needs.program;
+  const command = needs.command;
+  needs.command = ROOT_PYTHON;
+  try {
+    const run = scene({ ...BASE, 'src/app.py': 'a = 1  # one\n' }, COMMENT);
+    commit(run.dir, { 'src/app.py': 'a = 1  # two\n' });
+    const got = prove(run);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.deepEqual(findings(got), []);
   } finally {
     needs.command = command;
   }
