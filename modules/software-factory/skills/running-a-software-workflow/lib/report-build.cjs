@@ -401,7 +401,8 @@ module.exports = (lib) => {
   // newest pass is done, out of the steps of the ledger, on head, the head commit with the
   // head of each other folder; the locked checks green on that commit, as the column Head of
   // ## Checks has them; and count, the highest round, with returns, the rounds with a
-  // blocking finding, left out when none has one. described is true for a work item with no acceptance criteria.
+  // blocking finding, left out when none has one.
+  // described is true for a work item with no acceptance criteria.
   function summaryText({ rows, head, results, described, count, returns }) {
     const newest = new Map(rows.map((row) => [row.id, row]));
     const done = [...newest.values()].filter((row) => row.state === 'done').length;
