@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // The dump of one file by a parser plugin, for the proofs of lib/proof-parsers.cjs.
 //
-//   parse-dump.cjs <plugin file> <parsers folder> <variant> <mode> <data as JSON>   the file on stdin
+//   parse-dump.cjs <plugin file> <parsers folder> <variant> <mode> <data as JSON>
+//
+// with the file on stdin.
 //
 // The plugin is a file of a folder parsers of a module, which lib/proof-parsers.cjs found and
 // trusts. variant is a value of its extensions, and mode is comment, text or look:

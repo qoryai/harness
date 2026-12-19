@@ -199,9 +199,12 @@ module.exports = (lib) => {
   }
 
   // kindDataWhy returns why entry, the entry of kind in kind_data, does not fit the plugins of
-  // list, or null: each key that a plugin claims is in the entry, and the plugin accepts its
-  // value. A key that no plugin of list claims is data that no dump reads.
-  function kindDataWhy(list, kind, entry) {
+  // list, or null: each key of the entry is one of members or one that a plugin claims, each
+  // key that a plugin claims is in the entry, and the plugin accepts its value.
+  function kindDataWhy(list, kind, entry, members) {
+    const claimed = new Set([...members, ...list.flatMap((plugin) => plugin.kindData[kind] || [])]);
+    const other = Object.keys(entry).find((key) => !claimed.has(key));
+    if (other !== undefined) return `has the key ${quote(other)}`;
     for (const plugin of list) {
       for (const key of plugin.kindData[kind] || []) {
         if (!Object.hasOwn(entry, key)) return `has no ${key}`;
@@ -290,8 +293,8 @@ module.exports = (lib) => {
       if (ran.problem) return { problem: ran.problem };
       if (ran.status === 0) return { dump: ran.out };
       const line = ran.err.trim().split('\n')[0].slice(0, 100);
-      return { problem: ran.status === 2 ? line
-        : `the parse failed: ${line || `exit ${ran.status}`}`, deep: /nests deeper than/.test(line) };
+      const problem = ran.status === 2 ? line : `the parse failed: ${line || `exit ${ran.status}`}`;
+      return { problem, deep: /nests deeper than/.test(line) };
     };
   }
 
@@ -414,8 +417,8 @@ module.exports = (lib) => {
     if (dumps[0] === dumps[1]) return [];
     const found = difference(dumps[0], dumps[1]);
     if (found.before.startsWith('LAYOUT') || found.after.startsWith('LAYOUT')) {
-      return [{ fix: 'layout', cause: `The text outside ${LEFT_OUT_OF[mode]} has other white space ` +
-        'or other characters at HEAD.' }];
+      return [{ fix: 'layout', cause: `The text outside ${LEFT_OUT_OF[mode]} has other white ` +
+        'space or other characters at HEAD.' }];
     }
     return [{ fix: found.directive ? 'directive' : 'code', before: found.before,
       after: found.after, cause: `The first difference once ${LEFT_OUT[mode]}: ` +

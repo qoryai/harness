@@ -836,6 +836,7 @@ test('display positions: a malformed entry of kind_data has a finding with its r
     [(d) => { d.python.output_calls.print = -1; }, /python output_calls has for "print" no index from 0 to 9, or null/],
     [(d) => { d.javascript.error_calls['*'] = 0; }, /javascript error_calls has the name "\*", no callee/],
     [(d) => { d.javascript.extra = {}; }, /javascript has the key "extra"/],
+    [(d) => { d.extra = {}; }, /the entry "a text value in a code file" has the key "extra"\.$/],
     [(d) => { d.python = 3; }, /python is a number, not an object/],
     [(d) => { delete d.python; }, /has no python\.$/],
     [(d) => { d.deny = []; }, /deny is no list of texts on one line/],

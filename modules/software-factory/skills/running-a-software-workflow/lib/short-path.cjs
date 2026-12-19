@@ -176,9 +176,9 @@ module.exports = (lib) => {
   // The kinds whose proofs read data, with the members of their entry in kind_data. A pattern
   // of a translation file has <lang> once, where the code of the language is, and is a text,
   // for a JSON file, or { pattern, format }, with the id of a text format of the harness
-  // (lib/text-formats.cjs). The entry of a
-  // text value in a code file has more members, each one that a parser plugin of the harness
-  // claims and validates (lib/proof-parsers.cjs), such as the call table javascript.
+  // (lib/text-formats.cjs). The entry of a text value in a code file has more members, each one
+  // that a parser plugin of the harness claims and validates (lib/proof-parsers.cjs), such as
+  // the call table javascript.
   const TEXT = 'a text value in a code file';
   const SHOWN = 'a text that the product shows';
   const KIND_DATA = {
@@ -460,7 +460,7 @@ module.exports = (lib) => {
     // proof-parsers.cjs and text-formats.cjs join lib after this file, so they are required here.
     const parsers = require('./proof-parsers.cjs')(lib);
     const plugins = parsers.plugins(context.plugin);
-    const why = parsers.kindDataWhy(plugins, TEXT, MODULE.kindData[TEXT]);
+    const why = parsers.kindDataWhy(plugins, TEXT, MODULE.kindData[TEXT], KIND_DATA[TEXT]);
     if (why) throw new Error(`Fix ${FILE}: the entry ${quote(TEXT)} ${why}.`);
     const formats = require('./text-formats.cjs')(lib).formats(context.plugin);
     return { ...lists, plugins, formats };

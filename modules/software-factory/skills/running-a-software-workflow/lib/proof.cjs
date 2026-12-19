@@ -375,17 +375,17 @@ module.exports = (lib) => {
     'a look-only change': parsedProof('a look-only change'),
   };
 
-  // prove returns { findings, count, left }: the findings of the commits since the start commit
-  // of the checkout at cwd, proved against kind with the lists of the track, the count of the
-  // paths that they touch, and left, the lines that say what the machine lacks to prove a file
-  // that the proof left to the push step, with parsers.leave. With a path in a sensitive area, it also returns areas,
-  // the name of the area of each such finding, and with no commit since the start commit,
-  // empty: true. When the proof could not finish, stopped has each reason as a clause in plain
-  // words for a member: no time left, a parser that is not installed, a git that is too old,
-  // or too many files. The start commit is base, a full commit id, when given,
-  // else qory.start_commits of the inputs.json at inputs; with both, they must be the same. A
-  // missing or bad input throws Missing. folder is the folder of the run whose branch_base
-  // counts, as readStart of lib/start.cjs takes it: '.', the working folder, by default.
+  // prove returns { findings, count, left }: the findings of the commits since the start commit of
+  // the checkout at cwd, proved against kind with the lists of the track, the count of the paths
+  // that they touch, and left, the lines that say what the machine lacks to prove a file that the
+  // proof left to the push step, with parsers.leave. With a path in a sensitive area, it also
+  // returns areas, the name of the area of each such finding, and with no commit since the start
+  // commit, empty: true. When the proof could not finish, stopped has each reason as a clause in
+  // plain words for a member: no time left, a parser that is not installed, a git that is too old,
+  // or too many files. The start commit is base, a full commit id, when given, else
+  // qory.start_commits of the inputs.json at inputs; with both, they must be the same. A missing or
+  // bad input throws Missing. folder is the folder of the run whose branch_base counts, as
+  // readStart of lib/start.cjs takes it: '.', the working folder, by default.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
     limits: bound = {}, folder = '.' }) {
     if ((inputs === undefined || inputs === null) && !given) {
