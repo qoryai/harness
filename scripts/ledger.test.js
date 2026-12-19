@@ -94,12 +94,13 @@ function work() {
   // pull copies the versions and index.json into the artifact folder that ARTIFACTS names, and
   // fails with the file fail-pull. With no version, it copies no version, as qory at the
   // pinned commit does. A pull of a lock or of a verification prints the artifact folder,
-  // which stays as the test wrote it, with an index.json when it has none.
+  // which stays as the test wrote it, with an index.json when it has none. With fail-push,
+  // fail-pull or fail-show, it prints the title line of qory before the error, as qory does.
   fs.writeFileSync(w.qory, `#!/bin/sh
 printf '%s\\n' "$*" >> '${w.args}'
 case "$1 $2 $3" in
 'artifact push build-ledger')
-  [ -e '${w.bin}/fail-push' ] && { echo 'The push failed: 503 unavailable.' >&2; exit 1; }
+  [ -e '${w.bin}/fail-push' ] && { printf '🐝 qory.\\nThe push failed: 503 unavailable.\\n' >&2; exit 1; }
   cd '${w.store}' || exit 1
   '${process.execPath}' '${PUSH}' push build-ledger "$4" >&2 || exit 1
   n=0
@@ -113,7 +114,7 @@ case "$1 $2 $3" in
   echo "Pushed build-ledger version $n."
   exit 0;;
 'artifact pull build-ledger')
-  [ -e '${w.bin}/fail-pull' ] && { echo 'The pull failed.' >&2; exit 1; }
+  [ -e '${w.bin}/fail-pull' ] && { printf '🐝 qory.\\nThe pull failed.\\n' >&2; exit 1; }
   held=$(ls "$ARTIFACTS/.reports" 2>/dev/null | grep '\\.lock$' | tr '\\n' ' ')
   echo "pull:$held" >> '${w.bin}/locks'
   rm -rf "$ARTIFACTS/build-ledger"
@@ -128,7 +129,7 @@ case "$1 $2 $3" in
   pwd
   exit 0;;
 'work-item show'*)
-  [ -e '${w.bin}/fail-show' ] && { echo 'Sign in to qory first.' >&2; exit 4; }
+  [ -e '${w.bin}/fail-show' ] && { printf '🐝 qory.\\nSign in to qory first.\\n' >&2; exit 4; }
   [ -e '${w.bin}/kill-show' ] && kill -9 $$
   cat '${w.bin}/work-item.json'
   exit 0;;

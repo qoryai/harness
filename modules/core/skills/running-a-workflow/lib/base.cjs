@@ -308,6 +308,17 @@ function qoryPath() {
   return walled() ? WALLED_QORY : 'qory';
 }
 
+// The title line that qory prints before an error: its mark and its name.
+const QORY_TITLE = /^🐝 ?qory\.?$/u;
+
+// qoryOutput returns what a call of qory printed, stderr first, as one line: each line trimmed,
+// with no empty line, no title line, and no line that came before, joined by a space.
+function qoryOutput(ran) {
+  const lines = `${ran.stderr || ''}\n${ran.stdout || ''}`.split('\n')
+    .map((line) => line.trim()).filter((line) => line && !QORY_TITLE.test(line));
+  return [...new Set(lines)].join(' ');
+}
+
 // The most bytes that workItemShow reads of `work-item show`: the snapshot's comments, ticket
 // and instruction stay within 768 KiB, and the rest of it is small.
 const SHOW_BYTES = 4 * 1024 * 1024;
@@ -489,5 +500,6 @@ module.exports = {
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
   lexists,
   readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
-  characterCount, sized, Run, walled, qoryPath, workItemShow, folderOf, artifactFolder, withLock,
+  characterCount, sized, Run, walled, qoryPath, qoryOutput, workItemShow, folderOf, artifactFolder,
+  withLock,
 };
