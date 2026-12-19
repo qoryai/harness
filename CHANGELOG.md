@@ -4622,6 +4622,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `checks.cjs resume` goes through in a working folder with no git checkout, such as the
+  empty folder of a review session, and records no head for it. Before, it exited 3, so the
+  review session started no reviewer.
 - The stash that sets aside the changes of a failed step excludes `.qory` with
   `':!/[.]qory/*'`. Before, it excluded `':!/.qory'`, and where git ignores `/.qory` the
   stash exited 1 and left the changes in the checkout.
