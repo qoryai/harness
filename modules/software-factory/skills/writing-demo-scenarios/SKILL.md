@@ -18,7 +18,7 @@ its `- none:` line under "Files:".
 ```
 ## Summary
 
-One scenario shows the delivery date of a split order.
+One scenario shows the **delivery date** of a split order.
 
 ### scenario-1: Two parcels, one date
 

@@ -36,26 +36,40 @@ lists its members, and which of them members read.
   Write no harmful content.
 - A JSON file is valid JSON, with each key once in each object.
 
+## Markdown that members read
+
+These rules apply to each Markdown text that members read, such as a document, the
+`context` of a question, a reply or the text of a change. Where the skill for the artifact
+sets the form of a heading, a line, a section or a table, that form applies, because a
+program or a later step reads it.
+
+- Put the point first: a summary of one to three sentences, or the first sentence of a
+  short text.
+- In a text of more than one part, give each part a heading, and write it as short points,
+  one fact per point.
+- Write the key words of a point or a sentence in bold.
+- Quote the words of a person or a text that the product shows once, in double quotes.
+  Quote a text of more than one sentence on a line of its own that starts with `>`.
+- Use a table only for a grid: two or more items compared on two or more attributes. Write
+  no column of how things are today next to one of how they are after, and no "None" or
+  "Not stated" for what is new.
+- Keep every fact that the reader needs: these rules change the form, never the content.
+
 ## Markdown documents
 
 A Markdown document is a Markdown text whose skill states that it follows this section and
 lists its sections and parts. A part is one piece of the work.
 
-- Start with `## Summary`: two or three sentences on the outcome, with the key words in
-  bold.
+- Start with `## Summary`: two or three sentences on the outcome.
 - `## Background`, when present, starts with one paragraph of one or two sentences on why
   the work exists, and adds only the facts that the reader needs to follow the parts.
-- Give each part a `###` heading, such as `### Refund email`, and write it as short points,
-  one fact per point, with the key words in bold. A part may open with a picture that its
-  skill allows: a Mermaid diagram for a flow, or an SVG wireframe for a screen, an email or
-  a form.
+- Give each part a `###` heading, such as `### Refund email`. A part may open with a
+  picture that its skill allows: a Mermaid diagram for a flow, or an SVG wireframe for a
+  screen, an email or a form.
 - Write a change to something that exists in its point, as the old value, an arrow and the
-  new value: 9:00 to 17:00 → 8:00 to 20:00. Write no table of how things are today and
-  after, and no "None" or "Not stated" for what is new.
-- Use a table only for a grid: two or more items compared on two or more attributes.
-- Quote each text that the product shows to people once, in double quotes, in the language
-  of the document, with each translation in brackets after it. Quote a text of more than one
-  sentence on a line of its own that starts with `>`.
+  new value: 9:00 to 17:00 → 8:00 to 20:00.
+- Quote each text that the product shows to people in the language of the document, with
+  each translation in brackets after it.
 - State each fact once.
 - Keep it to at most 450 words, without the background after its first paragraph, the
   diagrams, the wireframes, the tables and the sections that its skill leaves out.
@@ -84,5 +98,6 @@ For the writer before it reports, and for a reviewer:
 - No text breaks a rule of § Rules, or rule 21 of `simple-communication`.
 - You started from a copy of the newest version, and each line that no answer, review
   comment, note or finding concerns is as that version has it.
-- A Markdown document follows "Markdown documents", and each text that members read
-  follows § Sentence rules.
+- Each Markdown text that members read follows "Markdown that members read", a Markdown
+  document follows "Markdown documents", and each text that members read follows § Sentence
+  rules.
