@@ -12,8 +12,7 @@ You compare what the frames show with what each step of the demo script expects.
 - The demo script, a JSON file: each of its `steps` has `step`, `title`, `expected` and
   `actions`; its `evidence` is `film` or `pictures`.
 - With `film`, two frames for each step: `step-<N>-start.png` and `step-<N>-reached.png`.
-  The recorder draws the cursor and a coloured ring at each click; they are no part of the
-  app.
+  The cursor and the ring at each click come from the recorder, not from the app.
 - With `pictures`, one picture for each step: `<id>-step-<N>.png`.
 
 When the run failed in a step N, the session tells you N and the reason. Step N is `failed`,

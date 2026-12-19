@@ -2103,7 +2103,8 @@ test('a page with marks draws the cursor and a ring at a click, which take no cl
   const marks = `(() => { const m = window[Symbol.for('qory.marks')]; if (!m) return null;
     const ring = m.root.querySelector('div');
     return { last: document.documentElement.lastElementChild === m.host,
-      pointer: getComputedStyle(m.host).pointerEvents, position: getComputedStyle(m.host).position,
+      element: m.host.localName, hidden: m.host.getAttribute('aria-hidden'),
+      open: m.host.matches(':popover-open'), pointer: getComputedStyle(m.host).pointerEvents, position: getComputedStyle(m.host).position,
       visibility: getComputedStyle(m.host).visibility,
       cursor: [m.cursor.style.left, m.cursor.style.top],
       ring: ring && ring.style.borderColor }; })()`;
@@ -2118,8 +2119,10 @@ test('a page with marks draws the cursor and a ring at a click, which take no cl
     page.showMarks('oklch(55% 0.2 250)');
     await page.click('text=hit 1', 2000);
     const drawn = await page.evaluate(marks);
-    assert.deepEqual({ ...drawn, ring: undefined }, { last: true, pointer: 'none',
-      position: 'fixed', visibility: 'visible', cursor: ['98.75px', '38.75px'], ring: undefined });
+    assert.deepEqual({ ...drawn, ring: undefined }, { last: true, element: 'qory-marks',
+      hidden: 'true', open: true, pointer: 'none', position: 'fixed', visibility: 'visible',
+      cursor: ['98.75px', '38.75px'], ring: undefined });
+    assert.equal(await page.evaluate('document.querySelectorAll("div").length'), 1);
     assert.match(drawn.ring, /oklch\(0\.55 0\.2 250\)|oklch\(55% 0\.2 250\)/);
     // The click reached the element under the marks, and no check sees them.
     assert.equal(await page.evaluate('document.getElementById("go").textContent'), 'hit 2');
@@ -2135,7 +2138,8 @@ test('a page with marks draws the cursor and a ring at a click, which take no cl
     // A colour that the browser does not read gives the harness's.
     page.showMarks('notacolour');
     await page.click('#go', 2000);
-    assert.match((await page.evaluate(marks)).ring, /oklch\(0\.62 0\.15 70\)|oklch\(62% 0\.15 70\)/);
+    assert.match((await page.evaluate(marks)).ring,
+      /oklch\(0\.62 0\.15 70\)|oklch\(62% 0\.15 70\)/);
     page.showMarks('red;color:blue');
     assert.equal(page.marks, HIGHLIGHT);
     // A click that opens another page waits until the ring has spread, and the new page has
@@ -2150,6 +2154,64 @@ test('a page with marks draws the cursor and a ring at a click, which take no cl
     await new Promise((resolve) => { setTimeout(resolve, 300); });
     assert.equal(await page.evaluate('location.pathname'), '/again');
     assert.deepEqual((await page.evaluate(marks)).cursor, ['48.75px', '93.75px']);
+    await page.close();
+  } finally {
+    await browser.stop();
+    app.server.close();
+  }
+});
+
+test('the marks of a page paint above a modal dialog that opens before a click', { skip: NO_BROWSER }, async () => {
+  // Catches: marks under a modal dialog or a popover of the page, which paint above any
+  // z-index.
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const app = await listen((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<!doctype html><html><body style="margin:0"><button id="open" ' +
+      'onclick="document.getElementById(\'d\').showModal()">open</button><dialog id="d" ' +
+      'style="width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;' +
+      'border:0;background:#fff"><button id="inside">inside</button></dialog></body></html>');
+  }, '127.0.0.1');
+  const origin = `http://127.0.0.1:${app.port}`;
+  const browser = new Browser(BROWSER, { origin });
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    await page.goto(`${origin}/`);
+    page.showMarks();
+    await page.click('#open', 2000);
+    assert.equal(await page.evaluate('document.getElementById("d").open'), true);
+    await page.click('#inside', 2000);
+    await new Promise((resolve) => { setTimeout(resolve, 1000); });
+    // The dialog covers the window, so the cursor shows only when the marks are above it.
+    assert.notDeepEqual(await page.screenshot('png', { marks: true }), await page.screenshot());
+    await page.close();
+  } finally {
+    await browser.stop();
+    app.server.close();
+  }
+});
+
+test('a click of a film reaches an element that moved while its ring spread', { skip: NO_BROWSER }, async () => {
+  // Catches: a click at the place that the element had before the wait of the ring.
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const app = await listen((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<!doctype html><html><body style="margin:0"><button id="arm" onclick="' +
+      'setTimeout(() => { document.getElementById(\'t\').style.marginTop = \'200px\'; }, 100)">' +
+      'arm</button><button id="t" style="display:block" onclick="this.textContent=\'hit\'">' +
+      'target</button></body></html>');
+  }, '127.0.0.1');
+  const origin = `http://127.0.0.1:${app.port}`;
+  const browser = new Browser(BROWSER, { origin });
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    await page.goto(`${origin}/`);
+    page.showMarks();
+    await page.click('#arm', 2000);
+    await page.click('#t', 2000);
+    assert.equal(await page.evaluate('document.getElementById("t").textContent'), 'hit');
     await page.close();
   } finally {
     await browser.stop();
@@ -2617,7 +2679,9 @@ if (!spec.serve) {
 }
 const mode = process.env.FILM_FAKE;
 const dir = spec.runs[0].capture.dir;
-if (process.env.FILM_SPEC) fs.writeFileSync(process.env.FILM_SPEC, JSON.stringify(spec.runs[0].capture));
+if (process.env.FILM_SPEC) {
+  fs.writeFileSync(process.env.FILM_SPEC, JSON.stringify(spec.runs[0].capture));
+}
 let capture = null;
 if (mode === 'pictures') {
   fs.writeFileSync(dir + '/scenario-1-step-1.png', 'png');
@@ -2684,6 +2748,29 @@ test('film: a film in a session has the highlight of inputs.json, and else the h
   assert.equal(await filmed('#1d4ed8'), '#1d4ed8');
   assert.equal(await filmed(undefined), HIGHLIGHT);
   assert.equal(await filmed('red;}body{display:none'), HIGHLIGHT);
+});
+
+test('film steps: each film has the highlight of --highlight, and else the harness\'s', async () => {
+  // Catches: a step film that drops the colour that lock wrote into its command.
+  const here = await faked('ok', FAKE_FFMPEG);
+  const inputs = path.join(tmp, `inputs-${++folders}`);
+  const one = scenario('scenario-1', 'film', ...ORDERS);
+  const file = path.join(inputs, 'demo-script', 'scenario-1', 'v1', 'scenario-1.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(one));
+  const highlightOfCall = (args) => {
+    const spec = path.join(tmp, `film-spec-${++folders}.json`);
+    const output = path.join(tmp, `output-${++folders}`);
+    fs.mkdirSync(output);
+    const done = call(['film', 'steps', ...args], { ...here.deps, env: { ...here.deps.env,
+      FILM_SPEC: spec, QORY_APP_ADDRESS: 'http://127.0.0.1:9/', QORY_STEP_INPUTS: inputs,
+      QORY_STEP_OUTPUT: output } });
+    assert.equal(done.status, 0, done.out + done.err);
+    return JSON.parse(fs.readFileSync(spec, 'utf8')).highlight;
+  };
+  assert.equal(highlightOfCall(['--highlight', '#1d4ed8']), '#1d4ed8');
+  assert.equal(highlightOfCall([]), HIGHLIGHT);
+  assert.equal(highlightOfCall(['--highlight', 'red;}body{display:none']), HIGHLIGHT);
 });
 
 // stopText returns the two lines of a film call that the limit of the runner stopped, for a

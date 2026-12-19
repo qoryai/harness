@@ -448,14 +448,19 @@ const RING_HOLD_MS = 250;
 // The script that draws the marks of a film: an arrow cursor with its tip at x, y and, with
 // ring, a ring in colour that spreads from there and fades, and resolves RING_HOLD_MS after
 // the ring starts. With shown false, it hides the marks, and with shown true it shows them
-// again, and draws nothing. The marks are in a closed shadow root of an element after the
-// body, fixed over the window: they take no click, move no element, and no selector of the
-// page reaches them. Each style is set through the CSSOM, which a Content Security Policy of
-// the page allows. For a colour that the browser does not read, the ring has fallback.
+// again, and draws nothing. The marks are in a closed shadow root of the element qory-marks
+// after the body, fixed over the window and hidden from screen readers: they take no click,
+// move no element, and no selector of the page reaches inside them. The element is a manual
+// popover, shown again at each mark, so it paints above each modal dialog and popover of the
+// page, which no z-index does. Each style is set through the CSSOM, which a Content Security
+// Policy of the page allows. For a colour that the browser does not read, the ring has
+// fallback.
 const MARKS = `(x, y, colour, fallback, ring, shown) => {
   const key = Symbol.for('qory.marks');
   const set = (el, styles) => {
-    for (const [name, value] of Object.entries(styles)) el.style.setProperty(name, value, 'important');
+    for (const [name, value] of Object.entries(styles)) {
+      el.style.setProperty(name, value, 'important');
+    }
   };
   let marks = window[key];
   if (typeof shown === 'boolean') {
@@ -463,7 +468,9 @@ const MARKS = `(x, y, colour, fallback, ring, shown) => {
     return;
   }
   if (!marks || !marks.host.isConnected) {
-    const host = document.createElement('div');
+    const host = document.createElement('qory-marks');
+    host.setAttribute('aria-hidden', 'true');
+    host.popover = 'manual';
     set(host, { all: 'initial', position: 'fixed', inset: '0', 'pointer-events': 'none',
       'z-index': '2147483647', overflow: 'hidden', visibility: 'visible' });
     const root = host.attachShadow({ mode: 'closed' });
@@ -484,6 +491,12 @@ const MARKS = `(x, y, colour, fallback, ring, shown) => {
     document.documentElement.append(host);
     marks = { host, root, cursor };
     window[key] = marks;
+  }
+  try {
+    if (marks.host.matches(':popover-open')) marks.host.hidePopover();
+    marks.host.showPopover();
+  } catch {
+    // A browser with no popover keeps the marks at the top z-index.
   }
   set(marks.cursor, { display: 'block', left: (x - 1.25) + 'px', top: (y - 1.25) + 'px' });
   if (!ring) return;
@@ -685,8 +698,14 @@ class Page {
   }
 
   async click(target, ms) {
-    const { x, y } = await this.locate(target, ms);
-    if (this.marks) await this.mark({ x, y }, true);
+    let { x, y } = await this.locate(target, ms);
+    if (this.marks) {
+      await this.mark({ x, y }, true);
+      // The element can move while the ring spreads, so the click takes its place again.
+      const again = await this.locate(target, ms);
+      if (again.x !== x || again.y !== y) await this.mark(again, false);
+      ({ x, y } = again);
+    }
     await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
     await this.send('Input.dispatchMouseEvent',
       { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
