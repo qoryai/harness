@@ -1,0 +1,51 @@
+SourceFile
+ SyntaxList
+  FunctionDeclaration
+   SyntaxList
+JSDOC JSDocComment
+JSDOC  JSDocParameterTag
+JSDOC   Identifier "param"
+JSDOC   FirstJSDocNode
+JSDOC    NumberKeyword "number"
+JSDOC   Identifier "a"
+JSDOC  JSDocParameterTag
+JSDOC   Identifier "param"
+JSDOC   FirstJSDocNode
+JSDOC    NumberKeyword "number"
+JSDOC   Identifier "b"
+    ExportKeyword "export"
+   FunctionKeyword "function"
+   Identifier "add"
+   OpenParenToken "("
+   SyntaxList
+    Parameter
+     Identifier "a"
+    CommaToken ","
+    Parameter
+     Identifier "b"
+   CloseParenToken ")"
+   Block
+    FirstPunctuation "{"
+    SyntaxList
+     ExpressionStatement
+      CallExpression
+       PropertyAccessExpression
+        Identifier "console"
+        DotToken "."
+        Identifier "info"
+       OpenParenToken "("
+       SyntaxList
+        StringLiteral "\"Adding\""
+       CloseParenToken ")"
+      SemicolonToken ";"
+     ReturnStatement
+      ReturnKeyword "return"
+      BinaryExpression
+       Identifier "a"
+       PlusToken "+"
+       Identifier "b"
+DIRECTIVE "// eslint-disable-line"
+      SemicolonToken ";"
+    CloseBraceToken "}"
+ EndOfFileToken ""
+LAYOUT "export function add(a, b) {\n  console.info(\"Adding\");\n  return a + b; // eslint-disable-line\n}\n"

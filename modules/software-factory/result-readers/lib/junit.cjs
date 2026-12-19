@@ -185,4 +185,4 @@ function counts(raw) {
   return out;
 }
 
-module.exports = { counts };
+module.exports = { counts, attributes, startTag, plain };

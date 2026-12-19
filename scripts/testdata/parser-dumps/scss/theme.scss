@@ -1,0 +1,7 @@
+$primary: #333;
+$sidebar-width: 200px;
+// a line comment
+.btn {
+  color: $primary;
+  &:hover { color: darken($primary, 10%); }
+}

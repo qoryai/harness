@@ -2469,8 +2469,8 @@ const planText = (criteria) => ['## Summary', '', 'The plan.', '', '## Deliverab
   '| Id | Change | Criteria | Files | Check |', '| --- | --- | --- | --- | --- |',
   ...criteria.map((ids, n) =>
     `| d-${n + 1} | A change. | ${ids.join(', ')} | src/a.js | tests/a.test.js |`),
-  '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '| --- | --- | --- | --- | --- | --- |',
-  '| targeted | none | none | none | none | The shop has no tests. |', ''].join('\n');
+  '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Rerun | Source |', '| --- | --- | --- | --- | --- | --- |',
+  '| targeted | none | none | none | none | none | The shop has no tests. |', ''].join('\n');
 
 // startFolder writes a folder of build plans, as qory pulls it at the start of a run, with the
 // plan of criteria, as planText takes them, as version 1, and returns its path.

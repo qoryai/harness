@@ -8,6 +8,46 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A module adds a language to the proofs of "a comment", "a text value in a code file" and
+  "a look-only change" with one file: `parsers/<id>.cjs` at the top of its folder, which
+  names its file extensions, modes, the parser packages or the interpreter that it needs,
+  and its call table in `kind_data`. `software-factory` ships the plugins of TypeScript and
+  JavaScript, SQL, HTML, CSS and SCSS, design tokens, shell and Python, with the same dumps
+  as before. A plugin loads only from a folder whose hash core's `trusted-checks.json` lists,
+  so a module of a repository adds none. Two plugins that claim one extension stop the
+  checks with exit 3. The proof runs `/bin/bash`, and the first `python3` on the `PATH`, only
+  when its real file and each folder above it belong to root and no group or other user can
+  write them; else the check stops with exit 3.
+- The proof of "a text that the product shows" reads translation files in the formats
+  `gettext`, `properties` and `android-xml` besides JSON. A file pattern of the kind may
+  name its format, and `short-path.json` reads `**/<lang>/LC_MESSAGES/*.po` as gettext.
+  Properties and Android XML files are read once a module adds a pattern with their format
+  to `short-path.json`. A module adds a format with one file, `text-formats/<id>.cjs`,
+  under the trust hash. JSON is such a file too, so with no harness home no format is
+  read.
+- A module adds a demo surface with the member `demo_surface` of its `surface-rules.json`:
+  the surface, the skill of the demo author, how the app is reached (`address.kind` `url`,
+  `none` or `pattern`), the schema of one action and the replay program, a file of the
+  module's folder `replay`, whose hash core's `trusted-checks.json` lists. The demo surface
+  counts only when that list has the hash of the module's folder too, so a module of the
+  workspace cannot set one. `browser-screens` has the browser one. The schema of `demo-script` takes the actions of the demo surface,
+  and `preflight`, `demo run` and `film` start its replay program. `demo surface` prints it.
+  Two modules with one stop the checks with exit 3.
+- A module adds a Result format with one file: `result-readers/<format>.cjs` at the top of
+  its folder, beside `check-commands.json`. `software-factory` ships the readers of `junit`,
+  `gotest` (`go test -json`), `libtest` (the text of `cargo test`), `tap` (TAP 13 and 14)
+  and `trx` (`dotnet test --logger trx`). The schemas of `check-commands.json` and of the
+  lock take any format name, and the build plan check, `check-commands.json`, the lock and
+  the run check that a composed module reads it: the finding lists the formats that the
+  modules read. Two modules that ship one format stop the run with exit 3. A reader loads
+  only from a folder whose hash core's `trusted-checks.json` lists, so a module of a
+  repository adds none. JUnit is such a reader too, so with no harness home no format is
+  read.
+- A targeted row of `check-commands.json` and of the build plan's `## Commands` has a
+  rerun template: `rerun`, and the column `Rerun` after `Result format`, a command or
+  `none`. Each failed test runs once more alone with the template, filled with its `{file}`,
+  `{classname}` and `{name}` as arguments of the shell, under the limits of the reruns by
+  file. Every `## Commands` table of a build plan and a proposal has the column.
 - A check whose output says that a variable is not set runs once more, on the start commit:
   `run <kind> --start` runs it in a copy of the checkout outside the working folder, with the
   files that git ignores, and removes the copy. When it is red there too for the same
@@ -2796,6 +2836,30 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The proof of a Python file runs the `python3` of the PATH, 3.9 or later, in place of
+  `/usr/bin/python3`, and the proof of a shell file needs `/bin/bash` 5.0 or later. An older
+  one stops the check with exit 3 and "Run the proof where <interpreter> <version> or later
+  exists.", as a missing one does. The note "Python 3.13 parses no t-string" names the
+  version that ran, and a Python of 3.14 or later has none.
+- The deny list of "a text value in a code file" is the member `deny` of its entry in
+  `kind_data` of `short-path.json`, and its call tables are those of the parser plugins. A
+  key of that entry that no plugin claims is refused only when the parser plugins load: a
+  check with no harness home loads none and reads no such key.
+- `demo check` exits 1 with "Add a module that films demos, such as browser-screens, to the
+  harness." when no module has `demo_surface`, in place of a check for the skill
+  `scripting-demos`. With a script to write, fix or review, it prints "Load the skill <skill>
+  of module <module>.", and `implement-plan` loads that skill. A script with an action that
+  the demo surface refuses gets "Use only the actions of <surface> in <scenario>".
+- The App address of a build plan and of a fast-track proposal, and the `address` of a
+  `serve` row of `check-commands.json`, follow the address kind of the demo surface: `url`
+  needs an http or https URL, as before, `none` no address, and `pattern` a value that the
+  pattern matches whole. A `serve` row needs no `address` in the schema. On a `none`
+  surface, `film pages` takes any path as a page.
+- The replay program looks for the browser, not `preflight`: with no browser, `demo run` and
+  `film` print "Add a browser to the dev container, then run preflight again.", as before.
+  The fix of the point is "Add a browser to the dev container."
+  `film` and a `preflight` with no serve command start it with no serve, so that it only
+  looks for the browser: `film` keeps the earlier film, as before.
 - Each track in `process.yaml` has a one-line `description` of at most 80 characters and
   an optional `hint` of at most 300, which Qory Apiary shows behind an icon. The schema
   types the tracks. The reason for a track is one short sentence of about 12 words.
@@ -4622,6 +4686,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The family of a model id drops a prefix of dotted words, so the verification counts
+  `us.anthropic.claude-sonnet-4-5` as the family `claude`. Before, the family was
+  `us.anthropic.claude`.
 - When a member's note lists a criterion of the step in its `criteria` and asks for other
   than what that criterion states, the developer and the debugger change no file and report
   `Blocked: needs a change to criterion <ac-N>: a member's note asks for <what the note

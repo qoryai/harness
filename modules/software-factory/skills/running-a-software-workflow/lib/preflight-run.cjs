@@ -1,6 +1,14 @@
-// The part of the preflight that waits, which lib/preflight.cjs starts with node and waits for.
-// It reads { serve, browser, setups, runs, typed, credentials, startMs, actionMs, signedInMs,
+// The part of the preflight that waits, which lib/preflight.cjs starts with node and waits for:
+// the replay program of the demo surface browser-screens. The replay program of another
+// surface reads the same spec and writes the same result.
+// It reads { serve, browsers, setups, runs, typed, credentials, startMs, actionMs, signedInMs,
 // limitMs, browserMs, proc, resultFile, hold } as JSON on stdin:
+// - Without hold, it first looks for the browser: the first of browsers, else of BROWSERS of
+//   lib/browser.cjs, that exists and runs. Its result has part, the words of that check, "the
+//   browser". With none, its result has missing, { part, first, why, text, fix }: the first
+//   line of the finding, the cause, and the text and the fix of the point run_again. A run of
+//   runs then starts no app, and the setups of a preflight do not run. With serve null, it
+//   only looks for the browser: app is { started: false, ran: false, why: null }.
 // - serve is { command, url, cwd, log }. First it sends a GET to url: when a response comes,
 //   another process already serves that address, and the app counts as not started. Else it
 //   runs `sh -c '<command>'` in cwd, in a new process group, with the mark of
@@ -14,10 +22,10 @@
 //   which the serve command does not get. credentials are the names of the variables of the
 //   run's credentials, as credentialNames of lib/run-lists.cjs returns them, which the serve
 //   command does not get either.
-// - browser is null, or the path of the browser. When the app started, it replays each setup
-//   of setups, { actions, names }, with signIn of lib/replay.cjs, in a new browser context,
-//   with only the variables of names from its environment. With runs, { setup, steps, names }
-//   per script, it replays each setup as a sign-in, then each step, in place of setups.
+// - When the app started and the browser was found, it replays each setup of setups,
+//   { actions, names }, with signIn of lib/replay.cjs, in a new browser context, with only the
+//   variables of names from its environment. With runs, { setup, steps, names } per script,
+//   it replays each setup as a sign-in, then each step, in place of setups.
 //   browserMs, which only a test sets, is the time for the browser to start, 15 s by default.
 //   A run with capture, { kind, dir, name, widths }, stores a film, pictures or page pictures
 //   in dir, as lib/capture.cjs lists, and its result has capture.
@@ -28,12 +36,12 @@
 // watcher in the process group of the command kills the process group of the browser and
 // that group when the runner ends, also on SIGKILL; a process that left the groups then keeps
 // running. After limitMs from its start, 570 s without limitMs, it stops the sign-ins and
-// sets unfinished. It prints { app, signIns, runs, unfinished } as JSON on stdout, the one
-// line that it prints, or writes it to the new file resultFile when the spec has one, because a
-// film has a frame list that is longer than a pipe buffer: app is { started, ran, why },
-// signIns has { ok, why, outside, browser } per setup, runs is set instead of signIns when
-// spec.runs is, with { ok, step, why, outside } per script, and unfinished is null or the
-// reason in one clause.
+// sets unfinished. It prints { app, part, missing, signIns, runs, unfinished } as JSON on
+// stdout, the one line that it prints, or writes it to the new file resultFile when the spec
+// has one, because a film has a frame list that is longer than a pipe buffer: app is
+// { started, ran, why }, signIns has { ok, why, outside, browser } per setup, runs is set
+// instead of signIns when spec.runs is, with { ok, step, why, outside } per script, and
+// unfinished is null or the reason in one clause.
 // With hold, for the checks of verbs/run.cjs, it writes the result to resultFile once the app
 // started or did not, and keeps a started app running until it gets SIGUSR2. Then it stops
 // the app and writes the result again, to resultFile with .stopped after its name. With hold,
@@ -47,11 +55,20 @@ const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 
-const { BROWSER_START_MS, Browser } = require('./browser.cjs');
+const { BROWSER_START_MS, Browser, findBrowser } = require('./browser.cjs');
 const { FILM_HEIGHT, capture, diskFault } = require('./capture.cjs');
 const { replay, signIn } = require('./replay.cjs');
 const { runKey } = require('./secrets.cjs');
 const { commandEnv, marker } = require('./supervise.cjs');
+
+// The result of a machine with no browser.
+const NO_BROWSER = {
+  part: 'the browser',
+  first: 'End the session with points.json: the dev container has no browser.',
+  why: 'No browser such as /usr/bin/chromium exists on this machine.',
+  text: 'The dev container has no browser, so the run could not open the app.',
+  fix: 'Add a browser to the dev container.',
+};
 
 const POLL_MS = 250;
 const REQUEST_MS = 2000;
@@ -360,11 +377,19 @@ async function main() {
     const proc = spec.proc === undefined ? (process.platform === 'linux' ? '/proc' : null)
       : spec.proc;
     const typed = [...(spec.typed || []), ...(spec.setups || []).flatMap((setup) => setup.names)];
+    if (!spec.hold) {
+      result.part = NO_BROWSER.part;
+      spec.browser = findBrowser(process.env, spec.browsers || undefined);
+      if (!spec.browser) result.missing = NO_BROWSER;
+    }
     // The start of the app, of the browser and the sign-in of a script run share the time
     // startMs from the start of the runner: allowance.until is the end of it.
     allowance.until = spec.runs && spec.runs.length ? started + spec.startMs : Infinity;
-    result.app = await start(spec.serve, spec.startMs, proc, typed, spec.credentials,
-      Math.min(allowance.until, Date.now() + spec.startMs));
+    result.app = !spec.serve ? { started: false, ran: false, why: null }
+      : result.missing && spec.runs && spec.runs.length
+        ? { started: false, ran: false, why: NO_BROWSER.why }
+      : await start(spec.serve, spec.startMs, proc, typed, spec.credentials,
+        Math.min(allowance.until, Date.now() + spec.startMs));
     if (spec.hold) {
       const done = new Promise((resolve) => { process.once('SIGUSR2', resolve); });
       held(spec.resultFile, `${JSON.stringify(result)}\n`);

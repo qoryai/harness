@@ -982,9 +982,9 @@ artifact_types:
                 "maxLength": 1000
               },
               "format": {
-                "enum": [
-                  "junit"
-                ]
+                "description": "The format of the Result file, which a composed module reads: the base of its result-readers/<format>.cjs.",
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
               },
               "failed_with": {
                 "type": "integer",
@@ -1321,7 +1321,7 @@ artifact_types:
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "Demo script, version 1",
-        "description": "The browser actions of one approved demo scenario.",
+        "description": "The actions of one approved demo scenario, in the form of the demo surface of the stack.",
         "type": "object",
         "required": [
           "scenario",
@@ -1427,144 +1427,17 @@ artifact_types:
             }
           },
           "action": {
-            "oneOf": [
-              {
-                "$ref": "#/$defs/open"
-              },
-              {
-                "$ref": "#/$defs/click"
-              },
-              {
-                "$ref": "#/$defs/type"
-              },
-              {
-                "$ref": "#/$defs/press"
-              },
-              {
-                "$ref": "#/$defs/wait"
-              }
-            ]
-          },
-          "open": {
+            "description": "One action, in a form of the demo surface of the stack, which the push check checks.",
+            "type": "object",
             "required": [
-              "do",
-              "url"
+              "do"
             ],
             "properties": {
               "do": {
-                "const": "open"
-              },
-              "url": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 2048,
-                "pattern": "^\\S+$",
-                "allOf": [
-                  {
-                    "$ref": "#/$defs/line"
-                  }
-                ]
+                "pattern": "^[a-z][a-z-]{0,31}$"
               }
-            },
-            "type": "object",
-            "additionalProperties": false
-          },
-          "click": {
-            "required": [
-              "do",
-              "target"
-            ],
-            "properties": {
-              "do": {
-                "const": "click"
-              },
-              "target": {
-                "$ref": "#/$defs/target"
-              }
-            },
-            "type": "object",
-            "additionalProperties": false
-          },
-          "type": {
-            "required": [
-              "do",
-              "target"
-            ],
-            "properties": {
-              "do": {
-                "const": "type"
-              },
-              "target": {
-                "$ref": "#/$defs/target"
-              },
-              "text": {
-                "type": "string",
-                "maxLength": 2000
-              },
-              "variable": {
-                "type": "string",
-                "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
-              }
-            },
-            "oneOf": [
-              {
-                "required": [
-                  "text"
-                ]
-              },
-              {
-                "required": [
-                  "variable"
-                ]
-              }
-            ],
-            "type": "object",
-            "additionalProperties": false
-          },
-          "press": {
-            "required": [
-              "do",
-              "key"
-            ],
-            "properties": {
-              "do": {
-                "const": "press"
-              },
-              "key": {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9+]{1,40}$"
-              }
-            },
-            "type": "object",
-            "additionalProperties": false
-          },
-          "wait": {
-            "required": [
-              "do",
-              "text"
-            ],
-            "properties": {
-              "do": {
-                "const": "wait"
-              },
-              "text": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 500
-              },
-              "timeout_ms": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 60000
-              }
-            },
-            "type": "object",
-            "additionalProperties": false
-          },
-          "target": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
+            }
           },
           "line": {
             "description": "One line of text: no control character, no U+2028 or U+2029, and no Cf character but U+200C and U+200D (emoji joiners).",

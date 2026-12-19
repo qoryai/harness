@@ -410,10 +410,10 @@ test('in a named change request\'s folder, scope --plan allows the resolved conf
   write(root, 'build-plan/main/v1/build-plan.md', ['## Summary', '', 'The list.', '',
     '## Deliverables', '', '| Id | Change | Criteria | Files | Check |', '|---|---|---|---|---|',
     '| d-1 | Change the list. | AC-1 | `src/` | none |', '', '## Commands', '',
-    '| Kind | Command | Test files | Result file | Result format | Source |',
-    '|---|---|---|---|---|---|',
-    '| targeted | `true {path}` | `tests/**` | `out/junit.xml` | junit | repository: Makefile |',
-    '| full | `true` | none | `out/junit.xml` | junit | repository: Makefile |', ''].join('\n'));
+    '| Kind | Command | Test files | Result file | Result format | Rerun | Source |',
+    '|---|---|---|---|---|---|---|',
+    '| targeted | `true {path}` | `tests/**` | `out/junit.xml` | junit | none | repository: Makefile |',
+    '| full | `true` | none | `out/junit.xml` | junit | none | repository: Makefile |', ''].join('\n'));
   write(root, 'index.json', { artifacts: [{ type: 'build-plan', name: 'main',
     approved_version: null, newest_version: 1, versions: [{ id: 'av_1', number: 1 }] }] });
   const inputs = path.join(fresh('in'), 'inputs.json');

@@ -2,14 +2,16 @@
 //
 //   demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]
 //                         reads the approved demo scenarios. With a scenario that is not
-//                         removed and no skill scripting-demos in the composed harness, it
-//                         exits 1 with the fix. Otherwise it checks the script of each
-//                         scenario, the draft <folder>/.demo/<scenario>.json, else the pushed
-//                         one, against the scenario: a title, an evidence, a step title or an
-//                         expected result that differs by one character, an action other than
-//                         open, click, type, press and wait, and an open of the setup, the
-//                         sign-in, that is no page under the App address of the build plan.
-//                         It prints the fix first for each fault. A script that differs
+//                         removed and no demo surface in the composed harness (readDemoSurface
+//                         of core), it exits 1 with the fix. Otherwise it checks the script of
+//                         each scenario, the draft <folder>/.demo/<scenario>.json, else the
+//                         pushed one, against the scenario: a title, an evidence, a step title
+//                         or an expected result that differs by one character, an action that
+//                         the action schema of the demo surface refuses, and, on a surface
+//                         whose address is a url, an open of the setup, the sign-in, that is no
+//                         page under the App address of the build plan. It prints the fix
+//                         first for each fault, and the line "Load the skill <skill> of module
+//                         <module>." of the demo surface. A script that differs
 //                         from the one that its newest done script step of the build ledger
 //                         froze is a correction: the third one is a fault, and the first and the
 //                         second print the line "Start check-reviewer". A frozen script that
@@ -27,19 +29,25 @@
 //                         schema of demo-script, and prints a finding for each fault, with the
 //                         last line "Wrote no demo script.".
 //   demo run <scenario> [--inputs <path>] [--artifacts <folder>]
-//                         runs <folder>/.demo/<scenario>.json once in a browser with video off:
-//                         the serve command of the build plan starts the app, the setup signs
-//                         in, and each step runs its actions. It prints the sha256 of the
+//                         runs <folder>/.demo/<scenario>.json once with video off, through the
+//                         replay program of the demo surface: the serve command of the build
+//                         plan starts the app, the setup signs in, and each step runs its
+//                         actions. It prints the sha256 of the
 //                         script, which the session passes to step end as the freeze of the
 //                         script, or the fix first for an action that fails, with the last
 //                         line "Ran <scenario> with video off: it failed in <where>.".
+//   demo surface         prints the demo surface of the composed harness: its name and
+//                         module, the kind of its address, the references of its action
+//                         schema and its replay program in the modules folder, and last
+//                         the line "Load the skill <skill> of module <module>.".
 //
-// Each form exits 0 with its answer, the faults included. demo check exits 1 with no module
-// that scripts demos, and a form exits 1 for a scenario that is not in the approved demo
+// Each form exits 0 with its answer, the faults included. demo check and demo surface exit 1
+// with no demo surface, and a form exits 1 for a scenario that is not in the approved demo
 // scenarios.
 // demo check and demo write read the newest version of the demo scenarios that a person
-// accepted, as the check of demo-script in a session does. Only demo run runs a browser. Exit 3
-// means that the artifacts are missing or unreadable, or that the app or the browser did not run.
+// accepted, as the check of demo-script in a session does. Only demo run runs the replay
+// program of the demo surface. Exit 3 means that the artifacts are missing or unreadable, or
+// that the app or the tool of the surface, such as a browser, did not run.
 'use strict';
 
 const fs = require('node:fs');
@@ -47,18 +55,15 @@ const path = require('node:path');
 
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
 const { ARTIFACTS_USAGE } = require('../lib/start.cjs');
-const { SCHEMAS } = require('../lib/template.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
-// The skill that the module browser-screens ships, which starts the demo author.
-const SKILL = 'scripting-demos';
-const USAGE = 'Give demo check, or demo write or demo run with a scenario id.';
+const USAGE = 'Give demo check or demo surface, or demo write or demo run with a scenario id.';
 
 module.exports = (lib) => {
-  const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, acceptedScenarios,
-    artifactFolder, boundedText, cut, doneRows, draftScript, evidenceOf, isObject, newestNamed,
-    plural, readLedger, runVariables, schema, scenarios, scriptFindings, sha256, short, stepRows,
-    within, writeJson } = lib;
+  const { Context, DEMO_FOLDER: FOLDER, MAX_BYTES, MOST_ROWS, Missing, NO_SURFACE,
+    acceptedScenarios, artifactFolder, boundedText, cut, doneRows, draftScript, evidenceOf,
+    isObject, newestNamed, plural, readLedger, runVariables, scenarios, scriptErrors,
+    scriptFindings, sha256, short, stepRows, surfaceOf, within, writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
 
   // readScenarios returns { root, number, live } of the demo scenarios that a person
@@ -72,11 +77,9 @@ module.exports = (lib) => {
     return { root, number: version.number, live };
   }
 
-  // hasSkill reports whether a composed skills folder has SKILL: the plugin folder, or, when the
-  // plugin folder is a module of the harness home, a module beside it, as the registry loads
-  // the skills folders. No other folder beside the plugin folder counts.
-  const hasSkill = (io) => checks.moduleFolders(io)
-    .some((folder) => fs.existsSync(path.join(folder, 'skills', SKILL, 'SKILL.md')));
+  // loadLine returns the line of the skill of surface, the demo surface, that the demo author
+  // loads.
+  const loadLine = (surface) => `Load the skill ${surface.skill} of module ${surface.module}.`;
 
   // scripted returns the ids of the scenarios of root that have a demo script that counts.
   function scripted(root, io) {
@@ -125,9 +128,9 @@ module.exports = (lib) => {
   // scriptOf returns { shown, text, data, drafted } of the script of id that check reads: the
   // draft of the artifact folder, else the newest pushed version that counts. It returns
   // { none: true } for a scenario with no script, and { findings } for a script that cannot be
-  // read, no JSON or breaks the schema of demo-script, which allows the actions open, click,
-  // type, press and wait and no other.
-  function scriptOf(root, io, id, pushed) {
+  // read, no JSON or breaks the schema of demo-script with the actions of surface, the demo
+  // surface.
+  function scriptOf(root, io, id, pushed, surface) {
     const draft = path.join(FOLDER, `${id}.json`);
     const drafted = fs.existsSync(path.join(root, draft));
     if (!drafted && !pushed.has(id)) return { none: true };
@@ -144,11 +147,10 @@ module.exports = (lib) => {
     } catch {
       return { findings: [`Run demo write ${id} again.\n${shown} does not parse.`] };
     }
-    const found = isObject(data)
-      ? schema.errors(schema.load(SCHEMAS, 'demo-script'), data, `${id}.json`)
+    const found = isObject(data) ? scriptErrors(io.plugin, data, `${id}.json`, 'demo check')
       : ['it is no object'];
     if (found.length) {
-      return { findings: [`Use only open, click, type, press and wait in ${id}, then run demo ` +
+      return { findings: [`Use only the actions of ${surface.surface} in ${id}, then run demo ` +
         `write ${id}.\n${shown} breaks its schema: ` +
         `${short(found[0].split('\n')[0], 120)}`] };
     }
@@ -255,11 +257,11 @@ module.exports = (lib) => {
       io.print([], 'No demo script to write: the approved demo scenarios have no scenario.');
       return 0;
     }
-    if (!hasSkill(io)) {
-      io.print(['Add a module that writes demo scripts, such as browser-screens.\n' +
-        `The approved demo scenarios, version ${number}, have ` +
-        `${plural(live.length, 'scenario')}, and no module of the composed harness ships the ` +
-        `skill ${SKILL}.`], 'Wrote no demo script.');
+    const surface = lib.readDemoSurface(io.plugin, 'demo check');
+    if (!surface) {
+      io.print([`${NO_SURFACE}\nThe approved demo scenarios, version ${number}, have ` +
+        `${plural(live.length, 'scenario')}, and no module of the composed harness has ` +
+        'demo_surface in its surface-rules.json.'], 'Wrote no demo script.');
       return 1;
     }
     if (only && !live.some((one) => one.id === only)) {
@@ -268,13 +270,14 @@ module.exports = (lib) => {
       return 1;
     }
     const done = scripted(root, io);
-    const address = addressOf(io, given);
+    // Only a surface whose address is a url opens pages, which outsideOpens checks.
+    const address = surface.address.kind === 'url' ? addressOf(io, given) : null;
     const ledger = readLedger(root);
     const findings = [];
     const notes = [];
     const reviews = [];
     for (const scenario of live.filter((one) => !only || one.id === only)) {
-      const got = scriptOf(root, io, scenario.id, done);
+      const got = scriptOf(root, io, scenario.id, done, surface);
       if (got.none) continue;
       const found = got.findings ? got
         : inspect(scenario, got, { address, ledger, root, io, done });
@@ -289,7 +292,25 @@ module.exports = (lib) => {
       : findings.length ? `Found ${plural(findings.length, 'fault')} in the demo scripts.`
         : reviews.length ? `Review the change to the demo script of ${reviews.join(', ')} with ` +
           'check-reviewer.' : 'No demo script to write: each scenario has one.';
-    io.print([...findings, ...notes], last);
+    // The demo author loads the skill only when there is a script to write, fix or review.
+    const work = todo.length || findings.length || reviews.length;
+    io.print([...findings, ...notes, ...(work ? [loadLine(surface)] : [])], last);
+    return 0;
+  }
+
+  // surfaceLines is demo surface.
+  function surfaceLines(io) {
+    const surface = lib.readDemoSurface(io.plugin, 'demo surface');
+    if (!surface) {
+      io.print([`${NO_SURFACE}\nNo module of the composed harness has demo_surface in its ` +
+        'surface-rules.json.'], 'Found no demo surface.');
+      return 1;
+    }
+    const { kind, pattern } = surface.address;
+    io.print([`Surface: ${surface.surface}, from the module ${surface.module}.`,
+      `Address: ${kind}${kind === 'pattern' ? ` ${pattern}` : ''}.`,
+      `Actions: ${surface.references.scriptSchema}`, `Replay: ${surface.references.replay}`],
+    loadLine(surface));
     return 0;
   }
 
@@ -370,7 +391,7 @@ module.exports = (lib) => {
         actions: read.actions.steps[place] })),
     };
     script.variables = runVariables(script);
-    const found = schema.errors(schema.load(SCHEMAS, 'demo-script'), script, `${id}.json`);
+    const found = scriptErrors(io.plugin, script, `${id}.json`, 'demo write');
     if (found.length) {
       // A finding of the scenario's text (title, step title, expected result) is no fault of the
       // actions file: it comes first, with the fix for the scenario.
@@ -391,13 +412,14 @@ module.exports = (lib) => {
     return 0;
   }
 
-  // runDraft runs the draft script of scenario id, .demo/<id>.json, once in a browser with video
-  // off, as runScript of lib/preflight.cjs does. It exits 0 with the sha256 of the script, or
-  // with the fix for the action that failed, and 3 when the app or the browser did not run.
+  // runDraft runs the draft script of scenario id, .demo/<id>.json, once with video off through
+  // the replay program of the demo surface, as runScript of lib/preflight.cjs does. It exits 0
+  // with the sha256 of the script, or with the fix for the action that failed, and 3 when the
+  // app or the tool of the surface did not run.
   function runDraft(io, id, given) {
     const root = artifactFolder(io);
     const shown = path.join(FOLDER, `${id}.json`);
-    const draft = draftScript(root, id);
+    const draft = draftScript(root, id, io.plugin);
     if (!draft) {
       throw new Missing(`Run demo write ${id}, then run demo run again.\n${shown} does not exist.`);
     }
@@ -408,11 +430,12 @@ module.exports = (lib) => {
         `${id} has no app to run.`);
     }
     const ran = checks.runScript(io, root, { serve, script: draft.data,
+      replay: surfaceOf(io.plugin, 'demo run').replay,
       keyFix: `Remove the key from ${path.join(FOLDER, `${id}.actions.json`)}, then run demo ` +
         `write ${id}.` });
-    if (!ran.browser) {
-      throw new Missing('Add a browser to the dev container, then run preflight again.\nNo ' +
-        'browser such as /usr/bin/chromium exists on this machine.');
+    if (ran.missing) {
+      throw new Missing(`${ran.missing.fix.replace(/\.$/, '')}, then run preflight again.\n` +
+        `${ran.missing.why}`);
     }
     if (!ran.app.started) {
       throw new Missing(`Make ${short(serve.command, 40)} start the app in the dev container, ` +
@@ -438,9 +461,11 @@ module.exports = (lib) => {
   return {
     demo: {
       usage: ['demo check [<scenario>] [--inputs <path>] [--artifacts <folder>]',
-        'demo write <scenario>', 'demo run <scenario> [--inputs <path>] [--artifacts <folder>]'],
+        'demo write <scenario>', 'demo run <scenario> [--inputs <path>] [--artifacts <folder>]',
+        'demo surface'],
       args: (io, what, rest) => {
         if (what === 'write' && rest.length === 1 && ID.test(rest[0])) return null;
+        if (what === 'surface' && !rest.length) return null;
         if (what === 'check' || what === 'run') {
           const given = options(rest);
           if (given.problem) return given.problem;
@@ -451,6 +476,7 @@ module.exports = (lib) => {
       },
       run: (io, what, rest) => {
         if (what === 'write') return write(io, rest[0]);
+        if (what === 'surface') return surfaceLines(io);
         const given = options(rest);
         return what === 'check' ? check(io, given, given.rest[0])
           : runDraft(io, given.rest[0], given);

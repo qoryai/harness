@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: adds
+ok 1 - adds
+  ---
+  type: 'test'
+  ...
+# Subtest: subtracts
+not ok 2 - subtracts
+  ---
+  type: 'test'
+  location: '/work/a.test.js:4:1'
+  failureType: 'testCodeFailure'
+  error: '0 == 1'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/work/a.test.js:4:32)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: later
+ok 3 - later # SKIP not yet
+  ---
+  type: 'test'
+  ...
+# Subtest: group
+    # Subtest: inner one
+    ok 1 - inner one
+      ---
+      type: 'test'
+      ...
+    1..1
+ok 4 - group
+  ---
+  type: 'test'
+  ...
+1..4
+# tests 5
+# suites 0
+# pass 3
+# fail 1
+# cancelled 0
+# skipped 1
+# todo 0

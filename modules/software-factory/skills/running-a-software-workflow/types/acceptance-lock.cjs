@@ -44,6 +44,7 @@ module.exports = (lib) => {
 
   const FILE = 'acceptance-lock.json';
   const runner = require('../lib/runner.cjs')(lib);
+  const readers = require('../lib/result-readers.cjs')(lib);
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const branches = require('../lib/branch-commits.cjs')(lib);
 
@@ -388,6 +389,7 @@ module.exports = (lib) => {
     }
     const data = jsonFile(run, 'acceptance-lock', FILE, files.get(FILE));
     if (!data) return;
+    readable(run, data);
     if (context.mode === 'push') {
       commands(run, data);
       cloned(run, data);
@@ -424,6 +426,16 @@ module.exports = (lib) => {
       // A version above the target, which Qory Apiary does not serve as approved.
       run.find(`Set /criteria/version of ${FILE} to ${num(target)}.\n${targetWords(state)}\n` +
         `Version ${num(version)} is not approved.`);
+    }
+  }
+
+  // readable finds each check of data, a lock that passes its schema, whose format no
+  // composed module reads: run locked and Verify judge its result by the reader of its format.
+  function readable(run, data) {
+    const { formats, readerOf } = readers.readersOf(run.context.plugin);
+    for (const check of data.checks.filter((one) => !readerOf(one.format))) {
+      run.find(readers.noReader(`Set the format of the check of ${check.criterion} in ${FILE} ` +
+        'to', quote(check.format), formats));
     }
   }
 

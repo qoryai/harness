@@ -570,7 +570,7 @@ holds them.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
   (`skills/running-a-software-workflow/types/build-plan.cjs:401-429`,
-  `skills/running-a-software-workflow/types/proposal.cjs:95-117`).
+  `skills/running-a-software-workflow/types/proposal.cjs:104-126`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
   `step begin`, `step end`, `command`, `checks.cjs commands`, `diff --from` and, on the fast
@@ -609,8 +609,8 @@ holds them.
   the pictures of the first folder with a screen file, with `film pages --folder`. `prove`,
   `report-build --fast` and the check of `pull-request` prove each folder, and a folder with
   no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:33-35`, `:81-90`, `:122-124`,
-  `skills/running-a-software-workflow/lib/proof.cjs:489-516`). The developer and the
+  (`skills/workflow-implement-fast-track/SKILL.md:33-35`, `:81-90`, `:124-126`,
+  `skills/running-a-software-workflow/lib/proof.cjs:501-530`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
   shows a file of another folder as `<name>: <path>` ([check-runners.md](check-runners.md),

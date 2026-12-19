@@ -9,7 +9,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { ANOTHER, TITLE } = require('./ac-question.cjs');
-const { FORMATS } = require('./result-readers.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
 // The kinds of a record of a change of this module, for a check with no registry.
@@ -19,12 +18,13 @@ module.exports = (lib) => {
   const {
     Missing, cut, headings, isObject, isRow, parseJson, quote, readFile, same, sections, table,
     topSections, lines, lacks, sentenceParts, short: brief, schema, moduleSource,
-    COMMAND_COLUMNS, checkoutFiles, placeholders, plainLine, rowNumbers, sharedFile,
+    COMMAND_COLUMNS, checkoutFiles, placeholders, plainLine, rerunFields, rowNumbers, sharedFile,
     testFiles, testsRule, testKinds, pathKinds,
   } = lib;
   // The kinds of the rows of ## Commands that plans had before the repository's qory.yaml set
   // these commands: a stored plan may still have them, and no reader reads them.
   const REPOSITORY_KINDS = ['lint', 'types', 'build', 'full'];
+  const readers = require('./result-readers.cjs')(lib);
   // A full commit id, as qory's branch format has it: 40 or 64 lower-case hexadecimal digits.
   const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
@@ -184,24 +184,22 @@ module.exports = (lib) => {
       ...more].join('\n');
   }
 
-  // commandsTable checks the table of ## Commands in part, a section of file, whose columns
-  // are Kind, Command, Test files, Result file, Result format and Source. Each row has a kind
-  // of kinds once, and the kind targeted may have a row per test tool. A row of a kind of
-  // REPOSITORY_KINDS, which plans had before qory.yaml set them, is left out. A
-  // row has a Command that is none with the reason in Source, or a Source of one of the forms:
-  // three in a proposal and, with steps, four in a build plan. Each kind of required has a
-  // row. With steps, a Set of the
-  // ids of the steps of the plan, a Source of the form "plan: d-<N>" is valid when steps has
-  // d-<N>; without steps that form is no form. It returns { given, seen }: the kinds whose
-  // Command is not none, and the kinds with a row, or null after the finding of a missing
-  // table. A Source of the form "module: <name>" names a module that offers the command, as
-  // moduleSource of lib/check-commands.cjs reads it. Each row has Test files, a
-  // Result file, a Result format and placeholders as rowCells reads them. In a check with a
-  // checkout, no tracked file matches the Test files of two rows of one kind. A row of a kind
-  // with several rows has no #, ; or && in its command. folder is the folder of the checkout
-  // whose files count, as checkoutFiles of lib/check-commands.cjs takes it: '.', the working
-  // folder, for ## Commands, and for ## Commands in <name> the folder of that name, or null when
-  // the run lacks it.
+  // commandsTable checks the table of ## Commands in part, a section of file, whose columns are
+  // Kind, Command, Test files, Result file, Result format, Rerun and Source. Each row has a kind of
+  // kinds once, and the kind targeted may have a row per test tool. A row of a kind of
+  // REPOSITORY_KINDS, which plans had before qory.yaml set them, is left out. A row has a Command
+  // that is none with the reason in Source, or a Source of one of the forms: three in a proposal
+  // and, with steps, four in a build plan. Each kind of required has a row. With steps, a Set of
+  // the ids of the steps of the plan, a Source of the form "plan: d-<N>" is valid when steps has
+  // d-<N>; without steps that form is no form. It returns { given, seen }: the kinds whose Command
+  // is not none, and the kinds with a row, or null after the finding of a missing table. A Source
+  // of the form "module: <name>" names a module that offers the command, as moduleSource of
+  // lib/check-commands.cjs reads it. Each row has Test files, a Result file, a Result format, a
+  // Rerun and placeholders as rowCells reads them. In a check with a checkout, no tracked file
+  // matches the Test files of two rows of one kind. A row of a kind with several rows has no #, ;
+  // or && in its command. folder is the folder of the checkout whose files count, as checkoutFiles
+  // of lib/check-commands.cjs takes it: '.', the working folder, for ## Commands, and for
+  // ## Commands in <name> the folder of that name, or null when the run lacks it.
   function commandsTable(run, part, { file, kinds, required, steps, folder = '.' }) {
     // section is the heading in the words of a finding, and where the place of a cell: the file
     // alone for ## Commands, which has one table of commands.
@@ -220,7 +218,8 @@ module.exports = (lib) => {
     // The rows with Test files of each kind that takes several rows: { number, globs }.
     const tested = new Map();
     for (const [at, cells] of found.rows.entries()) {
-      const [kind = '', command = '', tests = '', result = '', format = '', source = ''] = cells;
+      const [kind = '', command = '', tests = '', result = '', format = '', rerun = '',
+        source = ''] = cells;
       const name = plain(kind);
       if (REPOSITORY_KINDS.includes(name)) continue;
       if (name === 'locked' && !kinds.includes(name)) {
@@ -240,7 +239,7 @@ module.exports = (lib) => {
       }
       seen.add(name);
       const globs = rowCells(finder, where, name, { command: plain(command), tests,
-        result: plain(result), format: plain(format) });
+        result: plain(result), format: plain(format), rerun: plain(rerun) });
       if (plain(command) === 'none') {
         if (!source.trim()) find(`Write in Source why ${name} has no command in ${where}.`);
         continue;
@@ -305,9 +304,11 @@ module.exports = (lib) => {
   // rowCells finds, in the row of kind name of ## Commands of file, a Test files cell, a Result
   // file, a Result format or a placeholder that the row does not take. A row with the Command
   // none has none in each of the three cells. A Result file is a path or none, and an empty
-  // cell is neither. A row with a Result file has a Result format with a reader, and a row
-  // with none has the Result format none. It returns the globs of Test files, or null.
-  function rowCells(run, file, name, { command, tests, result, format }) {
+  // cell is neither. A row with a Result file has a Result format that a composed module reads,
+  // and a row with none has the Result format none. A Rerun is none, or for a targeted row
+  // with a command a command with {file}, {classname} or {name} and no {path} or {folder}. It
+  // returns the globs of Test files, or null.
+  function rowCells(run, file, name, { command, tests, result, format, rerun }) {
     const off = command === 'none';
     const rule = off ? 'none' : testsRule(name);
     const globs = testFiles(tests);
@@ -328,10 +329,26 @@ module.exports = (lib) => {
     } else if (result === 'none' && format !== 'none') {
       run.find(`Write none in the Result format of ${name} in ${file}: the row has no Result ` +
         'file.');
-    } else if (result !== 'none' && !FORMATS.includes(format)) {
-      run.find(`Set the Result format of ${name} in ${file} to a format that the harness ` +
-        `reads.\nThe formats are ${FORMATS.join(', ')}. The harness has no reader for ` +
-        `${brief(format || 'an empty cell', 40)}.`);
+    } else if (result !== 'none') {
+      const { formats, readerOf } = readers.readersOf(run.context.plugin);
+      if (!readerOf(format)) {
+        run.find(readers.noReader(`Set the Result format of ${name} in ${file} to`,
+          format ? quote(brief(format, 40)) : 'an empty cell', formats));
+      }
+    }
+    if (rerun === '') {
+      run.find(`Write a command or none in the Rerun of ${name} in ${file}: the cell is empty.`);
+    } else if (rerun !== 'none' && off) {
+      run.find(`Write none in the Rerun of ${name} in ${file}: the row has no command.`);
+    } else if (rerun !== 'none' && rule !== 'needed') {
+      run.find(`Write none in the Rerun of ${name} in ${file}: only ${testKinds('have')} a ` +
+        'rerun command.');
+    } else if (rerun !== 'none' && placeholders(rerun).length) {
+      run.find(`Remove {path} and {folder} from the Rerun of ${name} in ${file}.\nA rerun ` +
+        'command runs one failed test, by {file}, {classname} or {name}.');
+    } else if (rerun !== 'none' && !rerunFields(rerun).length) {
+      run.find(`Write {file}, {classname} or {name} in the Rerun of ${name} in ${file}.\nA ` +
+        'rerun command runs one failed test, so it names the test.');
     }
     const count = placeholders(command).length;
     if (rule === 'needed' && count > 1) {

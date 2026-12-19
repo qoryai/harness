@@ -1,10 +1,11 @@
 // The check of the type demo-script: scenario-<N>.json, one artifact per demo scenario, against
-// schemas/demo-script.schema.json and the scenario in the approved demo scenarios.
+// schemas/demo-script.schema.json with the actions of the demo surface of the stack
+// (scriptSchema of lib/demo-script.cjs), and the scenario in the approved demo scenarios.
 'use strict';
 
 module.exports = (lib) => {
   const { MOST_ROWS, approved, doneRows, jsonFile, ledgerOf, scenarioFile,
-    scenarios, scriptFindings, sha256, SCENARIO_JSON } = lib;
+    scenarios, scriptErrors, scriptFindings, sha256, SCENARIO_JSON } = lib;
 
   // approvedScenario returns the scenario of id in the approved demo scenarios, or null after a
   // finding. A check in a session reads only the approved version, as approved reads it with
@@ -52,6 +53,9 @@ module.exports = (lib) => {
     if (!one) return;
     const data = jsonFile(run, 'demo-script', one.name, files.get(one.name));
     if (!data) return;
+    const actions = scriptErrors(run.context.plugin, data, one.name, 'check');
+    for (const finding of actions) run.find(finding);
+    if (actions.length) return;
     run.did('scenario');
     if (data.scenario !== one.scenario) {
       run.find(`Name the file ${data.scenario}.json, after its scenario: it is ${one.name}.`);

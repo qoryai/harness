@@ -1,9 +1,12 @@
-// Tests of the proofs that need a parser (lib/proof-parsers.cjs, lib/parse-dump.cjs): the kinds "a
-// comment", "a text value in a code file" and "a look-only change" for TypeScript, JavaScript,
-// SQL, HTML, CSS, SCSS and design tokens. scripts/check.sh runs them. Each case makes a git
-// checkout with a base commit and a head commit, and calls the proof as a function with the
-// folder of the parsers: /opt/qory/parsers/node_modules, or the folder in PROOF_TEST_PARSERS, with
-// the packages that qory's parsers folder pins. Without the packages, the tests are skipped.
+// Tests of the proofs that need a parser (lib/proof-parsers.cjs, lib/parse-dump.cjs and the
+// plugins in the folder parsers of software-factory): the kinds "a comment", "a text value in a
+// code file" and "a look-only change" for TypeScript, JavaScript, SQL, HTML, CSS, SCSS, design
+// tokens and Python. scripts/check.sh runs them. Each case makes a git checkout with a base
+// commit and a head commit, and calls the proof as a function with the folder of the parsers:
+// /opt/qory/parsers/node_modules, or the folder in PROOF_TEST_PARSERS, with the packages that
+// qory's parsers folder pins. Without the packages, the tests are skipped, and so are the tests
+// of Python without python3 3.9 or later on the PATH, or with one that a user other than root
+// can change (scripts/root-only.js). PROOF_TEST_BASH replaces /bin/bash.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -12,25 +15,41 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
+const { rootOnly, firstOnPath } = require('./root-only.js');
 
 const MODULES = path.join(__dirname, '../modules');
 const { LIBRARY } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs'));
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { proof } = require(path.join(SKILL, 'workflow-checks.cjs'))(LIBRARY);
-const proofComments = require(path.join(SKILL, 'lib/proof-comments.cjs'));
+const PLUGINS = path.join(MODULES, 'software-factory/parsers');
+const parsers = require(path.join(SKILL, 'lib/proof-parsers.cjs'))(LIBRARY);
 
 const PARSERS = process.env.PROOF_TEST_PARSERS || '/opt/qory/parsers/node_modules';
 const NO_PARSERS = ['typescript', 'libpg-query', 'parse5', 'postcss', 'postcss-scss']
   .every((name) => fs.existsSync(path.join(PARSERS, name, 'package.json'))) ? false
   : 'the parsers are not installed';
-if (process.env.PROOF_TEST_BASH) proofComments.TOOLS.bash = process.env.PROOF_TEST_BASH;
-if (process.env.PROOF_TEST_PYTHON) proofComments.TOOLS.python = process.env.PROOF_TEST_PYTHON;
-const NO_PYTHON = fs.existsSync(proofComments.TOOLS.python) ? false : 'python3 is missing';
+if (process.env.PROOF_TEST_BASH) {
+  require(path.join(PLUGINS, 'sh.cjs')).needs.program.command = process.env.PROOF_TEST_BASH;
+}
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'proof-parsers-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const ENV = { PATH: process.env.PATH, HOME: tmp, LC_ALL: 'C' };
-const LISTS = proof.trackLists({ extensions: () => ({}) });
+// CORE is the plugin folder of a harness home that qory composes, whose modules hold the parser
+// plugins.
+const CORE = require('./composed-home.js').compose(path.join(tmp, 'home'));
+const LISTS = proof.trackLists({ extensions: () => ({}), plugin: CORE });
+
+// versionOf returns the major.minor version that program prints with args, or null.
+function versionOf(program, args) {
+  const ran = childProcess.spawnSync(program, args, { encoding: 'utf8', env: ENV });
+  return ran.status === 0 ? ran.stdout.trim() : null;
+}
+const PYTHON = versionOf('python3', ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])']);
+const PYTHON_MINOR = PYTHON && PYTHON.startsWith('3.') ? Number(PYTHON.split('.')[1]) : 0;
+const NO_PYTHON = PYTHON_MINOR < 9 ? 'python3 3.9 or later is not on the PATH'
+  : !rootOnly(firstOnPath('python3', ENV.PATH)) ? 'a user other than root can change python3'
+    : false;
 
 let count = 0;
 function sh(dir, ...args) {
@@ -520,8 +539,6 @@ PY_TEXT_CASES.push(
   pyCase('parser.add_argument("--count", help="Count")', 'parser.add_argument("--total", help="Count")'),
 );
 // A match statement needs Python 3.10.
-const PYTHON_MINOR = NO_PYTHON ? 0 : Number(childProcess.spawnSync(proofComments.TOOLS.python,
-  ['-c', 'import sys; print(sys.version_info[1])'], { encoding: 'utf8', env: ENV }).stdout);
 const NO_MATCH = NO_PYTHON || (PYTHON_MINOR < 10 ? 'match needs Python 3.10' : false);
 cases(TEXT, PY_TEXT_CASES.filter(([name]) => !name.includes('match x:')), NO_PYTHON);
 cases(TEXT, PY_TEXT_CASES.filter(([name]) => name.includes('match x:')), NO_MATCH);
@@ -752,7 +769,7 @@ test('display positions: a changed label next to a changed constant fails', { sk
 
 // The data of kind_data and the matcher of the names in the data.
 test('display positions: the names of kind_data match as lib/display-positions.cjs says', () => {
-  const { matches, argumentOf, positions } = require(path.join(SKILL, 'lib/display-positions.cjs'));
+  const { matches, argumentOf } = require(path.join(SKILL, 'lib/display-positions.cjs'));
   assert.equal(matches('print', 'print'), true);
   assert.equal(matches('print', 'a.print'), false);
   assert.equal(matches('console.*', 'console.log'), true);
@@ -764,39 +781,47 @@ test('display positions: the names of kind_data match as lib/display-positions.c
   assert.equal(matches('*Error', 'ErrorBox'), false);
   assert.equal(matches('*Error', 'setError'), false);
   assert.equal(matches('*Error', 'form.handleError'), false);
-  const { javascript, python } = positions();
+  const { javascript, python } = LISTS.kindData[TEXT];
   assert.equal(argumentOf(javascript.i18n_calls, 't'), 1);
   assert.equal(argumentOf(javascript.i18n_calls, 'gettext'), null);
   assert.equal(argumentOf(python.error_calls, 'AppException'), 0);
   assert.equal(argumentOf(javascript.error_calls, 'AppException'), null);
 });
 
-// A position is added by data alone: a copy of the skill folder with one more attribute in
-// kind_data has that attribute masked, in the program that dumps TypeScript, and in the one that
-// dumps Python for one more output call. The original folder masks neither.
+// Each member of the entry of a text value in a code file beyond attributes, props and deny is
+// the table of a parser plugin of the harness, which checks it.
+test('display positions: a parser plugin claims each call table of kind_data', () => {
+  const claimed = LISTS.plugins.flatMap((one) => one.kindData[TEXT] || []).sort();
+  assert.deepEqual(Object.keys(LISTS.kindData[TEXT]).filter((key) =>
+    !['attributes', 'props', 'deny'].includes(key)).sort(), claimed);
+});
+
+// A position is added by data alone: with one more attribute in kind_data, the plugin that
+// dumps TypeScript masks that attribute, and with one more output call, the one that dumps
+// Python masks its text. The data of short-path.json masks neither.
 test('display positions: a position added to kind_data needs no change of code', { skip: NO_PARSERS || NO_PYTHON }, () => {
-  const copy = path.join(tmp, 'skill-copy');
-  fs.cpSync(SKILL, copy, { recursive: true });
-  const file = path.join(copy, 'short-path.json');
-  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  data.kind_data[TEXT].attributes.push('tooltip');
-  data.kind_data[TEXT].python.output_calls.emit = 0;
-  fs.writeFileSync(file, JSON.stringify(data));
-  const dump = (root, text) => childProcess.execFileSync(process.execPath,
-    [path.join(root, 'lib/parse-dump.cjs'), PARSERS, 'tsx', 'text', '{}'],
-    { input: text, env: { PATH: '/nonexistent' }, encoding: 'utf8' });
+  const entry = JSON.parse(JSON.stringify(LISTS.kindData[TEXT]));
+  entry.attributes.push('tooltip');
+  entry.python.output_calls.emit = 0;
+  const dump = (file, kindData, text) => {
+    const chosen = parsers.pluginFor(LISTS.plugins, file, 'text', false);
+    return parsers.dumper({ ...chosen, mode: 'text', given: { dir: PARSERS, env: ENV,
+      programs: new Map() }, data: parsers.dataOf(chosen.plugin, 'text', kindData) })(
+      Buffer.from(text)).dump;
+  };
+  const added = { [TEXT]: entry };
   const one = 'export const A = () => <b tooltip="Save">x</b>;\n';
   const two = one.replace('Save', 'Save it');
-  assert.equal(dump(copy, one), dump(copy, two));
-  assert.notEqual(dump(SKILL, one), dump(SKILL, two));
-  const py = (root, text) => require(path.join(root, 'lib/proof-comments.cjs'))(LIBRARY)
-    .pythonDump(Buffer.from(text), 'text').dump;
-  assert.equal(py(copy, 'emit("Save")\n'), py(copy, 'emit("Save it")\n'));
-  assert.notEqual(py(SKILL, 'emit("Save")\n'), py(SKILL, 'emit("Save it")\n'));
+  assert.equal(dump('a.tsx', added, one), dump('a.tsx', added, two));
+  assert.notEqual(dump('a.tsx', LISTS.kindData, one), dump('a.tsx', LISTS.kindData, two));
+  assert.equal(dump('a.py', added, 'emit("Save")\n'), dump('a.py', added, 'emit("Save it")\n'));
+  assert.notEqual(dump('a.py', LISTS.kindData, 'emit("Save")\n'),
+    dump('a.py', LISTS.kindData, 'emit("Save it")\n'));
 });
 
 // A kind_data entry in a form that the proofs do not read is a fault of the module, with the
-// reason.
+// reason: short-path.cjs checks attributes, props and deny when it loads, and trackLists checks
+// the call tables by the plugins that claim them.
 test('display positions: a malformed entry of kind_data has a finding with its reason', () => {
   const copy = path.join(tmp, 'skill-form');
   fs.cpSync(SKILL, copy, { recursive: true });
@@ -806,7 +831,8 @@ test('display positions: a malformed entry of kind_data has a finding with its r
     for (const name of Object.keys(require.cache)) {
       if (name.startsWith(copy)) delete require.cache[name];
     }
-    return require(path.join(copy, 'lib/short-path.cjs'))(LIBRARY);
+    return require(path.join(copy, 'workflow-checks.cjs'))(LIBRARY).proof
+      .trackLists({ extensions: () => ({}), plugin: CORE });
   };
   const broken = [
     [(d) => { d.attributes = ['two words']; }, /attributes has a name that is no name of an attribute/],
@@ -814,7 +840,12 @@ test('display positions: a malformed entry of kind_data has a finding with its r
     [(d) => { d.python.output_calls.print = -1; }, /python output_calls has for "print" no index from 0 to 9, or null/],
     [(d) => { d.javascript.error_calls['*'] = 0; }, /javascript error_calls has the name "\*", no callee/],
     [(d) => { d.javascript.extra = {}; }, /javascript has the key "extra"/],
+    [(d) => { d.extra = {}; }, /the entry "a text value in a code file" has the key "extra"\.$/],
     [(d) => { d.python = 3; }, /python is a number, not an object/],
+    [(d) => { delete d.python; }, /has no python\.$/],
+    [(d) => { d.deny = []; }, /deny is no list of texts on one line/],
+    [(d) => { d.deny = ['(']; }, /deny has "\(", no regular expression for a non-empty text/],
+    [(d) => { d.deny = ['a?']; }, /deny has "a\?", no regular expression for a non-empty text: it matches the empty text/],
   ];
   for (const [change, why] of broken) {
     const data = JSON.parse(JSON.stringify(good));
@@ -990,6 +1021,155 @@ test('no variable and no flag changes the folder of the parsers', () => {
   }
   assert.equal(require(path.join(SKILL, 'lib/proof-parsers.cjs')).PARSERS,
     '/opt/qory/parsers/node_modules');
-  const dump = fs.readFileSync(path.join(SKILL, 'lib/parse-dump.cjs'), 'utf8');
-  assert.ok(!/require\('(?:typescript|postcss|parse5|libpg-query|postcss-scss)'\)/.test(dump));
+  // The plugins load each package with load, by its path in the folder, never with require.
+  for (const file of ['lib/parse-dump.cjs', ...fs.readdirSync(PLUGINS).filter((name) =>
+    name.endsWith('.cjs')).map((name) => path.join(PLUGINS, name))]) {
+    const source = fs.readFileSync(path.resolve(SKILL, file), 'utf8');
+    assert.ok(!/require\('(?:typescript|postcss|parse5|libpg-query|postcss-scss)'\)/.test(source),
+      file);
+    assert.ok(!/NODE_PATH|process\.env/.test(source), file);
+  }
+});
+
+// ---- the dumps of each parser ------------------------------------------------------------------
+// scripts/testdata/parser-dumps/<language>/ holds files and their dumps in each mode of the
+// proof, <file>.<mode>.dump, as the parsers made them before they moved into plugin files: a
+// plugin that dumps another text changes what the proofs pass. The shell and Python dumps
+// depend on the interpreter, so they are compared only with the versions in versions.json.
+const DUMPS = path.join(__dirname, 'testdata/parser-dumps');
+const DUMP_VERSIONS = JSON.parse(fs.readFileSync(path.join(DUMPS, 'versions.json'), 'utf8'));
+const DUMP_MODES = {
+  ts: ['comment', 'text', 'look'], tsx: ['comment', 'text', 'look'],
+  js: ['comment', 'text', 'look'], jsx: ['comment', 'text', 'look'], sql: ['comment'],
+  html: ['comment', 'text', 'look'], css: ['look'], scss: ['look'], tokens: ['look'],
+  sh: ['comment'], py: ['comment', 'text'],
+};
+
+// dumpOf returns the dump of bytes, a file of language, in mode, by the plugin that the proof
+// picks for it.
+function dumpOf(language, mode, bytes) {
+  const file = language === 'tokens' ? 'a.json' : `a.${language}`;
+  const chosen = parsers.pluginFor(LISTS.plugins, file, mode, language === 'tokens');
+  const got = parsers.dumper({ ...chosen, mode, given: { dir: PARSERS, env: ENV,
+    programs: new Map() }, data: parsers.dataOf(chosen.plugin, mode, LISTS.kindData) })(bytes);
+  assert.equal(got.problem, undefined);
+  return got.dump;
+}
+
+const BASH_COMMAND = require(path.join(PLUGINS, 'sh.cjs')).needs.program.command;
+const DUMP_SKIP = {
+  sh: versionOf(BASH_COMMAND, ['-c', 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"']) !==
+    DUMP_VERSIONS.bash ? `the dumps are of bash ${DUMP_VERSIONS.bash}`
+    : !rootOnly(BASH_COMMAND) ? 'a user other than root can change bash' : false,
+  py: NO_PYTHON || (PYTHON === DUMP_VERSIONS.python ? false
+    : `the dumps are of Python ${DUMP_VERSIONS.python}`),
+};
+for (const [language, modes] of Object.entries(DUMP_MODES)) {
+  const folder = path.join(DUMPS, language);
+  for (const name of fs.readdirSync(folder).filter((one) => !one.endsWith('.dump'))) {
+    for (const mode of modes) {
+      test(`the ${mode} dump of ${language}/${name} is the one in testdata`,
+        { skip: DUMP_SKIP[language] ?? NO_PARSERS }, () => {
+          const got = dumpOf(language, mode, fs.readFileSync(path.join(folder, name)));
+          assert.equal(got, fs.readFileSync(path.join(folder, `${name}.${mode}.dump`), 'latin1'));
+        });
+    }
+  }
+}
+
+// ---- the plugins of modules ----------------------------------------------------------------------
+
+const { readTrusted, treeHash } = require(path.join(MODULES,
+  'core/skills/running-a-workflow/lib/registry.cjs'));
+const FAKE = `module.exports = { id: 'fake', extensions: { '.fake': 'fake' }, modes: ['comment'],
+  needs: { packages: { fake: [] } }, kindData: {}, validate: () => null,
+  dump: ({ text }) => [text.replace(/#.*$/gm, '')] };
+`;
+// pluginHome returns { plugin, trusted }: the plugin folder of a home whose modules are core and,
+// for each key of byModule, a module with each file of its value in its folder parsers, and
+// core's trusted list with the hash of each such folder.
+let homes = 0;
+function pluginHome(byModule) {
+  const modules = path.join(tmp, `plugin-home-${++homes}`, 'modules');
+  fs.mkdirSync(path.join(modules, 'core'), { recursive: true });
+  fs.writeFileSync(path.join(modules, 'core', 'qory-module.yaml'), 'name: core\n');
+  for (const [name, files] of Object.entries(byModule)) {
+    fs.mkdirSync(path.join(modules, name, 'parsers'), { recursive: true });
+    for (const [file, text] of Object.entries(files)) {
+      fs.writeFileSync(path.join(modules, name, 'parsers', file), text);
+    }
+  }
+  return { plugin: path.join(modules, 'core'), trusted: [...readTrusted(),
+    ...Object.keys(byModule).map((name) => treeHash(path.join(modules, name, 'parsers')))] };
+}
+
+test('parser plugins: a module adds a language with one plugin file', () => {
+  // Catches: a language that only shared code can add.
+  const { plugin, trusted } = pluginHome({ fakes: { 'fake.cjs': FAKE } });
+  const list = parsers.plugins(plugin, trusted);
+  assert.deepEqual(list.map((one) => [one.id, one.module]), [['fake', 'fakes']]);
+  const chosen = parsers.pluginFor(list, 'src/a.FAKE', 'comment', false);
+  assert.equal(chosen.variant, 'fake');
+  assert.equal(parsers.pluginFor(list, 'src/a.fake', 'text', false), null);
+  const change = (before, after) => parsers.change({ ...chosen, mode: 'comment', data: {},
+    before: Buffer.from(before), after: Buffer.from(after), given: { dir: PARSERS, env: ENV,
+      programs: new Map() } });
+  assert.deepEqual(change('a # one\n', 'a # two\n'), []);
+  assert.equal(change('a # one\n', 'b # one\n')[0].fix, 'code');
+  // A module that core does not trust adds no plugin.
+  assert.deepEqual(parsers.plugins(plugin), []);
+});
+
+test('parser plugins: a claim that two plugins make is a fault', () => {
+  const faults = [
+    [{ one: { 'fake.cjs': FAKE }, two: { 'other.cjs': FAKE.replace("id: 'fake'", "id: 'other'") } },
+      /^Remove parsers\/other\.cjs from the module two, or parsers\/fake\.cjs from the module one\.$/,
+      'Both plugins claim the extension ".fake".'],
+  ];
+  for (const [byModule, fix, why] of faults) {
+    const { plugin, trusted } = pluginHome(byModule);
+    assert.throws(() => parsers.plugins(plugin, trusted), (error) => {
+      assert.match(error.message, fix);
+      assert.deepEqual(error.more, [why]);
+      return true;
+    });
+  }
+});
+
+test('parser plugins: an interpreter that is missing or too old stops the check with exit 3', () => {
+  // Catches: a check that goes on without the interpreter of a proof, as main stops it.
+  const program = (command, version) => FAKE.replace("needs: { packages: { fake: [] } }",
+    `needs: { program: { command: ${JSON.stringify(command)}, version: '${version}', ` +
+    "versionArgs: ['-c', 'echo 3.1'] } }");
+  const missing = (command) => [`Run the proof where ${command} exists.`,
+    `${command} is the interpreter that the proof runs, and it is missing.`];
+  const old = (command, version) => [`Run the proof where ${command} ${version} or later exists.`,
+    `${command} is the interpreter that the proof runs, and it is version 3.1.`];
+  for (const [command, version, stop] of [['/bin/sh', '3.1', null], ['/bin/sh', '3.2', old],
+    ['/nonexistent/sh', '1.0', missing], ['sh', '3.0', null], ['no-such-program', '1.0', missing]]) {
+    const { plugin, trusted } = pluginHome({ one: { 'fake.cjs': program(command, version) } });
+    const [one] = parsers.plugins(plugin, trusted);
+    const lack = () => parsers.missing(one, 'fake', { env: ENV, programs: new Map() });
+    if (!stop) {
+      assert.equal(lack(), null, command);
+      continue;
+    }
+    assert.throws(lack, (error) => {
+      assert.ok(error instanceof LIBRARY.Missing, command);
+      assert.deepEqual([error.message, ...error.more], stop(command, version));
+      return true;
+    });
+  }
+});
+
+// A deny pattern is data: one more in kind_data makes a string in a display position code.
+test('the deny list: a pattern added to kind_data makes a string code', { skip: NO_PARSERS }, () => {
+  const entry = JSON.parse(JSON.stringify(LISTS.kindData[TEXT]));
+  entry.deny.push(String.raw`\bsave\b`);
+  const chosen = parsers.pluginFor(LISTS.plugins, 'a.tsx', 'text', false);
+  const dump = (kindData) => parsers.dumper({ ...chosen, mode: 'text', given: { dir: PARSERS,
+    env: ENV, programs: new Map() }, data: parsers.dataOf(chosen.plugin, 'text', kindData) })(
+    Buffer.from('export const A = () => <b title="Save">x</b>;\n')).dump;
+  assert.match(dump(LISTS.kindData), /StringLiteral STR/);
+  assert.doesNotMatch(dump({ [TEXT]: entry }), /StringLiteral STR/);
 });

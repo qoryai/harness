@@ -1,0 +1,15 @@
+BASH  () 
+BASH { 
+BASH     set -eu;
+BASH     name="world";
+BASH     echo "Hello ${name} # not a comment";
+BASH     function greet () 
+BASH     { 
+BASH         printf "%s\n" "$1"
+BASH     };
+BASH     greet "$name";
+BASH }
+BASH 
+DIRECTIVE shebang #!/bin/bash
+DIRECTIVE # shellcheck disable=SC2034
+LAYOUT "#!/bin/bash\n# shellcheck disable=SC2034\nset -eu\nname=\"world\"\necho \"Hello ${name} # not a comment\"\ngreet() {\n  printf \"%s\\n\" \"$1\"\n}\ngreet \"$name\"\n"

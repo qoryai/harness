@@ -1,0 +1,96 @@
+SourceFile
+ SyntaxList
+  FunctionDeclaration
+   SyntaxList
+    ExportKeyword "export"
+   FunctionKeyword "function"
+   Identifier "Save"
+   OpenParenToken "("
+   SyntaxList
+    Parameter
+     Identifier "p"
+     ColonToken ":"
+     TypeLiteral
+      FirstPunctuation "{"
+      SyntaxList
+       PropertySignature
+        Identifier "name"
+        ColonToken ":"
+        StringKeyword "string"
+      CloseBraceToken "}"
+   CloseParenToken ")"
+   Block
+    FirstPunctuation "{"
+    SyntaxList
+     ReturnStatement
+      ReturnKeyword "return"
+      ParenthesizedExpression
+       OpenParenToken "("
+       JsxElement
+        JsxOpeningElement
+         FirstBinaryOperator "<"
+         Identifier "button"
+         JsxAttributes
+          SyntaxList
+           JsxAttribute
+            Identifier "title"
+            FirstAssignment "="
+            StringLiteral "\"Save\""
+           JsxAttribute
+            Identifier "className"
+            FirstAssignment "="
+            StringLiteral "\"p-2 text-red-500 hover:bg-white\""
+           JsxAttribute
+            Identifier "data-testid"
+            FirstAssignment "="
+            StringLiteral "\"save\""
+         GreaterThanToken ">"
+        JsxTextCooked "Save "
+        JsxExpression
+         FirstPunctuation "{"
+         PropertyAccessExpression
+          Identifier "p"
+          DotToken "."
+          Identifier "name"
+         CloseBraceToken "}"
+        JsxSelfClosingElement
+         FirstBinaryOperator "<"
+         Identifier "Field"
+         JsxAttributes
+          SyntaxList
+           JsxAttribute
+            Identifier "label"
+            FirstAssignment "="
+            StringLiteral "\"Name\""
+           JsxAttribute
+            Identifier "placeholder"
+            FirstAssignment "="
+            StringLiteral "\"Your name\""
+         SlashToken "/"
+         GreaterThanToken ">"
+        JsxClosingElement
+         FirstBinaryOperator "<"
+         SlashToken "/"
+         Identifier "button"
+         GreaterThanToken ">"
+       CloseParenToken ")"
+      SemicolonToken ";"
+    CloseBraceToken "}"
+  FirstStatement
+   SyntaxList
+    ExportKeyword "export"
+   VariableDeclarationList flags=2
+    ConstKeyword "const"
+    SyntaxList
+     VariableDeclaration
+      Identifier "Button"
+      FirstAssignment "="
+      TaggedTemplateExpression
+       PropertyAccessExpression
+        Identifier "styled"
+        DotToken "."
+        Identifier "button"
+       FirstTemplateToken "`\n  color: red;\n  padding: 4px;\n`"
+   SemicolonToken ";"
+ EndOfFileToken ""
+LAYOUT "export function Save(p: { name: string }) {\n  return (\n    <button title=\"Save\" className=\"p-2 text-red-500 hover:bg-white\" data-testid=\"save\">\n      Save {p.name}\n      <Field label=\"Name\" placeholder=\"Your name\" />\n    </button>\n  );\n}\nexport const Button = styled.button`\n  color: red;\n  padding: 4px;\n`;\n"

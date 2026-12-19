@@ -99,9 +99,14 @@ when the ticket, the spec or an answer asks for it.
 
 - **targeted:** one row per test tool. Write `{path}` where the paths of the test files go,
   or `{folder}` where their folder goes. Test files are globs in backticks; no file matches
-  the globs of two targeted rows. Result format `junit` is JUnit XML. No `#`, `;` or `&&`.
-- **serve:** `none` in Test files, Result file and Result format.
-- **none:** For a kind with no such command, write `none` in Command and in the three cells
+  the globs of two targeted rows. Result format is the format of the Result file, such as
+  `junit` for JUnit XML, as the line of the module in `checks.cjs commands` has it. No `#`,
+  `;` or `&&`. Rerun is the command that runs one failed test alone, with `{file}`,
+  `{classname}` or `{name}` where the test's file, class or name goes, such as
+  `go test -json -run '^{name}$' {classname} > out/go.json`, or `none`: a failed test then runs
+  again by its file.
+- **serve:** `none` in Test files, Result file, Result format and Rerun.
+- **none:** For a kind with no such command, write `none` in Command and in the four cells
   after it, and the reason in Source.
 - **Source:** in one of four forms: `repository: <file>`, `module: <name>`,
   `found: <file>:<line>`, or `plan: d-<N>` when `d-<N>` creates the command.
@@ -110,11 +115,11 @@ when the ticket, the spec or an answer asks for it.
 
 When no command of the repository meets "The commands" for a kind, copy the module line of
 that kind that the session gives you,
-`<kind> | <command> | <test files> | <result file> | <format> | module: <name>`, with
+`<kind> | <command> | <test files> | <result file> | <format> | <rerun> | module: <name>`, with
 `module: <name>` as Source. Copy each `targeted`
 line into a separate row, with its `{path}` or `{folder}` unchanged, and narrow its Test
 files to the files that the tool's config runs, such as its include list or test folder. A
-line `App address: <url>` after the `serve` line gives the address.
+line `App address: <address>` after the `serve` line gives the address.
 
 ## No full test suite
 
@@ -126,8 +131,10 @@ command, so never ask a person for it.
 
 ## The app address
 
-With a `serve` command, the Summary has the line `App address: <url>`, outside a code block,
-with an `http` or `https` address in backticks. The Commands table keeps its six columns.
+With a `serve` command, the Summary has the line `App address: <address>`, outside a code
+block, with the address in backticks. `demo surface` prints the kind of address: with `url`,
+an `http` or `https` address; with `pattern`, an address that the pattern matches; with
+`none`, no line. The Commands table keeps its seven columns.
 
 ## An example
 
@@ -148,10 +155,10 @@ App address: `http://localhost:3000/`
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| targeted | `npm test --` | `tests/**` | `reports/junit.xml` | `junit` | found: `package.json:7` |
-| serve | `npm run dev` | none | none | none | found: `package.json:6` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | `npm test --` | `tests/**` | `junit.xml` | `junit` | none | found: `package.json:7` |
+| serve | `npm run dev` | none | none | none | none | found: `package.json:6` |
 ```
 
 ## Notes and review comments

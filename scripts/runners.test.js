@@ -12,6 +12,8 @@ const path = require('node:path');
 const test = require('node:test');
 
 const MODULES = path.join(__dirname, '../modules');
+// JUNIT_LIB reads JUnit XML for the reader of the format junit of software-factory.
+const JUNIT_LIB = path.join(MODULES, 'software-factory/result-readers/lib/junit.cjs');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
@@ -126,7 +128,7 @@ const PLAN = (commands = {}) => {
   const row = (kind, command, result = 'none', source = 'repository: `package.json`') => {
     const tests = kind === 'targeted' && command !== 'none' ? '`**`' : 'none';
     const format = result === 'none' ? 'none' : 'junit';
-    return `| ${kind} | ${command} | ${tests} | ${result} | ${format} | ${source} |`;
+    return `| ${kind} | ${command} | ${tests} | ${result} | ${format} | none | ${source} |`;
   };
   const kinds = {
     targeted: row('targeted', '`node tool/runner.js`', '`out/junit.xml`'),
@@ -138,8 +140,8 @@ const PLAN = (commands = {}) => {
     '| d-1 | Add the sum. | ac-1 | `src/a.js`, `lib/` | `tests/a.test.js` |',
     '| d-2 | Change the settings. | ac-2 | `qory.yaml`, `hooks/` | `tests/a.test.js` |', '',
     '## Commands', '',
-    '| Kind | Command | Test files | Result file | Result format | Source |',
-    '|---|---|---|---|---|---|',
+    '| Kind | Command | Test files | Result file | Result format | Rerun | Source |',
+    '|---|---|---|---|---|---|---|',
     ...Object.values(kinds).filter(Boolean), '',
   ].join('\n');
 };
@@ -171,7 +173,7 @@ function pulled(dir, newest) {
 // LINT is the lint command that the qory.yaml of a checkout sets, which commandsIn passes.
 const LINT = { lint: 'node tool/lint.js' };
 // NO_TOOL is a targeted row whose test tool does not exist.
-const NO_TOOL = '| targeted | `no-such-tool-y` | `**` | `out/junit.xml` | junit | x |';
+const NO_TOOL = '| targeted | `no-such-tool-y` | `**` | `out/junit.xml` | junit | none | x |';
 
 // checkout makes a checkout with one commit and the build plan as version 1 in
 // .qory/artifacts, or with no build plan when plan is null, and returns its folder.
@@ -309,8 +311,8 @@ test('run targeted: a run with zero tests is red', () => {
 // ARGS is a test tool of a targeted row: `node tool/args.js <name> <argument>...` adds its
 // arguments as one line to calls-<name>.log, and writes one test per argument that is no
 // option to out/<name>.xml, or one test with no such argument. The test of a .js file fails
-// when the file throws, and the test of the argument in FAKE_FLAKY fails in the first call of
-// <name>.
+// when the file throws, and the test of each argument in FAKE_FLAKY, a list with commas, fails
+// in the first call of <name>.
 const ARGS = `
 const fs = require('fs');
 const path = require('path');
@@ -320,7 +322,7 @@ const first = !fs.existsSync(log);
 fs.appendFileSync(log, JSON.stringify(args) + '\\n');
 const named = args.filter((one) => !one.startsWith('--'));
 const cases = (named.length ? named : ['all']).map((one) => {
-  let failed = first && one === process.env.FAKE_FLAKY;
+  let failed = first && (process.env.FAKE_FLAKY || '').split(',').includes(one);
   if (one.endsWith('.js')) {
     try { require(path.resolve(one)); } catch { failed = true; }
   }
@@ -333,7 +335,7 @@ process.exitCode = cases.some((one) => one.includes('<failure')) ? 1 : 0;
 
 // targetedRow returns a targeted row of the Commands table that runs ARGS as name.
 const targetedRow = (name, tests, command = `node tool/args.js ${name}`, format = 'junit') =>
-  `| targeted | \`${command}\` | \`${tests}\` | \`out/${name}.xml\` | ${format} | found: \`package.json:7\` |`;
+  `| targeted | \`${command}\` | \`${tests}\` | \`out/${name}.xml\` | ${format} | none | found: \`package.json:7\` |`;
 
 // tools makes a checkout whose plan has the targeted rows of rows, with ARGS and the files
 // of files in its one commit, and returns its folder.
@@ -385,13 +387,13 @@ test('run targeted: the paths of two rows run each row once, and one red row mak
 
 test('run targeted: each row is judged by its Result format', () => {
   // The second row has a format with no reader, so its run is red, and the first is green.
-  const dir = tools([UNIT, targetedRow('e2e', 'e2e/**', 'node tool/args.js e2e {path}', 'tap')]);
+  const dir = tools([UNIT, targetedRow('e2e', 'e2e/**', 'node tool/args.js e2e {path}',
+    'xunit')]);
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/a.spec.js']);
   assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), ['Set the Result format of targeted in build-plan.md ' +
-    'to a format that the harness reads: junit.', '  The harness has no reader for "tap".']);
+  assert.deepEqual(got.lines.slice(0, 2), [NO_READER, '  The harness has no reader for "xunit".']);
   assert.deepEqual(lastRecord(dir).groups.map((one) => [one.format, one.state]),
-    [['junit', 'green'], ['tap', 'red']]);
+    [['junit', 'green'], ['xunit', 'red']]);
   // One row of the paths keeps the record of a run of one row: its filled command.
   const one = call(dir, ['run', 'targeted', 'e2e/a.spec.js']);
   assert.equal(one.status, 1, one.out);
@@ -400,7 +402,7 @@ test('run targeted: each row is judged by its Result format', () => {
 });
 
 test('run targeted: with no path, each targeted row runs once with no path', () => {
-  const dir = tools([UNIT, '| targeted | none | none | none | none | The tool runs no file. |', E2E]);
+  const dir = tools([UNIT, '| targeted | none | none | none | none | none | The tool runs no file. |', E2E]);
   const got = call(dir, ['run', 'targeted']);
   assert.equal(got.status, 0, got.out);
   assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e')], [[[]], [['--trace']]]);
@@ -459,6 +461,20 @@ test('run targeted: a failed file of the second row runs again with the command 
   assert.deepEqual(record.reruns, [{ file: 'e2e/a.spec.js', state: 'green' }]);
   assert.deepEqual([record.groups.map((one) => one.state), record.logs.length],
     [['green', 'green'], 3]);
+});
+
+test('run targeted: a file and a test that pass only alone are files or tests in the lines', () => {
+  const rerun = targetedRow('e2e', 'e2e/**')
+    .replace('| none |', '| `node tool/args.js e2e {name}` |');
+  const dir = tools([UNIT, rerun]);
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js', 'e2e/a.spec.js'],
+    { env: { FAKE_FLAKY: 'tests/a.test.js,e2e/a.spec.js' } });
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(lastRecord(dir).reruns, [{ file: 'tests/a.test.js', state: 'green' },
+    { test: 'e2e/a.spec.js', state: 'green' }]);
+  assert.deepEqual(got.lines.slice(0, 2), ['Make 2 files or tests pass when run with the other ' +
+    'tests.', '  "tests/a.test.js", "e2e/a.spec.js" passed only when run alone.']);
+  assert.match(got.lines.at(-1), /: green, 2 tests, 2 files or tests green only alone\.$/);
 });
 
 // FOLDER is a test tool of a targeted row with {folder}: `node tool/folder.js <name>
@@ -844,7 +860,7 @@ test('run: lint by its exit status, a kind with no command, and wrong arguments'
 
 test('run: the command comes from the newest pulled version, never from a draft', () => {
   const dir = checkout();
-  write(dir, '.qory/artifacts/build-plan.md', PLAN({ targeted: '| targeted | `no-such-tool-x` | `**` | `out/junit.xml` | junit | x |' }));
+  write(dir, '.qory/artifacts/build-plan.md', PLAN({ targeted: '| targeted | `no-such-tool-x` | `**` | `out/junit.xml` | junit | none | x |' }));
   assert.equal(call(dir, ['run', 'targeted']).status, 0);
   write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ targeted: NO_TOOL }));
   // A version folder that index.json does not list is no pulled version.
@@ -906,9 +922,9 @@ test('run: no artifact folder, no index.json or no build plan exits 3', () => {
 const FAST_TRACK = 'Fast track: a text that the product shows. The label "Go" becomes "OK" in ' +
   '`locales/en.json`.\n\nReason: only the shown words change.';
 const proposalText = (track, commands) => ['## Summary', '', 'A label changes.', '', '## Track', '',
-  track, '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Source |', '|---|---|---|---|---|---|',
+  track, '', '## Commands', '', '| Kind | Command | Test files | Result file | Result format | Rerun | Source |', '|---|---|---|---|---|---|---|',
   ...commands, ''].join('\n');
-const COMMAND_ROWS = ['| serve | `node tool/serve.js` | none | none | none | repository: package.json:12 |'];
+const COMMAND_ROWS = ['| serve | `node tool/serve.js` | none | none | none | none | repository: package.json:12 |'];
 
 test('the skills of the plans and of the proposal list the rule for a repository with no suite', () => {
   const text = (file) => fs.readFileSync(path.join(MODULES, 'software-factory', file), 'utf8')
@@ -1148,7 +1164,7 @@ test('run: on the fast track, targeted with a path exits 3, and a proposal with 
   assert.deepEqual(lint.lines.slice(0, 2), ['Push a new version of the proposal with the table, get it approved, ' +
     'then pull the artifacts.',
     '  The approved proposal has no table with the columns Kind, Command, Test files, ' +
-    'Result file, Result format, Source under ## Commands.']);
+    'Result file, Result format, Rerun, Source under ## Commands.']);
 });
 
 test('run: with no fast track in an approved proposal, the build plan counts', () => {
@@ -3594,7 +3610,7 @@ test('run locked: a failed test, zero tests, a skip, no result file, a missing t
   write(tool, '.qory/artifacts/index.json', JSON.stringify(index));
   // The targeted command of the plan names a tool that is not installed.
   write(tool, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
-    '| targeted | `no-such-tool-of-the-test` | `**` | `out/junit.xml` | junit | repository: `package.json` |' }));
+    '| targeted | `no-such-tool-of-the-test` | `**` | `out/junit.xml` | junit | none | repository: `package.json` |' }));
   lockOf(tool, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
     command: 'no-such-tool-of-the-test tests/ac1.test.js' }] }]);
   const missing = call(tool, ['run', 'locked']);
@@ -3629,7 +3645,7 @@ test('run locked: a command other than the targeted command and the path is red'
   assert.deepEqual([second.state, second.counts.tests], ['green', 1]);
   // With no targeted row of the check's path in the plan, no check runs.
   write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
-    '| targeted | none | none | `out/junit.xml` | junit | repository: `package.json` |' }));
+    '| targeted | none | none | `out/junit.xml` | junit | none | repository: `package.json` |' }));
   const none = call(dir, ['run', 'locked', 'ac-2']);
   assert.equal(none.status, 1, none.out);
   assert.deepEqual(none.lines.slice(0, 2), ['Add a targeted row whose Test files match the ' +
@@ -3673,7 +3689,7 @@ test('run locked: names a path run targeted does not take, and where commands di
   // A new checkout whose plan has a long targeted command, with one lock stored once.
   const long = 'node tool/runner.js --reporter=verbose --config tool/runner.config.js --bail';
   const dir = checkout(PLAN({ targeted:
-    `| targeted | \`${long}\` | \`**\` | \`out/junit.xml\` | junit | repository: \`package.json\` |` }));
+    `| targeted | \`${long}\` | \`**\` | \`out/junit.xml\` | junit | none | repository: \`package.json\` |` }));
   const body = (sum, error) => `if (require('../src/a.js').add(${sum}) !== ${error[1]}) ` +
     `throw new Error('${error[0]}');\n`;
   write(dir, 'tests/[id].test.js', body('2, 2', ['x', 4]));
@@ -3736,7 +3752,7 @@ test('a run reads the plan of its snapshot, and with a snapshot with no plan run
   const snap = snapshot(dir);
   const failing = '`node -e "process.exit(7)"`';
   write(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md', PLAN({ targeted:
-    `| targeted | ${failing} | \`**\` | \`out/junit.xml\` | junit | repository: \`package.json\` |` }));
+    `| targeted | ${failing} | \`**\` | \`out/junit.xml\` | junit | none | repository: \`package.json\` |` }));
   const pinned = call(dir, ['run', 'targeted', '--inputs',
     inputsFile({ qory: { harness_extensions: {}, start_artifacts: snap } })], { env });
   assert.equal(pinned.status, 0, pinned.out);
@@ -3940,7 +3956,7 @@ test('run: the stop reaches the process group, exit 126 is red, and a plan with 
   const marker = path.join(tmp, `left-${count + 1}`);
   const background = `node -e "setTimeout(() => require('fs').writeFileSync('${marker}', 'x'), 1500)" & true`;
   const dir = checkout(PLAN({
-    targeted: '| targeted | none | none | none | none | No tests. |',
+    targeted: '| targeted | none | none | none | none | none | No tests. |',
   }));
   const inputs = inputsFile(commandsIn({ lint: background, types: './tool/lint.js' }));
   assert.equal(call(dir, ['run', 'lint', '--inputs', inputs]).status, 0);
@@ -4003,7 +4019,7 @@ test('run targeted: counts of a testsuite that its testcase elements do not matc
 });
 
 test('junit: a mismatch of the counts, a failure outside a testcase, and elements in comments and CDATA', () => {
-  const junit = require(path.join(SKILL, 'lib/junit.cjs'));
+  const junit = require(JUNIT_LIB);
   assert.match(junit.counts('<testsuite failures="1"><testcase name="a"/></testsuite>').mismatch, /counts 1 for failures and errors, and the testcase elements count 0/);
   assert.match(junit.counts('<testsuite skipped="1"><testcase name="a"/></testsuite>').mismatch, /counts 1 for skipped/);
   assert.equal(junit.counts('<testsuite><testcase name="a"/><error message="crash"/></testsuite>').mismatch, 'a failure or error element is outside every testcase element');
@@ -4342,7 +4358,7 @@ test('probe: a git status with the untracked cache in the checkout during the ru
 });
 
 test('junit: one pass over a file of unclosed elements, and a > inside an attribute', () => {
-  const junit = require(path.join(SKILL, 'lib/junit.cjs'));
+  const junit = require(JUNIT_LIB);
   const started = Date.now();
   junit.counts(`<testsuite>${'<testcase name="x">'.repeat(200000)}`);
   junit.counts(`<testsuite><testcase ${'a'.repeat(2000000)}`);
@@ -4355,7 +4371,7 @@ test('junit: one pass over a file of unclosed elements, and a > inside an attrib
 });
 
 test('junit: a failure keeps the first line of its message', () => {
-  const junit = require(path.join(SKILL, 'lib/junit.cjs'));
+  const junit = require(JUNIT_LIB);
   const messages = (body) => junit.counts(`<testsuite><testcase classname="t/a.js">${body}` +
     '</testcase></testsuite>').failures[0].message;
   assert.equal(messages('<failure message="setup broke&#10;detail"/>'), 'setup broke');
@@ -4366,25 +4382,32 @@ test('junit: a failure keeps the first line of its message', () => {
 
 // ---- the readers of result files, by format -------------------------------------------------
 
-// runnerOf returns the runner of lib/runner.cjs, with readers in place of the table of
+// READERS is the plugin folder of a home that composes every module of this checkout, whose
+// modules ship the readers of result files.
+const READERS = composed.compose(path.join(tmp, 'readers-home'));
+const LIB = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs')).LIBRARY;
+const REGISTRY = require(path.join(SKILL, 'lib/result-readers.cjs'))(LIB);
+const READ = path.join(__dirname, 'testdata/result-readers');
+// runnerOf returns the runner of lib/runner.cjs, with readers in place of the registry of
 // lib/result-readers.cjs when it is given.
-const runnerOf = (readers) => {
-  const { quote } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
-  return require(path.join(SKILL, 'lib/runner.cjs'))({ quote }, readers);
-};
+const runnerOf = (readers) => require(path.join(SKILL, 'lib/runner.cjs'))(LIB, readers);
 // judgeOf returns the judgement of a run that exited exit and wrote text to out/junit.xml, read
-// by the reader of format.
+// by the reader of format of the modules of READERS.
 const judgeOf = (format, text, exit = 0, readers = undefined) => runnerOf(readers).judge({
   result: { exit }, before: null, after: { time: '1', sha256: 'a', text },
-  resultFile: 'out/junit.xml', format, minutes: 5 });
+  resultFile: 'out/junit.xml', format, minutes: 5, plugin: READERS });
 const PASSED = '<testsuite><testcase name="a"/><testcase name="b"/></testsuite>';
 const MISMATCH = '<testsuite failures="1"><testcase name="a"/></testsuite>';
 const MISMATCH_WHY = 'The run is red: a testsuite element counts 1 for failures and errors, and ' +
   'the testcase elements count 0.';
+// NO_READER is the fix of a Result format of targeted that no module reads.
+const NO_READER = 'Set the Result format of targeted in build-plan.md to gotest, junit, ' +
+  'libtest, tap or trx.';
 
 test('result readers: junit keeps the verdicts of the JUnit reader', () => {
-  const reader = require(path.join(SKILL, 'lib/result-readers.cjs')).readerOf('junit');
-  assert.equal(reader.counts, require(path.join(SKILL, 'lib/junit.cjs')).counts);
+  const reader = REGISTRY.readersOf(READERS).readerOf('junit');
+  assert.equal(reader.counts, require(JUNIT_LIB).counts);
+  assert.equal(reader.failureSkipsFile, true);
   const green = judgeOf('junit', PASSED);
   assert.equal(green.state, 'green');
   assert.deepEqual(green.findings, []);
@@ -4397,12 +4420,11 @@ test('result readers: junit keeps the verdicts of the JUnit reader', () => {
 });
 
 test('result readers: a format with no reader is red with the line of a missing reader', () => {
-  for (const [format, shown] of [['tap', '"tap"'], ['toString', '"toString"']]) {
+  for (const [format, shown] of [['xunit', '"xunit"'], ['toString', '"toString"']]) {
     const judged = judgeOf(format, PASSED);
     assert.equal(judged.state, 'red', String(format));
     assert.equal(judged.counts, null);
-    assert.deepEqual(judged.findings, [['Set the Result format of targeted in build-plan.md to ' +
-      'a format that the harness reads: junit.', `The harness has no reader for ${shown}.`]]);
+    assert.deepEqual(judged.findings, [[NO_READER, `The harness has no reader for ${shown}.`]]);
     assert.ok(judged.findings[0][0].length <= 100);
   }
   // A missing format is a fault of the code that calls judge, so judge throws.
@@ -4426,8 +4448,8 @@ test('result readers: judge reads the file with the reader of its format', () =>
   const fake = { name: 'Fake Lines', empty: 'has no fake line',
     counts: (text) => (text === 'none' ? null : { tests: 3, failed: 0, skipped: 0, failures: [],
       cases: [], mismatch: text === 'bad' ? 'a fake line is cut' : null }) };
-  const readers = { FORMATS: ['junit', 'fake'], readerOf: (format) => (format === 'fake' ? fake
-    : null) };
+  const readers = { ...REGISTRY, readersOf: () => ({ formats: ['fake'],
+    readerOf: (format) => (format === 'fake' ? fake : null) }) };
   const green = judgeOf('fake', 'three fake lines', 0, readers);
   assert.equal(green.state, 'green');
   assert.equal(green.counts.tests, 3);
@@ -4438,7 +4460,7 @@ test('result readers: judge reads the file with the reader of its format', () =>
     'targeted command writes to its Result file.', 'The Result file is out/junit.xml. The run is ' +
     'red: a fake line is cut.']]);
   assert.equal(judgeOf('junit', PASSED, 0, readers).findings[0][0], 'Set the Result format of ' +
-    'targeted in build-plan.md to a format that the harness reads: junit, fake.');
+    'targeted in build-plan.md to fake.');
 });
 
 test('result readers: run locked judges a check by its format, and an unknown one is red', () => {
@@ -4446,11 +4468,11 @@ test('result readers: run locked judges a check by its format, and an unknown on
   fs.mkdirSync(path.join(dir, 'out'));
   const lockedOf = (at, format, text) => runnerOf().locked({ cwd: dir, criterion: 'ac-3',
     command: `printf '%s' '${text}' > out/r${at}.xml`, resultFile: `out/r${at}.xml`, format,
-    minutes: 1, log: path.join(dir, `log-${at}.txt`), env: process.env });
-  const unknown = lockedOf(1, 'tap', PASSED);
+    minutes: 1, log: path.join(dir, `log-${at}.txt`), env: process.env, plugin: READERS });
+  const unknown = lockedOf(1, 'xunit', PASSED);
   assert.equal(unknown.state, 'red');
   assert.deepEqual(unknown.findings, [['Ask a workspace member to fix the check for ac-3: Qory ' +
-    'can\'t read its "tap" results.']]);
+    'can\'t read its "xunit" results.']]);
   assert.throws(() => lockedOf(5, undefined, PASSED), /^Error: The format of a result file is /);
   assert.equal(fs.existsSync(path.join(dir, 'out/r5.xml')), false);
   assert.equal(lockedOf(2, 'junit', PASSED).state, 'green');
@@ -4487,19 +4509,273 @@ test('judge: a skipped test of a file with a failed test did not run after the f
     'Its 2 skipped tests did not run after a failure in the file.');
 });
 
-test('result readers: the formats of check-commands.json and of a lock have readers', () => {
-  // Catches: a format that a lock takes and no reader reads, or a reader that no lock takes.
-  const { FORMATS } = require(path.join(SKILL, 'lib/result-readers.cjs'));
+test('result readers: the schemas take a format by the pattern of a reader file', () => {
+  // Catches: a schema that still lists the formats, or a reader whose name no schema takes.
+  const patterns = [];
+  const collect = (key, value) => {
+    if (key === 'format' && value && value.pattern) patterns.push(value.pattern);
+    return value;
+  };
   for (const name of ['check-commands', 'acceptance-lock']) {
-    const schema = JSON.parse(fs.readFileSync(path.join(SKILL, `schemas/${name}.schema.json`),
-      'utf8'));
-    const found = [];
-    JSON.stringify(schema, (key, value) => {
-      if (key === 'format' && value && Array.isArray(value.enum)) found.push(value.enum);
-      return value;
-    });
-    assert.deepEqual(found, [FORMATS], name);
+    JSON.stringify(JSON.parse(fs.readFileSync(path.join(SKILL, `schemas/${name}.schema.json`),
+      'utf8')), collect);
   }
+  const yaml = fs.readFileSync(path.join(MODULES, 'software-factory/process.yaml'), 'utf8');
+  patterns.push(...[...yaml.matchAll(/"format": \{[^}]*"pattern": "([^"]+)"/g)]
+    .map((one) => JSON.parse(`"${one[1]}"`)));
+  assert.equal(patterns.length, 3);
+  assert.equal(new Set(patterns).size, 1);
+  const { formats } = REGISTRY.readersOf(READERS);
+  assert.deepEqual(formats, ['gotest', 'junit', 'libtest', 'tap', 'trx']);
+  assert.ok(formats.every((one) => new RegExp(patterns[0]).test(one)));
+});
+
+// readerModules returns the plugin folder of a home whose modules are core and, for each key
+// of byModule, a module with each reader file of its value, by name, with that text.
+let readerCount = 0;
+function readerModules(byModule) {
+  const modules = path.join(tmp, `reader-modules-${++readerCount}`, 'modules');
+  fs.mkdirSync(path.join(modules, 'core'), { recursive: true });
+  fs.writeFileSync(path.join(modules, 'core', 'qory-module.yaml'), 'name: core\n');
+  for (const [name, readers] of Object.entries(byModule)) {
+    fs.mkdirSync(path.join(modules, name, 'result-readers'), { recursive: true });
+    for (const [file, text] of Object.entries(readers)) {
+      fs.writeFileSync(path.join(modules, name, 'result-readers', file), text);
+    }
+  }
+  return path.join(modules, 'core');
+}
+const LINES = "module.exports = { name: 'Lines', empty: 'has no line', counts: () => null };\n";
+// trustedIn returns core's trusted list with the hash of the result-readers folder of each
+// module of names in the home of plugin, as core lists the folders of the stack's modules.
+const { readTrusted, treeHash } = require(path.join(MODULES,
+  'core/skills/running-a-workflow/lib/registry.cjs'));
+const trustedIn = (plugin, ...names) => [...readTrusted(), ...names.map((name) =>
+  treeHash(path.join(plugin, '..', name, 'result-readers')))];
+
+test('result readers: a module adds a format with one reader file', () => {
+  // Catches: a reader that only shared code can add, or a file of another name that loads.
+  const plugin = readerModules({ lines: { 'lines.cjs': LINES, 'Bad.cjs': LINES, 'x.js': LINES,
+    'notes.md': 'no reader' } });
+  const got = REGISTRY.readersOf(plugin, trustedIn(plugin, 'lines'));
+  assert.deepEqual(got.formats, ['lines']);
+  assert.equal(got.readerOf('lines').name, 'Lines');
+  assert.equal(got.readerOf('junit'), null);
+  // A plugin folder in no home has no reader.
+  assert.deepEqual(REGISTRY.readersOf(path.join(tmp, 'no-home')).formats, []);
+});
+
+test('result readers: a module that core does not trust, or linked from outside, adds no reader',
+  () => {
+  // Catches: a module of the repository that ships code which judges its own run.
+  const marker = path.join(tmp, `reader-loaded-${readerCount + 1}`);
+  const plugin = readerModules({ repo: { 'lines.cjs': `require('fs').writeFileSync(${JSON.stringify(marker)}, '');\n${LINES}` } });
+  const got = REGISTRY.readersOf(plugin);
+  assert.deepEqual(got.formats, []);
+  assert.equal(got.readerOf('lines'), null);
+  assert.equal(fs.existsSync(marker), false);
+  // Catches: a module linked into the home from outside the folder of core, which loads
+  // although core's list has the hash of its folder.
+  const outside = path.join(tmp, `reader-outside-${readerCount}`);
+  fs.renameSync(path.join(plugin, '..', 'repo'), outside);
+  fs.symlinkSync(outside, path.join(plugin, '..', 'repo'));
+  assert.deepEqual(REGISTRY.readersOf(plugin, trustedIn(plugin, 'repo')).formats, []);
+  assert.equal(fs.existsSync(marker), false);
+  // The stack's own readers load from a home: their folder is in core's list.
+  assert.deepEqual(REGISTRY.readersOf(READERS).formats, ['gotest', 'junit', 'libtest', 'tap',
+    'trx']);
+});
+
+test('result readers: two modules with one format exit 3 and name both', () => {
+  const plugin = readerModules({ alpha: { 'lines.cjs': LINES }, beta: { 'lines.cjs': LINES } });
+  assert.throws(() => REGISTRY.readersOf(plugin, trustedIn(plugin, 'alpha', 'beta')),
+    (error) => error instanceof LIB.Missing &&
+    error.message === 'Remove result-readers/lines.cjs from the module alpha or the module beta.' &&
+    error.more[0] === 'Both modules ship a reader of the format lines.');
+});
+
+test('result readers: a format with no reader names the formats, on the line of its fix', () => {
+  const words = (formats) => REGISTRY.noReader('Set the Result format of targeted in ' +
+    'build-plan.md to', '"xunit"', formats).split('\n');
+  assert.deepEqual(words(['junit']), ['Set the Result format of targeted in build-plan.md to ' +
+    'junit.', 'The harness has no reader for "xunit".']);
+  const many = ['gotest', 'junit', 'libtest', 'tap', 'trx', 'nunit-xml', 'cucumber-json'];
+  assert.deepEqual(words(many), ['Set the Result format of targeted in build-plan.md to a ' +
+    'format that a module reads.', `The formats are ${many.slice(0, -1).join(', ')} or ` +
+    'cucumber-json. The harness has no reader for "xunit".']);
+  assert.deepEqual(words([]), ['Add a module that reads "xunit" results to the harness stack.',
+    'The harness has no reader for "xunit".']);
+});
+
+// readerOf returns the reader of format in the modules of READERS, and fixture the text of its
+// fixture in scripts/testdata/result-readers.
+const readerOf = (format) => REGISTRY.readersOf(READERS).readerOf(format);
+const fixture = (file) => fs.readFileSync(path.join(READ, file), 'utf8');
+// summary returns the counts of text, read by the reader of format, with each failure's name,
+// classname and file.
+const summary = (format, text) => {
+  const got = readerOf(format).counts(text);
+  return got && { tests: got.tests, failed: got.failed, skipped: got.skipped,
+    failures: got.failures.map((one) => [one.name, one.classname, one.file]),
+    mismatch: got.mismatch };
+};
+
+test('result readers: gotest reads go test -json output, each subtest a test', () => {
+  // The fixture is the output of go 1.27 for one passed, one skipped and one failed subtest.
+  const text = fixture('gotest.json');
+  const pkg = 'example.com/calc/calc';
+  assert.deepEqual(summary('gotest', text), { tests: 5, failed: 2, skipped: 1,
+    failures: [['TestSub/negative', pkg, null], ['TestSub', pkg, null]], mismatch: null });
+  assert.equal(summary('gotest', ''), null);
+  assert.equal(summary('gotest', '\n'), null);
+  // A cut line, and a test that started and has no end, are mismatches.
+  assert.equal(summary('gotest', text.slice(0, -20)).mismatch, 'line 26 is no event of go test -json');
+  const open = text.split('\n').filter((line) => !line.includes('"Action":"skip"')).join('\n');
+  assert.equal(summary('gotest', open).mismatch, 'the test TestLater started and has no pass, ' +
+    'fail or skip');
+  // A skip of a package with a failure stays a skip.
+  assert.equal(readerOf('gotest').failureSkipsFile, false);
+  assert.deepEqual(judgeOf('gotest', text, 1).findings.map((one) => one[0].split('\n')[0]), [
+    'Remove the skip from the skipped test, or end the step as failed.',
+    'Fix the code or the test of each failed test, then run targeted again.']);
+});
+
+test('result readers: libtest reads the text of cargo test, each binary a run', () => {
+  const text = fixture('libtest.txt');
+  assert.deepEqual(summary('libtest', text), { tests: 4, failed: 1, skipped: 1,
+    failures: [['math::subtracts', null, null]], mismatch: null });
+  assert.equal(summary('libtest', 'error: could not compile `calc`\n'), null);
+  // A count of the result line that its test lines lack, and a run with no result line.
+  assert.equal(summary('libtest', text.replace('1 passed; 1 failed', '2 passed; 1 failed'))
+    .mismatch, 'a test result line counts 2 passed, 1 failed and 1 ignored, and its test lines ' +
+    'count 1, 1 and 1');
+  assert.equal(summary('libtest', text.split('\n').slice(0, 24).join('\n')).mismatch,
+    'the run of 1 test has no test result line');
+});
+
+test('result readers: tap reads TAP 13 and 14, each top-level point a test', () => {
+  // The fixture is the TAP of node --test 24, with a skip and a subtest.
+  const text = fixture('tap.tap');
+  assert.deepEqual(summary('tap', text), { tests: 4, failed: 1, skipped: 1,
+    failures: [['subtracts', null, null]], mismatch: null });
+  assert.equal(summary('tap', '# no tests\n'), null);
+  assert.equal(summary('tap', 'TAP version 14\nok 1 - a # TODO later\nok 2 - b \\# c\n1..2\n')
+    .skipped, 1);
+  assert.equal(summary('tap', text.replace('1..4', '1..5')).mismatch,
+    'the plan line counts 5 tests, and the file has 4 test points');
+  assert.equal(summary('tap', text.replace(/^1\.\.4$/m, '')).mismatch,
+    'the file has no plan line 1..N');
+  assert.equal(summary('tap', `${text}Bail out! database down\n`).mismatch,
+    'the file has a Bail out! line');
+});
+
+test('result readers: trx reads the TRX of dotnet test, with the class of each test', () => {
+  const text = fixture('trx.trx');
+  assert.deepEqual(summary('trx', text), { tests: 3, failed: 1, skipped: 1,
+    failures: [['Calc.Tests.Subtracts', 'Calc.Tests', null]], mismatch: null });
+  assert.equal(summary('trx', '<testsuite/>'), null);
+  assert.equal(summary('trx', text.replace('total="3"', 'total="4"')).mismatch,
+    'the Counters element counts 4 tests, and the UnitTestResult elements count 3');
+  assert.equal(summary('trx', text.replace('error="0"', 'error="1"')).mismatch,
+    'the Counters element counts 2 failures, and the UnitTestResult elements count 1');
+});
+
+// ---- rerun templates -------------------------------------------------------------------------
+
+// planLib returns the library of lib/check-commands.cjs and lib/plan.cjs, which fill a command.
+const planLib = () => {
+  const lib = { ...LIB };
+  Object.assign(lib, require(path.join(SKILL, 'lib/check-commands.cjs'))(lib));
+  return Object.assign(lib, require(path.join(SKILL, 'lib/plan.cjs'))(lib));
+};
+
+test('rerun templates: rerunCommand puts each field in a positional parameter, as its quotes need', () => {
+  const { rerunCommand } = planLib();
+  assert.deepEqual(rerunCommand('node t.js {name}'),
+    { command: 'node t.js "$3"', fields: ['name'] });
+  assert.deepEqual(rerunCommand('t --file={file} "-k {classname}.{name}"'),
+    { command: 't --file="$1" "-k ${2}.${3}"', fields: ['file', 'classname', 'name'] });
+  assert.deepEqual(rerunCommand("go test -run '^{name}$' ./..."),
+    { command: 'go test -run \'^\'"$3"\'$\' ./...', fields: ['name'] });
+  // A placeholder after a $ or a backslash stays.
+  assert.deepEqual(rerunCommand('echo ${name} \\{file}'),
+    { command: 'echo ${name} \\{file}', fields: [] });
+});
+
+// rerunTool returns a checkout whose tool/junit.js writes out/r.xml: with no argument, a passed
+// test and a failed test named failed, of the file tests/a.test.js unless noFile, and of the
+// class classname; with arguments, one test named by its first argument, which passes unless
+// still is set, and each argument as a line of out/args.txt.
+function rerunTool(failed, { noFile = false, still = false, classname = 'suite' } = {}) {
+  const dir = fs.mkdtempSync(path.join(tmp, 'rerun-'));
+  fs.mkdirSync(path.join(dir, 'tool'));
+  fs.mkdirSync(path.join(dir, 'out'));
+  fs.writeFileSync(path.join(dir, 'tool', 'junit.js'), `const fs = require('fs');
+const xml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const args = process.argv.slice(2);
+const file = ${noFile ? "''" : "' file=\"tests/a.test.js\"'"};
+const one = (name, failed) => \`<testcase classname="${classname}" name="\${xml(name)}"\${file}>\` +
+  (failed ? '<failure/>' : '') + '</testcase>';
+const cases = args.length ? one(args[0], ${still}) : one('passed', false) + one(${JSON.stringify(failed)}, true);
+if (args.length) fs.writeFileSync('out/args.txt', args.join('\\n'));
+fs.writeFileSync('out/r.xml', '<testsuite>' + cases + '</testsuite>');
+process.exit(cases.includes('<failure') ? 1 : 0);
+`);
+  return dir;
+}
+
+// rerunOf runs the targeted command of rerunTool in dir, with the rerun template rerun, where
+// allowed tells whether a file may run alone.
+const rerunOf = (dir, rerun, allowed = () => true) => require(path.join(SKILL, 'lib/runner.cjs'))(planLib()).targeted({
+  cwd: dir, command: 'node tool/junit.js', resultFile: 'out/r.xml', format: 'junit', values: [],
+  minutes: 1, logOf: (at) => path.join(dir, `log-${at}.txt`), env: bound({ ...ENV }),
+  allowed, tests: ['tests/a.test.js'], rerun, plugin: READERS });
+
+test('rerun templates: a failed test runs again alone with its name as one argument', () => {
+  // Catches: a value of the result file read as shell text, so a test name runs a command.
+  const evil = "x'; touch pwned; '$(touch pwned2)";
+  const dir = rerunTool(evil);
+  for (const rerun of ['node tool/junit.js {name}', "node tool/junit.js '{name}'",
+    'node tool/junit.js "{name}"']) {
+    const got = rerunOf(dir, rerun);
+    assert.equal(got.state, 'green', JSON.stringify(got.findings));
+    assert.deepEqual(got.reruns, [{ test: evil, state: 'green' }]);
+    assert.equal(fs.readFileSync(path.join(dir, 'out/args.txt'), 'utf8'), evil, rerun);
+  }
+  assert.equal(fs.existsSync(path.join(dir, 'pwned')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'pwned2')), false);
+  // The file and the class of the test fill their placeholders.
+  rerunOf(dir, 'node tool/junit.js {name} {file} {classname}');
+  assert.equal(fs.readFileSync(path.join(dir, 'out/args.txt'), 'utf8'),
+    `${evil}\ntests/a.test.js\nsuite`);
+});
+
+test('rerun templates: a test that fails again alone, or lacks a field, is red', () => {
+  const still = rerunOf(rerunTool('b', { still: true }), 'node tool/junit.js {name}');
+  assert.equal(still.state, 'red');
+  assert.deepEqual(still.findings, [['Fix the failed test, then run targeted again.',
+    'The test "b" failed again when run alone.']]);
+  // A failed test with no file runs by no template with {file}, and by none with no template.
+  const dir = rerunTool('b', { noFile: true });
+  const lacking = rerunOf(dir, 'node tool/junit.js {name} {file}');
+  assert.equal(lacking.state, 'red');
+  assert.deepEqual(lacking.findings.at(-1), ['Fix each failed test: none ran again alone.',
+    'The result file has no file for a failed test, and the Rerun command has {file}.']);
+  assert.deepEqual(lacking.reruns, []);
+  assert.equal(rerunOf(dir, 'node tool/junit.js {name}').state, 'green');
+  // Catches: a template with no {file} that runs a test from a file outside the run's paths.
+  const outside = rerunOf(rerunTool('b'), 'node tool/junit.js {name}', () => false);
+  assert.equal(outside.state, 'red');
+  assert.deepEqual(outside.findings.at(-1), ['Fix each failed test: none ran again alone.',
+    'The result file has a failed test in a file that is not a path of the run, or that git ' +
+    'does not track.']);
+  // Catches: a test with no file attribute whose classname is a path of tests, run by a
+  // template with no {file} although that file may not run alone.
+  const byClass = rerunOf(rerunTool('b', { noFile: true, classname: 'tests/a.test.js' }),
+    'node tool/junit.js {name}', () => false);
+  assert.equal(byClass.state, 'red');
+  assert.deepEqual(byClass.findings.at(-1), outside.findings.at(-1));
+  assert.deepEqual(byClass.reruns, []);
 });
 
 // ---- the build plan's Files ----------------------------------------------------------------
@@ -4620,7 +4896,7 @@ test('start: an empty qory.start_artifacts reads the build plan from the session
   const dir = checkout();
   // Version 2 in the session folder runs the test tool by another command.
   write(dir, '.qory/artifacts/build-plan/main/v2/build-plan.md', PLAN({ targeted:
-    '| targeted | `node ./tool/runner.js` | `**` | `out/junit.xml` | junit | x |' }));
+    '| targeted | `node ./tool/runner.js` | `**` | `out/junit.xml` | junit | none | x |' }));
   pulled(dir, 2);
   const inputs = inputsFile({ qory: { harness_extensions: {}, start_commits: [],
     start_artifacts: '' } });
@@ -5012,7 +5288,7 @@ function planless() {
 
 // A plan whose targeted row runs the tests below tests/.
 const TESTS_PLAN = PLAN({ targeted: '| targeted | `node tool/runner.js {path}` | ' +
-  '`tests/**/*.test.js` | `out/junit.xml` | junit | repository: `package.json` |' });
+  '`tests/**/*.test.js` | `out/junit.xml` | junit | none | repository: `package.json` |' });
 
 // Catches a fix on a person's change request that the scope refuses because no plan has its
 // files, and a scope that takes a file of Build for one of the change request.
@@ -6745,7 +7021,7 @@ const WEB_COMMAND = `${WEB_RUNNER} checks/login.test.js`;
 // webCheckout returns a checkout whose build plan has the targeted command WEB_RUNNER.
 function webCheckout() {
   return checkout(PLAN({ targeted: `| targeted | \`${WEB_RUNNER}\` | \`**\` | ` +
-    '`out/junit.xml` | junit | repository: `package.json` |' }));
+    '`out/junit.xml` | junit | none | repository: `package.json` |' }));
 }
 
 test('run locked --second-run: an uncommitted change of a further repository stops it', () => {
@@ -7010,7 +7286,7 @@ test('run locked --second-run: two targeted rows run in a copy with no Result fi
   // which copies the Result file of the row of its check from the first run, so that check
   // turns red.
   const row = (name, tests, tool) => `| targeted | \`node ${tool} ${name}\` | \`${tests}\` | ` +
-    `\`out/${name}.xml\` | junit | found: \`package.json:7\` |`;
+    `\`out/${name}.xml\` | junit | none | found: \`package.json:7\` |`;
   const dir = checkout(PLAN({ targeted: [row('unit', 'tests/**', 'tool/named.js'),
     row('web', 'checks/**', '../../../../tool/named.js')].join('\n') }));
   const commit = commitFiles(dir, 'checks', { 'tool/named.js': NAMED,
@@ -7983,7 +8259,7 @@ test('run locked in Verify: readStep judges a JUnit result by the reader of its 
         sha256: sha256(path.join(dir, 'result')), refused: null } }));
     return { dir, place: 'first/ac-1-1', id: 'ac-1-1', pass: 'first', criterion: 'ac-1',
       resultFile: 'out/junit.xml', minutes: 5, fromLock: true, locked: [], what: 'the lock',
-      log: path.join(dir, 'kept.log') };
+      log: path.join(dir, 'kept.log'), plugin: READERS };
   };
   const green = runner.readStep({ ...step(junitOf(3)), format: 'junit' });
   assert.equal(green.state, 'green', JSON.stringify(green.findings));
@@ -8014,7 +8290,7 @@ test('run locked in Verify: readStep asks to fix a failure that skipped the test
     return runner.readStep({ dir, place: 'first/ac-1-1', id: 'ac-1-1', pass: 'first',
       criterion: 'ac-1', resultFile: 'out/junit.xml', format: 'junit', minutes: 5,
       fromLock: true, locked: [], what: 'the lock', log: path.join(dir, 'kept.log'),
-      secretsOf });
+      secretsOf, plugin: READERS });
   };
   const plain = step('setup broke');
   assert.equal(plain.state, 'red');
@@ -11419,8 +11695,8 @@ test('the docs say which verbs read the merge members of a folder\'s entry', () 
 const FOLDER_PLAN = (rows, commands) => {
   const plan = PLAN(commands).replace('`qory.yaml`, `hooks/` | `tests/a.test.js`',
     '`r-2: src/b.js` | none');
-  const table = rows ? ['| Kind | Command | Test files | Result file | Result format | Source |',
-    '|---|---|---|---|---|---|', ...rows, ''].join('\n') : PLAN().split('## Commands\n\n')[1];
+  const table = rows ? ['| Kind | Command | Test files | Result file | Result format | Rerun | Source |',
+    '|---|---|---|---|---|---|---|', ...rows, ''].join('\n') : PLAN().split('## Commands\n\n')[1];
   return `${plan}\n## Commands in r-2\n\n${table}`;
 };
 
@@ -11734,7 +12010,7 @@ test('probe --folder: the copy is of the folder\'s frozen commit', () => {
   commitFiles(from, 'swap', { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
   // Only the targeted row of ## Commands in r-2 has the path of the check.
   const run = inFolder(from, FOLDER_PLAN(undefined, { targeted: '| targeted | `node tool/runner.js` | ' +
-    '`e2e/**` | `out/junit.xml` | junit | repository: `package.json` |' }));
+    '`e2e/**` | `out/junit.xml` | junit | none | repository: `package.json` |' }));
   // The folder's entry sets the limit of the targeted checks: the probe takes it.
   const inputs = run.inputs({ harness_extensions: { 'software-factory': {
     command_limits_minutes: { targeted_checks: 7 } } } });
@@ -11833,13 +12109,13 @@ test('run --folder: a section, a targeted row or a checkout that the folder lack
     '--folder', 'r-2']);
   assert.equal(none.status, 3, none.out);
   assert.deepEqual(none.lines.slice(0, 2), ['Push a build plan that passes its check.',
-    '  The newest version has no table with the columns Kind, Command, Test files, Result file, Result format, Source under ## Commands in r-2.']);
+    '  The newest version has no table with the columns Kind, Command, Test files, Result file, Result format, Rerun, Source under ## Commands in r-2.']);
 });
 
 test('run --folder: with a long folder name, a first line says the folder\'s section and the next line names it', () => {
   const name = 'example-org-web-12-1a2b3c4d';
   const run = argsFolder(FOLDER_PLAN([
-    '| targeted | none | none | none | none | The folder has no tests. |',
+    '| targeted | none | none | none | none | none | The folder has no tests. |',
   ]).replaceAll('r-2', name), name);
   const inputs = run.inputs({ harness_extensions: {}, commands: { lint: FOLDER_COMMANDS.lint } });
   const inIt = (kind) => call(run.dir, ['run', kind, '--inputs', inputs, '--folder', name]);
@@ -11860,8 +12136,8 @@ test('run --folder: on the fast track, a path for run targeted names the folder\
     newest_version: 1, versions: [{ id: 'ver_p1', number: 1, writer: { kind: 'person' },
       files: [] }] });
   fs.writeFileSync(path.join(run.snapshot, 'index.json'), JSON.stringify(index));
-  const table = ['| Kind | Command | Test files | Result file | Result format | Source |',
-    '|---|---|---|---|---|---|', ...FOLDER_ROWS.slice(1)].join('\n');
+  const table = ['| Kind | Command | Test files | Result file | Result format | Rerun | Source |',
+    '|---|---|---|---|---|---|---|', ...FOLDER_ROWS.slice(1)].join('\n');
   write(run.snapshot, 'proposal/main/v1/proposal.md',
     `${proposalText(FAST_TRACK, COMMAND_ROWS)}\n## Commands in r-2\n\n${table}\n`);
   const inputs = run.inputs();
@@ -11926,7 +12202,7 @@ const answers = (port) => new Promise((resolve) => {
 // appCheckout returns a checkout whose build plan has a serve row with command and the App
 // address of port, with tool/serve.js and tests/app.test.js committed.
 function appCheckout(port, command = `node tool/serve.js ${port}`) {
-  const plan = PLAN({ serve: `| serve | \`${command}\` | none | none | none | x |` })
+  const plan = PLAN({ serve: `| serve | \`${command}\` | none | none | none | none | x |` })
     .replace('Two deliverables.',
       `Two deliverables.\n\nApp address: \`http://127.0.0.1:${port}/\``);
   const dir = checkout(plan);

@@ -65,17 +65,23 @@
             "pattern": "^(?!(?:.*/)?\\.\\.(?:/|$))[^/\\s|`][^\\s|`]*$"
           },
           "format": {
-            "description": "The form of the file: junit, for JUnit XML.",
-            "enum": [
-              "junit"
-            ]
+            "description": "The format of the file, which a composed module reads: the base of its result-readers/<format>.cjs, such as junit for JUnit XML.",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
           }
         }
       },
-      "address": {
-        "description": "The http or https address of the app after the command starts it. Only serve has it.",
+      "rerun": {
+        "description": "The rerun template: the command that runs one failed test alone, with {file}, {classname} or {name}, which the run fills from the result file as arguments, never as shell text. Only targeted has it.",
         "type": "string",
-        "pattern": "^https?://[^\\s|`]+$"
+        "minLength": 1,
+        "pattern": "^(?=.*(?<!\\$)\\{(?:file|classname|name)\\})(?!.*(?<!\\$)\\{(?:path|folder)\\})[^|`]+$",
+        "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+      },
+      "address": {
+        "description": "The address of the app after the command starts it, in the form that the address of the demo surface of the stack sets: an http or https URL for url, none for none, a match of its pattern for pattern. Only serve has it.",
+        "type": "string",
+        "pattern": "^[^\\s|`]+$"
       }
     },
     "allOf": [
@@ -132,6 +138,9 @@
           "properties": {
             "tests": {
               "not": {}
+            },
+            "rerun": {
+              "not": {}
             }
           }
         }
@@ -164,9 +173,6 @@
           }
         },
         "then": {
-          "required": [
-            "address"
-          ],
           "properties": {
             "result": {
               "not": {}

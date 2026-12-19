@@ -1,0 +1,23 @@
+DOCTYPE ["html","",""]
+ELEMENT ["http://www.w3.org/1999/xhtml","html",[]]
+ COMMENT "<!-- page head -->"
+ ELEMENT ["http://www.w3.org/1999/xhtml","head",[]]
+  ELEMENT ["http://www.w3.org/1999/xhtml","title",[]]
+   TEXT STR
+  ELEMENT ["http://www.w3.org/1999/xhtml","style",[]]
+   TEXT "p { color: #333; padding: 2px; }"
+ TEXT STR
+ ELEMENT ["http://www.w3.org/1999/xhtml","body",[]]
+  TEXT STR
+  COMMENT "<!--[if IE]><p>Old</p><![endif]-->"
+  TEXT STR
+  ELEMENT ["http://www.w3.org/1999/xhtml","p",[["","","title","STR"],["","","class","p-2 text-red-500"],["","","style","color: red; display: block"]]]
+   TEXT STR
+  TEXT STR
+  ELEMENT ["http://www.w3.org/1999/xhtml","a",[["","","href","/a"]]]
+   TEXT STR
+  TEXT STR
+  ELEMENT ["http://www.w3.org/1999/xhtml","script",[]]
+   TEXT "// script note\nvar x = 1;"
+  TEXT STR
+LAYOUT "<!doctype html>\n<html>\n<!-- page head -->\n<head><title>\u0001</title><style>p { color: #333; padding: 2px; }</style></head>\u0001<body>\u0001<!--[if IE]><p>Old</p><![endif]-->\u0001<p title=\u0001 class=\"p-2 text-red-500\" style=\"color: red; display: block\">\u0001</p>\u0001<a href=\"/a\">\u0001</a>\u0001<script>// script note\nvar x = 1;</script>\u0001"

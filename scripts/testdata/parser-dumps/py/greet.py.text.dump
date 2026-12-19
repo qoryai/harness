@@ -1,0 +1,115 @@
+Module(
+ body=[
+  Expr(
+   value=Constant(value='A module docstring.')),
+  Import(
+   names=[
+    alias(name='logging')]),
+  FunctionDef(
+   name='greet',
+   args=arguments(
+    args=[
+     arg(arg='name')]),
+   body=[
+    Expr(
+     value=Call(
+      func=Name(id='print', ctx=Load()),
+      args=[
+       Constant(value='STR')])),
+    Expr(
+     value=Call(
+      func=Attribute(
+       value=Name(id='logging', ctx=Load()),
+       attr='info',
+       ctx=Load()),
+      args=[
+       Constant(value='STR'),
+       Name(id='name', ctx=Load())])),
+    If(
+     test=UnaryOp(
+      op=Not(),
+      operand=Name(id='name', ctx=Load())),
+     body=[
+      Raise(
+       exc=Call(
+        func=Name(id='ValueError', ctx=Load()),
+        args=[
+         Constant(value='STR')]))]),
+    Assign(
+     targets=[
+      Name(id='label', ctx=Store())],
+     value=Constant(value='Save')),
+    Return(
+     value=BinOp(
+      left=Call(
+       func=Name(id='t', ctx=Load()),
+       args=[
+        Constant(value='save.key'),
+        Constant(value='STR')]),
+      op=Add(),
+      right=Name(id='label', ctx=Load())))])])
+DIRECTIVE line 1: b'#!/usr/bin/env python3'
+DIRECTIVE line 2: b'# -*- coding: utf-8 -*-'
+ENCODING 'utf-8'
+COMMENT #!/usr/bin/env python3
+COMMENT # -*- coding: utf-8 -*-
+STRING STR
+NEWLINE
+NAME 'import'
+NAME 'logging'
+NEWLINE
+COMMENT # A comment.
+NAME 'def'
+NAME 'greet'
+OP '('
+NAME 'name'
+OP ')'
+OP ':'
+COMMENT # noqa: E501
+NEWLINE
+INDENT
+NAME 'print'
+OP '('
+STRING STR
+OP ')'
+NEWLINE
+NAME 'logging'
+OP '.'
+NAME 'info'
+OP '('
+STRING STR
+OP ','
+NAME 'name'
+OP ')'
+NEWLINE
+NAME 'if'
+NAME 'not'
+NAME 'name'
+OP ':'
+NEWLINE
+INDENT
+NAME 'raise'
+NAME 'ValueError'
+OP '('
+STRING STR
+OP ')'
+NEWLINE
+DEDENT
+NAME 'label'
+OP '='
+STRING STR
+NEWLINE
+NAME 'return'
+NAME 't'
+OP '('
+STRING STR
+OP ','
+STRING STR
+OP ')'
+OP '+'
+NAME 'label'
+COMMENT # type: ignore
+NEWLINE
+DEDENT
+ENDMARKER ''
+LAYOUT "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n\u0001\nimport logging\n\n# A comment.\ndef greet(name):  # noqa: E501\n    print(\u0001)\n    logging.info(\u0001, name)\n    if not name:\n        raise ValueError(\u0001)\n    label = \u0001\n    return t(\u0001, \u0001) + label  # type: ignore\n"

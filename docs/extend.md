@@ -167,10 +167,86 @@ A module offers the commands of a test tool in `check-commands.json`, as [Comman
 surfaces of a module](modules.md#commands-and-surfaces-of-a-module) describes. A test tool
 is one `targeted` row of data: its command, the globs of its test files in `tests`, and its
 Result file. A repository may use the rows of two modules or more, while no tracked file
-matches the `tests` of two. The checks read the Result file of a `targeted` command by its
-`format`, and they read one format: `junit`, for JUnit XML. A tool that writes another
-format needs a reader in `lib/result-readers.cjs` of `running-a-software-workflow`, which
-is a change to the harness: a module adds no reader.
+matches the `tests` of two.
+
+The checks read the Result file of a `targeted` command by its `format`, with the reader of
+that format. `software-factory` ships the readers of `junit` (JUnit XML), `gotest` (the
+output of `go test -json`), `libtest` (the text of `cargo test`), `tap` (TAP 13 and 14)
+and `trx` (the XML of `dotnet test --logger trx`). A tool that writes another format needs
+a reader in a module of the harness:
+
+1. Write `result-readers/<format>.cjs` at the top of the module folder, beside
+   `check-commands.json`. The file base is the format: lower-case letters, digits and
+   hyphens.
+2. Export `name`, the name of the format in a finding, `empty`, the words for a file with
+   no result, and `counts(text)`, with the contract at the top of
+   [`lib/result-readers.cjs`][readers].
+3. Set `format` of the module's `targeted` rows to the format.
+4. Add the hash of the folder `result-readers` to
+   `modules/core/skills/running-a-workflow/trusted-checks.json`, as `treeHash` of
+   `lib/registry.cjs` of core computes it. The checks script loads no reader of a folder
+   that the list lacks, so a module of a repository adds none: a reader judges the run.
+
+A `targeted` row may have `rerun`, the command that runs one failed test alone, such as
+`go test -json -run '^{name}$' {classname} > out/go.json`. The run fills `{file}`,
+`{classname}` and `{name}` from the fields of the failed test that the reader returns, and
+passes each value as an argument, never as shell text. A failed test whose field is null
+gets no rerun, and the check is red. Without `rerun`, a failed test runs again by its file.
+
+A format that no composed module reads is red, and the finding lists the formats that the
+modules read. Two modules that ship one format stop the run with exit 3.
+
+[readers]: ../modules/software-factory/skills/running-a-software-workflow/lib/result-readers.cjs
+
+## Add a language to the fast-track proofs
+
+The proofs of "a comment", "a text value in a code file" and "a look-only change" read each
+changed file with the parser plugin of its extension. `software-factory` ships the plugins
+of TypeScript and JavaScript, SQL, HTML, CSS and SCSS, design tokens, shell and Python. A
+file that no plugin reads has the finding "Propose the standard track". Another language
+needs a plugin in a module of the harness:
+
+1. Write `parsers/<id>.cjs` at the top of the module folder. Code that two plugins share
+   goes in `parsers/lib/`.
+2. Export `id`, `extensions`, `modes`, `needs`, `kindData`, `validate` and `dump`, with
+   the contract at the top of [`lib/proof-parsers.cjs`][parsers]. The dump of a file leaves
+   out what the mode allows to change, so two versions with the same dump pass.
+3. For "a text value in a code file", claim the call table of the language in `kindData`,
+   add that table to the entry of the kind in `kind_data` of `short-path.json`, and check
+   its form in `validate`.
+4. Add the hash of the folder `parsers` to
+   `modules/core/skills/running-a-workflow/trusted-checks.json`, as `treeHash` of
+   `lib/registry.cjs` of core computes it. The checks script loads no plugin of a folder that
+   the list lacks, so a module of a repository adds none: a plugin judges the change.
+
+A plugin with `needs.packages` loads its packages from `/opt/qory/parsers/node_modules` of
+qory's agent image; a machine without them has the finding "Propose the standard track:
+the parsers are not installed.". A plugin with `needs.program` runs an interpreter, such as
+`python3`, of the version that it names or later: the first on the `PATH` for a name. The
+real file of the interpreter and each folder above it must belong to root, and no group or
+other user can write them. A machine without such an interpreter stops the check with exit
+3. Two plugins that claim one id, extension or call table stop the checks with exit 3.
+
+[parsers]: ../modules/software-factory/skills/running-a-software-workflow/lib/proof-parsers.cjs
+
+## Add a format of translation files
+
+The proof of "a text that the product shows" reads translation files in the formats
+`json`, `gettext`, `properties` and `android-xml`. Each file pattern of the kind in
+`kind_data` of `short-path.json` is a text, for a JSON file, or names its format:
+`{ "pattern": "**/<lang>/LC_MESSAGES/*.po", "format": "gettext" }`. Only the gettext
+pattern ships with a format. Another format needs a module of the harness:
+
+1. Write `text-formats/<id>.cjs` at the top of the module folder, with the exports at the
+   top of [`lib/text-formats.cjs`][formats]: `id`, `form`, `parse` and `layout`.
+2. Add a pattern with the format to the entry of the kind in `short-path.json`.
+3. Add the hash of the folder `text-formats` to `trusted-checks.json` of core, as for a
+   parser plugin.
+
+Two formats with one id, and a pattern whose format no module has, stop the checks with
+exit 3.
+
+[formats]: ../modules/software-factory/skills/running-a-software-workflow/lib/text-formats.cjs
 
 ## Mark the files that are screens
 
@@ -224,6 +300,66 @@ the details.
 The rules find screens of any kind. To record the demo of a screen, the stack also needs a
 module that writes demo scripts for that kind of screen, such as `browser-screens` for
 screens in a browser. `film pages` takes its pictures in a browser.
+
+## Add a demo surface
+
+A demo surface is the part of the product that the demo scripts of Build run on, such as
+`browser-screens`, the screens in a browser. One module of the harness has it, as the member
+`demo_surface` of its `surface-rules.json`. It counts only when core's `trusted-checks.json`
+has the hash of the module's folder, so the demo surface of a module of the workspace counts
+for nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). `browser-screens` has this one
+(`modules/browser-screens/surface-rules.json`):
+
+```json
+{"demo_surface": {"surface": "browser-screens", "skill": "scripting-demos",
+  "address": {"kind": "url"},
+  "script_schema": "browser-screens/schemas/browser-actions.schema.json",
+  "replay": "software-factory/replay/browser.cjs"}}
+```
+
+- `surface` is the name of the surface, and `skill` the skill of the module that the demo
+  author loads. `demo check` prints "Load the skill <skill> of module <module>.", and
+  `implement-plan` loads that skill.
+- `address` is how the app of a demo is reached, which the checks of the build plan, of the
+  proposal of the fast track and of each `serve` row of `check-commands.json` follow
+  (`demoAddress`, `fitsAddress` and `surfaceAddress` of `lib/check-commands.cjs` of
+  `running-a-software-workflow`):
+  - `url`: an http or https App address. A harness with no demo surface keeps this rule.
+  - `none`: no App address and no `address` of a `serve` row. `serveOf` of
+    `lib/preflight.cjs`, which `preflight`, `demo run` and `film` read the serve command with,
+    gives the replay program the serve command with `url` null, and the program starts the
+    app. `film pages` on the fast track does the same, and takes any path as a page.
+  - `pattern`: an App address, in backticks or not, that `pattern` matches whole. The verbs
+    that start the app still read it as an http or https URL.
+
+  The lock starts the app of Verify, and adds the step `film`, only with an http or https App
+  address, so on a `none` surface Verify films no demo.
+- `script_schema` is a reference `<module>/<path>` of a file in the modules folder of the
+  harness home, with no `.` or `..` part: the JSON Schema of one
+  action of a demo script: the checks put it in the place of `$defs/action` of
+  `demo-script.schema.json` (`scriptSchema` of `lib/demo-script.cjs` of
+  `running-a-software-workflow`).
+- `replay` is the program that `preflight`, `demo run` and `film` start with node, a
+  reference `<module>/replay/<name>.cjs`. The folder `replay` of the module must have its hash
+  in core's `trusted-checks.json`, as a `result-readers` folder does, or the checks stop with
+  exit 3 and run nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). It reads
+  its spec as JSON on stdin and writes its result to `resultFile`, as
+  `lib/preflight-run.cjs:1-49` of `running-a-software-workflow` describes. It looks for the
+  tool of the surface first: with none, its result has `missing`, `{ part, first, why, text,
+  fix }`, and a run of a script starts no app. With `serve` null it only looks for its tool:
+  `film` asks so before it clears the folder of its film, and `preflight` with no serve
+  command. A run with `capture` stores its frames or
+  pictures in `capture.dir`.
+- The action words that the checks read are shared by every surface: a secret is typed only
+  as `{"do": "type", "variable": "<NAME>"}`, a wait is `{"do": "wait", "timeout_ms": <ms>}`,
+  and an open is `{"do": "open", "url": "<url>"}`.
+
+`demo surface` prints the demo surface of the composed harness. Two modules with
+`demo_surface` stop the checks with exit 3 and "Keep demo_surface in the surface rules of one
+module, then compose the harness with qory again." A reference to no file stops the checks
+with exit 3 and "Fix the surface rules of a module, then compose the harness with qory
+again." With no demo surface, `demo check` exits 1 with "Add a module that films demos, such
+as browser-screens, to the harness."
 
 ## Change the lists of the fast track
 

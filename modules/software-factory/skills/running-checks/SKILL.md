@@ -188,19 +188,20 @@ scenario once, with the type that fits its evidence:
 A check is green only when its result shows it. These are red:
 
 - A targeted run with zero tests, a skipped test, or a failed test.
-- A targeted run that writes no new result file in JUnit XML, at the path in the Result
-  file column of the plan.
+- A targeted run that writes no new result file in its Result format, at the path in the
+  Result file column of the plan.
 - A missing tool: the shell exits 127 or 126.
 - A command that runs past its time limit, or a process of it that still runs after the
   stop.
 - A lint, types or build command that exits with a status other than 0.
-- A result file whose counts do not match its testcase elements.
+- A result file whose counts do not match its tests.
 - A pattern in `.git/info/exclude` other than `/.qory`, `/.qory/…` or, outside a run, a
   line that `exclude_lines` of `.qory/harness-report.json` lists: remove the line that the
   finding shows.
 
-A failed test runs once more alone before it counts as failed. When it passes alone, the run
-is green, and a line shows the file to fix. `run lint`, `run types` or `run build` of a kind
+A failed test runs once more alone before it counts as failed: by the Rerun command of its
+row, or else by its file. When it passes alone, the run is green, and a line shows the file
+or test to fix. `run lint`, `run types` or `run build` of a kind
 that `qory.yaml` does not set runs nothing and exits 0.
 
 `run targeted` runs each path with the `targeted` row of the plan whose Test files match
@@ -302,8 +303,9 @@ change that only adds or removes white space fails.
 
 - "a document": a Markdown, reStructuredText or AsciiDoc file, or a file such as `README`.
   A file that steers an agent, such as `CLAUDE.md`, is no document.
-- "a text that the product shows": a JSON translation file, with the same keys and
-  placeholders, and each reworded entry changed in every other language file of its folder.
+- "a text that the product shows": a translation file, such as JSON or a gettext PO file,
+  with the same keys and placeholders, and each reworded entry changed in every other
+  language file of its folder.
 - "a comment": each changed file parses to the same tree once the comments are left out. A
   comment that a tool reads, such as `noqa` or `@ts-ignore`, is code.
 - "a text value in a code file": the tree is the same once each text that a person reads is

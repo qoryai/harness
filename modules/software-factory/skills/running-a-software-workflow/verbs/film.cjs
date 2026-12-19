@@ -302,6 +302,7 @@ module.exports = (lib) => {
   // of ## Commands of the approved proposal on the fast track, which has no build plan, or
   // undefined on the standard track. It reads only a pinned folder, as readPlan finds the fast
   // track there, and throws Missing for a proposal with no serve command or no valid address.
+  // On a demo surface whose address kind is none, url is null and the proposal has no address.
   // verb stops first in a review session and off the base, as checks.serveStart stops it. On
   // the fast track, film pages runs in the session that builds the change, and its stop in a
   // review session is the one line that this call gives serveStart as fast.
@@ -325,6 +326,12 @@ module.exports = (lib) => {
         'then get it approved.\nThe approved proposal has no serve command, so there is no app ' +
         'to open.'));
     }
+    const cwd = git.top(Missing, place.cwd, io.env);
+    // On a demo surface whose address kind is none, the replay program starts the app.
+    // shortcut: a kind pattern gets the url rule here, as serveOf of lib/preflight.cjs gives it.
+    if (lib.demoAddress(io.plugin, verb).kind === 'none') {
+      return { command: row.command, url: null, cwd, fast: true };
+    }
     const part = lib.sections(lib.lines(proposal.text), 2).find((one) => one.title === title);
     const found = lib.appAddress(part ? part.lines : []);
     if (found.badHost) {
@@ -337,8 +344,7 @@ module.exports = (lib) => {
         'then get it approved.\nThe approved proposal has a serve command, and no http or https ' +
         'address of the app.'));
     }
-    return { command: row.command, url: found.url, cwd: git.top(Missing, place.cwd, io.env),
-      fast: true };
+    return { command: row.command, url: found.url, cwd, fast: true };
   }
 
   // freshFolder returns the new folder .film/<name> of root. A link in place of .film is
@@ -369,14 +375,6 @@ module.exports = (lib) => {
   // test sets.
   const ffmpegMs = (io, ms) => (io.preflight || {}).ffmpegMs || ms;
 
-  // browserOf throws the Missing of a machine that has no browser.
-  function browserOf(io) {
-    if (!findBrowser(io.env, (io.preflight || {}).browsers)) {
-      throw caused('outside', 'Add a browser to the dev container, then run preflight again.',
-        'No browser such as /usr/bin/chromium exists on this machine.');
-    }
-  }
-
   // cleaned returns work(), and removes dir, the new folder of the call, when work throws, except
   // for an error with keep set, which leaves the frames of a run for another call.
   function cleaned(dir, work) {
@@ -388,10 +386,24 @@ module.exports = (lib) => {
     }
   }
 
-  // ended throws the Missing of a run that has no result, or returns the result run. again is
-  // the command that the fix repeats. With late, a function that returns the Missing of a
-  // run whose START_MS ran out before the browser started, that Missing is thrown for it.
+  // lacking returns the Missing of missing, the result of a replay program on a machine that
+  // lacks the tool of the demo surface, such as a browser.
+  const lacking = (missing) => caused('outside', `${missing.fix.replace(/\.$/, '')}, then run ` +
+    'preflight again.', missing.why);
+
+  // toolOf throws, before a call makes its folder, the Missing of a machine that lacks the tool
+  // that replay, the replay program of the demo surface, needs: the earlier folder stays.
+  function toolOf(io, replay) {
+    const { missing } = checks.toolCheck(io, replay);
+    if (missing) throw lacking(missing);
+  }
+
+  // ended throws the Missing of a run that has no result, or of a machine that lacks the tool
+  // of the demo surface, or returns the result run. again is the command that the fix repeats.
+  // With late, a function that returns the Missing of a run whose START_MS ran out before the
+  // browser started, that Missing is thrown for it.
   function ended(ran, serve, again, late) {
+    if (ran.missing) throw lacking(ran.missing);
     if (!ran.app.started && !serve.command) {
       throw caused('setup', `Make the app answer at ${short(serve.url, 60)}, then run ${again} ` +
         'again.', `The app did not answer: ${ran.app.why}.`);
@@ -718,14 +730,15 @@ module.exports = (lib) => {
       throw caused('outside', 'Add ffmpeg to the dev container, then run film again.',
         `Install ffmpeg: the film of ${id} needs it.`);
     }
-    browserOf(io);
+    const { replay } = lib.surfaceOf(io.plugin, 'film');
+    toolOf(io, replay);
     const dir = freshFolder(root, id);
     return cleaned(dir, () => {
       const capture = { kind, dir, name: id, pictures };
       const shorter = { ...io, preflight: { ...io.preflight,
         maxMs: Math.min((io.preflight || {}).maxMs || RUN_BUDGET_MS, RUN_BUDGET_MS) } };
       const again = kind === 'film' ? 'film it' : 'run it';
-      const ran = checks.runScript(shorter, root, { serve, script, capture, keyFix });
+      const ran = checks.runScript(shorter, root, { serve, script, capture, keyFix, replay });
       const run = ended(ran, serve,
         `film ${id}`, () => new Missing(`Shorten the sign-in steps of ${id}.json, or make the ` +
           `app start faster, then ${again} again.\nThe ${START_MS / 1000} s for the app ` +
@@ -1009,8 +1022,9 @@ module.exports = (lib) => {
 
   // inputScripts returns the demo script of each scenario in dir, the folder demo-script of
   // QORY_STEP_INPUTS, in the order of the scenarios: <name>/v<N>/<name>.json, of the newest N.
-  // A script that breaks its schema throws Missing.
-  function inputScripts(dir) {
+  // A script that breaks its schema with the actions of the demo surface of the harness of
+  // plugin throws Missing.
+  function inputScripts(dir, plugin) {
     const number = (name) => Number(name.replace(/^\D+/, ''));
     return fs.readdirSync(dir).filter((one) => ID.test(one))
       .sort((a, b) => number(a) - number(b)).map((name) => {
@@ -1019,7 +1033,7 @@ module.exports = (lib) => {
         const words = `demo-script ${name} version ${number(newest)}`;
         const data = parseJson(readFile(path.join(dir, name, newest, `${name}.json`), words),
           words, null);
-        const found = schema.errors(schema.load(SCHEMAS, 'demo-script'), data, `${name}.json`);
+        const found = lib.scriptErrors(plugin, data, `${name}.json`, 'film steps');
         if (found.length) {
           throw new Missing(`Push a demo script of ${name} that passes its check.`,
             [`${words} breaks its schema: ${found[0].split('\n')[0]}`]);
@@ -1071,7 +1085,7 @@ module.exports = (lib) => {
       throw new Missing('Run film steps in the step film of the acceptance lock.\n' +
         'QORY_APP_ADDRESS, QORY_STEP_INPUTS or QORY_STEP_OUTPUT has no value.');
     }
-    const scripts = inputScripts(path.join(inputs, 'demo-script'));
+    const scripts = inputScripts(path.join(inputs, 'demo-script'), io.plugin);
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'qory-film-'));
     const serve = { command: null, url: address, cwd: work };
     const results = [];
@@ -1156,10 +1170,13 @@ module.exports = (lib) => {
         'run Plan implementation again.\nThe build plan has no serve command, so there is no ' +
         'app to open.');
     }
-    const outside = paths.find((one) => !one.startsWith('/') || !within(one, serve.url));
+    // With no address, on a demo surface whose address kind is none, a page is any path.
+    const outside = paths.find((one) => !one.startsWith('/') ||
+      (serve.url !== null && !within(one, serve.url)));
     if (outside) {
-      io.print([`Open only pages under ${cut(serve.url, 60)}, as paths that start with /.\n` +
-        `${short(outside, 80)} is no such page.`], 'Took no pictures of pages.');
+      io.print([`Open only pages ${serve.url === null ? '' : `under ${cut(serve.url, 60)}, `}` +
+        `as paths that start with /.\n${short(outside, 80)} is no such page.`],
+      'Took no pictures of pages.');
       return 1;
     }
     const first = checks.demoScripts(root, io)[0];
@@ -1167,7 +1184,8 @@ module.exports = (lib) => {
       (url) => ({ actions: [{ do: 'open', url }] })) };
     const keyFix = 'Remove the key from the demo scripts, then run film pages again.';
     checks.typedKey(io, script, keyFix);
-    browserOf(io);
+    const { replay } = lib.surfaceOf(io.plugin, 'film pages');
+    toolOf(io, replay);
     const dir = freshFolder(root, 'pages');
     // On the fast track the commit of the change comes after the pictures, so what the app
     // writes in the checkout is put back; the line of those paths follows the other lines.
@@ -1187,7 +1205,7 @@ module.exports = (lib) => {
       const capture = { kind: 'pages', dir, name: 'pages', widths: WIDTHS };
       let ran;
       try {
-        ran = checks.runScript(io, root, { serve, script, capture, keyFix });
+        ran = checks.runScript(io, root, { serve, script, capture, keyFix, replay });
       } catch (error) {
         if (before) restored = restorer.putBack(io.env, top, root, before);
         throw told(error);

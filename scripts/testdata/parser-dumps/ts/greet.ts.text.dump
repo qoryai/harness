@@ -1,0 +1,133 @@
+SourceFile
+ SyntaxList
+  FunctionDeclaration
+   SyntaxList
+COMMENT "// Greets a person."
+    ExportKeyword "export"
+   FunctionKeyword "function"
+   Identifier "greet"
+   OpenParenToken "("
+   SyntaxList
+    Parameter
+     Identifier "name"
+     ColonToken ":"
+     StringKeyword "string"
+   CloseParenToken ")"
+   ColonToken ":"
+   StringKeyword "string"
+   Block
+    FirstPunctuation "{"
+    SyntaxList
+     FirstStatement
+      VariableDeclarationList flags=2
+       ConstKeyword "const"
+       SyntaxList
+        VariableDeclaration
+         Identifier "s"
+         FirstAssignment "="
+         TemplateExpression
+          TemplateHead "`Hello ${"
+          SyntaxList
+           TemplateSpan
+            Identifier "name"
+            LastTemplateToken "} // not a comment`"
+      SemicolonToken ";"
+     ReturnStatement
+      ReturnKeyword "return"
+      BinaryExpression
+       Identifier "s"
+       PlusToken "+"
+       StringLiteral "\"/* not a comment */\""
+      SemicolonToken ";"
+    CloseBraceToken "}"
+  FunctionDeclaration
+   SyntaxList
+COMMENT "// @ts-expect-error a directive"
+    ExportKeyword "export"
+   FunctionKeyword "function"
+   Identifier "pick"
+   OpenParenToken "("
+   SyntaxList
+    Parameter
+     Identifier "a"
+     ColonToken ":"
+     NumberKeyword "number"
+   CloseParenToken ")"
+   Block
+    FirstPunctuation "{"
+    SyntaxList
+     ExpressionStatement
+      CallExpression
+       PropertyAccessExpression
+        Identifier "console"
+        DotToken "."
+        Identifier "log"
+       OpenParenToken "("
+       SyntaxList
+        StringLiteral STR
+       CloseParenToken ")"
+      SemicolonToken ";"
+     ThrowStatement
+      ThrowKeyword "throw"
+      NewExpression
+       NewKeyword "new"
+       Identifier "TypeError"
+       OpenParenToken "("
+       SyntaxList
+        StringLiteral STR
+       CloseParenToken ")"
+      SemicolonToken ";"
+     ReturnStatement
+COMMENT "/* inline */"
+      ReturnKeyword "return"
+      Identifier "a"
+      SemicolonToken ";"
+    CloseBraceToken "}"
+  FirstStatement
+   SyntaxList
+    ExportKeyword "export"
+   VariableDeclarationList flags=2
+    ConstKeyword "const"
+    SyntaxList
+     VariableDeclaration
+      Identifier "label"
+      FirstAssignment "="
+      CallExpression
+       Identifier "t"
+       OpenParenToken "("
+       SyntaxList
+        StringLiteral "\"save.key\""
+        CommaToken ","
+        StringLiteral STR
+       CloseParenToken ")"
+   SemicolonToken ";"
+  FirstStatement
+   SyntaxList
+    ExportKeyword "export"
+   VariableDeclarationList flags=2
+    ConstKeyword "const"
+    SyntaxList
+     VariableDeclaration
+      Identifier "style"
+      FirstAssignment "="
+      ObjectLiteralExpression
+       FirstPunctuation "{"
+       SyntaxList
+        PropertyAssignment
+         Identifier "color"
+         ColonToken ":"
+         StringLiteral "\"#333\""
+        CommaToken ","
+        PropertyAssignment
+         Identifier "padding"
+         ColonToken ":"
+         FirstLiteralToken "4"
+        CommaToken ","
+        PropertyAssignment
+         Identifier "width"
+         ColonToken ":"
+         FirstLiteralToken "10"
+       CloseBraceToken "}"
+   SemicolonToken ";"
+ EndOfFileToken ""
+LAYOUT "// Greets a person.\nexport function greet(name: string): string {\n  const s = `Hello ${name} // not a comment`;\n  return s + \"/* not a comment */\";\n}\n\n// @ts-expect-error a directive\nexport function pick(a: number) {\n  console.log(\u0001);\n  throw new TypeError(\u0001);\n  return /* inline */ a;\n}\nexport const label = t(\"save.key\", \u0001);\nexport const style = { color: \"#333\", padding: 4, width: 10 };\n"

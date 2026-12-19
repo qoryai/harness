@@ -23,7 +23,6 @@ const MODULES = path.join(ROOT, 'modules');
 const CORE = path.join(MODULES, 'core');
 const SOFTWARE = path.join(MODULES, 'software-factory');
 const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
-const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const CORE_PUSH = path.join(CORE, 'scripts/push-check.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
@@ -31,6 +30,18 @@ const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'write-checks-test-')));
+// PUSH is the push check of software-factory in a home with the modules core and
+// software-factory, as qory runs it from the home: the readers of the Result formats are in
+// its modules.
+const PUSH = (() => {
+  const modules = path.join(tmp, 'push-home', 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  return path.join(modules, 'software-factory/skills/running-a-software-workflow',
+    'workflow-checks.cjs');
+})();
 // viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
 const viaSh = shSpawn(tmp);
 // DECOY is the QORY_HARNESS_HOME of the calls: its inputs.json has start commits and a start
@@ -440,13 +451,13 @@ The order list gets an export, in three changes.
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| targeted | \`node check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`check-runner.cjs\` |
-| lint | none | none | none | none | The repository has no linter. |
-| types | none | none | none | none | The repository has no type check. |
-| build | none | none | none | none | The repository has no build. |
-| full | \`node check-runner.cjs\` | none | \`reports/junit.xml\` | junit | found: \`check-runner.cjs:1\` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | \`node check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | none | repository: \`check-runner.cjs\` |
+| lint | none | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | none | The repository has no build. |
+| full | \`node check-runner.cjs\` | none | \`reports/junit.xml\` | junit | none | found: \`check-runner.cjs:1\` |
 `;
 
 function version(root, type, number, file, text) {
@@ -2887,7 +2898,7 @@ test('a relock with one changed command ends with a lock after one run of that c
   // Catches: a kept check locked with a new command and the failed_with of the old one, a
   // relock stopped for want of that run, and a run of a check whose command stays.
   const row = (command, files) => `| targeted | \`${command}\` | \`${files}\` | ` +
-    '`reports/junit.xml` | junit | repository: `check-runner.cjs` |';
+    '`reports/junit.xml` | junit | none | repository: `check-runner.cjs` |';
   const planned = PLAN.replace(row('node check-runner.cjs', '**'),
     `${row(QUIET, 'tests/lines.check.cjs')}\n${row('node check-runner.cjs', 'tests/header.*')}`);
   const { w, next, call } = relocked({ text: planned });
@@ -3824,7 +3835,7 @@ test('preflight: an app that does not start ends the session, and a draft counts
   const plan = PLAN.replace('The order list gets an export, in three changes.\n',
     'The order list gets an export, in three changes.\n\n' +
     `App address: \`http://127.0.0.1:${port}/\`\n`)
-    .concat(`| serve | \`${command}\` | none | none | none | repository: \`check-runner.cjs\` |\n`);
+    .concat(`| serve | \`${command}\` | none | none | none | none | repository: \`check-runner.cjs\` |\n`);
   const w = work({ plan });
   // The demo scripts come from the artifact folder of the session.
   const dir = path.join(w.artifacts, 'demo-script', 'scenario-1', 'v1');
@@ -3931,13 +3942,13 @@ const FOLDER_PLAN = PLAN.replace(`| ${Q2} | \`src/orders.cjs\`, ${H} | ${H} |`,
   `${NAME}: tests/header.check.cjs |`) + `
 ## Commands in ${NAME}
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| targeted | \`node ./check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`check-runner.cjs\` |
-| lint | none | none | none | none | The repository has no linter. |
-| types | none | none | none | none | The repository has no type check. |
-| build | none | none | none | none | The repository has no build. |
-| full | \`node ./check-runner.cjs\` | none | \`reports/junit.xml\` | junit | found: \`check-runner.cjs:1\` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | \`node ./check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | none | repository: \`check-runner.cjs\` |
+| lint | none | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | none | The repository has no build. |
+| full | \`node ./check-runner.cjs\` | none | \`reports/junit.xml\` | junit | none | found: \`check-runner.cjs:1\` |
 `;
 
 // folderWork returns work() with FOLDER_PLAN and FOLDER, a checkout of its change request
@@ -4082,7 +4093,7 @@ test('the step checks start no app: a check runs with no app and no address, and
     const plan = PLAN.replace('The order list gets an export, in three changes.\n',
       'The order list gets an export, in three changes.\n\n' +
       `App address: \`http://127.0.0.1:${port}/\`\n`)
-      .concat('| serve | `exit 1` | none | none | none | repository: `check-runner.cjs` |\n');
+      .concat('| serve | `exit 1` | none | none | none | none | repository: `check-runner.cjs` |\n');
     const w = work({ plan });
     // The session has no Docker daemon: DOCKER_HOST names no socket.
     w.env.DOCKER_HOST = `unix://${path.join(path.dirname(w.repo), 'no-docker.sock')}`;

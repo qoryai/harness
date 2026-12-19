@@ -1,75 +1,14 @@
 // The strings that are no text for a person: the deny list of the kind "a text value in a code
-// file". A string in a display position (lib/display-positions.cjs) is plain text unless it has a
-// link, markup, a template expression, SQL, shell syntax or a path, and then the proof compares
-// it as code, whatever its place. Each pattern is a
-// regular expression source that JavaScript (flag i, no flag u) and Python (re.I and re.ASCII)
-// read the same way, so that the dump of TypeScript and the dump of Python agree: \w, \d, \b and
-// the case folding mean ASCII in both, and PATTERNS has each \s written as the ASCII white space. No pattern takes more than linear time
-// on a long run of one character: a run is bounded ({1,64}, {0,200}), and a link is found by its
-// "://" and the character before it.
-//
-// The places where a string is text are the display positions of lib/display-positions.cjs, which
-// each dump reads from the tree of its language. Any string outside them is code.
+// file", deny in its entry of kind_data of short-path.json. A string in a display position
+// (lib/display-positions.cjs) is plain text unless it has a link, markup, a template
+// expression, SQL, shell syntax or a path, and then the proof compares it as code, whatever its
+// place. Each pattern is a regular expression source that JavaScript (flag i, no flag u) and
+// Python (re.I and re.ASCII) read the same way, so that the dump of TypeScript and the dump of
+// Python agree: \w, \d, \b and the case folding mean ASCII in both, and ascii writes each \s as
+// the ASCII white space. No pattern takes more than linear time on a long run of one character:
+// a run is bounded ({1,64}, {0,200}), and a link is found by its "://" and the character before
+// it.
 'use strict';
-
-const SOURCES = [
-  // a link, and a scheme that a colon follows with no space: "javascript:x", "id:5"
-  String.raw`[a-z0-9+.-]://`,
-  String.raw`\b[a-z][a-z0-9+.-]{1,64}:\S`,
-  String.raw`(?:^|[\s(=])//[a-z0-9]`,
-  String.raw`\bwww\.`,
-  String.raw`\b(?:java[\s\x00-\x20]*script|vbscript|data|blob|about|mailto|tel|file)[\s\x00-\x20]*:`,
-  // a host name or an address
-  String.raw`\b[a-z0-9][a-z0-9-]{0,62}\.[a-z]{2,24}\b`,
-  String.raw`\b\d{1,3}(?:\.\d{1,3}){3}\b`,
-  String.raw`\[[0-9a-f:]{2,39}\]`,
-  // markup and entities
-  String.raw`<[a-z/!?]`,
-  String.raw`&[a-z#0-9]+;`,
-  // a template expression
-  String.raw`\{\{`,
-  String.raw`\{%`,
-  String.raw`%\}`,
-  String.raw`<%`,
-  String.raw`%>`,
-  String.raw`\$\{`,
-  String.raw`\{#`,
-  String.raw`#\}`,
-  String.raw`#\{`,
-  // SQL
-  String.raw`\bselect\b[^.!?]{0,200}\bfrom\b`,
-  String.raw`\binsert\s+into\b`,
-  String.raw`\bupdate\b[^.!?]{0,200}\bset\b`,
-  String.raw`\bdelete\s+from\b`,
-  String.raw`\bdrop\s+(?:table|database|schema|index|view)\b`,
-  String.raw`\b(?:create|alter|truncate)\s+(?:table|index|view|database|schema)\b`,
-  String.raw`\bunion\s+(?:all\s+)?select\b`,
-  String.raw`\bwhere\b[^.!?]{0,200}[=<>]`,
-  // shell syntax, and the characters that join or redirect commands
-  '[;|&<>`]',
-  String.raw`\$\(`,
-  String.raw`\b(?:sudo|curl|wget|chmod|chown|eval|exec)\s+[-/\w$]`,
-  String.raw`\brm\s+-`,
-  String.raw`\$[a-z_]\w{0,64}`,
-  String.raw`\b2>&1\b`,
-  String.raw`\bexport\s+\w{1,64}=`,
-  String.raw`(?:^|\s)-[ce]\s`,
-  String.raw`__import__`,
-  String.raw`^\s*#!`,
-  // a line break in a value that has a command line flag
-  String.raw`^[^\r\n]{0,200}\s-{1,2}[a-z][^\r\n]{0,200}[\r\n]`,
-  String.raw`[\r\n][^\r\n]{0,200}\s-{1,2}[a-z]`,
-  // a call shape: a name that a parenthesis follows, as in f(x); "(optional)" is no call
-  String.raw`[a-z_$][\w$.]{0,64}\(`,
-  // a command line flag
-  String.raw`^-{1,2}[a-z][\w-]{0,64}(?:=|$)`,
-  // a path
-  String.raw`(?:^|[\s"'(=:])(?:~|\.{1,2})?/[\w.@-]{1,64}(?:/[\w.@%+-]{0,64}){0,64}`,
-  String.raw`\b[a-z0-9_.-]{1,64}/[a-z0-9_.-]{1,64}/[a-z0-9_./-]{1,64}`,
-  String.raw`(?:^|[/\\])\.\.(?:[/\\]|$)`,
-  String.raw`\b[a-z]:\\`,
-  String.raw`\\\\[a-z0-9_.-]{1,64}\\`,
-];
 
 // ascii writes each \s of a pattern source as the ASCII white space, and each \S as its negation:
 // \s means Unicode white space in JavaScript and ASCII white space in Python with re.ASCII.
@@ -92,9 +31,6 @@ function ascii(source) {
   }
   return out;
 }
-
-const PATTERNS = SOURCES.map(ascii);
-const EXPRESSION = new RegExp(PATTERNS.map((one) => `(?:${one})`).join('|'), 'i');
 
 // The code points with the property Default_Ignorable_Code_Point (Unicode 16), which a renderer
 // does not show: a zero width space, a soft hyphen, a word joiner, a byte order mark, a variation
@@ -123,7 +59,11 @@ function forms(value) {
   return [...all];
 }
 
-// isPlain reports whether a string is text for a person: none of the patterns matches any form.
-const isPlain = (value) => !forms(value).some((one) => EXPRESSION.test(one));
+// plainBy returns isPlain for sources, the deny list: isPlain(value) reports whether a string is
+// text for a person, when no pattern matches any of its forms.
+function plainBy(sources) {
+  const expression = new RegExp(sources.map((one) => `(?:${ascii(one)})`).join('|'), 'i');
+  return (value) => !forms(value).some((one) => expression.test(one));
+}
 
-module.exports = { PATTERNS, IGNORABLE, IGNORABLE_PYTHON, isPlain };
+module.exports = { ascii, IGNORABLE, IGNORABLE_PYTHON, plainBy };

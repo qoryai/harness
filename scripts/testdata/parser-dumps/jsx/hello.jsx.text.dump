@@ -1,0 +1,56 @@
+SourceFile
+ SyntaxList
+  FirstStatement
+   SyntaxList
+    ExportKeyword "export"
+   VariableDeclarationList flags=2
+    ConstKeyword "const"
+    SyntaxList
+     VariableDeclaration
+      Identifier "A"
+      FirstAssignment "="
+      ArrowFunction
+       OpenParenToken "("
+       SyntaxList ""
+       CloseParenToken ")"
+       EqualsGreaterThanToken "=>"
+       JsxElement
+        JsxOpeningElement
+         FirstBinaryOperator "<"
+         Identifier "div"
+         JsxAttributes
+          SyntaxList
+           JsxAttribute
+            Identifier "className"
+            FirstAssignment "="
+            StringLiteral "\"p-2 text-red-500 hover:bg-white\""
+           JsxAttribute
+            Identifier "style"
+            FirstAssignment "="
+            JsxExpression
+             FirstPunctuation "{"
+             ObjectLiteralExpression
+              FirstPunctuation "{"
+              SyntaxList
+               PropertyAssignment
+                Identifier "color"
+                ColonToken ":"
+                StringLiteral "\"red\""
+               CommaToken ","
+               PropertyAssignment
+                Identifier "margin"
+                ColonToken ":"
+                FirstLiteralToken "2"
+              CloseBraceToken "}"
+             CloseBraceToken "}"
+         GreaterThanToken ">"
+COMMENT "/* a note */"
+        JsxTextCooked STR
+        JsxClosingElement
+         FirstBinaryOperator "<"
+         SlashToken "/"
+         Identifier "div"
+         GreaterThanToken ">"
+   SemicolonToken ";"
+ EndOfFileToken ""
+LAYOUT "export const A = () => <div className=\"p-2 text-red-500 hover:bg-white\" style={{ color: \"red\", margin: 2 }}>\u0001{/* a note */}\u0001</div>;\n"

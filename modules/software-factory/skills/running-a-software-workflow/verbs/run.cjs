@@ -360,10 +360,10 @@ module.exports = (lib) => {
         const deadline = Date.now() + minutes * (io.minuteMs || 60000);
         return groups.map((one, at) => runner.targeted({ cwd: work.top,
           command: one.row.command, values: one.values, resultFile: files[at],
-          format: one.row.format || 'none', minutes, deadline,
+          format: one.row.format || 'none', rerun: one.row.rerun, minutes, deadline,
           logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
           allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep,
-          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc }));
+          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin }));
       });
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
@@ -379,16 +379,22 @@ module.exports = (lib) => {
         minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     }
     const { counts } = result;
-    const alone = result.reruns.filter((one) => one.state === 'green').map((one) => one.file);
-    // A file that passed only alone gets a separate line before the last line.
+    const green = result.reruns.filter((one) => one.state === 'green');
+    const alone = green.map((one) => one.file ?? one.test);
+    // A rerun is of a file, or of a test with a rerun template; the runs of several rows may
+    // have both.
+    const kinds = new Set(green.map((one) => (one.test !== undefined ? 'test' : 'file')));
+    const [unit, units] = kinds.size === 1 ? [[...kinds][0], `${[...kinds][0]}s`]
+      : ['file or test', 'files or tests'];
+    // A file or test that passed only alone gets a separate line before the last line.
     const flaky = result.state === 'green' && alone.length
-      ? [`Make ${alone.length === 1 ? 'one file' : `${alone.length} files`} pass when run with ` +
-        `the other tests.\n${alone.slice(0, 3).map((one) => quote(shown(one))).join(', ')}` +
-        `${alone.length > 3 ? ` and ${alone.length - 3} more files` : ''} passed only when ` +
-        'run alone.'] : [];
+      ? [`Make ${alone.length === 1 ? `one ${unit}` : `${alone.length} ${units}`} pass when ` +
+        `run with the other tests.\n${alone.slice(0, 3).map((one) => quote(shown(one)))
+          .join(', ')}${alone.length > 3 ? ` and ${alone.length - 3} more ${units}` : ''} ` +
+        'passed only when run alone.'] : [];
     const told = [
       counts ? `, ${plural(counts.tests, 'test')}` : '',
-      flaky.length ? `, ${plural(alone.length, 'file')} green only alone` : '',
+      flaky.length ? `, ${plural(alone.length, unit, units)} green only alone` : '',
     ].join('');
     // A red run that the checks step needs prints no finding: its failed test is the result
     // that the step needs.
@@ -853,7 +859,7 @@ module.exports = (lib) => {
       const seen = committedOf(io.env, work, lock, full);
       const got = runner.readStep({ dir: path.join(steps, pass, id), place: `${pass}/${id}`,
         id, pass, criterion: check.criterion, resultFile: shown(full), format: check.format,
-        committed: seen === true ? quote(secondRuns.brief(shown(full))) : null,
+        plugin: io.plugin, committed: seen === true ? quote(secondRuns.brief(shown(full))) : null,
         unread: typeof seen === 'string' ? seen : null, foreign,
         minutes: limits.get(id), fromLock: true,
         what: lock.what,
@@ -1003,7 +1009,8 @@ module.exports = (lib) => {
       if (swapped.length) return notRun(UNSAFE);
       const got = runner.locked({ cwd: path.join(cwd, where.folder), criterion: check.criterion,
         command: where.command, resultFile: where.file, format: check.format, minutes,
-        log: record.log(place), env, minuteMs: io.minuteMs, cap, proc: io.proc });
+        log: record.log(place), env, minuteMs: io.minuteMs, cap, proc: io.proc,
+        plugin: io.plugin });
       byCheck[place] = got.findings;
       lost[place] = Boolean(got.unknown);
       return {

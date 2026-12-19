@@ -1,6 +1,7 @@
 // preflight: before the first demo of the app, the checks of lib/preflight.cjs on the dev
-// container: a browser, the app that the serve command of the build plan starts at the
-// address of its line "App address:", and the sign-in of the demo scripts. It reads the build
+// container, which the replay program of the demo surface runs: its tool, such as a browser,
+// the app that the serve command of the build plan starts at the address of its line "App
+// address:", and the sign-in of the demo scripts. It reads the build
 // plan from the folder of --artifacts, or of qory.start_artifacts in inputs.json, else from
 // the artifact folder of the session, as run does. It reads the demo scripts from the
 // artifact folder of the session, the store of the run, since the folder of the build plans
@@ -43,13 +44,17 @@ module.exports = (lib) => {
     // of its scenario: the session runs the preflight before it pushes a script.
     const scripts = serve ? withDrafts(checks.demoScripts(artifactFolder(io), io),
       checks.withCause('a demo script breaks its format rules',
-        () => lib.draftScripts(artifactFolder(io)))) : [];
+        () => lib.draftScripts(artifactFolder(io), io.plugin))) : [];
     if (serve && !scripts.length) {
       throw new Missing('Run `qory artifact pull demo-script`, then run preflight again.',
         ['The artifact folder has no demo script, and the build plan has a serve command.',
           'Cause: no demo script exists for the app.']);
     }
-    const done = checks.preflight(io, artifactFolder(io), { serve, scripts });
+    // With no serve command, a harness with no demo surface has no tool to check.
+    const surface = serve ? lib.surfaceOf(io.plugin, 'preflight')
+      : io.plugin && lib.pluginHome(io.plugin) && lib.readDemoSurface(io.plugin, 'preflight');
+    const done = checks.preflight(io, artifactFolder(io), { serve, scripts,
+      replay: surface ? surface.replay : null });
     io.print(done.findings, done.last);
     return done.status;
   }
