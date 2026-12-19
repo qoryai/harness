@@ -1,6 +1,6 @@
 ---
 name: running-checks
-description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change, revert an attempt, check the dev container before the first demo of the app, or add a package or make a file with the change command of a module, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove, revert-attempt, preflight and command of the checks script, when each runs, what counts as red, and the time limits.
+description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change, revert an attempt, check the dev container before the first demo of the app, or add a package, generate a file or make a file from another one with the change command of a module, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove, revert-attempt, preflight and command of the checks script, when each runs, what counts as red, and the time limits.
 ---
 
 # Running checks

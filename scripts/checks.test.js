@@ -7540,12 +7540,14 @@ test('commands: lists the change commands whose when applies, after the check co
   // An untracked file that git does not ignore counts for when, as the verb command reads it.
   fs.writeFileSync(path.join(checkout, 'fake.config.json'), '{}');
   assert.deepEqual(commands(plugin, checkout).lines,
-    [...['add', 'echo', 'generate', 'stray', 'fail'].map(line), 'No module offers check commands.']);
+    [...['add', 'echo', 'generate', 'stray', 'fail'].map(line),
+      'No module offers check commands.']);
   // Of two rows of one name in a module, the first that applies counts, and the check lines
   // come first.
   const both = changeModules({ fake: [fakeRow('add', { when: ['none.lock'] }), fakeRow('add')] });
   fs.writeFileSync(path.join(path.dirname(both), 'fake', 'check-commands.json'), JSON.stringify([
-    { kind: 'serve', when: ['fake.lock'], command: 'fake serve', address: 'http://localhost:3000' }]));
+    { kind: 'serve', when: ['fake.lock'], command: 'fake serve',
+      address: 'http://localhost:3000' }]));
   assert.deepEqual(commands(both, checkout).lines, [
     'serve | fake serve | none | none | none | none | module: fake',
     'App address: http://localhost:3000', line('add')]);

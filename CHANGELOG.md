@@ -11,15 +11,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The `images` plugin of the software factory offers the change command `image`, which
   writes a resized copy of a PNG, JPEG, WebP or GIF image of the checkout with ffmpeg:
   `checks.cjs command image logo.png logo-small.webp 200 50`. Its script refuses a path
-  outside the checkout, a link, a path in `.git`, another format such as SVG, and a size
-  that is no whole number from 1 to 16383. WebP needs an ffmpeg with the `libwebp` encoder.
+  outside the checkout, a link, a path with a newline, a path in `.git`, an output in
+  `.qory/` or in a path that git ignores, another format such as SVG, and a size that is no
+  whole number from 1 to 16383. WebP needs an ffmpeg with the `libwebp` encoder.
 - The `command` of a row of `change-commands.json` may have `{module}`, which the verb
   `command` fills with the folder of the module, so a row runs a script that its module
-  ships.
+  ships. A row with an empty `when` applies to every checkout.
 - The verb `commands` lists the change commands that the modules offer for the checkout,
   one line `change | <name> | <command> | module: <name>` each, after the check commands,
   so the planner sees them.
-
 - A module adds a language to the proofs of "a comment", "a text value in a code file" and
   "a look-only change" with one file: `parsers/<id>.cjs` at the top of its folder, which
   names its file extensions, modes, the parser packages or the interpreter that it needs,

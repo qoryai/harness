@@ -27,9 +27,9 @@ checks.cjs command image logo.png logo-small.webp 200 50 --inputs <input file>
 
 The arguments are the input, the output, the width and the height in pixels. The input and
 the output are `.png`, `.jpg`, `.jpeg`, `.webp` or `.gif` files inside the checkout, and
-neither is a link. The image gets the width and the height exactly, so a new aspect ratio
-stretches it. Of an animated image, the output has the first frame. `image` applies when
-the checkout tracks `qory.yaml`.
+neither is a link. The output is outside `.git`, `.qory/` and the paths that git ignores.
+The image gets the width and the height exactly, so a new aspect ratio stretches it. Of an
+animated image, the output has the first frame. `image` applies to every checkout.
 
 [`change-commands.json`]: change-commands.json
 [`resize-image.sh`]: resize-image.sh

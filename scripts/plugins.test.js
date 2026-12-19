@@ -6,7 +6,8 @@
 // the role notes that sample files get, the lines of the verbs commands, surfaces and command,
 // with a stand-in for pnpm and with ffmpeg for images, the arguments that the pattern of add
 // takes, the commands that the guard denies, and the test files of usual layouts that the
-// targeted rows of vitest and playwright take. scripts/check.sh runs them, with QORY and QORY_SOURCE set.
+// targeted rows of vitest and playwright take. scripts/check.sh runs them, with QORY and
+// QORY_SOURCE set.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -387,12 +388,15 @@ const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRI
 
 // expectedLines returns the lines of the verb for the package manager whose commands start
 // with run. The targeted lines come in the order of the modules in qory.yaml: playwright, then
-// vitest. With pnpm, the change commands of pnpm follow.
+// vitest. The change command image of images follows, which applies to every checkout, and
+// with pnpm, the change commands of pnpm.
+const IMAGE_LINE = 'change | image | sh {module}/resize-image.sh | module: images';
 const expectedLines = (run) => [
   `targeted | ${playwrightLine(run)} | ${SPECS} | module: playwright`,
   `targeted | ${vitestLine(run)} | ${TESTS} | ${JUNIT} | module: vitest`,
   `serve | ${run} next dev | none | none | none | none | module: nextjs`,
   'App address: http://localhost:3000',
+  IMAGE_LINE,
   ...(run === PNPM ? ['change | add | pnpm add | module: pnpm',
     'change | update | pnpm update | module: pnpm'] : []),
 ];
@@ -407,8 +411,8 @@ test('the verb commands prints the rows of the package manager of the checkout',
     '.eslintrc.cjs'), expectedLines(PNPM));
   assert.deepEqual(commandLines('yarn.lock', 'package-lock.json', '.eslintrc.cjs'),
     expectedLines('npx'));
-  // With no lockfile, no module offers a command.
-  assert.deepEqual(commandLines('package.json'), ['No module offers check commands.']);
+  // With no lockfile, no module offers a check command.
+  assert.deepEqual(commandLines('package.json'), [IMAGE_LINE, 'No module offers check commands.']);
 });
 
 // The test files of usual layouts: Playwright specs in e2e/ or tests/, and Vitest tests beside
@@ -647,34 +651,34 @@ test('the verb command runs add, update and generate of the rows, with their wor
   const other = run('migrate');
   assert.equal(other.status, 3, other.out + other.err);
   assert.ok(`${other.out}${other.err}`.includes(
-    'Give command a name that a module offers: add, generate, update.'),
+    'Give command a name that a module offers: add, generate, image, update.'),
   other.out + other.err);
   // With pnpm-lock.yaml alone, pnpm offers add and update, and drizzle offers no generate,
-  // as its when needs drizzle.config.* too.
+  // as its when needs drizzle.config.* too. images offers image in every checkout.
   const plain = call(['command', 'migrate', '--inputs', inputs],
     { cwd: checkoutWith('pnpm-lock.yaml', 'package.json'), walled: true });
   assert.equal(plain.status, 3, plain.out + plain.err);
   assert.ok(`${plain.out}${plain.err}`.includes(
-    'Give command a name that a module offers: add, update.'), plain.out + plain.err);
-  // With npm, no module offers a change command.
+    'Give command a name that a module offers: add, image, update.'), plain.out + plain.err);
+  // With npm, no module offers add.
   const npm = call(['command', 'add', 'react', '--inputs', inputs],
     { cwd: checkoutWith('package-lock.json', 'package.json'), walled: true });
   assert.equal(npm.status, 3, npm.out + npm.err);
   assert.ok(`${npm.out}${npm.err}`.includes(
-    'Compose a module that offers command add, then run it again.'), npm.out + npm.err);
+    'Give command a name that a module offers: image.'), npm.out + npm.err);
 });
 
 // The ffmpeg on the PATH, for the command image of images.
 const FFMPEG = execFileSync('sh', ['-c', 'command -v ffmpeg || true'], { encoding: 'utf8' })
   .trim();
 
-test('images offers image in a checkout with qory.yaml, which runs its script with ffmpeg',
+test('images offers image in every checkout, which runs its script with ffmpeg',
   { skip: !FFMPEG && 'ffmpeg is not on the PATH' }, () => {
-  const checkout = checkoutWith('qory.yaml', 'logo.png');
+  const checkout = checkoutWith('logo.png');
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-f', 'lavfi', '-i',
     'color=c=red:s=8x4', '-frames:v', '1', '-y', path.join(checkout, 'logo.png')]);
-  assert.deepEqual(commandLines('qory.yaml').filter((line) => line.startsWith('change | ')),
-    ['change | image | sh {module}/resize-image.sh | module: images']);
+  assert.deepEqual(commandLines('README.md').filter((line) => line.startsWith('change | ')),
+    [IMAGE_LINE]);
   const fetched = path.join(tmp, `fetched-${++runs}`);
   const inputs = path.join(tmp, `inputs-${++runs}.json`);
   fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},

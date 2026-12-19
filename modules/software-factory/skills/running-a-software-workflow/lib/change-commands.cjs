@@ -127,11 +127,11 @@ module.exports = (lib) => {
   const setting = (name) => `${PICKS}.${name} in qory.yaml`;
 
   // rowFor returns the rows of name for files, the paths of the checkout, with picks, the Map
-  // of picksOf: { found } with the { module, folder, row } of the module that qory.yaml picks for name,
-  // or of the one module that offers it, the first row of the module whose when applies;
-  // { offered } with the names that the modules offer for files when no module offers name;
-  // { modules } with the names of the modules when two or more offer it and qory.yaml picks
-  // none; or { problem, more } when the pick of name is a module that offers no such row.
+  // of picksOf: { found } with the { module, folder, row } of the module that qory.yaml picks
+  // for name, or of the one module that offers it, the first row of the module whose when
+  // applies; { offered } with the names that the modules offer for files when no module offers
+  // name; { modules } with the names of the modules when two or more offer it and qory.yaml
+  // picks none; or { problem, more } when the pick of name is a module that offers no such row.
   function rowFor(modules, files, name, picks = new Map()) {
     const matching = [];
     const offered = new Set();
@@ -353,6 +353,6 @@ module.exports = (lib) => {
     return null;
   }
 
-  return { changeRows, filled, offeredLines, rowFor, argumentProblem, snapshot, changedPaths, changedWhen,
-    outsideFinding, twoModules, picksOf, changeRefused: refused };
+  return { changeRows, filled, offeredLines, rowFor, argumentProblem, snapshot, changedPaths,
+    changedWhen, outsideFinding, twoModules, picksOf, changeRefused: refused };
 };

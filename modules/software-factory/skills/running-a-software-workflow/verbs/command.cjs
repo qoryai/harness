@@ -3,14 +3,14 @@
 //
 //   command <name> [<argument>...] --inputs <path> [--folder <name>]
 //       runs the row of name whose when applies to the checkout, of the module that
-//       change_commands.<name> in qory.yaml picks when two modules offer it, in the top
-//       folder of the checkout, with each argument as a plain argument after the command,
-//       never as shell text. Each {module} of the command is the folder of the module, in
-//       single quotes, so a row runs a script that its module ships. Each argument matches the pattern of the row whole and starts
-//       with no -, and a call gives at most the max of the row; a row with no arguments takes
-//       none. The command runs with the environment of the session, without the variables
-//       that mark an agent, as lib/supervise.cjs lists, so it reaches the network only
-//       through the proxy of the wall, and for at most the limit of the fast checks.
+//       change_commands.<name> in qory.yaml picks when two modules offer it, in the top folder of
+//       the checkout, with each argument as a plain argument after the command, never as shell
+//       text. Each {module} of the command is the folder of the module, in single quotes, so a row
+//       runs a script that its module ships. Each argument matches the pattern of the row whole and
+//       starts with no -, and a call gives at most the max of the row; a row with no arguments
+//       takes none. The command runs with the environment of the session, without the variables
+//       that mark an agent, as lib/supervise.cjs lists, so it reaches the network only through the
+//       proxy of the wall, and for at most the limit of the fast checks.
 //
 // With --folder <name>, the command runs in the checkout of the folder of that name in
 // qory.change_requests of inputs.json, as namedFolder of lib/start.cjs finds it, with the

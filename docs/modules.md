@@ -7,7 +7,7 @@ key exactly. The `README.md` of each module lists what that module contains.
 
 ## The repository
 
-`qory.yaml` lists 3 stacks and 14 modules under `exports`, so another repository selects
+`qory.yaml` lists 3 stacks and 15 modules under `exports`, so another repository selects
 each by name. This repository composes its harness from the `core` stack too, with
 `extends: {path: ., stack: core}`.
 
@@ -114,7 +114,8 @@ needs no change to the harness.
   such as the add of a package or the generate of a migration. The developer and the
   debugger run them only through `checks.cjs command`, and `checks.cjs commands` lists them
   for the planner. A row runs a script that its module ships with `{module}`, the folder of
-  the module, in its `command`, such as `sh {module}/resize-image.sh` of `images`.
+  the module, in its `command`, such as `sh {module}/resize-image.sh` of `images`. A row
+  with an empty `when` applies to every checkout.
 - `surface-rules.json`, an object with `rules` and `screens`: which files of a change are a
   surface, a part of the product that a change can reach, such as `browser-screens`, the
   screens in a browser. The file of one module of a harness may have `demo_surface`

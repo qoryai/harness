@@ -1,6 +1,7 @@
 // Tests of modules/software-factory/plugins/images/resize-image.sh, the script of the change
 // command image: the paths it refuses (outside the checkout, through .., absolute, through a
-// link, in .git), the formats it refuses (svg and others), the sizes it refuses, and, where
+// link, through a folder whose name ends in a newline, in .git, an output in .qory/ or one that
+// git ignores), the formats it refuses (svg and others), the sizes it refuses, and, where
 // ffmpeg is on the PATH, a resize to PNG, JPEG, GIF and WebP. Each case runs with sh, and with
 // dash where it is installed, as the image of a run may have either as /bin/sh.
 'use strict';
@@ -51,11 +52,15 @@ const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a
   chunk('IEND', Buffer.alloc(0))]);
 
 let count = 0;
-// checkout returns a new folder with logo.png and a folder assets/, the top of a checkout.
+// checkout returns the top of a new git checkout with logo.png and a folder assets/, which
+// ignores the folder build/.
 function checkout() {
   const top = path.join(tmp, `checkout-${++count}`);
   fs.mkdirSync(path.join(top, 'assets'), { recursive: true });
+  execFileSync('git', ['init', '-q'], { cwd: top });
   fs.writeFileSync(path.join(top, 'logo.png'), PNG);
+  fs.writeFileSync(path.join(top, '.gitignore'), 'build/\n');
+  fs.mkdirSync(path.join(top, 'build'));
   return top;
 }
 
@@ -95,7 +100,15 @@ for (const shell of SHELLS) {
     fs.writeFileSync(path.join(outside, 'secret.png'), PNG);
     fs.symlinkSync(outside, path.join(top, 'out'));
     fs.symlinkSync(path.join(outside, 'secret.png'), path.join(top, 'linked.png'));
-    fs.mkdirSync(path.join(top, '.git'));
+    // A link nl to the folder "d\n", which has a plain a.png, and d/a.png, a link out of the
+    // checkout: a real path cut at its trailing newline would name d/a.png.
+    fs.mkdirSync(path.join(top, 'd\n'));
+    fs.writeFileSync(path.join(top, 'd\n', 'a.png'), PNG);
+    fs.mkdirSync(path.join(top, 'd'));
+    fs.symlinkSync(path.join(outside, 'secret.png'), path.join(top, 'd', 'a.png'));
+    fs.symlinkSync('d\n', path.join(top, 'nl'));
+    fs.mkdirSync(path.join(top, '.qory'));
+    const newline = 'Give a path with no newline.';
     const inside = 'Give a path inside the checkout.';
     for (const [args, line] of [
       [['logo.png', '../x.png', '2', '1'], inside],
@@ -112,13 +125,22 @@ for (const shell of SHELLS) {
       [['logo.png', 'assets/../.git/x.png', '2', '1'], 'Give a path outside .git.'],
       [['logo.png', 'none/x.png', '2', '1'], 'Give a path in a folder that exists.'],
       [['missing.png', 'x.png', '2', '1'], 'Give an input file that exists.'],
+      [['nl/a.png', 'x.png', '2', '1'], newline],
+      [['logo.png', 'nl/x.png', '2', '1'], newline],
+      [['d\n/a.png', 'x.png', '2', '1'], newline],
+      [['logo.png', 'x\n.png', '2', '1'], newline],
+      [['d/a.png', 'x.png', '2', '1'], 'Give a path that is no link.'],
+      [['logo.png', '.qory/x.png', '2', '1'], 'Give an output path outside .qory.'],
+      [['logo.png', 'build/x.png', '2', '1'], 'Give an output path that git does not ignore.'],
     ]) {
       const got = resize(top, args, { shell });
       assert.deepEqual([got.status, got.line], [2, line], args.join(' '));
     }
     assert.deepEqual(fs.readdirSync(outside), ['secret.png']);
     assert.equal(fs.existsSync(path.join(tmp, 'x.png')), false);
-    assert.deepEqual(fs.readdirSync(path.join(top, '.git')), []);
+    assert.equal(fs.existsSync(path.join(top, '.git', 'x.png')), false);
+    assert.deepEqual([...fs.readdirSync(path.join(top, '.qory')),
+      ...fs.readdirSync(path.join(top, 'build'))], []);
   });
 
   test(`${name}: only raster files, four arguments and whole sizes from 1 to 16383 pass`, () => {
@@ -149,9 +171,13 @@ for (const shell of SHELLS) {
 
   test(`${name}: with no ffmpeg on the PATH, the script stops with a report`, () => {
     const top = checkout();
-    const got = resize(top, ['logo.png', 'x.png', '2', '1'],
-      { shell, env: { PATH: path.join(tmp, 'no-bin') } });
-    assert.deepEqual([got.status, got.line], [1, 'Report to a member: this image has no ffmpeg.']);
+    // A PATH with git and the programs of the shell, and no ffmpeg.
+    const bin = path.join(tmp, `bin-${++count}`);
+    fs.mkdirSync(bin);
+    fs.symlinkSync(found('git'), path.join(bin, 'git'));
+    const got = resize(top, ['logo.png', 'x.png', '2', '1'], { shell, env: { PATH: bin } });
+    assert.deepEqual([got.status, got.line],
+      [1, 'Report "Blocked: no tool can resize images": ffmpeg is missing.']);
   });
 
   test(`${name}: ffmpeg writes the output at its size, also over the input`,
@@ -195,7 +221,7 @@ for (const shell of SHELLS) {
       : 'The ffmpeg on the PATH has no libwebp encoder, so the WebP resize is not proven here.');
     if (!WEBP) {
       assert.deepEqual([got.status, got.line],
-        [1, 'Report to a member: the ffmpeg of this image cannot write WebP.']);
+        [1, 'Report "Blocked: no tool can write WebP": ffmpeg has no WebP encoder.']);
       assert.equal(fs.existsSync(path.join(top, 'assets/logo.webp')), false);
       return;
     }
