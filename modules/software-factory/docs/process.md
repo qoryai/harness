@@ -412,6 +412,10 @@ A run goes back only for work that the plan must do again:
   again` of a developer or the debugger. The point reads "The approved acceptance checks
   were lost."
 
+A build plan that the checks cannot read is no such cause: a `run` exits with 3 and the
+first line "Push a build plan that passes its check.", a developer or the debugger reports
+`Blocked: the checks cannot read the build plan`, and the run stops with `fault.json`.
+
 A session of `write-acceptance-checks` records the verdict with the points. For the other
 causes, a session of `implement-plan` records no verdict, as `judges: false` sets: it ends
 the step failed with the report, and the session of `review-implementation` after it runs

@@ -4780,6 +4780,38 @@ test('rerun templates: rerunCommand puts each field in a positional parameter, a
     { command: 'echo ${name} \\{file}', fields: [] });
 });
 
+// beforeRerun returns plan with no column Rerun in its tables of commands, as a build plan
+// written before that column has them.
+const beforeRerun = (plan) => plan.split('\n').map((line) => {
+  const cells = line.startsWith('|') ? line.slice(1, -1).split('|') : [];
+  return cells.length === 7 ? `|${cells.filter((unused, at) => at !== 5).join('|')}|` : line;
+}).join('\n');
+
+test('rerun templates: a build plan without the column Rerun reads as Rerun none in each row',
+  () => {
+  // Catches: a stored plan of a version before the column, which each run verb refused with
+  // exit 3, so the build stopped on a plan that a member had approved.
+  const old = beforeRerun(PLAN());
+  assert.ok(old.includes('| Result format | Source |') && !old.includes('Rerun'));
+  assert.deepEqual(planLib().commandsOf(old).targeted,
+    planLib().commandsOf(PLAN()).targeted.map((row) => ({ ...row, rerun: null })));
+  assert.equal(planLib().commandsOf(old).targeted[0].source, 'repository: `package.json`');
+  const dir = lockedCheckout({}, old);
+  const lint = call(dir, ['run', 'lint', '--inputs', inputsFile(commandsIn(LINT))]);
+  assert.equal(lint.status, 0, lint.out);
+  const targeted = call(dir, ['run', 'targeted', 'tests/a.test.js']);
+  assert.equal(targeted.status, 0, targeted.out);
+  assert.match(targeted.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: green, /);
+  const locked = call(dir, ['run', 'locked', 'ac-2']);
+  assert.equal(locked.status, 0, locked.out);
+  assert.match(locked.lines.at(-1), /: 1 green, 0 red\.$/);
+  // An approved proposal of the fast track reads the same.
+  const fast = checkout();
+  const lintFast = call(fast, ['run', 'lint', '--inputs', proposed(fast,
+    beforeRerun(proposalText(FAST_TRACK, COMMAND_ROWS)), { commands: LINT })]);
+  assert.equal(lintFast.status, 0, lintFast.out);
+});
+
 // rerunTool returns a checkout whose tool/junit.js writes out/r.xml: with no argument, a passed
 // test and a failed test named failed, of the file tests/a.test.js unless noFile, and of the
 // class classname; with arguments, one test named by its first argument, which passes unless

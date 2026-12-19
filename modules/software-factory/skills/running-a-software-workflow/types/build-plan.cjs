@@ -20,11 +20,11 @@ const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 
 module.exports = (lib) => {
   const {
-    Missing, appAddress, brief, changeDescription, checkCell, commandsTable, criteriaTarget,
-    criterionList, filesCell, folderWords, full, inOrder, isObject, isPath, lastingFolders,
-    lines, liveCriteria, liveLocks, markdownText, MAX_DELIVERABLES, memberLimit, oneFolder,
-    parseJson, plural, sectionRows, scenarios, sectionTable, sectionTitles, sections, short,
-    shown, takenIn, wrongWords,
+    Missing, OLD_COMMAND_COLUMNS, appAddress, brief, cells, changeDescription, checkCell,
+    commandsTable, criteriaTarget, criterionList, delimiter, filesCell, folderWords, full, inOrder,
+    isObject, isPath, isRow, lastingFolders, lines, liveCriteria, liveLocks, markdownText,
+    MAX_DELIVERABLES, memberLimit, oneFolder, parseJson, plural, sectionRows, scenarios,
+    sectionTable, sectionTitles, sections, short, shown, table, takenIn, withRerun, wrongWords,
   } = lib;
 
   const FILE = 'build-plan.md';
@@ -508,6 +508,35 @@ module.exports = (lib) => {
   // partText returns the text of the section title of text, with no blank line at its end.
   const partText = (text, title) => partOf(text, title).map((line) => line.text).join('\n')
     .trimEnd();
+  // tableForm returns partText with each table as the cells of its header and rows, after
+  // withRerun: a table of commands of a version before the column Rerun has the form of the
+  // same table with the Rerun none in each row. A Rerun of `none` in backticks is none, as the
+  // check of the table reads it. The second line of a table counts only as a delimiter row
+  // with as many cells as the header, so that a table with a shorter one differs.
+  function tableForm(text, title) {
+    const list = partOf(text, title);
+    const form = [];
+    for (let at = 0; at < list.length;) {
+      const found = isRow(list[at]) ? table(list, at) : null;
+      if (found) {
+        const read = withRerun(found);
+        const second = at + 1 < found.end ? cells(list[at + 1].text) : [];
+        const rerun = read.header.indexOf('Rerun');
+        const plain = (row) => row.map((cell, place) => (place === rerun &&
+          cell.replace(/`/g, '').trim() === 'none' ? 'none' : cell));
+        form.push(read.header.join(' | '),
+          delimiter(second) && second.length === found.header.length ? '---' : 'no delimiter',
+          ...read.rows.map((row) => plain(row).join(' | ')));
+      } else form.push(list[at].text);
+      at = found ? found.end : at + 1;
+    }
+    return form.join('\n').trimEnd();
+  }
+  // withoutRerun reports whether the section title of text has a table of
+  // OLD_COMMAND_COLUMNS.
+  const withoutRerun = (text, title) => partOf(text, title)
+    .some((line) => isRow(line) &&
+      cells(line.text).join('|') === OLD_COMMAND_COLUMNS.join('|'));
 
   // keptPlan finds what a plan of PLAN_CHANGER changed in the version before it, the newest
   // version of main that is no withdrawal, as Context.history reads it: the section Commands,
@@ -530,8 +559,11 @@ module.exports = (lib) => {
     // its folder.
     const kept = sections(lines(previous.text), 2).map((part) => part.title)
       .filter((title) => title === 'Commands' || FOLDER_TITLE.test(title));
+    // A plan may add the column Rerun, with none in each row, to a table without it.
     for (const title of [...new Set(kept)]) {
-      if (partText(previous.text, title) !== partText(md, title)) {
+      if (partText(previous.text, title) !== partText(md, title) &&
+        !(withoutRerun(previous.text, title) &&
+          tableForm(previous.text, title) === tableForm(md, title))) {
         run.find(`Keep the section ${title} of ${FILE} as version ${number} has it.`);
       }
     }
