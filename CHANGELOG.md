@@ -16,8 +16,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The verb `run` runs `qory.install` of `inputs.json` once per session, at the top of the
   checkout, with the time limit of the full suite, before the first check of any kind and
   before the fetch commands. An empty or absent `qory.install` runs nothing. A failed
-  install ends the run with the point "The install command of qory.yaml failed, so no check
-  ran." Before, only the setup container ran the install command, so packages that it
+  install ends the run with the point "The install command in qory.yaml failed." Before, only the setup container ran the install command, so packages that it
   installed outside the working folder were missing in the agent's container.
 - Each demo film of the software factory shows a cursor, and at each click a ring that
   spreads and fades, drawn into the page while the film records. The ring has the colour of
