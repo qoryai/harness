@@ -7,7 +7,9 @@
 //                         <folder>/.film/<scenario>/. The runner of preflight starts the app of
 //                         the build plan at its App address, in a new window of 1280 x 720 px,
 //                         and replays the setup as a sign-in. With the evidence film, it then
-//                         records the page from the start of step 1 to the last action, and
+//                         records the page from the start of step 1 to the last action, with
+//                         a cursor and a spreading ring at each click in the colour highlight
+//                         of $QORY_HARNESS_HOME/inputs.json, else the harness's, and
 //                         ffmpeg makes <scenario>.mp4 and <scenario>.vtt, whose cue of each
 //                         step starts at the start of that step. With the evidence pictures,
 //                         it runs with video off and writes <scenario>-step-<N>.png, the page
@@ -57,11 +59,15 @@
 //                         scenario with no film: the steps before step N passed, step N, the
 //                         last by default, failed with the cause as its finding, and the later
 //                         steps were not reached.
-//   film steps            runs in the step film of the acceptance lock, which qory runs
+//   film steps [--highlight <colour>]
+//                         runs in the step film of the acceptance lock, which qory runs
 //                         before the session of record-demos with the app that it started.
 //                         It films each demo script of QORY_STEP_INPUTS/demo-script/ as film
 //                         <scenario> --film does, against QORY_APP_ADDRESS, and starts
 //                         nothing; a script with the evidence pictures gets its pictures too.
+//                         The click rings have the colour of --highlight, which lock writes
+//                         from the inputs.json of the session; a colour that highlightOf of
+//                         lib/browser.cjs refuses, or none, gives the harness's.
 //                         A type action of a variable <name> types AGENT_<name>, which qory
 //                         gives the step.
 //                         A film over the limit gets film recode, then film frames. It copies
@@ -118,7 +124,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { findBrowser } = require('../lib/browser.cjs');
+const { findBrowser, highlightOf } = require('../lib/browser.cjs');
 const git = require('../lib/git.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS } = require('../lib/budget.cjs');
 const { FILM_HEIGHT, PAGE_WIDTHS: WIDTHS, PAGES_FILE } = require('../lib/capture.cjs');
@@ -144,6 +150,26 @@ const STEP_RESULT = '.qory/film-steps.json';
 const FILM_STEP = Object.freeze({ id: 'film',
   command: 'node /opt/qory/harness/modules/core/skills/running-a-workflow/checks.cjs film steps',
   result_file: STEP_RESULT, read_only: Object.freeze([]), harness: true, variables: true });
+// The start of the command of a step film with a highlight, which stepCommand writes.
+const WITH_HIGHLIGHT = `${FILM_STEP.command} --highlight '`;
+
+// stepCommand returns the command of the step film: with a highlight that highlightOf of
+// lib/browser.cjs takes, the command of FILM_STEP with --highlight and the highlight in single
+// quotes, which hold it as one word for /bin/sh since it has no quote; else that of FILM_STEP.
+function stepCommand(highlight) {
+  const colour = highlightOf(highlight, null);
+  return colour === null ? FILM_STEP.command : `${WITH_HIGHLIGHT}${colour}'`;
+}
+
+// commandHighlight returns the highlight of command, a command that stepCommand wrote, or null
+// for a command with none or of another form.
+function commandHighlight(command) {
+  if (typeof command !== 'string' || !command.startsWith(WITH_HIGHLIGHT) ||
+    !command.endsWith('\'') || command.length <= WITH_HIGHLIGHT.length) {
+    return null;
+  }
+  return highlightOf(command.slice(WITH_HIGHLIGHT.length, -1), null);
+}
 // The files of a scenario that film steps copies to the output folder: the film, its captions,
 // the pictures and failed.json; and the folder frames of film frames.
 const KEPT = /^(scenario-[1-9][0-9]?(\.mp4|\.vtt|-step-[1-9][0-9]?\.png)|failed\.json)$/;
@@ -259,10 +285,12 @@ module.exports = (lib) => {
   const starts = startOf(lib);
   const restorer = require('../lib/restore.cjs')(lib);
 
-  // options returns { inputs, artifacts, folder, rest } of the arguments, each undefined when
-  // it is not given, or { problem }, the line of wrong arguments. --folder needs --inputs.
+  // options returns { inputs, artifacts, folder, highlight, rest } of the arguments, each
+  // undefined when it is not given, or { problem }, the line of wrong arguments. --folder needs
+  // --inputs. A --highlight with no value has the highlight null.
   function options(args) {
-    const { inputs, rest: other } = takeInputs(args);
+    const { value: highlight, rest: given } = takeValue(args, '--highlight');
+    const { inputs, rest: other } = takeInputs(given);
     if (inputs === null) return { problem: INPUTS_USAGE };
     const { value: artifacts, rest: next } = takeValue(other, '--artifacts');
     if (artifacts === null) return { problem: ARTIFACTS_USAGE };
@@ -274,7 +302,8 @@ module.exports = (lib) => {
       return { problem: 'Give --folder with --inputs <path>.' };
     }
     const film = left.includes('--film');
-    return { inputs, artifacts, folder, film, rest: left.filter((one) => one !== '--film') };
+    return { inputs, artifacts, folder, film, highlight,
+      rest: left.filter((one) => one !== '--film') };
   }
 
   // serveOf returns the serve row of the build plan, which film and film pages read from
@@ -703,13 +732,27 @@ module.exports = (lib) => {
       throw new Missing(`Push the demo script of ${id}, then run film ${id} again.\nThe artifact ` +
         `folder has no demo script named ${id} that counts.`);
     }
-    return shoot(io, root, { id, serve, script, film: given.film, pictures: false });
+    return shoot(io, root, { id, serve, script, film: given.film, pictures: false,
+      highlight: sessionHighlight(io) });
+  }
+
+  // sessionHighlight returns the member highlight of $QORY_HARNESS_HOME/inputs.json, Qory
+  // Apiary's colour of the click rings, or undefined outside a run and for a file that cannot
+  // be read, whose fault other checks report: then the film has the colour of the harness.
+  function sessionHighlight(io) {
+    try {
+      return starts.homeHighlight(io, 'film');
+    } catch (error) {
+      if (error instanceof Missing) return undefined;
+      throw error;
+    }
   }
 
   // shoot runs script, the demo script of scenario id, against the app of serve, and stores its
   // film or its pictures in .film/<id>/ of root: a film with film, else the evidence of the
-  // script.
-  function shoot(io, root, { id, serve, script, film, pictures }) {
+  // script. A film draws its click rings in highlight, as highlightOf of lib/browser.cjs takes
+  // it.
+  function shoot(io, root, { id, serve, script, film, pictures, highlight }) {
     const began = Date.now();
     const keyFix = `Remove the key from the demo scripts, then run film ${id} again.`;
     checks.typedKey(io, script, keyFix);
@@ -734,7 +777,8 @@ module.exports = (lib) => {
     toolOf(io, replay);
     const dir = freshFolder(root, id);
     return cleaned(dir, () => {
-      const capture = { kind, dir, name: id, pictures };
+      const capture = { kind, dir, name: id, pictures,
+        ...(kind === 'film' ? { highlight: highlightOf(highlight) } : {}) };
       const shorter = { ...io, preflight: { ...io.preflight,
         maxMs: Math.min((io.preflight || {}).maxMs || RUN_BUDGET_MS, RUN_BUDGET_MS) } };
       const again = kind === 'film' ? 'film it' : 'run it';
@@ -1077,8 +1121,9 @@ module.exports = (lib) => {
     }
   }
 
-  // stepsOf is film steps.
-  function stepsOf(io) {
+  // stepsOf is film steps. Each film draws its click rings in highlight, the value of
+  // --highlight, as highlightOf of lib/browser.cjs takes it.
+  function stepsOf(io, highlight) {
     const { QORY_APP_ADDRESS: address, QORY_STEP_INPUTS: inputs, QORY_STEP_OUTPUT: output } =
       io.env;
     if (!address || !inputs || !output) {
@@ -1102,7 +1147,7 @@ module.exports = (lib) => {
         // Each scenario gets a film, and one with the evidence pictures its pictures too, so
         // that record-demos has the film of a step that a picture cannot show.
         let got = printed(io, () => shoot({ ...io, env }, work, { id, serve, script, film: true,
-          pictures: script.evidence === 'pictures' }));
+          pictures: script.evidence === 'pictures', highlight }));
         if (got.status === 4) got = printed(io, () => recodeOf(io, id, work));
         if ([0, 5].includes(got.status)) {
           const frames = printed(io, () => framesOf(io, id, work));
@@ -1239,12 +1284,13 @@ module.exports = (lib) => {
         'film recode <scenario>', 'film frames <scenario>', 'film todo',
         'film record <scenario> --review <file> [--media <N>] [--film]',
         'film record <scenario> --class <class> --cause <text> [--step <N>]',
-        'film steps', 'film result <scenario>',
+        'film steps [--highlight <colour>]', 'film result <scenario>',
         'film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]'],
       args: (io, what, rest) => {
         const given = options([what, ...rest].filter((one) => one !== undefined));
         if (given.problem) return given.problem;
         const [first, ...paths] = given.rest;
+        if (given.highlight !== undefined && first !== 'steps') return USAGE;
         if (given.film && !(given.rest.length === 1 && ID.test(first)) && first !== 'record') {
           return USAGE;
         }
@@ -1267,7 +1313,7 @@ module.exports = (lib) => {
         if (first === 'recode') return recodeOf(io, paths[0]);
         if (first === 'frames') return framesOf(io, paths[0]);
         if (first === 'todo') return todoOf(io);
-        if (first === 'steps') return stepsOf(io);
+        if (first === 'steps') return stepsOf(io, given.highlight);
         if (first === 'result') return resultOf(io, paths[0]);
         if (first === 'record') {
           return recordOf(io, paths[0], { ...recordOptions(paths.slice(1)), film: given.film });
@@ -1279,6 +1325,8 @@ module.exports = (lib) => {
 };
 module.exports.FFMPEG_MS = FFMPEG_MS;
 module.exports.FILM_STEP = FILM_STEP;
+module.exports.commandHighlight = commandHighlight;
+module.exports.stepCommand = stepCommand;
 module.exports.ffmpegLimitMs = ffmpegLimitMs;
 module.exports.FRAMES_PER_SECOND = FRAMES_PER_SECOND;
 module.exports.ffmpegArguments = ffmpegArguments;

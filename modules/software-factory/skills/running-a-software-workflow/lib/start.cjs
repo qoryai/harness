@@ -394,6 +394,14 @@ module.exports = (lib) => {
     return got && typeof got.track === 'string' ? got.track : null;
   }
 
+  // homeHighlight returns the member highlight of inputs.json of the harness home of io, Qory
+  // Apiary's colour of the click rings of a film, as it is, or undefined outside a run, as
+  // homeData reads the file for verb.
+  function homeHighlight(io, verb) {
+    const got = homeData(io, verb);
+    return got ? got.highlight : undefined;
+  }
+
   // runTrack returns the member track of inputs.json of the harness home of io, as homeTrack
   // reads it for verb, or null with no such member. Outside a run, and for a file that it
   // cannot read, whose fault the checks of the run report, it returns undefined: the track is
@@ -581,9 +589,9 @@ module.exports = (lib) => {
     return dir;
   }
 
-  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, runTrack,
-    homeStart, sessionOf, reviewOf, runId, inReview, homeFolders, foldersOf, namedFolder,
-    homeFolder, headsOf, folderTop };
+  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, homeHighlight,
+    runTrack, homeStart, sessionOf, reviewOf, runId, inReview, homeFolders, foldersOf,
+    namedFolder, homeFolder, headsOf, folderTop };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;
