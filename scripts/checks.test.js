@@ -13590,8 +13590,44 @@ test('Failures: a developer with no tool for the step stops the run, not a membe
     '`blocked` report: run `step end <step> failed --report <file>`, then end as "Failures" ' +
     'lists.'));
   assert.ok(read('skills', 'workflow-fix-failed-checks', 'SKILL.md').includes('- For a line ' +
-    '`Blocked: no tool can`, run no later check, and stop the run with the line of "Any other ' +
-    'case" of "Failures" of `running-a-workflow`.'));
+    '`Blocked: no tool can` or `Blocked: the checks cannot read the build plan`, run no later ' +
+    'check, and stop the run with the line of "Any other case" of "Failures" of ' +
+    '`running-a-workflow`.'));
+});
+
+test('Failures: a developer whose run cannot read the build plan stops the run, not a member ' +
+  'point', () => {
+  // Catches: an exit 3 of a run on the format of the build plan reported as a change to the
+  // build plan, which sends a planner that cannot fix the format and ends with a member point.
+  const read = (...parts) => fs.readFileSync(path.join(MODULES, 'software-factory', ...parts),
+    'utf8').replace(/\s+/g, ' ');
+  const line = '`Blocked: the checks cannot read the build plan`';
+  for (const agent of ['software-developer.md', 'software-debugger.md']) {
+    const text = read('agents', agent);
+    const rule = '- If a `run` exits with 3 and its first line is `Push a build plan that ' +
+      `passes its check.\`, change no file, and report ${line}.`;
+    assert.ok(text.includes(rule), agent);
+    // The rule comes before the line for a change to the build plan, which it replaces here.
+    assert.ok(text.indexOf(rule) < text.indexOf('`Blocked: needs a change to the build plan:'),
+      agent);
+  }
+  // The first line is that of a build plan that the run cannot read.
+  const plan = fs.readFileSync(path.join(MODULES, 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'plan.cjs'), 'utf8');
+  assert.ok(plan.includes("fix: 'Push a build plan that passes its check.'"));
+  // The form starts with no "needs"; implement-plan and the fast track list no form for it,
+  // and fix-failed-checks stops the run with it.
+  assert.ok(read('skills', 'workflow-implement-plan', 'SKILL.md').includes('Any other ' +
+    '`blocked` report ends the run as "Failures" lists.'));
+  assert.ok(read('skills', 'workflow-implement-fast-track', 'SKILL.md').includes('Any other ' +
+    '`blocked` report: run `step end <step> failed --report <file>`, then end as "Failures" ' +
+    'lists.'));
+  for (const name of ['workflow-implement-plan', 'workflow-implement-fast-track']) {
+    assert.ok(!read('skills', name, 'SKILL.md').includes('the checks cannot read'), name);
+  }
+  assert.ok(read('skills', 'workflow-fix-failed-checks', 'SKILL.md').includes('- For a line ' +
+    `\`Blocked: no tool can\` or ${line}, run no later check, and stop the run with the line ` +
+    'of "Any other case" of "Failures" of `running-a-workflow`.'));
 });
 
 test('Failures: an exit 1 of the checks script writes fault.json to the outbox, but not in ' +
