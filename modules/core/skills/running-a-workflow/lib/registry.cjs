@@ -258,14 +258,15 @@ function trustedFile(skillFolder, trusted) {
 // without .cjs, and file is its real path. It reads a folder only when its real folder has a
 // hash of trusted, by default the list of TRUSTED, and takes the names from the files that the
 // hash covers. It lists a file only when its real path is in the folder of the harness's own
-// modules, the real folder of the module core of the home, or in modules when a caller gives it,
-// so the code it returns is the stack's own: the folder of any other module, such as one of the
-// workspace, gives no file.
-function moduleFiles(pluginFolder, folder, trusted = readTrusted(), modules = null) {
+// modules, the folder that holds the real folder of the module core of the home, so the code it
+// returns is the stack's own: the folder of any other module, such as one of the workspace,
+// gives no file. Neither do the modules of a harness that extends the stack, whose real folder
+// is another; that is fine until such a harness ships a file that moduleFiles lists.
+function moduleFiles(pluginFolder, folder, trusted = readTrusted()) {
   const folders = moduleFolders(pluginFolder);
-  let own = modules;
+  let own;
   try {
-    own = own || path.dirname(fs.realpathSync(folders.find(({ name }) => name === 'core').folder));
+    own = path.dirname(fs.realpathSync(folders.find(({ name }) => name === 'core').folder));
   } catch {
     return [];
   }

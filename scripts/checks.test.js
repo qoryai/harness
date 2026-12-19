@@ -5409,27 +5409,38 @@ test('surfaces: readRules returns no screens for a file without screens', () => 
 const DEMO = { surface: 'terminal-screens', skill: 'scripting-terminal', address: { kind: 'none' },
   script_schema: 'example-term/actions.schema.json', replay: 'example-term/replay/run.cjs' };
 
-// demoSetup returns surfaceSetup of rules, with the files that DEMO names in example-term, as
-// trusted core's list with the hash of its folder replay, and as modules the real modules
-// folder of the home, for moduleFiles to list files from.
-function demoSetup(rules) {
+// demoSetup returns surfaceSetup of rules, with the files that DEMO names in example-term, and
+// as trusted core's list with the hash of its folder replay. As qory composes a home, core and
+// example-term are links to the folders of one harness, whose core holds only its
+// qory-module.yaml. With outside, example-term is a folder of the home, as a module of the
+// workspace is, and core is the link to this checkout's that surfaceSetup makes.
+function demoSetup(rules, outside = false) {
   const setup = surfaceSetup({ files: ['a.ts'], rules });
   const folder = path.join(setup.home, 'modules', 'example-term');
+  if (!outside) {
+    const harness = path.join(setup.root, 'harness', 'modules');
+    fs.mkdirSync(path.join(harness, 'core'), { recursive: true });
+    fs.copyFileSync(path.join(MODULES, 'core', 'qory-module.yaml'),
+      path.join(harness, 'core', 'qory-module.yaml'));
+    fs.unlinkSync(path.join(setup.home, 'modules', 'core'));
+    fs.symlinkSync(path.join(harness, 'core'), path.join(setup.home, 'modules', 'core'));
+    fs.renameSync(folder, path.join(harness, 'example-term'));
+    fs.symlinkSync(path.join(harness, 'example-term'), folder);
+  }
   for (const name of ['skills/scripting-terminal', 'replay']) {
     fs.mkdirSync(path.join(folder, name), { recursive: true });
   }
   for (const name of ['actions.schema.json', 'replay/run.cjs', 'skills/scripting-terminal/SKILL.md']) {
     fs.writeFileSync(path.join(folder, name), '{}');
   }
-  return { ...setup, trusted: [...readTrusted(), treeHash(path.join(folder, 'replay'))],
-    modules: fs.realpathSync(path.dirname(folder)) };
+  return { ...setup, trusted: [...readTrusted(), treeHash(path.join(folder, 'replay'))] };
 }
 
 test('surfaces: a file with only demo_surface passes, and readRules skips it', () => {
-  const { deps, home, trusted, modules } = demoSetup({ 'example-term': { demo_surface: DEMO },
+  const { deps, home, trusted } = demoSetup({ 'example-term': { demo_surface: DEMO },
     'example-web': WEB_RULES });
   assert.deepEqual(readRules(deps.plugin).map(({ module }) => module), ['example-web']);
-  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check', trusted, modules), {
+  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check', trusted), {
     module: 'example-term',
     surface: 'terminal-screens', skill: 'scripting-terminal', address: { kind: 'none' },
     scriptSchema: path.join(home, 'modules', 'example-term', 'actions.schema.json'),
@@ -5437,9 +5448,10 @@ test('surfaces: a file with only demo_surface passes, and readRules skips it', (
     references: { scriptSchema: DEMO.script_schema, replay: DEMO.replay } });
   // A replay program in a folder replay whose hash core's list lacks is none, and so is one
   // outside the folder of the harness's own modules.
-  for (const list of [undefined, trusted]) {
-    assert.throws(() => readDemoSurface(deps.plugin, 'demo check', list), (error) => {
-      assert.deepEqual(error.more, [`${path.join(home, 'modules', 'example-term',
+  const outside = demoSetup({ 'example-term': { demo_surface: DEMO } }, true);
+  for (const [one, list] of [[{ deps, home }, undefined], [outside, outside.trusted]]) {
+    assert.throws(() => readDemoSurface(one.deps.plugin, 'demo check', list), (error) => {
+      assert.deepEqual(error.more, [`${path.join(one.home, 'modules', 'example-term',
         'surface-rules.json')} has a demo_surface whose replay example-term/replay/run.cjs is ` +
         'no file of a folder replay that the harness trusts.']);
       return true;
@@ -5465,17 +5477,17 @@ test('surfaces: a demo_surface in another form stops with exit 3', () => {
     [{ ...DEMO, address: { ...pattern, pattern: '(' } },
       /whose address pattern is no regular expression\.$/],
   ]) {
-    const { deps, trusted, modules } = demoSetup({ 'example-term': { demo_surface: demo } });
-    assert.throws(() => readDemoSurface(deps.plugin, 'demo check', trusted, modules), (error) => {
+    const { deps, trusted } = demoSetup({ 'example-term': { demo_surface: demo } });
+    assert.throws(() => readDemoSurface(deps.plugin, 'demo check', trusted), (error) => {
       assert.equal(error.message,
         'Fix the surface rules of a module, then compose the harness with qory again.');
       assert.match(error.more[0], cause);
       return true;
     }, JSON.stringify(demo));
   }
-  const { deps, trusted, modules } = demoSetup({ 'example-term': { demo_surface: { ...DEMO,
+  const { deps, trusted } = demoSetup({ 'example-term': { demo_surface: { ...DEMO,
     address: pattern } } });
-  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check', trusted, modules).address, pattern);
+  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check', trusted).address, pattern);
 });
 
 test('surfaces: two modules with demo_surface stop with exit 3 and name both', () => {

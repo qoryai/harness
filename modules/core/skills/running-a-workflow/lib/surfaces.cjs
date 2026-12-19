@@ -95,12 +95,12 @@ function readRules(plugin) {
 // references }, with scriptSchema and replay as absolute paths, and references
 // { scriptSchema, replay } as the file has them, or null when no file has one. replay is the
 // file that moduleFiles of lib/registry.cjs lists in the folder replay of its module, with
-// trusted and modules the hashes and the folder that moduleFiles takes, by default core's: the
-// program that runs is the stack's own. verb is the verb of the line for a call with no home.
+// trusted the hashes that moduleFiles takes, by default core's: the program that runs is the
+// stack's own. verb is the verb of the line for a call with no home.
 // Two files with demo_surface, a reference that is no regular file, a replay in no trusted
 // folder, a skill with no SKILL.md in the module, and a pattern that is no regular expression
 // throw a Missing.
-function readDemoSurface(plugin, verb, trusted, modules) {
+function readDemoSurface(plugin, verb, trusted) {
   const { home, files } = readFiles(plugin, verb);
   const held = files.filter(({ data }) => data.demo_surface);
   if (!held.length) return null;
@@ -127,7 +127,7 @@ function readDemoSurface(plugin, verb, trusted, modules) {
   const [owner, , program] = demo.replay.split('/');
   // registry.cjs requires this file, so it is required here, once both are loaded.
   const trustedReplay = require('./registry.cjs')
-    .moduleFiles(plugin, 'replay', trusted, modules)
+    .moduleFiles(plugin, 'replay', trusted)
     .find((one) => one.module === owner && `${one.name}.cjs` === program);
   if (!trustedReplay) {
     throw fault(`replay ${demo.replay} is no file of a folder replay that the harness trusts`);
