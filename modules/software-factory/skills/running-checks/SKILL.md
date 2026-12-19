@@ -290,8 +290,10 @@ scan finds a key, it commits nothing, and its line shows the file, the line and 
 key: remove the key, or rewrite the commit that adds it, then freeze again. A file over 16
 MiB, a repository inside the checkout, a file name that is not UTF-8 and a commit message
 that is not UTF-8 stop it too. With no change, `freeze` checks the commits since the base.
-For a deliverable whose Files have no change since the base, it freezes nothing: make the
-change of the deliverable, or report that the build plan needs a change.
+For a deliverable whose Files have no change since its step began, and none since the work
+branch started, it freezes nothing: make the change of the deliverable, or report that the
+build plan needs a change. A step that undoes an earlier step, such as one that deletes a
+file that an earlier step added, changes its Files.
 
 ## Diff and probe
 

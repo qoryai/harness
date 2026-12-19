@@ -5367,7 +5367,7 @@ test('freeze --plan commits nothing, and a step with no change and no base is st
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), head);
 });
 
-test('freeze: a deliverable with no change and none of its Files changed since qory.branch_base is red', () => {
+test('freeze: a deliverable with none of its Files changed since its step began or qory.branch_base is red', () => {
   const dir = checkout();
   const cut = sh(dir, 'rev-parse', 'HEAD');
   const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
@@ -5378,8 +5378,9 @@ test('freeze: a deliverable with no change and none of its Files changed since q
   const red = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(cut)]);
   assert.equal(red.status, 0, red.out);
   assert.deepEqual(red.lines, ['Make the change of d-1 in its Files, or report that the build ' +
-    'plan needs a change.', `  No path of its Files differs from ${cut.slice(0, 12)}, where the ` +
-    'work branch starts.', 'Froze nothing for deliverable:d-1: it changes none of its Files.']);
+    'plan needs a change.', `  Its Files are as at ${cut.slice(0, 12)}, where the step began, ` +
+    `and ${cut.slice(0, 12)}, where the branch began.`, 'Froze nothing for deliverable:d-1: it ' +
+    'changes none of its Files.']);
   assert.equal(sh(dir, 'rev-parse', 'HEAD'), cut);
   // A tree of branch_base that the checkout lacks: the check does not run, and freeze says why
   // before its result.
@@ -5395,18 +5396,19 @@ test('freeze: a deliverable with no change and none of its Files changed since q
   // d-2 does not list src/a.js, the one path that the work branch changed.
   answered(call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs(round)]));
   // A step whose change puts the Files back as the work branch starts, such as a revert of the
-  // earlier round, changes none of them either: freeze commits nothing.
+  // earlier round, changes them since the step began: freeze commits it.
   write(dir, 'src/a.js', 'exports.add = (a, b) => a + b;\n');
   const revert = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(round)]);
   assert.equal(revert.status, 0, revert.out);
-  assert.equal(revert.lines.at(-1), 'Froze nothing for deliverable:d-1: it changes none of its ' +
-    'Files.');
-  assert.equal(sh(dir, 'rev-parse', 'HEAD'), round);
-  sh(dir, 'checkout', '--', 'src/a.js');
-  // A path that a later commit changed back counts as no change.
-  const back = commitFiles(dir, 'undo', { 'src/a.js': 'exports.add = (a, b) => a + b;\n' });
+  assert.match(revert.lines.at(-1),
+    /^Froze deliverable:d-1 as commit [0-9a-f]{40}: 1 changed path\.$/);
+  const back = sh(dir, 'rev-parse', 'HEAD');
+  assert.notEqual(back, round);
+  // A path that a later commit changed back counts as no change when the step began after it.
   const undone = call(dir, ['freeze', 'deliverable:d-1', '--inputs', inputs(back)]);
   assert.equal(undone.status, 0, undone.out);
+  assert.equal(undone.lines.at(-1), 'Froze nothing for deliverable:d-1: it changes none of its ' +
+    'Files.');
   // A folder of a further repository does not stop the check of a deliverable with a Files
   // path in this repository.
   fs.mkdirSync(path.join(dir, '.qory', 'repositories', 'api'), { recursive: true });
@@ -5487,12 +5489,74 @@ test('freeze: a Files path in the tree of the base or of HEAD alone makes the ch
   assert.equal(removed.status, 0, removed.out);
   assert.equal(removed.lines.length, 1, removed.out);
   // This step removes docs/x.md again: only the tree of HEAD has a Files path of d-2. The
-  // check runs, and the work branch changes no file of d-2.
+  // check runs, and the step changes a file of d-2 since it began.
   fs.rmSync(path.join(dir, 'docs/x.md'));
   const undone = call(dir, ['freeze', 'deliverable:d-2', '--inputs', inputs(round)]);
   assert.equal(undone.status, 0, undone.out);
-  assert.equal(undone.lines.at(-1), 'Froze nothing for deliverable:d-2: it changes none of its ' +
-    'Files.');
+  assert.match(undone.lines.at(-1),
+    /^Froze deliverable:d-2 as commit [0-9a-f]{40}: 1 changed path\.$/);
+});
+
+test('freeze: a step that removes the file of an earlier step changes its Files', () => {
+  // Catches: a step that removes a file that an earlier step of the work branch added, judged
+  // only against qory.branch_base, which lacks the file too: freeze then refuses the step, and
+  // no change to the build plan can help.
+  const dir = checkout(PLAN().replace('`qory.yaml`, `hooks/`', '`docs/`'));
+  const cut = sh(dir, 'rev-parse', 'HEAD');
+  const tree = sh(dir, 'rev-parse', 'HEAD^{tree}');
+  const inputs = inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit: cut }], branch_base: { commit: cut, tree } } });
+  // d-1 added docs/x.md. The step of d-2 began after it, and its developer committed the
+  // removal, so freeze has no change to commit.
+  const added = commitFiles(dir, 'deliverable:d-1', { 'docs/x.md': 'The sum.\n' });
+  sh(dir, 'rm', '-q', 'docs/x.md');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'remove');
+  const head = sh(dir, 'rev-parse', 'HEAD');
+  // ledger writes the build ledger of the session, which step begin writes, with the running
+  // row of d-2, which began at base, with the members of more.
+  const ledger = (base, more = {}) => write(dir, '.qory/artifacts/.reports/build-ledger.json',
+    JSON.stringify({ steps: [{ id: 'deliverable:d-2', pass: 1, kind: 'deliverable',
+      workflow: 'implement-plan', inputs: 'a'.repeat(64), state: 'running', base,
+      attempts: [], replays: 0, started_at: '2026-11-15T10:00:00Z', ...more }],
+    escalations: [] }));
+  const freeze = (given = inputs, at = head) => {
+    const got = call(dir, ['freeze', 'deliverable:d-2', '--inputs', given]);
+    assert.equal(got.status, 0, got.out);
+    assert.equal(sh(dir, 'rev-parse', 'HEAD'), at);
+    return got.lines;
+  };
+  const passed = `Froze no new commit for deliverable:d-2: no change; 2 commits since ` +
+    `${cut.slice(0, 12)} passed.`;
+  // With no ledger, the step began at HEAD, and no tree that freeze compares has a Files path
+  // of d-2: the check does not run.
+  const skipped = ['Did not check that d-2 changes its Files: none of them is in this ' +
+    'repository.', passed];
+  assert.deepEqual(freeze(), skipped);
+  // The row of the step began at the commit of d-1: the removal is a change of the step.
+  ledger(added);
+  assert.deepEqual(freeze(), [passed]);
+  // A base that HEAD does not descend from counts as none.
+  ledger('f'.repeat(40));
+  assert.deepEqual(freeze(), skipped);
+  // A running row of the step in another folder counts as none.
+  ledger(added, { folder: 'api' });
+  assert.deepEqual(freeze(), skipped);
+  // A step of d-2 that began before a commit of d-1 and changes no file of d-2: the red line
+  // has the base of its row, not HEAD.
+  const began = commitFiles(dir, 'deliverable:d-2', { 'docs/z.md': 'Z.\n' });
+  const later = commitFiles(dir, 'deliverable:d-1',
+    { 'src/a.js': 'exports.add = (a, b) => b + a;\n' });
+  const from = inputsFile({ qory: { harness_extensions: {},
+    start_commits: [{ path: dir, commit: began }],
+    branch_base: { commit: began, tree: sh(dir, 'rev-parse', `${began}^{tree}`) } } });
+  ledger(began);
+  assert.deepEqual(freeze(from, later).slice(0, 2), ['Make the change of d-2 in its Files, or ' +
+    'report that the build plan needs a change.', `  Its Files are as at ${began.slice(0, 12)}, ` +
+    `where the step began, and ${began.slice(0, 12)}, where the branch began.`]);
+  // A base from before the start commit of inputs.json counts as none: the step began at HEAD.
+  ledger(added);
+  assert.equal(freeze(from, later)[1], `  Its Files are as at ${later.slice(0, 12)}, where the ` +
+    `step began, and ${began.slice(0, 12)}, where the branch began.`);
 });
 
 test('the push step runs with only node and git: no hook, file system monitor or GIT_ variable runs', () => {

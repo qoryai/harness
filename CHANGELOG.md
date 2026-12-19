@@ -4744,6 +4744,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `freeze` of a deliverable commits a step that deletes a file that an earlier step of the
+  same work branch added. The step's Files count as changed when they differ from the commit
+  where the step began, by the build ledger, or from `qory.branch_base`. Before, `freeze`
+  compared them with `qory.branch_base` alone, saw no change, and refused the step with "it
+  changes none of its Files".
+- When the planner of `implement-plan` leaves the build plan as it was, or its second start
+  still leaves a finding of `check`, the run stops with `fault.json` and "The run could not
+  change the build plan for <the step>, so <the step> is not built." Before, the line went to
+  a member as a point, though only a change to the harness fixes it. A finding of the plan
+  reviewer left after its second start still ends with that line as a point.
 - When the tool guard denies an agent's write of another report file, the deny shows the
   agent's name, which starts the name of its report file. In `running-a-workflow`, the
   session names a report by the agent's name, never by its role, such as `developer`.

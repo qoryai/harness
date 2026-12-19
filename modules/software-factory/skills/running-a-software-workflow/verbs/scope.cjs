@@ -25,8 +25,9 @@
 // commits nothing on the fast track, and for freeze and for scope <step> an uncommitted change
 // is a finding.
 // freeze of a deliverable fails when no path of its Files differs between the tree that it
-// commits and the tree of qory.branch_base, where the work branch starts: the deliverable is
-// not built. When that check cannot run, freeze prints why before its result (notBuilt).
+// commits and the tree where the step began, by the build ledger, nor the tree of
+// qory.branch_base, where the work branch starts: the deliverable is not built. When that
+// check cannot run, freeze prints why before its result (notBuilt).
 // scope --plan, the call of qory's push step on a clean copy, reads only the commits.
 // With no build plan the write scope is empty, and one commit still passes on a track other
 // than the fast track: the revert of an attempt (verbs/revert-attempt.cjs). It is the only
@@ -678,24 +679,51 @@ module.exports = (lib) => {
     return scopeFast(io, given, fastTrack(io, given), verb);
   }
 
+  // stepBase returns the commit where the step of found began: the base of its running row in
+  // .reports/build-ledger.json of the artifact folder of io, which step begin writes, of the
+  // folder of found, when it descends from the start commit of inputs.json and HEAD descends
+  // from it, else HEAD, the parent of the commit that freeze makes. A ledger that cannot be
+  // read has no row.
+  // shortcut: a session can edit .reports/build-ledger.json, so a forged base can pass a step
+  // that changes none of its Files. Replace it when freeze reads the stored ledger.
+  function stepBase(io, found) {
+    const { top, commit } = found.work;
+    let steps = [];
+    try {
+      const ledger = lib.readLedger(lib.artifactFolder(io));
+      if (ledger && Array.isArray(ledger.steps)) steps = ledger.steps;
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const row = steps.findLast((one) => lib.isObject(one) &&
+      one.id === found.step && one.state === 'running' &&
+      (typeof one.folder === 'string' ? one.folder : '.') === found.name);
+    const base = row && typeof row.base === 'string' && git.COMMIT.test(row.base) ? row.base
+      : null;
+    const follows = (from, to) => git.git(top, ['merge-base', '--is-ancestor', from, to],
+      { env: io.env }).status === 0;
+    return base && found.base && follows(found.base, base) && follows(base, commit) ? base
+      : commit;
+  }
+
   // notBuilt returns { red, line } for freeze of a deliverable step that commits tree, or null
   // for any other step. red is true, with the finding as line, when no path of the
-  // deliverable's Files differs between tree and the tree of qory.branch_base, where the work
-  // branch starts: the step would mark the deliverable done, though the work branch does not
-  // change it. That holds for a step with no change, and for one whose change puts its Files
-  // back as they are at that tree, such as a revert of an earlier round. A deliverable that an
-  // earlier round built has its paths in that diff, so it passes. A path that a commit changed
-  // and a later one changed back counts as no change. When the check does not run, red is
-  // false and line says why: with no qory.branch_base or a tree of it that the checkout lacks,
-  // since the check needs that tree, and for a deliverable with a Files path under .qory, with
-  // a Files path that exists in a further repository, or with no Files path in the tree of
-  // qory.branch_base, of HEAD or tree. Such a path can be a file of a further repository,
-  // which this tree diff does not show. The further repositories are those of
-  // QORY_RUN_REPOSITORIES after its first entry, each under .qory/repositories, and a Files
-  // path may be relative to one of them, also when this repository has the same path:
-  // check build-plan reads the Files that way. Any other deliverable with a Files path in one
-  // of those trees is checked, so a path that is in none of them, such as a file that the
-  // deliverable adds, does not stop the check.
+  // deliverable's Files differs between tree and the tree where the step began (stepBase),
+  // nor between tree and the tree of qory.branch_base, where the work branch starts: the step
+  // would mark the deliverable done, though neither the step nor the work branch changes it.
+  // So a step that undoes the change of an earlier step, such as one that removes a file that
+  // an earlier step added, passes. A deliverable that an earlier round built has its paths in
+  // the diff from qory.branch_base, so it passes with no change. When the check does not run,
+  // red is false and line says why: with no qory.branch_base or a tree of it that the checkout
+  // lacks, and for a deliverable with a Files path under .qory, with a Files path that exists
+  // in a further repository, or with no Files path in the tree of qory.branch_base, of the
+  // step's base, of HEAD or tree. Such a path can be a file of a further repository, which
+  // this tree diff does not show. The further repositories are those of QORY_RUN_REPOSITORIES
+  // after its first entry, each under .qory/repositories, and a Files path may be relative to
+  // one of them, also when this repository has the same path: check build-plan reads the Files
+  // that way. Any other deliverable with a Files path in one of those trees is checked, so a
+  // path that is in none of them, such as a file that the deliverable adds, does not stop the
+  // check.
   function notBuilt(io, found, given, tree) {
     const id = lib.STEP.exec(found.step || '')?.[1];
     if (!id) return null;
@@ -721,15 +749,17 @@ module.exports = (lib) => {
       return skip('one of them is in a further repository');
     }
     const fix = 'Freeze the step again';
-    const kept = [branch.tree, found.work.commit, tree].some((at) => git.ok(Missing, top,
+    const began = stepBase(io, found);
+    const kept = [branch.tree, began, found.work.commit, tree].some((at) => git.ok(Missing, top,
       ['ls-tree', '-r', '-z', '--name-only', '--full-tree', at, '--', ...paths], fix,
       { env: io.env }).length);
     if (!kept) return skip('none of them is in this repository');
-    const changed = treeChanges(io, top, branch.tree, tree).map((one) => one.file);
+    const changed = [began, branch.tree].flatMap((from) => treeChanges(io, top, from, tree))
+      .map((one) => one.file);
     if (changed.some((file) => lib.covers(paths, file))) return null;
     return { red: true, line: `Make the change of ${cut(id, 20)} in its Files, or report that ` +
-      `the build plan needs a change.\nNo path of its Files differs from ` +
-      `${branch.commit.slice(0, 12)}, where the work branch starts.` };
+      `the build plan needs a change.\nIts Files are as at ${began.slice(0, 12)}, where the ` +
+      `step began, and ${branch.commit.slice(0, 12)}, where the branch began.` };
   }
 
   function freeze(io, given) {
