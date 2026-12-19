@@ -81,9 +81,10 @@ Give the line "Working folder: read" at each start of the developer.
    `run` of step 7 that exits with 3 and whose first line starts with "Report to a member
    that the install command": run `step end <step> failed --report <file>`, then end as
    "Points" of `running-a-workflow` lists, with one `run_again` point:
-   "The install command of qory.yaml failed, so no check ran." Any other `blocked` report: run `step end <step> failed
-   --report <file>`, then end as "Failures" lists. When the report lists a change under "Changed:", do "A change
-   an agent made" of `running-a-software-workflow` before `step end <step> done`.
+   "The install command of qory.yaml failed, so no check ran." Any other `blocked` report:
+   run `step end <step> failed --report <file>`, then end as "Failures" lists. When the
+   report lists a change under "Changed:", do "A change an agent made" of
+   `running-a-software-workflow` before `step end <step> done`.
 5. Do "Pictures".
 6. Commit the change as "The end" lists, with the exact change as the message, in the
    working folder and in each folder of the change. Make no commit in a checkout with no
