@@ -4622,6 +4622,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A build whose checkout lacks the commit of the acceptance lock goes back to its plan with
+  the point "The approved acceptance checks were lost.": `go-back` reads the line `Blocked:
+  needs the acceptance checks written again` or the line `Write the acceptance checks again:`
+  of `run locked` in the failed step. Before, `go-back` read neither line, said "Go on", and
+  every run of Implement plan stopped at `run locked` again.
 - The stash that sets aside the changes of a failed step excludes `.qory` with
   `':!/[.]qory/*'`. Before, it excluded `':!/.qory'`, and where git ignores `/.qory` the
   stash exited 1 and left the changes in the checkout.
