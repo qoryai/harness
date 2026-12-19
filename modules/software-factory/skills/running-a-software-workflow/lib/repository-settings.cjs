@@ -504,8 +504,29 @@ function fetchOf(qory) {
 const fetchFault = (why) => ({ fetch: null, problem: 'Give --inputs the inputs.json that ' +
   'qory wrote for the run.', more: [`${why}, so the fetch commands of the modules are unknown.`] });
 
+// The member of qory in inputs.json with the install command of the repository's qory.yaml
+// for the session: "" when qory.yaml sets none, or when the repository has devcontainer.json,
+// whose commands install the packages.
+const INSTALL = 'install';
+
+// installOf returns { install, problem, more } of qory, the member qory of an inputs.json:
+// install is the command that run runs once per session, before the first check that runs the
+// project's tests, so that the packages it installs are in the session's container. install is
+// "" for none, also with no member, as from an older qory. A member that is no string gives
+// the problem and more, as fetchOf does.
+function installOf(qory) {
+  const value = qory[INSTALL];
+  if (value === undefined) return { install: '', problem: null, more: [] };
+  if (typeof value !== 'string') {
+    return { install: null, problem: 'Give --inputs the inputs.json that qory wrote for the run.',
+      more: [`qory.${INSTALL} in ${INPUTS} is ${kindOf(value)}, not a string, so the install ` +
+        'command is unknown.'] };
+  }
+  return { install: value, problem: null, more: [] };
+}
+
 module.exports = {
   INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, paths, read, readInputs, readQory,
   parseQory, readJson, setting, kindOf, isMap, entryExtensions, commands, fetch,
-  fetchOf,
+  fetchOf, installOf,
 };

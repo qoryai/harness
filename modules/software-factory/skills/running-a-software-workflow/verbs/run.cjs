@@ -13,8 +13,8 @@
 // address in the build plan, run targeted and run locked start the app for the checks, or use
 // the one that answers at the address, and give each check QORY_APP_ADDRESS (withApp); in
 // Verify, qory starts it before the session. Before the first check of a session that runs
-// the project's tests, run targeted and run locked run the commands of qory.fetch once
-// (fetchOnce).
+// the project's tests, run targeted and run locked run qory.install, then the commands of
+// qory.fetch, once (prepareOnce).
 // With --folder <name>, which needs --inputs, run targeted, lint, types and build run in the
 // checkout of the folder of that name in qory.change_requests of inputs.json (namedFolder of
 // lib/start.cjs), with the rows of ## Commands in <name> of the build plan, or the commands of
@@ -62,8 +62,9 @@ const { ARTIFACTS_USAGE, FOLDER_NAME, FOLDERS } = require('../lib/start.cjs');
 const KINDS = { targeted: 'targeted_checks', lint: 'fast_checks', types: 'fast_checks',
   build: 'fast_checks', locked: 'targeted_checks' };
 const FULL = 'full_suite';
-// The marker of the fetch before the first check of the session that runs the project's tests,
-// below HOME, where the fetch writes the binaries (fetchOnce).
+// The markers of the install and the fetch before the first check of the session that runs the
+// project's tests, below HOME, where the fetch writes the binaries (prepareOnce).
+const INSTALLED = path.join('.cache', 'qory', 'installed.json');
 const FETCHED = path.join('.cache', 'qory', 'fetched.json');
 // The socket of a Docker daemon where the docker command looks first, as qory's nested Docker
 // gives it to a session of a workflow with docker: true, unless DOCKER_HOST names another
@@ -151,7 +152,7 @@ module.exports = (lib) => {
   };
 
   // withApp returns checks(env), the checks of verb that run the project's tests in project,
-  // the top of their checkout, after fetchOnce, with the app of serve, { command, url } of
+  // the top of their checkout, after prepareOnce, with the app of serve, { command, url } of
   // appOf, running for the checks: started in cwd within minutes for verb, as the preflight
   // starts it, or the app that already answers at url (appStarted of lib/preflight.cjs), and
   // stopped after. env is the environment of io with QORY_APP_ADDRESS, http://<host>:<port>/
@@ -159,7 +160,7 @@ module.exports = (lib) => {
   // its own paths to it. With no serve, env is that of io. An app that does not start exits 3
   // with its cause, and no check runs.
   function withApp(io, serve, cwd, minutes, verb, checks, project) {
-    fetchOnce(io, project, minutes, verb);
+    prepareOnce(io, project, minutes, verb);
     if (!serve) return checks(io.env);
     const log = path.join(lib.artifactFolder(io), '.reports', 'preflight', 'serve.log');
     fs.mkdirSync(path.dirname(log), { recursive: true });
@@ -176,41 +177,58 @@ module.exports = (lib) => {
     }
   }
 
-  // fetchOnce runs each command of qory.fetch of the inputs.json of the harness home of io in
-  // top, in order, until one fails, once per session: before the first check of verb that runs
-  // the project's tests, each for at most minutes. They fetch the binaries of a tool, such as
-  // its browsers, to HOME, which the setup of the run does not share with the session. The
-  // marker FETCHED in HOME has the commands that ran, so a session with a new HOME fetches
-  // again; with it, or outside a run, nothing runs. The record of the fetch is in
-  // .reports/runs/. A failed fetch exits 3 with its finding, and no check runs; the call again
-  // runs the check.
-  function fetchOnce(io, top, minutes, verb) {
+  // prepareOnce runs qory.install of the inputs.json of the harness home of io at the top of
+  // the checkout of io.cwd, then each command of qory.fetch in top, in order, until one
+  // fails, once per session: before the first check of verb that runs the project's tests,
+  // each for at most minutes. The install command of qory.yaml installs the packages that
+  // the tests need, and the fetch commands fetch the binaries of a tool, such as its
+  // browsers, to HOME. The setup of the run shares neither with the session. The markers
+  // INSTALLED and FETCHED in HOME have the commands that ran, so a session with a new HOME
+  // runs them again; with a marker, or outside a run, its commands do not run. Each record is
+  // in .reports/runs/. A failed command exits 3 with its finding, and no check runs; the call
+  // again runs the fetch after a failed install, then the check.
+  function prepareOnce(io, top, minutes, verb) {
     const qory = starts.homeQory(io, verb);
     if (!qory) return;
+    const install = repositorySettings.installOf(qory);
+    if (install.problem) throw new Missing(install.problem, install.more);
     const got = repositorySettings.fetchOf(qory);
     if (got.problem) throw new Missing(got.problem, got.more);
-    const root = lib.artifactFolder(io);
-    const marker = path.join(io.env.HOME || os.homedir(), FETCHED);
-    if (!got.fetch.length || fs.existsSync(marker)) return;
-    const record = newRecord(root);
-    const fetched = [];
+    const home = io.env.HOME || os.homedir();
+    const both = { minutes, verb };
+    const installs = install.install ? [install.install] : [];
+    runOnce(io, { ...both, kind: 'install', commands: installs,
+      marker: path.join(home, INSTALLED), cwd: () => git.top(Missing, io.cwd, io.env) });
+    runOnce(io, { ...both, kind: 'fetch', commands: got.fetch,
+      marker: path.join(home, FETCHED), cwd: () => top });
+  }
+
+  // runOnce runs each of commands of kind, install or fetch, before verb in the folder that
+  // cwd returns, until one fails, as prepareOnce says, unless marker exists or there is no
+  // command. It writes marker and the record of kind; a failed command exits 3 with its
+  // finding.
+  function runOnce(io, { kind, commands, marker, cwd, minutes, verb }) {
+    if (!commands.length || fs.existsSync(marker)) return;
+    const folder = cwd();
+    const record = newRecord(lib.artifactFolder(io));
+    const ran = [];
     let findings = [];
-    for (const command of got.fetch) {
-      const log = record.log(fetched.length);
-      const ran = runner.fetch({ cwd: top, when: `before ${verb}`, command, minutes, log,
+    for (const command of commands) {
+      const log = record.log(ran.length);
+      const got = runner.fetch({ cwd: folder, when: `before ${verb}`, command, minutes, log, kind,
         env: io.env, minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
-      fetched.push({ command, exit: ran.result.exit, signal: ran.result.signal,
-        timed_out: Boolean(ran.result.timedOut),
-        seconds: Math.round((ran.result.ms || 0) / 1000), log: path.basename(log) });
-      if (ran.findings.length) {
-        findings = ran.findings;
+      ran.push({ command, exit: got.result.exit, signal: got.result.signal,
+        timed_out: Boolean(got.result.timedOut),
+        seconds: Math.round((got.result.ms || 0) / 1000), log: path.basename(log) });
+      if (got.findings.length) {
+        findings = got.findings;
         break;
       }
     }
     const state = findings.length ? 'red' : 'green';
-    lib.writeJson(marker, { commands: fetched.map((one) => one.command), state }, 'HOME');
-    record.write({ verb: 'fetch', before: verb, state, fetch: fetched,
-      reasons: findings.flat(), logs: fetched.map((one) => one.log),
+    lib.writeJson(marker, { commands: ran.map((one) => one.command), state }, 'HOME');
+    record.write({ verb: kind, before: verb, state, [kind]: ran,
+      reasons: findings.flat(), logs: ran.map((one) => one.log),
       at: new Date().toISOString() });
     if (findings.length) {
       const error = new Missing(findings[0][0], findings[0].slice(1));
@@ -423,7 +441,7 @@ module.exports = (lib) => {
     } else {
       // On the fast track, run targeted runs the test command, with the limit of the full
       // suite: its exit status is the result.
-      if (full) fetchOnce(io, work.top, minutes, `run ${kind}`);
+      if (full) prepareOnce(io, work.top, minutes, `run ${kind}`);
       result = runner.fast({ cwd: work.top, kind: full ? 'test' : kind, verb: kind,
         command: row.command, minutes, logOf: record.log, env: io.env,
         words: full ? runner.planWords('test', { key: FULL }) : undefined,

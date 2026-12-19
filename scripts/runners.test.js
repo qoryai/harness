@@ -715,6 +715,83 @@ test('run targeted: the first check of a session runs qory.fetch, and the next o
   assert.deepEqual(records(other).map((one) => [one.verb, one.state]), [['fetch', 'red']]);
 });
 
+test('run targeted: the first check of a session runs qory.install, then qory.fetch', () => {
+  // Catches: a session whose tests run without the packages that the install command of
+  // qory.yaml installs, which the setup of the run installed in another container; an install
+  // after the fetch, which may need its packages, or before every check; and an install for
+  // an empty or absent qory.install, as an older qory or a repository with devcontainer.json
+  // writes it.
+  const dir = checkout();
+  const home = fs.mkdtempSync(path.join(tmp, 'install-'));
+  const plugin = composed.runHome(home);
+  const inputs = path.join(home, 'inputs.json');
+  const order = path.join(home, 'order.txt');
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  const tool = (code) => `${process.execPath} -e ${JSON.stringify(code)}`;
+  const note = (word) => tool(`require('fs').appendFileSync(${JSON.stringify(order)}, ` +
+    `${JSON.stringify(`${word} `)} + process.cwd() + '\\n')`);
+  const set = (qory) => fs.writeFileSync(inputs, JSON.stringify({ ...data,
+    qory: { ...data.qory, ...qory } }));
+  // The check notes its run too, so the order shows the install and the fetch before it.
+  write(dir, 'tests/a.test.js', "require('fs').appendFileSync(process.env.ORDER, 'check\\n');\n");
+  const env = { QORY_RUN_ID: 'run_1', ORDER: order };
+  const run = (at = dir) => call(at, ['run', 'targeted', '--inputs', inputs, 'tests/a.test.js'],
+    { plugin, env });
+  const top = fs.realpathSync(dir);
+  set({ install: note('install'), fetch: [note('fetch')] });
+  env.HOME = fs.mkdtempSync(path.join(tmp, 'home-'));
+  const first = run();
+  assert.equal(first.status, 0, first.out);
+  assert.equal(fs.readFileSync(order, 'utf8'), `install ${top}\nfetch ${top}\ncheck\n`);
+  const install = records(dir).find((one) => one.verb === 'install');
+  assert.deepEqual([install.before, install.state, install.install.map((one) => one.exit)],
+    ['run targeted', 'green', [0]]);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(env.HOME, '.cache', 'qory',
+    'installed.json'), 'utf8')).state, 'green');
+  // The next check of the session runs neither.
+  assert.equal(run().status, 0);
+  assert.equal(fs.readFileSync(order, 'utf8'), `install ${top}\nfetch ${top}\ncheck\ncheck\n`);
+  // With no qory.fetch the install still runs; an empty or absent qory.install runs nothing.
+  for (const [qory, notes] of [[{ install: note('install') }, `install ${top}\ncheck\n`],
+    [{ install: '' }, 'check\n'], [{}, 'check\n']]) {
+    set(qory);
+    fs.rmSync(order, { force: true });
+    env.HOME = fs.mkdtempSync(path.join(tmp, 'home-'));
+    const ran = run();
+    assert.equal(ran.status, 0, ran.out);
+    assert.equal(fs.readFileSync(order, 'utf8'), notes);
+    assert.equal(fs.existsSync(path.join(env.HOME, '.cache', 'qory', 'installed.json')),
+      'install' in qory && qory.install !== '');
+  }
+  // A failed install exits 3 with the report first, and runs no fetch and no check. The call
+  // again runs the fetch and the check, and no install.
+  const other = checkout();
+  write(other, 'tests/a.test.js', "require('fs').appendFileSync(process.env.ORDER, 'check\\n');\n");
+  set({ install: tool('process.exit(4)'), fetch: [note('fetch')] });
+  fs.rmSync(order, { force: true });
+  env.HOME = fs.mkdtempSync(path.join(tmp, 'home-'));
+  const failed = run(other);
+  assert.equal(failed.status, 3, failed.out);
+  assert.equal(failed.lines[0],
+    'Report to a member that the install command failed before run targeted.');
+  assert.match(failed.lines[1], /^ {2}It exited 4\. Its output is in \.reports\/runs\/\S+\.log\. .* is the install command of qory\.yaml\.$/);
+  assert.equal(fs.existsSync(order), false);
+  assert.deepEqual(records(other).map((one) => [one.verb, one.state]), [['install', 'red']]);
+  const again = run(other);
+  assert.equal(again.status, 0, again.out);
+  assert.equal(fs.readFileSync(order, 'utf8'), `fetch ${fs.realpathSync(other)}\ncheck\n`);
+  assert.deepEqual(records(other).filter((one) => one.verb !== 'run')
+    .map((one) => [one.verb, one.state]), [['install', 'red'], ['fetch', 'green']]);
+  // A qory.install that is no string stops the call before any command runs.
+  set({ install: ['npm ci'] });
+  env.HOME = fs.mkdtempSync(path.join(tmp, 'home-'));
+  const broken = run(other);
+  assert.equal(broken.status, 3, broken.out);
+  assert.deepEqual(broken.lines.slice(0, 2), ['Give --inputs the inputs.json that qory wrote ' +
+    'for the run.', '  qory.install in inputs.json is a list, not a string, so the install ' +
+    'command is unknown.']);
+});
+
 test('run targeted: green with one test, and a record of the commit, limit and counts', () => {
   const dir = checkout();
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js']);
