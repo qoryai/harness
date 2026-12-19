@@ -370,14 +370,13 @@ test('preflight: with an outbox folder, a missing part writes fault.json and the
   assert.equal(first, 'End the session with fault.json: the dev container has no browser.');
   assert.equal(fix, `The fix: ${P01.fix}`);
   assert.equal(kind, 'Kind: outside');
-  assert.equal(done.last, 'Checked the browser: 1 of 1 part is missing, and fault.json has ' +
-    'the fix of each, so the run stops.');
-  // The skills tell the session to stop the run on that last line.
+  // The last line is the line that ends the session, in the form of a stop of running-checks.
+  assert.equal(done.last, 'The run stopped at the app check, because the browser is missing.');
   for (const skill of ['software-factory/skills/running-checks',
     'browser-screens/skills/scripting-demos']) {
     const text = fs.readFileSync(path.join(MODULES, skill, 'SKILL.md'), 'utf8')
       .replace(/\s+/g, ' ');
-    assert.ok(text.includes('ends with "so the run stops."'), skill);
+    assert.ok(text.includes('starts with "The run stopped at"'), skill);
   }
   const reason = `${P01.text} ${P01.fix}`;
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(here.root, 'fault.json'), 'utf8')),

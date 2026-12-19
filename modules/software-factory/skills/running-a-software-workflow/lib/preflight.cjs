@@ -662,11 +662,17 @@ module.exports = (lib) => {
     };
     const findings = found.map((one, at) => `${first(one)}\n${one.why}\n` +
       `The fix${stop ? '' : ' of its point'}: ${points[at].fix}\nKind: ${KIND[one.kind]}`);
-    const parts = new Set(found.map((one) => one.part)).size;
+    const missing = [...new Set(found.map((one) => one.part))];
+    const parts = missing.length;
+    // With fault.json, the last line is the line that ends the session, as the line of a stop
+    // of running-checks/SKILL.md: "The run stopped at the app check, because <cause>."
+    if (stop) {
+      return { status: 1, findings, points, last: 'The run stopped at the app check, because ' +
+        `${joined(missing)} ${parts === 1 ? 'is' : 'are'} missing.` };
+    }
     return { status: 1, findings, points, last: `${checked}: ${parts} of ` +
       `${plural(did.length, 'part')} ${parts === 1 ? 'is' : 'are'} missing, and ` +
-      (stop ? 'fault.json has the fix of each, so the run stops.'
-        : 'points.json has a point run_again for each.') };
+      'points.json has a point run_again for each.' };
   }
 
   // scriptLimitMs returns the limit of the runner for the actions of a demo script: their

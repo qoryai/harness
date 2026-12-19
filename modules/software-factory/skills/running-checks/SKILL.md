@@ -153,7 +153,7 @@ With no `serve` command in the build plan, `preflight` checks the browser alone.
 
 When a part is missing, `preflight` exits 1, and you change no code. With `qory.outbox` in
 `--inputs`, it writes the fix of each missing part to `fault.json` of the artifact folder,
-and its last line ends with "so the run stops.": run `<skill folder>/checks.cjs end
+and its last line starts with "The run stopped at": run `<skill folder>/checks.cjs end
 <folder> --inputs <input file>`. Then, also when `end` is refused or fails, write no
 `points.json`, run no verdict command, and end the session with that last line. Otherwise it
 writes a point `run_again` with its fix to `points.json` of the artifact folder for each:

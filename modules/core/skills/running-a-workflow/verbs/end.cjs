@@ -27,7 +27,7 @@ const { openQuestions, pointCheck, pointsType } = require('../types/points.cjs')
 const END_TRIES = 3;
 
 // The reason that end writes to fault.json in the outbox when the session recorded no verdict
-// and the third failed check has no point for a member, with finding, its first finding.
+// at the third failed check, as stops lists, with finding, its first finding.
 const FAULT_UNFIXED = (finding) => 'The run stopped at the end check, because the session ' +
   `could not fix this in ${END_TRIES} checks: ${finding}`;
 
