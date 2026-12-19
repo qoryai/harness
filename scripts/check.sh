@@ -1916,6 +1916,15 @@ for line in 'web_search = "disabled"' '[[hooks.Stop]]' 'hooks/end-gate-codex.cjs
 		fail "core: harness compose --runtime codex writes $line into $CORE_CODEX"
 	pass "core: harness compose --runtime codex writes $line into config.toml"
 done
+# qory writes the read_denied_commands of software-factory as Codex rules only into the
+# Codex home of a walled run of a read workflow, at the run's start. A compose, which is the
+# home of every other run, has no rules file and no prefix_rule.
+if [ -z "$(find "$TMP/software/.qory/harness/codex" -name '*.rules' 2>/dev/null)" ] &&
+	! grep -Fq 'prefix_rule' "$CODEX_CONFIG" 2>/dev/null; then
+	pass "harness compose --runtime codex writes no Codex rules of read_denied_commands"
+else
+	fail "harness compose --runtime codex writes no Codex rules of read_denied_commands under $TMP/software/.qory/harness/codex"
+fi
 
 # Gemini CLI and OpenCode have no workflow commands to list. The compose for each of them
 # must still exit 0.
@@ -3588,6 +3597,24 @@ process.exit(settings.disableAllHooks === false ? 0 : 1);
 ' "$TMP/software/.qory/harness/claude/settings.json" ||
 	fail "the settings composed for the software stack on claude set disableAllHooks to false"
 pass "the settings composed for the software stack on claude set disableAllHooks to false"
+# qory adds Bash(<words> *) and Bash(<words>) for each command of read_denied_commands only to
+# the settings of a run of a read workflow, at the run's start. The composed settings, which
+# every other run starts from, deny none of them. The list has 86 commands, so the check
+# cannot pass on an empty list.
+OUT=
+DENIED=$(awk '/^read_denied_commands:$/ { on = 1; next }
+	on && /^[^ #]/ { on = 0 }
+	on && /^  - \[/ { sub(/^  - \[/, ""); sub(/\]$/, ""); gsub(/, /, " "); print }' \
+	"$ROOT/modules/software-factory/qory-module.yaml")
+[ "$(printf '%s\n' "$DENIED" | grep -c .)" -eq 86 ] ||
+	fail "read_denied_commands of software-factory has 86 commands"
+COMPOSED_DENY=$(permission_rules "$TMP/software/.qory/harness/claude/settings.json" deny)
+OUT=$(printf '%s\n' "$DENIED" | while IFS= read -r words; do
+	printf '%s\n' "$COMPOSED_DENY" | grep -Fx -e "Bash($words *)" -e "Bash($words)"
+done)
+[ -z "$OUT" ] ||
+	fail "the settings composed for the software stack on claude deny no command of read_denied_commands"
+pass "the settings composed for the software stack on claude deny no command of read_denied_commands"
 # core_claude_settings FILE: the composed Claude settings FILE have what the settings of core
 # add: the Stop hook, the PreToolUse hook of the tool guard for the tools it reads, with
 # onFailure "block" on each PreToolUse command hook, its PostToolBatch
