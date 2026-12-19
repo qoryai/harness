@@ -1143,6 +1143,29 @@ const ledgerAt = (dir, base) => write(dir, '.qory/artifacts/.reports/build-ledge
     replays: 0, started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' }],
   escalations: [] }));
 
+test('run --start: the install runs in the checkout, not in the copy of the start commit', () => {
+  // Catches: an install into the copy at the start commit, which run removes after the check,
+  // so the packages are missing in the checkout.
+  const dir = checkout();
+  const start = sh(dir, 'rev-parse', 'HEAD');
+  commitFiles(dir, 'change', { 'src/b.js': 'exports.b = 1;\n' });
+  ledgerAt(dir, start);
+  const home = fs.mkdtempSync(path.join(tmp, 'install-start-'));
+  const plugin = composed.runHome(home);
+  const inputs = path.join(home, 'inputs.json');
+  const order = path.join(home, 'order.txt');
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  const note = `${process.execPath} -e ${JSON.stringify(`require('fs').appendFileSync(` +
+    `${JSON.stringify(order)}, process.cwd() + '\\n')`)}`;
+  fs.writeFileSync(inputs, JSON.stringify({ ...data, qory: { ...data.qory, install: note } }));
+  const env = { QORY_RUN_ID: 'run_1', HOME: fs.mkdtempSync(path.join(tmp, 'home-')) };
+  const ran = call(dir, ['run', 'targeted', '--inputs', inputs, '--start', 'tests/a.test.js'],
+    { plugin, env });
+  assert.equal(ran.status, 0, ran.out);
+  assert.match(ran.lines.at(-1), /^Ran targeted on the start commit [0-9a-f]{12}: green, 1 test\.$/);
+  assert.equal(fs.readFileSync(order, 'utf8'), `${fs.realpathSync(dir)}\n`);
+});
+
 test('run --start: runs the check in a copy of the start commit with the ignored files, and ' +
   'removes it', () => {
   const { dir, start, head } = startRepo();
@@ -8722,6 +8745,20 @@ test('run in a review session: no kind runs a command from the checkout, with or
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.step]),
     [['green', 'ac-1-1'], ['green', 'ac-2-1']]);
+  // With qory.install in the home, run locked runs no install either: the containers that ran
+  // the locked checks before the session ran the install of the lock.
+  const installing = verifyRun(dir);
+  installing.env.QORY_RUN_ID = '';
+  installing.env.HOME = fs.mkdtempSync(path.join(tmp, 'home-'));
+  stepResults(dir, installing.folder);
+  const file = path.join(installing.home, 'inputs.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, JSON.stringify({ ...data, qory: { ...data.qory,
+    install: `${process.execPath} -e "process.exit(4)"` } }));
+  const judged = call(dir, ['run', 'locked'], installing);
+  assert.equal(judged.status, 0, judged.out + judged.err);
+  assert.equal(records(dir).some((one) => one.verb === 'install'), false);
+  assert.equal(fs.existsSync(path.join(installing.env.HOME, '.cache', 'qory')), false);
   const unset = verifyRun(dir, { runId: null });
   stepResults(dir, unset.folder);
   assert.deepEqual(call(dir, ['run', 'locked'], unset).lines.slice(0, 2), ['Restore ' +

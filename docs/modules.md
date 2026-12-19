@@ -171,8 +171,8 @@ check that runs the project's tests.
 
 The setup of a run installs the packages in a separate container, so the agent's container
 may lack them. qory passes the install command of `qory.yaml` as `qory.install`, or `""`
-when the repository has `devcontainer.json`. Before the fetch, the verb `run` runs
-`qory.install` once per session at the top of the checkout. An empty or absent
+when there is none or the repository has `devcontainer.json`. Before the fetch, the verb
+`run` runs `qory.install` once per session at the top of the checkout. An empty or absent
 `qory.install` runs nothing. A failed install, like a failed fetch, stops the check with a
 line to report it. The next call runs the fetch and the check, and not the install again.
 
