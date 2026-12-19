@@ -159,7 +159,8 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       "Further repositories: yes" or "no", the step's id, and the row of the deliverable, or
       the finding quoted: its `Fix first:` or `Left unfixed:` line or text, the `replies`
       and `disputed` of an open finding, the path of its file, and the line of "The files of
-      a change request".
+      a change request". Pass the notes unchanged: never tell the agent to follow a
+      criterion or the build plan over a note.
       From the second attempt on, also pass the lines of each red call before, quoted, and
       the last report of each earlier attempt.
    3. Check its report, `<folder>/.reports/<agent>-<n>.md`. The line `Blocked: needs a

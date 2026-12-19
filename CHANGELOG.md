@@ -4622,6 +4622,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When a member's note lists a criterion of the step in its `criteria` and asks for other
+  words, the developer and the debugger change no file and report `Blocked: needs a change
+  to criterion <ac-N>: a member's note asks for <what the note asks>`, so the run goes back
+  to the plan. The planner changes the criterion to what the note asks, and Implement plan
+  passes the notes unchanged. An acceptance check asserts no value that another criterion
+  states. Before, the run built the approved criterion and the old build plan over the note.
 - An acceptance check keeps its build copies and temporary files in the system's temporary
   folder. Before, a check could copy dependencies as hard links under `.qory`, so qory
   committed and pushed nothing.
