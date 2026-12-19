@@ -2859,6 +2859,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and a spec has at most 1,500 words without its sources. A `### Versions` part and a
   proposal's move to newer versions list each package as old → new. A proposal part needs
   no picture.
+- Every Markdown text that members read follows the section "Markdown that members read" of
+  `artifact-text`: the point first, a heading per part with short points, bold key words,
+  quotes set apart, and a table only for a grid, with no column of how things are today and
+  no "None" for what is new. That covers the documents, the context of a question, a reply,
+  demo scenarios, the walkthrough, the build plan and the text of a change. A heading, line,
+  section or table whose form a skill sets, because a program reads it, keeps that form.
 - The proof of a Python file runs the `python3` of the PATH, 3.9 or later, in place of
   `/usr/bin/python3`, and the proof of a shell file needs `/bin/bash` 5.0 or later. An older
   one stops the check with exit 3 and "Run the proof where <interpreter> <version> or later
