@@ -2751,8 +2751,9 @@ test('film: a film in a session has the highlight of inputs.json, and else the h
 });
 
 test('film steps: each film has the highlight of --highlight, and else the harness\'s', async () => {
-  // Catches: a step film that drops the colour that lock wrote into its command.
-  const here = await faked('ok', FAKE_FFMPEG);
+  // Catches: a step film that drops the colour that lock wrote into its command. ffmpeg fails,
+  // so no later call of ffmpeg writes in the folder of the test.
+  const here = await faked('ok', FAILING_FFMPEG);
   const inputs = path.join(tmp, `inputs-${++folders}`);
   const one = scenario('scenario-1', 'film', ...ORDERS);
   const file = path.join(inputs, 'demo-script', 'scenario-1', 'v1', 'scenario-1.json');
