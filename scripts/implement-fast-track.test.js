@@ -171,6 +171,7 @@ const FAST = named(require(path.join(SOFTWARE,
 // are the steps for the member.
 const KIND_TEXT = (kind, changes) => `The change is not ${kind}: ${changes} of another kind.`;
 const AREA_TEXT = (area) => `The change touches ${area}, a sensitive area.`;
+const TRACK_TEXT = `The approved proposal has no ${FAST} change.`;
 
 test('a change that is not for the fast track goes to a member: the skill lists the three cases, the report and the points', () => {
   const text = section(WORKFLOW, 'Escalation');
@@ -1416,6 +1417,46 @@ test('with no case of an escalation, report-build --fast --escalate writes no fi
   // --escalate comes only after --fast.
   const wrong = call('report-build', '--escalate', ...I(w));
   assert.equal(wrong.status, 2, wrong.out + wrong.err);
+});
+
+test('a proposal with no Fast track change goes to a member before any step: ' +
+  'one point, no report', () => {
+  const order = section(WORKFLOW, 'The order of the run');
+  inOrder(order, 'Type none of the commands of `## Commands`.',
+    'When `## Track` has no line "Fast track: <kind>. <exact change>", start no agent and ' +
+    'begin no step. Run `<skill folder>/checks.cjs report-build --fast --escalate --inputs ' +
+    '<inputs>`', 'end as "Points" of `running-a-workflow` lists, from its `check points` on, ' +
+    'with that `points.json`, and no other point.', 'Run `findings open');
+  const w = work();
+  const standard = read(w.start, 'proposal/main/v1/proposal.md')
+    .replace(/Fast track: .*\n\nReason: .*\n/, 'Standard track.\n');
+  assert.match(standard, /\n## Track\n\nStandard track\.\n\n## Commands\n/);
+  for (const root of [w.artifacts, w.store, w.start]) {
+    fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), standard);
+  }
+  const call = session(w);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  // Without --escalate the verb still refuses the run.
+  assert.equal(call('report-build', '--fast', ...I(w)).status, 3);
+  const built = call('report-build', '--fast', '--escalate', ...I(w));
+  assert.equal(built.status, 0, built.out + built.err);
+  assert.equal(built.lines.at(-1), 'Wrote points.json for the case track.');
+  const points = path.join(w.artifacts, 'points.json');
+  assert.deepEqual(JSON.parse(read(points)), [{ text: TRACK_TEXT, action: 'run_again' }]);
+  assert.equal(fs.existsSync(path.join(w.artifacts, 'build-report.md')), false);
+  assert.equal(fs.existsSync(path.join(w.artifacts, '.reports/build-ledger.json')), false);
+  const sound = call('check', 'points', points);
+  assert.equal(sound.status, 0, sound.out + sound.err);
+  const ended = call('end', w.artifacts, '--inputs', withOutput(w));
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
+    [`run verdict escalate --points ${points}`]);
+  // With another member track, the run is on the standard track, and --escalate refuses it too.
+  const other = work({ track: 'standard' });
+  const refused = session(other)('report-build', '--fast', '--escalate', ...I(other));
+  assert.equal(refused.status, 3, refused.out + refused.err);
+  assert.equal(refused.lines[0], 'Run report-build without --fast.');
 });
 
 test('a red lint check ends the session after the proof passed', () => {

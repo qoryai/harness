@@ -488,11 +488,11 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:38-43`, `:97-105`). With the change built
+(`skills/workflow-implement-fast-track/SKILL.md:43-48`, `:102-110`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
-request under `## Left out` (`:78-91`).
+request under `## Left out` (`:83-96`).
 
 ## The fast track
 
@@ -509,6 +509,10 @@ is `{track: fast-track}`.
   clean review leaves the loop. A second review with a blocking finding open ends
   `changes-requested` (`skills/workflow-review-fast-track/SKILL.md:61-63`), and the
   stage ends with `round_limit`, for a member.
+- When `## Track` of the approved proposal has no Fast track change, such as "Standard
+  track.", `implement-fast-track` starts no agent and ends with `escalate` and one point,
+  which `report-build --fast --escalate` writes: "The approved proposal has no Fast track
+  change." (`skills/workflow-implement-fast-track/SKILL.md:36-40`).
 - A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
   lists.
 - The loops of `plan-implementation` and `write-acceptance-checks` have `unless`
@@ -605,7 +609,7 @@ holds them.
   the pictures of the first folder with a screen file, with `film pages --folder`. `prove`,
   `report-build --fast` and the check of `pull-request` prove each folder, and a folder with
   no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:33-35`, `:76-85`, `:117-119`,
+  (`skills/workflow-implement-fast-track/SKILL.md:33-35`, `:81-90`, `:122-124`,
   `skills/running-a-software-workflow/lib/proof.cjs:489-516`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough
