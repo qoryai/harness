@@ -3042,12 +3042,6 @@ test('ledger: an input that cannot be read exits 3', () => {
   assert.equal(missing.status, 3);
   assert.equal(missing.lines[0], 'Name input files that exist and can be read.');
   assert.match(missing.lines[1], /^ {2}".*" cannot be read\./);
-  // Not a checkout of git.
-  const bare = session({ ...w, repo: fresh('plain') }, { cwd: fresh('plain') });
-  const none = bare('resume');
-  assert.equal(none.status, 3, none.out);
-  assert.deepEqual(none.lines.slice(0, 2), ['Run step and resume in the checkout of the work.',
-    '  git rev-parse HEAD failed in the working folder.']);
   // A failed pull.
   fs.writeFileSync(path.join(w.bin, 'fail-pull'), '');
   const pull = session(w)('resume');
@@ -3608,6 +3602,22 @@ test('ledger: resume records no head of a folder with no checkout, and a step th
   const late = step();
   assert.equal(late.status, 3, late.out);
   assert.match(late.out, /^Run checks\.cjs resume, then step begin again\./);
+});
+
+// Catches a resume that stops in a working folder with no checkout, such as the empty,
+// read-only folder that qory gives a review session, and a step that begins there.
+test('ledger: resume in a working folder with no checkout records no head, and a step stops', () => {
+  const w = work();
+  const empty = fresh('empty');
+  fs.chmodSync(empty, 0o555);
+  const call = resumed(w, { cwd: empty });
+  const mark = JSON.parse(fs.readFileSync(path.join(call.artifacts, '.reports', 'ledger.json'),
+    'utf8'));
+  assert.deepEqual(mark.origin, {});
+  const none = begin(call, w, 'deliverable:d-1');
+  assert.equal(none.status, 3, none.out);
+  assert.deepEqual(none.lines.slice(0, 2), ['Run step and resume in the checkout of the work.',
+    '  git rev-parse HEAD failed in the working folder.']);
 });
 
 // originHead returns the first 12 digits of the head of the folder name that resume of call
