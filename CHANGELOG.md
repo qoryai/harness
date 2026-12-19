@@ -4622,6 +4622,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A reviewer of questions raises no finding on the question, options or context of a
+  question that stays answered or stays decided: the writer may not change them, so such a
+  finding stopped the run.
 - A build whose checkout lacks the commit of the acceptance lock goes back to its plan with
   the point "The approved acceptance checks were lost.": `go-back` reads the line `Blocked:
   needs the acceptance checks written again` or the line `Write the acceptance checks again:`
