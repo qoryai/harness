@@ -13286,6 +13286,23 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'the line of the stop and no more calls.'));
 });
 
+test('Failures: a push still refused and rules that cannot load stop the run in each workflow',
+  () => {
+  // Catches: a store that refuses a push three times, or a harness whose rules do not load,
+  // sent to a member as a point. Neither has a fix in the workspace or the repository.
+  const read = (name) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', name,
+    'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const STOP = 'stop the run as "Failures" of `running-a-workflow` lists, with ';
+  for (const [name, line] of [
+    ['workflow-verify-implementation', '"The run could not push its verification."'],
+    ['workflow-implement-fast-track', '"The run could not push its build report."'],
+    ['workflow-record-demos', '"The run could not push its demo evidence."']]) {
+    assert.ok(read(name).includes(STOP + line), name);
+  }
+  assert.ok(read('workflow-analyze-request').includes('`run-artifacts` cannot be loaded: stop ' +
+    'the run with "The run could not load the rules it needs, so it pushed no proposal."'));
+});
+
 test('The end: the result on the Run page claims only what the records show', () => {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8');

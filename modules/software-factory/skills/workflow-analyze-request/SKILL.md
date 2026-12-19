@@ -226,8 +226,8 @@ defines them, end the run.
 
 Before the first push, push nothing and end with one of these lines:
 
-- `run-artifacts` cannot be loaded: "The run could not load the rules it needs, so it pushed
-  no proposal."
+- `run-artifacts` cannot be loaded: stop the run with "The run could not load the rules it
+  needs, so it pushed no proposal."
 - A report's "Blocked:" line starts with `input file`: stop the run with "The run could not
   read the ticket's input file, so it pushed no proposal."
 - The first pull fails: stop the run with "The run could not pull the artifacts of the work

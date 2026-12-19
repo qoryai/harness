@@ -4701,9 +4701,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A start of an agent that fails, a `Blocked:` line of a form that no skill of the workflow
   lists, an input file that cannot be read, a first pull that fails, a push that is still
   refused or a later step that fails stop the run with `fault.json`, as a stop of the checks
-  script does, so that the run pauses as a problem in Qory. So do a store that lacks the
-  newest acceptance lock, a preflight that exits 3 while demo scripts are written, and a
-  film that lacks a tool. Before, each became a point for a member, some with the fix "Tell
+  script does, so that the run pauses as a problem in Qory, in each workflow. So do rules
+  of the run that cannot be loaded, a store that lacks the newest acceptance lock, a
+  preflight that exits 3 while demo scripts are written, and a film that lacks a tool. Before, each became a point for a member, some with the fix "Tell
   the person who runs Qory.".
 - A project that moves to a newer Playwright gets the Chromium build that the new version
   needs. The module `playwright` sets `fetch` in `qory-module.yaml` to

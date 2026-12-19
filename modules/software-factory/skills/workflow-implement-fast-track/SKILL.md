@@ -271,9 +271,9 @@ Do this section after the last step of the session that ended done or replayed.
    `running-a-workflow` list, with step 3 as the `check`:
    `<qory> artifact push build-report <folder>/build-report.md`. When the push fails, run
    steps 2 and 3 again, then push again, at most twice more. When the third push also
-   fails, run `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, then end
-   with "The run could not push its build report." as "Points" of `running-a-workflow`
-   lists. When `--drop` exits with 3, end as "Failures" lists for the checks script
+   fails, run `<skill folder>/checks.cjs report-build --drop --inputs <inputs>`, then stop
+   the run as "Failures" of `running-a-workflow` lists, with "The run could not push its
+   build report." When `--drop` exits with 3, end as "Failures" lists for the checks script
    instead.
 
 ## The end
