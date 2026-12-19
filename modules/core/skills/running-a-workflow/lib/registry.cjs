@@ -109,6 +109,8 @@ const LIBRARY = Object.freeze({
   reviewerFindings: require('../verbs/findings.cjs').reviewerFindings,
   readLimited: require('../verbs/findings.cjs').readLimited,
   outboxFolder: require('./outbox.cjs').outboxFolder,
+  FAULT: require('./outbox.cjs').FAULT,
+  faultFile: require('./outbox.cjs').faultFile,
   OUTBOX_FIX: require('./outbox.cjs').OUTBOX_FIX,
   outboxLinked: require('./outbox.cjs').linked,
   readOutputs: require('./outbox.cjs').readOutputs,

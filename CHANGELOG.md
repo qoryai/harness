@@ -4686,6 +4686,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `preflight` with an outbox folder in `--inputs` writes the fix of each missing part, such
+  as no browser or an app that did not start, to `fault.json`, and the session stops the run
+  with it. Before, each part became a point for a member. With no outbox folder, it still
+  writes the points.
 - A start of an agent that fails, and a `Blocked:` line of a form that no skill of the
   workflow lists, stop the run with `fault.json`, as a stop of the checks script does, so
   that the run pauses as a problem in Qory. Before, each became a point for a member, some

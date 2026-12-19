@@ -352,6 +352,61 @@ test('preflight: no browser writes the point of the browser, and with no serve c
   assert.equal(found.last, passed.last);
 });
 
+// A missing part is a fault of the factory, not a decision for a member: with an outbox
+// folder in the inputs of the run, the preflight writes fault.json in place of points, and the
+// end check stops the run with it, also beside a point that the member would else decide on.
+test('preflight: with an outbox folder, a missing part writes fault.json and the run stops', () => {
+  const here = checkout();
+  const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
+  fs.mkdirSync(outbox, { recursive: true });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
+  const member = { text: 'The proposal does not state which customers see the new price.',
+    action: 'run_again' };
+  fs.writeFileSync(path.join(here.root, 'points.json'), JSON.stringify([member]));
+  const done = run(here, { serve: null, inputs }, { browsers: [path.join(tmp, 'no-browser')] });
+  assert.equal(done.status, 1);
+  const [first, , fix, kind] = done.findings[0].split('\n');
+  assert.equal(first, 'End the session with fault.json: the dev container has no browser.');
+  assert.equal(fix, `The fix: ${P01.fix}`);
+  assert.equal(kind, 'Kind: outside');
+  assert.equal(done.last, 'Checked the browser: 1 of 1 part is missing, and fault.json has ' +
+    'the fix of each, so the run stops.');
+  // The skills tell the session to stop the run on that last line.
+  for (const skill of ['software-factory/skills/running-checks',
+    'browser-screens/skills/scripting-demos']) {
+    const text = fs.readFileSync(path.join(MODULES, skill, 'SKILL.md'), 'utf8')
+      .replace(/\s+/g, ' ');
+    assert.ok(text.includes('ends with "so the run stops."'), skill);
+  }
+  const reason = `${P01.text} ${P01.fix}`;
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(here.root, 'fault.json'), 'utf8')),
+    { reason });
+  // The points.json of the member stays as it was: the preflight adds no point.
+  assert.deepEqual(points(here.root), [member]);
+  // The end check writes the fault to the outbox and runs no verdict, so the run pauses.
+  const { args, env } = stub();
+  const ended = call(['end', here.root, '--inputs', inputs], { env, plugin: RUN_PLUGIN });
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  assert.match(ended.err, /Checked fault\.json, so the run stops: wrote it to the outbox/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+    { reason });
+  assert.equal((fs.existsSync(args) ? fs.readFileSync(args, 'utf8') : '').split('\n')
+    .filter((line) => line.startsWith('run verdict')).length, 0);
+  // A retry that passes removes the fault.json that the preflight wrote.
+  const passed = run(here, { serve: null, inputs }, { browsers: [process.execPath] });
+  assert.equal(passed.status, 0);
+  assert.equal(fs.existsSync(path.join(here.root, 'fault.json')), false);
+  assert.deepEqual(points(here.root), [member]);
+  // A fault.json that another step wrote stays.
+  const other = { reason: 'The run stopped at the check of the plan, because its format ' +
+    'checks could not start.' };
+  fs.writeFileSync(path.join(here.root, 'fault.json'), JSON.stringify(other));
+  assert.equal(run(here, { serve: null, inputs }, { browsers: [process.execPath] }).status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(here.root, 'fault.json'), 'utf8')),
+    other);
+});
+
 test('preflight: with no browser, the app of the serve command still starts and is checked',
   async () => {
     const here = checkout();

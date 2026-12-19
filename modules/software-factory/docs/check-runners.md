@@ -349,7 +349,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:573-576`, `:643-649`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:606-609`, `:686-692`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -358,12 +358,12 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:561-576`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:593-609`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:714-715`, `:1185-1186`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
-`skills/running-a-software-workflow/lib/preflight.cjs:661-663`).
+`skills/running-a-software-workflow/lib/preflight.cjs:704-706`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:182-195`). The command can still

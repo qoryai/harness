@@ -81,7 +81,9 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
    "Failures" lists, with the first line that `check` printed as the cause.
 7. Before the first run of a script in this session, run
    `<skill folder>/checks.cjs preflight --inputs <inputs>` once, until it exits with 0.
-   - With 1, run `step end <step> failed`, run
+   - With 1 and a last line that ends with "so the run stops.", `preflight` wrote
+     `fault.json`: run `step end <step> failed`, and end as `running-checks` lists for it.
+   - With any other 1, run `step end <step> failed`, run
      `check points` on the `points.json` that it wrote, and end the run with those points,
      as "Points" of `running-a-workflow` lists.
    - With 3, run `step end <step> failed`, and end as "Points" lists, with "The run stopped
