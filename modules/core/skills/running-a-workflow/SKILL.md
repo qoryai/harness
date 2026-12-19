@@ -325,9 +325,8 @@ format rules, so the run pushed no <output>."
 
 Each agent writes its report to `<folder>/.reports/<agent>-<n>.md`, where `<agent>` is the
 agent's name without the runtime's prefix, such as `questions-writer`, and `<n>` counts that
-agent's reports in this run from 1. Never put a role in place of the name, such as
-`developer` for `software-developer`: the tool guard lets the agent write only the file of
-its name. After the agent returns, run
+agent's reports in this run from 1. Never put the agent's role in place of its name: the
+tool guard lets the agent write only the file of its name. After the agent returns, run
 `checks.cjs report <agent> <that file>`. When its last line ends with "then run report
 again.", write the report that the agent returned to that file, whole and unchanged, and run
 `report` again.
