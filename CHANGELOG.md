@@ -4622,6 +4622,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- An acceptance check keeps its build copies and temporary files in the system's temporary
+  folder. Before, a check could copy dependencies as hard links under `.qory`, so qory
+  committed and pushed nothing.
 - A review session writes the lists of the changed files in its reports folder,
   `qory.review_session.reports`, the one folder it may write, and `points.json` in `session/`
   there, since qory reads each `.json` file at the top as a reviewer's report. `check points`,
