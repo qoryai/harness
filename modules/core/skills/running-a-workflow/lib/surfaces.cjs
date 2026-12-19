@@ -3,7 +3,8 @@
 // schemas/surface-rules.schema.json: rows that each map a glob to a surface, the part of the
 // product that a file of a change reaches, such as browser-screens. A rule says only what a
 // file reaches. A file that no rule matches is unknown. One module of the harness may have
-// demo_surface in the file: the surface that the demo scripts of Build run on.
+// demo_surface in the file: the surface that the demo scripts of Build run on. It counts only
+// when the hash of the module's folder is in core's trusted-checks.json.
 'use strict';
 
 const fs = require('node:fs');
@@ -93,16 +94,28 @@ function readRules(plugin) {
 // readDemoSurface returns the demo surface of the composed harness, the demo_surface of the one
 // file of readFiles that has it, as { module, surface, skill, address, scriptSchema, replay,
 // references }, with scriptSchema and replay as absolute paths, and references
-// { scriptSchema, replay } as the file has them, or null when no file has one. replay is the
-// file that moduleFiles of lib/registry.cjs lists in the folder replay of its module, with
-// trusted the hashes that moduleFiles takes, by default core's: the program that runs is the
-// stack's own. verb is the verb of the line for a call with no home.
+// { scriptSchema, replay } as the file has them, or null when no file has one. trusted is the
+// list of hashes, by default core's. A file counts only when treeHash of lib/registry.cjs of its
+// module's folder is in trusted, so the demo surface of a module of the workspace counts for
+// nothing. replay is the file that moduleFiles of lib/registry.cjs lists in the folder replay
+// of its module, with trusted: the program that runs is the stack's own. verb is the verb of
+// the line for a call with no home.
 // Two files with demo_surface, a reference that is no regular file, a replay in no trusted
 // folder, a skill with no SKILL.md in the module, and a pattern that is no regular expression
 // throw a Missing.
 function readDemoSurface(plugin, verb, trusted) {
   const { home, files } = readFiles(plugin, verb);
-  const held = files.filter(({ data }) => data.demo_surface);
+  // registry.cjs requires this file, so it is required here, once both are loaded.
+  const registry = require('./registry.cjs');
+  const list = trusted || registry.readTrusted();
+  const hashed = (folder) => {
+    try {
+      return list.includes(registry.treeHash(folder));
+    } catch {
+      return false;
+    }
+  };
+  const held = files.filter(({ data, folder }) => data.demo_surface && hashed(folder));
   if (!held.length) return null;
   if (held.length > 1) {
     throw new Missing('Keep demo_surface in the surface rules of one module, then compose the ' +
@@ -125,9 +138,7 @@ function readDemoSurface(plugin, verb, trusted) {
   };
   const scriptSchema = regular(demo.script_schema);
   const [owner, , program] = demo.replay.split('/');
-  // registry.cjs requires this file, so it is required here, once both are loaded.
-  const trustedReplay = require('./registry.cjs')
-    .moduleFiles(plugin, 'replay', trusted)
+  const trustedReplay = registry.moduleFiles(plugin, 'replay', list)
     .find((one) => one.module === owner && `${one.name}.cjs` === program);
   if (!trustedReplay) {
     throw fault(`replay ${demo.replay} is no file of a folder replay that the harness trusts`);

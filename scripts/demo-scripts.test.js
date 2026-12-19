@@ -1121,7 +1121,8 @@ test('demo check refuses a step that opens an address outside the App address', 
 });
 
 // surfaceHome returns the plugin folder of a composed home whose browser-screens is a copy
-// with demo_surface changed by change, and with the text of each name of files in its folder.
+// with demo_surface changed by change, and with the text of each name of files in its folder,
+// and the dependencies of a call with trusted, core's list with the hash of that copy.
 function surfaceHome(change, files = {}) {
   const root = fs.mkdtempSync(path.join(tmp, 'surface-home-'));
   const plugin = homes.compose(root);
@@ -1136,7 +1137,9 @@ function surfaceHome(change, files = {}) {
   const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
   change(rules.demo_surface);
   fs.writeFileSync(file, JSON.stringify(rules));
-  return plugin;
+  const { readTrusted, treeHash } =
+    require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs'));
+  return { plugin, deps: { trusted: [...readTrusted(), treeHash(module)] } };
 }
 
 test('demo check compares no open with the App address on a surface whose address is none',
@@ -1146,9 +1149,10 @@ test('demo check compares no open with the App address on a surface whose addres
         { do: 'open', url: 'https://other.example/x' }];
     });
     plan(root, 'http://localhost:3000');
-    const got = call(root, ['demo', 'check'], surfaceHome((demo) => {
+    const home = surfaceHome((demo) => {
       demo.address = { kind: 'none' };
-    }));
+    });
+    const got = call(root, ['demo', 'check'], home.plugin, home.deps);
     assert.equal(got.status, 0, got.out);
     assert.deepEqual(got.lines, [LOAD,
       'Write the demo script of scenario-1, scenario-2, from version 1 of the demo scenarios.']);
@@ -1156,19 +1160,17 @@ test('demo check compares no open with the App address on a surface whose addres
 
 test('demo check and the check of demo-script refuse an action that the surface refuses', () => {
   // The surface allows only wait: the click of scenario-1 is a fault.
-  const plugin = surfaceHome(() => {});
-  const actionsFile = path.join(path.dirname(plugin), 'browser-screens', 'schemas',
-    'browser-actions.schema.json');
-  const only = JSON.parse(fs.readFileSync(actionsFile, 'utf8'));
+  const actions = 'schemas/browser-actions.schema.json';
+  const only = JSON.parse(fs.readFileSync(path.join(MODULES, 'browser-screens', actions), 'utf8'));
   only.oneOf = [{ $ref: '#/$defs/wait' }];
-  fs.writeFileSync(actionsFile, JSON.stringify(only));
+  const { plugin, deps } = surfaceHome(() => {}, { [actions]: JSON.stringify(only) });
   const root = drafted(['scenario-1']);
-  const got = call(root, ['demo', 'check'], plugin);
+  const got = call(root, ['demo', 'check'], plugin, deps);
   assert.equal(got.status, 0, got.out);
   assert.equal(got.lines[0], 'Use only the actions of browser-screens in scenario-1, then run ' +
     'demo write scenario-1.');
   const pushed = call(root, ['check', 'demo-script', path.join(root, DRAFT('scenario-1'))],
-    plugin);
+    plugin, deps);
   assert.equal(pushed.status, 0, pushed.out);
   assert.equal(pushed.lines[0], 'Write /setup/0 of scenario-1.json in exactly one of its 1 forms.');
 });
@@ -1325,13 +1327,13 @@ function noneCheckout() {
 }
 
 test('demo run on a surface whose address is none gives the replay program no address', () => {
-  const plugin = surfaceHome((demo) => { demo.address = { kind: 'none' }; });
+  const { plugin, deps } = surfaceHome((demo) => { demo.address = { kind: 'none' }; });
   const runner = path.join(fs.mkdtempSync(path.join(tmp, 'runner-')), 'replay.cjs');
   fs.writeFileSync(runner, NONE_REPLAY);
   const root = drafted();
   plan(root, 'http://localhost:3000');
   const git = noneCheckout();
-  const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { cwd: git,
+  const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { ...deps, cwd: git,
     preflight: { runner } });
   assert.equal(got.status, 0, got.out + got.err);
   assert.match(got.lines.at(-1), /^Ran scenario-1 with video off: 2 steps passed\./);
@@ -1340,12 +1342,13 @@ test('demo run on a surface whose address is none gives the replay program no ad
 });
 
 test('demo run runs no replay program outside a folder replay that the harness trusts', () => {
-  const plugin = surfaceHome((demo) => { demo.replay = 'browser-screens/replay/run.cjs'; },
-    { 'replay/run.cjs': NONE_REPLAY });
+  const { plugin, deps } = surfaceHome((demo) => {
+    demo.replay = 'browser-screens/replay/run.cjs';
+  }, { 'replay/run.cjs': NONE_REPLAY });
   const root = drafted();
   plan(root, 'http://localhost:3000');
   const git = noneCheckout();
-  const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { cwd: git });
+  const got = call(root, ['demo', 'run', 'scenario-1'], plugin, { ...deps, cwd: git });
   assert.equal(got.status, 3, got.out);
   assert.equal(got.lines[0], 'Fix the surface rules of a module, then compose the harness with ' +
     'qory again.');

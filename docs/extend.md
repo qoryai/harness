@@ -305,7 +305,9 @@ screens in a browser. `film pages` takes its pictures in a browser.
 
 A demo surface is the part of the product that the demo scripts of Build run on, such as
 `browser-screens`, the screens in a browser. One module of the harness has it, as the member
-`demo_surface` of its `surface-rules.json`. `browser-screens` has this one
+`demo_surface` of its `surface-rules.json`. It counts only when core's `trusted-checks.json`
+has the hash of the module's folder, so the demo surface of a module of the workspace counts
+for nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). `browser-screens` has this one
 (`modules/browser-screens/surface-rules.json`):
 
 ```json

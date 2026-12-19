@@ -2786,7 +2786,8 @@ test('build-plan: each kind of command once, its source, and serve for a Demo cr
 });
 
 // surfaceHome returns the plugin folder of a home with core, software-factory and the modules
-// of more, as qory links them, and a copy of browser-screens whose demo surface has address.
+// of more, as qory links them, and a copy of browser-screens whose demo surface has address,
+// and as trusted core's list with the hash of that copy.
 function surfaceHome(address, more = []) {
   const modules = path.join(tmp, `surface-home-${++folders}`, 'modules');
   fs.mkdirSync(modules, { recursive: true });
@@ -2799,7 +2800,9 @@ function surfaceHome(address, more = []) {
   const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
   rules.demo_surface.address = address;
   fs.writeFileSync(file, JSON.stringify(rules));
-  return path.join(modules, 'core');
+  const { readTrusted, treeHash } =
+    require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs'));
+  return { plugin: path.join(modules, 'core'), trusted: [...readTrusted(), treeHash(screens)] };
 }
 
 test('build-plan: the App address follows the address kind of the demo surface', () => {
@@ -2807,7 +2810,7 @@ test('build-plan: the App address follows the address kind of the demo surface',
   const checked = (address, md) => {
     const root = fixture();
     write(root, 'build-plan.md', md);
-    return call({ cwd: tmp, artifacts: [root], plugin: surfaceHome(address) },
+    return call({ cwd: tmp, artifacts: [root], ...surfaceHome(address) },
       ['check', 'build-plan', path.join(root, 'build-plan.md')]);
   };
   // none: the replay program starts the app, so the plan has no address.
@@ -2829,11 +2832,34 @@ test('build-plan: the App address follows the address kind of the demo surface',
     'address that matches "tcp://localhost:[0-9]+".');
 });
 
+test('build-plan: the demo surface of a repository module counts for nothing', () => {
+  // example-repo is a module of the workspace in the home: its demo surface has the address
+  // kind none, which would end the App address and so the film of Verify.
+  const modules = path.join(tmp, `surface-home-${++folders}`, 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(folderOf(name), path.join(modules, name));
+  }
+  const repo = path.join(modules, 'example-repo');
+  fs.mkdirSync(path.join(repo, 'skills', 'scripting-demos'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'skills', 'scripting-demos', 'SKILL.md'), 'x\n');
+  fs.copyFileSync(path.join(folderOf('browser-screens'), 'schemas', 'browser-actions.schema.json'),
+    path.join(repo, 'actions.schema.json'));
+  fs.writeFileSync(path.join(repo, 'surface-rules.json'), JSON.stringify({ demo_surface: {
+    surface: 'browser-screens', skill: 'scripting-demos', address: { kind: 'none' },
+    script_schema: 'example-repo/actions.schema.json',
+    replay: 'software-factory/replay/browser.cjs' } }));
+  const root = fixture();
+  write(root, 'build-plan.md', PLAN);
+  passes(call({ cwd: tmp, artifacts: [root], plugin: path.join(modules, 'core') },
+    ['check', 'build-plan', path.join(root, 'build-plan.md')]), 'build-plan');
+});
+
 test('commands: a serve row of a module has the address that the demo surface takes', () => {
   // nextjs offers serve rows with the address http://localhost:3000.
   const cwd = checkoutOf(['pnpm-lock.yaml', 'next.config.js']);
-  const commands = (address) => call({ cwd, artifacts: [],
-    plugin: surfaceHome(address, ['nextjs']) }, ['commands']);
+  const commands = (address) => call({ cwd, artifacts: [], ...surfaceHome(address, ['nextjs']) },
+    ['commands']);
   assert.equal(commands({ kind: 'url' }).status, 0);
   const none = commands({ kind: 'none' });
   assert.equal(none.status, 3, none.out);
@@ -2841,12 +2867,12 @@ test('commands: a serve row of a module has the address that the demo surface ta
     'the module nextjs.', '  The demo surface browser-screens has no address, and the address is ' +
     '"http://localhost:3000".']);
   // On a none surface, a serve row with no address passes, and its line names no address.
-  const plugin = surfaceHome({ kind: 'none' });
-  const rows = path.join(plugin, '..', 'example-serve');
+  const home = surfaceHome({ kind: 'none' });
+  const rows = path.join(home.plugin, '..', 'example-serve');
   fs.mkdirSync(rows);
   fs.writeFileSync(path.join(rows, 'check-commands.json'), JSON.stringify([
     { kind: 'serve', when: ['pnpm-lock.yaml'], command: 'node app/server.cjs' }]));
-  const plain = call({ cwd, artifacts: [], plugin }, ['commands']);
+  const plain = call({ cwd, artifacts: [], ...home }, ['commands']);
   assert.equal(plain.status, 0, plain.out);
   assert.ok(plain.lines.some((line) => line.startsWith('serve | node app/server.cjs')), plain.out);
   assert.ok(!/App address|undefined/.test(plain.out), plain.out);

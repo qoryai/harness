@@ -27,8 +27,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A module adds a demo surface with the member `demo_surface` of its `surface-rules.json`:
   the surface, the skill of the demo author, how the app is reached (`address.kind` `url`,
   `none` or `pattern`), the schema of one action and the replay program, a file of the
-  module's folder `replay`, whose hash core's `trusted-checks.json` lists. `browser-screens`
-  has the browser one. The schema of `demo-script` takes the actions of the demo surface,
+  module's folder `replay`, whose hash core's `trusted-checks.json` lists. The demo surface
+  counts only when that list has the hash of the module's folder too, so a module of the
+  workspace cannot set one. `browser-screens` has the browser one. The schema of `demo-script` takes the actions of the demo surface,
   and `preflight`, `demo run` and `film` start its replay program. `demo surface` prints it.
   Two modules with one stop the checks with exit 3.
 - A module adds a Result format with one file: `result-readers/<format>.cjs` at the top of

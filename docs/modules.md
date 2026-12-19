@@ -114,7 +114,8 @@ needs no change to the harness.
 - `surface-rules.json`, an object with `rules` and `screens`: which files of a change are a
   surface, a part of the product that a change can reach, such as `browser-screens`, the
   screens in a browser. The file of one module of a harness may have `demo_surface`
-  instead or besides: the surface that the demo scripts of Build run on
+  instead or besides: the surface that the demo scripts of Build run on. It counts only when
+  core's `trusted-checks.json` has the hash of the module's folder
   ([Add a demo surface](extend.md#add-a-demo-surface)).
 
 A module may also ship `app-images.json`, an object with `command`, the image resolver, and

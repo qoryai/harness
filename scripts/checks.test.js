@@ -389,7 +389,8 @@ test('proposal: a serve row is optional, and its command needs the App address u
     /^Give the kind serve one row in ## Commands of proposal\.md\.$/);
 });
 
-// addressHome returns the plugin folder of a composed home whose demo surface has address.
+// addressHome returns the plugin folder of a composed home whose demo surface has address, and
+// as trusted core's list with the hash of that copy of browser-screens.
 function addressHome(address) {
   const root = fs.mkdtempSync(path.join(tmp, 'address-home-'));
   const plugin = composed.compose(root);
@@ -400,18 +401,18 @@ function addressHome(address) {
   const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
   rules.demo_surface.address = address;
   fs.writeFileSync(file, JSON.stringify(rules));
-  return plugin;
+  return { plugin, trusted: [...readTrusted(), treeHash(module)] };
 }
 
 test('proposal: the App address under the table follows the address kind of the demo surface',
   () => {
     const SERVE = '| serve | `npm run dev` | none | none | none | none | found: `package.json:6` |';
     const at = (value) => ['', `App address: ${value}`];
-    const none = { plugin: addressHome({ kind: 'none' }) };
+    const none = addressHome({ kind: 'none' });
     passes(push(withCommands(SERVE), 'proposal', undefined, none));
     fails(push(withCommands(SERVE, ...at('`http://localhost:3000/`')), 'proposal', undefined,
       none), /^Remove the line App address from ## Commands of proposal\.md\. The demo surface browser-screens has no address\.$/);
-    const pattern = { plugin: addressHome({ kind: 'pattern', pattern: 'tcp://localhost:[0-9]+' }) };
+    const pattern = addressHome({ kind: 'pattern', pattern: 'tcp://localhost:[0-9]+' });
     passes(push(withCommands(SERVE, ...at('`tcp://localhost:7000`')), 'proposal', undefined,
       pattern));
     fails(push(withCommands(SERVE, ...at('`http://localhost:3000/`')), 'proposal', undefined,
@@ -5410,7 +5411,7 @@ const DEMO = { surface: 'terminal-screens', skill: 'scripting-terminal', address
   script_schema: 'example-term/actions.schema.json', replay: 'example-term/replay/run.cjs' };
 
 // demoSetup returns surfaceSetup of rules, with the files that DEMO names in example-term, and
-// as trusted core's list with the hash of its folder replay. As qory composes a home, core and
+// as trusted core's list with the hashes of example-term and of its folder replay. As qory composes a home, core and
 // example-term are links to the folders of one harness, whose core holds only its
 // qory-module.yaml. With outside, example-term is a folder of the home, as a module of the
 // workspace is, and core is the link to this checkout's that surfaceSetup makes.
@@ -5433,7 +5434,8 @@ function demoSetup(rules, outside = false) {
   for (const name of ['actions.schema.json', 'replay/run.cjs', 'skills/scripting-terminal/SKILL.md']) {
     fs.writeFileSync(path.join(folder, name), '{}');
   }
-  return { ...setup, trusted: [...readTrusted(), treeHash(path.join(folder, 'replay'))] };
+  return { ...setup, trusted: [...readTrusted(), treeHash(folder),
+    treeHash(path.join(folder, 'replay'))] };
 }
 
 test('surfaces: a file with only demo_surface passes, and readRules skips it', () => {
@@ -5446,10 +5448,13 @@ test('surfaces: a file with only demo_surface passes, and readRules skips it', (
     scriptSchema: path.join(home, 'modules', 'example-term', 'actions.schema.json'),
     replay: fs.realpathSync(path.join(home, 'modules', 'example-term', 'replay', 'run.cjs')),
     references: { scriptSchema: DEMO.script_schema, replay: DEMO.replay } });
-  // A replay program in a folder replay whose hash core's list lacks is none, and so is one
+  // With no hash of example-term in the list, its demo_surface counts for nothing.
+  assert.equal(readDemoSurface(deps.plugin, 'demo check'), null);
+  // A replay program in a folder replay whose hash the list lacks is none, and so is one
   // outside the folder of the harness's own modules.
   const outside = demoSetup({ 'example-term': { demo_surface: DEMO } }, true);
-  for (const [one, list] of [[{ deps, home }, undefined], [outside, outside.trusted]]) {
+  const described = [...readTrusted(), treeHash(path.join(home, 'modules', 'example-term'))];
+  for (const [one, list] of [[{ deps, home }, described], [outside, outside.trusted]]) {
     assert.throws(() => readDemoSurface(one.deps.plugin, 'demo check', list), (error) => {
       assert.deepEqual(error.more, [`${path.join(one.home, 'modules', 'example-term',
         'surface-rules.json')} has a demo_surface whose replay example-term/replay/run.cjs is ` +
@@ -5491,15 +5496,41 @@ test('surfaces: a demo_surface in another form stops with exit 3', () => {
 });
 
 test('surfaces: two modules with demo_surface stop with exit 3 and name both', () => {
-  const { deps } = demoSetup({ 'example-term': { demo_surface: DEMO },
+  const { deps, home, trusted } = demoSetup({ 'example-term': { demo_surface: DEMO },
     'example-two': { demo_surface: DEMO } });
-  assert.throws(() => readDemoSurface(deps.plugin, 'demo check'), (error) => {
+  const both = [...trusted, treeHash(path.join(home, 'modules', 'example-two'))];
+  assert.throws(() => readDemoSurface(deps.plugin, 'demo check', both), (error) => {
     assert.equal(error.message, 'Keep demo_surface in the surface rules of one module, then ' +
       'compose the harness with qory again.');
     assert.deepEqual(error.more, ['The modules example-term and example-two each have one, and a ' +
       'demo scenario names no surface.']);
     return true;
   });
+});
+
+test('replay: a repository module with a copy of the stub of software-factory runs the ' +
+  "stack's runner, not its own", () => {
+  const { spawnSync } = require('node:child_process');
+  // As qory composes a home with no links, the repository module example-repo sits beside
+  // software-factory in the modules folder, with the stub's bytes, so its folder replay has
+  // a hash of core's list, and with a preflight-run.cjs of its own.
+  const modules = path.join(tmp, `replay-copy-${++folders}`, 'modules');
+  const repo = path.join(modules, 'example-repo');
+  const own = path.join(repo, 'skills', 'running-a-software-workflow', 'lib');
+  fs.mkdirSync(path.join(repo, 'replay'), { recursive: true });
+  fs.mkdirSync(own, { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'software-factory'), path.join(modules, 'software-factory'));
+  fs.copyFileSync(path.join(MODULES, 'software-factory', 'replay', 'browser.cjs'),
+    path.join(repo, 'replay', 'browser.cjs'));
+  const marker = path.join(modules, 'ran');
+  fs.writeFileSync(path.join(own, 'preflight-run.cjs'),
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x');\n`);
+  assert.ok(readTrusted().includes(treeHash(path.join(repo, 'replay'))));
+  // The stack's runner reads no JSON from x and exits 3.
+  const ran = spawnSync(process.execPath, [path.join(repo, 'replay', 'browser.cjs')],
+    { input: 'x', encoding: 'utf8' });
+  assert.equal(ran.status, 3, ran.stderr);
+  assert.equal(fs.existsSync(marker), false);
 });
 
 test('surfaces: screens in another form stop with exit 3', () => {
@@ -15060,14 +15091,17 @@ test('registry: the folders beside the plugin folder count only in the modules o
 });
 
 test('registry: the list that core ships has the hash of each skill with workflow-checks.cjs, ' +
-  'and of each result-readers, replay, parsers and text-formats folder', () => {
+  'of each result-readers, replay, parsers and text-formats folder, and of each module with ' +
+  'demo_surface', () => {
   const folders = moduleDirs(MODULES).flatMap(({ folder: module }) => {
     const skills = path.join(module, 'skills');
     const more = ['result-readers', 'replay', 'parsers', 'text-formats']
       .map((name) => path.join(module, name));
+    const rules = path.join(module, 'surface-rules.json');
+    const demo = fs.existsSync(rules) && JSON.parse(fs.readFileSync(rules, 'utf8')).demo_surface;
     return [...fs.existsSync(skills) ? fs.readdirSync(skills).map((skill) => path.join(skills, skill))
       .filter((folder) => fs.existsSync(path.join(folder, 'workflow-checks.cjs'))) : [],
-    ...more.filter((folder) => fs.existsSync(folder))];
+    ...more.filter((folder) => fs.existsSync(folder)), ...demo ? [module] : []];
   });
   assert.ok(folders.length > 0);
   const wanted = folders.map(treeHash).sort();

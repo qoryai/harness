@@ -573,6 +573,7 @@ function session(w) {
     const status = main(argv, {
       cwd, artifacts: [w.artifacts], env, plugin: w.plugin || PLUGIN, qory: w.qory,
       ...(w.preflight ? { preflight: w.preflight } : {}),
+      ...(w.trusted ? { trusted: w.trusted } : {}),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -1820,6 +1821,11 @@ test('a picture that cannot be taken ends nothing, and the build report lists no
   // On a demo surface whose address kind is none, the replay program starts the app, so
   // film pages needs no address and takes any path.
   bare.plugin = screenPlugin(true, { kind: 'none' });
+  // The copy of browser-screens counts with its hash in the list.
+  const { readTrusted, treeHash } =
+    require(path.join(CORE, 'skills/running-a-workflow/lib/registry.cjs'));
+  bare.trusted = [...readTrusted(),
+    treeHash(path.join(path.dirname(bare.plugin), 'modules', 'browser-screens'))];
   bare.preflight = PICTURES;
   const none = session(bare)('film', 'pages', '/orders', ...I(bare));
   assert.equal(none.status, 0, none.out + none.err);

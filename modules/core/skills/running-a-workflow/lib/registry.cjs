@@ -257,11 +257,12 @@ function trustedFile(skillFolder, trusted) {
 // each composed module of pluginFolder, by module and then by name: name is the file name
 // without .cjs, and file is its real path. It reads a folder only when its real folder has a
 // hash of trusted, by default the list of TRUSTED, and takes the names from the files that the
-// hash covers. It lists a file only when its real path is in the folder of the harness's own
-// modules, the folder that holds the real folder of the module core of the home, so the code it
-// returns is the stack's own: the folder of any other module, such as one of the workspace,
-// gives no file. Neither do the modules of a harness that extends the stack, whose real folder
-// is another; that is fine until such a harness ships a file that moduleFiles lists.
+// hash covers. The hash is the guard: a folder with the same bytes passes in any module. It
+// lists a file only when its real path is in the folder that holds the real folder of the
+// module core of the home. With linked modules, that drops the modules of the workspace; with
+// copied modules, they sit in that folder too. The modules of a harness that extends the
+// stack, whose real folder is another, give no file; that is fine until such a harness ships a
+// file that moduleFiles lists.
 function moduleFiles(pluginFolder, folder, trusted = readTrusted()) {
   const folders = moduleFolders(pluginFolder);
   let own;
@@ -324,10 +325,11 @@ function changeKindsOf(pluginFolder, own = []) {
   return [...changeRecords.DATA.kinds, ...own];
 }
 
-// part returns what the file workflow-checks.cjs adds. A file that throws, that exports no
-// function, or whose function returns no object is a fault of the harness, not of the
-// input: the Error names the file, and the verbs report it as a crash.
-function part(file) {
+// part returns what the file workflow-checks.cjs adds, from its function called with library.
+// A file that throws, that exports no function, or whose function returns no object is a fault
+// of the harness, not of the input: the Error names the file, and the verbs report it as a
+// crash.
+function part(file, library) {
   let factory;
   let value;
   try {
@@ -341,7 +343,7 @@ function part(file) {
       `${base.jsonKind(factory)}.`);
   }
   try {
-    value = factory(LIBRARY);
+    value = factory(library);
   } catch (error) {
     throw new Error(`Fix ${file}: its function threw: ${String(error && error.message)}`,
       { cause: error });
@@ -387,8 +389,11 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
       files.push(trustedFile(path.join(folder, skill), trusted));
     }
   }
+  // The checks read the demo surface with trusted, the list that their files load with.
+  const library = Object.freeze({ ...LIBRARY, readDemoSurface: (plugin, verb, list = trusted) =>
+    LIBRARY.readDemoSurface(plugin, verb, list) });
   for (const file of files) {
-    const added = part(file);
+    const added = part(file, library);
     registry.types.push(...(added.types || []));
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
