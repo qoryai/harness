@@ -3324,6 +3324,10 @@ expect "the implement-plan tests pass" 0 "$ROOT" node --test scripts/implement-p
 # proof with a point, and run a review round with one reviewer and no build plan.
 expect "the implement-fast-track tests pass" \
 	0 "$ROOT" node --test scripts/implement-fast-track.test.js
+# The tests of fix-failed-checks and resolve-conflicts: what each skill makes the session
+# do, the texts of their points, and their git commands on a checkout.
+expect "the fix-failed-checks tests pass" 0 "$ROOT" node --test scripts/fix-failed-checks.test.js
+expect "the resolve-conflicts tests pass" 0 "$ROOT" node --test scripts/resolve-conflicts.test.js
 # The tests of the verb demo and of the module browser-screens: the check that a stack with a
 # demo scenario has the skill scripting-demos, and the build of a demo script from the actions
 # of the demo author and the approved scenario.

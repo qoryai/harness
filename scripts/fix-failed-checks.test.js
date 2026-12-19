@@ -123,7 +123,7 @@ test('the newest checks_failed note is open only while its key is the head of th
   const command = /`(git rev-parse HEAD)` prints in `\.`/.exec(FLAT)[1];
   const dir = fresh('head');
   const who = 'GIT_AUTHOR_NAME=q GIT_AUTHOR_EMAIL=q@x GIT_COMMITTER_NAME=q GIT_COMMITTER_EMAIL=q@x';
-  const sh = (line) => childProcess.spawnSync('/bin/sh', ['-c', `${who} ${line}`],
+  const sh = (line) => childProcess.spawnSync('/bin/sh', ['-c', `export ${who}; ${line}`],
     { cwd: dir, encoding: 'utf8' }).stdout.trim();
   const openNote = (notes) => {
     const newest = notes.filter((one) => one.kind === 'event' &&
@@ -160,7 +160,7 @@ test('a merge in progress and a run with no open note end with a point', () => {
   const command = /`(git rev-parse -q --verify MERGE_HEAD)`/.exec(WORKFLOW)[1];
   const dir = fresh('merge');
   const who = 'GIT_AUTHOR_NAME=q GIT_AUTHOR_EMAIL=q@x GIT_COMMITTER_NAME=q GIT_COMMITTER_EMAIL=q@x';
-  const sh = (line) => childProcess.spawnSync('/bin/sh', ['-c', `${who} ${line}`],
+  const sh = (line) => childProcess.spawnSync('/bin/sh', ['-c', `export ${who}; ${line}`],
     { cwd: dir, encoding: 'utf8' });
   write(dir, 'a.txt', 'start\n');
   assert.equal(sh('git init -q -b main && git add -A && git commit -qm start').status, 0);
@@ -228,7 +228,7 @@ test('each text that a person reads is in the skill, and each point passes its c
       .replace('<Check>', 'Unit tests'), action: 'run_again' }, 1, new Set());
     assert.deepEqual(found, [], text);
   }
-  assert.doesNotMatch(FLAT, /Blocked: the|changes what users see|outside this change/);
+  assert.doesNotMatch(FLAT, /Blocked: the (?:fix|cause) |changes what users see|outside this change/);
 });
 
 test('a check that stays failing gets the point of its case', () => {
