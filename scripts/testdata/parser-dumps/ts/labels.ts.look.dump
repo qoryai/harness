@@ -1,0 +1,50 @@
+SourceFile
+ SyntaxList
+  FirstStatement
+   SyntaxList
+    ExportKeyword "export"
+   VariableDeclarationList flags=2
+    ConstKeyword "const"
+    SyntaxList
+     VariableDeclaration
+      Identifier "saveLabel"
+      FirstAssignment "="
+      StringLiteral "'Save'"
+   SemicolonToken ";"
+  FirstStatement
+   SyntaxList
+    ExportKeyword "export"
+   VariableDeclarationList flags=2
+    ConstKeyword "const"
+    SyntaxList
+     VariableDeclaration
+      Identifier "cancelLabel"
+      FirstAssignment "="
+      StringLiteral "'Cancel'"
+   SemicolonToken ";"
+  ExpressionStatement
+   CallExpression
+    PropertyAccessExpression
+     Identifier "console"
+     DotToken "."
+     Identifier "warn"
+    OpenParenToken "("
+    SyntaxList
+     StringLiteral "'See https://example.com/help'"
+    CloseParenToken ")"
+   SemicolonToken ";"
+  FirstStatement
+   SyntaxList
+    ExportKeyword "export"
+   VariableDeclarationList flags=2
+    ConstKeyword "const"
+    SyntaxList
+     VariableDeclaration
+      Identifier "q"
+      FirstAssignment "="
+      TaggedTemplateExpression
+       Identifier "sql"
+       FirstTemplateToken "`select 1`"
+   SemicolonToken ";"
+ EndOfFileToken ""
+LAYOUT "export const saveLabel = 'Save';\nexport const cancelLabel = 'Cancel';\nconsole.warn('See https://example.com/help');\nexport const q = sql`select 1`;\n"

@@ -1,0 +1,42 @@
+SourceFile
+ SyntaxList
+  FunctionDeclaration
+   SyntaxList
+COMMENT "/**\n * Adds two numbers.\n * @param {number} a first\n * @param {number} b second\n */"
+    ExportKeyword "export"
+   FunctionKeyword "function"
+   Identifier "add"
+   OpenParenToken "("
+   SyntaxList
+    Parameter
+     Identifier "a"
+    CommaToken ","
+    Parameter
+     Identifier "b"
+   CloseParenToken ")"
+   Block
+    FirstPunctuation "{"
+    SyntaxList
+     ExpressionStatement
+      CallExpression
+       PropertyAccessExpression
+COMMENT "// plain comment"
+        Identifier "console"
+        DotToken "."
+        Identifier "info"
+       OpenParenToken "("
+       SyntaxList
+        StringLiteral STR
+       CloseParenToken ")"
+      SemicolonToken ";"
+     ReturnStatement
+      ReturnKeyword "return"
+      BinaryExpression
+       Identifier "a"
+       PlusToken "+"
+       Identifier "b"
+COMMENT "// eslint-disable-line"
+      SemicolonToken ";"
+    CloseBraceToken "}"
+ EndOfFileToken ""
+LAYOUT "/**\n * Adds two numbers.\n * @param {number} a first\n * @param {number} b second\n */\nexport function add(a, b) {\n  // plain comment\n  console.info(\u0001);\n  return a + b; // eslint-disable-line\n}\n"

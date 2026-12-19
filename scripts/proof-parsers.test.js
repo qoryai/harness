@@ -993,3 +993,54 @@ test('no variable and no flag changes the folder of the parsers', () => {
   const dump = fs.readFileSync(path.join(SKILL, 'lib/parse-dump.cjs'), 'utf8');
   assert.ok(!/require\('(?:typescript|postcss|parse5|libpg-query|postcss-scss)'\)/.test(dump));
 });
+
+// ---- the dumps of each parser ------------------------------------------------------------------
+// scripts/testdata/parser-dumps/<language>/ holds files and their dumps in each mode of the
+// proof, <file>.<mode>.dump, as the parsers made them before they moved into plugin files: a
+// plugin that dumps another text changes what the proofs pass. The shell and Python dumps
+// depend on the interpreter, so they are compared only with the versions in versions.json.
+const DUMPS = path.join(__dirname, 'testdata/parser-dumps');
+const DUMP_VERSIONS = JSON.parse(fs.readFileSync(path.join(DUMPS, 'versions.json'), 'utf8'));
+const DUMP_MODES = {
+  ts: ['comment', 'text', 'look'], tsx: ['comment', 'text', 'look'],
+  js: ['comment', 'text', 'look'], jsx: ['comment', 'text', 'look'], sql: ['comment'],
+  html: ['comment', 'text', 'look'], css: ['look'], scss: ['look'], tokens: ['look'],
+  sh: ['comment'], py: ['comment', 'text'],
+};
+
+// versionOf returns the major.minor version that program prints with args, or null.
+function versionOf(program, args) {
+  const ran = childProcess.spawnSync(program, args, { encoding: 'utf8', env: ENV });
+  return ran.status === 0 ? ran.stdout.trim() : null;
+}
+
+// dumpOf returns the dump of bytes, a file of language, in mode.
+function dumpOf(language, mode, bytes) {
+  const shared = proofComments(LIBRARY);
+  if (language === 'sh') return shared.shellDump(bytes).dump;
+  if (language === 'py') return shared.pythonDump(bytes, mode).dump;
+  const data = mode === 'look' ? LISTS.kindData[LOOK] : {};
+  const ran = childProcess.spawnSync(process.execPath, [path.join(SKILL, 'lib/parse-dump.cjs'),
+    PARSERS, language, mode, JSON.stringify(data)], { input: bytes, encoding: 'latin1' });
+  assert.equal(ran.status, 0, ran.stderr);
+  return ran.stdout;
+}
+
+const DUMP_SKIP = {
+  sh: versionOf(proofComments.TOOLS.bash, ['-c', 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"']) ===
+    DUMP_VERSIONS.bash ? false : `the dumps are of bash ${DUMP_VERSIONS.bash}`,
+  py: versionOf(proofComments.TOOLS.python, ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])']) ===
+    DUMP_VERSIONS.python ? false : `the dumps are of Python ${DUMP_VERSIONS.python}`,
+};
+for (const [language, modes] of Object.entries(DUMP_MODES)) {
+  const folder = path.join(DUMPS, language);
+  for (const name of fs.readdirSync(folder).filter((one) => !one.endsWith('.dump'))) {
+    for (const mode of modes) {
+      test(`the ${mode} dump of ${language}/${name} is the one in testdata`,
+        { skip: DUMP_SKIP[language] ?? NO_PARSERS }, () => {
+          const got = dumpOf(language, mode, fs.readFileSync(path.join(folder, name)));
+          assert.equal(got, fs.readFileSync(path.join(folder, `${name}.${mode}.dump`), 'latin1'));
+        });
+    }
+  }
+}

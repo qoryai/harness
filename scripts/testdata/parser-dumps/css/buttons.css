@@ -1,0 +1,12 @@
+/* Buttons */
+.btn {
+  color: #333;
+  padding: 4px 8px;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px #000;
+  display: block;
+  width: 100px;
+  --brand-color: #123456;
+}
+@font-face { font-family: X; src: local(a); font-weight: 400; }
+a { background: url(a.png); color: red !important; }

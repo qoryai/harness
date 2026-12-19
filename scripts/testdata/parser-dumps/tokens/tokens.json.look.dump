@@ -1,0 +1,16 @@
+"": OBJECT
+ "color": OBJECT
+  "primary": OBJECT
+   "$value": <color>
+   "$type": "color"
+ "size": OBJECT
+  "$type": "dimension"
+  "sidebar": OBJECT
+   "$value": "200px"
+ "font": OBJECT
+  "body": OBJECT
+   "value": <fontFamily>
+   "type": "fontFamily"
+ "note": OBJECT
+  "$description": "Used for text."
+LAYOUT "{\n  \u0001: { \u0001: { \u0001: \u0001, \u0001: \u0001 } },\n  \u0001: { \u0001: \u0001, \u0001: { \u0001: \u0001 } },\n  \u0001: { \u0001: { \u0001: \u0001, \u0001: \u0001 } },\n  \u0001: { \u0001: \u0001 }\n}\n"

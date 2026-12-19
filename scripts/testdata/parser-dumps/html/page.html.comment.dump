@@ -1,0 +1,23 @@
+DOCTYPE ["html","",""]
+ELEMENT ["http://www.w3.org/1999/xhtml","html",[]]
+ ELEMENT ["http://www.w3.org/1999/xhtml","head",[]]
+  ELEMENT ["http://www.w3.org/1999/xhtml","title",[]]
+   TEXT "T"
+  ELEMENT ["http://www.w3.org/1999/xhtml","style",[]]
+   TEXT "p { color: #333; padding: 2px; }"
+ TEXT "\n"
+ ELEMENT ["http://www.w3.org/1999/xhtml","body",[]]
+  TEXT "\n"
+  DIRECTIVE "<!--[if IE]><p>Old</p><![endif]-->"
+  TEXT "\n"
+  ELEMENT ["http://www.w3.org/1999/xhtml","p",[["","","title","Greeting"],["","","class","p-2 text-red-500"],["","","style","color: red; display: block"]]]
+   TEXT "Hi there"
+  TEXT "\n"
+  ELEMENT ["http://www.w3.org/1999/xhtml","a",[["","","href","/a"]]]
+   TEXT "Go"
+  TEXT "\n"
+  ELEMENT ["http://www.w3.org/1999/xhtml","script",[]]
+   TEXT "// script note\nvar x = 1;"
+  TEXT "\n\n\n"
+SOURCE WITHOUT COMMENTS "<!doctype html>\n<html>\n\n<head><title>T</title><style>p { color: #333; padding: 2px; }</style></head>\n<body>\n<!--[if IE]><p>Old</p><![endif]-->\n<p title=\"Greeting\" class=\"p-2 text-red-500\" style=\"color: red; display: block\">Hi there</p>\n<a href=\"/a\">Go</a>\n<script>// script note\nvar x = 1;</script>\n</body>\n</html>\n"
+LAYOUT "<!doctype html>\n<html>\n<head><title>T</title><style>p { color: #333; padding: 2px; }</style></head>\n<body>\n<!--[if IE]><p>Old</p><![endif]-->\n<p title=\"Greeting\" class=\"p-2 text-red-500\" style=\"color: red; display: block\">Hi there</p>\n<a href=\"/a\">Go</a>\n<script>// script note\nvar x = 1;</script>\n</body>\n</html>\n"

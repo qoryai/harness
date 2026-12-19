@@ -1,0 +1,18 @@
+ROOT
+ COMMENT "Buttons"
+ RULE ".btn"
+  DECL color <color>
+  DECL padding <spacing>
+  DECL border-radius <radius>
+  DECL box-shadow <shadow>
+  DECL display: block
+  DECL width: 100px
+  DECL --brand-color <color>
+ ATRULE @font-face ""
+  DECL font-family: X
+  DECL src: local(a)
+  DECL font-weight: 400
+ RULE "a"
+  DECL background: url(a.png)
+  DECL color <color> !important
+LAYOUT "/* Buttons */\n.btn {\n  color: \u0001;\n  padding: \u0001;\n  border-radius: \u0001;\n  box-shadow: \u0001;\n  display: block;\n  width: 100px;\n  --brand-color: \u0001;\n}\n@font-face { font-family: X; src: local(a); font-weight: 400; }\na { background: url(a.png); color: \u0001 !important; }\n"

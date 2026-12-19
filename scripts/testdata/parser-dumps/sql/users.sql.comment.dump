@@ -1,0 +1,120 @@
+TREE {
+ "version": 180004,
+ "stmts": [
+  {
+   "stmt": {
+    "SelectStmt": {
+     "targetList": [
+      {
+       "ResTarget": {
+        "val": {
+         "ColumnRef": {
+          "fields": [
+           {
+            "String": {
+             "sval": "id"
+            }
+           }
+          ]
+         }
+        }
+       }
+      },
+      {
+       "ResTarget": {
+        "name": "label",
+        "val": {
+         "A_Const": {
+          "sval": {
+           "sval": "a -- b"
+          }
+         }
+        }
+       }
+      }
+     ],
+     "fromClause": [
+      {
+       "RangeVar": {
+        "relname": "users",
+        "inh": true,
+        "relpersistence": "p"
+       }
+      }
+     ],
+     "whereClause": {
+      "A_Expr": {
+       "kind": "AEXPR_OP",
+       "name": [
+        {
+         "String": {
+          "sval": "="
+         }
+        }
+       ],
+       "lexpr": {
+        "ColumnRef": {
+         "fields": [
+          {
+           "String": {
+            "sval": "active"
+           }
+          }
+         ]
+        }
+       },
+       "rexpr": {
+        "A_Const": {
+         "boolval": {
+          "boolval": true
+         }
+        }
+       }
+      }
+     },
+     "limitOption": "LIMIT_OPTION_DEFAULT",
+     "op": "SETOP_NONE"
+    }
+   }
+  },
+  {
+   "stmt": {
+    "SelectStmt": {
+     "targetList": [
+      {
+       "ResTarget": {
+        "val": {
+         "A_Const": {
+          "ival": {
+           "ival": 1
+          }
+         }
+        }
+       }
+      }
+     ],
+     "limitOption": "LIMIT_OPTION_DEFAULT",
+     "op": "SETOP_NONE"
+    }
+   }
+  }
+ ]
+}
+TOKEN "SELECT"
+TOKEN "id"
+TOKEN ","
+TOKEN "'a -- b'"
+TOKEN "AS"
+TOKEN "label"
+TOKEN "FROM"
+TOKEN "users"
+TOKEN "WHERE"
+TOKEN "active"
+TOKEN "="
+TOKEN "true"
+TOKEN ";"
+DIRECTIVE "/*+ an optimizer hint */"
+TOKEN "SELECT"
+TOKEN "1"
+TOKEN ";"
+LAYOUT "SELECT id, 'a -- b' AS label\nFROM users\nWHERE active = true;\n/*+ an optimizer hint */\nSELECT 1;\n"
