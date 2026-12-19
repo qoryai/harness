@@ -58,7 +58,8 @@ work that differ in what they cost later.
   "Decided" in your report.
 - A choice that a person's word or answer settles follows it, and "Why:" quotes it.
 - List a question when the choice depends on what only a person knows, such as a budget.
-- A way that breaks a rule, or that a `Stays:` point of the spec excludes, is no option.
+- A way that breaks a rule, or that a point of the spec's `## Not in this work item`
+  excludes, is no option.
   When every way does, ask whether the spec changes, quoting the rule or the exclusion. On a
   yes, report `Blocked: needs a change to the spec: <the change>`; on a no,
   `Blocked: no way left`.

@@ -18,18 +18,22 @@ made. Write no commit id, and remove each one that the copy has.
 ## The spec
 
 `spec.md` follows "Markdown documents" of `artifact-text`, with the sections `## Summary`,
-`## Background`, `## Changes` and `## Sources`, in this order.
+`## Background`, `## Changes`, `## Not in this work item` and `## Sources`, in this order.
+Leave out `## Not in this work item` when no person recorded an exclusion. The spec has no
+picture, and the rule on its length below replaces the word limit of "Markdown documents".
 
 - **Background:** its first sentence names the approved proposal version, else the newest.
-- **Changes:** one `###` part per piece of the work, opened by a table with the columns
-  "Rule", "Today" and "After" as its picture, one row per rule that changes.
+- **Changes:** one `###` part per piece of the work. A rule is a point of a part that states
+  what the product does after the work, one rule per point.
 - **Screens:** an id has at most 32 lower-case letters, digits and hyphens. Reuse the ids in
   the newest `mockup/main/v<N>/screens.json`.
-- **Exclusions:** each exclusion that a person recorded is a point of its part,
-  `Stays: <what>, because <reason>.`, until a later word of a person removes it.
+- **Exclusions:** each exclusion that a person recorded is one point of
+  `## Not in this work item`, `**<what>**: <reason>.`, until a later word of a person
+  removes it. No part repeats it.
 - **Sources:** a page is a link, a file its path, and a file of a further repository the
   folder's path below `.qory/repositories`, a colon and the path. With neither: "No public
   page and no file."
+- **Length:** at most 1,500 words, without `## Sources`.
 
 ## The acceptance criteria
 
@@ -51,8 +55,8 @@ applies, `removed`.
   merge one. List under "What only a person can settle" `Add: Split the work item: <the
   sub-items, each with its criteria>. Option: Keep all <n> criteria in this work item.`, on
   one line.
-- Each criterion rests on a rule of the spec, and each rule whose "After" waits for no
-  answer has a criterion.
+- Each criterion rests on a rule of the spec, and each rule that waits for no answer has a
+  criterion.
 
 ## Questions
 
@@ -85,7 +89,7 @@ point with no `item` adds one criterion with the next number.
 
 ## A screen that a person asks for
 
-When a person asks for a screen that the spec lacks, add a `###` part for it, with one row
+When a person asks for a screen that the spec lacks, add a `###` part for it, with one point
 for what the screen shows, or add `Mockup screen: <screen id>` as the first point of the
 part that changes it.
 
@@ -94,13 +98,14 @@ part that changes it.
 When the work moves packages to newer versions, the spec lists every change that the move
 needs.
 
-- Open a part `### Versions` with one row per package that moves: the package, its version
-  today and after. Write each version as a number, never as a range, such as "the newest
-  release inside its range".
-- In the row of a package that moves with the main package, add "moves with" and the main
+- Open a part `### Versions` with one point per package that moves: the package, its
+  version today, an arrow and its version after, such as "**Framework**: 4.1.3 → 4.2.0".
+  Write each version as a number, never as a range, such as "the newest release inside its
+  range".
+- In the point of a package that moves with the main package, add "moves with" and the main
   package to its name.
 - Write each possible conflict in the background, after its first paragraph.
-- The table of `### Versions` is one rule with one criterion.
+- The points of `### Versions` are one rule with one criterion.
 
 ## Public pages
 

@@ -55,7 +55,7 @@ leave none behind, unless a person's word keeps it back.
 - A coupled package that a spec, a plan or a change leaves at its old version is a finding.
   In a draft, mark it `writer`, never `person`, also for a question or option that keeps it.
   A package that a person's word keeps back is no finding.
-- A proposal of such a move with a row or point on another package than the main packages
-  and their pairs, besides the point on a blocker, is a finding.
+- A proposal of such a move with a point on another package than the main packages and
+  their pairs, besides the point on a blocker, is a finding.
 - A spec that leaves out a package that moves, a settled version or a possible conflict is a
   finding.

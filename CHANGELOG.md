@@ -2848,6 +2848,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Specs and proposals read as short points in place of tables. A spec opens with a summary
+  of two or three sentences with the key words in bold, and each part is short points, one
+  rule each. A change to something that exists reads in its point as old → new, such as
+  9:00 to 17:00 → 8:00 to 20:00; no table has "Today" and "After" columns, and no point says
+  "None" or "Not stated" for what is new. A table is only for a grid. Each text that the
+  product shows is quoted once, in the language of the document, with each translation in
+  brackets after it. A spec's exclusions are the points of one section,
+  `## Not in this work item`, before `## Sources`, in place of `Stays:` points in each part,
+  and a spec has at most 1,500 words without its sources. A `### Versions` part and a
+  proposal's move to newer versions list each package as old → new. A proposal part needs
+  no picture.
 - The proof of a Python file runs the `python3` of the PATH, 3.9 or later, in place of
   `/usr/bin/python3`, and the proof of a shell file needs `/bin/bash` 5.0 or later. An older
   one stops the check with exit 3 and "Run the proof where <interpreter> <version> or later

@@ -18,11 +18,9 @@ Change the hours in the text of the saved reply, and send a corrected reply to c
 
 ### Support hours
 
-| Day | Today | After |
-|---|---|---|
-| Monday to Friday | 9:00 to 17:00 | 8:00 to 20:00 |
-| Saturday, Sunday and public holidays | 9:00 to 17:00 | 8:00 to 20:00 |
-| 25 December | 9:00 to 17:00 | Closed |
+- **Monday to Friday**: 9:00 to 17:00 → 8:00 to 20:00.
+- **Saturday, Sunday and public holidays**: 9:00 to 17:00 → 8:00 to 20:00.
+- **25 December**: 9:00 to 17:00 → closed.
 
 - If the answer is to leave 25 December out, the reply lists 8:00 to 20:00 every day.
 
@@ -42,7 +40,7 @@ flowchart LR
 
 ### Start date
 
-- No picture: this part waits for the answer on the date from which the reply lists the new hours.
+- This part waits for the answer on the date from which the reply lists the new hours.
 
 ## Track
 

@@ -1613,7 +1613,8 @@ test('spec: a point "Mockup screen:" has exactly one screen id and no other word
 });
 
 test('spec: no image, also inside code; a wireframe drawn in text stays with the reviewer', () => {
-  const part = (text) => fixture(['spec.md', '- Stays: the rest', `${text}\n\n- Stays: the rest`]);
+  const part = (text) => fixture(['spec.md', '## Not in this work item',
+    `${text}\n\n## Not in this work item`]);
   // one asserts the finding as the only one.
   const one = (result, pattern) => {
     fails(result, pattern);
@@ -3462,9 +3463,8 @@ test('a word that asks for a screen the spec lacks: the spec writer can add its 
   assert.match(read('agents/spec-writer.md'),
     /under "A screen that a person asks for", with a `Mockup screen:` line/);
   // A spec with a new part for the screen and a new criterion for it passes the checks.
-  const part = '\n### Export screen\n\n| Rule | Today | After |\n|---|---|---|\n' +
-    '| Export of the saved replies | Not stated | A screen lists the replies to export |\n\n' +
-    '- Mockup screen: `export-replies`.\n';
+  const part = '\n### Export screen\n\n- Mockup screen: `export-replies`.\n' +
+    '- A screen lists the **saved replies** to export.\n';
   const root = fixture(['spec.md', '\n## Sources', `${part}\n## Sources`],
     editCriteria((data) => {
       data.criteria.push({ id: 'ac-5', text: 'The export screen lists the saved replies.',
@@ -3587,20 +3587,20 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
     'skills/writing-proposals/SKILL.md': [
       'such as each package that a person asks to move.',
       'Each package that a person asks to move is a main package.',
-      'with "moves with" and the main package in the row of a pair',
+      'with "moves with" and the main package in the point of a pair',
       'stays in the proposal, except in a move to newer versions, as the section "A move to ' +
         'newer versions" lists.',
       '## A move to newer versions When the work moves packages to newer versions',
       'Add one point on a blocker: "No blocker found in the 4.2.0 release notes and ' +
         'requirements.", or the blocker you found.',
-      'Write no other row or point on a package, and no change of behaviour.',
+      'Write no other point on a package, and no change of behaviour.',
       'No kind of the section "The track" covers a manifest or a lockfile, so a move to newer ' +
         'versions never takes the fast track',
     ],
     'skills/checking-proposals/SKILL.md': [
       'A package that a person asks to move is a main package, as `managing-dependencies` ' +
         'lists.',
-      'a row or point on another package than the main packages and their pairs, besides the ' +
+      'a point on another package than the main packages and their pairs, besides the ' +
         'point on a blocker, or a list of changes of behaviour, is a finding marked `writer`, ' +
         '`no direction` and `no break`',
     ],
@@ -3613,7 +3613,7 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       'Write each version as a number, never as a range, such as "the newest release inside ' +
         'its range".',
       'add "moves with" and the main package to its name',
-      'The table of `### Versions` is one rule with one criterion',
+      'The points of `### Versions` are one rule with one criterion',
       'Write each possible conflict in the background, after its first paragraph',
       'A rule rests on a page of the proposal\'s `sources.json`, or on a page that you read in ' +
         'this run and list under `## Sources`',
@@ -3625,7 +3625,7 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
       'a technology or a plan, except a package, its version and a setting that a move to ' +
         'newer versions changes.',
       'such as a value that a decided question settles and the spec leaves out',
-      'The table of a `### Versions` part is one rule, with one criterion.',
+      'The points of a `### Versions` part are one rule, with one criterion.',
     ],
     'agents/spec-writer.md': [
       'tools: Read, Grep, Glob, Skill, Write, Edit, WebFetch, WebSearch',
@@ -3718,12 +3718,11 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   assert.equal(guard('agents/spec-writer.md'), guard('agents/proposal-writer.md'));
   // The spec of the example passes the checks: a Versions part with a row per package, a
   // setting in another part, and a possible conflict in the background.
-  const versions = '\n### Versions\n\n| Rule | Today | After |\n|---|---|---|\n' +
-    '| Framework | 4.1.3 | 4.2.0 |\n| Router, moves with the framework | 4.1.3 | 4.2.0 |\n' +
-    '| View library, moves with the framework | 2.2.5 | 2.3.1 |\n' +
-    '| Date library | 3.0.1 | 3.0.4 |\n\n' +
-    '### Settings\n\n| Rule | Today | After |\n|---|---|---|\n' +
-    '| Image-size option | Old name | New name |\n';
+  const versions = '\n### Versions\n\n- **Framework**: 4.1.3 → 4.2.0\n' +
+    '- **Router**, moves with the framework: 4.1.3 → 4.2.0\n' +
+    '- **View library**, moves with the framework: 2.2.5 → 2.3.1\n' +
+    '- **Date library**: 3.0.1 → 3.0.4\n\n' +
+    '### Settings\n\n- **Image-size option**: old name → new name\n';
   const root = fixture(['spec.md', '\n## Sources', `${versions}\n## Sources`],
     ['spec.md', '(https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k).\n',
       '(https://control.example.com/work-items/wi_3h8r5t2w9y6u4p1k).\n\nPossible conflict: ' +
@@ -3745,8 +3744,8 @@ test('a spec leaves internal work out of every summary, question, rule, point an
     'and mark a stored criterion on internal work removed, as Ids lists.'));
   assert.ok(writing.includes('Withdraw a decided question on internal work.'));
   const checking = read('skills/checking-specs/SKILL.md');
-  assert.ok(checking.includes('unless the writer\'s questions or a `Stays:` point cover it, or ' +
-    'it is internal work.'));
+  assert.ok(checking.includes('unless the writer\'s questions or a point of `## Not in this ' +
+    'work item` cover it, or it is internal work.'));
   assert.ok(checking.includes('No summary, question, rule, point or criterion is on internal ' +
     'work, such as lint, type checks, a build, passing tests or CI, also when the ticket asks ' +
     'for it.'));

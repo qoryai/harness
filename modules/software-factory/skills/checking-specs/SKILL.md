@@ -14,12 +14,12 @@ spec", then the check list.
    proposal, in the answers and the decided questions, and in the review comments on the
    drafts. A quote that differs from its source is a finding, and so is each item that the
    drafts drop, narrow or widen, such as a value that a decided question settles and the
-   spec leaves out, unless the writer's questions or a `Stays:` point cover it, or it is
-   internal work.
+   spec leaves out, unless the writer's questions or a point of `## Not in this work item`
+   cover it, or it is internal work.
 2. A criterion whose text moved to another id than in the newest version is a finding.
-3. A rule with no criterion, unless its "After" waits for an answer, a criterion that rests
-   on no rule, and a criterion whose values differ from its rule are findings that quote
-   both. The table of a `### Versions` part is one rule, with one criterion.
+3. A rule with no criterion, unless it waits for an answer, a criterion that rests on no
+   rule, and a criterion whose values differ from its rule are findings that quote both. The
+   points of a `### Versions` part are one rule, with one criterion.
 4. `Demo` on a criterion that no person can see, or `Tests` on one that a person sees on a
    mockup screen, is a finding. A ticket that changes what people see on a screen with no
    `Demo` criterion, or a ticket that changes nothing people see on a screen with one, is a
@@ -49,7 +49,11 @@ and no `![` or `<img`. Judge the rest:
   versions changes.
 - A part that follows the recommended option of an open question has one point on what
   changes with another answer.
-- Each exclusion that a person recorded is a `Stays:` point that no rule contradicts.
+- Each exclusion that a person recorded is one point of `## Not in this work item`, which
+  no part repeats and no rule contradicts.
+- The spec follows "Markdown documents" of `artifact-text`: a summary of two or three
+  sentences, no table but a grid, a change to something that exists as old → new in its
+  point, and each text that the product shows quoted once, with its translations after it.
 - Each criterion is one checkable statement, none stated as met.
 - No summary, question, rule, point or criterion is on internal work, such as lint, type
   checks, a build, passing tests or CI, also when the ticket asks for it.
@@ -69,5 +73,5 @@ place of "Review of a spec", then the check list for the criteria of the group's
 ## From a change request
 
 With a line "From a change request:", list in step 1 what the change description asks too. A
-rule that the change request's code changes, with no row and criterion, is a finding, as is
+rule that the change request's code changes, with no rule and criterion, is a finding, as is
 a break of the lines after "From a change request:".

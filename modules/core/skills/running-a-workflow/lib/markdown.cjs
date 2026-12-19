@@ -493,8 +493,8 @@ function indentOf(text) {
 }
 
 // counted returns the text whose words count, as
-// artifact-text (SKILL.md:43-44: "A picture is a Mermaid diagram") counts a text: no Mermaid
-// block, image or line that starts with `|`. Other code blocks count.
+// artifact-text (SKILL.md:60-61: "diagrams, the wireframes, the tables") counts a text: no
+// Mermaid block, image or line that starts with `|`. Other code blocks count.
 function counted(text) {
   const kept = [];
   for (const line of lines(text)) {

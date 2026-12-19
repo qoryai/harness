@@ -40,20 +40,25 @@ lists its members, and which of them members read.
 
 A Markdown document is a Markdown text whose skill states that it follows this section and
 lists its sections and parts. A part is one piece of the work.
-A picture is a Mermaid diagram, an SVG wireframe or a table
-with the columns "Today" and "After".
 
-- Start with `## Summary`.
+- Start with `## Summary`: two or three sentences on the outcome, with the key words in
+  bold.
 - `## Background`, when present, starts with one paragraph of one or two sentences on why
-  the work exists.
-- Give each part a `###` heading, such as `### Refund email`, and start it with one
-  picture: a Mermaid diagram for a flow, an SVG wireframe for a screen, an email or a form,
-  or a table for a change of values or rules. A part with no picture states why in its
-  first point.
-- After the picture, write at most three short points on what the picture cannot show.
-  Never describe a flow or a screen in words. Put values that a person compares in a table.
+  the work exists, and adds only the facts that the reader needs to follow the parts.
+- Give each part a `###` heading, such as `### Refund email`, and write it as short points,
+  one fact per point, with the key words in bold. A part may open with a picture that its
+  skill allows: a Mermaid diagram for a flow, or an SVG wireframe for a screen, an email or
+  a form.
+- Write a change to something that exists in its point, as the old value, an arrow and the
+  new value: 9:00 to 17:00 → 8:00 to 20:00. Write no table of how things are today and
+  after, and no "None" or "Not stated" for what is new.
+- Use a table only for a grid: two or more items compared on two or more attributes.
+- Quote each text that the product shows to people once, in double quotes, in the language
+  of the document, with each translation in brackets after it. Quote a text of more than one
+  sentence on a line of its own that starts with `>`.
+- State each fact once.
 - Keep it to at most 450 words, without the background after its first paragraph, the
-  pictures, the tables and the sections that its skill leaves out.
+  diagrams, the wireframes, the tables and the sections that its skill leaves out.
 - When it has a newest version, edit the run's copy in place, as `reading-the-work` lists.
 
 The skill for a Markdown document can replace a rule of this section: it lists the rule, and
@@ -69,7 +74,7 @@ its rules apply this way:
 - Rule 1: in a text that describes a system, a change or a decision, use the active voice
   and the present tense. Use the second person only where the text tells a member to act.
 - Rules 15 and 16: a claim cites its source in the form that the skill for the artifact
-  sets, never as a path. The column headings "Today" and "After" stay as they are.
+  sets, never as a path.
 
 ## Check list
 

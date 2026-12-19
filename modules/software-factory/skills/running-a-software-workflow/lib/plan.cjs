@@ -107,7 +107,7 @@ module.exports = (lib) => {
       one.folder !== '.');
 
   // trackFiles returns the text of each code span of change, the exact change of the fast
-  // track, where writing-proposals (SKILL.md:133: "Write each changed file in a code span")
+  // track, where writing-proposals (SKILL.md:132: "Write each changed file in a code span")
   // puts each changed file.
   function trackFiles(change) {
     return lib.codeSpans(change)

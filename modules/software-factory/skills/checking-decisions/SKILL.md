@@ -17,8 +17,9 @@ record", then the check list. Load ${qory:skills/visuals} when the record has a 
    `writer` and `break`, with the writer's matching `Blocked: needs ...` line of
    `writing-decisions` as its Fix.
 2. Each technical choice that the newest spec leaves open needs a decision. A decision that
-   contradicts a rule or a `Stays:` point, or adds an outcome no rule states, is a finding
-   that quotes both. Check each decision against every criterion it rests on.
+   contradicts a rule or a point of the spec's `## Not in this work item`, or adds an outcome
+   no rule states, is a finding that quotes both. Check each decision against every
+   criterion it rests on.
 3. Check each fact of a "Today:" item against the file it cites: a file `<folder>: <path>`
    is at `.qory/repositories/<folder>/<path>`. A false fact is a finding, and so is an
    option that the facts leave cheaper than the chosen way with no reason in "Why:". "The
