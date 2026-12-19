@@ -86,8 +86,8 @@ end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs m
    verification that the run wrote breaks its format rules."
 8. Push with `<qory> artifact push verification <folder>/verification.json` in every round,
    with no `compare`, whatever its states. When the push is still refused after the third
-   attempt, stop the run as "Failures" of `running-a-workflow` lists, with "The run could not
-   push its verification."
+   attempt, stop the run as "Failures" of `running-a-workflow` lists, with "The run could
+   not push its verification."
 9. Do "The walkthrough", then "The end".
 
 ## The walkthrough
