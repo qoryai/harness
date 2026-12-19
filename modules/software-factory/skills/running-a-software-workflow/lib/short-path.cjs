@@ -174,13 +174,16 @@ module.exports = (lib) => {
   }
 
   // The kinds whose proofs read data, with the members of their entry in kind_data. A pattern
-  // of a translation file has <lang> once, where the code of the language is. The entry of a
+  // of a translation file has <lang> once, where the code of the language is, and is a text,
+  // for a JSON file, or { pattern, format }, with the id of a text format of the harness
+  // (lib/text-formats.cjs). The entry of a
   // text value in a code file has more members, each one that a parser plugin of the harness
   // claims and validates (lib/proof-parsers.cjs), such as the call table javascript.
   const TEXT = 'a text value in a code file';
+  const SHOWN = 'a text that the product shows';
   const KIND_DATA = {
     'a document': ['files', 'exclude'],
-    'a text that the product shows': ['files', 'placeholders'],
+    [SHOWN]: ['files', 'placeholders'],
     [TEXT]: ['attributes', 'props', 'deny'],
     'a look-only change': ['token_files', 'token_types', 'properties', 'variable_words',
       'tailwind'],
@@ -210,6 +213,19 @@ module.exports = (lib) => {
       }
     }
     return null;
+  }
+
+  // textFiles returns why list, the files of a text that the product shows, is no list of
+  // patterns, each a text or { pattern, format } with the id of a format, or null.
+  function textFiles(list) {
+    if (!Array.isArray(list)) return listOfTexts(list);
+    for (const item of list) {
+      if (isObject(item) && (Object.keys(item).length !== 2 || typeof item.pattern !== 'string' ||
+        typeof item.format !== 'string' || !/^[a-z][a-z0-9-]*$/.test(item.format))) {
+        return 'has an object that is no { "pattern", "format" } with the id of a format';
+      }
+    }
+    return filePatterns(list.map((item) => (isObject(item) ? item.pattern : item)), 1);
   }
 
   // tailwindForm returns why value is no table of Tailwind classes, or null: lists of values,
@@ -309,8 +325,8 @@ module.exports = (lib) => {
       if (kind === 'a document') {
         why = filePatterns(entry.files, 0) || (filePatterns(entry.exclude, 0) &&
           `has exclude that ${filePatterns(entry.exclude, 0)}`);
-      } else if (kind === 'a text that the product shows') {
-        why = filePatterns(entry.files, 1);
+      } else if (kind === SHOWN) {
+        why = textFiles(entry.files);
         for (const item of why ? [] : entry.placeholders) {
           try {
             if (new RegExp(item, 'u').test('')) throw new Error('it matches the empty text');
@@ -383,8 +399,8 @@ module.exports = (lib) => {
     return list;
   }
 
-  // trackLists returns the track id, the kinds, the areas, the kind data and the parser plugins
-  // of the fast track for the check of context (withPlugins):
+  // trackLists returns the track id, the kinds, the areas, the kind data, the parser plugins and
+  // the text formats of the fast track for the check of context (withPlugins):
   // the lists of short-path.json, changed by the keys remove_kinds, remove_sensitive_areas and
   // add_sensitive_areas of factoryExtensions, which checks their shape first.
   // remove_kinds removes kinds and remove_sensitive_areas removes areas, each by a name of
@@ -436,16 +452,18 @@ module.exports = (lib) => {
   }
 
   // withPlugins returns lists with plugins, the parser plugins of the composed modules of the
-  // plugin folder of context (lib/proof-parsers.cjs). Each key of the entry of a text value in a
-  // code file that a plugin claims must be there in the form that the plugin reads: else
-  // short-path.json is a fault of the module, and the Error names the file.
+  // plugin folder of context (lib/proof-parsers.cjs), and formats, its text formats
+  // (lib/text-formats.cjs), which lib/proof-text.cjs checks against the patterns. Each key of the
+  // entry of a text value in a code file that a plugin claims must be there in the form that the
+  // plugin reads: else short-path.json is a fault of the module, and the Error names the file.
   function withPlugins(lists, context) {
-    // proof-parsers.cjs joins lib after this file, so it is required here.
+    // proof-parsers.cjs and text-formats.cjs join lib after this file, so they are required here.
     const parsers = require('./proof-parsers.cjs')(lib);
     const plugins = parsers.plugins(context.plugin);
     const why = parsers.kindDataWhy(plugins, TEXT, MODULE.kindData[TEXT]);
     if (why) throw new Error(`Fix ${FILE}: the entry ${quote(TEXT)} ${why}.`);
-    return { ...lists, plugins };
+    const formats = require('./text-formats.cjs')(lib).formats(context.plugin);
+    return { ...lists, plugins, formats };
   }
 
   // trackFix returns the finding for a track of short-path.json that ids, the track ids that

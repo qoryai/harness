@@ -303,8 +303,9 @@ change that only adds or removes white space fails.
 
 - "a document": a Markdown, reStructuredText or AsciiDoc file, or a file such as `README`.
   A file that steers an agent, such as `CLAUDE.md`, is no document.
-- "a text that the product shows": a JSON translation file, with the same keys and
-  placeholders, and each reworded entry changed in every other language file of its folder.
+- "a text that the product shows": a translation file, such as JSON or a gettext PO file,
+  with the same keys and placeholders, and each reworded entry changed in every other
+  language file of its folder.
 - "a comment": each changed file parses to the same tree once the comments are left out. A
   comment that a tool reads, such as `noqa` or `@ts-ignore`, is code.
 - "a text value in a code file": the tree is the same once each text that a person reads is

@@ -328,7 +328,7 @@ and `run targeted` its `test` command, which covers any path
 - The values of `kind_data` are in `short-path.json`, beside `kinds`. No setting of
   `qory.yaml` changes them: `trackLists` changes the kinds and the sensitive areas, and
   keeps the kind data of the file
-  (`skills/running-a-software-workflow/lib/short-path.cjs:386-433`).
+  (`skills/running-a-software-workflow/lib/short-path.cjs:402-452`).
 
 ## Secrets typed in demo scripts
 

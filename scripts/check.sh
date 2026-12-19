@@ -3202,6 +3202,8 @@ expect "the comment proof tests pass" 0 "$ROOT" node --test scripts/proof-commen
 # The tests of the proofs that need a parser, which skip when the pinned parsers are not in
 # /opt/qory/parsers/node_modules or in PROOF_TEST_PARSERS.
 expect "the parser proof tests pass" 0 "$ROOT" node --test scripts/proof-parsers.test.js
+# The tests of the text formats of translation files.
+expect "the text format tests pass" 0 "$ROOT" node --test scripts/text-formats.test.js
 # The checks script's tests break each rule in a copy of the testdata, and watch the check
 # fail.
 expect "the checks script's tests pass" 0 "$ROOT" node --test scripts/checks.test.js

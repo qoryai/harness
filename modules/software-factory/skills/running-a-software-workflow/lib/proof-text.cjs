@@ -1,18 +1,22 @@
-// The proof of the kind "a text that the product shows": the files are JSON translation files,
-// and the commits change the wording of existing entries only. The proof, for each changed
-// file:
+// The proof of the kind "a text that the product shows": the files are translation files, and
+// the commits change the wording of existing entries only. The proof, for each changed file:
 // - the file is a translation file: it matches a file pattern of the kind in short-path.json,
-//   where <lang> is the code of the language;
-// - both commits have the file as a JSON object, with the same keys, each a text or the same
-//   other value, at the start commit and at HEAD;
+//   where <lang> is the code of the language, and the pattern names its text format
+//   (lib/text-formats.cjs), JSON by default;
+// - both commits have the file in its format, with the same keys, each a text or the same
+//   other value, at the start commit and at HEAD, and the same layout outside the texts;
 // - each entry with changed text has the same placeholders in the same number, by the
 //   placeholder expressions of the kind in short-path.json;
 // - each entry with changed text is in every language file of its group, the files at HEAD
 //   whose path differs from the file's only in the code of the language, at HEAD.
 'use strict';
 
+const path = require('node:path');
+
 const git = require('./git.cjs');
-const { jsonLayout } = require('./layout.cjs');
+
+const KIND = 'a text that the product shows';
+const FILE = path.join(__dirname, '..', 'short-path.json');
 
 // The code of a language in a pattern: two or three letters, and parts after - or _.
 const LANG_CODE = '(?<lang>[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*)';
@@ -30,21 +34,36 @@ const RISKY = new RegExp([String.raw`[a-z0-9+.-]://`, String.raw`(?:^|[\s(])//[a
 module.exports = (lib) => {
   const { Missing, cut, globRegExp, quote } = lib;
 
-  // langPatterns returns, for each file pattern of the kind, the regular expression that
-  // matches a path and gives the place of the code of the language in its indices.
-  function langPatterns(patterns) {
-    return patterns.map((pattern) => new RegExp(
-      globRegExp(pattern.replace('<lang>', MARK)).source.replace(MARK, LANG_CODE), 'idu'));
+  // langPatterns returns, for each file pattern of the kind, { regex, format }: the regular
+  // expression that matches a path and gives the place of the code of the language in its
+  // indices, and the text format of formats that the pattern names, json for a text. A format
+  // that formats lacks is a fault of short-path.json, and the Error names the file.
+  function langPatterns(files, formats) {
+    return files.map((item) => {
+      const pattern = typeof item === 'string' ? item : item.pattern;
+      const id = typeof item === 'string' ? 'json' : item.format;
+      if (!formats.has(id)) {
+        throw new Error(`Fix ${FILE}: the entry ${quote(KIND)} has the format ${quote(id)}, ` +
+          'which no module of the harness has.');
+      }
+      return {
+        regex: new RegExp(
+          globRegExp(pattern.replace('<lang>', MARK)).source.replace(MARK, LANG_CODE), 'idu'),
+        format: formats.get(id),
+      };
+    });
   }
 
-  // groupOf returns { index, key } for file, the first pattern that matches and the path with
-  // the code of the language left out, or null when no pattern matches.
+  // groupOf returns { index, key, format } for file, the first pattern that matches, the path
+  // with the code of the language left out and the format of the pattern, or null when no
+  // pattern matches.
   function groupOf(patterns, file) {
     for (let index = 0; index < patterns.length; index += 1) {
-      const found = patterns[index].exec(file);
+      const found = patterns[index].regex.exec(file);
       if (found) {
         const [from, to] = found.indices.groups.lang;
-        return { index, key: `${file.slice(0, from)}<lang>${file.slice(to)}` };
+        return { index, key: `${file.slice(0, from)}<lang>${file.slice(to)}`,
+          format: patterns[index].format };
       }
     }
     return null;
@@ -70,16 +89,18 @@ module.exports = (lib) => {
     return out;
   }
 
-  // parse returns the entries of the bytes as flatten returns them, or { problem } with the
-  // reason that they are no JSON object.
-  function parse(bytes) {
-    let data;
+  // parse returns the entries of the bytes in format as flatten returns them, or { problem }
+  // with the reason that they are no file of the format.
+  function parse(bytes, format) {
+    let text;
     try {
-      data = JSON.parse(UTF8.decode(bytes).replace(/^\uFEFF/, ''));
-    } catch (error) {
-      return { problem: error instanceof TypeError ? 'it is not valid UTF-8'
-        : `it is no valid JSON: ${cut(String(error.message), 60)}` };
+      text = UTF8.decode(bytes).replace(/^\uFEFF/, '');
+    } catch {
+      return { problem: 'it is not valid UTF-8' };
     }
+    const got = format.parse(text);
+    if (got.problem) return { problem: got.problem };
+    const data = got.value;
     if (data === null || typeof data !== 'object' || Array.isArray(data)) {
       return { problem: 'its top value is no object' };
     }
@@ -102,7 +123,7 @@ module.exports = (lib) => {
     return {
       all,
       sorted: [...all].sort(),
-      positional: all.filter((one) => /^%(?!\{)(?!\d+\$)/.test(one)),
+      positional: all.filter((one) => /^%(?![{(])(?!\d+\$)/.test(one)),
     };
   }
 
@@ -120,14 +141,13 @@ module.exports = (lib) => {
   // productTextProof adds the findings of the kind to found, for the context ctx of lib/proof.cjs
   // and its helpers h.
   function productTextProof(ctx, found, h) {
-    const kind = 'a text that the product shows';
-    const data = ctx.lists.kindData[kind];
-    const patterns = langPatterns(data.files);
+    const data = ctx.lists.kindData[KIND];
+    const patterns = langPatterns(data.files, ctx.lists.formats);
     const expression = new RegExp(data.placeholders.map((one) => `(?:${one})`).join('|'), 'gu');
     for (const file of ctx.paths) {
       if (!groupOf(patterns, file)) {
         found.push(h.notOfKind(ctx, file, 'a translation file',
-          `The kind ${quote(kind)} changes translation files only, and ` +
+          `The kind ${quote(KIND)} changes translation files only, and ` +
           `${quote(h.shown(ctx, file))} matches no file pattern of that kind in short-path.json.`));
       }
     }
@@ -149,8 +169,8 @@ module.exports = (lib) => {
         found.push(h.whitespaceFinding(ctx, change.file));
         continue;
       }
-      const before = parse(bytes.before);
-      const after = parse(bytes.after);
+      const before = parse(bytes.before, group.format);
+      const after = parse(bytes.after, group.format);
       const bad = before.problem ? ['the start commit', before] : after.problem ? ['HEAD', after]
         : null;
       if (bad && bad[1].deep) {
@@ -161,14 +181,15 @@ module.exports = (lib) => {
       }
       if (bad) {
         found.push(h.finding(h.fitted(h.shown(ctx, change.file),
-          (name) => `Write ${name} as a JSON object at both commits.`),
+          (name) => `Write ${name} as ${group.format.form} at both commits.`),
         `At ${bad[0]}, ${bad[1].problem}.`));
         continue;
       }
       const already = found.length;
       const keys = entriesProblem(ctx, change, before.entries, after.entries, expression, found,
         h);
-      if (found.length === already && jsonLayout(read.before) !== jsonLayout(read.after)) {
+      if (found.length === already &&
+        group.format.layout(read.before) !== group.format.layout(read.after)) {
         found.push(h.takeOut(ctx, change.file, 'it changes white space outside the texts',
           'The kind changes the wording of entries, and the layout of the file, its white space ' +
             'and its other characters, stays as at the start commit.'));
@@ -232,18 +253,18 @@ module.exports = (lib) => {
   }
 
   // missingEntries adds a finding for each entry with changed text that a language file of
-  // its group lacks at HEAD, or a file of the group that is no JSON object at HEAD.
+  // its group lacks at HEAD, or a file of the group that is no file of its format at HEAD.
   function missingEntries(ctx, found, changed, patterns, h) {
     if (!changed.length) return;
     const tree = git.names(git.ok(Missing, ctx.top, ['ls-tree', '-r', '-z', '--name-only',
       ctx.head], 'Run the proof again', { env: ctx.env, raw: true, timeout: h.left(ctx) }))
       .filter((one) => one.utf8).map((one) => one.text);
     const cache = new Map();
-    const entriesOf = (file) => {
+    const entriesOf = (file, format) => {
       if (!cache.has(file)) {
         const id = git.ok(Missing, ctx.top, ['rev-parse', `${ctx.head}:${file}`],
           'Run the proof again', { env: ctx.env, timeout: h.left(ctx) }).trim();
-        cache.set(file, parse(h.blob(ctx, id) || Buffer.alloc(0)));
+        cache.set(file, parse(h.blob(ctx, id) || Buffer.alloc(0), format));
       }
       return cache.get(file);
     };
@@ -254,10 +275,10 @@ module.exports = (lib) => {
           other.key === group.key;
       });
       for (const peer of peers) {
-        const got = entriesOf(peer);
+        const got = entriesOf(peer, group.format);
         if (got.problem) {
           found.push(h.finding(h.fitted(h.shown(ctx, peer),
-            (name) => `Write ${name} as a JSON object at HEAD.`),
+            (name) => `Write ${name} as ${group.format.form} at HEAD.`),
           `It is a language file of ${quote(h.shown(ctx, change.file))}: ${got.problem}.`));
           continue;
         }

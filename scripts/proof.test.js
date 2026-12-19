@@ -767,6 +767,25 @@ test('prove: a folder of languages groups the files of the same name', () => {
   fails(prove(lacking), /^Add the entry "a" to "i18n\/de\/common\.json"/);
 });
 
+test('prove: a gettext file of a language folder is read as a PO file with its group', () => {
+  const po = (save, open) => `msgid ""\nmsgstr ""\n"Language: xx\\n"\n\nmsgid "Save"\nmsgstr "${save}"\n` +
+    (open ? `\nmsgid "Open %(name)s"\nmsgstr "${open}"\n` : '');
+  const files = { 'po/de/LC_MESSAGES/app.po': po('Speichern', 'Öffne %(name)s'),
+    'po/fr/LC_MESSAGES/app.po': po('Enregistrer', 'Ouvrir %(name)s') };
+  const run = scene(files, TEXT);
+  commit(run.dir, { 'po/de/LC_MESSAGES/app.po': po('Sichern', 'Öffne %(name)s') });
+  passes(prove(run));
+  const renamed = scene(files, TEXT);
+  commit(renamed.dir, { 'po/de/LC_MESSAGES/app.po': po('Sichern', 'Öffne %(file)s') });
+  fails(prove(renamed), /^Restore the placeholders of "Open %\(name\)s" in "po\/de\/LC_MESSAGES\/app\.po"\./);
+  const lacking = scene({ ...files, 'po/fr/LC_MESSAGES/app.po': po('Enregistrer') }, TEXT);
+  commit(lacking.dir, { 'po/de/LC_MESSAGES/app.po': po('Speichern', 'Öffnen Sie %(name)s') });
+  fails(prove(lacking), /^Add the entry "Open %\(name\)s" to "po\/fr\/LC_MESSAGES\/app\.po"/);
+  const broken = scene(files, TEXT);
+  commit(broken.dir, { 'po/de/LC_MESSAGES/app.po': 'msgid "Save"\nmsgstr "Sichern\n' });
+  fails(prove(broken), /^Write "po\/de\/LC_MESSAGES\/app\.po" as a PO file at both commits\./);
+});
+
 test('prove: a changed text and a new indentation of the translation file fail', () => {
   const en = { save: 'Save', cancel: 'Cancel' };
   const run = scene({ 'locales/en.json': json(en), 'locales/de.json': json(en) }, TEXT);
@@ -1579,6 +1598,8 @@ test('short-path.json: the kind data has the form that the proofs read', () => {
       : table[row.values];
     assert.ok(values && values.length, row.prefix);
   }
-  for (const pattern of data.kind_data[TEXT].files) assert.equal(pattern.split('<lang>').length, 2);
+  for (const item of data.kind_data[TEXT].files) {
+    assert.equal((item.pattern || item).split('<lang>').length, 2);
+  }
   for (const one of data.kind_data[TEXT].placeholders) assert.equal(new RegExp(one, 'u').test(''), false);
 });

@@ -227,6 +227,25 @@ call table stop the checks with exit 3.
 
 [parsers]: ../modules/software-factory/skills/running-a-software-workflow/lib/proof-parsers.cjs
 
+## Add a format of translation files
+
+The proof of "a text that the product shows" reads translation files in the formats
+`json`, `gettext`, `properties` and `android-xml`. Each file pattern of the kind in
+`kind_data` of `short-path.json` is a text, for a JSON file, or names its format:
+`{ "pattern": "**/<lang>/LC_MESSAGES/*.po", "format": "gettext" }`. Only the gettext
+pattern ships with a format. Another format needs a module of the harness:
+
+1. Write `text-formats/<id>.cjs` at the top of the module folder, with the exports at the
+   top of [`lib/text-formats.cjs`][formats]: `id`, `form`, `parse` and `layout`.
+2. Add a pattern with the format to the entry of the kind in `short-path.json`.
+3. Add the hash of the folder `text-formats` to `trusted-checks.json` of core, as for a
+   parser plugin.
+
+Two formats with one id stop the checks with exit 3. A pattern whose format no module has
+is a fault of `short-path.json`, and its error names the file.
+
+[formats]: ../modules/software-factory/skills/running-a-software-workflow/lib/text-formats.cjs
+
 ## Mark the files that are screens
 
 Build asks a member before it builds a change to a screen that no demo covers. It finds the

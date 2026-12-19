@@ -92,13 +92,15 @@
         "**/i18n/<lang>/*.json",
         "**/translations/<lang>.json",
         "**/lang/<lang>.json",
-        "**/messages/<lang>.json"
+        "**/messages/<lang>.json",
+        { "pattern": "**/<lang>/LC_MESSAGES/*.po", "format": "gettext" }
       ],
       "placeholders": [
         "\\{\\{[^{}]*\\}\\}",
         "\\{[^{}]*\\}",
         "%\\{[^{}]*\\}",
         "%(?:\\d+\\$)?[-+ #]*\\d*(?:\\.\\d+)?[sdifuxXeEgGcb]",
+        "%\\([^()]*\\)[-+ #]*\\d*(?:\\.\\d+)?[sdifuxXeEgGcrb]",
         "</?[A-Za-z][^<>]*>"
       ]
     },
