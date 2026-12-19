@@ -4395,6 +4395,18 @@ test('no agent writes the report file of another agent', () => {
   assert.equal(call(claude('Write', { file_path: other, content: 'clean\n' })), null);
 });
 
+test('a report file with the role in place of the agent name is denied, with that name', () => {
+  // Catches: a session that names the report of software-developer by its role developer, and
+  // a deny that does not show the agent which name the guard reads.
+  const { runFolder, call } = reportSetup();
+  const reports = path.join(runFolder, '.reports');
+  const type = 'harness:software-developer';
+  const reason = firstLine(call(writeAs(path.join(reports, 'developer-5.md'), type)),
+    'Write only your own report file');
+  assert.match(reason.split('\n')[1], /^Your name is software-developer\. /);
+  assert.equal(call(writeAs(path.join(reports, 'software-developer-5.md'), type)), null);
+});
+
 test('a reviewer writes only its reports', () => {
   const { runFolder, call } = reportSetup();
   const type = 'harness:check-reviewer';

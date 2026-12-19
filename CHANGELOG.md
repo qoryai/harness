@@ -4734,6 +4734,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- When the tool guard denies an agent's write of another report file, the deny shows the
+  agent's name, the name of its report file. `running-a-workflow` says never to name a report
+  by a role, such as `developer-1.md` for `software-developer`.
 - The developer deletes a file that its plan says to delete, with `rm <path>`. Before, it
   stopped with `Blocked: no tool can delete <file>`.
 - Every software run has the change command `image`: the `software` stack includes the
