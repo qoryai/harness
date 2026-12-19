@@ -1056,11 +1056,13 @@ function dumpOf(language, mode, bytes) {
   return got.dump;
 }
 
+const BASH_COMMAND = require(path.join(PLUGINS, 'sh.cjs')).needs.program.command;
 const DUMP_SKIP = {
-  sh: versionOf(require(path.join(PLUGINS, 'sh.cjs')).needs.program.command,
-    ['-c', 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"']) === DUMP_VERSIONS.bash ? false
-    : `the dumps are of bash ${DUMP_VERSIONS.bash}`,
-  py: PYTHON === DUMP_VERSIONS.python ? false : `the dumps are of Python ${DUMP_VERSIONS.python}`,
+  sh: versionOf(BASH_COMMAND, ['-c', 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"']) !==
+    DUMP_VERSIONS.bash ? `the dumps are of bash ${DUMP_VERSIONS.bash}`
+    : !rootOnly(BASH_COMMAND) ? 'a user other than root can change bash' : false,
+  py: NO_PYTHON || (PYTHON === DUMP_VERSIONS.python ? false
+    : `the dumps are of Python ${DUMP_VERSIONS.python}`),
 };
 for (const [language, modes] of Object.entries(DUMP_MODES)) {
   const folder = path.join(DUMPS, language);
