@@ -4622,6 +4622,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The stash that sets aside the changes of a failed step excludes `.qory` with
+  `':!/[.]qory/*'`. Before, it excluded `':!/.qory'`, and where git ignores `/.qory` the
+  stash exited 1 and left the changes in the checkout.
 - The Playwright docs no longer say that a failed test of a `targeted` run never runs
   again alone: `run targeted` takes its file from the `classname` and runs it.
 - A hook's reviewer reviews the work in the checkout and reads `previous_findings` from

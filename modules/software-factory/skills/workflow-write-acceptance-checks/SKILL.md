@@ -156,7 +156,7 @@ is a folder of the run. With none, give no line "Folders:" and skip this section
   under "Files:", or list it there." is the file `<folder>/<path>`.
 - When each check path is in the same folder, give `step begin` and each `step end checks`
   `--folder <name>`. Where "Failures" runs `git stash push`, run `git -C
-  .qory/change-requests/<name> stash push --include-untracked -- ':/' ':!/.qory'`. When
+  .qory/change-requests/<name> stash push --include-untracked -- ':/' ':!/[.]qory/*'`. When
   `step begin` prints "Run the git command below", run the line under it.
 
 ## The run on the start commit
@@ -247,7 +247,7 @@ writer's report lists a change under "Changed:", do "A change an agent made" of
 before `step end checks failed`.
 
 When the starts of an agent ran out, run
-`git stash push --include-untracked -- ':/' ':!/.qory'` after `step end checks failed`, and
+`git stash push --include-untracked -- ':/' ':!/[.]qory/*'` after `step end checks failed`, and
 record the verdict with
 `<qory> run verdict changes-requested --points <folder>/points.json`, as an end as "Back to
 the plan" does. Any other end through "Points" records it with
