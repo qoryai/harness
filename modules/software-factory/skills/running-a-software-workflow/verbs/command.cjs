@@ -5,7 +5,8 @@
 //       runs the row of name whose when applies to the checkout, of the module that
 //       change_commands.<name> in qory.yaml picks when two modules offer it, in the top
 //       folder of the checkout, with each argument as a plain argument after the command,
-//       never as shell text. Each argument matches the pattern of the row whole and starts
+//       never as shell text. Each {module} of the command is the folder of the module, in
+//       single quotes, so a row runs a script that its module ships. Each argument matches the pattern of the row whole and starts
 //       with no -, and a call gives at most the max of the row; a row with no arguments takes
 //       none. The command runs with the environment of the session, without the variables
 //       that mark an agent, as lib/supervise.cjs lists, so it reaches the network only
@@ -123,7 +124,7 @@ module.exports = (lib) => {
         : `Compose a module that offers command ${name}, then run it again.`,
       [`No module offers ${name} for this checkout.`]);
     }
-    const { module, row } = got.found;
+    const { module, folder: home, row } = got.found;
     const values = secrets.secretValues(io.env);
     const problem = change.argumentProblem(got.found, given, values);
     if (problem) {
@@ -140,8 +141,8 @@ module.exports = (lib) => {
     const record = newRecord(lib.artifactFolder(io));
     const head = git.head(top, io.env);
     const before = change.snapshot(top, io.env);
-    const ran = runner.change({ cwd: top, name: row.name, command: row.command, args: given,
-      takes: Boolean(row.arguments), minutes, log: record.log(0), env: io.env,
+    const ran = runner.change({ cwd: top, name: row.name, command: change.filled(row, home),
+      args: given, takes: Boolean(row.arguments), minutes, log: record.log(0), env: io.env,
       minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
     const after = change.snapshot(top, io.env);
     const changed = change.changedPaths(before.prints, after.prints);

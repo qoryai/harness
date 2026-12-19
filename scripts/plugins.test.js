@@ -1,12 +1,12 @@
 // Tests of the plugins of the software factory, the modules typescript, react, nextjs, pnpm,
-// vitest, playwright, drizzle, postgresql and redis: their manifests and exports, their
+// vitest, playwright, drizzle, postgresql, redis and images: their manifests and exports, their
 // check-commands.json, change-commands.json and surface-rules.json against the schemas, the
 // example report of nextjs-reviewer against qory's review report schema, and a compose of all
-// nine with the software stack: the members of agents/reviewers, the rows of role-notes.json,
+// ten with the software stack: the members of agents/reviewers, the rows of role-notes.json,
 // the role notes that sample files get, the lines of the verbs commands, surfaces and command,
-// with a stand-in for pnpm, the arguments that the pattern of add takes, the commands that the
-// guard denies, and the test files of usual layouts that the targeted rows of vitest and
-// playwright take. scripts/check.sh runs them, with QORY and QORY_SOURCE set.
+// with a stand-in for pnpm and with ffmpeg for images, the arguments that the pattern of add
+// takes, the commands that the guard denies, and the test files of usual layouts that the
+// targeted rows of vitest and playwright take. scripts/check.sh runs them, with QORY and QORY_SOURCE set.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -20,7 +20,7 @@ delete process.env.QORY_RUN_ID;
 
 const ROOT = path.join(__dirname, '..');
 const MODULES = path.join(ROOT, 'modules');
-// The folder of the nine plugins, the modules below the factory whose tools they are.
+// The folder of the plugins, the modules below the factory whose tools they are.
 const PLUGINS = path.join(MODULES, 'software-factory/plugins');
 const WORKFLOW = path.join(MODULES, 'core/skills/running-a-workflow');
 const { main } = require(path.join(WORKFLOW, 'checks.cjs'));
@@ -30,10 +30,10 @@ const SOFTWARE_SCHEMAS = path.join(SOFTWARE, 'schemas');
 const { watch } = require('./first-line.js');
 const { moduleDirs } = require('./module-dirs.cjs');
 
-// The names of the nine plugins, in the order that the compose of the tests lists them in
+// The names of the ten plugins of the compose of the tests, in the order that it lists them in
 // qory.yaml.
 const NAMES = ['drizzle', 'postgresql', 'redis', 'playwright', 'vitest', 'pnpm', 'nextjs',
-  'react', 'typescript'];
+  'react', 'typescript', 'images'];
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plugins-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -92,7 +92,7 @@ test('each check-commands.json, change-commands.json and surface-rules.json pass
     }
   }
   assert.deepEqual(found.commands.sort(), ['nextjs', 'playwright', 'vitest']);
-  assert.deepEqual(found.changes.sort(), ['drizzle', 'pnpm']);
+  assert.deepEqual(found.changes.sort(), ['drizzle', 'images', 'pnpm']);
   assert.deepEqual(found.rules, ['browser-screens', 'nextjs']);
   assert.deepEqual(readJson(path.join(PLUGINS, 'nextjs/surface-rules.json')).screens,
     ['browser-screens']);
@@ -178,7 +178,7 @@ test('the example report of nextjs-reviewer passes the review report schema', ()
 });
 
 // composed composes a copy of this repository with qory, the binary that QORY names, from a
-// checkout that extends the software stack and lists the nine modules, and returns the checkout.
+// checkout that extends the software stack and lists the ten modules, and returns the checkout.
 let composedCheckout = null;
 function composed() {
   if (composedCheckout) return composedCheckout;
@@ -208,7 +208,7 @@ function composed() {
 
 const home = () => path.join(composed(), '.qory/harness');
 
-test('a compose with the nine modules has 7 reviewers and 12 role notes', () => {
+test('a compose with the ten modules has 7 reviewers and 12 role notes', () => {
   const rows = readJson(path.join(home(), 'roles.json')).roles;
   const reviewers = rows.filter((row) => row.role === 'agents/reviewers');
   assert.deepEqual(reviewers.map((row) => row.agent), ['code-reviewer', 'test-reviewer',
@@ -387,12 +387,14 @@ const SPECS = `${SPEC_GLOBS.map((glob) => `\`${glob}\``).join(', ')} | ${PLAYWRI
 
 // expectedLines returns the lines of the verb for the package manager whose commands start
 // with run. The targeted lines come in the order of the modules in qory.yaml: playwright, then
-// vitest.
+// vitest. With pnpm, the change commands of pnpm follow.
 const expectedLines = (run) => [
   `targeted | ${playwrightLine(run)} | ${SPECS} | module: playwright`,
   `targeted | ${vitestLine(run)} | ${TESTS} | ${JUNIT} | module: vitest`,
   `serve | ${run} next dev | none | none | none | none | module: nextjs`,
   'App address: http://localhost:3000',
+  ...(run === PNPM ? ['change | add | pnpm add | module: pnpm',
+    'change | update | pnpm update | module: pnpm'] : []),
 ];
 
 test('the verb commands prints the rows of the package manager of the checkout', () => {
@@ -473,12 +475,12 @@ test('pnpm offers add and update, and drizzle offers generate, with pnpm only', 
     writes: ['drizzle/**'] }]);
 });
 
-// changes returns lib/change-commands.cjs with the rows of pnpm and drizzle as the composed
-// modules.
-function changes() {
+// changes returns lib/change-commands.cjs with the rows of names, pnpm and drizzle by default,
+// as the composed modules.
+function changes(names = ['pnpm', 'drizzle']) {
   const { LIBRARY } = require(path.join(WORKFLOW, 'lib/registry.cjs'));
   const lib = require(path.join(SOFTWARE, 'lib/check-commands.cjs'))(LIBRARY);
-  const modules = ['pnpm', 'drizzle'].map((name) => ({ name,
+  const modules = names.map((name) => ({ name,
     rows: readJson(path.join(PLUGINS, name, 'change-commands.json')) }));
   return require(path.join(SOFTWARE, 'lib/change-commands.cjs'))({ ...LIBRARY,
     applies: lib.applies, fileLabel: lib.fileLabel, CHANGE_FILE: 'change-commands.json',
@@ -571,6 +573,16 @@ test('the guard denies pnpm add, install, update and drizzle-kit generate, and n
     assert.match(ask(words) || '', new RegExp(`^Run checks\\.cjs command ${name} in place of `),
       words.join(' '));
   }
+  // The row of image runs sh with the script of its module: no other call of sh is a run of
+  // it, and a direct call of the script names no {module}, so the guard denies none of them.
+  const images = changes(['images']);
+  const direct = (words) => images.changeRefused({ command: words.join(' '), main: false,
+    agent: 'software-developer', io: () => ({ plugin: 'x' }), words: () => [words] });
+  for (const words of [['sh', '-c', 'echo x'], ['sh', 'scripts/build.sh'],
+    ['sh', '/opt/qory/harness/modules/images/resize-image.sh', 'a.png', 'b.png', '1', '1'],
+    ['ffmpeg', '-i', 'a.png', 'b.png']]) {
+    assert.equal(direct(words), null, words.join(' '));
+  }
 });
 
 // A stand-in for pnpm that writes its arguments to FAKE_PNPM_LOG, and the files of add, update
@@ -650,4 +662,36 @@ test('the verb command runs add, update and generate of the rows, with their wor
   assert.equal(npm.status, 3, npm.out + npm.err);
   assert.ok(`${npm.out}${npm.err}`.includes(
     'Compose a module that offers command add, then run it again.'), npm.out + npm.err);
+});
+
+// The ffmpeg on the PATH, for the command image of images.
+const FFMPEG = execFileSync('sh', ['-c', 'command -v ffmpeg || true'], { encoding: 'utf8' })
+  .trim();
+
+test('images offers image in a checkout with qory.yaml, which runs its script with ffmpeg',
+  { skip: !FFMPEG && 'ffmpeg is not on the PATH' }, () => {
+  const checkout = checkoutWith('qory.yaml', 'logo.png');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-f', 'lavfi', '-i',
+    'color=c=red:s=8x4', '-frames:v', '1', '-y', path.join(checkout, 'logo.png')]);
+  assert.deepEqual(commandLines('qory.yaml').filter((line) => line.startsWith('change | ')),
+    ['change | image | sh {module}/resize-image.sh | module: images']);
+  const fetched = path.join(tmp, `fetched-${++runs}`);
+  const inputs = path.join(tmp, `inputs-${++runs}.json`);
+  fs.writeFileSync(inputs, JSON.stringify({ qory: { harness_extensions: {},
+    fetch: [`touch ${fetched}`] } }));
+  const run = (...argv) => call(['command', 'image', ...argv, '--inputs', inputs],
+    { cwd: checkout, walled: true });
+  const made = run('logo.png', 'logo-small.png', '3', '1');
+  assert.equal(made.status, 0, made.out + made.err);
+  assert.equal(made.lines.at(-1), 'Ran command image of images: green, 1 path changed.');
+  const data = fs.readFileSync(path.join(checkout, 'logo-small.png'));
+  assert.deepEqual([data.readUInt32BE(16), data.readUInt32BE(20)], [3, 1]);
+  // The output matches no glob of when, so no fetch command runs.
+  assert.equal(fs.existsSync(fetched), false);
+  // The script refuses a path outside the checkout, and the call is red.
+  const outside = run('logo.png', '../logo.png', '3', '1');
+  assert.equal(outside.status, 1, outside.out + outside.err);
+  assert.equal(fs.existsSync(path.join(path.dirname(checkout), 'logo.png')), false);
+  // The pattern of the row refuses a word with a colon before the script runs.
+  assert.equal(run('logo.png', 'file:x.png', '3', '1').status, 2);
 });

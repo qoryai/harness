@@ -1,6 +1,6 @@
 ---
 name: running-checks
-description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change, revert an attempt, check the dev container before the first demo of the app, or add a package or generate a file with the change command of a module, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove, revert-attempt, preflight and command of the checks script, when each runs, what counts as red, and the time limits.
+description: Load before you run a check of code or a locked check, check the write scope of a step, freeze a step, read the diff of a change, probe a planted fault, prove the commits of a fast-track change, revert an attempt, check the dev container before the first demo of the app, or add a package or make a file with the change command of a module, in the main session of a Build or Verify workflow or in an agent that changes or reviews code. Contains the verbs run, scope, freeze, diff, probe, prove, revert-attempt, preflight and command of the checks script, when each runs, what counts as red, and the time limits.
 ---
 
 # Running checks
@@ -236,8 +236,9 @@ Run each call of `preflight`, `demo run` and `film pages` with a tool timeout of
 ## Change commands
 
 `command <name> [<argument>...] --inputs <path>` runs a change command that a module offers,
-such as the one that adds a package or generates a migration. Only the developer and the
-debugger run it, and they add a package or generate a file only with this verb.
+such as the one that adds a package or generates a migration. A change command can also make
+a file from another one, such as a resized image. Only the developer and the debugger run
+it, and they add a package or generate a file only with this verb.
 
 1. Give the name, such as `add`. An unknown name exits 3 and lists the names.
 2. Give each argument as a separate word, with no leading `-`.

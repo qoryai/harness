@@ -1,0 +1,3 @@
+[
+  {"name": "image", "when": ["qory.yaml"], "command": "sh {module}/resize-image.sh", "arguments": {"pattern": "(?!.{1001})[A-Za-z0-9._/@+-]+", "max": 4}, "writes": ["**/*.png", "**/*.PNG", "**/*.jpg", "**/*.JPG", "**/*.jpeg", "**/*.JPEG", "**/*.webp", "**/*.WEBP", "**/*.gif", "**/*.GIF"]}
+]

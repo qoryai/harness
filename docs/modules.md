@@ -7,7 +7,7 @@ key exactly. The `README.md` of each module lists what that module contains.
 
 ## The repository
 
-`qory.yaml` lists 3 stacks and 13 modules under `exports`, so another repository selects
+`qory.yaml` lists 3 stacks and 14 modules under `exports`, so another repository selects
 each by name. This repository composes its harness from the `core` stack too, with
 `extends: {path: ., stack: core}`.
 
@@ -24,9 +24,9 @@ docs/                             extend.md and this page
 ```
 
 The modules are `core`, `software-factory`, `browser-screens`, `harness-authoring`, and
-the ten plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`, `vitest`,
-`playwright`, `drizzle`, `postgresql`, `redis` and `docker-compose`. The plugins of a factory
-are modules for its tools, and sit below the factory, so the ten are in
+the eleven plugins of the software factory: `typescript`, `react`, `nextjs`, `pnpm`,
+`vitest`, `playwright`, `drizzle`, `postgresql`, `redis`, `docker-compose` and `images`. The
+plugins of a factory are modules for its tools, and sit below the factory, so the eleven are in
 `modules/software-factory/plugins/`. `exports.modules` in `qory.yaml` lists each of them
 with its name and its folder, such as
 `{name: nextjs, path: software-factory/plugins/nextjs}`, so a project selects it by name:
@@ -112,7 +112,9 @@ needs no change to the harness.
   such as the targeted tests.
 - `change-commands.json`, a list of rows: commands that change the files of a checkout,
   such as the add of a package or the generate of a migration. The developer and the
-  debugger run them only through `checks.cjs command`.
+  debugger run them only through `checks.cjs command`, and `checks.cjs commands` lists them
+  for the planner. A row runs a script that its module ships with `{module}`, the folder of
+  the module, in its `command`, such as `sh {module}/resize-image.sh` of `images`.
 - `surface-rules.json`, an object with `rules` and `screens`: which files of a change are a
   surface, a part of the product that a change can reach, such as `browser-screens`, the
   screens in a browser. The file of one module of a harness may have `demo_surface`

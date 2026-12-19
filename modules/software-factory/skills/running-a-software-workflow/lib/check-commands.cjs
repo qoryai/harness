@@ -108,7 +108,7 @@ module.exports = (lib) => {
       `value is ${quote(short(value, 80))}.`;
   }
 
-  // moduleRows returns { name, rows } of each module with a file base, check-commands.json,
+  // moduleRows returns { name, folder, rows } of each module with a file base, check-commands.json,
   // change-commands.json or app-images.json, in the order of moduleFolders. A file that is no
   // regular file, has more than MAX_BYTES or breaks the schema of base exits 3, with each
   // finding of the schema, and so does a row of check-commands.json with a Result format that
@@ -186,7 +186,7 @@ module.exports = (lib) => {
               : `needs an address that matches ${short(demo.pattern, 80)}`}, and the address ` +
           `is ${given === undefined ? 'missing' : quote(short(given, 80))}.`]);
       }
-      found.push({ name, rows: data });
+      found.push({ name, folder, rows: data });
     }
     return found;
   }

@@ -27,6 +27,9 @@ const secrets = require('./secrets.cjs');
 const PICKS = 'change_commands';
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 const MODULE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+// The placeholder of the folder of the module in a command: {module} with no $ directly
+// before it, as the schema of change-commands.json has it.
+const MODULE_FOLDER = /(?<!\$)\{module\}/g;
 
 // The roles whose agents run the verb, each with the agent of the stack software, which a
 // roles.json without the role leaves in place.
@@ -50,8 +53,13 @@ module.exports = (lib) => {
     quote } = lib;
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
 
-  // changeRows returns { name, rows } of each module with a change-commands.json.
+  // changeRows returns { name, folder, rows } of each module with a change-commands.json.
   const changeRows = (plugin) => moduleRows(plugin, CHANGE_FILE);
+
+  // filled returns the command of row with folder, the folder of its module, in place of each
+  // {module} with no $ directly before it, in single quotes, as the shell reads one word.
+  const filled = (row, folder) => row.command.replace(MODULE_FOLDER,
+    () => `'${folder.replace(/'/g, "'\\''")}'`);
 
   // fit returns make(text), with text cut so that the first line keeps at most LINE
   // characters, and text keeps 8 characters at least.
@@ -59,6 +67,22 @@ module.exports = (lib) => {
     const whole = make(text);
     const over = [...whole.split('\n')[0]].length - LINE;
     return over > 0 ? make(cut(text, Math.max(8, [...text].length - over))) : whole;
+  }
+
+  // offeredLines returns the line `change | <name> | <command> | module: <module>` of each
+  // name that a module of plugin offers for files, the paths of the checkout: the first row of
+  // the name in the module whose when applies, as rowFor reads it, with {module} unfilled.
+  function offeredLines(plugin, files) {
+    const lines = [];
+    for (const { name: module, rows } of changeRows(plugin)) {
+      const names = new Set();
+      for (const row of rows) {
+        if (names.has(row.name) || !applies(row, files)) continue;
+        names.add(row.name);
+        lines.push(`change | ${row.name} | ${row.command} | module: ${module}`);
+      }
+    }
+    return lines;
   }
 
   // twoModules returns the first line of a name that two modules offer, a and b, cut to fit.
@@ -103,7 +127,7 @@ module.exports = (lib) => {
   const setting = (name) => `${PICKS}.${name} in qory.yaml`;
 
   // rowFor returns the rows of name for files, the paths of the checkout, with picks, the Map
-  // of picksOf: { found } with the { module, row } of the module that qory.yaml picks for name,
+  // of picksOf: { found } with the { module, folder, row } of the module that qory.yaml picks for name,
   // or of the one module that offers it, the first row of the module whose when applies;
   // { offered } with the names that the modules offer for files when no module offers name;
   // { modules } with the names of the modules when two or more offer it and qory.yaml picks
@@ -111,11 +135,11 @@ module.exports = (lib) => {
   function rowFor(modules, files, name, picks = new Map()) {
     const matching = [];
     const offered = new Set();
-    for (const { name: module, rows } of modules) {
+    for (const { name: module, folder, rows } of modules) {
       const fits = rows.filter((row) => applies(row, files));
       for (const row of fits) offered.add(row.name);
       const row = fits.find((one) => one.name === name);
-      if (row) matching.push({ module, row });
+      if (row) matching.push({ module, folder, row });
     }
     const pick = picks.get(name);
     if (pick !== undefined) {
@@ -329,6 +353,6 @@ module.exports = (lib) => {
     return null;
   }
 
-  return { changeRows, rowFor, argumentProblem, snapshot, changedPaths, changedWhen,
+  return { changeRows, filled, offeredLines, rowFor, argumentProblem, snapshot, changedPaths, changedWhen,
     outsideFinding, twoModules, picksOf, changeRefused: refused };
 };

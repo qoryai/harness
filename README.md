@@ -74,6 +74,7 @@ repository extends.
 | [`postgresql`][] | module | Notes on changes to a PostgreSQL database. |
 | [`redis`][] | module | Notes on code that uses Redis. |
 | [`docker-compose`][] | module | The images that an app started with Docker Compose pulls. |
+| [`images`][] | module | A command that writes a resized copy of an image. |
 
 A note is a text on one tool that an agent gets when its work has files of that tool.
 
@@ -91,6 +92,7 @@ A note is a text on one tool that an agent gets when its work has files of that 
 [`postgresql`]: modules/software-factory/plugins/postgresql/README.md
 [`redis`]: modules/software-factory/plugins/redis/README.md
 [`docker-compose`]: modules/software-factory/plugins/docker-compose/README.md
+[`images`]: modules/software-factory/plugins/images/README.md
 
 Each module's README says what it contains. [docs/modules.md](docs/modules.md) shows how a
 module is laid out.

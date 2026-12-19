@@ -29,7 +29,7 @@
         }
       },
       "command": {
-        "description": "The program and its first words, one line with no | and no backtick, that starts with the program, not with a variable such as NAME=value. The verb runs it in the top folder of the checkout, with the arguments of the call after it.",
+        "description": "The program and its first words, one line with no | and no backtick, that starts with the program, not with a variable such as NAME=value. The verb runs it in the top folder of the checkout, with the arguments of the call after it. Each {module} with no $ directly before it is the folder of the module, in single quotes, such as sh {module}/resize-image.sh for a script that the module ships.",
         "type": "string",
         "minLength": 1,
         "pattern": "^(?!\\s*[A-Za-z_][A-Za-z0-9_]*=)[^|`]+$",

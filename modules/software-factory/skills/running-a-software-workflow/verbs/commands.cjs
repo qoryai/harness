@@ -4,8 +4,11 @@
 //   commands [--inputs <path> [--only-with-target]]
 //       prints one line per kind that a module offers a command for, and for targeted one
 //       per module, `<kind> | <command> | <test files> | <result file> | <format> | module:
-//       <name>`, with `App address: <url>` after the line of serve. With no line, it prints
-//       "No module offers check commands.". It prints a finding when qory.yaml leaves the
+//       <name>`, with `App address: <url>` after the line of serve. After them, it prints one
+//       line per change command that a module offers, `change | <name> | <command> | module:
+//       <name>`, as lib/change-commands.cjs reads them, which the developer and the debugger
+//       run with the verb command. With no check line, it prints "No module offers check
+//       commands." after the change lines. It prints a finding when qory.yaml leaves the
 //       module of a kind open: two modules offer the kind and qory.yaml picks neither, it picks
 //       a module that offers no command for the kind, or it picks one for a kind that no module
 //       offers. For targeted, two modules leave it open only when a tracked file matches the
@@ -25,7 +28,7 @@
 // The picks are under harness.extensions.software-factory.check_commands: read from the
 // inputs.json of --inputs in a run, else from .qory/harness-report.json, as
 // lib/repository-settings.cjs reads them. It writes nothing. Exit 3 means that the checkout,
-// a check-commands.json or the settings cannot be read.
+// a check-commands.json, a change-commands.json or the settings cannot be read.
 'use strict';
 
 const path = require('node:path');
@@ -41,7 +44,16 @@ const ONLY_WITH_TARGET = '--only-with-target';
 const FOLDER = '--folder';
 
 module.exports = (lib) => {
-  const { Missing, brief, hasTarget, isTop, lastingFolders, lineText, offeredCommands } = lib;
+  const { Missing, brief, hasTarget, isTop, lastingFolders, lineText, listed,
+    offeredCommands } = lib;
+  const change = require('../lib/change-commands.cjs')(lib);
+
+  // changeLines returns the lines of the change commands that the modules of plugin offer for
+  // the checkout of top: its tracked files, and its untracked files that git does not ignore,
+  // as the verb command reads them.
+  const changeLines = (plugin, top, env) => change.offeredLines(plugin, listed(git.ok(Missing,
+    top, ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+    'Run commands in the checkout of the work', { env, raw: true, maxBuffer: git.MAX_LIST })));
 
   // folderOf returns { top, folder, settings } of the folder name of the run, below top, the
   // working folder, as lastingFolders reads qory.change_requests of inputs: the top folder of
@@ -84,17 +96,14 @@ module.exports = (lib) => {
     if (got.problem) throw new Missing(got.problem, got.more);
     const { lines, findings } = offeredCommands({ plugin: io.plugin, env: io.env,
       top: got.top || working, settings: got.settings, folder: got.folder || '.' });
+    const all = [...lines.map(lineText), ...changeLines(io.plugin, got.top || working, io.env)];
+    if (all.length) io.out.write(`${all.join('\n')}\n`);
     if (findings.length) {
-      if (lines.length) io.out.write(`${lines.map(lineText).join('\n')}\n`);
       io.print(findings, `Checked the module picks of qory.yaml: ${findings.length} ` +
         `finding${findings.length === 1 ? '' : 's'}.`);
-      return 0;
-    }
-    if (!lines.length) {
+    } else if (!lines.length) {
       io.print([], 'No module offers check commands.');
-      return 0;
     }
-    io.out.write(`${lines.map(lineText).join('\n')}\n`);
     return 0;
   }
 
