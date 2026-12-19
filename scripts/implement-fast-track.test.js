@@ -26,6 +26,7 @@ const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { rootOnly, firstOnPath } = require('./root-only.js');
 // PICTURE is the line of the build report of the fast track for the pictures of page.
 const PICTURE = (page) => `Check the pictures of the changed page ${page} at 360, 768 and 1280 ` +
   'pixels wide, in screenshot pages under Outputs of Build.';
@@ -976,7 +977,9 @@ test('the check of the short report compares its opening and sections with the r
 });
 
 test('a changed button label in a code file passes with the short report and the text of the change', {
-  skip: childProcess.spawnSync('python3', ['-c', '']).status === 0 ? false : 'python3 is missing',
+  skip: childProcess.spawnSync('python3', ['-c', '']).status !== 0 ? 'python3 is missing'
+    : !rootOnly(firstOnPath('python3', process.env.PATH)) ? 'a user other than root can change python3'
+      : false,
 }, () => {
   const w = work({ kind: CODE_KIND, change: 'The label "Go" of the order button becomes "OK" ' +
     'in `src/button.py`.' });
