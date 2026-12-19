@@ -12,5 +12,8 @@ the results of `report` or the count of `end` with a write tool. `checks.cjs` wr
 files itself, and no Edit rule covers that write. The reports, the `.md` files and
 `points.json` stay writable.
 
+A review session's main agent can write only `qory.review_session.reports`, so it writes
+`points.json` there, not in the artifact folder.
+
 The rules cover no shell command. For the shell, the tool guard runs the rules of
 `modules/core/hooks/reports-guard.cjs`.
