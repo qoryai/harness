@@ -323,10 +323,10 @@ and 3 of "A plan that must change" list.
 
 After the push of step 7, end with "The run added to the build plan what <the step> needs,
 so the next round can build it." When the plan does not change, or when the second start of
-the planner or of the reviewer still leaves a finding, run `step end plan failed`, then do
-step 8, and end with "The run could not change the build plan for <the step>, so <the step>
-is not built." When a start of an agent fails, or the push fails, run `step end plan
-failed`, then stop the run as "Failures" of `running-a-workflow` lists, with that line.
+the planner or of the reviewer still leaves a finding, run `step end plan failed`, do step
+8, then stop the run as "Failures" of `running-a-workflow` lists, with "The run could not
+change the build plan for <the step>, so <the step> is not built." When a start of an agent
+fails, or the push fails, run `step end plan failed`, then stop the run with that line too.
 `<the step>` is as "A step that fails" lists it.
 
 ## A screen file with no demo
