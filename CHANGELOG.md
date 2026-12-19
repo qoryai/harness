@@ -4626,6 +4626,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   folder, `qory.review_session.reports`, the one folder it may write. `check points`, the end
   check and the tool guard read them there. Before, the writes in the artifact folder were
   denied, so the session could not end with its points.
+- A build whose checkout lacks the commit of the acceptance lock goes back to its plan with
+  the point "The approved acceptance checks were lost.": `go-back` reads the line `Blocked:
+  needs the acceptance checks written again` or the line `Write the acceptance checks again:`
+  of `run locked` in the failed step. Before, `go-back` read neither line, said "Go on", and
+  every run of Implement plan stopped at `run locked` again.
+- Implement plan records no verdict when the acceptance checks were lost: it ends the step
+  failed and leaves the point to `go-back` of the review. Before, it recorded
+  `changes-requested`, which qory refuses for a workflow that does not judge.
+- `checks.cjs check questions` no longer refuses a question stored earlier with no `about`
+  when it is asked again.
 - `checks.cjs resume` goes through in a working folder with no git checkout, such as the
   empty folder of a review session, and records no head for it. Before, it exited 3, so the
   review session started no reviewer.

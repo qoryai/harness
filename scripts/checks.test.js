@@ -7553,6 +7553,8 @@ test('questions: each question has an about of one of its two forms', () => {
   assert.ok(about);
   exactly(add(none), 'Add about to q7: {"work_item": true}, or the type and name of an ' +
     'output.\n  q7 has no about.');
+  // A question that the newest questions have with no about keeps none.
+  passes(questionsAfter(() => {}, (byId) => { delete byId('q1').about; }));
   // A list or an object shows as its kind, and a scalar as its JSON.
   for (const [form, shown] of [[{ work_item: false }, 'an object'], [{ type: 'spec' }, 'an object'],
     [['work_item'], 'a list'], ['the work item', '"the work item"'], [3, '3'], [null, 'null']]) {
@@ -8099,6 +8101,9 @@ test('blocked-criterion: the end check of a review-implementation session asks f
   // So does a row with the line of the limit of changes to the build plan.
   assert.ok(reviewEnd({ rows: [{ ...STOPPED_ROW, report: 'Blocked: needs the build plan done ' +
     'again: the run started 3 changes to the build plan.\n' }] }).lines.includes(RUN_GO_BACK));
+  // So does a row whose acceptance checks were lost.
+  assert.ok(reviewEnd({ rows: [{ ...STOPPED_ROW, report: 'Blocked: needs the acceptance checks ' +
+    'written again. run locked stopped.\n' }] }).lines.includes(RUN_GO_BACK));
   // The points of go-back of an earlier session of the run, or with no mark, are stale: with
   // a verdict of this session that has no go_back point, the session did not go back.
   for (const mark of [1, null]) {
