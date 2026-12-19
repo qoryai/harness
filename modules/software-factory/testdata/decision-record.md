@@ -1,6 +1,6 @@
 ## Summary
 
-One decision keeps the support hours in the **text of the reply**, not in a **shared setting**, because only this reply changes.
+One decision keeps the support hours in the **text of the reply**, not in a **shared setting**. Only this reply changes, so a shared setting would cost a change that no rule asks for.
 
 ## Decisions
 

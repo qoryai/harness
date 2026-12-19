@@ -9843,7 +9843,7 @@ test('report-build: a change and two fixes write an output that lists the three 
   const text = reportOf(dir);
   assert.ok(text.endsWith('\n') && !text.endsWith('\n\n'));
   assert.match(text, new RegExp('^## Summary\\n\\n\\*\\*3 of 3 steps\\*\\* done on commit ' +
-    '[0-9a-f]{40}\\. \\*\\*0 of 2 acceptance checks\\*\\* green on that commit\\. ' +
+    '`[0-9a-f]{12}`\\. \\*\\*0 of 2 acceptance checks\\*\\* green on that commit\\. ' +
     '\\*\\*No review round\\*\\*\\.\\n\\n## Steps\\n\\n'));
   // Role, Tier and Model list each agent start of a row in order, and none for a row with none.
   const steps = (ids) => ids.map(([id, at, cells]) =>
@@ -10505,6 +10505,8 @@ test('report-build: a round with no open finding shows No open finding., and cri
   const { text } = reportFor(LEDGER(1, [{ id: 'f1', severity: 'blocking', point: 'Closed',
     state: 'dismissed' }]));
   assert.ok(text.includes('### Round 1\n\nNo open finding.\n\nThe result'), text);
+  // A round with no blocking finding leaves the clause on blocking findings out.
+  assert.ok(text.includes(' **1 review round**.\n'), text);
   const kinds = reportFor(LEDGER(1, [
     { id: 'f1', severity: 'blocking', point: 'Not met',
       source: { kind: 'criterion', name: 'AC-3' } },

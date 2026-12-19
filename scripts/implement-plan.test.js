@@ -3339,8 +3339,9 @@ test('a plan with rows in two folders builds both, and a fix in the folder of it
     { commit: first, step: 'deliverable:d-1' },
     { commit: built, step: id, folder: WEB }, { commit: fixedAt, step: fix, folder: WEB }]);
   const text = read(sent.report);
-  assert.ok(text.includes(` done on commit ${first}, and on ${fixedAt} in ${WEB}. `), text);
-  assert.ok(text.includes(' **2 review rounds**, '), text);
+  assert.ok(text.includes(` done on commit \`${first.slice(0, 12)}\`, and on ` +
+    `\`${fixedAt.slice(0, 12)}\` in ${WEB}. `), text);
+  assert.ok(text.includes(' **2 review rounds**'), text);
   assert.ok(text.includes('\n| Step | Folder | Pass | Kind | State | Commit | Role | Tier | ' +
     'Model |\n'), text);
   // The working folder's cell is empty.
