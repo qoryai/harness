@@ -1,19 +1,18 @@
-// The run of one check and its judgement, which run and probe use. A check is green only when
-// its result file and its exit status show a pass; whatever is unknown is red: a missing
-// tool, a format of the result file that no composed module reads (lib/result-readers.cjs), a
-// timeout, a
-// process of the command that still runs after the stop, no result file, a result file that
-// the run did not write, zero tests, a skipped test, or a mismatch in the file that the reader
-// of its format finds. A failed test of the targeted checks runs once more alone before it
-// counts as failed, while the limit of the call has time left: the first run and the reruns
-// share one limit. With no rerun template, it runs by its file: when the result file has its
-// file, that file is one that the caller allows and at most 10 files fail, with the command of
-// the same row filled with that file, or with its folder for a row with {folder}. With a rerun
-// template, each failed test runs alone, when at most 10 fail and each has the fields that the
-// template names, with the template filled from its fields. A run alone passes only when it is
-// green and passes each test that it runs again, matched by the key of the test in the format
-// of the result file, such as classname and name in JUnit XML. In Verify, readStep
-// judges a locked check from the result that qory wrote before the session.
+// The run of one check and its judgement, which run and probe use. A check is green only when its
+// result file and its exit status show a pass; whatever is unknown is red: a missing tool, a format
+// of the result file that no composed module reads (lib/result-readers.cjs), a timeout, a process
+// of the command that still runs after the stop, no result file, a result file that the run did not
+// write, zero tests, a skipped test, or a mismatch in the file that the reader of its format finds.
+// A failed test of the targeted checks runs once more alone before it counts as failed, while the
+// limit of the call has time left: the first run and the reruns share one limit. With no rerun
+// template, it runs by its file: when the result file has its file, that file is one that the
+// caller allows and at most 10 files fail, with the command of the same row filled with that file,
+// or with its folder for a row with {folder}. With a rerun template, each failed test runs alone,
+// when at most 10 fail, each has the fields that the template names, and the caller allows the file
+// of each, when the result file has it, with the template filled from its fields. A run alone
+// passes only when it is green and passes each test that it runs again, matched by the key of the
+// test in the format of the result file, such as classname and name in JUnit XML. In Verify,
+// readStep judges a locked check from the result that qory wrote before the session.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -357,20 +356,18 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     return shown;
   }
 
-  // targeted runs command, the command of one targeted row, once, filled with values as fill
-  // of lib/plan.cjs fills it, and once more for each file of a failed test, filled with that
-  // file alone, or with rerun, the rerun template of the row, once more for each failed test,
-  // filled as rerunCommand of lib/plan.cjs fills it, all within one limit, which ends at
-  // deadline, and judges each run by the
-  // reader of format. allowed(file) reports whether a file may run alone, and tests lists the
-  // paths of the run, or with none the files that git tracks. With repeat false, a file whose
-  // run alone is the first run again does not run again. It returns { state,
-  // findings, reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as
-  // found returns them: timedOut is true when a run ran past the deadline, or the deadline
-  // came before the reruns. With only, a test file below cwd, each run is judged by the
-  // testcases of that file alone, as judge does with only. minuteMs is the milliseconds of a
-  // minute, and proc the process table: only a test sets them. plugin is the plugin folder,
-  // as judge takes it.
+  // targeted runs command, the command of one targeted row, once, filled with values as fill of
+  // lib/plan.cjs fills it, and once more for each file of a failed test, filled with that file
+  // alone, or with rerun, the rerun template of the row, once more for each failed test, filled as
+  // rerunCommand of lib/plan.cjs fills it, all within one limit, which ends at deadline, and judges
+  // each run by the reader of format. allowed(file) reports whether a file may run alone, and tests
+  // lists the paths of the run, or with none the files that git tracks. With repeat false, a file
+  // whose run alone is the first run again does not run again. It returns { state, findings,
+  // reasons, counts, reruns, result, logs, timedOut }, with findings and reasons as found returns
+  // them: timedOut is true when a run ran past the deadline, or the deadline came before the
+  // reruns. With only, a test file below cwd, each run is judged by the testcases of that file
+  // alone, as judge does with only. minuteMs is the milliseconds of a minute, and proc the process
+  // table: only a test sets them. plugin is the plugin folder, as judge takes it.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
     repeat = true, minuteMs = 60000, rerun = null,

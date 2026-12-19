@@ -184,25 +184,22 @@ module.exports = (lib) => {
       ...more].join('\n');
   }
 
-  // commandsTable checks the table of ## Commands in part, a section of file, whose columns
-  // are Kind, Command, Test files, Result file, Result format, Rerun and Source. Each row has a
-  // kind
-  // of kinds once, and the kind targeted may have a row per test tool. A row of a kind of
-  // REPOSITORY_KINDS, which plans had before qory.yaml set them, is left out. A
-  // row has a Command that is none with the reason in Source, or a Source of one of the forms:
-  // three in a proposal and, with steps, four in a build plan. Each kind of required has a
-  // row. With steps, a Set of the
-  // ids of the steps of the plan, a Source of the form "plan: d-<N>" is valid when steps has
-  // d-<N>; without steps that form is no form. It returns { given, seen }: the kinds whose
-  // Command is not none, and the kinds with a row, or null after the finding of a missing
-  // table. A Source of the form "module: <name>" names a module that offers the command, as
-  // moduleSource of lib/check-commands.cjs reads it. Each row has Test files, a
-  // Result file, a Result format, a Rerun and placeholders as rowCells reads them. In a check with a
-  // checkout, no tracked file matches the Test files of two rows of one kind. A row of a kind
-  // with several rows has no #, ; or && in its command. folder is the folder of the checkout
-  // whose files count, as checkoutFiles of lib/check-commands.cjs takes it: '.', the working
-  // folder, for ## Commands, and for ## Commands in <name> the folder of that name, or null when
-  // the run lacks it.
+  // commandsTable checks the table of ## Commands in part, a section of file, whose columns are
+  // Kind, Command, Test files, Result file, Result format, Rerun and Source. Each row has a kind of
+  // kinds once, and the kind targeted may have a row per test tool. A row of a kind of
+  // REPOSITORY_KINDS, which plans had before qory.yaml set them, is left out. A row has a Command
+  // that is none with the reason in Source, or a Source of one of the forms: three in a proposal
+  // and, with steps, four in a build plan. Each kind of required has a row. With steps, a Set of
+  // the ids of the steps of the plan, a Source of the form "plan: d-<N>" is valid when steps has
+  // d-<N>; without steps that form is no form. It returns { given, seen }: the kinds whose Command
+  // is not none, and the kinds with a row, or null after the finding of a missing table. A Source
+  // of the form "module: <name>" names a module that offers the command, as moduleSource of
+  // lib/check-commands.cjs reads it. Each row has Test files, a Result file, a Result format, a
+  // Rerun and placeholders as rowCells reads them. In a check with a checkout, no tracked file
+  // matches the Test files of two rows of one kind. A row of a kind with several rows has no #, ;
+  // or && in its command. folder is the folder of the checkout whose files count, as checkoutFiles
+  // of lib/check-commands.cjs takes it: '.', the working folder, for ## Commands, and for
+  // ## Commands in <name> the folder of that name, or null when the run lacks it.
   function commandsTable(run, part, { file, kinds, required, steps, folder = '.' }) {
     // section is the heading in the words of a finding, and where the place of a cell: the file
     // alone for ## Commands, which has one table of commands.

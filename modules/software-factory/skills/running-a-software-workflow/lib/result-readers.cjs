@@ -1,19 +1,20 @@
 // The readers of result files, by format: the format of a result file, as check-commands.json
-// states it, picks the reader that judge of lib/runner.cjs reads the file with. A module ships
-// the reader of a format as result-readers/<format>.cjs at the top of its folder, beside its
+// states it, picks the reader that judge of lib/runner.cjs reads the file with. A module ships the
+// reader of a format as result-readers/<format>.cjs at the top of its folder, beside its
 // check-commands.json; the file base is the format, of lower-case letters, digits and hyphens.
-// readersOf finds the readers of the composed modules with moduleFiles of core, which reads
-// only the folders whose hash core's trusted-checks.json lists: a reader is code that judges a
-// run, so only the stack's modules add one, and a module of the repository adds none. Each reader exports name, the name of the format in a finding; empty, the
-// words for a file in which counts finds no result; failureSkipsFile, true when a failure can
-// skip the other tests of its file, as vitest does after a beforeAll throws; and counts(text),
-// which returns null for such a file, else { tests, failed, skipped, failures, cases, mismatch
-// }: failures has { name, file, classname, key, message } of each failed test, cases has
-// { key, state, file, classname } of each test, state being passed, failed or skipped, and
-// mismatch is null or the words of a fault of the file, which makes the run red. key tells
-// one test from another, the same in every run. file and classname are null, and message is
-// '', where the format records none. A failure with no file runs again alone only by a rerun
-// template, and a probe of a check under a {folder} row proves nothing with a case of no file.
+// readersOf finds the readers of the composed modules with moduleFiles of core, which reads only
+// the folders whose hash core's trusted-checks.json lists: a reader is code that judges a run, so
+// only the stack's modules add one, and a module of the repository adds none. Each reader exports
+// name, the name of the format in a finding; empty, the words for a file in which counts finds no
+// result; failureSkipsFile, true when a failure can skip the other tests of its file, as vitest
+// does after a beforeAll throws; and counts(text), which returns null for such a file, else
+// { tests, failed, skipped, failures, cases, mismatch }: failures has { name, file, classname, key,
+// message } of each failed test, cases has { key, state, file, classname } of each test, state
+// being passed, failed or skipped, and mismatch is null or the words of a fault of the file, which
+// makes the run red. key tells one test from another, the same in every run. file and classname are
+// null, and message is '', where the format records none. A failure with no file runs again alone
+// only by a rerun template, and a probe of a check under a {folder} row proves nothing with a case
+// of no file.
 'use strict';
 
 const FOLDER = 'result-readers';
