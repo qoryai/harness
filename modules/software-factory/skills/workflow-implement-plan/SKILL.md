@@ -263,9 +263,9 @@ Set no value of the variable: take none from `.env.example`, and guess none.
 
 Run `step end <id> failed --report <file>`, with the newest report of the agent and one
 `--attempt` per start of an attempt of the step. When your own `run locked` stopped, write its
-lines to `<folder>/.reports/lost-checks.md` first, and give that file. Run `git stash push
---include-untracked -- ':/' ':!/[.]qory/*'`, and end as steps 2 and 3 of "A plan that must
-change" list.
+lines to `<folder>/.reports/lost-checks.md` with Write first, and give that file. Run `git
+stash push --include-untracked -- ':/' ':!/[.]qory/*'`, and end as steps 2 and 3 of "A plan
+that must change" list.
 
 ## A change to the build plan
 
