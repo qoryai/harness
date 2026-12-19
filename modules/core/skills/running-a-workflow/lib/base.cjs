@@ -500,6 +500,6 @@ module.exports = {
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
   lexists,
   readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
-  characterCount, sized, Run, walled, qoryPath, qoryOutput, workItemShow, folderOf, artifactFolder,
-  withLock,
+  characterCount, sized, Run, walled, qoryPath, QORY_TITLE, qoryOutput, workItemShow, folderOf,
+  artifactFolder, withLock,
 };

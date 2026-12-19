@@ -4748,7 +4748,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   printed, stderr first, each line once. This applies to the push and the pull of the build
   ledger, `work-item show` at `step begin --notes`, and the escalate of `end`. Before, the
   line quoted only the first line of the output, which is the title line `🐝 qory`, so it
-  read "exited with 1: 🐝 qory." and left out the error.
+  read "exited with 1: 🐝 qory." and left out the error. When qory refuses the push of
+  `lock`, the findings no longer start with that title line.
 - `freeze` of a deliverable commits a step that deletes a file that an earlier step of the
   same work branch added. The step's Files count as changed when they differ from the commit
   where the step began, by the build ledger, or from `qory.branch_base`. Before, `freeze`
