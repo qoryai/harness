@@ -4734,6 +4734,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The developer deletes a file that its plan says to delete, with `rm <path>`. Before, it
+  stopped with `Blocked: no tool can delete <file>`.
 - Every software run has the change command `image`: the `software` stack includes the
   `images` plugin. Remove `images` from `harness.modules` of a `qory.yaml` that extends the
   `software` stack, or the compose stops with "Remove one of the two sources of module

@@ -1494,6 +1494,10 @@ test('the guard denies the command of a change row run directly, in every sessio
     `node ${checks} command add x`]) {
     assert.equal(run(command, 'harness:software-developer'), null, command);
   }
+  // The developer deletes a file of the checkout that its plan row lists.
+  for (const command of ['rm src/old.test.ts', 'git rm src/old.test.ts']) {
+    assert.equal(run(command, 'harness:software-developer'), null, command);
+  }
   // With no module that offers change commands, nothing is denied by this rule.
   assert.equal(call(claude('Bash', { command: 'fake-pm add x' }), 'claude', {},
     { script: rolesGuardHome([]).script }), null);
