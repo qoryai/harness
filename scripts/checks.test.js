@@ -5551,7 +5551,8 @@ test('replay: a module software-factory whose running-a-software-workflow core d
   const ran = spawnSync(process.execPath, [path.join(factory, 'replay', 'browser.cjs')],
     { input: 'x', encoding: 'utf8' });
   assert.equal(ran.status, 1, ran.stderr);
-  assert.match(ran.stderr, /Error: The skill running-a-software-workflow of the module /);
+  assert.match(ran.stderr,
+    /Error: The hash of software-factory\/skills\/running-a-software-workflow is not in /);
   assert.equal(fs.existsSync(marker), false);
 });
 

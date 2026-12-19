@@ -566,8 +566,7 @@ module.exports = (lib) => {
             '/usr/bin/chromium exists on this machine.' }], none);
       }
       const tool = toolCheck(io, replay);
-      return ended(root, tool.part ? [tool.part] : [], tool.missing ? [missingOf(tool.missing)]
-        : [], none);
+      return ended(root, [tool.part], tool.missing ? [missingOf(tool.missing)] : [], none);
     }
     const options = io.preflight || {};
     const setups = signInSetups(scripts);

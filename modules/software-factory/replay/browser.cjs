@@ -13,7 +13,7 @@ const { readTrusted, treeHash } = require(path.join(modules, 'core', 'skills',
   'running-a-workflow', 'lib', 'registry.cjs'));
 const skill = path.join(modules, 'software-factory', 'skills', 'running-a-software-workflow');
 if (!readTrusted().includes(treeHash(skill))) {
-  throw new Error('The skill running-a-software-workflow of the module software-factory is ' +
-    'not the one that the harness trusts.');
+  throw new Error('The hash of software-factory/skills/running-a-software-workflow is not in ' +
+    'trusted-checks.json.');
 }
 require(path.join(skill, 'lib', 'preflight-run.cjs'));

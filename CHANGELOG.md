@@ -2847,9 +2847,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   check with no harness home loads none and reads no such key.
 - `demo check` exits 1 with "Add a module that films demos, such as browser-screens, to the
   harness." when no module has `demo_surface`, in place of a check for the skill
-  `scripting-demos`. With a script to write, fix or review, it prints "Load the skill <skill> of module <module>.", and
-  `implement-plan` loads that skill. A script with an action that the demo surface refuses
-  gets "Use only the actions of <surface> in <scenario>".
+  `scripting-demos`. With a script to write, fix or review, it prints "Load the skill <skill>
+  of module <module>.", and `implement-plan` loads that skill. A script with an action that
+  the demo surface refuses gets "Use only the actions of <surface> in <scenario>".
 - The App address of a build plan and of a fast-track proposal, and the `address` of a
   `serve` row of `check-commands.json`, follow the address kind of the demo surface: `url`
   needs an http or https URL, as before, `none` no address, and `pattern` a value that the

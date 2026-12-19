@@ -338,7 +338,7 @@ for nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). `browser-screens`
   harness home, with no `.` or `..` part: the JSON Schema of one
   action of a demo script: the checks put it in the place of `$defs/action` of
   `demo-script.schema.json` (`scriptSchema` of `lib/demo-script.cjs` of
-  `running-a-software-workflow`). Its `$defs` must not define `step` or `action`.
+  `running-a-software-workflow`).
 - `replay` is the program that `preflight`, `demo run` and `film` start with node, a
   reference `<module>/replay/<name>.cjs`. The folder `replay` of the module must have its hash
   in core's `trusted-checks.json`, as a `result-readers` folder does, or the checks stop with

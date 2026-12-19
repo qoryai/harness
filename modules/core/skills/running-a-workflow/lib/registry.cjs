@@ -141,10 +141,11 @@ const CORE_TYPES = [questions, reviewComments];
 // checks trust, the sha256 of each, as treeHash computes it: each skill folder whose
 // workflow-checks.cjs the registry may load, each folder result-readers, replay, parsers and
 // text-formats that moduleFiles lists files of, and each module folder whose surface-rules.json
-// has demo_surface, which readDemoSurface of lib/surfaces.cjs reads. The registry reads it beside this skill's files, from the real path of this file, so no plugin folder,
-// module or variable changes which list it reads. In a walled run with push checks, qory
-// mounts the home, and this list with it, read-only (cmd/run.go and cmd/harness.go,
-// pushChecksWritable, at qory 0e02282).
+// has demo_surface, which readDemoSurface of lib/surfaces.cjs reads. The registry reads it
+// beside this skill's files, from the real path of this file, so no plugin folder, module or
+// variable changes which list it reads. In a walled run with push checks, qory mounts the
+// home, and this list with it, read-only (cmd/run.go and cmd/harness.go, pushChecksWritable,
+// at qory 0e02282).
 const TRUSTED = path.join(__dirname, '..', 'trusted-checks.json');
 
 // LOADABLE matches the names of the files that require can load from a skill folder. treeHash
