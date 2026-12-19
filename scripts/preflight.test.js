@@ -28,7 +28,8 @@ const { main } = require(path.join(PLUGIN, 'skills/running-a-workflow/checks.cjs
 const { LIBRARY } = require(path.join(PLUGIN, 'skills/running-a-workflow/lib/registry.cjs'));
 const { preflight } = require(path.join(SKILL, 'workflow-checks.cjs'))(LIBRARY);
 const runLists = require(path.join(SKILL, 'lib/run-lists.cjs'));
-const { BROWSER_START_MS, findBrowser, keyOf } = require(path.join(SKILL, 'lib/browser.cjs'));
+const { BROWSER_START_MS, HIGHLIGHT, findBrowser, highlightOf, keyOf } =
+  require(path.join(SKILL, 'lib/browser.cjs'));
 const replay = require(path.join(SKILL, 'lib/replay.cjs'));
 
 const { signInSetups } = replay;
@@ -2070,6 +2071,83 @@ async function reachOut(bin, code) {
   }
 }
 
+test('highlightOf takes a CSS colour of 1 to 64 characters of the allowed ones, and else the harness\'s', () => {
+  // Catches: a colour that breaks out of the quotes of the step's shell command, or carries
+  // markup or a declaration into the page that a film records.
+  assert.equal(HIGHLIGHT, 'oklch(62% 0.15 70)');
+  for (const good of ['oklch(55% 0.2 250)', '#1d4ed8', 'rgb(29, 78, 216 / 80%)', 'teal',
+    'hsl(-10.5 40% 50%)', 'x'.repeat(64)]) {
+    assert.equal(highlightOf(good), good, good);
+  }
+  for (const bad of [undefined, null, 7, ['red'], '', 'x'.repeat(65), "red'; rm -rf /'",
+    'red;color:blue', 'url(javascript:alert(1))', 'red}body{display:none', 'red\\', 'red"',
+    'red\nblue', '<b>red</b>']) {
+    assert.equal(highlightOf(bad), HIGHLIGHT, JSON.stringify(bad));
+    assert.equal(highlightOf(bad, null), null, JSON.stringify(bad));
+  }
+});
+
+test('a page with marks draws the cursor and a ring at a click, which take no click and show in no picture', { skip: NO_BROWSER }, async () => {
+  // Catches: marks that catch the click, move the page, reach a check's selector or text, show
+  // in a picture for a check, or take a colour that the browser does not read.
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const app = await listen((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<!doctype html><html><body style="margin:0"><div id="go" ' +
+      'style="width:200px;height:80px;background:#ddd" onclick="this.textContent=\'hit \' + ' +
+      '(Number(this.textContent.split(\' \')[1] || 0) + 1)">go</div></body></html>');
+  }, '127.0.0.1');
+  const origin = `http://127.0.0.1:${app.port}`;
+  const browser = new Browser(BROWSER, { origin });
+  const marks = `(() => { const m = window[Symbol.for('qory.marks')]; if (!m) return null;
+    const ring = m.root.querySelector('div');
+    return { last: document.documentElement.lastElementChild === m.host,
+      pointer: getComputedStyle(m.host).pointerEvents, position: getComputedStyle(m.host).position,
+      visibility: getComputedStyle(m.host).visibility,
+      cursor: [m.cursor.style.left, m.cursor.style.top],
+      ring: ring && ring.style.borderColor }; })()`;
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    await page.goto(`${origin}/`);
+    const before = await page.screenshot();
+    // No marks without showMarks, as in a sign-in, pictures and pages.
+    await page.click('#go', 2000);
+    assert.equal(await page.evaluate(marks), null);
+    page.showMarks('oklch(55% 0.2 250)');
+    await page.click('text=hit 1', 2000);
+    const drawn = await page.evaluate(marks);
+    assert.deepEqual({ ...drawn, ring: undefined }, { last: true, pointer: 'none',
+      position: 'fixed', visibility: 'visible', cursor: ['98.75px', '38.75px'], ring: undefined });
+    assert.match(drawn.ring, /oklch\(0\.55 0\.2 250\)|oklch\(55% 0\.2 250\)/);
+    // The click reached the element under the marks, and no check sees them.
+    assert.equal(await page.evaluate('document.getElementById("go").textContent'), 'hit 2');
+    assert.equal(await page.evaluate('document.body.innerText.trim()'), 'hit 2');
+    assert.equal(await page.visible('text=hit 2'), true);
+    // The ring is gone once it faded; the cursor stays, and a picture for a check has neither.
+    await new Promise((resolve) => { setTimeout(resolve, 1000); });
+    assert.equal((await page.evaluate(marks)).ring, null);
+    await page.evaluate('document.getElementById("go").textContent = "go"');
+    assert.deepEqual(await page.screenshot(), before);
+    assert.equal((await page.evaluate(marks)).visibility, 'visible');
+    assert.notDeepEqual(await page.screenshot('png', { marks: true }), before);
+    // A colour that the browser does not read gives the harness's.
+    page.showMarks('notacolour');
+    await page.click('#go', 2000);
+    assert.match((await page.evaluate(marks)).ring, /oklch\(0\.62 0\.15 70\)|oklch\(62% 0\.15 70\)/);
+    page.showMarks('red;color:blue');
+    assert.equal(page.marks, HIGHLIGHT);
+    // A load keeps the cursor where the last click was.
+    await page.goto(`${origin}/again`);
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    assert.deepEqual((await page.evaluate(marks)).cursor, ['98.75px', '38.75px']);
+    await page.close();
+  } finally {
+    await browser.stop();
+    app.server.close();
+  }
+});
+
 // stripped returns a browser that runs BROWSER without each flag that starts with one of
 // prefixes, and with the flags of more, so that a control shows what the guard of a flag
 // stops.
@@ -2342,7 +2420,9 @@ test('film steps: films the demo scripts of the inputs against the running app, 
     // qory gives the step the run variable AGENT_DEMO_PASSWORD, which the sign-in types as
     // DEMO_PASSWORD.
     const { DEMO_PASSWORD: password, ...rest } = here.deps.env;
-    const done = call(['film', 'steps'], { ...here.deps, env: { ...rest,
+    // The highlight is the one that lock writes into the command of the step.
+    const done = call(['film', 'steps', '--highlight', 'oklch(55% 0.2 250)'], { ...here.deps,
+      env: { ...rest,
       AGENT_DEMO_PASSWORD: password, QORY_APP_ADDRESS: address, QORY_STEP_INPUTS: inputs,
       QORY_STEP_OUTPUT: output } });
     assert.equal(done.status, 0, done.out + done.err);
@@ -2362,6 +2442,29 @@ test('film steps: films the demo scripts of the inputs against the running app, 
     assert.ok(probe(path.join(pictures, 'scenario-2.mp4')).seconds > 0);
   } finally {
     app.kill();
+  }
+});
+
+test('film: the command of the step film holds the highlight in quotes, and reads back only that form', () => {
+  // Catches: a highlight that breaks out of the quotes of /bin/sh, a stored command of another
+  // form that a check of the lock takes, and --highlight on a call other than film steps.
+  const bare = filmVerb.FILM_STEP.command;
+  assert.equal(filmVerb.stepCommand(undefined), bare);
+  assert.equal(filmVerb.stepCommand("red'; rm -rf ~; '"), bare);
+  const command = filmVerb.stepCommand('oklch(55% 0.2 250)');
+  assert.equal(command, `${bare} --highlight 'oklch(55% 0.2 250)'`);
+  const argv = childProcess.execFileSync('/bin/sh', ['-c', command.replace(/^node \S+/,
+    'printf "%s|"')], { encoding: 'utf8' });
+  assert.equal(argv, 'film|steps|--highlight|oklch(55% 0.2 250)|');
+  assert.equal(filmVerb.commandHighlight(command), 'oklch(55% 0.2 250)');
+  for (const other of [bare, `${bare} --highlight 'red'; true '`, `${bare} --highlight ''`,
+    `${bare} --highlight 'red' `, `${bare} --highlight red`, 7, undefined]) {
+    assert.equal(filmVerb.commandHighlight(other), null, JSON.stringify(other));
+  }
+  for (const argv of [['todo'], ['scenario-1'], ['frames', 'scenario-1']]) {
+    const done = call(['film', ...argv, '--highlight', 'red']);
+    assert.equal(done.status, 2, done.out + done.err);
+    assert.match(done.out + done.err, /Give film a scenario id/, argv.join(' '));
   }
 });
 
@@ -2505,6 +2608,7 @@ if (!spec.serve) {
 }
 const mode = process.env.FILM_FAKE;
 const dir = spec.runs[0].capture.dir;
+if (process.env.FILM_SPEC) fs.writeFileSync(process.env.FILM_SPEC, JSON.stringify(spec.runs[0].capture));
 let capture = null;
 if (mode === 'pictures') {
   fs.writeFileSync(dir + '/scenario-1-step-1.png', 'png');
@@ -2551,6 +2655,26 @@ test('film: a runner past its limit, a bad frame and a failing ffmpeg remove the
     // The folder .film has no scenario-1, no frame and no list of frames.
     assert.deepEqual(fs.readdirSync(here.film), [], fake);
   }
+});
+
+test('film: a film in a session has the highlight of inputs.json, and else the harness\'s', async () => {
+  // Catches: a film of a session that ignores Qory Apiary's colour, and a colour that reaches
+  // the page unchecked.
+  const filmed = async (highlight) => {
+    const here = await faked('ok', FAKE_FFMPEG);
+    const env = serveHome({ start_artifacts: here.plan, start_commits: [] });
+    const inputs = path.join(env.QORY_HARNESS_HOME, 'inputs.json');
+    fs.writeFileSync(inputs, JSON.stringify({ ...JSON.parse(fs.readFileSync(inputs, 'utf8')),
+      ...(highlight === undefined ? {} : { highlight }) }));
+    const spec = path.join(tmp, `film-spec-${++folders}.json`);
+    const done = call(['film', 'scenario-1', '--inputs', inputs], { ...here.deps,
+      env: { ...here.deps.env, ...env, FILM_SPEC: spec } });
+    assert.equal(done.status, 0, done.out + done.err);
+    return JSON.parse(fs.readFileSync(spec, 'utf8')).highlight;
+  };
+  assert.equal(await filmed('#1d4ed8'), '#1d4ed8');
+  assert.equal(await filmed(undefined), HIGHLIGHT);
+  assert.equal(await filmed('red;}body{display:none'), HIGHLIGHT);
 });
 
 // stopText returns the two lines of a film call that the limit of the runner stopped, for a
@@ -2782,10 +2906,11 @@ test('film: the captions have one cue per step, from the start of the step', () 
 // A page of the capture tests: it records what capture asks of it.
 function fakePage() {
   const page = { calls: [], frame: null };
-  page.screenshot = async (format = 'png') => {
-    page.calls.push(`screenshot ${format}`);
+  page.screenshot = async (format = 'png', { marks = false } = {}) => {
+    page.calls.push(`screenshot ${format}${marks ? ' marks' : ''}`);
     return Buffer.from(format);
   };
+  page.showMarks = (colour) => { page.calls.push(`marks ${colour}`); };
   page.resize = async (width) => { page.calls.push(`resize ${width}`); };
   page.screencast = async (onFrame) => {
     page.frame = onFrame;
@@ -2798,13 +2923,17 @@ function fakePage() {
 test('capture: a film keeps the frame of each change from the start of step 1, and stops its screencast', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const page = fakePage();
-  const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1' });
+  const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1', pictures: true,
+    highlight: '#1d4ed8' });
   await taken.begin(0);
   page.frame(Buffer.from('a'));
   await taken.end(0);
   await taken.begin(1);
   const done = await taken.finish();
-  assert.deepEqual(page.calls, ['screenshot jpeg', 'screencast', 'stop', 'screenshot jpeg']);
+  // The frames of the film have the marks in the highlight, and the picture of a step has none.
+  assert.deepEqual(page.calls, ['marks #1d4ed8', 'screenshot jpeg marks', 'screencast',
+    'screenshot png', 'stop', 'screenshot jpeg marks']);
+  assert.deepEqual(done.files, ['scenario-1-step-1.png']);
   assert.equal(done.kind, 'film');
   assert.deepEqual(done.frames.map((one) => one.file), ['f000001.jpg', 'f000002.jpg',
     'f000003.jpg']);

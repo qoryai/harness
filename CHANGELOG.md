@@ -8,6 +8,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Each demo film of the software factory shows a cursor, and at each click a ring that
+  spreads and fades, drawn into the page while the film records. The ring has the colour of
+  `highlight` in the run's inputs, which Qory Apiary sets, and else `oklch(62% 0.15 70)`.
+  The acceptance lock writes the colour into the command of the step `film`, as `film steps
+  --highlight '<colour>'`; a colour longer than 64 characters or with a character other than
+  a letter, a digit, a space and `# % . , ( ) / -` gives the default. The pictures of steps
+  and pages show neither mark.
 - The `images` plugin of the software factory offers the change command `image`, which
   writes a resized copy of a PNG, JPEG, WebP or GIF image of the checkout with ffmpeg:
   `checks.cjs command image logo.png logo-small.webp 200 50`. Its script refuses a path
