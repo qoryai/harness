@@ -415,16 +415,16 @@ file (`skills/running-a-software-workflow/verbs/film.cjs:1124-1165`). In `record
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:441-516`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:442-517`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
 form (`verbs/film.cjs:153-172`, `types/acceptance-lock.cjs:1530-1545`). With no colour, or
-one that is longer than 64 characters or has a character other than a letter, a digit, a
-space and `# % . , ( ) / -`, the ring has the harness's colour, `oklch(62% 0.15 70)`, the
-light ring colour of Qory Apiary.
+one that is longer than 64 characters, has a character other than a letter, a digit, a space
+and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
+`oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
 
 ## The verb screens
 

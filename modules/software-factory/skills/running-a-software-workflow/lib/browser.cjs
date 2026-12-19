@@ -52,8 +52,9 @@ const NEW_WINDOW = 'a new window';
 const HIGHLIGHT = 'oklch(62% 0.15 70)';
 // A highlight is one CSS colour of 1 to 64 characters, as the run's inputs bound it. It lands
 // in the shell command of the step film and in the page that a film records, so it may have
-// only these characters: no quote, semicolon, brace, colon or backslash.
-const HIGHLIGHT_TEXT = /^[A-Za-z0-9 #%.,()/-]{1,64}$/;
+// only these characters: no quote, semicolon, brace, colon or backslash. It may not start with
+// -, which film steps would read as a flag.
+const HIGHLIGHT_TEXT = /^(?!-)[A-Za-z0-9 #%.,()/-]{1,64}$/;
 
 // highlightOf returns value when HIGHLIGHT_TEXT takes it, else fallback.
 const highlightOf = (value, fallback = HIGHLIGHT) =>

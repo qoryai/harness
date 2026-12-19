@@ -2081,7 +2081,7 @@ test('highlightOf takes a CSS colour of 1 to 64 characters of the allowed ones, 
   }
   for (const bad of [undefined, null, 7, ['red'], '', 'x'.repeat(65), "red'; rm -rf /'",
     'red;color:blue', 'url(javascript:alert(1))', 'red}body{display:none', 'red\\', 'red"',
-    'red\nblue', '<b>red</b>']) {
+    'red\nblue', '<b>red</b>', '-x']) {
     assert.equal(highlightOf(bad), HIGHLIGHT, JSON.stringify(bad));
     assert.equal(highlightOf(bad, null), null, JSON.stringify(bad));
   }

@@ -5944,7 +5944,7 @@ test('lock writes the highlight of the run into the command of the step film, an
   assert.equal(written.step_manifest.steps.at(-1).command,
     `${bare} --highlight 'oklch(55% 0.2 250)'`);
   // None, or one of other characters or longer than 64, gives the step the harness's.
-  for (const other of [undefined, "red'; rm -rf ~; '", 'x'.repeat(65), 7]) {
+  for (const other of [undefined, "red'; rm -rf ~; '", 'x'.repeat(65), 7, '-x']) {
     assert.equal(filmOf(other).step_manifest.steps.at(-1).command, bare, JSON.stringify(other));
   }
   const verifyWith = (command) => {
