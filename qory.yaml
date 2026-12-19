@@ -17,5 +17,6 @@ exports:
     - {name: postgresql, path: software-factory/plugins/postgresql}
     - {name: redis, path: software-factory/plugins/redis}
     - {name: docker-compose, path: software-factory/plugins/docker-compose}
+    - {name: images, path: software-factory/plugins/images}
 harness:
   extends: {path: ., stack: core}
