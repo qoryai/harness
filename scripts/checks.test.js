@@ -7502,6 +7502,59 @@ test('command: a folder that git does not ignore, also one there before the call
     /^Undo the change to src\/new\.txt: command stray may not change it\./);
 });
 
+test('command: {module} of a row is the folder of its module, in single quotes', () => {
+  // Catches: a row that cannot reach the script that its module ships, because the command
+  // runs in the checkout and a folder with a space or a quote breaks the shell words.
+  const name = "it's a module";
+  const row = { name: 'tool', when: ['fake.lock'], writes: ['manifest.json'],
+    command: `${process.execPath} {module}/tool.cjs \${module}`,
+    arguments: { pattern: '[a-z]+', max: 1 } };
+  const plugin = changeModules({ [name]: [row] });
+  const folder = path.join(path.dirname(plugin), name);
+  fs.writeFileSync(path.join(folder, 'tool.cjs'), "require('node:fs').writeFileSync(" +
+    "'manifest.json', JSON.stringify({ at: __dirname, args: process.argv.slice(2) }));");
+  const checkout = changeCheckout();
+  const got = changeCall(plugin, checkout, ['tool', 'word']);
+  assert.equal(got.status, 0, got.out);
+  // ${module} is no placeholder: the shell reads it as a variable, which is empty here.
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(checkout, 'manifest.json'), 'utf8')),
+    { at: folder, args: ['word'] });
+  // The record has the command of the row as the module wrote it.
+  const runs = path.join(got.artifacts, '.reports', 'runs');
+  const record = JSON.parse(fs.readFileSync(path.join(runs, fs.readdirSync(runs)
+    .find((one) => one.endsWith('.json'))), 'utf8'));
+  assert.equal(record.command, row.command);
+});
+
+test('commands: lists the change commands whose when applies, after the check commands', () => {
+  // Catches: a planner and a developer who learn the names of the change commands only from
+  // the exit 3 of a name that no module offers.
+  const plugin = changeModules({ fake: FAKE_ROWS });
+  const line = (name) => `change | ${name} | ${process.execPath} ${FAKE_TOOL} ${name} | ` +
+    'module: fake';
+  const checkout = changeCheckout();
+  const listed = ['add', 'echo', 'stray', 'fail'].map(line);
+  const bare = commands(plugin, checkout);
+  assert.equal(bare.status, 0, bare.out);
+  assert.deepEqual(bare.lines, [...listed, 'No module offers check commands.']);
+  // An untracked file that git does not ignore counts for when, as the verb command reads it.
+  fs.writeFileSync(path.join(checkout, 'fake.config.json'), '{}');
+  assert.deepEqual(commands(plugin, checkout).lines,
+    [...['add', 'echo', 'generate', 'stray', 'fail'].map(line),
+      'No module offers check commands.']);
+  // Of two rows of one name in a module, the first that applies counts, and the check lines
+  // come first.
+  const both = changeModules({ fake: [fakeRow('add', { when: ['none.lock'] }), fakeRow('add')] });
+  fs.writeFileSync(path.join(path.dirname(both), 'fake', 'check-commands.json'), JSON.stringify([
+    { kind: 'serve', when: ['fake.lock'], command: 'fake serve',
+      address: 'http://localhost:3000' }]));
+  assert.deepEqual(commands(both, checkout).lines, [
+    'serve | fake serve | none | none | none | none | module: fake',
+    'App address: http://localhost:3000', line('add')]);
+  // A change-commands.json that breaks its schema exits 3.
+  assert.equal(commands(changeModules({ fake: '[{"name": "add"}]' }), checkout).status, 3);
+});
+
 // ---- Inputs that the checks cannot use -----------------------------------------------------
 
 test('review comments with no index.json exit 3', () => {
