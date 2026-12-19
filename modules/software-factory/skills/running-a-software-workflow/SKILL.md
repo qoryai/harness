@@ -178,6 +178,16 @@ record" for `decision-record`, "mockups" for `mockup`, "demo scenarios" for
 `demo-scenarios`, "build plan" for `build-plan`, and "acceptance lock" for
 `acceptance-lock`.
 
+## A failed install
+
+A `run` of the checks script that exits with 3 and whose first line starts with "Report to a
+member that the install command", and an agent's line `Blocked: the install command of
+qory.yaml failed`, end the run as this section lists. It comes before every line of your
+workflow for that call or report, such as one that ends it as "Failures". Start no agent.
+After `step begin` and before `step end`, run `step end <id> failed` as the "Failures" of
+your workflow lists. Push nothing more, and end as "Points" of `running-a-workflow` lists,
+with one `run_again` point: "The install command in qory.yaml failed."
+
 ## The build ledger
 
 In a Build session, run each command with `<skill folder>/checks.cjs`. `<skill folder>` is

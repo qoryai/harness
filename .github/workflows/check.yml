@@ -78,8 +78,9 @@ jobs:
       # each track of process.yaml, `variables` on a run_again point of a verdict, and the
       # check writer's stash with ':!/[.]qory/*'. It reads the `fetch` key of
       # modules/software-factory/plugins/playwright/qory-module.yaml, and writes qory.fetch to
-      # each inputs.json. It reads `read_denied_commands` in
-      # modules/software-factory/qory-module.yaml, which older commits refuse.
+      # each inputs.json. It writes qory.install to each inputs.json. It reads
+      # `read_denied_commands` in modules/software-factory/qory-module.yaml, which older
+      # commits refuse.
       # Move to a release when one has them.
       QORY_COMMIT: 680069299c8a810163f8381ebecd2c5477de636f
       # qory's commit that the tests read the contract files from, such as
