@@ -38,8 +38,9 @@ and the wall is the limit (`qory internal/render/codex/start.go:143-150`).
 ## Commands a read run may not run
 
 `read_denied_commands` in `qory-module.yaml` lists commands, each as the words that a
-command line starts with. qory denies them in a walled read run: a run in the wall whose
-workflow or whose documents have access `read` (`qory docs/run.md`, "Read workflows"):
+command line starts with. qory reads it from commit `68006929` on, and denies them in a
+walled read run: a run in the wall whose workflow or whose documents have access `read`
+(`docs/run.md` of qory at commit `68006929`, "Read workflows"):
 
 - On Codex, the run gets `rules/read-access.rules` in its Codex home, with a `forbidden`
   rule for each command. A command that matches no rule runs.
