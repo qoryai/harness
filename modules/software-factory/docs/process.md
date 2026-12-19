@@ -415,10 +415,11 @@ A run goes back only for work that the plan must do again:
 A build plan that the checks cannot read is no such cause: a `run` exits with 3 and the
 first line "Push a build plan that passes its check.", a developer or the debugger reports
 `Blocked: the checks cannot read the build plan`, and the run stops with `fault.json`. Nor
-is a build plan that the run could not change, because the planner left it as it was or a
-finding of the plan reviewer is left after its second start: the run stops with
-`fault.json` and "The run could not change the build plan for <the step>, so <the step> is
-not built." (`skills/workflow-implement-plan/SKILL.md`, "A change to the build plan").
+is a build plan that the planner left as it was: the run stops with `fault.json` and "The
+run could not change the build plan for <the step>, so <the step> is not built."
+(`skills/workflow-implement-plan/SKILL.md`, "A change to the build plan"). A finding of the
+plan reviewer left after its second start still ends the session with that line as its
+point.
 
 A session of `write-acceptance-checks` records the verdict with the points. For the other
 causes, a session of `implement-plan` records no verdict, as `judges: false` sets: it ends

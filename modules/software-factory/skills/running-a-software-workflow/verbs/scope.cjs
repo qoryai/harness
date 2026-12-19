@@ -258,11 +258,10 @@ module.exports = (lib) => {
   }
 
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
-  // base, merge, request, name, planned, step, changedNow, narrow, revert, branchBase } for the
-  // options of verb: counted is each changed path that scope judges, and outside the ones that
-  // the write scope lacks. request is true when the files of the change request are the whole
-  // scope. name is the name of the folder of --folder, '.' without one, and planned the io of
-  // the folder of the pulled build plans (planIo of lib/start.cjs). With a base, the paths
+  // base, merge, request, name, step, changedNow, narrow, revert, branchBase } for the options
+  // of verb: counted is each changed path that scope judges, and outside the ones that the
+  // write scope lacks. request is true when the files of the change request are the whole
+  // scope. name is the name of the folder of --folder, '.' without one. With a base, the paths
   // of the commits since the base count too. With the base from --inputs, narrow is true for a
   // deliverable step, and committedScope, the Files of that deliverable and of each one before
   // it in the build plan, judges the committed paths; in every other case,
@@ -324,7 +323,7 @@ module.exports = (lib) => {
       !within(now.has(file) ? scope : committedScope, file));
     const committedOutside = new Set(outside.filter((file) => !now.has(file)));
     return { work, plan, scope, committedScope, counted, outside, committedOutside, base, merge,
-      request, name: place.name, planned,
+      request, name: place.name,
       step: given.step, changedNow: now, narrow, revert, branchBase: start.branchBase };
   }
 
@@ -681,13 +680,21 @@ module.exports = (lib) => {
   }
 
   // stepBase returns the commit where the step of found began: the base of its running row in
-  // the build ledger (ledgerSteps), of the folder of found, when HEAD descends from it, else
-  // HEAD, the parent of the commit that freeze makes.
+  // .reports/build-ledger.json of the artifact folder of io, which step begin writes, of the
+  // folder of found, when HEAD descends from it, else HEAD, the parent of the commit that
+  // freeze makes. A ledger that cannot be read has no row.
   // shortcut: a session can edit .reports/build-ledger.json, so a forged base can pass a step
   // that changes none of its Files. Replace it when freeze reads the stored ledger.
   function stepBase(io, found) {
     const { top, commit } = found.work;
-    const row = (ledgerSteps(found.planned) || []).findLast((one) => lib.isObject(one) &&
+    let steps = [];
+    try {
+      const ledger = lib.readLedger(lib.artifactFolder(io));
+      if (ledger && Array.isArray(ledger.steps)) steps = ledger.steps;
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const row = steps.findLast((one) => lib.isObject(one) &&
       one.id === found.step && one.state === 'running' &&
       (typeof one.folder === 'string' ? one.folder : '.') === found.name);
     const base = row && typeof row.base === 'string' && git.COMMIT.test(row.base) ? row.base

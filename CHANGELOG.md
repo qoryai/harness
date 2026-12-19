@@ -4749,10 +4749,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   where the step began, by the build ledger, or from `qory.branch_base`. Before, `freeze`
   compared them with `qory.branch_base` alone, saw no change, and refused the step with "it
   changes none of its Files".
-- When `implement-plan` cannot change the build plan for a step, the run stops with
+- When the planner of `implement-plan` leaves the build plan as it was, the run stops with
   `fault.json` and "The run could not change the build plan for <the step>, so <the step> is
   not built." Before, the line went to a member as a point, though only a change to the
-  harness fixes it.
+  harness fixes it. A finding of the plan reviewer left after its second start still ends
+  with that line as a point.
 - When the tool guard denies an agent's write of another report file, the deny shows the
   agent's name, which starts the name of its report file. In `running-a-workflow`, the
   session names a report by the agent's name, never by its role, such as `developer`.

@@ -1710,13 +1710,15 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
     '8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".',
     'After the push of step 7, end with "The run added to the build plan what <the step> ' +
       'needs, so the next round can build it."',
-    'do step 8, then stop the run as "Failures" of `running-a-workflow` lists, with "The run ' +
-      'could not change the build plan for <the step>, so <the step> is not built."',
-    'When a start of an agent fails, or the push fails, run `step end plan failed`, then stop ' +
-      'the run with that line too.');
-  // Catches: a plan that the run could not change sent to a member as a point. Only a change
-  // to the harness fixes it, so the run stops with fault.json.
-  assert.doesNotMatch(oneLine(change), /and end with "The run could not change the build plan/);
+    'When the plan does not change, a start of an agent fails, or the push fails, run `step ' +
+      'end plan failed`, then stop the run as "Failures" of `running-a-workflow` lists, with ' +
+      '"The run could not change the build plan for <the step>, so <the step> is not built."',
+    'When the second start of the planner or of the reviewer still leaves a finding, run ' +
+      '`step end plan failed`, then do step 8, and end with that line.');
+  // Catches: a plan that the planner left as it was sent to a member as a point. Only a change
+  // to the harness fixes it, so the run stops with fault.json. A finding that stays keeps its
+  // point.
+  assert.doesNotMatch(oneLine(change), /When the plan does not change, or when/);
   // The criterion stop and a screen file with no demo still ask a member; a change to the
   // build plan asks none.
   assert.doesNotMatch(oneLine(change), /questions-writer|`answer` point/);
