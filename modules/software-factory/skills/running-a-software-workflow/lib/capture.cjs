@@ -5,8 +5,10 @@
 //   runs before, so no frame has it. finish returns { kind, frames, starts, end }: the
 //   time of each frame, the start of each step and the end of the film, in ms from the start
 //   of step 1. The film ends HOLD_MS after its last frame, which the page has after the last
-//   action, so that its last result shows. With pictures, it also takes the PNG
-//   <name>-step-<N>.png of the page after each step, and finish returns them as files.
+//   action, so that its last result shows. Each click of the steps draws the cursor and a
+//   ring in highlight, as showMarks of lib/browser.cjs draws them. With pictures, it also
+//   takes the PNG <name>-step-<N>.png of the page after each step, without the marks, and
+//   finish returns them as files.
 // - pictures: the PNG <name>-step-<N>.png of the page after each step.
 // - pages: with widths, the PNG pages-<N>-<width>.png of the page after each step, at each
 //   width, then at the width of the window again.
@@ -34,7 +36,7 @@ const frameName = (number) => `f${String(number).padStart(6, '0')}.jpg`;
 // put writes data to a new file of dir: it fails for a name that exists, a link included.
 const put = (dir, file, data) => fs.writeFileSync(path.join(dir, file), data, { flag: 'wx' });
 
-async function startFilm(page, dir, { name: scenario, pictures }) {
+async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
   const frames = [];
   const files = [];
   const starts = [];
@@ -51,7 +53,8 @@ async function startFilm(page, dir, { name: scenario, pictures }) {
         starts.push(Date.now() - t0);
         return;
       }
-      const first = await page.screenshot('jpeg');
+      page.showMarks(highlight);
+      const first = await page.screenshot('jpeg', { marks: true });
       t0 = Date.now();
       starts.push(0);
       frame(first);
@@ -71,7 +74,7 @@ async function startFilm(page, dir, { name: scenario, pictures }) {
     },
     async finish() {
       await this.stop();
-      frame(await page.screenshot('jpeg'));
+      frame(await page.screenshot('jpeg', { marks: true }));
       frames.sort((a, b) => a.at - b.at);
       return { kind: 'film', frames, starts, end: frames[frames.length - 1].at + HOLD_MS,
         ...(pictures ? { files } : {}) };
@@ -102,9 +105,9 @@ function startPictures(page, dir, { kind, name: scenario, widths }) {
 
 // capture returns { begin(place), end(place), stop(), finish() } for page. begin runs before
 // the actions of step place + 1, end after them, and stop ends a film that did not finish.
-// spec is { kind: 'film' | 'pictures' | 'pages', dir, name, widths, pictures }: name is the
-// scenario of a film or of pictures, widths the widths of pages, and pictures true for a film
-// that also takes the pictures.
+// spec is { kind: 'film' | 'pictures' | 'pages', dir, name, widths, pictures, highlight }: name
+// is the scenario of a film or of pictures, widths the widths of pages, pictures true for a
+// film that also takes the pictures, and highlight the colour of the click rings of a film.
 function capture(page, spec) {
   return spec.kind === 'film' ? startFilm(page, spec.dir, spec)
     : startPictures(page, spec.dir, spec);

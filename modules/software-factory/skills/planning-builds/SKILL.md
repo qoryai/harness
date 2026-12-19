@@ -144,7 +144,7 @@ an `http` or `https` address; with `pattern`, an address that the pattern matche
 ```markdown
 ## Summary
 
-The saved reply lists the new support hours, and a job sends a corrected reply.
+The saved reply lists the new **support hours**, and a job sends a **corrected reply**.
 
 App address: `http://localhost:3000/`
 

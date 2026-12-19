@@ -30,8 +30,9 @@ rule's number: "Rule 7: `it` can point to the refund or to the email."
 
 ## A Markdown document
 
-Check it by the section "Markdown documents" of `artifact-text`, with each rule that the
-draft's skill puts in place of one of them.
+Check each Markdown text that members read by the section "Markdown that members read" of
+`artifact-text`, and a Markdown document also by "Markdown documents", with each rule that
+the draft's skill puts in place of one of them.
 
 ## Checks
 

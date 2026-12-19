@@ -24,6 +24,11 @@ const CLOSING = 'The result of the last round is in the review in Qory Apiary, n
 // The line of ## Checks for a work item with no acceptance criteria (changeDescription of
 // lib/build.cjs).
 const NO_CRITERIA = 'No acceptance checks: the work item has no acceptance criteria.';
+// The line of ## Checks with no locked check, of ## Not run with each row done, and of
+// ## Left out with no item.
+const NO_CHECKS = 'No acceptance check.';
+const ALL_DONE = 'Every step is done.';
+const NOTHING_LEFT = 'Nothing.';
 // The text of an item of ## Left out that the check of the report refuses.
 const REPLACED = "an item that the report cannot contain; see the row's report in the ledger";
 // The item of ## Left out for a row with a list `Left out:` that leftOut cannot read.
@@ -60,7 +65,7 @@ const PICTURES_PLACE = 'screenshot pages under Outputs of Build';
 module.exports = (lib) => {
   const {
     FINDINGS_BYTES, FINDINGS_FIX, Missing, POINT_TEXT, cells, cut, isObject, lines, parseJson,
-    plainText, readFile, readLimited, readOpen, schema, sections, trackName,
+    plainText, plural, readFile, readLimited, readOpen, schema, sections, trackName,
   } = lib;
   const LEDGER = schema.load(SCHEMAS, 'build-ledger');
   const { headsOf } = require('./start.cjs')(lib);
@@ -143,7 +148,7 @@ module.exports = (lib) => {
     const out = [`### Round ${round.round}`, ''];
     if (round.reviewers.length) out.push(`Reviewers: ${round.reviewers.join(', ')}.`, '');
     if (!round.findings.length) {
-      out.push('None.');
+      out.push('No open finding.');
     } else {
       out.push(...table(['Finding', 'Source', 'Blocking', 'Proof'], round.findings.map((one) =>
         [`${one.id}: ${one.point}`, one.from,
@@ -359,12 +364,12 @@ module.exports = (lib) => {
 
   // repliesText returns the lines of ## Replies, one per row { id, words, word, text }, in the
   // order of rows: `- <id>, <word>: <text>`, or `- <id>, "<words>", <word>: <text>` for a row
-  // with words, the text cut at 500 characters, or "None." with no row. When the check of the
+  // with words, the text cut at 500 characters, or "No reply." with no row. When the check of the
   // report rejects the line, the words are "…", because the words of a person can have a link
   // or a path that the report cannot contain; when it still rejects the line, the text is
   // replaced too.
   function repliesText(rows, machine) {
-    if (!rows.length) return ['None.'];
+    if (!rows.length) return ['No reply.'];
     return rows.map(({ id, words, word, text }) => {
       const head = (quoted) => (words === undefined ? id : `${id}, "${quoted}"`);
       const reply = cut(plainText(text), REPLY_TEXT);
@@ -392,6 +397,23 @@ module.exports = (lib) => {
     });
   }
 
+  // summaryText returns the paragraph of ## Summary, from the records alone: the steps whose
+  // newest pass is done, out of the steps of the ledger, and the locked checks green on the
+  // head, as the column Head of ## Checks has them. described is true for a work item with
+  // no acceptance criteria.
+  function summaryText({ rows, results, described }) {
+    const newest = new Map(rows.map((row) => [row.id, row]));
+    const done = [...newest.values()].filter((row) => row.state === 'done').length;
+    const steps = newest.size ? `**${done} of ${plural(newest.size, 'step')}** done.`
+      : '**No step** ran.';
+    const green = results.filter((one) => one.head === 'green').length;
+    const checks = results.length
+      ? `**${green} of ${plural(results.length, 'acceptance check')}** green.`
+      : described ? 'The work item has no acceptance criteria.'
+        : 'The build has no acceptance check.';
+    return `${steps} ${checks}`;
+  }
+
   // render returns the text of build-report.md of the standard track for what gather
   // returned.
   function render(data) {
@@ -406,15 +428,24 @@ module.exports = (lib) => {
     const count = rounds.reduce((most, one) => Math.max(most, one.number), 0);
     const rows = ledger.steps;
     const out = [];
-    // Each other folder of the run with a row adds the head of its checkout, in the order of
-    // its first row, and a column Folder in Steps, empty for the working folder: a run with
-    // one folder reads as before.
+    // Each other folder of the run with a row adds a column Folder in Steps, empty for the
+    // working folder: a run with one folder reads as before.
     const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
     const folderCell = (row) => (folderOf(row) === '.' ? '' : folderOf(row));
     const others = [...new Set(rows.map(folderOf))].filter((name) => name !== '.');
-    const commits = others.map((name) =>
-      ` Commit in ${name}: ${(heads && heads(name)) || 'none'}.`);
-    out.push(['Summary', [`Commit: ${head}.${commits.join('')} Review rounds: ${count}.`]]);
+    // The Start and Head results of each locked check, as ## Checks lists them. Start is the
+    // result on the start commit: green for a check that the lock has as already met, and for
+    // a check of a criterion that the newest done row checks has in already_met, which passed
+    // in run locked there whatever its lock entry says; else red for a check that failed
+    // there, and unknown for one that did not run. Head is its result on the head commit.
+    const met = new Set((rows.findLast((row) => row.id === 'checks' &&
+      row.state === 'done') || {}).already_met || []);
+    const results = checks.map((check) => ({ check,
+      start: check.already_met === true || met.has(check.criterion) ? 'green'
+        : check.failed_with > 0 ? 'red' : 'unknown',
+      head: stateAt(records, head, check) }));
+    const returns = rounds.filter((one) => one.blocking).length;
+    out.push(['Summary', [summaryText({ rows, results, described: data.described })]]);
     // Role, Tier and Model have one value per agent start of the row, in the order of the
     // starts, or none. A model that fails the check of the report, such as a link that is
     // not https://, is unknown: a done row never changes, so the check would fail each run.
@@ -427,9 +458,10 @@ module.exports = (lib) => {
         ...(others.length ? [folderCell(row)] : []), row.pass, row.kind, row.state,
         row.commit || 'none', each(row, (one) => one.role), each(row, (one) => one.tier),
         each(row, model)]))
-      : ['None.']]);
+      : ['No step.']]);
     out.push(['Review rounds', [
-      ...(rounds.length ? rounds.flatMap((one) => [one.text, '']) : ['None.', '']), CLOSING]]);
+      ...(rounds.length ? rounds.flatMap((one) => [one.text, ''])
+        : ['No review round.', '']), CLOSING]]);
     // A done row of a fix of a finding after the newest revert that counts has the builder's
     // reply, which qory posts. The points of feedback follow, each with the word of its end.
     out.push(['Replies', repliesText([...lib.standing(rows, heads).filter((row) =>
@@ -437,28 +469,19 @@ module.exports = (lib) => {
       id: row.id.replace(/^fix:/, ''),
       word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
     data.machine)]);
-    // Start is the result of the check on the start commit: green for a check that the lock
-    // has as already met, and for a check of a criterion that the newest done row checks
-    // has in already_met, which passed in run locked there whatever its lock entry says;
-    // else red for a check that failed there, and unknown for one that did not run.
-    const met = new Set((rows.findLast((row) => row.id === 'checks' &&
-      row.state === 'done') || {}).already_met || []);
     out.push(['Checks', [
-      ...(checks.length ? [...table(['Check', 'Start', 'Head'], checks.map((check) => [
-        `${check.criterion}: ${check.path}`,
-        check.already_met === true || met.has(check.criterion) ? 'green'
-          : check.failed_with > 0 ? 'red' : 'unknown',
-        stateAt(records, head, check)])), '']
-        : [data.described ? NO_CRITERIA : 'None.', '']),
+      ...(results.length ? [...table(['Check', 'Start', 'Head'], results.map((one) => [
+        `${one.check.criterion}: ${one.check.path}`, one.start, one.head])), '']
+        : [data.described ? NO_CRITERIA : NO_CHECKS, '']),
       'Full suite: unknown.']]);
-    out.push(['Counts', table(['Count', 'Value'], [
-      ['Replayed steps', rows.reduce((sum, row) => sum + row.replays, 0)],
-      ['Review rounds', count], ['Returns', rounds.filter((one) => one.blocking).length]])]);
+    out.push(['Counts', [
+      `- **Replayed steps**: ${rows.reduce((sum, row) => sum + row.replays, 0)}`,
+      `- **Review rounds**: ${count}`, `- **Returns**: ${returns}`]]);
     const open = rows.filter((row) => row.state !== 'done');
     out.push(['Not run', open.length
-      ? open.map((row) => `- ${row.id}, pass ${row.pass}: ${row.state}`) : ['None.']]);
+      ? open.map((row) => `- ${row.id}, pass ${row.pass}: ${row.state}`) : [ALL_DONE]]);
     const left = leftLines(rows, data.machine, heads);
-    out.push(['Left out', left.length ? left : ['none']]);
+    out.push(['Left out', left.length ? left : [NOTHING_LEFT]]);
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;
   }
 
@@ -550,7 +573,7 @@ module.exports = (lib) => {
       '- The build plan and the acceptance checks: the checks of the kind replace them.',
       "- Verify's run: a member checks the change and approves it.", '',
       '## Left out', '',
-      ...(left.length ? left : ['none']), '',
+      ...(left.length ? left : [NOTHING_LEFT]), '',
       ...(escalated ? ['## Escalation', '', escalated.text,
         `${NOT_SENT}${escalated.pushed ? " Its commits are on the work item's branch; the " +
           `last one is ${data.head.slice(0, 12)}.` : ''}`, '',
