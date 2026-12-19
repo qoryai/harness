@@ -73,9 +73,10 @@ description: >-
   Verify from the records of the run; the verb files, which writes the list of the changed
   files of the pull request; the skill workflow-verify-implementation, which judges the
   locked checks and pushes the verification; the skill workflow-review-verification, the
-  review session of Verify, which starts the two reviewers; and the skill
+  review session of Verify, which starts the two reviewers; the skill
   workflow-record-demos, which films the demo scenarios and stores their demo evidence, with
-  the skill checking-demos and the agent demo-reviewer, which judges the frames.
+  the skill checking-demos and the agent demo-reviewer, which judges the frames; and
+  read_denied_commands, the commands that a read run may not run.
 roles:
   agents:
     reviewers: many
@@ -152,6 +153,105 @@ push_checks:
   - type: feedback
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, feedback]
     reads: [acceptance-criteria, questions]
+# The commands that a read run may not run, each the words that a command line starts with.
+# qory denies each of them in the settings of a walled read run, a run whose workflow or whose
+# documents have access read, on Codex and on Claude Code. docs/read-access.md lists what
+# still gets through.
+read_denied_commands:
+  # Programs that delete or move files.
+  - [rm]
+  - [rmdir]
+  - [unlink]
+  - [shred]
+  - [mv]
+  # Programs that write files.
+  - [cp]
+  - [ln]
+  - [mkdir]
+  - [touch]
+  - [chmod]
+  - [chown]
+  - [chgrp]
+  - [dd]
+  - [truncate]
+  - [tee]
+  - [install]
+  - [mkfifo]
+  - [mknod]
+  - [patch]
+  # git subcommands that change the checkout, its history or a remote.
+  - [git, add]
+  - [git, commit]
+  - [git, push]
+  - [git, reset]
+  - [git, checkout]
+  - [git, switch]
+  - [git, restore]
+  - [git, clean]
+  - [git, rm]
+  - [git, mv]
+  - [git, stash]
+  - [git, apply]
+  - [git, am]
+  - [git, merge]
+  - [git, rebase]
+  - [git, cherry-pick]
+  - [git, revert]
+  - [git, tag]
+  - [git, branch]
+  - [git, worktree]
+  - [git, config]
+  - [git, init]
+  - [git, clone]
+  - [git, fetch]
+  - [git, pull]
+  - [git, gc]
+  - [git, update-ref]
+  # git global options that come before a subcommand.
+  - [git, -C]
+  - [git, -c]
+  - [git, --git-dir]
+  - [git, --work-tree]
+  - [git, --exec-path]
+  - [git, --namespace]
+  # git subcommands that reach a remote.
+  - [git, remote]
+  - [git, submodule]
+  - [git, ls-remote]
+  # Programs that reach the network.
+  - [gh]
+  - [curl]
+  - [wget]
+  - [nc]
+  - [ncat]
+  - [netcat]
+  - [socat]
+  - [ssh]
+  - [scp]
+  - [sftp]
+  - [rsync]
+  - [ftp]
+  - [telnet]
+  # Package managers and script runners.
+  - [npm]
+  - [pnpm]
+  - [yarn]
+  - [pip]
+  - [pip3]
+  - [uv]
+  - [gem]
+  - [cargo]
+  - [go]
+  - [apt]
+  - [apt-get]
+  - [apk]
+  - [brew]
+  - [npx]
+  - [bun]
+  - [deno]
+  # Programs that change the user.
+  - [sudo]
+  - [su]
 # The check of what a write workflow's session may push, for `plan: build-plan` and
 # `plan: proposal`. qory adds --inputs <inputs.json> --base <start commit> --artifacts <folder>
 # after the command. It checks each path of the commits since the base against the Files of the
