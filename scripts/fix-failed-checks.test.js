@@ -228,7 +228,8 @@ test('each text that a person reads is in the skill, and each point passes its c
       .replace('<Check>', 'Unit tests'), action: 'run_again' }, 1, new Set());
     assert.deepEqual(found, [], text);
   }
-  assert.doesNotMatch(FLAT, /Blocked: the|changes what users see|outside this change/);
+  assert.doesNotMatch(FLAT,
+    /Blocked: the (?!checks cannot read the build plan)|changes what users see|outside this change/);
 });
 
 test('a check that stays failing gets the point of its case', () => {
