@@ -2858,6 +2858,32 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Specs and proposals read as short points in place of tables. A spec opens with a summary
+  of two or three sentences with the key words in bold, and each part is short points, one
+  rule each. A change to something that exists reads in its point as old → new, such as
+  9:00 to 17:00 → 8:00 to 20:00; no table has "Today" and "After" columns, and no point says
+  "None" or "Not stated" for what is new. A table is only for a grid. Each text that the
+  product shows is quoted once, in the language of the document, with each translation in
+  brackets after it. A spec's exclusions are the points of one section,
+  `## Not in this work item`, before `## Sources`, in place of `Stays:` points in each part,
+  and a spec has at most 1,000 words without its sources. A `### Versions` part and a
+  proposal's move to newer versions list each package as old → new. A proposal part needs
+  no picture, and its alternatives are points, `**<alternative>**: <why not>.`, in place of
+  the table "Alternative" | "Why not". A decision record opens with `## Summary` of two or
+  three sentences.
+- Every Markdown text that members read follows the section "Markdown that members read" of
+  `artifact-text`: the point first, a heading per part with short points, bold key words,
+  quotes set apart, and a table only for a grid, with no column of how things are today and
+  no "None" for what is new. That covers the documents, the context of a question, a reply,
+  demo scenarios, the walkthrough, the build plan and the text of a change. A heading, line,
+  section or table whose form a skill sets, because a program reads it, keeps that form.
+- The build report of the standard track opens with a summary for a person, from the
+  records alone, such as "**3 of 4 steps** done. **2 of 3 acceptance checks** green." in
+  place of "Commit: <head>. Review rounds: 2.". The commits stay in `## Steps` and the
+  rounds in `## Review rounds` and `## Counts`. `## Counts` lists its three counts as points
+  in place of a `Count | Value` table. A section with nothing to list has one short line,
+  such as "No reply.", "No open finding.", "Every step is done." or "Nothing.", in place of
+  "None." or "none", on both tracks. `## Steps` and `## Checks` stay tables.
 - The proof of a Python file runs the `python3` of the PATH, 3.9 or later, in place of
   `/usr/bin/python3`, and the proof of a shell file needs `/bin/bash` 5.0 or later. An older
   one stops the check with exit 3 and "Run the proof where <interpreter> <version> or later

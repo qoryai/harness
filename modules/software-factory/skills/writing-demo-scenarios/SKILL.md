@@ -18,7 +18,7 @@ its `- none:` line under "Files:".
 ```
 ## Summary
 
-One scenario shows the delivery date of a split order.
+One scenario shows the **delivery date** of a split order.
 
 ### scenario-1: Two parcels, one date
 
@@ -55,7 +55,7 @@ Evidence: pictures
 ## What the scenarios cover
 
 Cover the criteria planned as `Demo`, as the check list of `checking-demo-scenarios` lists.
-No scenario contradicts a `Stays:` point of the spec.
+No scenario contradicts a point of the spec's `## Not in this work item`.
 
 ## Review comments and notes
 

@@ -36,24 +36,41 @@ lists its members, and which of them members read.
   Write no harmful content.
 - A JSON file is valid JSON, with each key once in each object.
 
+## Markdown that members read
+
+These rules apply to each Markdown text that members read, such as a document, the
+`context` of a question, a reply or the text of a change. Where the skill for the artifact
+sets the form of a heading, a line, a section or a table, that form applies, because a
+program or a later step reads it.
+
+- Put the point first: a summary, or the first sentence of a short text.
+- In a text of more than one part, give each part a heading, and write it as short points,
+  one fact per point.
+- Write the key words of each point and of the summary in bold.
+- Quote each text that the product shows, and the words of a person, once, in double
+  quotes, with each translation in brackets after it. Quote a text of more than one sentence
+  on a line of its own that starts with `>`.
+- Use a table only for a grid, as `simple-communication` lists. Write no column of how
+  things are today next to one of how they are after, and no "None" or "Not stated" for what
+  is new.
+- Keep every fact that the reader needs: these rules change the form, never the content.
+
 ## Markdown documents
 
 A Markdown document is a Markdown text whose skill states that it follows this section and
 lists its sections and parts. A part is one piece of the work.
-A picture is a Mermaid diagram, an SVG wireframe or a table
-with the columns "Today" and "After".
 
-- Start with `## Summary`.
+- Start with `## Summary`: two or three sentences on the outcome.
 - `## Background`, when present, starts with one paragraph of one or two sentences on why
-  the work exists.
-- Give each part a `###` heading, such as `### Refund email`, and start it with one
-  picture: a Mermaid diagram for a flow, an SVG wireframe for a screen, an email or a form,
-  or a table for a change of values or rules. A part with no picture states why in its
-  first point.
-- After the picture, write at most three short points on what the picture cannot show.
-  Never describe a flow or a screen in words. Put values that a person compares in a table.
+  the work exists, and adds only the facts that the reader needs to follow the parts.
+- Give each part a `###` heading, such as `### Refund email`. A part may open with a
+  picture that its skill allows: a Mermaid diagram for a flow, or an SVG wireframe for a
+  screen, an email or a form.
+- Write a change to something that exists in its point, as the old value, an arrow and the
+  new value: 9:00 to 17:00 → 8:00 to 20:00.
+- State each fact once.
 - Keep it to at most 450 words, without the background after its first paragraph, the
-  pictures, the tables and the sections that its skill leaves out.
+  diagrams, the wireframes, the tables and the sections that its skill leaves out.
 - When it has a newest version, edit the run's copy in place, as `reading-the-work` lists.
 
 The skill for a Markdown document can replace a rule of this section: it lists the rule, and
@@ -69,7 +86,7 @@ its rules apply this way:
 - Rule 1: in a text that describes a system, a change or a decision, use the active voice
   and the present tense. Use the second person only where the text tells a member to act.
 - Rules 15 and 16: a claim cites its source in the form that the skill for the artifact
-  sets, never as a path. The column headings "Today" and "After" stay as they are.
+  sets, never as a path.
 
 ## Check list
 
@@ -79,5 +96,6 @@ For the writer before it reports, and for a reviewer:
 - No text breaks a rule of § Rules, or rule 21 of `simple-communication`.
 - You started from a copy of the newest version, and each line that no answer, review
   comment, note or finding concerns is as that version has it.
-- A Markdown document follows "Markdown documents", and each text that members read
-  follows § Sentence rules.
+- Each Markdown text that members read follows "Markdown that members read", a Markdown
+  document follows "Markdown documents", and each text that members read follows § Sentence
+  rules.

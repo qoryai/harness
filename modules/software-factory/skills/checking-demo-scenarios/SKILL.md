@@ -19,8 +19,8 @@ of demo scenarios", then the check list.
 2. A criterion that only the `Shows:` line lists, with no step where the viewer sees its
    outcome and values, is a finding.
 3. An outcome that no criterion states, a value that differs from the criterion's, or a
-   contradiction of a `Stays:` point is a finding that quotes both clauses. A criterion wins
-   over a mockup page.
+   contradiction of a point of the spec's `## Not in this work item` is a finding that quotes
+   both clauses. A criterion wins over a mockup page.
 4. Each open review comment on the scenarios is applied, asked, or listed in `declines.md`.
    A closed one with the reply `changed` keeps its change unless a later word removes it.
 5. When you get the path of `declines.md`, check each fact against its source. A false fact,

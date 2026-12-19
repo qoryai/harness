@@ -149,13 +149,13 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
 - The proposed solution states outcomes that a person can observe, one direction for each
   part, no steps, not who does the work, and no choice for the person.
 - Each of these is a finding marked `writer`, `no direction` and `no break`:
-  - A "Why not" that rests only on who asked, not on a cost or a fact.
+  - A reason against an alternative that rests only on who asked, not on a cost or a fact.
   - A sentence that repeats the fact of another, except the summary and the recommendation
-    on the outcome of the parts, and a Today column on the background.
+    on the outcome of the parts, and the old value of a change on the background.
   - A sentence or point that the person can leave out and still decide whether to approve.
   - Detail that belongs in the spec, such as each screen state, field or edge case, unless
     the ticket or an answer settles it or a decision rests on it.
-- In a move to newer versions, a row or point on another package than the main packages and
+- In a move to newer versions, a point on another package than the main packages and
   their pairs, besides the point on a blocker, or a list of changes of behaviour, is a
   finding marked `writer`, `no direction` and `no break`, as `managing-dependencies` lists.
 - The proposal is written for a person who reads no code, and copies no secret or personal
@@ -176,8 +176,8 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
   destination line of each part names the destination of its change.
 - No diagram is a system architecture. Each diagram and wireframe follows
   ${qory:skills/visuals}, and each wireframe "Wireframes" of `writing-proposals`.
-- A code block comes after the picture of its part, only when a person needs it to
-  understand the change.
+- A code block comes after the picture of its part when it has one, only when a person
+  needs it to understand the change.
 - A wireframe of the newest proposal that still applies is at the top of the artifact
   folder, unchanged unless a word or a finding concerns it.
 - Each open question that a part rests on exists, except in a run with no number, with the
