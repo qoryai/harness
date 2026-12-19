@@ -2104,7 +2104,8 @@ test('a page with marks draws the cursor and a ring at a click, which take no cl
     const ring = m.root.querySelector('div');
     return { last: document.documentElement.lastElementChild === m.host,
       element: m.host.localName, hidden: m.host.getAttribute('aria-hidden'),
-      open: m.host.matches(':popover-open'), pointer: getComputedStyle(m.host).pointerEvents, position: getComputedStyle(m.host).position,
+      open: m.host.matches(':popover-open'),
+      pointer: getComputedStyle(m.host).pointerEvents, position: getComputedStyle(m.host).position,
       visibility: getComputedStyle(m.host).visibility,
       cursor: [m.cursor.style.left, m.cursor.style.top],
       ring: ring && ring.style.borderColor }; })()`;
