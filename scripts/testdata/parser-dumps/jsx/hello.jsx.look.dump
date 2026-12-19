@@ -1,0 +1,47 @@
+SourceFile
+ SyntaxList
+  FirstStatement
+   SyntaxList
+    ExportKeyword "export"
+   VariableDeclarationList flags=2
+    ConstKeyword "const"
+    SyntaxList
+     VariableDeclaration
+      Identifier "A"
+      FirstAssignment "="
+      ArrowFunction
+       OpenParenToken "("
+       SyntaxList ""
+       CloseParenToken ")"
+       EqualsGreaterThanToken "=>"
+       JsxElement
+        JsxOpeningElement
+         FirstBinaryOperator "<"
+         Identifier "div"
+         JsxAttributes
+          SyntaxList
+           JsxAttribute "className" CLASSES tw:||padding tw:||color tw:hover||background-color
+           JsxAttribute
+            Identifier "style"
+            FirstAssignment "="
+            JsxExpression
+             FirstPunctuation "{"
+             ObjectLiteralExpression
+              FirstPunctuation "{"
+              SyntaxList
+               PropertyAssignment DECL color <color>
+               CommaToken ","
+               PropertyAssignment DECL margin <spacing>
+              CloseBraceToken "}"
+             CloseBraceToken "}"
+         GreaterThanToken ">"
+COMMENT "/* a note */"
+        JsxTextCooked "Hello there"
+        JsxClosingElement
+         FirstBinaryOperator "<"
+         SlashToken "/"
+         Identifier "div"
+         GreaterThanToken ">"
+   SemicolonToken ";"
+ EndOfFileToken ""
+LAYOUT "export const A = () => <div className=\u0001 style={{ color: \u0001, margin: \u0001 }}>\n  {/* a note */}\n  Hello there\n</div>;\n"

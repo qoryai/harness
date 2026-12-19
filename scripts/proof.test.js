@@ -16,10 +16,21 @@ const MODULES = path.join(__dirname, '../modules');
 const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/checks.cjs'));
 const { watch } = require('./first-line.js');
 const composed = require('./composed-home.js');
+const { rootOnly } = require('./root-only.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { LIBRARY } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs'));
-const proofComments = require(path.join(MODULES, 'software-factory/skills/running-a-software-workflow/lib/proof-comments.cjs'));
-if (process.env.PROOF_TEST_PYTHON) proofComments.TOOLS.python = process.env.PROOF_TEST_PYTHON;
+// The proof of a shell file runs bash 5 at the path of the plugin parsers/sh.cjs, or
+// PROOF_TEST_BASH, a file that only root can change (scripts/root-only.js); the tests of shell
+// files skip without it.
+const SH_NEEDS = require(path.join(MODULES, 'software-factory/parsers/sh.cjs')).needs.program;
+if (process.env.PROOF_TEST_BASH) SH_NEEDS.command = process.env.PROOF_TEST_BASH;
+const NO_BASH = !/^[5-9]\./.test(childProcess.spawnSync(SH_NEEDS.command,
+  ['-c', 'echo "${BASH_VERSION}"'], { encoding: 'utf8' }).stdout || '')
+  ? `bash 5 is not at ${SH_NEEDS.command}`
+  : !rootOnly(SH_NEEDS.command) ? 'a user other than root can change bash' : false;
+// DENY is the deny list of the kind "a text value in a code file" in short-path.json.
+const DENY = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'))
+  .kind_data['a text value in a code file'].deny;
 const proofLib = require(path.join(SKILL, 'workflow-checks.cjs'))(LIBRARY).proof;
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'proof-test-')));
@@ -566,10 +577,10 @@ const freeze = (run, ...more) => call(run.dir, ['freeze', ...more, '--inputs', r
 
 // COMMANDS is the ## Commands table of a proposal on the fast track, which freeze reads, as run
 // does, for the result files of the checks.
-const COMMANDS = '\n## Commands\n\n| Kind | Command | Test files | Result file | Result format | Source |\n|---|---|---|---|---|---|\n' +
-  '| lint | none | none | none | none | The repository has no linter. |\n' +
-  '| build | none | none | none | none | The repository has no build. |\n' +
-  '| full | `node test.js` | none | `out/junit.xml` | junit | repository: package.json:3 |\n';
+const COMMANDS = '\n## Commands\n\n| Kind | Command | Test files | Result file | Result format | Rerun | Source |\n|---|---|---|---|---|---|---|\n' +
+  '| lint | none | none | none | none | none | The repository has no linter. |\n' +
+  '| build | none | none | none | none | none | The repository has no build. |\n' +
+  '| full | `node test.js` | none | `out/junit.xml` | junit | none | repository: package.json:3 |\n';
 
 test('freeze: on the fast track it proves the commits, needs no build plan and commits nothing', () => {
   const run = scene(BASE, DOCUMENT, fastTrack(DOCUMENT) + COMMANDS);
@@ -703,6 +714,62 @@ test('prove: a file that needs a parser says so when the parsers are not install
   fails(got, /^Propose the standard track: the parsers are not installed\. The folder \/opt\/qory\/parsers\/node_modules has no typescript, which the proof of "src\/app\.js" needs\./);
 });
 
+test('prove: an interpreter that the proof needs and the machine lacks stops with exit 3', () => {
+  // Catches: a check that goes on without the interpreter, where main exits 3.
+  const needs = require(path.join(MODULES, 'software-factory/parsers/python.cjs')).needs.program;
+  const command = needs.command;
+  needs.command = '/nonexistent/python3';
+  try {
+    const run = scene({ ...BASE, 'src/app.py': 'a = 1  # one\n' }, COMMENT);
+    commit(run.dir, { 'src/app.py': 'a = 1  # two\n' });
+    const got = prove(run);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.match(got.out + got.err, /^Run the proof where \/nonexistent\/python3 exists\.$/m);
+  } finally {
+    needs.command = command;
+  }
+});
+
+test('prove: a python3 in a folder that the user can write exits 3 and does not run', () => {
+  // Catches: an interpreter that an agent can replace, which runs in the proof.
+  const bin = path.join(tmp, `user-python-${++count}`);
+  const ran = path.join(tmp, `user-python-ran-${count}`);
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'python3'), `#!/bin/sh\ntouch ${ran}\necho 3.12\n`,
+    { mode: 0o755 });
+  const run = scene({ ...BASE, 'src/app.py': 'a = 1  # one\n' }, COMMENT);
+  commit(run.dir, { 'src/app.py': 'a = 1  # two\n' });
+  const got = call(run.dir, ['prove', '--inputs', run.inputs()],
+    { env: { ...ENV, PATH: `${bin}:${ENV.PATH}` } });
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.match(got.out + got.err, /^Run the proof where only root can change python3\.$/m);
+  assert.ok((got.out + got.err).includes(
+    `\n  A user other than root can change ${path.join(bin, 'python3')}.\n`), got.out + got.err);
+  assert.equal(fs.existsSync(ran), false);
+});
+
+// ROOT_PYTHON is /usr/bin/python3 when it is 3.9 or later and only root can change it.
+const ROOT_PYTHON = '/usr/bin/python3';
+const NO_ROOT_PYTHON = !rootOnly(ROOT_PYTHON) ? `only root can change no ${ROOT_PYTHON}`
+  : /^3\.(9|[1-9]\d)$/.test(childProcess.spawnSync(ROOT_PYTHON, ['-c',
+    'import sys; print("%d.%d" % sys.version_info[:2])'], { encoding: 'utf8' }).stdout.trim())
+    ? false : `${ROOT_PYTHON} is older than 3.9`;
+
+test('prove: a root-only python3 proves a comment', { skip: NO_ROOT_PYTHON }, () => {
+  const needs = require(path.join(MODULES, 'software-factory/parsers/python.cjs')).needs.program;
+  const command = needs.command;
+  needs.command = ROOT_PYTHON;
+  try {
+    const run = scene({ ...BASE, 'src/app.py': 'a = 1  # one\n' }, COMMENT);
+    commit(run.dir, { 'src/app.py': 'a = 1  # two\n' });
+    const got = prove(run);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.deepEqual(findings(got), []);
+  } finally {
+    needs.command = command;
+  }
+});
+
 test('prove: each line has its fix first, at most 100 characters, also for a long path', () => {
   const name = `${'a'.repeat(60)}/${'b'.repeat(60)}.md`;
   const run = scene({ [`docs/api/${name}`]: 'One.\n', 'src/app.js': 'exports.a = 1;\n' });
@@ -827,6 +894,25 @@ test('prove: a folder of languages groups the files of the same name', () => {
   const lacking = scene({ 'i18n/en/common.json': json({ a: 'One' }), 'i18n/de/common.json': json({}) }, TEXT);
   commit(lacking.dir, { 'i18n/en/common.json': json({ a: 'Uno' }) });
   fails(prove(lacking), /^Add the entry "a" to "i18n\/de\/common\.json"/);
+});
+
+test('prove: a gettext file of a language folder is read as a PO file with its group', () => {
+  const po = (save, open) => `msgid ""\nmsgstr ""\n"Language: xx\\n"\n\nmsgid "Save"\nmsgstr "${save}"\n` +
+    (open ? `\nmsgid "Open %s"\nmsgstr "${open}"\n` : '');
+  const files = { 'po/de/LC_MESSAGES/app.po': po('Speichern', 'Öffne %s'),
+    'po/fr/LC_MESSAGES/app.po': po('Enregistrer', 'Ouvrir %s') };
+  const run = scene(files, TEXT);
+  commit(run.dir, { 'po/de/LC_MESSAGES/app.po': po('Sichern', 'Öffne %s') });
+  passes(prove(run));
+  const changed = scene(files, TEXT);
+  commit(changed.dir, { 'po/de/LC_MESSAGES/app.po': po('Sichern', 'Öffne %d') });
+  fails(prove(changed), /^Restore the placeholders of "Open %s" in "po\/de\/LC_MESSAGES\/app\.po"\./);
+  const lacking = scene({ ...files, 'po/fr/LC_MESSAGES/app.po': po('Enregistrer') }, TEXT);
+  commit(lacking.dir, { 'po/de/LC_MESSAGES/app.po': po('Speichern', 'Öffnen Sie %s') });
+  fails(prove(lacking), /^Add the entry "Open %s" to "po\/fr\/LC_MESSAGES\/app\.po"/);
+  const broken = scene(files, TEXT);
+  commit(broken.dir, { 'po/de/LC_MESSAGES/app.po': 'msgid "Save"\nmsgstr "Sichern\n' });
+  fails(prove(broken), /^Write "po\/de\/LC_MESSAGES\/app\.po" as a PO file at both commits\./);
 });
 
 test('prove: a changed text and a new indentation of the translation file fail', () => {
@@ -1276,7 +1362,7 @@ test('prove: more files than the limit, or more time than the budget, is a findi
   const cap = (limits) => {
     const found = scene(BASE);
     commit(found.dir, { 'docs/hours.md': 'Open from 9 to 20.\n', 'README': 'Hello there.\n' });
-    const context = { extensions: () => ({}) };
+    const context = { extensions: () => ({}), plugin: OUTSIDE };
     return proofLib.prove({ cwd: found.dir, env: ENV, inputs: found.inputs(), kind: DOCUMENT,
       lists: proofLib.trackLists(context), limits, plugin: path.join(MODULES, 'core') });
   };
@@ -1331,14 +1417,14 @@ test('prove: a partial clone with a planted transport or upload program runs not
 });
 
 test('the proof takes linear time on a long text', () => {
-  const deny = require(path.join(SKILL, 'lib/text-deny.cjs'));
+  const isPlain = require(path.join(SKILL, 'lib/text-deny.cjs')).plainBy(DENY);
   const started = Date.now();
   const size = 1024 * 1024;
   for (const text of ['a'.repeat(size), 'a.'.repeat(size / 2), 'a-'.repeat(size / 2),
     'select '.repeat(size / 7), 'update '.repeat(size / 7), 'where '.repeat(size / 6),
     '/a'.repeat(size / 2), '../'.repeat(size / 3), '('.repeat(size), '$'.repeat(size),
     '&'.repeat(size), `${'1.'.repeat(size / 2)}x`, `a${'.a'.repeat(size / 2)}`]) {
-    deny.isPlain(text);
+    isPlain(text);
   }
   // The limit has a margin for a loaded machine, and is far under a quadratic run, which
   // takes about 70 s.
@@ -1353,9 +1439,9 @@ test('the proof takes linear time on a long text', () => {
 });
 
 test('a child process stops at the time that is left of the budget', () => {
-  const comments = require(path.join(SKILL, 'lib/proof-comments.cjs'));
+  const parsers = require(path.join(SKILL, 'lib/proof-parsers.cjs'));
   const started = Date.now();
-  const ran = comments.spawn(Error, '/bin/sh', ['-c', 'while :; do :; done'], undefined, tmp, 1000);
+  const ran = parsers.spawn(Error, '/bin/sh', ['-c', 'while :; do :; done'], undefined, tmp, 1000);
   assert.match(ran.problem, /did not finish the parse within 1 s/);
   assert.ok(Date.now() - started < 5000);
 });
@@ -1477,7 +1563,7 @@ test('prove: a translation file with invalid UTF-8 or a deep nesting is a findin
 });
 
 test('the deny list reads a string the same in JavaScript and in Python', {
-  skip: !fs.existsSync(proofComments.TOOLS.python) && 'python3 is missing',
+  skip: childProcess.spawnSync('python3', ['-c', '']).status !== 0 && 'python3 is missing',
 }, () => {
   const deny = require(path.join(SKILL, 'lib/text-deny.cjs'));
   const inputs = ['Saved.', 'Hello, world.', 'Note: saved', 'Total: 5 items', 'Save (optional)',
@@ -1490,21 +1576,22 @@ test('the deny list reads a string the same in JavaScript and in Python', {
     'a \u2003-c b', '<b>x</b>', 'Tom & Jerry', '\u212Aeys/secrets', '../x', '..\\x', 'a/b/c',
     '/etc/passwd', 'C:\\x', 'f(x)', '\u0660(x)', 'x\u0301(y)', '$HOME', '$\u0660', '\u00b2/\u00b3',
     'dr\u00f6\u00dfe', '\ud83d\ude00 ok', 'caf\u00e9.com', 'x\u0660.com', 'a\u001fb;c', ''];
-  const python = proofComments.TOOLS.python;
-  const script = `import json, re, sys, unicodedata\n${proofComments.PY_DENY}\n` +
+  const isPlain = deny.plainBy(DENY);
+  const { PY_DENY } = require(path.join(MODULES, 'software-factory/parsers/python.cjs'));
+  const script = `import json, re, sys, unicodedata\n${PY_DENY}\n` +
     'for one in json.loads(sys.stdin.read()):\n    print(1 if denied(one) else 0)\n';
-  const ran = childProcess.spawnSync(python, ['-I', '-S', '-c', script, 'x',
-    JSON.stringify(deny.PATTERNS), deny.IGNORABLE_PYTHON], { input: JSON.stringify(inputs),
+  const ran = childProcess.spawnSync('python3', ['-I', '-S', '-c', script, 'x',
+    JSON.stringify(DENY.map(deny.ascii)), deny.IGNORABLE_PYTHON], { input: JSON.stringify(inputs),
     encoding: 'utf8', env: ENV });
   assert.equal(ran.status, 0, ran.stderr);
   const theirs = ran.stdout.trim().split('\n').map(Number);
-  const ours = inputs.map((one) => (deny.isPlain(one) ? 0 : 1));
+  const ours = inputs.map((one) => (isPlain(one) ? 0 : 1));
   const apart = inputs.filter((one, at) => ours[at] !== theirs[at]);
   assert.deepEqual(apart, []);
   // The ignorable code points and the ideographic full stops are no way past the host name.
   for (const value of ['evil\u200b.com', 'evil\u00ad.com', 'evil\u2060.com', 'evil\ufeff.com',
-    'evil\u3002com', 'evil\uff61com']) assert.equal(deny.isPlain(value), false, value);
-  assert.equal(deny.isPlain('Note: saved'), true);
+    'evil\u3002com', 'evil\uff61com']) assert.equal(isPlain(value), false, value);
+  assert.equal(isPlain('Note: saved'), true);
 });
 
 test('the ignorable code points of the deny list are those of Unicode', () => {
@@ -1583,7 +1670,7 @@ test('scope --plan: a resolved text is proved against the version of the base', 
   fails(m.scope(m.draft), /^Restore the keys of "locales\/en\.json" to those of the start commit\./);
 });
 
-test('scope --plan: after a merge, taking a deletion of the base is no change, and a kept file is new', () => {
+test('scope --plan: after a merge, taking a deletion of the base is no change, and a kept file is new', { skip: NO_BASH }, () => {
   // The file of run.sh has a conflict, so the merge stays open; old.sh is deleted on the base and
   // changed on the draft.
   const m = merged({ 'run.sh': '# one\nrun\n', 'old.sh': '# one\nold\n' },
@@ -1603,7 +1690,7 @@ test('scope --plan: after a merge, taking a deletion of the base is no change, a
   passes(m.scope(kept, [kept]));
 });
 
-test('scope --plan: the .qory files that qory gives the commits of an unfinished merge prove nothing', () => {
+test('scope --plan: the .qory files that qory gives the commits of an unfinished merge prove nothing', { skip: NO_BASH }, () => {
   const m = merged({ 'run.sh': '# one\nrun\n', '.qory/a.sh': 'run 0\n' }, { 'run.sh': '# two\nrun\n' },
     { 'run.sh': '# three\nrun\n', '.qory/a.sh': 'run 1\n' }, COMMENT);
   const solved = { 'run.sh': '# four\nrun\n' };
@@ -1620,7 +1707,7 @@ test('scope --plan: the .qory files that qory gives the commits of an unfinished
   }
 });
 
-test('scope --plan: after a merge, a file that the base renamed is proved against the base', () => {
+test('scope --plan: after a merge, a file that the base renamed is proved against the base', { skip: NO_BASH }, () => {
   const body = (one, last) => `# ${one}\na\nb\nc\nd\ne\n${last}\n`;
   const m = merged({ 'a.sh': body('one', 'f') }, { 'a.sh': body('two', 'f') },
     { 'a.sh': null, 'b.sh': body('three', 'g') }, COMMENT);
@@ -1654,6 +1741,8 @@ test('short-path.json: the kind data has the form that the proofs read', () => {
       : table[row.values];
     assert.ok(values && values.length, row.prefix);
   }
-  for (const pattern of data.kind_data[TEXT].files) assert.equal(pattern.split('<lang>').length, 2);
+  for (const item of data.kind_data[TEXT].files) {
+    assert.equal((item.pattern || item).split('<lang>').length, 2);
+  }
   for (const one of data.kind_data[TEXT].placeholders) assert.equal(new RegExp(one, 'u').test(''), false);
 });

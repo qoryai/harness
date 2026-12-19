@@ -50,7 +50,8 @@ AGENTS.md               an instruction section
 process.yaml            the process template of a factory
 check-commands.json     commands for the kinds of checks of a build plan
 change-commands.json    commands that change the files of a checkout
-surface-rules.json      which files of a change are screens or other surfaces
+surface-rules.json      which files of a change are screens or other surfaces, and the demo
+                        surface
 app-images.json         the image resolver of a tool that starts the app
 ```
 
@@ -114,7 +115,10 @@ needs no change to the harness.
   debugger run them only through `checks.cjs command`.
 - `surface-rules.json`, an object with `rules` and `screens`: which files of a change are a
   surface, a part of the product that a change can reach, such as `browser-screens`, the
-  screens in a browser.
+  screens in a browser. The file of one module of a harness may have `demo_surface`
+  instead or besides: the surface that the demo scripts of Build run on. It counts only when
+  core's `trusted-checks.json` has the hash of the module's folder
+  ([Add a demo surface](extend.md#add-a-demo-surface)).
 
 A module may also ship `app-images.json`, an object with `command`, the image resolver, and
 `files`, the names of the top-level files of a project that the resolver reads. The
@@ -123,6 +127,21 @@ resolver lists the images that the app pulls when it starts. When the build plan
 commit of the locked checks has one of `files` at its top folder. Two modules that match
 stop the lock. `docker-compose` has one for Docker Compose. Another tool's resolver is
 another module with this file.
+
+A module of the harness may also ship `result-readers/<format>.cjs`, the reader of a format
+of a Result file, such as `gotest`, which a `targeted` row names in `format`. The checks
+script loads a reader only from a folder whose hash `trusted-checks.json` of core lists, so
+a module of a repository ships none. [Add a test tool](extend.md#add-a-test-tool) describes
+the file.
+
+The replay program of a demo surface, `replay/<name>.cjs`, has the same rule: the checks run
+it only from a folder `replay` whose hash that list has. [Add a demo
+surface](extend.md#add-a-demo-surface) describes it.
+
+The parser plugins of the fast-track proofs, `parsers/<id>.cjs`, and the formats of
+translation files, `text-formats/<id>.cjs`, have the same rule. [Add a language to the
+fast-track proofs](extend.md#add-a-language-to-the-fast-track-proofs) and [Add a format of
+translation files](extend.md#add-a-format-of-translation-files) describe them.
 
 The schemas are `check-commands.schema.json`, `change-commands.schema.json` and
 `app-images.schema.json` in `schemas/` of `running-a-software-workflow`, and

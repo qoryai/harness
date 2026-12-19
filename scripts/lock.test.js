@@ -35,6 +35,16 @@ const HELPER_PATH = 'check.config.js';
 const HELPER_TEXT = "module.exports = { roots: ['checks'] };\n";
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lock-test-')));
+// PUSH_SCRIPT is the checks script in a home with the modules core and software-factory, as qory
+// runs a push check from the home: the readers of the Result formats are in its modules.
+const PUSH_SCRIPT = (() => {
+  const modules = path.join(tmp, 'push-home', 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  return path.join(modules, 'core/skills/running-a-workflow/checks.cjs');
+})();
 // viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
 const viaSh = shSpawn(tmp);
 
@@ -100,9 +110,9 @@ const planText = (number, files = PLAN_FILES) => `# Plan ${number}\n\n## Deliver
   '| Id | Change | Criteria | Files | Check |\n|---|---|---|---|---|\n' +
   `| d-1 | Reply with the hours | ac-4 | ${files.map((one) => `\`${one}\``).join(', ')} | ` +
   `${CHECK_PATH} |\n\n## Commands\n\n` +
-  '| Kind | Command | Test files | Result file | Result format | Source |\n' +
-  '|---|---|---|---|---|---|\n' +
-  `| targeted | npm test -- | \`**\` | ${RESULT_FILE} | junit | package.json |\n`;
+  '| Kind | Command | Test files | Result file | Result format | Rerun | Source |\n' +
+  '|---|---|---|---|---|---|---|\n' +
+  `| targeted | npm test -- | \`**\` | ${RESULT_FILE} | junit | none | package.json |\n`;
 
 // The step manifest of LOCK: one step for its check, which runs for the default limit of the
 // targeted checks, 5 minutes, and the put-back of the folder of the check, with the Files
@@ -243,7 +253,7 @@ function fakeQory({ run = false, server = null, store = null, pushStatus = 0, re
   const refused = refusal.map((line) => `printf '%s\\n' '${line}' >&2`).join('\n');
   const copy = server ? `cp -R '${server}/.' '${store}/'` : ':';
   const copyLater = later ? `cp -R '${later}/.' '${store}/'` : copy;
-  const checked = checkIn ? `out=$(cd '${checkIn}' && '${process.execPath}' '${SCRIPT}' push ` +
+  const checked = checkIn ? `out=$(cd '${checkIn}' && '${process.execPath}' '${PUSH_SCRIPT}' push ` +
     '"$3" "$4" 2>&1) || { printf \'%s\\n\' "$out" >&2; exit 6; }' : ':';
   fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh
 printf '%s\\n' "$*" >> '${calls}'
@@ -822,13 +832,13 @@ test('lock gives the step manifest the limit of the targeted checks and the plan
 
 // The targeted row of planText, and rowsPlan, the text of build-plan version 1 with rows in
 // its place.
-const ONE_ROW = `| targeted | npm test -- | \`**\` | ${RESULT_FILE} | junit | package.json |\n`;
+const ONE_ROW = `| targeted | npm test -- | \`**\` | ${RESULT_FILE} | junit | none | package.json |\n`;
 const rowsPlan = (...rows) => planText(1).replace(ONE_ROW, rows.map((row) => `${row}\n`)
   .join(''));
 // UNIT_ROW runs the checks in checks/, and E2E_ROW those in e2e/, each with its Result file.
 const UNIT_ROW = '| targeted | npm test -- | `checks/**` | reports/checks.xml | junit | ' +
-  'package.json |';
-const E2E_ROW = '| targeted | npx playwright test {path} | `e2e/**` | reports/e2e.xml | junit | ' +
+  'none | package.json |';
+const E2E_ROW = '| targeted | npx playwright test {path} | `e2e/**` | reports/e2e.xml | junit | none | ' +
   'package.json |';
 const E2E_CHECK = 'e2e/hours.spec.ts';
 
@@ -886,7 +896,7 @@ test('the checks of two criteria in one folder of a {folder} row stop the lock a
     // Catches: two checks that one run of a folder judges together, so the result of one
     // decides the other. Checks of two criteria share one file, or sit in two folders.
     const FOLDER_ROW = `| targeted | go test ./{folder}/... | \`**\` | ${RESULT_FILE} | junit | ` +
-      'package.json |';
+      'none | package.json |';
     const plan = rowsPlan(FOLDER_ROW);
     const root = planAs(artifacts(), plan);
     const criteria = path.join(root, 'acceptance-criteria', 'main', 'v1',
@@ -2794,9 +2804,9 @@ test('lock --verify in a run exits 3 when the pull fails, and needs the SHA-256 
 const PLAN = ['## Deliverables', '', '| Id | Change | Criteria | Files | Check |',
   '|---|---|---|---|---|', `| d-1 | Reply with the hours | ac-4 | \`docs/\` | ${CHECK_PATH} |`, '',
   '## Commands', '',
-  '| Kind | Command | Test files | Result file | Result format | Source |',
-  '|---|---|---|---|---|---|',
-  '| targeted | `npm test --` | `**` | `out/junit.xml` | junit | repository: `package.json` |',
+  '| Kind | Command | Test files | Result file | Result format | Rerun | Source |',
+  '|---|---|---|---|---|---|---|',
+  '| targeted | `npm test --` | `**` | `out/junit.xml` | junit | none | repository: `package.json` |',
   ''].join('\n');
 
 // pushStore returns the folder that qory mounts for the push check of acceptance-lock: index.json
@@ -2894,7 +2904,7 @@ test('the push check fails every lock with no build plan, or with no targeted co
 
 test('the push check finds a check of no targeted row, of two rows, or of a row with none', () => {
   // Catches: a check that the push takes with a command of no row of its path.
-  const ROW = '| targeted | `npm test --` | `**` | `out/junit.xml` | junit | repository: ' +
+  const ROW = '| targeted | `npm test --` | `**` | `out/junit.xml` | junit | none | repository: ' +
     '`package.json` |';
   assert.ok(PLAN.includes(ROW));
   const finds = (rows, lines) => {
@@ -2908,7 +2918,7 @@ test('the push check finds a check of no targeted row, of two rows, or of a row 
   finds([ROW, ROW.replace('`npm test --`', '`npx jest`')], ['Change the Test files of the ' +
     'targeted rows so that one row matches the check of ac-4.', '  Rows 1 and 2 of build-plan ' +
     `version 1 match ${CHECK_PATH}.`]);
-  finds([ROW.replace('`**`', '`src/**`'), '| targeted | none | `checks/**` | none | none | ' +
+  finds([ROW.replace('`**`', '`src/**`'), '| targeted | none | `checks/**` | none | none | none | ' +
     'repository: `package.json` |'], ['Set a command in targeted row 2 of the build plan, then ' +
     `push it.`, `  The row of "${CHECK_PATH}" has none, so the check of ac-4 cannot run.`]);
 });
@@ -5470,9 +5480,9 @@ const folderPlan = (number) => planText(number).replace(`${CHECK_PATH} |\n\n## C
   `${CHECK_PATH} |\n| d-2 | Show the hours on the web | ac-4 | \`${NAME}: src/web.ts\`, ` +
   `\`${NAME}: checks/web-data.json\` | ${NAME}: ${FOLDER_CHECK} |\n\n## Commands\n`) +
   `\n## Commands in ${NAME}\n\n` +
-  '| Kind | Command | Test files | Result file | Result format | Source |\n' +
-  '|---|---|---|---|---|---|\n' +
-  '| targeted | pnpm vitest run | `**` | out/web.xml | junit | package.json |\n';
+  '| Kind | Command | Test files | Result file | Result format | Rerun | Source |\n' +
+  '|---|---|---|---|---|---|---|\n' +
+  '| targeted | pnpm vitest run | `**` | out/web.xml | junit | none | package.json |\n';
 
 // folderArtifacts returns a new artifact folder whose build-plan version 1 is folderPlan.
 function folderArtifacts() {
@@ -5792,7 +5802,7 @@ test('lock --verify stops on a check of a folder that the run lacks', () => {
 // address.
 const servedText = (address) => planText(1).replace('# Plan 1\n\n',
   `# Plan 1\n\n## Summary\n\nApp address: \`${address}\`\n\n`) +
-  '| serve | npm start | none | none | none | package.json |\n';
+  '| serve | npm start | none | none | none | none | package.json |\n';
 
 // servedRoot returns an artifact folder as artifacts makes it, whose build-plan version 1 has
 // the text of servedText for address.

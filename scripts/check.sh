@@ -3196,12 +3196,15 @@ expect "the check runners' tests pass" 0 "$ROOT" node --test scripts/runners.tes
 # The tests of the proof of the fast track: prove, and the proof in check and end, in git
 # checkouts.
 expect "the proof tests pass" 0 "$ROOT" node --test scripts/proof.test.js
-# The tests of the comment proof for shell and Python files, which skip when the interpreters
-# are not at the absolute paths of the module (PROOF_TEST_BASH and PROOF_TEST_PYTHON).
+# The tests of the comment proof for shell and Python files, which skip without bash 5 at the
+# path of the plugin, or PROOF_TEST_BASH, and without python3 3.9 or later on the PATH, and
+# where a user other than root can change the interpreter.
 expect "the comment proof tests pass" 0 "$ROOT" node --test scripts/proof-comments.test.js
 # The tests of the proofs that need a parser, which skip when the pinned parsers are not in
 # /opt/qory/parsers/node_modules or in PROOF_TEST_PARSERS.
 expect "the parser proof tests pass" 0 "$ROOT" node --test scripts/proof-parsers.test.js
+# The tests of the text formats of translation files.
+expect "the text format tests pass" 0 "$ROOT" node --test scripts/text-formats.test.js
 # The checks script's tests break each rule in a copy of the testdata, and watch the check
 # fail.
 expect "the checks script's tests pass" 0 "$ROOT" node --test scripts/checks.test.js

@@ -1,29 +1,81 @@
 // The readers of result files, by format: the format of a result file, as check-commands.json
-// states it, picks the reader that judge of lib/runner.cjs reads the file with. Each reader
-// has name, the name of the format in a finding; empty, the words for a file in which counts
-// finds no result; and counts(text), which returns null for such a file, else { tests,
-// failed, skipped, failures, cases, mismatch }, as lib/junit.cjs lists. The file of a failure
-// may be null, and then no failed test runs again alone. The file of a case may be null, and
-// then a probe of a check under a {folder} row proves nothing, as it cannot tell the check's
-// tests from the others of the folder. The message of a failure and the classname of a case
-// may be missing: the line of the skips after a failure then has no cause, and a skip with
-// neither file nor classname is a skip. A new format is a new entry of READERS. No reader is
-// loaded from a module.
+// states it, picks the reader that judge of lib/runner.cjs reads the file with. A module ships the
+// reader of a format as result-readers/<format>.cjs at the top of its folder, beside its
+// check-commands.json; the file base is the format, of lower-case letters, digits and hyphens.
+// readersOf finds the readers of the composed modules with moduleFiles of core, which reads only
+// the folders whose hash core's trusted-checks.json lists: a reader is code that judges a run, so
+// only the stack's modules add one, and a module of the repository adds none. Each reader exports
+// name, the name of the format in a finding; empty, the words for a file in which counts finds no
+// result; failureSkipsFile, true when a failure can skip the other tests of its file, as vitest
+// does after a beforeAll throws; and counts(text), which returns null for such a file, else
+// { tests, failed, skipped, failures, cases, mismatch }: failures has { name, file, classname, key,
+// message } of each failed test, cases has { key, state, file, classname } of each test, state
+// being passed, failed or skipped, and mismatch is null or the words of a fault of the file, which
+// makes the run red. key tells one test from another, the same in every run. file and classname are
+// null, and message is '', where the format records none. A failure with no file runs again alone
+// only by a rerun template, and a probe of a check under a {folder} row proves nothing with a case
+// of no file.
 'use strict';
 
-const junit = require('./junit.cjs');
+const FOLDER = 'result-readers';
+// A format: the schemas of check-commands.json and of a lock have the same pattern.
+const FORMAT = /^[a-z0-9][a-z0-9-]{0,39}$/;
+// The most characters of the first line of a finding: the fix.
+const LINE = 100;
 
-const READERS = new Map([
-  ['junit', Object.freeze({ name: 'JUnit XML', empty: 'has no testsuite element',
-    counts: junit.counts })],
-]);
+module.exports = (lib) => {
+  const { Missing, moduleFiles } = lib;
+  const loaded = new Map();
 
-// FORMATS lists the formats that have a reader, which the enum of result.format in
-// schemas/check-commands.schema.json lists too, and so does the enum of the format of a check
-// in schemas/acceptance-lock.schema.json and process.yaml.
-const FORMATS = Object.freeze([...READERS.keys()]);
+  // load returns the reader of file, a result-readers/<format>.cjs.
+  function load(file) {
+    const reader = require(file);
+    return Object.freeze({ name: reader.name, empty: reader.empty, counts: reader.counts,
+      failureSkipsFile: reader.failureSkipsFile === true });
+  }
 
-// readerOf returns the reader of format, or null when format has none.
-const readerOf = (format) => READERS.get(format) || null;
+  // readersOf returns { formats, readerOf } of the composed modules of plugin, the plugin
+  // folder, with trusted the hashes that moduleFiles takes, by default core's list: formats
+  // lists the formats with a reader, sorted, and readerOf(format) returns the reader of
+  // format, or null. Two modules that ship one format exit 3 with both names.
+  function readersOf(plugin, trusted) {
+    const files = moduleFiles(plugin, FOLDER, trusted);
+    const id = JSON.stringify(files);
+    if (loaded.has(id)) return loaded.get(id);
+    const found = new Map();
+    for (const { module: name, name: format, file } of files) {
+      if (!FORMAT.test(format)) continue;
+      const other = found.get(format);
+      if (other) {
+        throw new Missing(`Remove ${FOLDER}/${format}.cjs from the module ${other.name} or ` +
+          `the module ${name}.`, [`Both modules ship a reader of the format ${format}.`]);
+      }
+      found.set(format, { name, file });
+    }
+    const readers = new Map([...found].sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([format, { name, file }]) => [format, load(file)]));
+    const got = Object.freeze({ formats: Object.freeze([...readers.keys()]),
+      readerOf: (format) => readers.get(format) || null });
+    loaded.set(id, got);
+    return got;
+  }
 
-module.exports = { FORMATS, readerOf };
+  // noReader returns the finding of a format that no composed module reads, shown as the
+  // words of it, such as "tap" in quotes, with formats the formats of the composed modules:
+  // the fix, which starts with start, such as "Set the Result format of targeted in
+  // build-plan.md to", and names the formats when the line keeps at most LINE characters,
+  // else on the next line.
+  function noReader(start, shown, formats) {
+    const cause = `The harness has no reader for ${shown}.`;
+    if (!formats.length) {
+      return `Add a module that reads ${shown} results to the harness stack.\n${cause}`;
+    }
+    const list = formats.length === 1 ? formats[0]
+      : `${formats.slice(0, -1).join(', ')} or ${formats[formats.length - 1]}`;
+    const full = `${start} ${list}.`;
+    if ([...full].length <= LINE) return `${full}\n${cause}`;
+    return `${start} a format that a module reads.\nThe formats are ${list}. ${cause}`;
+  }
+
+  return { readersOf, noReader };
+};

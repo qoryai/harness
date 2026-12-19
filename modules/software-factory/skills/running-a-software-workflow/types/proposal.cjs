@@ -59,16 +59,25 @@ module.exports = (lib) => {
   const TRACK_REASON = 300;
 
 
-  // serveAddress finds, in ## Commands with a serve command, no line "App address: <url>",
-  // one whose value is no http or https URL, or one whose host breaks the host rule of
-  // lib/plan.cjs: film pages opens the changed pages under that address.
+  // serveAddress finds, in ## Commands with a serve command, an App address that does not
+  // fit the address of the demo surface, as the check of build-plan finds it in ## Summary
+  // (surfaceAddress of lib/check-commands.cjs); on a surface whose kind is url, or with none,
+  // no line "App address: <url>", one whose value is no http or https URL, or one whose host
+  // breaks the host rule of lib/plan.cjs: film pages opens the changed pages under that
+  // address.
   function serveAddress(run, part) {
     run.did('app address');
-    const { value, url, badHost } = appAddress(part.lines);
+    const { value, plain, url, badHost } = appAddress(part.lines);
     const section = `## ${part.title}`;
     // find is run.find, with a long first line cut as folderLines cuts it.
     const find = (text) => run.find(part.title === 'Commands' ? text
       : folderLines(text, section));
+    const demo = lib.demoAddress(run.context.plugin, 'check');
+    if (demo.kind !== 'url') {
+      const found = lib.surfaceAddress(value, plain, demo, `${section} of proposal.md`);
+      if (found) find(found);
+      return;
+    }
     if (value === null) {
       find(`Add the line "App address: <url>" under the table of ${section} of ` +
         'proposal.md.\nThe pictures of the changed pages open the app there. Write an http ' +
@@ -236,7 +245,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:238-239: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:240-241: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -294,7 +303,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:240-241: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:242-243: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.

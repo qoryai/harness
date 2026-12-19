@@ -55,9 +55,10 @@ The command sets the reporters and the result file, so the project needs no chan
   `modules/software-factory/skills/running-a-software-workflow/lib/plan.cjs:374-380`.
 - The JUnit XML of Playwright has no `file` attribute on a testcase. The `classname` is the
   path of the test file relative to the `testDir` of the config, such as
-  `orders/list.spec.ts` for `e2e/orders/list.spec.ts` with `testDir: './e2e'`. With no
-  `file`, `run targeted` takes the file of a failed test from the `classname`: the one path
-  of the run that ends in it. When no path or more than one path ends in it, no failed test
-  of the run runs once more alone. Code:
-  `modules/software-factory/skills/running-a-software-workflow/lib/junit.cjs:174-176` and
-  `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs:397-410`.
+  `orders/list.spec.ts` for `e2e/orders/list.spec.ts` with `testDir: './e2e'`. The rows
+  have no `rerun` template, so a failed test runs once more alone by its file. With no
+  `file`, `run targeted` takes the file from the `classname`: the one path of the run that
+  ends in it. When no path or more than one path ends in it, no failed test of the run runs
+  once more alone. Code: `modules/software-factory/result-readers/lib/junit.cjs:175-176`,
+  and lines 407-413 and 441-443 of
+  `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs`.

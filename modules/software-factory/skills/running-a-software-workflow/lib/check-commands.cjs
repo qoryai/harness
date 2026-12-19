@@ -38,12 +38,18 @@ const BY_TESTS = new Set(['targeted']);
 // A placeholder of a command: {path} or {folder} with no $ directly before it. The schema of
 // check-commands.json has the same pattern, and the code that fills a command reads it here.
 const PLACEHOLDER = /(?<!\$)\{(?:path|folder)\}/g;
+// The fields of a failed test that a rerun template of a targeted row takes, in the order of
+// their positional parameters, and a placeholder of one, by the rule of PLACEHOLDER.
+const RERUN_FIELDS = Object.freeze(['file', 'classname', 'name']);
+const RERUN_PLACEHOLDER = /(?<!\$)\{(?:file|classname|name)\}/g;
 // The columns of the table ## Commands of a build plan and of a proposal.
 const COMMAND_COLUMNS = ['Kind', 'Command', 'Test files', 'Result file', 'Result format',
-  'Source'];
+  'Rerun', 'Source'];
 
 module.exports = (lib) => {
-  const { Missing, cut, globs, moduleFolders, plainLine, readFile, schema, short } = lib;
+  const { Missing, cut, globs, moduleFolders, plainLine, pluginHome, quote, readDemoSurface,
+    readFile, schema, short } = lib;
+  const readers = require('./result-readers.cjs')(lib);
 
   const loaded = new Map();
   // rowSchema returns the schema of the file base, check-commands.json, change-commands.json
@@ -65,12 +71,52 @@ module.exports = (lib) => {
       : whole;
   }
 
+  // demoAddress returns the address of the demo surface of the harness of plugin, as
+  // readDemoSurface of core reads it for verb, with the name of the surface as surface:
+  // { kind, pattern, surface }. With no plugin, no harness home or no demo surface, the kind is
+  // url, the rule of an app that a browser opens.
+  function demoAddress(plugin, verb) {
+    const surface = plugin && pluginHome(plugin) ? readDemoSurface(plugin, verb) : null;
+    return surface ? { ...surface.address, surface: surface.surface } : { kind: 'url' };
+  }
+
+  // fitsAddress reports whether value, an App address with no backticks or null for none,
+  // fits address, as demoAddress returns it: url needs an http or https URL, none no value,
+  // and pattern a value that the whole pattern matches.
+  function fitsAddress(value, address) {
+    if (address.kind === 'none') return value === null;
+    if (value === null) return false;
+    if (address.kind === 'pattern') return new RegExp(`^(?:${address.pattern})$`, 'u').test(value);
+    return /^https?:\/\//.test(value);
+  }
+
+  // surfaceAddress returns the finding of an App address whose value and plain are as
+  // appAddress of lib/plan.cjs returns them, on demo, an address of demoAddress whose kind is
+  // none or pattern, with where the place of its line, such as "## Summary of build-plan.md":
+  // on none, any line; on pattern, no line or a value that the pattern does not match whole.
+  // It returns null when the address fits.
+  function surfaceAddress(value, plain, demo, where) {
+    if (demo.kind === 'none') {
+      return value === null ? null : `Remove the line App address from ${where}.\nThe demo ` +
+        `surface ${demo.surface} has no address.`;
+    }
+    const needs = `The demo surface ${demo.surface} needs an address that matches ` +
+      `${quote(short(demo.pattern, 80))}.`;
+    if (value === null) return `Add the line "App address: <address>" to ${where}.\n${needs}`;
+    if (fitsAddress(plain, demo)) return null;
+    return `Set the App address in ${where} to an address of the demo surface.\n${needs} The ` +
+      `value is ${quote(short(value, 80))}.`;
+  }
+
   // moduleRows returns { name, rows } of each module with a file base, check-commands.json,
-  // change-commands.json or app-images.json, in the order of moduleFolders. A file that is no regular file,
-  // has more than MAX_BYTES or breaks the schema of base exits 3, with each finding of the
-  // schema.
+  // change-commands.json or app-images.json, in the order of moduleFolders. A file that is no
+  // regular file, has more than MAX_BYTES or breaks the schema of base exits 3, with each
+  // finding of the schema, and so does a row of check-commands.json with a Result format that
+  // no composed module reads, or a serve row whose address does not fit the address of the
+  // demo surface (fitsAddress).
   function moduleRows(plugin, base = FILE) {
     const found = [];
+    const demo = base === FILE ? demoAddress(plugin, 'commands') : null;
     for (const { name, folder } of moduleFolders(plugin)) {
       const file = path.join(folder, base);
       const label = fileLabel(name, base);
@@ -112,6 +158,34 @@ module.exports = (lib) => {
         return [first, `The file is ${label}.`, ...more].join('\n');
       });
       if (errors.length) throw new Missing(errors[0], errors.slice(1), true);
+      const { formats, readerOf } = base === FILE ? readers.readersOf(plugin) : {};
+      const at = base === FILE ? data.findIndex((row) => row.result && !readerOf(row.result.format))
+        : -1;
+      if (at !== -1) {
+        // A finding with a cut name gets the whole path on its second line, as above.
+        const make = (shown) => readers.noReader(`Set /${at}/result/format of ${shown} to`,
+          quote(data[at].result.format), formats);
+        const fit = fitted(name, make);
+        const [first, ...more] = fit.split('\n');
+        throw new Missing(fit === make(label) ? fit
+          : [first, `The file is ${label}.`, ...more].join('\n'));
+      }
+      const wrong = demo ? data.findIndex((row) => row.kind === 'serve' &&
+        !fitsAddress(row.address === undefined ? null : row.address, demo)) : -1;
+      if (wrong !== -1) {
+        const given = data[wrong].address;
+        throw fail((shown) => {
+          if (demo.kind === 'none') return `Remove /${wrong}/address from ${shown}.`;
+          if (given === undefined) return `Add the member address to /${wrong} of ${shown}.`;
+          return `Set /${wrong}/address of ${shown} to ` +
+            `${demo.kind === 'url' ? 'an http or https URL' : 'an address of the demo surface'}.`;
+        },
+        [`${demo.surface ? `The demo surface ${demo.surface} ` : 'The browser '}` +
+          `${demo.kind === 'none' ? 'has no address'
+            : demo.kind === 'url' ? 'opens an http or https URL'
+              : `needs an address that matches ${short(demo.pattern, 80)}`}, and the address ` +
+          `is ${given === undefined ? 'missing' : quote(short(given, 80))}.`]);
+      }
       found.push({ name, rows: data });
     }
     return found;
@@ -314,12 +388,18 @@ module.exports = (lib) => {
   }
 
   // lineText returns the line of a command as the verb prints it: the kind, the command, the
-  // globs of tests, each in backticks, the result file, its format and the module, with none
-  // for a member that the row lacks. The App address of serve is on the line after it.
+  // globs of tests, each in backticks, the result file, its format, the rerun template and the
+  // module, with none for a member that the row lacks. The App address of serve is on the line
+  // after it.
   const lineText = ({ kind, module, row }) => [kind, row.command,
     row.tests ? row.tests.map((glob) => `\`${glob}\``).join(', ') : 'none',
     row.result ? row.result.file : 'none', row.result ? row.result.format : 'none',
-    `module: ${module}`].join(' | ') + (row.address ? `\nApp address: ${row.address}` : '');
+    row.rerun || 'none', `module: ${module}`].join(' | ') +
+    (row.address ? `\nApp address: ${row.address}` : '');
+
+  // rerunFields returns each placeholder of template, a rerun template, in order, such as
+  // ['{name}'].
+  const rerunFields = (template) => template.match(RERUN_PLACEHOLDER) || [];
 
   // offeredCommands returns { lines, findings } of the modules of plugin for the checkout whose
   // top folder is top, with the picks of settings, the object software-factory. A failed git
@@ -402,10 +482,10 @@ module.exports = (lib) => {
   }
 
   return {
-    offeredCommands, lineText, moduleSource, checkoutFiles, isTop, sharedFile, placeholders,
-    testsRule,
-    testFiles, COMMAND_COLUMNS, PLACEHOLDER, moduleRows, applies, listed,
-    CHANGE_FILE, APP_IMAGES_FILE, fileLabel,
+    demoAddress, fitsAddress, surfaceAddress, offeredCommands, lineText, moduleSource,
+    checkoutFiles, isTop, sharedFile, placeholders, testsRule, testFiles, COMMAND_COLUMNS,
+    PLACEHOLDER, RERUN_FIELDS, rerunFields, moduleRows, applies, listed, CHANGE_FILE,
+    APP_IMAGES_FILE, fileLabel,
     // The kinds whose row has Test files and whose command may have a placeholder, in words
     // with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS], verb),

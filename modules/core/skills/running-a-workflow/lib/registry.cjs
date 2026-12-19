@@ -15,6 +15,7 @@ const runIds = require('./run-id.cjs');
 const { results } = require('./reports.cjs');
 const points = require('../types/points.cjs');
 const { findingKinds } = require('./findings.cjs');
+const { moduleFolders } = require('./module-folders.cjs');
 const questions = require('../types/questions.cjs');
 const reviewComments = require('../types/review-comments.cjs');
 
@@ -116,14 +117,16 @@ const LIBRARY = Object.freeze({
   FINDINGS_BYTES: require('./findings.cjs').FINDINGS_BYTES,
   FINDINGS_FIX: require('./findings.cjs').FINDINGS_FIX,
   pointCheck: points.pointCheck, MAX_POINTS: points.MAX_POINTS,
-  moduleFolders: require('./module-folders.cjs').moduleFolders,
+  moduleFolders,
+  moduleFiles,
   globs: require('./globs.cjs'),
   hasTarget: require('./run-target.cjs').hasTarget,
   registryOf: points.registryOf,
-  // The surface rules of the modules, the surfaces that paths reach by them, and the paths of
-  // a file of --files, as the verb surfaces reads them, with the folders among them and the
-  // top of the checkout that panel reads them in.
+  // The surface rules of the modules, the surfaces that paths reach by them, the demo surface
+  // of the harness, and the paths of a file of --files, as the verb surfaces reads them, with
+  // the folders among them and the top of the checkout that panel reads them in.
   readRules: require('./surfaces.cjs').readRules,
+  readDemoSurface: require('./surfaces.cjs').readDemoSurface,
   reach: require('./surfaces.cjs').reach,
   changed: require('../verbs/panel.cjs').changed,
   listedPaths: require('../verbs/panel.cjs').listedPaths,
@@ -135,12 +138,15 @@ const LIBRARY = Object.freeze({
 // The types that this skill checks: they need the words of no kind of work.
 const CORE_TYPES = [questions, reviewComments];
 
-// TRUSTED is the list that the module core ships of the skill folders whose workflow-checks.cjs
-// the registry may load: the sha256 of each folder, as treeHash computes it. The registry
-// reads it beside this skill's files, from the real path of this file, so no plugin folder,
-// module or variable changes which list it reads. In a walled run with push checks, qory
-// mounts the home, and this list with it, read-only (cmd/run.go and cmd/harness.go,
-// pushChecksWritable, at qory 0e02282).
+// TRUSTED is the list that the module core ships of the folders of the stack's modules that the
+// checks trust, the sha256 of each, as treeHash computes it: each skill folder whose
+// workflow-checks.cjs the registry may load, each folder result-readers, replay, parsers and
+// text-formats that moduleFiles lists files of, and each module folder whose surface-rules.json
+// has demo_surface, which readDemoSurface of lib/surfaces.cjs reads. The registry reads it
+// beside this skill's files, from the real path of this file, so no plugin folder, module or
+// variable changes which list it reads. In a walled run with push checks, qory mounts the
+// home, and this list with it, read-only (cmd/run.go and cmd/harness.go, pushChecksWritable,
+// at qory 0e02282).
 const TRUSTED = path.join(__dirname, '..', 'trusted-checks.json');
 
 // LOADABLE matches the names of the files that require can load from a skill folder. treeHash
@@ -163,6 +169,12 @@ const CONTROL_NAME = /[\u0000-\u001f\u007f-\u009f]/;
 // control character, and past MAX_DEPTH, MAX_ENTRIES or MAX_BYTES. So require, which loads
 // a file from its real path, reads only the files that the hash covers.
 function treeHash(folder) {
+  return hashedTree(folder).hash;
+}
+
+// hashedTree returns { hash, pairs } of folder: hash as treeHash returns it, and pairs the
+// sorted pairs that it hashed, so a caller lists the same files that the hash covers.
+function hashedTree(folder) {
   const pairs = [];
   let entries = 0;
   const walk = (dir, under, depth) => {
@@ -187,7 +199,7 @@ function treeHash(folder) {
   };
   walk(fs.realpathSync(folder), '', 0);
   pairs.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return crypto.createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
+  return { hash: crypto.createHash('sha256').update(JSON.stringify(pairs)).digest('hex'), pairs };
 }
 
 // readTrusted returns the hashes of TRUSTED. A list that cannot be read is a fault of the
@@ -245,6 +257,50 @@ function trustedFile(skillFolder, trusted) {
   return file;
 }
 
+// moduleFiles returns { module, name, file } of each .cjs file right in <module>/<folder> of
+// each composed module of pluginFolder, by module and then by name: name is the file name
+// without .cjs, and file is its real path. It reads a folder only when its real folder has a
+// hash of trusted, by default the list of TRUSTED, and takes the names from the files that the
+// hash covers. The hash is the guard: a folder with the same bytes passes in any module. It
+// lists a file only when its real path is in the folder that holds the real folder of the
+// module core of the home. With linked modules, that drops the modules of the workspace; with
+// copied modules, they sit in that folder too. The modules of a harness that extends the
+// stack, whose real folder is another, give no file; that is fine until such a harness ships a
+// file that moduleFiles lists.
+function moduleFiles(pluginFolder, folder, trusted = readTrusted()) {
+  const folders = moduleFolders(pluginFolder);
+  let own;
+  try {
+    own = path.dirname(fs.realpathSync(folders.find(({ name }) => name === 'core').folder));
+  } catch {
+    return [];
+  }
+  const files = [];
+  for (const { name: module, folder: home } of folders) {
+    let real;
+    let tree;
+    try {
+      real = fs.realpathSync(path.join(home, folder));
+      tree = hashedTree(real);
+    } catch {
+      continue;
+    }
+    if (!trusted.includes(tree.hash)) continue;
+    for (const [name] of tree.pairs) {
+      if (name.includes('/') || !name.endsWith('.cjs')) continue;
+      let file;
+      try {
+        file = fs.realpathSync(path.join(real, name));
+      } catch {
+        continue;
+      }
+      if (!file.startsWith(`${own}${path.sep}`)) continue;
+      files.push({ module, name: name.slice(0, -'.cjs'.length), file });
+    }
+  }
+  return files;
+}
+
 // skillsFolders returns the folders of skills whose workflow-checks.cjs the registry loads:
 // <plugin>/skills, the skills folder of a runtime or of a module, and, when the plugin folder
 // is a module of the harness home, <home>/modules/<name>/, the skills folder of each module
@@ -273,10 +329,11 @@ function changeKindsOf(pluginFolder, own = []) {
   return [...changeRecords.DATA.kinds, ...own];
 }
 
-// part returns what the file workflow-checks.cjs adds. A file that throws, that exports no
-// function, or whose function returns no object is a fault of the harness, not of the
-// input: the Error names the file, and the verbs report it as a crash.
-function part(file) {
+// part returns what the file workflow-checks.cjs adds, from its function called with library.
+// A file that throws, that exports no function, or whose function returns no object is a fault
+// of the harness, not of the input: the Error names the file, and the verbs report it as a
+// crash.
+function part(file, library) {
   let factory;
   let value;
   try {
@@ -290,7 +347,7 @@ function part(file) {
       `${base.jsonKind(factory)}.`);
   }
   try {
-    value = factory(LIBRARY);
+    value = factory(library);
   } catch (error) {
     throw new Error(`Fix ${file}: its function threw: ${String(error && error.message)}`,
       { cause: error });
@@ -336,8 +393,11 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
       files.push(trustedFile(path.join(folder, skill), trusted));
     }
   }
+  // The checks read the demo surface with trusted, the list that their files load with.
+  const library = Object.freeze({ ...LIBRARY, readDemoSurface: (plugin, verb, list = trusted) =>
+    LIBRARY.readDemoSurface(plugin, verb, list) });
   for (const file of files) {
-    const added = part(file);
+    const added = part(file, library);
     registry.types.push(...(added.types || []));
     if (Array.isArray(added.items)) registry.items.push(...added.items);
     if (Array.isArray(added.questionRules)) registry.questionRules.push(...added.questionRules);
@@ -414,5 +474,5 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
 }
 
 module.exports = {
-  FILE, LIBRARY, TRUSTED, loadRegistry, readTrusted, treeHash,
+  FILE, LIBRARY, TRUSTED, loadRegistry, moduleFiles, readTrusted, treeHash,
 };

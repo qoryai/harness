@@ -1,0 +1,9 @@
+ROOT
+ DECL $primary <color>
+ DECL $sidebar-width: 200px
+ COMMENT "a line comment"
+ RULE ".btn"
+  DECL color <color>
+  RULE "&:hover"
+   DECL color: darken($primary, 10%)
+LAYOUT "$primary: \u0001;\n$sidebar-width: 200px;\n// a line comment\n.btn {\n  color: \u0001;\n  &:hover { color: darken($primary, 10%); }\n}\n"

@@ -108,6 +108,7 @@ module.exports = (lib) => {
     const source = new Context(start.artifacts, 'check', env.HOME, start.artifacts);
     source.inputs = context.inputs;
     source.workingFolder = context.workingFolder;
+    source.plugin = context.plugin;
     const track = lib.proposalTrack(source, start.track);
     return track && track.fast ? track.kind : null;
   }

@@ -26,15 +26,13 @@ const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
+const { rootOnly, firstOnPath } = require('./root-only.js');
 // PICTURE is the line of the build report of the fast track for the pictures of page.
 const PICTURE = (page) => `Check the pictures of the changed page ${page} at 360, 768 and 1280 ` +
   'pixels wide, in screenshot pages under Outputs of Build.';
 const { MOST_PAGES, PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require(path.join(__dirname, '..',
   'modules/software-factory/skills/running-a-software-workflow/lib/capture.cjs'));
 const homes = require('./composed-home.js');
-const proofComments = require(path.join(SOFTWARE,
-  'skills/running-a-software-workflow/lib/proof-comments.cjs'));
-if (process.env.PROOF_TEST_PYTHON) proofComments.TOOLS.python = process.env.PROOF_TEST_PYTHON;
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'implement-fast-track-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -345,9 +343,9 @@ Reason: only the words that a person reads change.
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-${serve ? `| serve | \`node app.cjs\` | none | none | none | repository: \`package.json:15\` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+${serve ? `| serve | \`node app.cjs\` | none | none | none | none | repository: \`package.json:15\` |
 
 App address: \`${serve}\`
 ` : ''}`;
@@ -580,6 +578,7 @@ function session(w) {
     const status = main(argv, {
       cwd, artifacts: [w.artifacts], env, plugin: w.plugin || PLUGIN, qory: w.qory,
       ...(w.preflight ? { preflight: w.preflight } : {}),
+      ...(w.trusted ? { trusted: w.trusted } : {}),
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -808,8 +807,8 @@ function inFolder(w, name) {
   fs.writeFileSync(path.join(folder, 'locales/en.json'), EN('Go'));
   fs.writeFileSync(path.join(folder, 'tool/lint.cjs'), LINT.replace("['src', 'locales']",
     "['locales']"));
-  const table = ['| Kind | Command | Test files | Result file | Result format | Source |',
-    '|---|---|---|---|---|---|'].join('\n');
+  const table = ['| Kind | Command | Test files | Result file | Result format | Rerun | Source |',
+    '|---|---|---|---|---|---|---|'].join('\n');
   for (const root of [w.artifacts, w.store, w.start]) {
     const file = path.join(root, 'proposal/main/v1/proposal.md');
     fs.writeFileSync(file, `${read(file)}\n## Commands in ${name}\n\n${table}\n`);
@@ -978,7 +977,9 @@ test('the check of the short report compares its opening and sections with the r
 });
 
 test('a changed button label in a code file passes with the short report and the text of the change', {
-  skip: fs.existsSync(proofComments.TOOLS.python) ? false : 'python3 is missing',
+  skip: childProcess.spawnSync('python3', ['-c', '']).status !== 0 ? 'python3 is missing'
+    : !rootOnly(firstOnPath('python3', process.env.PATH)) ? 'a user other than root can change python3'
+      : false,
 }, () => {
   const w = work({ kind: CODE_KIND, change: 'The label "Go" of the order button becomes "OK" ' +
     'in `src/button.py`.' });
@@ -1611,11 +1612,23 @@ test('a red freeze ends the session with the cause of its lines', () => {
 // screenPlugin returns the plugin of PLUGIN in a harness home with the modules core and
 // software-factory, and a module example-web whose surface rules map locales/** to the screen browser-screens, or with screen
 // false, to texts, a surface that is no screen.
-function screenPlugin(screen) {
+function screenPlugin(screen, address) {
   const home = fresh('harness');
   fs.mkdirSync(path.join(home, 'modules', 'example-web'), { recursive: true });
   fs.symlinkSync(CORE, path.join(home, 'modules', 'core'));
   fs.symlinkSync(SOFTWARE, path.join(home, 'modules', 'software-factory'));
+  // browser-screens has the demo surface whose replay program film pages starts; with
+  // address, a copy has that address.
+  const screens = path.join(home, 'modules', 'browser-screens');
+  if (address) {
+    fs.cpSync(path.join(CORE, '..', 'browser-screens'), screens, { recursive: true });
+    const file = path.join(screens, 'surface-rules.json');
+    const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
+    rules.demo_surface.address = address;
+    fs.writeFileSync(file, JSON.stringify(rules));
+  } else {
+    fs.symlinkSync(path.join(CORE, '..', 'browser-screens'), screens);
+  }
   fs.writeFileSync(path.join(home, 'modules/example-web/surface-rules.json'), JSON.stringify({
     rules: [{ glob: 'locales/**', surface: screen ? 'browser-screens' : 'texts' }],
     screens: ['browser-screens'] }));
@@ -1632,6 +1645,12 @@ function screenPlugin(screen) {
 const PAGES_RUNNER = path.join(tmp, 'pages-runner.cjs');
 fs.writeFileSync(PAGES_RUNNER, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+// With no serve, the film looks only for the browser, which the fake has.
+if (!spec.serve) {
+  fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: false, ran: false,
+    why: null }, signIns: [], part: 'the browser' }));
+  process.exit(0);
+}
 const top = spec.serve.cwd;
 fs.writeFileSync(top + '/dev.log', 'started');
 fs.appendFileSync(top + '/README.md', 'Served.');
@@ -1846,6 +1865,18 @@ test('a picture that cannot be taken ends nothing, and the build report lists no
   assert.equal(film.status, 3, film.out + film.err);
   assert.equal(`${film.out}${film.err}`.split('\n')[0], 'Add the line "App address: <url>" to ' +
     '## Commands of the proposal, then get it approved.');
+  // On a demo surface whose address kind is none, the replay program starts the app, so
+  // film pages needs no address and takes any path.
+  bare.plugin = screenPlugin(true, { kind: 'none' });
+  // The copy of browser-screens counts with its hash in the list.
+  const { readTrusted, treeHash } =
+    require(path.join(CORE, 'skills/running-a-workflow/lib/registry.cjs'));
+  bare.trusted = [...readTrusted(),
+    treeHash(path.join(path.dirname(bare.plugin), 'modules', 'browser-screens'))];
+  bare.preflight = PICTURES;
+  const none = session(bare)('film', 'pages', '/orders', ...I(bare));
+  assert.equal(none.status, 0, none.out + none.err);
+  assert.match(none.lines.at(-1), /^Took 3 pictures of 1 page in \.film\/pages\//);
 });
 
 // RESTORE is lib/restore.cjs of film pages, with the library of core that it reads.

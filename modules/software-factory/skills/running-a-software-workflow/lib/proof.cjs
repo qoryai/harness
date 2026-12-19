@@ -6,8 +6,8 @@
 // After a merge of the base with conflicts, the changes of the base count as none
 // (git.countsFrom, netChanges).
 // Each proof reads the objects of the two commits, never the working tree, and runs no
-// program on a file of the repository, except the parsers of lib/proof-comments.cjs, which
-// parse and run nothing of it.
+// program on a file of the repository, except the parser plugins of lib/proof-parsers.cjs,
+// which parse and run nothing of it.
 // The proofs, in the order that prove runs them:
 // - no path that a commit touches, both sides of a rename included, is in a sensitive area;
 // - the kind is one that the lists of the track still have;
@@ -16,10 +16,10 @@
 // - a text that the product shows: every changed file is a translation file, with the same
 //   keys and placeholders in every entry as at the start commit, and each changed entry is in
 //   every language file of its group (lib/proof-text.cjs);
-// - a comment, a text value in a code file and a look-only change: shell and Python files by
-//   lib/proof-comments.cjs, and TypeScript, JavaScript, SQL, HTML, CSS, SCSS and design tokens by
-//   the parsers of lib/proof-parsers.cjs; a file of another language, or a missing parser, is a
-//   finding that says to propose the standard track;
+// - a comment, a text value in a code file and a look-only change: each changed file by the
+//   parser plugin of its extension in that mode (lib/proof-parsers.cjs); a file that no plugin
+//   reads, or a parser that the machine lacks, is a finding that says to propose the standard
+//   track;
 // - a change that only adds or removes whitespace is no change of any kind.
 // A finding has its fix on the first line, at most 100 characters, and the cause on the
 // lines after it, as the findings of lib/repository-settings.cjs have them.
@@ -42,7 +42,6 @@ module.exports = (lib) => {
   const { Context, Missing, areaOf, cut, globRegExp, quote, trackLists } = lib;
   const starts = require('./start.cjs')(lib);
   const text = require('./proof-text.cjs')(lib);
-  const comments = require('./proof-comments.cjs')(lib);
   const parsers = require('./proof-parsers.cjs')(lib);
   const objects = require('./proof-objects.cjs')(lib);
 
@@ -301,27 +300,27 @@ module.exports = (lib) => {
     }
   }
 
-  // parsedProof returns the proof of one of the three kinds that a parser proves: for each
-  // changed file, a shell or Python file by lib/proof-comments.cjs, a file of another language by
-  // lib/proof-parsers.cjs, and a file with no proof is a finding that says to propose the
-  // standard track.
+  // parsedProof returns the proof of one of the three kinds that a parser proves: each changed
+  // file by the parser plugin that reads it in the mode of the kind, and a file that no plugin
+  // reads is a finding that says to propose the standard track.
   function parsedProof(kind) {
     const mode = MODE_OF[kind];
     return (ctx, found) => {
+      const list = ctx.lists.plugins;
       const look = ctx.lists.kindData['a look-only change'];
       const tokenFiles = mode === 'look' ? look.token_files.map((one) => globRegExp(one)) : [];
+      const given = { dir: ctx.parsers.dir, env: ctx.env, programs: ctx.programs };
       const missing = new Set();
       for (const change of ctx.net) {
         if (late(ctx, found)) return;
         if (!regular(ctx, change, found)) continue;
-        const language = parsers.languageOf(change.file, mode,
+        const chosen = parsers.pluginFor(list, change.file, mode,
           tokenFiles.some((pattern) => pattern.test(change.file)));
-        const script = !language && comments.supports(change.file, mode);
-        if (!language && !script) {
+        if (!chosen) {
           found.push(finding(fitted(shown(ctx, change.file), (name) =>
             `Propose the standard track: ${name} has no ${NOUN[mode]} proof yet.`),
-          `The proof of ${quote(kind)} reads TypeScript, JavaScript, SQL, HTML, shell and Python ` +
-            'files, and CSS and design tokens for a look, and no file of another kind.'));
+          `The proof of ${quote(kind)} reads only ${parsers.extensionsOf(list, mode).join(', ')} ` +
+            `files${mode === 'look' ? ' and design token files' : ''}.`));
           continue;
         }
         if (change.status !== 'M') {
@@ -330,15 +329,14 @@ module.exports = (lib) => {
             `The kind changes ${WHAT[mode]} in files that exist at the start commit and at HEAD.`));
           continue;
         }
-        const lack = language && parsers.missing(ctx.parsers.dir, language);
+        const lack = parsers.missing(chosen.plugin, chosen.variant, given);
         if (lack) {
-          if (ctx.parsers.leave) ctx.left = true;
-          if (!ctx.parsers.leave && !missing.has(lack)) {
-            missing.add(lack);
+          if (ctx.parsers.leave) ctx.left.add(lack.here);
+          if (!ctx.parsers.leave && !missing.has(lack.cause)) {
+            missing.add(lack.cause);
             ctx.stopped.push('a tool that the check needs is not installed on the machine');
             found.push(finding('Propose the standard track: the parsers are not installed.',
-              `The folder ${ctx.parsers.dir} has no ${lack}, which the proof of ` +
-              `${quote(shown(ctx, change.file))} needs.`));
+              `${lack.cause}, which the proof of ${quote(shown(ctx, change.file))} needs.`));
           }
           continue;
         }
@@ -354,9 +352,9 @@ module.exports = (lib) => {
           found.push(whitespaceFinding(ctx, change.file));
           continue;
         }
-        const problems = language ? parsers.parsedChange({ language, mode, before: read.before,
-          after: read.after, folder: ctx.parsers.dir, data: look, deadline: ctx.deadline })
-          : comments.commentChange(change.file, read.before, read.after, mode, ctx.deadline);
+        const problems = parsers.change({ ...chosen, mode, before: read.before,
+          after: read.after, data: parsers.dataOf(chosen.plugin, mode, ctx.lists.kindData),
+          given, deadline: ctx.deadline });
         for (const problem of problems) {
           const key = problem.closes ? 'closes' : problem.deep ? 'deep' : problem.fix;
           found.push(finding(fitted(shown(ctx, change.file),
@@ -378,20 +376,20 @@ module.exports = (lib) => {
     'a look-only change': parsedProof('a look-only change'),
   };
 
-  // prove returns { findings, count, left }: the findings of the commits since the start commit
-  // of the checkout at cwd, proved against kind with the lists of the track, the count of the
-  // paths that they touch, and whether a file was left to a later proof for a parser that the
-  // folder lacks, with parsers.leave. With a path in a sensitive area, it also returns areas,
-  // the name of the area of each such finding, and with no commit since the start commit,
-  // empty: true. With no such commit, branch true, a folder that is not of why source and a
-  // qory.branch_base, it proves the paths that the tree of HEAD changes from the tree of
-  // branch_base instead, the change that an earlier run committed, and returns already: true.
-  // When the proof could not finish, stopped has each reason as a clause in plain
-  // words for a member: no time left, a parser that is not installed, a git that is too old,
-  // or too many files. The start commit is base, a full commit id, when given,
-  // else qory.start_commits of the inputs.json at inputs; with both, they must be the same. A
-  // missing or bad input throws Missing. folder is the folder of the run whose branch_base
-  // counts, as readStart of lib/start.cjs takes it: '.', the working folder, by default.
+  // prove returns { findings, count, left }: the findings of the commits since the start commit of
+  // the checkout at cwd, proved against kind with the lists of the track, the count of the paths
+  // that they touch, and left, the lines that say what the machine lacks to prove a file that the
+  // proof left to the push step, with parsers.leave. With a path in a sensitive area, it also
+  // returns areas, the name of the area of each such finding, and with no commit since the start
+  // commit, empty: true. With no such commit, branch true, a folder that is not a source folder and
+  // a qory.branch_base, it proves the paths that the tree of HEAD changes from the tree of
+  // branch_base instead, the change that an earlier run committed, and returns already: true. When
+  // the proof could not finish, stopped has each reason as a clause in plain words for a member: no
+  // time left, a parser that is not installed, a git that is too old, or too many files. The start
+  // commit is base, a full commit id, when given, else qory.start_commits of the inputs.json at
+  // inputs; with both, they must be the same. A missing or bad input throws Missing. folder is the
+  // folder of the run whose branch_base counts, as readStart of lib/start.cjs takes it: '.', the
+  // working folder, by default.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
     limits: bound = {}, folder = '.', branch = true }) {
     if ((inputs === undefined || inputs === null) && !given) {
@@ -417,7 +415,7 @@ module.exports = (lib) => {
       Number(version[2]) < 44)) {
       found.push(finding('Propose the standard track: the git of this machine is older than 2.44.',
         `The proof needs git 2.44 or later, and the machine has ${version ? version[0] : 'no git'}.`));
-      return { findings: found, count: 0, left: false,
+      return { findings: found, count: 0, left: [],
         stopped: ['the git of the machine is older than the check needs'] };
     }
     const limits = { files: bound.files || MOST_FILES, ms: bound.ms || BUDGET_MS };
@@ -430,7 +428,7 @@ module.exports = (lib) => {
       if (error instanceof Missing && /ETIMEDOUT/.test(error.message)) {
         found.push(finding('Propose the standard track: the proof ran out of time.',
           `The proof takes at most ${limits.ms / 1000} s for all the files of a change.`));
-        return { findings: found, count: 0, left: false };
+        return { findings: found, count: 0, left: [] };
       }
       if (!(error instanceof objects.Forged)) throw error;
       // A partial clone lacks objects, and the proof fetches nothing: say what it is.
@@ -440,12 +438,12 @@ module.exports = (lib) => {
         found.push(finding('Propose the standard track: the checkout has objects missing.',
           'The checkout has objects missing: it is a partial clone, and the proof fetches no ' +
           'object.'));
-        return { findings: found, count: 0, left: false };
+        return { findings: found, count: 0, left: [] };
       }
       found.push(finding('Rewrite the history: an object of the repository does not match its id.',
         `The ${error.message.replace(/^object ([0-9a-f]{12})[0-9a-f]*/, 'object $1')}, so the ` +
         'repository was changed by hand.'));
-      return { findings: found, count: 0, left: false };
+      return { findings: found, count: 0, left: [] };
     }
   }
 
@@ -467,21 +465,22 @@ module.exports = (lib) => {
     const mark = tree ? { already: true } : {};
     const ctx = { top, env, base: tree || base, merge, merged, commits, head, paths, lists,
       already: Boolean(tree),
-      values: secrets.secretValues(env), net: null, left: false, limits, deadline,
+      values: secrets.secretValues(env), net: null, left: new Set(), limits, deadline,
       spent: false, areas: [], stopped: [],
-      parsers: { dir: where.dir || parsers.PARSERS, leave: Boolean(where.leave) } };
+      parsers: { dir: where.dir || parsers.PARSERS, leave: Boolean(where.leave) },
+      programs: new Map() };
     // A resolution may change nothing from the merge that qory started.
     if (!paths.length && !merged) {
       found.push(finding('Commit the change of the fast track: the commits since the base ' +
         'change no file.', `HEAD is ${head.slice(0, 12)}, the start commit is ` +
         `${base.slice(0, 12)}, and no commit lies between them.`));
-      return { findings: found, count: 0, left: false, empty: true };
+      return { findings: found, count: 0, left: [], empty: true };
     }
     if (paths.length > limits.files) {
       found.push(finding('Propose the standard track: the change has too many files.',
         `The change touches ${paths.length} files, and the fast track proves at most ` +
         `${limits.files}.`));
-      return { findings: found, count: paths.length, left: false, ...mark,
+      return { findings: found, count: paths.length, left: [], ...mark,
         stopped: [`the change has ${paths.length} files, and the check reads at most ` +
           `${limits.files}`] };
     }
@@ -490,12 +489,12 @@ module.exports = (lib) => {
       found.push(finding('Propose the standard track: the fast track has no such kind.',
         `The kind ${quote(kind)} is none of the kinds that short-path.json and qory.yaml ` +
         'leave to the fast track.'));
-      return { findings: found, count: paths.length, left: false, areas: ctx.areas,
+      return { findings: found, count: paths.length, left: [], areas: ctx.areas,
         stopped: ctx.stopped, ...mark };
     }
     ctx.net = netChanges(ctx);
     PROOFS[kind](ctx, found);
-    return { findings: found, count: paths.length, left: ctx.left, areas: ctx.areas,
+    return { findings: found, count: paths.length, left: [...ctx.left], areas: ctx.areas,
       stopped: ctx.stopped, ...mark };
   }
 
@@ -523,7 +522,7 @@ module.exports = (lib) => {
       findings: some.flatMap(({ name, done }) => done.findings
         .map((one) => (name === '.' ? one : `${one}\nIn the folder ${name}.`))),
       count: some.reduce((sum, one) => sum + one.done.count, 0),
-      left: some.some((one) => one.done.left),
+      left: [...new Set(some.flatMap((one) => one.done.left))],
       areas: some.flatMap((one) => one.done.areas || []),
       stopped: some.flatMap((one) => one.done.stopped || []),
       ...(some.every((one) => one.done.already) ? { already: true } : {}),
@@ -554,6 +553,7 @@ module.exports = (lib) => {
         source = new Context(start.artifacts, 'check', env.HOME, start.artifacts);
         source.inputs = context.inputs;
         source.workingFolder = context.workingFolder;
+        source.plugin = context.plugin;
       }
       const track = proposalTrack(source, start && start.track);
       if (!track || !track.fast) return;
@@ -562,9 +562,9 @@ module.exports = (lib) => {
         parsers: { leave: true } });
       for (const one of done.findings) run.find(one);
       // The push step proves the files that need a parser that this machine lacks.
-      if (done.left) {
-        process.stderr.write(`Run the push step: it proves ${quote(track.kind)}.\n  The ` +
-          `parsers in ${parsers.PARSERS} are not installed here.\n`);
+      if (done.left.length) {
+        process.stderr.write(`Run the push step: it proves ${quote(track.kind)}.\n` +
+          `${done.left.map((line) => `  ${line}.\n`).join('')}`);
       }
     } catch (error) {
       if (!(error instanceof Missing)) throw error;

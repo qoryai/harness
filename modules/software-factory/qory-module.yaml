@@ -52,8 +52,8 @@ description: >-
   group role small-change-reviewers, whose one member is code-reviewer; the
   workflow-implement-plan skill, which builds one ticket's planned changes and fixes its
   open findings, one step of the build ledger each, withdraws the demo script of a removed
-  demo scenario, loads the skill scripting-demos of the module browser-screens by name after
-  the last deliverable when the approved demo scenarios have a scenario, and, after the last
+  demo scenario, loads by name the skill of the demo surface that demo check names after the
+  last deliverable when the approved demo scenarios have a scenario, and, after the last
   step or a step that fails, starts submission-writer and report-build, then checks and
   pushes build-report; the skills changing-code,
   debugging-failures and making-small-changes; the agents software-developer and

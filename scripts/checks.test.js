@@ -279,8 +279,8 @@ const FAST_TRACK = { id: 'fast-track', reason: FAST_REASON.slice('Reason: '.leng
 // COMMANDS is the table of ## Commands of a proposal on the fast track, as the text layout of
 // the fast track gives it. trackLines adds it when the first line names the fast track.
 const COMMANDS = [
-  '| Kind  | Command         | Test files | Result file | Result format | Source           |',
-  '|-------|-----------------|------------|-------------|---------------|------------------|',
+  '| Kind  | Command         | Test files | Result file | Result format | Rerun | Source           |',
+  '|-------|-----------------|------------|-------------|---------------|-------|------------------|',
 ].join('\n');
 const trackLines = (...lines) => ['proposal.md', '## Track\n\nStandard track.\n',
   `## Track\n\n${lines.join('\n')}\n${/^\s*fast track/i.test(lines[0] || '')
@@ -336,47 +336,47 @@ test('Explore states the limit of 300 characters for the reason of the standard 
 // withCommands returns a fast-track proposal fixture whose ## Commands has rows.
 const withCommands = (...rows) => fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
   `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n\n## Commands\n\n` +
-  `| Kind | Command | Test files | Result file | Result format | Source |\n|---|---|---|---|---|---|\n${rows.join('\n')}\n`],
+  `| Kind | Command | Test files | Result file | Result format | Rerun | Source |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}\n`],
 FAST_SOURCE));
-const LINT = '| lint | `npm run lint` | none | none | none | repository: package.json:12 |';
-const BUILD = '| build | `npm run build` | none | none | none | found: `package.json:13` |';
-const FULL = '| full | `npm test` | none | none | none | found: `package.json:14` |';
+const LINT = '| lint | `npm run lint` | none | none | none | none | repository: package.json:12 |';
+const BUILD = '| build | `npm run build` | none | none | none | none | found: `package.json:13` |';
+const FULL = '| full | `npm test` | none | none | none | none | found: `package.json:14` |';
 
 test('proposal: ## Commands has at most a serve row, each with a Source', () => {
-  const SERVE = '| serve | `npm run dev` | none | none | none | found: `package.json:6` |';
+  const SERVE = '| serve | `npm run dev` | none | none | none | none | found: `package.json:6` |';
   const address = ['', 'App address: `http://localhost:3000/`'];
   passes(push(withCommands(), 'proposal'));
   passes(push(withCommands(SERVE, ...address), 'proposal'));
   // A command of none has its reason in Source.
-  passes(push(withCommands('| serve | none | none | none | none | The repository has no app. |'),
+  passes(push(withCommands('| serve | none | none | none | none | none | The repository has no app. |'),
     'proposal'));
-  fails(push(withCommands('| serve | none | none | none | none | |'), 'proposal'),
+  fails(push(withCommands('| serve | none | none | none | none | none | |'), 'proposal'),
     /^Write in Source why serve has no command in proposal\.md\.$/);
   // The kinds of a build plan beyond serve are no kinds of a proposal.
-  fails(push(withCommands('| targeted | `npm test` | `**` | none | none | repository: x |'), 'proposal'),
+  fails(push(withCommands('| targeted | `npm test` | `**` | none | none | none | repository: x |'), 'proposal'),
     /^Set the kind "targeted" in ## Commands of proposal\.md to serve\. The table has no other kind\.$/);
-  fails(push(withCommands('| serve | `npm run dev` | none | none | none | the manual |', ...address), 'proposal'),
+  fails(push(withCommands('| serve | `npm run dev` | none | none | none | none | the manual |', ...address), 'proposal'),
     /^Write the Source of serve in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "the manual"\.$/);
   const noTable = fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
     `## Track\n\n${FAST_LINE}\n${FAST_REASON}\n\n## Commands\n\nNone.\n`], FAST_SOURCE));
   fails(push(noTable, 'proposal'),
-    /^Put a table with these 6 columns in ## Commands of proposal\.md\. The columns are Kind, Command, Test files, Result file, Result format, Source\.$/);
+    /^Put a table with these 7 columns in ## Commands of proposal\.md\. The columns are Kind, Command, Test files, Result file, Result format, Rerun, Source\.$/);
 });
 
 test('proposal: the lint, build and full rows of an older proposal count for nothing', () => {
   // The repository's qory.yaml sets these commands, so a stored proposal with them passes,
   // whatever their cells, and a second row of one is no finding.
   passes(push(withCommands(LINT, BUILD, FULL, LINT), 'proposal'));
-  passes(push(withCommands(LINT, BUILD, '| full | none | none | none | none | |',
-    '| types | `tsc {path}` | `**` | `x.xml` | tap | the manual |'), 'proposal'));
+  passes(push(withCommands(LINT, BUILD, '| full | none | none | none | none | none | |',
+    '| types | `tsc {path}` | `**` | `x.xml` | tap | none | the manual |'), 'proposal'));
 });
 
 test('proposal: a serve row is optional, and its command needs the App address under the table', () => {
-  const SERVE = '| serve | `npm run dev` | none | none | none | found: `package.json:6` |';
+  const SERVE = '| serve | `npm run dev` | none | none | none | none | found: `package.json:6` |';
   const at = (value) => ['', `App address: ${value}`];
   // With no serve row, or with serve none, the proposal needs no App address.
   passes(push(withCommands(), 'proposal'));
-  passes(push(withCommands('| serve | none | none | none | none | The repository has no ' +
+  passes(push(withCommands('| serve | none | none | none | none | none | The repository has no ' +
     'app. |'), 'proposal'));
   passes(push(withCommands(SERVE, ...at('`http://localhost:3000/`')), 'proposal'));
   fails(push(withCommands(SERVE), 'proposal'),
@@ -389,28 +389,57 @@ test('proposal: a serve row is optional, and its command needs the App address u
     /^Give the kind serve one row in ## Commands of proposal\.md\.$/);
 });
 
+// addressHome returns the plugin folder of a composed home whose demo surface has address, and
+// as trusted core's list with the hash of that copy of browser-screens.
+function addressHome(address) {
+  const root = fs.mkdtempSync(path.join(tmp, 'address-home-'));
+  const plugin = composed.compose(root);
+  const module = path.join(root, 'modules', 'browser-screens');
+  fs.unlinkSync(module);
+  fs.cpSync(path.join(MODULES, 'browser-screens'), module, { recursive: true });
+  const file = path.join(module, 'surface-rules.json');
+  const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
+  rules.demo_surface.address = address;
+  fs.writeFileSync(file, JSON.stringify(rules));
+  return { plugin, trusted: [...readTrusted(), treeHash(module)] };
+}
+
+test('proposal: the App address under the table follows the address kind of the demo surface',
+  () => {
+    const SERVE = '| serve | `npm run dev` | none | none | none | none | found: `package.json:6` |';
+    const at = (value) => ['', `App address: ${value}`];
+    const none = addressHome({ kind: 'none' });
+    passes(push(withCommands(SERVE), 'proposal', undefined, none));
+    fails(push(withCommands(SERVE, ...at('`http://localhost:3000/`')), 'proposal', undefined,
+      none), /^Remove the line App address from ## Commands of proposal\.md\. The demo surface browser-screens has no address\.$/);
+    const pattern = addressHome({ kind: 'pattern', pattern: 'tcp://localhost:[0-9]+' });
+    passes(push(withCommands(SERVE, ...at('`tcp://localhost:7000`')), 'proposal', undefined,
+      pattern));
+    fails(push(withCommands(SERVE, ...at('`http://localhost:3000/`')), 'proposal', undefined,
+      pattern), /^Set the App address in ## Commands of proposal\.md to an address of the demo surface\./);
+  });
+
 test('proposal: the cells of a row of ## Commands follow the rules of a build plan', () => {
-  const serve = (cells) => `| serve | \`npm run dev\` | ${cells} | found: \`package.json:6\` |`;
+  const serve = (cells) => `| serve | \`npm run dev\` | ${cells} | none | found: \`package.json:6\` |`;
   const address = ['', 'App address: `http://localhost:3000/`'];
   // finds reports that the push of a proposal with rows has the finding text, as one line.
   const finds = (rows, text) => fails(push(withCommands(...rows, ...address), 'proposal'),
     new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
-  finds([serve('none | `out.xml` | tap')], 'Set the Result format of serve in ' +
-    'proposal.md to a format that the harness reads. The formats are junit. The harness ' +
-    'has no reader for tap.');
+  finds([serve('none | `out.xml` | xunit')], 'Set the Result format of serve in ' +
+    'proposal.md to gotest, junit, libtest, tap or trx. The harness has no reader for "xunit".');
   finds([serve('`src/**` | none | none')], 'Write none in the Test files of serve in ' +
     'proposal.md: only targeted has test files.');
-  finds(['| serve | `npm run dev {path}` | none | none | none | found: `package.json:6` |'],
+  finds(['| serve | `npm run dev {path}` | none | none | none | none | found: `package.json:6` |'],
     'Remove {path} and {folder} from the serve command of proposal.md: only targeted takes ' +
     'paths.');
-  finds(['| locked | `npm test -- acceptance` | none | none | none | repository: x |'],
+  finds(['| locked | `npm test -- acceptance` | none | none | none | none | repository: x |'],
     'Remove the locked row from ## Commands of proposal.md: the table has no kind locked. ' +
     'The command of a locked check comes from a targeted row of the build plan.');
 });
 
 test('proposal: a Source of the form plan: d-<N> is no form of a proposal', () => {
   // A proposal has no steps to cite.
-  fails(push(withCommands('| serve | `npm run dev` | none | none | none | plan: d-1 |', '',
+  fails(push(withCommands('| serve | `npm run dev` | none | none | none | none | plan: d-1 |', '',
     'App address: `http://localhost:3000/`'), 'proposal'),
   /^Write the Source of serve in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "plan: d-1"\.$/);
 });
@@ -544,7 +573,7 @@ test('proposal: a fast-track file of another folder names a folder of the run', 
     '## Track changes files in that folder, and the run checks each folder with the commands ' +
     'of its section\\.$'));
   const targeted = checked(run, section(`${COMMANDS}\n| targeted | \`npm test\` | \`**\` | ` +
-    'none | none | repository: x |'));
+    'none | none | none | repository: x |'));
   assert.equal(targeted.status, 0, targeted.out);
   assert.ok(targeted.findings.some((line) => line.includes('targeted') &&
     line.includes(`## Commands in ${name} of proposal.md`)), targeted.out);
@@ -5346,7 +5375,8 @@ test('surfaces: rules in another form and wrong arguments', () => {
   }
 });
 
-const { readRules } = require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
+const { readDemoSurface, readRules } =
+  require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
 
 test('surfaces: readRules returns the screens of a file; surfaces prints the same lines', () => {
   // example-docs lists browser-screens, which only the rows of example-web map: a surface is a
@@ -5373,6 +5403,157 @@ test('surfaces: readRules returns no screens for a file without screens', () => 
   const [read] = readRules(deps.plugin);
   assert.equal(read.module, 'example-web');
   assert.deepEqual(read.screens, []);
+});
+
+// DEMO is a demo_surface whose references are files of the module example-term, which
+// demoSetup writes.
+const DEMO = { surface: 'terminal-screens', skill: 'scripting-terminal', address: { kind: 'none' },
+  script_schema: 'example-term/actions.schema.json', replay: 'example-term/replay/run.cjs' };
+
+// demoSetup returns surfaceSetup of rules, with the files that DEMO names in example-term, and
+// as trusted core's list with the hashes of example-term and of its folder replay. As qory composes a home, core and
+// example-term are links to the folders of one harness, whose core holds only its
+// qory-module.yaml. With outside, example-term is a folder of the home, as a module of the
+// workspace is, and core is the link to this checkout's that surfaceSetup makes.
+function demoSetup(rules, outside = false) {
+  const setup = surfaceSetup({ files: ['a.ts'], rules });
+  const folder = path.join(setup.home, 'modules', 'example-term');
+  if (!outside) {
+    const harness = path.join(setup.root, 'harness', 'modules');
+    fs.mkdirSync(path.join(harness, 'core'), { recursive: true });
+    fs.copyFileSync(path.join(MODULES, 'core', 'qory-module.yaml'),
+      path.join(harness, 'core', 'qory-module.yaml'));
+    fs.unlinkSync(path.join(setup.home, 'modules', 'core'));
+    fs.symlinkSync(path.join(harness, 'core'), path.join(setup.home, 'modules', 'core'));
+    fs.renameSync(folder, path.join(harness, 'example-term'));
+    fs.symlinkSync(path.join(harness, 'example-term'), folder);
+  }
+  for (const name of ['skills/scripting-terminal', 'replay']) {
+    fs.mkdirSync(path.join(folder, name), { recursive: true });
+  }
+  for (const name of ['actions.schema.json', 'replay/run.cjs', 'skills/scripting-terminal/SKILL.md']) {
+    fs.writeFileSync(path.join(folder, name), '{}');
+  }
+  return { ...setup, trusted: [...readTrusted(), treeHash(folder),
+    treeHash(path.join(folder, 'replay'))] };
+}
+
+test('surfaces: a file with only demo_surface passes, and readRules skips it', () => {
+  const { deps, home, trusted } = demoSetup({ 'example-term': { demo_surface: DEMO },
+    'example-web': WEB_RULES });
+  assert.deepEqual(readRules(deps.plugin).map(({ module }) => module), ['example-web']);
+  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check', trusted), {
+    module: 'example-term',
+    surface: 'terminal-screens', skill: 'scripting-terminal', address: { kind: 'none' },
+    scriptSchema: path.join(home, 'modules', 'example-term', 'actions.schema.json'),
+    replay: fs.realpathSync(path.join(home, 'modules', 'example-term', 'replay', 'run.cjs')),
+    references: { scriptSchema: DEMO.script_schema, replay: DEMO.replay } });
+  // With no hash of example-term in the list, its demo_surface counts for nothing.
+  assert.equal(readDemoSurface(deps.plugin, 'demo check'), null);
+  // A replay program in a folder replay whose hash the list lacks is none, and so is one
+  // outside the folder of the harness's own modules.
+  const outside = demoSetup({ 'example-term': { demo_surface: DEMO } }, true);
+  const described = [...readTrusted(), treeHash(path.join(home, 'modules', 'example-term'))];
+  for (const [one, list] of [[{ deps, home }, described], [outside, outside.trusted]]) {
+    assert.throws(() => readDemoSurface(one.deps.plugin, 'demo check', list), (error) => {
+      assert.deepEqual(error.more, [`${path.join(one.home, 'modules', 'example-term',
+        'surface-rules.json')} has a demo_surface whose replay example-term/replay/run.cjs is ` +
+        'no file of a folder replay that the harness trusts.']);
+      return true;
+    });
+  }
+  assert.equal(readDemoSurface(surfaceSetup({ files: ['a.ts'] }).deps.plugin, 'demo check'), null);
+});
+
+test('surfaces: a demo_surface in another form stops with exit 3', () => {
+  const pattern = { kind: 'pattern', pattern: '^tcp://' };
+  for (const [demo, cause] of [
+    [{ ...DEMO, replay: undefined }, /breaks its schema:$/],
+    [{ ...DEMO, replay: 'example-term/../core/x.cjs' }, /breaks its schema:$/],
+    [{ ...DEMO, address: { kind: 'pattern' } }, /breaks its schema:$/],
+    [{ ...DEMO, address: { kind: 'url', pattern: '^x' } }, /breaks its schema:$/],
+    [{ ...DEMO, replay: 'example-term/lib/run.cjs' }, /breaks its schema:$/],
+    [{ ...DEMO, replay: 'example-term/replay/missing.cjs' },
+      /whose replay example-term\/replay\/missing\.cjs is no file of a folder replay that /],
+    [{ ...DEMO, script_schema: 'example-term/missing.schema.json' },
+      /whose reference example-term\/missing\.schema\.json is no regular file\.$/],
+  ]) {
+    const { deps, trusted } = demoSetup({ 'example-term': { demo_surface: demo } });
+    assert.throws(() => readDemoSurface(deps.plugin, 'demo check', trusted), (error) => {
+      assert.equal(error.message,
+        'Fix the surface rules of a module, then compose the harness with qory again.');
+      assert.match(error.more[0], cause);
+      return true;
+    }, JSON.stringify(demo));
+  }
+  const { deps, trusted } = demoSetup({ 'example-term': { demo_surface: { ...DEMO,
+    address: pattern } } });
+  assert.deepEqual(readDemoSurface(deps.plugin, 'demo check', trusted).address, pattern);
+});
+
+test('surfaces: two modules with demo_surface stop with exit 3 and name both', () => {
+  const { deps, home, trusted } = demoSetup({ 'example-term': { demo_surface: DEMO },
+    'example-two': { demo_surface: DEMO } });
+  const both = [...trusted, treeHash(path.join(home, 'modules', 'example-two'))];
+  assert.throws(() => readDemoSurface(deps.plugin, 'demo check', both), (error) => {
+    assert.equal(error.message, 'Keep demo_surface in the surface rules of one module, then ' +
+      'compose the harness with qory again.');
+    assert.deepEqual(error.more, ['The modules example-term and example-two each have one, and a ' +
+      'demo scenario names no surface.']);
+    return true;
+  });
+});
+
+test('replay: a repository module with a copy of the stub of software-factory runs the ' +
+  "stack's runner, not its own", () => {
+  const { spawnSync } = require('node:child_process');
+  // As qory composes a home with no links, the repository module example-repo sits beside
+  // software-factory in the modules folder, with the stub's bytes, so its folder replay has
+  // a hash of core's list, and with a preflight-run.cjs of its own.
+  const modules = path.join(tmp, `replay-copy-${++folders}`, 'modules');
+  const repo = path.join(modules, 'example-repo');
+  const own = path.join(repo, 'skills', 'running-a-software-workflow', 'lib');
+  fs.mkdirSync(path.join(repo, 'replay'), { recursive: true });
+  fs.mkdirSync(own, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  fs.copyFileSync(path.join(MODULES, 'software-factory', 'replay', 'browser.cjs'),
+    path.join(repo, 'replay', 'browser.cjs'));
+  const marker = path.join(modules, 'ran');
+  fs.writeFileSync(path.join(own, 'preflight-run.cjs'),
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x');\n`);
+  assert.ok(readTrusted().includes(treeHash(path.join(repo, 'replay'))));
+  // The stack's runner reads no JSON from x and exits 3.
+  const ran = spawnSync(process.execPath, [path.join(repo, 'replay', 'browser.cjs')],
+    { input: 'x', encoding: 'utf8' });
+  assert.equal(ran.status, 3, ran.stderr);
+  assert.equal(fs.existsSync(marker), false);
+});
+
+test('replay: a module software-factory whose running-a-software-workflow core does not trust ' +
+  'is refused, and its runner does not run', () => {
+  const { spawnSync } = require('node:child_process');
+  // As qory composes a home with no links for a stack without software-factory: a module of
+  // the checkout named software-factory has the stub's bytes and a preflight-run.cjs of its own.
+  const modules = path.join(tmp, `replay-other-${++folders}`, 'modules');
+  const factory = path.join(modules, 'software-factory');
+  const own = path.join(factory, 'skills', 'running-a-software-workflow', 'lib');
+  fs.mkdirSync(path.join(factory, 'replay'), { recursive: true });
+  fs.mkdirSync(own, { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(modules, 'core'));
+  fs.copyFileSync(path.join(MODULES, 'software-factory', 'replay', 'browser.cjs'),
+    path.join(factory, 'replay', 'browser.cjs'));
+  const marker = path.join(modules, 'ran');
+  fs.writeFileSync(path.join(own, 'preflight-run.cjs'),
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x');\n`);
+  assert.ok(readTrusted().includes(treeHash(path.join(factory, 'replay'))));
+  const ran = spawnSync(process.execPath, [path.join(factory, 'replay', 'browser.cjs')],
+    { input: 'x', encoding: 'utf8' });
+  assert.equal(ran.status, 1, ran.stderr);
+  assert.match(ran.stderr,
+    /Error: The hash of software-factory\/skills\/running-a-software-workflow is not in /);
+  assert.equal(fs.existsSync(marker), false);
 });
 
 test('surfaces: screens in another form stop with exit 3', () => {
@@ -5457,6 +5638,7 @@ test('surfaces: a workflow-checks.cjs gets readRules, reach and changed in the l
   const { LIBRARY } = require('../modules/core/skills/running-a-workflow/lib/registry.cjs');
   const surfaces = require('../modules/core/skills/running-a-workflow/lib/surfaces.cjs');
   assert.equal(LIBRARY.readRules, surfaces.readRules);
+  assert.equal(LIBRARY.readDemoSurface, surfaces.readDemoSurface);
   assert.equal(LIBRARY.reach, surfaces.reach);
   assert.equal(LIBRARY.changed,
     require('../modules/core/skills/running-a-workflow/verbs/panel.cjs').changed);
@@ -5817,13 +5999,14 @@ const COMMAND_ROWS = {
   ],
 };
 
-// commandModules returns the plugin folder of a harness whose modules are software-factory and
-// one folder for each key of files, with check-commands.json of its value: rows as JSON, a
-// text as it is, or no file for null.
+// commandModules returns the plugin folder of a harness whose modules are core and
+// software-factory, each a link to its source as qory links them, and one folder for each key
+// of files, with check-commands.json of its value: rows as JSON, a text as it is, or no file
+// for null.
 function commandModules(files) {
   const modules = path.join(tmp, `command-modules-${++folders}`, 'modules');
-  fs.mkdirSync(path.join(modules, 'core'), { recursive: true });
-  fs.writeFileSync(path.join(modules, 'core', 'qory-module.yaml'), 'name: core\n');
+  fs.mkdirSync(modules, { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(modules, 'core'));
   fs.symlinkSync(path.join(MODULES, 'software-factory'), path.join(modules, 'software-factory'));
   for (const [name, rows] of Object.entries(files)) {
     fs.mkdirSync(path.join(modules, name));
@@ -5863,8 +6046,8 @@ test('commands: a pnpm checkout gets the pnpm targeted row, and serve only with 
     'apps/web/next.config.ts']));
   assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [
-    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
-    'serve | pnpm run dev | none | none | none | module: nextjs',
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | none | module: vitest`,
+    'serve | pnpm run dev | none | none | none | none | module: nextjs',
     'App address: http://localhost:3000/',
   ]);
   // Each glob of when matches a file: with no Next.js config, no serve line.
@@ -5877,13 +6060,13 @@ test('commands: an npm checkout gets the npm rows; of two rows that apply, the f
   const got = commands(plugin, commandCheckout(['package-lock.json', 'next.config.js']));
   assert.equal(got.status, 0, got.out);
   assert.deepEqual(got.lines, [
-    `targeted | ${VITEST_NPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
-    'serve | npm run dev | none | none | none | module: nextjs',
+    `targeted | ${VITEST_NPM} | ${UNIT_CELL} | ${JUNIT} | junit | none | module: vitest`,
+    'serve | npm run dev | none | none | none | none | module: nextjs',
     'App address: http://localhost:3000/',
   ]);
   const both = commands(plugin, commandCheckout(['package-lock.json', 'pnpm-lock.yaml']));
   assert.equal(both.lines[0],
-    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`);
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | none | module: vitest`);
 });
 
 test('commands: with no check-commands.json, no module offers a command', () => {
@@ -5905,7 +6088,7 @@ test('commands: with no check-commands.json, no module offers a command', () => 
   const fromHome = call({ cwd: commandCheckout(['pnpm-lock.yaml']), plugin: runtime(home),
     env: { QORY_HARNESS_HOME: decoy } }, ['commands']);
   assert.deepEqual(fromHome.lines, [
-    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`]);
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | none | module: vitest`]);
   // A runtime in no home reads no module, also with QORY_HARNESS_HOME set to a home.
   const homeless = call({ cwd: commandCheckout(['pnpm-lock.yaml']),
     plugin: runtime(path.join(tmp, `no-home-${++folders}`)), env: { QORY_HARNESS_HOME: home } },
@@ -5962,8 +6145,15 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
     [targeted(['x']).map((row) => ({ ...row,
       result: { file: 'reports/../junit.xml', format: 'junit' } })),
     starts('Write /0/result/file of FILE so that it matches its pattern.')],
-    [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml', format: 'tap' } })),
-      starts('Set /0/result/format of FILE to a value that the schema lists.')],
+    [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml', format: 'J Unit' } })),
+      starts('Write /0/result/format of FILE so that it matches its pattern.')],
+    [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml', format: 'xunit' } })),
+      starts('Set /0/result/format of FILE to a format that a module reads.')],
+    // Only targeted has a rerun template, and it names the failed test, by no {path}.
+    [[{ kind: 'serve', when: ['x'], command: 'x', address: 'http://localhost:3000/',
+      rerun: 'x {name}' }], starts('Remove /0/rerun of FILE.')],
+    ...['x', 'x {path} {name}'].map((rerun) => [targeted(['x']).map((row) => ({ ...row, rerun })),
+      starts('Write /0/rerun of FILE so that it matches its pattern.')]),
     [targeted(['x']).map((row) => ({ ...row, result: { file: 'a.xml' } })),
       /^Add the member format to \/0\/result of check-commands\.json of the module vitest\.$/],
   ];
@@ -5987,7 +6177,7 @@ test('commands: bad data in check-commands.json exits 3 with the fix', () => {
 // serveRow returns a fast-track proposal fixture whose ## Commands has a serve row with command
 // and source, and the App address under the table.
 const serveRow = (command, source) => withCommands(
-  `| serve | \`${command}\` | none | none | none | ${source} |`, '',
+  `| serve | \`${command}\` | none | none | none | none | ${source} |`, '',
   'App address: `http://localhost:3000/`');
 
 // serveRows returns the serve row of a module whose command is command.
@@ -6025,8 +6215,8 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   const picked = commands(plugin, checkout);
   assert.equal(picked.status, 0, picked.out);
   assert.deepEqual(picked.lines, [
-    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
-    'serve | npx webpack serve | none | none | none | module: webpack',
+    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | none | module: jest`,
+    'serve | npx webpack serve | none | none | none | none | module: webpack',
     'App address: http://localhost:3000/']);
   // The pick of the inputs of a run, which wins over the report.
   const inputs = path.join(checkout, 'inputs.json');
@@ -6050,7 +6240,7 @@ test('commands: two modules for one kind need a pick in qory.yaml, and the pick 
   const wrong = commands(plugin, checkout);
   assert.equal(wrong.status, 0, wrong.out);
   assert.deepEqual(wrong.findings, [
-    'serve | npx webpack serve | none | none | none | module: webpack',
+    'serve | npx webpack serve | none | none | none | none | module: webpack',
     'App address: http://localhost:3000/',
     'Set harness.extensions.software-factory.check_commands.targeted in qory.yaml to jest or vitest. vite offers no targeted check command for this checkout.',
     'Checked the module picks of qory.yaml: 1 finding.',
@@ -6133,7 +6323,7 @@ test('commands: each first line that names a module file keeps at most 100 chara
     [[{ kind: 'unit', when: ['x'], command: 'x' }], /^Set \/0\/kind of .* to a value that the schema lists\.$/],
     [targeted({}), /^Add the member result to \/0 of /],
     [targeted({ result: { file: 'a.xml' } }), /^Add the member format to \/0\/result of /],
-    [targeted({ result: { file: 'a.xml', format: 'tap' } }), /^Set \/0\/result\/format of /],
+    [targeted({ result: { file: 'a.xml', format: 'xunit' } }), /^Set \/0\/result\/format of /],
     [targeted({ result: { file: '../a.xml', format: 'junit' } }), /^Write \/0\/result\/file of .* so that it matches its pattern\.$/],
     [serve({ when: [] }), /^Give \/0\/when of .* at least 1 entry\.$/],
     [serve({ command: 'a | b' }), /^Remove U\+007C from \/0\/command of /],
@@ -6151,6 +6341,29 @@ test('commands: each first line that names a module file keeps at most 100 chara
   assert.deepEqual(whole.lines.slice(0, 1),
     ['Add the member result to /0 of check-commands.json of the module vitest.']);
   assert.ok(!whole.out.includes('The file is'), whole.out);
+});
+
+test('commands: a row whose Result format no module reads exits 3 with the formats', () => {
+  // Catches: a format that passes the schema's pattern and that no composed module reads.
+  const checkout = commandCheckout(['pnpm-lock.yaml']);
+  const rows = [{ kind: 'targeted', when: ['x'], command: 'x', tests: ['**/*.ts'],
+    result: { file: 'out/r.xml', format: 'xunit' } }];
+  const got = commands(commandModules({ vitest: rows }), checkout);
+  assert.equal(got.status, 3, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Set /0/result/format of check-commands.json of the ' +
+    'module vitest to a format that a module reads.', '  The formats are gotest, junit, ' +
+    'libtest, tap or trx. The harness has no reader for "xunit".']);
+});
+
+test('commands: the line of a targeted row has its rerun template, or none', () => {
+  const checkout = commandCheckout(['go.mod']);
+  const rows = [{ kind: 'targeted', when: ['go.mod'], command: 'go test -json ./{folder}/...',
+    tests: ['**/*_test.go'], result: { file: 'out/go.json', format: 'gotest' },
+    rerun: "go test -json -run '^{name}$' {classname}" }];
+  const got = commands(commandModules({ golang: rows }), checkout);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines, ['targeted | go test -json ./{folder}/... | `**/*_test.go` | ' +
+    "out/go.json | gotest | go test -json -run '^{name}$' {classname} | module: golang"]);
 });
 
 test('commands: the check before a push reads the picks of the run with --inputs', () => {
@@ -6317,8 +6530,8 @@ test('commands: plan-implementation reads the checkout with no target, and Explo
   const planned = commands(plugin, checkout, '--inputs', inputs);
   assert.equal(planned.status, 0, planned.out);
   assert.deepEqual(planned.lines, [
-    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
-    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`]);
+    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | none | module: jest`,
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | none | module: vitest`]);
   const explore = commands(plugin, checkout, '--inputs', inputs, '--only-with-target');
   assert.equal(explore.status, 0, explore.out);
   assert.deepEqual(explore.lines, ['No module offers check commands: the run has no target.']);
@@ -6357,7 +6570,7 @@ test('commands --folder prints the lines of a folder, with the picks of its qory
   const web = commands(plugin, checkout, '--inputs', inputs, '--folder', name);
   assert.equal(web.status, 0, web.out);
   assert.deepEqual(web.lines,
-    [`targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`]);
+    [`targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | none | module: vitest`]);
   // With no pick in the folder's qory.yaml, the finding names that file.
   const open = commands(plugin, checkout, '--inputs', inputsWith({}), '--folder', name);
   assert.equal(open.status, 0, open.out);
@@ -6478,8 +6691,8 @@ test('commands: targeted gets a line per module while no tracked file is of two'
   assert.equal(got.status, 0, got.out);
   // Each line has the test files in backticks and the format of the result file.
   assert.deepEqual(got.lines, [
-    `targeted | ${E2E_COMMAND} | \`e2e/**\` | reports/e2e.xml | junit | module: playwright`,
-    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
+    `targeted | ${E2E_COMMAND} | \`e2e/**\` | reports/e2e.xml | junit | none | module: playwright`,
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | none | module: vitest`,
   ]);
   // A Source of each module holds for its command, and for no command of the other module.
   const { moduleSource } = commandLib();
@@ -6493,8 +6706,8 @@ test('commands: targeted gets a line per module while no tracked file is of two'
   const same = commands(commandModules({ jest: COMMAND_ROWS.jest, vitest: COMMAND_ROWS.vitest }),
     commandCheckout(['pnpm-lock.yaml', 'package.json', 'src/a.ts']));
   assert.deepEqual(same.lines.filter((line) => line.startsWith('targeted')), [
-    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | module: jest`,
-    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | module: vitest`,
+    `targeted | npx jest --ci | ${UNIT_CELL} | reports/junit.xml | junit | none | module: jest`,
+    `targeted | ${VITEST_PNPM} | ${UNIT_CELL} | ${JUNIT} | junit | none | module: vitest`,
   ]);
   // A pick of a module that offers nothing: targeted needs no pick here, so the fix is to
   // take the pick out.
@@ -6545,7 +6758,7 @@ test('commands: a tracked file of two targeted modules needs a pick, also with o
   const picked = commands(plugin, checkout);
   assert.equal(picked.status, 0, picked.out);
   assert.deepEqual(picked.lines,
-    ['targeted | npx run | `**/*.ts` | reports/a.xml | junit | module: tsx']);
+    ['targeted | npx run | `**/*.ts` | reports/a.xml | junit | none | module: tsx']);
   // A long path keeps its start and its end, in 80 characters.
   const long = `e2e/${'a'.repeat(60)}/${'b'.repeat(60)}.ts`;
   assert.equal(commands(plugin, commandCheckout(['package.json', long])).lines[1],
@@ -6632,7 +6845,7 @@ test('commands: a Source "module: <name>" holds only when that module offers the
   commandCheckout(['pnpm-lock.yaml'], root);
   passes(push(root, 'proposal', undefined, deps));
   // An old row of a fixed kind with a Source of a module counts for nothing.
-  passes(push(withCommands('| full | `npx jest --ci` | none | none | none | module: remix |'),
+  passes(push(withCommands('| full | `npx jest --ci` | none | none | none | none | module: remix |'),
     'proposal', undefined, deps));  // A pick of another module for the kind makes the Source false.
   const two = { plugin: commandModules({ vite: serveRows('npx vite'),
     webpack: serveRows('npx webpack serve') }) };
@@ -15034,12 +15247,18 @@ test('registry: the folders beside the plugin folder count only in the modules o
   assert.match(usage, /<type> is one of notes-alpha, questions, review-comments,/);
 });
 
-test('registry: the list that core ships has the hash of each skill with workflow-checks.cjs', () => {
+test('registry: the list that core ships has the hash of each skill with workflow-checks.cjs, ' +
+  'of each result-readers, replay, parsers and text-formats folder, and of each module with ' +
+  'demo_surface', () => {
   const folders = moduleDirs(MODULES).flatMap(({ folder: module }) => {
     const skills = path.join(module, 'skills');
-    if (!fs.existsSync(skills)) return [];
-    return fs.readdirSync(skills).map((skill) => path.join(skills, skill))
-      .filter((folder) => fs.existsSync(path.join(folder, 'workflow-checks.cjs')));
+    const more = ['result-readers', 'replay', 'parsers', 'text-formats']
+      .map((name) => path.join(module, name));
+    const rules = path.join(module, 'surface-rules.json');
+    const demo = fs.existsSync(rules) && JSON.parse(fs.readFileSync(rules, 'utf8')).demo_surface;
+    return [...fs.existsSync(skills) ? fs.readdirSync(skills).map((skill) => path.join(skills, skill))
+      .filter((folder) => fs.existsSync(path.join(folder, 'workflow-checks.cjs'))) : [],
+    ...more.filter((folder) => fs.existsSync(folder)), ...demo ? [module] : []];
   });
   assert.ok(folders.length > 0);
   const wanted = folders.map(treeHash).sort();

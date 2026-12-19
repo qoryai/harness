@@ -1,0 +1,112 @@
+Module(
+ body=[
+  Expr(
+   value=Constant(value='A module docstring.')),
+  Import(
+   names=[
+    alias(name='logging')]),
+  FunctionDef(
+   name='greet',
+   args=arguments(
+    args=[
+     arg(arg='name')]),
+   body=[
+    Expr(
+     value=Call(
+      func=Name(id='print', ctx=Load()),
+      args=[
+       Constant(value='Hello there')])),
+    Expr(
+     value=Call(
+      func=Attribute(
+       value=Name(id='logging', ctx=Load()),
+       attr='info',
+       ctx=Load()),
+      args=[
+       Constant(value='Greeting %s'),
+       Name(id='name', ctx=Load())])),
+    If(
+     test=UnaryOp(
+      op=Not(),
+      operand=Name(id='name', ctx=Load())),
+     body=[
+      Raise(
+       exc=Call(
+        func=Name(id='ValueError', ctx=Load()),
+        args=[
+         Constant(value='No name given')]))]),
+    Assign(
+     targets=[
+      Name(id='label', ctx=Store())],
+     value=Constant(value='Save')),
+    Return(
+     value=BinOp(
+      left=Call(
+       func=Name(id='t', ctx=Load()),
+       args=[
+        Constant(value='save.key'),
+        Constant(value='Save it')]),
+      op=Add(),
+      right=Name(id='label', ctx=Load())))])])
+DIRECTIVE line 1: b'#!/usr/bin/env python3'
+DIRECTIVE line 2: b'# -*- coding: utf-8 -*-'
+ENCODING 'utf-8'
+STRING '"""A module docstring."""'
+NEWLINE
+NAME 'import'
+NAME 'logging'
+NEWLINE
+NAME 'def'
+NAME 'greet'
+OP '('
+NAME 'name'
+OP ')'
+OP ':'
+DIRECTIVE # noqa: E501
+NEWLINE
+INDENT
+NAME 'print'
+OP '('
+STRING '"Hello there"'
+OP ')'
+NEWLINE
+NAME 'logging'
+OP '.'
+NAME 'info'
+OP '('
+STRING '"Greeting %s"'
+OP ','
+NAME 'name'
+OP ')'
+NEWLINE
+NAME 'if'
+NAME 'not'
+NAME 'name'
+OP ':'
+NEWLINE
+INDENT
+NAME 'raise'
+NAME 'ValueError'
+OP '('
+STRING '"No name given"'
+OP ')'
+NEWLINE
+DEDENT
+NAME 'label'
+OP '='
+STRING '"Save"'
+NEWLINE
+NAME 'return'
+NAME 't'
+OP '('
+STRING '"save.key"'
+OP ','
+STRING '"Save it"'
+OP ')'
+OP '+'
+NAME 'label'
+DIRECTIVE # type: ignore
+NEWLINE
+DEDENT
+ENDMARKER ''
+LAYOUT "\"\"\"A module docstring.\"\"\"\nimport logging\n\ndef greet(name):  # noqa: E501\n    print(\"Hello there\")\n    logging.info(\"Greeting %s\", name)\n    if not name:\n        raise ValueError(\"No name given\")\n    label = \"Save\"\n    return t(\"save.key\", \"Save it\") + label  # type: ignore\n"

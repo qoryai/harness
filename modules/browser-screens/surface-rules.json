@@ -1,0 +1,11 @@
+{
+  "demo_surface": {
+    "surface": "browser-screens",
+    "skill": "scripting-demos",
+    "address": {
+      "kind": "url"
+    },
+    "script_schema": "browser-screens/schemas/browser-actions.schema.json",
+    "replay": "software-factory/replay/browser.cjs"
+  }
+}

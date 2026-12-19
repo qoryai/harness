@@ -22,13 +22,24 @@ const MODULES = path.join(ROOT, 'modules');
 const CORE = path.join(MODULES, 'core');
 const SOFTWARE = path.join(MODULES, 'software-factory');
 const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
-const PUSH = path.join(SOFTWARE, 'skills/running-a-software-workflow/workflow-checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
 const { shSpawn } = require('./sh-fakes.js');
 const composed = require('./composed-home.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'implement-plan-test-')));
+// PUSH is the push check of software-factory in a home with the modules core and
+// software-factory, as qory runs it from the home: the readers of the Result formats are in
+// its modules.
+const PUSH = (() => {
+  const modules = path.join(tmp, 'push-home', 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  return path.join(modules, 'software-factory/skills/running-a-software-workflow',
+    'workflow-checks.cjs');
+})();
 // viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
 const viaSh = shSpawn(tmp);
 // DECOY is the QORY_HARNESS_HOME of the calls: its inputs.json has start commits and a start
@@ -295,15 +306,16 @@ test('the session scripts the demos after the last deliverable and before the fi
     contains(demos, 'Run `<skill folder>/checks.cjs demo check --inputs <inputs>`.');
     contains(demos, 'With 0 and a last line that starts with "No demo script to write", skip ' +
       'the rest of this section.');
-    contains(demos, 'With 1 and the first line "Add a module that writes demo scripts, ' +
-      'such as browser-screens.", start no agent, and end as "Points" of `running-a-workflow` ' +
-      'lists, with one `run_again` point. Its text is "The demo scenarios need a module that ' +
-      'scripts demos, and this workspace has none, so the run wrote no demo script." and its ' +
-      '`fix` is that first line.');
+    contains(demos, 'With 1 and the first line "Add a module that films demos, such as ' +
+      'browser-screens, to the harness.", start no agent, and end as "Points" of ' +
+      '`running-a-workflow` lists, with one `run_again` point. Its text is "The demo ' +
+      'scenarios need a module that scripts demos, and this workspace has none, so the run ' +
+      'wrote no demo script." and its `fix` is that first line.');
     contains(demos, 'With 2 or 3, end as "Failures" lists, with the step "the check of the demo ' +
       'scripts".');
-    contains(demos, 'Otherwise load the skill `scripting-demos`, and follow it for the ' +
-      'scenarios that `demo check` names.');
+    contains(demos, 'Otherwise load the skill that the line "Load the skill <skill> of ' +
+      'module <module>." of `demo check` names, and follow it for the scenarios that `demo ' +
+      'check` names.');
     // The skill and the role are named in plain words: a ${qory:...} reference would fail the
     // compose of a stack with no module that ships them, and a stack has no optional role.
     assert.doesNotMatch(WORKFLOW, /\$\{qory:(skills\/scripting-demos|agents\/demo-author)\}/);
@@ -446,13 +458,13 @@ The order list gets an export, in two changes.
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| targeted | \`node check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | repository: \`check-runner.cjs\` |
-| lint | none | none | none | none | The repository has no linter. |
-| types | none | none | none | none | The repository has no type check. |
-| build | none | none | none | none | The repository has no build. |
-| full | \`node check-runner.cjs\` | none | \`reports/junit.xml\` | junit | found: \`check-runner.cjs:1\` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | \`node check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | none | repository: \`check-runner.cjs\` |
+| lint | none | none | none | none | none | The repository has no linter. |
+| types | none | none | none | none | none | The repository has no type check. |
+| build | none | none | none | none | none | The repository has no build. |
+| full | \`node check-runner.cjs\` | none | \`reports/junit.xml\` | junit | none | found: \`check-runner.cjs:1\` |
 `;
 
 // The newest demo scenarios remove scenario-2, whose demo script stays listed.

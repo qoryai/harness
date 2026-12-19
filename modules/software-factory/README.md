@@ -59,8 +59,8 @@ The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`
   [`read-access.md`][], what a run may read on Claude Code and Codex.
 - Workflows: why the decision record has no spec version ([`decision-record.md`][]), the
   answer to the limit of 7 deliverables ([`plan-implementation.md`][]), why
-  `scripting-demos` is loaded by name ([`implement-plan.md`][]) and why three reviewers have
-  no `paths` key ([`reviewers.md`][]).
+  the skill of the demo surface is loaded by name ([`implement-plan.md`][]) and why three
+  reviewers have no `paths` key ([`reviewers.md`][]).
 
 [Analyze request]: skills/workflow-analyze-request/SKILL.md
 [Write specification]: skills/workflow-write-specification/SKILL.md

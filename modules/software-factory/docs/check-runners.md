@@ -60,7 +60,7 @@ show an upgrade notice when it finds such a variable.
 
 The serve command, which `preflight`, `demo` and `film` start, runs without these variables
 too. `serveEnv` also removes the run's credentials and the variables that a demo script
-types (`skills/running-a-software-workflow/lib/preflight-run.cjs:157-170`).
+types (`skills/running-a-software-workflow/lib/preflight-run.cjs:182-195`).
 
 ## The ledger steps
 
@@ -131,7 +131,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:413`, `:458`, `:490`, `:658-668`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:413`, `:459`, `:491`, `:659-669`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:28`). `probe` prints it as its last
@@ -326,8 +326,8 @@ and `run targeted` its `test` command, which covers any path
 ## The proof of the fast track
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
-  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:87-119`,
-  `:421-423`). An object that a session swaps between the two reads is not caught.
+  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:86-118`,
+  `:424-426`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
   fails the proof. A comment in `$( )` can change
@@ -335,12 +335,12 @@ and `run targeted` its `test` command, which covers any path
 - The values of `kind_data` are in `short-path.json`, beside `kinds`. No setting of
   `qory.yaml` changes them: `trackLists` changes the kinds and the sensitive areas, and
   keeps the kind data of the file
-  (`skills/running-a-software-workflow/lib/short-path.cjs:388-435`).
+  (`skills/running-a-software-workflow/lib/short-path.cjs:402-452`).
 
 ## Secrets typed in demo scripts
 
 The replay of a setup gets only the variables that the setup types
-(`skills/running-a-software-workflow/lib/preflight-run.cjs:16-18`). A demo script must not
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:26-27`). A demo script must not
 type a variable of the run's credentials, such as `QORY_RUN_KEY`, `ANTHROPIC_API_KEY`,
 `GITLAB_TOKEN` or `BITBUCKET_TOKEN`. An entry of `denied-variables.json` matches a name, or
 a prefix such as `QORY_*`, in any case
@@ -349,7 +349,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:535-541`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:573-576`, `:643-649`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -358,15 +358,15 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:468-471`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:561-576`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:702-703`, `:1168-1169`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:714-715`, `:1185-1186`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:410-412`,
-`skills/running-a-software-workflow/lib/preflight.cjs:552-554`).
+(`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
+`skills/running-a-software-workflow/lib/preflight.cjs:661-663`).
 
 The credential list keeps its variables only from the environment of the serve command
-(`skills/running-a-software-workflow/lib/preflight-run.cjs:165-174`). The command can still
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:182-195`). The command can still
 read the environment of its parent process, the runner of the check, and of other processes
 of the same user, such as in `/proc/$PPID/environ` on Linux or with `ps eww` on macOS. In a
 walled run, those processes have only placeholders of the gateway. In a run without a wall,
@@ -406,14 +406,14 @@ folder, and copies the film, captions and frames of each scenario to
 `QORY_STEP_OUTPUT/<id>/`, and for the evidence `pictures` the pictures too. When
 demo-reviewer finds a step that a picture cannot show, `record-demos` pushes that film. It
 writes the status and output of each scenario to `.qory/film-steps.json`, the step's result
-file (`skills/running-a-software-workflow/verbs/film.cjs:1067-1106`). In `record-demos`,
+file (`skills/running-a-software-workflow/verbs/film.cjs:1081-1120`). In `record-demos`,
 `film result <id>` prints that output and exits with that status (`:1110-1148`), and
 `film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
 
 ## The verb screens
 
 `screens` reads the surface rules with `readRules`, the code of `surfaces`
-(`modules/core/skills/running-a-workflow/lib/surfaces.cjs:35-40`,
+(`modules/core/skills/running-a-workflow/lib/surfaces.cjs:34-39`, `:87-92`,
 `skills/running-a-software-workflow/verbs/screens.cjs:385`). In a session with no harness
 home, it exits 3 with the line of `surfaces`: "Run surfaces in a session that qory
 launched: this checks.cjs is in no harness home." It exits 2 on wrong arguments, and
@@ -437,7 +437,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:395-463`):
   (`skills/running-a-software-workflow/lib/report-build.cjs:409-429`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
-  (`skills/running-a-software-workflow/verbs/report-build.cjs:138-165`). qory maps each
+  (`skills/running-a-software-workflow/verbs/report-build.cjs:140-167`). qory maps each
   commit to its step and reads no other member of an entry, so it needs no change for
   `folder`. A run with one folder reads as before.
 - `## Checks`: a table with one row for each locked check. `Start` is its result on the
@@ -463,11 +463,11 @@ finds each part that differs. On the fast track it takes the kind from `## Track
 approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
 report of the fast track that went to a member has only `## Not run` and `## Left out`
 compared: the check runs no proof of the kind
-(`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-146`).
+(`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-147`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
-(`skills/running-a-software-workflow/verbs/report-build.cjs:199-216`,
+(`skills/running-a-software-workflow/verbs/report-build.cjs:201-218`,
 `modules/core/skills/running-a-workflow/lib/outbox.cjs:160-171`).
 
 ## A check on the start commit
@@ -487,7 +487,7 @@ is red there too for the same variables, `report-build --variables <names>`, wit
 `--fast`, writes `points.json` with one `run_again` point, such as `{"text": "SITE_URL is not
 set.", "action": "run_again", "variables": ["SITE_URL"]}`, and removes an earlier output file.
 It writes no build report and checks no name: `--variables` with no value writes a point with no
-name (`skills/running-a-software-workflow/verbs/report-build.cjs:407-420`, `:433-447`). `check
+name (`skills/running-a-software-workflow/verbs/report-build.cjs:418-432`, `:444-458`). `check
 points`, and so the end check, accepts `variables` only with `run_again`: 1 to 32 different
 names, each of the pattern `VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, as qory's verdict
 schema states (`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`).
@@ -517,11 +517,11 @@ reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
 judge that folder's changes and commits by the Files of its rows of the build plan;
 `revert-attempt` restores the commit where the attempt began in that folder
-(`skills/running-a-software-workflow/verbs/scope.cjs:272-278`, `:308-309`, `:438-449`,
+(`skills/running-a-software-workflow/verbs/scope.cjs:272-278`, `:308-309`, `:439-450`,
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:447-455`). In a session the verb runs
+(`skills/running-a-software-workflow/verbs/scope.cjs:448-456`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
 folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:510-531`).

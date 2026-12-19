@@ -25,6 +25,16 @@ const lockCache = require(path.join(MODULES, 'core/skills/running-a-workflow/lib
 const allowance = require(path.join(SKILL, 'lib/member-allowance.cjs'))({ ...base, lockCache });
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'build-plan-limit-')));
+// HOME_PLUGIN is the plugin folder of a home with the modules core and software-factory, whose
+// readers read the Result formats of a build plan; no other module adds its files.
+const HOME_PLUGIN = (() => {
+  const modules = path.join(tmp, 'home', 'modules');
+  fs.mkdirSync(modules, { recursive: true });
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
+  return path.join(modules, 'core');
+})();
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 let folders = 0;
@@ -84,14 +94,14 @@ ${rows.join('\n')}
 
 ## Commands
 
-| Kind | Command | Test files | Result file | Result format | Source |
-|---|---|---|---|---|---|
-| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | ${source('repository: `qory.yaml`')} |
-| full | \`npm test\` | none | \`reports/junit.xml\` | junit | ${source('found: `package.json:12`')} |
-| lint | none | none | none | none | The storefront has no linter. |
-| types | \`npx tsc --noEmit\` | none | none | none | found: \`package.json:9\` |
-| build | none | none | none | none | \`package.json\` has no build script. |
-| serve | \`npm run dev\` | none | none | none | found: \`package.json:6\` |
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | \`npm test --\` | \`**\` | \`reports/junit.xml\` | junit | none | ${source('repository: `qory.yaml`')} |
+| full | \`npm test\` | none | \`reports/junit.xml\` | junit | none | ${source('found: `package.json:12`')} |
+| lint | none | none | none | none | none | The storefront has no linter. |
+| types | \`npx tsc --noEmit\` | none | none | none | none | found: \`package.json:9\` |
+| build | none | none | none | none | none | \`package.json\` has no build script. |
+| serve | \`npm run dev\` | none | none | none | none | found: \`package.json:6\` |
 `;
 }
 
@@ -117,7 +127,7 @@ function call(deps, argv) {
   const status = main(argv, {
     out: { write: (chunk) => { out += chunk; } },
     err: { write: (chunk) => { err += chunk; } },
-    plugin: path.join(MODULES, 'core'),
+    plugin: HOME_PLUGIN,
     firstLine: first.firstLine,
     ...deps,
   });
