@@ -308,6 +308,76 @@ test('prove: the base is --base, else the start commit of inputs.json', () => {
   assert.match(elsewhere.out, /^Run the proof in a checkout that qory\.start_commits in inputs\.json lists\./);
 });
 
+// pushedRun makes the checkout of a run again, as qory makes it: the work branch has the
+// change that an earlier run committed and pushed, and qory clones it at depth 1 and fetches
+// branch_base, the head of main, at depth 1. merged merges main into the work branch first,
+// after a commit of the base, as Build does, so that branch_base is the merged base. It returns
+// prove of the clone with change_requests in inputs.json, and with no branch_base without cut.
+function pushedRun(change, { merged = false } = {}) {
+  const run = scene(BASE);
+  sh(run.dir, 'checkout', '-q', '-b', 'work');
+  commit(run.dir, change, 'earlier run');
+  if (merged) {
+    sh(run.dir, 'checkout', '-q', 'main');
+    commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' }, 'base');
+    sh(run.dir, 'checkout', '-q', 'work');
+    sh(run.dir, 'merge', '-q', '--no-edit', 'main');
+  }
+  const clone = path.join(tmp, `shallow-${count += 1}`);
+  childProcess.execFileSync('git', ['-c', 'protocol.file.allow=always', 'clone', '-q',
+    '--depth', '1', '--branch', 'work', `file://${run.dir}`, clone], { env: ENV });
+  sh(clone, '-c', 'protocol.file.allow=always', 'fetch', '-q', '--depth', '1', 'origin', 'main');
+  assert.equal(sh(clone, 'rev-list', '--count', 'HEAD'), '1');
+  const head = sh(clone, 'rev-parse', 'HEAD');
+  const cut = sh(clone, 'rev-parse', 'FETCH_HEAD');
+  return (changeRequests, branch = true) => {
+    const inputs = path.join(tmp, `inputs-${count += 1}`, 'inputs.json');
+    fs.mkdirSync(path.dirname(inputs), { recursive: true });
+    composed.writeInputs(inputs, { track: FAST, qory: { harness_extensions: {},
+      start_commits: [{ path: clone, commit: head }], start_artifacts: run.artifacts,
+      ...(branch ? { branch_base: { commit: cut, tree: sh(clone, 'rev-parse', `${cut}^{tree}`) } }
+        : {}),
+      ...(changeRequests ? { change_requests: changeRequests } : {}) } });
+    return call(clone, ['prove', '--inputs', inputs]);
+  };
+}
+
+const ALREADY = 'The branch already has the change.';
+const NONE = /^Commit the change of the fast track: the commits since the base change no file\./;
+
+test('prove: with no commit, the change since branch_base passes in a clone of depth 1', () => {
+  const proveIt = pushedRun({ 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const got = proveIt();
+  passes(got);
+  assert.deepEqual(got.lines, [ALREADY, 'Passed: 1 changed path prove "a document".']);
+  // Without qory.branch_base, the session has no change.
+  fails(proveIt(undefined, false), NONE);
+});
+
+test('prove: after a merge of the base, the change since branch_base is the branch alone', () => {
+  const got = pushedRun({ 'docs/hours.md': 'Open from 9 to 20.\n' }, { merged: true })();
+  passes(got);
+  assert.deepEqual(got.lines, [ALREADY, 'Passed: 1 changed path prove "a document".']);
+});
+
+test('prove: a folder of why source gets no proof of the change since branch_base', () => {
+  const got = pushedRun({ 'docs/hours.md': 'Open from 9 to 20.\n' })([{ name: 'r-1',
+    folder: '.', why: 'source' }]);
+  fails(got, NONE);
+  assert.doesNotMatch(got.out, /already has/);
+});
+
+test('prove: the change since branch_base is proved against the kind', () => {
+  const got = pushedRun({ 'docs/hours.md': 'Open from 8  to 20.\n',
+    'src/app.js': 'exports.a = 2;\n' })();
+  // No commit lies since the base, so the findings take a file out of the change.
+  const found = fails(got,
+    /^Take "src\/app\.js" out of the change: it is not a document file\./,
+    /^Take "docs\/hours\.md" out of the change: it only adds or removes white/);
+  assert.equal(found[0], ALREADY);
+  assert.equal(got.lines.at(-1), 'Checked 2 changed paths against "a document": 2 findings.');
+});
+
 // scope runs the call of qory's push step: scope --plan --inputs <inputs.json> --base <start
 // commit> --artifacts <folder>, in that order, as qory runs the scope check of the plan type.
 const scope = (run, base = run.base) => call(run.dir, ['scope', '--plan', '--inputs',
@@ -1316,6 +1386,20 @@ test('prove: a git older than 2.44 is a finding to propose the standard track', 
   fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = "--version" ]; then echo "git version 2.30.1"; exit 0; fi\ndone\nexec ${real} "$@"\n`, { mode: 0o755 });
   const got = call(run.dir, ['prove', '--inputs', run.inputs()], { env: { ...ENV, PATH: `${bin}:${ENV.PATH}` } });
   fails(got, /^Propose the standard track: the git of this machine is older than 2\.44\. The proof needs git 2\.44 or later, and the machine has git version 2\.30\./);
+});
+
+test('the paths and commits of a proof come from the head that it read, ' +
+  'not from a HEAD that moved', () => {
+  const git = require(path.join(SKILL, 'lib/git.cjs'));
+  const run = scene(BASE);
+  const tree = sh(run.dir, 'rev-parse', 'HEAD^{tree}');
+  const head = commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  // HEAD moves after the proof read head: the commit of src/app.js must not count.
+  commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
+  assert.deepEqual(git.treeChanges(Error, run.dir, ENV, tree, head), ['docs/hours.md']);
+  assert.deepEqual(git.changedSince(Error, run.dir, ENV, run.base, head), ['docs/hours.md']);
+  assert.deepEqual(git.commitsSince(Error, run.dir, ENV, run.base, head, null)
+    .map((one) => one.commit), [head]);
 });
 
 test('prove: a partial clone says that it lacks objects, and a deleted object says forged', () => {
