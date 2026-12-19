@@ -1416,7 +1416,8 @@ test('with no case of an escalation, report-build --fast --escalate writes no fi
   assert.equal(wrong.status, 2, wrong.out + wrong.err);
 });
 
-test('a proposal with no Fast track change goes to a member before any step: one point, no report', () => {
+test('a proposal with no Fast track change goes to a member before any step: ' +
+  'one point, no report', () => {
   const order = section(WORKFLOW, 'The order of the run');
   inOrder(order, 'Type none of the commands of `## Commands`.',
     'When `## Track` has no line "Fast track: <kind>. <exact change>", start no agent and ' +

@@ -430,7 +430,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:395-463`):
   (`skills/running-a-software-workflow/lib/report-build.cjs:409-429`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
-  (`skills/running-a-software-workflow/verbs/report-build.cjs:136-163`). qory maps each
+  (`skills/running-a-software-workflow/verbs/report-build.cjs:138-165`). qory maps each
   commit to its step and reads no other member of an entry, so it needs no change for
   `folder`. A run with one folder reads as before.
 - `## Checks`: a table with one row for each locked check. `Start` is its result on the
@@ -460,7 +460,7 @@ compared: the check runs no proof of the kind
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
-(`skills/running-a-software-workflow/verbs/report-build.cjs:197-214`,
+(`skills/running-a-software-workflow/verbs/report-build.cjs:199-216`,
 `modules/core/skills/running-a-workflow/lib/outbox.cjs:160-171`).
 
 ## A check on the start commit
@@ -480,7 +480,7 @@ is red there too for the same variables, `report-build --variables <names>`, wit
 `--fast`, writes `points.json` with one `run_again` point, such as `{"text": "SITE_URL is not
 set.", "action": "run_again", "variables": ["SITE_URL"]}`, and removes an earlier output file.
 It writes no build report and checks no name: `--variables` with no value writes a point with no
-name (`skills/running-a-software-workflow/verbs/report-build.cjs:396-409`, `:422-436`). `check
+name (`skills/running-a-software-workflow/verbs/report-build.cjs:407-420`, `:433-447`). `check
 points`, and so the end check, accepts `variables` only with `run_again`: 1 to 32 different
 names, each of the pattern `VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, as qory's verdict
 schema states (`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`).
