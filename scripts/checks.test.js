@@ -12580,6 +12580,81 @@ test('end: a review session needs no report in .reports of the reviewers it star
   assert.deepEqual(verdicts(args), []);
 });
 
+// reviewInputs returns { inputs, reports, points }: an inputs.json of a review session of run-1,
+// whose qory.review_session.reports is the new folder reports, and the path of the session's
+// points.json there.
+function reviewInputs() {
+  const reports = path.join(tmp, `review-reports-${++folders}`);
+  fs.mkdirSync(reports);
+  const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(inputs));
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {},
+    review_session: { reports } } });
+  return { inputs, reports, points: path.join(reports, 'session', 'points.json') };
+}
+
+// topJson returns the .json files at the top of reports, which qory reads as reports of
+// reviewers.
+const topJson = (reports) => fs.readdirSync(reports).filter((name) => name.endsWith('.json'));
+
+test('end: a review session ends with points.json in session/ of its reports folder', () => {
+  // The main agent of a review session writes only its reports folder.
+  const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
+  started(root, { 'write-requirements-1-spec-reviewer': 1 });
+  write(root, 'points.json', [{ text: 'A point of an earlier session.', action: 'run_again' }]);
+  older(root);
+  const { inputs, reports, points } = reviewInputs();
+  fs.mkdirSync(path.dirname(points));
+  write(path.dirname(points), 'points.json', [AGAIN_POINT]);
+  const { args, env } = stub();
+  const ended = call({ cwd: tmp, plugin: RUN_PLUGIN, env }, ['end', root, '--inputs', inputs]);
+  passes(ended);
+  assert.match(ended.lines.at(-1), /^Checked points\.json: the run ended with it, and qory run verdict escalate exited with 0/);
+  assert.deepEqual(verdicts(args), [`run verdict escalate --points ${points}`]);
+  assert.deepEqual(topJson(reports), []);
+});
+
+test('end: at its third failed check in a review session, end writes points.json in session/ ' +
+  'of the reports folder and no report of a reviewer', () => {
+  const { inputs, reports, points } = reviewInputs();
+  const { third, args } = endThrice(inputs);
+  assert.equal(third.status, 0, third.out);
+  assert.ok(fs.existsSync(points), third.out);
+  assert.deepEqual(verdicts(args), [`run verdict escalate --points ${points}`]);
+  assert.deepEqual(topJson(reports), []);
+});
+
+test('check points: in a review session, it checks points.json in session/ of the reports ' +
+  'folder', () => {
+  const root = fixture();
+  const plugin = composed.pluginAt(path.join(tmp, `review-home-${++folders}`), PLUGIN_FOLDER);
+  const { inputs, reports, points: file } = reviewInputs();
+  fs.copyFileSync(inputs, path.join(pluginHome(plugin), 'inputs.json'));
+  fs.mkdirSync(path.dirname(file));
+  const checkIn = (from, given = file) => call({ cwd: tmp, artifacts: [root], plugin: from },
+    ['check', 'points', given]);
+  write(path.dirname(file), 'points.json', [AGAIN_POINT]);
+  passes(checkIn(plugin));
+  // At the top of the reports folder, where qory reads the reports of reviewers, it is refused.
+  write(reports, 'points.json', [AGAIN_POINT]);
+  const top = checkIn(plugin, path.join(reports, 'points.json'));
+  assert.equal(top.status, 3, top.out);
+  assert.match(top.out, /^Name a file under the artifact folder/);
+  write(path.dirname(file), 'points.json', [{ text: AGAIN_POINT.text, action: 'later' }]);
+  const broken = checkIn(plugin);
+  assert.match(broken.lines.at(-1), /; 1 finding\.$/, broken.out);
+  // Outside a review session the file is not under the artifact folder.
+  const outside = checkIn(RUN_PLUGIN);
+  assert.equal(outside.status, 3, outside.out);
+  assert.match(outside.out, /^Name a file under the artifact folder/);
+  // A file of another type stays under the artifact folder.
+  write(reports, 'spec.md', '## Background\n');
+  const spec = call({ cwd: tmp, artifacts: [root], plugin }, ['check', 'spec',
+    path.join(reports, 'spec.md')]);
+  assert.equal(spec.status, 3, spec.out);
+  assert.match(spec.out, /^Name a file under the artifact folder/);
+});
+
 // endThrice runs end on a folder whose spec draft breaks a rule, three times, with the
 // inputs.json at inputs (none when null), and returns the third result, the stub's calls of
 // qory and the folder.

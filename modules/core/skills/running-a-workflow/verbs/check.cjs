@@ -7,9 +7,38 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { folderOf } = require('../lib/base.cjs');
+const { Missing, folderOf } = require('../lib/base.cjs');
 const { checkFiles } = require('../lib/drafts.cjs');
+const { reviewPoints, runQory } = require('../lib/run-id.cjs');
 const { pointsType } = require('../types/points.cjs');
+
+// reportsOf returns the real path of the folder of points.json of a review session, as
+// inputs.json of the harness home gives it, or null in any other session or when it cannot be
+// read.
+function reportsOf(io) {
+  try {
+    const reports = reviewPoints(runQory(io, 'check'));
+    return reports && fs.realpathSync(reports);
+  } catch (error) {
+    if (error instanceof Missing || error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+// rootOf returns the artifact folder of the check of def on file. In a review session, its
+// points.json belongs to the first artifact folder that exists.
+function rootOf(io, def, file, reports) {
+  let real = null;
+  try {
+    real = reports && fs.realpathSync(path.resolve(io.cwd, file));
+  } catch {
+    real = null;
+  }
+  if (def !== pointsType || !real || path.dirname(real) !== reports) return folderOf(io, file);
+  const folder = io.artifacts.find((one) => fs.existsSync(path.resolve(io.cwd, one)));
+  if (!folder) throw new Missing('Pull the artifacts first: no artifact folder exists.');
+  return fs.realpathSync(path.resolve(io.cwd, folder));
+}
 
 // typeOf returns the type of the registry that verb takes by the name type, or null.
 function typeOf(io, verb, type) {
@@ -33,10 +62,11 @@ module.exports = {
       args: args('check'),
       run(io, what, rest) {
         const def = typeOf(io, 'check', what);
-        const { findings, last, told } = checkFiles('check', folderOf(io, rest[0]), def, rest,
-          io.home, io.plugin, undefined, null,
+        const reports = def === pointsType ? reportsOf(io) : null;
+        const { findings, last, told } = checkFiles('check', rootOf(io, def, rest[0], reports),
+          def, rest, io.home, io.plugin, undefined, null,
           { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env,
-            spawn: io.spawn, walled: io.walled });
+            spawn: io.spawn, walled: io.walled, reports });
         io.print(findings, last);
         // io.print wrote the findings to stdout and the line of what the script checked to
         // stderr. The lines that the check of the type tells follow that line on stderr.

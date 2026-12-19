@@ -4622,6 +4622,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A review session writes the lists of the changed files in its reports folder,
+  `qory.review_session.reports`, the one folder it may write, and `points.json` in `session/`
+  there, since qory reads each `.json` file at the top as a reviewer's report. `check points`,
+  the end check and the tool guard read them there. Before, the writes in the artifact folder
+  were denied, so the session could not end with its points.
 - With no commit since the start commit, the proof of the fast track proves the paths that
   differ between the tree of `qory.branch_base` and the tree of `HEAD`, and `prove` prints
   the first line "The branch already has the change.". A session in step `small-change` with

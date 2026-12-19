@@ -20,7 +20,7 @@ const {
   FAULT, faultFile, outboxDrafts, readFault, readInputs, workflowIn, writeFault,
 } = require('../lib/outbox.cjs');
 const { agentNames, pluginHome } = require('../lib/plugin.cjs');
-const { runId } = require('../lib/run-id.cjs');
+const { reviewPoints, runId } = require('../lib/run-id.cjs');
 const { openQuestions, pointCheck, pointsType } = require('../types/points.cjs');
 
 // end lets the session go on after this many failed checks less one; the next one ends the run.
@@ -89,6 +89,16 @@ function endReports(root, plugin, review) {
 function reviewSession(inputs) {
   const { data } = inputs ? readInputs(inputs) : {};
   return isObject(data) && isObject(data.qory) && isObject(data.qory.review_session);
+}
+
+// pointsOf returns the path of points.json of the session: in a review session, in the folder
+// that reviewPoints of lib/run-id.cjs reads from the inputs.json at inputs, since its main
+// agent writes no other folder; else at the top of root, the artifact folder. writeJson makes
+// the folder.
+function pointsOf(root, inputs) {
+  const { data } = inputs ? readInputs(inputs) : {};
+  const folder = reviewPoints(isObject(data) ? data.qory : null);
+  return path.join(folder || root, 'points.json');
 }
 
 // failures reads how many checks of end failed so far in this session, from
@@ -351,13 +361,13 @@ function verdict(io, points) {
     (first ? `: ${first.trim()}` : '.');
 }
 
-// endPoints checks points.json of root as check does. Each result is { line, point }, as
-// endDrafts lists.
+// endPoints checks file, the points.json of the session, as check does, with root as the
+// artifact folder. Each result is { line, point }, as endDrafts lists.
 function endPoints(root, file, io) {
   let found;
   try {
     found = checkFiles('check', root, pointsType, [file], io.home, io.plugin, root, null,
-      { env: io.env }).findings;
+      { env: io.env, reports: fs.realpathSync(path.dirname(file)) }).findings;
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     // The lines of more are the cause of the message, on the lines after it.
@@ -432,7 +442,7 @@ function end(io, folder) {
     return { status: 0, findings: [], last: `Checked nothing: ${folder} does not exist, so no ` +
       `workflow run is there.` };
   }
-  const points = path.join(root, 'points.json');
+  const points = pointsOf(root, io.inputs);
   const counter = path.join(root, '.reports', 'end.json');
   // Every session of a run has the run's id, so a verdict of the run may be one that an
   // earlier session stored. With QORY_SESSION, end counts no version of verdict at or below
@@ -591,7 +601,7 @@ function end(io, folder) {
     ...endReports(root, io.plugin, reviewSession(io.inputs)),
     ...endHooks(root, pluginHome(io.plugin), io.registry().ledger, runId(io, 'end'),
       Number(session || 1)), ...outboxResults,
-    ...(moduleEnd ? moduleEnd({ ...io, root, failed: failures(counter, session),
+    ...(moduleEnd ? moduleEnd({ ...io, root, points, failed: failures(counter, session),
       verdict: body }) : [])];
   }
   // A draft that the verdict must match gives the finding of a failed lookup already.
