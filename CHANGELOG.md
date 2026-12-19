@@ -14,7 +14,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   The acceptance lock writes the colour into the command of the step `film`, as `film steps
   --highlight '<colour>'`; a colour longer than 64 characters or with a character other than
   a letter, a digit, a space and `# % . , ( ) / -` gives the default. The pictures of steps
-  and pages show neither mark.
+  and pages show neither mark. In a film, each click waits 250 ms after its ring starts, so
+  the ring shows also when the click opens another page.
 - The `images` plugin of the software factory offers the change command `image`, which
   writes a resized copy of a PNG, JPEG, WebP or GIF image of the checkout with ffmpeg:
   `checks.cjs command image logo.png logo-small.webp 200 50`. Its script refuses a path

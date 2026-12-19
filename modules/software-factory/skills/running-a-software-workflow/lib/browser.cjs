@@ -441,14 +441,17 @@ const FOCUSED = `(() => {
 // The size in px of the click ring at its widest, and the time in ms that it spreads and fades.
 const RING_PX = 56;
 const RING_MS = 700;
+// The time in ms that a click of a film waits after its ring starts, so that the ring shows
+// spread also when the click opens another page, which ends the ring.
+const RING_HOLD_MS = 250;
 
 // The script that draws the marks of a film: an arrow cursor with its tip at x, y and, with
-// ring, a ring in colour that spreads from there and fades. With shown false, it hides the
-// marks, and with shown true it shows them again, and draws nothing. The marks are in a closed
-// shadow root of an element after the body, fixed over the window: they take no click, move
-// no element, and no selector of the page reaches them. Each style is set through the CSSOM,
-// which a Content Security Policy of the page allows. For a colour that the browser does not
-// read, the ring has fallback.
+// ring, a ring in colour that spreads from there and fades, and resolves RING_HOLD_MS after
+// the ring starts. With shown false, it hides the marks, and with shown true it shows them
+// again, and draws nothing. The marks are in a closed shadow root of an element after the
+// body, fixed over the window: they take no click, move no element, and no selector of the
+// page reaches them. Each style is set through the CSSOM, which a Content Security Policy of
+// the page allows. For a colour that the browser does not read, the ring has fallback.
 const MARKS = `(x, y, colour, fallback, ring, shown) => {
   const key = Symbol.for('qory.marks');
   const set = (el, styles) => {
@@ -496,11 +499,7 @@ const MARKS = `(x, y, colour, fallback, ring, shown) => {
     { transform: 'scale(0.9)', opacity: 0.9, offset: 0.45 },
     { transform: 'scale(1.1)', opacity: 0 }], { duration: ${RING_MS}, easing: 'ease-out' })
     .finished.catch(() => {}).then(() => one.remove());
-  // The ring is painted before the click, which may open another page; at most 100 ms.
-  return new Promise((resolve) => {
-    setTimeout(resolve, 100);
-    requestAnimationFrame(() => requestAnimationFrame(resolve));
-  });
+  return new Promise((resolve) => { setTimeout(resolve, ${RING_HOLD_MS}); });
 }`;
 
 // One tab of the app, in a new browser context that no other Page shares. It dismisses each

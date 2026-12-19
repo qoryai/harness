@@ -2095,7 +2095,8 @@ test('a page with marks draws the cursor and a ring at a click, which take no cl
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end('<!doctype html><html><body style="margin:0"><div id="go" ' +
       'style="width:200px;height:80px;background:#ddd" onclick="this.textContent=\'hit \' + ' +
-      '(Number(this.textContent.split(\' \')[1] || 0) + 1)">go</div></body></html>');
+      '(Number(this.textContent.split(\' \')[1] || 0) + 1)">go</div><a id="next" href="/again" ' +
+      'style="display:block;width:100px;height:30px">next</a></body></html>');
   }, '127.0.0.1');
   const origin = `http://127.0.0.1:${app.port}`;
   const browser = new Browser(BROWSER, { origin });
@@ -2122,7 +2123,7 @@ test('a page with marks draws the cursor and a ring at a click, which take no cl
     assert.match(drawn.ring, /oklch\(0\.55 0\.2 250\)|oklch\(55% 0\.2 250\)/);
     // The click reached the element under the marks, and no check sees them.
     assert.equal(await page.evaluate('document.getElementById("go").textContent'), 'hit 2');
-    assert.equal(await page.evaluate('document.body.innerText.trim()'), 'hit 2');
+    assert.equal(await page.evaluate('document.body.innerText.trim()'), 'hit 2\nnext');
     assert.equal(await page.visible('text=hit 2'), true);
     // The ring is gone once it faded; the cursor stays, and a picture for a check has neither.
     await new Promise((resolve) => { setTimeout(resolve, 1000); });
@@ -2137,10 +2138,18 @@ test('a page with marks draws the cursor and a ring at a click, which take no cl
     assert.match((await page.evaluate(marks)).ring, /oklch\(0\.62 0\.15 70\)|oklch\(62% 0\.15 70\)/);
     page.showMarks('red;color:blue');
     assert.equal(page.marks, HIGHLIGHT);
-    // A load keeps the cursor where the last click was.
-    await page.goto(`${origin}/again`);
+    // A click that opens another page waits until the ring has spread, and the new page has
+    // the cursor where the click was.
+    const loads = page.loads;
+    const began = Date.now();
+    await page.click('#next', 2000);
+    assert.ok(Date.now() - began >= 250, `${Date.now() - began} ms`);
+    for (let tries = 0; tries < 50 && page.loads === loads; tries += 1) {
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+    }
     await new Promise((resolve) => { setTimeout(resolve, 300); });
-    assert.deepEqual((await page.evaluate(marks)).cursor, ['98.75px', '38.75px']);
+    assert.equal(await page.evaluate('location.pathname'), '/again');
+    assert.deepEqual((await page.evaluate(marks)).cursor, ['48.75px', '93.75px']);
     await page.close();
   } finally {
     await browser.stop();
