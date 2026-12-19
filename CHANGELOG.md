@@ -4689,6 +4689,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The family of a model id drops a prefix of dotted words, so the verification counts
   `us.anthropic.claude-sonnet-4-5` as the family `claude`. Before, the family was
   `us.anthropic.claude`.
+- A reviewer of questions raises no finding on the question, options or context of a
+  question that stays answered or stays decided: the writer may not change them, so such a
+  finding stopped the run.
+- A build whose checkout lacks the commit of the acceptance lock goes back to its plan with
+  the point "The approved acceptance checks were lost.": `go-back` reads the line `Blocked:
+  needs the acceptance checks written again` or the line `Write the acceptance checks again:`
+  of `run locked` in the failed step. Before, `go-back` read neither line, said "Go on", and
+  every run of Implement plan stopped at `run locked` again.
+- Implement plan records no verdict when the acceptance checks were lost: it ends the step
+  failed and leaves the point to `go-back` of the review. Before, it recorded
+  `changes-requested`, which qory refuses for a workflow that does not judge.
+- `checks.cjs check questions` no longer refuses a question stored earlier with no `about`
+  when it is asked again.
+- `checks.cjs resume` goes through in a working folder with no git checkout, such as the
+  empty folder of a review session, and records no head for it. Before, it exited 3, so the
+  review session started no reviewer.
 - The stash that sets aside the changes of a failed step excludes `.qory` with
   `':!/[.]qory/*'`. Before, it excluded `':!/.qory'`, and where git ignores `/.qory` the
   stash exited 1 and left the changes in the checkout.

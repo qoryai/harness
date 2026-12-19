@@ -403,8 +403,10 @@ A run goes back only for work that the plan must do again:
   `finish` and `start`). The point
   reads "Qory could not change the build plan for <the step>, so it is not built."
 - The checkout lacks the commit of the lock that counts: `run locked` exits with 3 and
-  "Write the acceptance checks again", as the writer counts such a lock as none. The
-  session of `implement-plan` records the `go_back` point itself.
+  "Write the acceptance checks again", as the writer counts such a lock as none. The row of
+  the failed step has that line, or the line `Blocked: needs the acceptance checks written
+  again` of a developer or the debugger. The point reads "The approved acceptance checks
+  were lost."
 
 A session of `write-acceptance-checks` records the verdict with the points. For the other
 causes, a session of `implement-plan` records no verdict, as `judges: false` sets: it ends
