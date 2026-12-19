@@ -274,11 +274,13 @@ The finding and the point:
   `a path with a key in its name`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:69-83`,
   `skills/running-a-software-workflow/lib/secrets.cjs:198-200`).
-- Its point is `The run left changes uncommitted.` At the third failed end check,
-  the run ends with the verdict escalate, or with no verdict in `analyze-request` before the
-  last round of its loop, as the registry lists it under `ends_without_verdict`. A third
+- Its point is `The run left changes uncommitted.` At the third failed end check, when the
+  session recorded no verdict and the run has an outbox folder, the run stops with
+  `fault.json` in place of the point. Otherwise it ends with the verdict escalate, or with no
+  verdict in `analyze-request` before the last round of its loop, as the registry lists it
+  under `ends_without_verdict`. With no outbox folder, a third
   failed end check whose findings have no point sends no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:604-655`). It escalates
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:604-676`). It escalates
   with one point in place of no verdict, the line of the workflow under `unfinished` of
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each

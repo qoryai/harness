@@ -78,9 +78,9 @@ const reviewComments = require('../types/review-comments.cjs');
 // - unfinished: an object from the name of a workflow to its line of what the workflow could
 //   not finish, one sentence for a member, such as "The summary could not be written." At
 //   the third failed end check, when no finding has a point, the session recorded no
-//   verdict, its workflow judges and no round follows, the end check escalates with that
-//   line as its one point. With no line, it sends no verdict there. A value that is no
-//   text, or an empty one, adds no line;
+//   verdict, its workflow judges, no round follows and no outbox folder takes fault.json,
+//   the end check escalates with that line as its one point. With no line, it sends no
+//   verdict there. A value that is no text, or an empty one, adds no line;
 // - loop_ends_with: an object from the name of a workflow to an artifact type. The platform
 //   leaves the loop of the workflow once the work item has a version of that type, so the
 //   end check then counts no next round. A value that is no text adds none;

@@ -213,9 +213,9 @@ function workflowChecks(core) {
     // an Explore run of a work item that has one.
     loop_ends_with: { 'analyze-request': 'proposal' },
     // What each workflow could not finish, in one line for a member. When the third failed end
-    // check has no point for a member, the session recorded no verdict, its workflow judges
-    // and no round follows, the run escalates with this line as its one point. analyze-feedback
-    // writes the same line itself when its drafts still fail their checks.
+    // check has no point for a member, the session recorded no verdict, its workflow judges,
+    // no round follows and no outbox folder takes fault.json, the run escalates with this line
+    // as its one point. analyze-feedback writes it itself when its drafts fail their checks.
     unfinished: {
       'analyze-request': 'The proposal could not be written.',
       'write-requirements': 'The spec could not be written.',

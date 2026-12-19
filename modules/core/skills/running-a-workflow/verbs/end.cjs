@@ -615,7 +615,7 @@ function end(io, folder) {
   // verdict and wrote no points.json of its own, ends with no verdict at the third failed
   // check in a round of its loop before the last: end writes no points.json and sends nothing,
   // so the loop of the stage runs the workflow again, as the next round. A points.json of the
-  // session is work for a member, so the session still escalates with it. So does the last
+  // session is work for a member, so the session still ends the round with it. So does the last
   // round, a loop that has ended, and a stage with no round or a failed lookup, so that a
   // member sees what blocks: a failed lookup has no number.
   const own = hasPoints && !passed;
@@ -626,26 +626,32 @@ function end(io, folder) {
   };
   const quiet = !own && endsWithoutVerdict(io) && stored().number === null &&
     beforeLastRound(stored().stage) && !loopOver();
+  // The third failed check is a fault of the factory, not a decision for a member. When the
+  // session recorded no verdict, stops writes fault.json to the outbox, as FAULT_UNFIXED has
+  // it, so that the run stops as a fault of the harness, in place of each point that would
+  // reach a member: those of the findings, the line below, and the points of a points.json of
+  // the session, which wait until the run is fixed. A recorded verdict stands, so then the run
+  // escalates with the points, as it does with no outbox folder that takes the file.
   // Findings with no point, such as a change that a module's check found with no record, are
-  // work of the session alone, and no member reads them. An escalate needs a point, so with
-  // no point to write, the third failed check writes no points.json and sends nothing. When
-  // the session recorded no verdict and its workflow judges, faulted writes fault.json to the
-  // outbox, as FAULT_UNFIXED has it, so that the run stops as a fault of the harness; else,
-  // or with no outbox folder that takes the file, end sends no verdict.
-  // It escalates there with one point, the line that the module has for the workflow of what
-  // it could not finish, only when all three hold: the session recorded no verdict, since a
-  // recorded verdict stands; the workflow judges, since after one with judges: false a later
-  // session of the round does; and no round follows, as noRoundFollows lists. With no such
-  // line, or a stage that is not known, as when qory showed no work item, end sends no
-  // verdict there too. A failed lookup found no verdict, so it counts as none recorded.
+  // work of the session alone, and no member reads them. With no point to write, the third
+  // failed check stops the run only when the workflow judges; else, since after a workflow
+  // with judges: false a later session of the round does, it writes no points.json and sends
+  // nothing.
+  // The line is the one that the module has for the workflow of what it could not finish,
+  // only when all three hold: the session recorded no verdict; the workflow judges; and no
+  // round follows, as noRoundFollows lists. With no such line, or a stage that is not known,
+  // as when qory showed no work item, end sends no verdict there. A failed lookup found no
+  // verdict, so it counts as none recorded.
   const none = () => Boolean(stored().failed) || stored().number === null;
   const lastLine = () => (none() && workflowOf(io).judges &&
     noRoundFollows(stored().stage, loopOver()) ? ofWorkflow(io, 'unfinished') : null);
-  const faulted = () => none() && workflowOf(io).judges && Boolean(fault);
+  // stops reports whether the third failed check stops the run with fault.json, with member
+  // set when a point would reach a member.
+  const stops = (member) => Boolean(fault) && none() && (member || workflowOf(io).judges);
   if (failed < END_TRIES) {
     const silent = !own && !found.some((one) => one.point) && !lastLine();
     const next = quiet ? 'the run ends with no verdict'
-      : silent && faulted() ? 'the run stops with fault.json'
+      : stops(!silent) ? 'the run stops with fault.json'
         : silent ? 'end sends no verdict' : 'the run ends with the verdict escalate';
     return { status: 1, findings, last: `${what}; check ${failed} of ${END_TRIES}. Fix them, ` +
       `then end again. At check ${END_TRIES}, ${next}.` };
@@ -658,15 +664,13 @@ function end(io, folder) {
   // The points of a points.json of the run stay, each that passes the check of a point, but
   // not those of a points.json beside a verdict passed, or left from one.
   const { kept, mine, list, left: out } = endList(own ? keptPoints(root, points, io) : [], found);
+  const line = list.length ? null : lastLine();
+  if (stops(Boolean(list.length || line)) && writeFault(fault, FAULT_UNFIXED(findings[0]))) {
+    return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
+      `${END_TRIES}, so the run stops: wrote fault.json in the outbox, and the session ends ` +
+      'with no verdict.' };
+  }
   if (!list.length) {
-    const line = lastLine();
-    // With no verdict of a session that judges, the run stops as a fault of the harness, so
-    // that it does not read as succeeded.
-    if (!line && faulted() && writeFault(fault, FAULT_UNFIXED(findings[0]))) {
-      return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
-        `${END_TRIES}, so the run stops: wrote fault.json in the outbox, and the session ends ` +
-        'with no verdict.' };
-    }
     if (!line) {
       return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
         `${END_TRIES}, so end sends no verdict.` };

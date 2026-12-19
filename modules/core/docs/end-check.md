@@ -22,16 +22,22 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   one folder that its main agent writes (`skills/running-a-workflow/verbs/end.cjs`, `pointsOf`).
   `endedOnPoints` looks only in the artifact folder. A review session has no `qory.outbox`,
   so the gate writes no `fault.json` there in any case.
-- At its third failed check, the end check writes no `points.json` and sends no `escalate`
-  when no finding has a point, such as a change that no question records: those findings are
-  work of the session alone. When the session recorded no verdict, its workflow judges, and
-  `qory.outbox` gives an outbox folder, the end check writes `fault.json` there with the
-  first finding, so the run stops as a harness fault; otherwise it sends no verdict
-  (`skills/running-a-workflow/verbs/end.cjs`, `end`). `end --offline` writes no
+- At its third failed check, when the session recorded no verdict and `qory.outbox` gives an
+  outbox folder that takes the file, the end check writes `fault.json` there with the first
+  finding, so the run stops as a harness fault, and writes no `points.json` and sends no
+  `escalate` (`skills/running-a-workflow/verbs/end.cjs`, `end`, `stops`). A failed check is a
+  problem of the factory, not a decision for a member, so this holds also when findings have
+  points, when the line below applies, and when the session wrote a `points.json`: its points
+  wait until the run is fixed. When no finding has a point, such as a change that no question
+  records, it holds only when the workflow judges: those findings are work of the session
+  alone, and after a workflow that does not judge, a later session of the round does. A
+  recorded verdict stands, so with one, or with no outbox folder, the end check escalates
+  with the points, and with no point to write it sends no verdict. `end --offline` writes no
   `points.json` there either, and exits 0 (`skills/running-a-workflow/lib/offline.cjs`,
   `offline`).
-- That end escalates in place of no verdict, with one point, the line that the registry has
-  under `unfinished` for the workflow of the session, only when all three hold (`lastLine`):
+- With no outbox folder, that end escalates in place of no verdict, with one point, the line
+  that the registry has under `unfinished` for the workflow of the session, only when all
+  three hold (`lastLine`):
   - The session recorded no verdict. A recorded verdict stands.
   - The workflow judges: `qory.workflow.judges` of `inputs.json` is not `false`
     (`workflowOf`). After a workflow that does not judge, a later session of the round does.

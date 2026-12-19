@@ -4686,6 +4686,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The third failed end check of a session that recorded no verdict writes `fault.json` to
+  the outbox folder in place of points, so that the run pauses as a problem in Qory. This
+  holds also when its findings have points, when the workflow's line under `unfinished`
+  applies, and beside a `points.json` of the session. Before, the session escalated with
+  those points to a member.
 - `preflight` with an outbox folder in `--inputs` writes the fix of each missing part, such
   as no browser or an app that did not start, to `fault.json`, and the session stops the run
   with it. Before, each part became a point for a member. With no outbox folder, it still

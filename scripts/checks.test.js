@@ -11528,6 +11528,37 @@ test('end: a points.json that breaks its rules is a finding, and its third check
   assert.equal(verdicts(args).length, 2);
 });
 
+// The third failed check is a fault of the factory, not a decision for a member: with an
+// outbox folder, it stops the run with fault.json in place of the points, also beside the
+// points that the session wrote for a member, which wait until the run is fixed.
+test('end: with an outbox, the third failed check stops the run beside points of the session', () => {
+  const root = fixture();
+  started(root, {});
+  const answer = { text: 'The spec does not say who sees the new price.', action: 'answer',
+    question: 'q3' };
+  const list = [answer, { ...answer, question: 'q1' }, AGAIN_POINT];
+  write(root, 'points.json', list);
+  older(root);
+  const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
+  const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
+  fs.mkdirSync(outbox, { recursive: true });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
+  const { args, env } = stub();
+  const run = () => call({ cwd: tmp, plugin: RUN_PLUGIN, env }, ['end', root, '--inputs', inputs]);
+  const first = run();
+  fails(first, /^Fix the 1 finding of points\.json in the lines after this one:$/);
+  assert.match(first.lines.at(-1), /; check 1 of 3\. Fix them, then end again\. At check 3, the run stops with fault\.json\.$/);
+  fs.writeFileSync(path.join(root, '.reports', 'end.json'), JSON.stringify({ failures: 2 }));
+  older(root);
+  const third = run();
+  passes(third);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
+  assert.match(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
+    /^The run stopped at the end check, because the session could not fix this in 3 checks: Fix the 1 finding of points\.json/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'points.json'), 'utf8')), list);
+  assert.deepEqual(verdicts(args), []);
+});
+
 test('end: an Explore run that escalates with a run_again point and answer points', () => {
   // As after review findings that Explore could not settle: the first point run_again, and
   // an answer point for the open question that a person finding became.
@@ -12222,7 +12253,7 @@ test('end: with no point to write, the third failed check ends with no verdict',
 // With an outbox folder, the third failed check of a judging session that recorded no verdict
 // writes fault.json there, also in a round before the last, so that the run stops as a fault of
 // the harness and never reads as succeeded. In the last round, an unfinished line escalates.
-test('end: with no point to write and an outbox, the third failed check writes fault.json', () => {
+test('end: with an outbox, the third failed check writes fault.json in place of a point', () => {
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
   const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
@@ -12241,16 +12272,17 @@ test('end: with no point to write and an outbox, the third failed check writes f
   later.run();
   assert.match(later.run().lines.at(-1), /; check 3 of 3, so end sends no verdict\.$/);
   assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
-  // In the last round, the line that the registry has under unfinished still escalates.
+  // In the last round, the line that the registry has under unfinished would reach a member:
+  // the fault stops the run in its place.
   const LINE = 'The notes could not be written.';
   const last = ending(true, 2, `unfinished: { 'write-notes': ${JSON.stringify(LINE)} },`);
-  assert.match(last.run().lines.at(-1), /At check 3, the run ends with the verdict escalate\.$/);
+  assert.match(last.run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
   last.run();
-  assert.match(last.run().lines.at(-1), /; check 3 of 3, so the run ends: wrote 1 point /);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(last.root, 'points.json'), 'utf8')),
-    [{ text: LINE, action: 'run_again' }]);
-  assert.match(verdicts(last.qory.args)[0], ESCALATED);
-  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+  assert.match(last.run().lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json /);
+  assert.equal(fs.existsSync(path.join(last.root, 'points.json')), false);
+  assert.deepEqual(verdicts(last.qory.args), []);
+  assert.ok(fs.existsSync(path.join(outbox, 'fault.json')));
+  fs.rmSync(path.join(outbox, 'fault.json'));
   // In a round before the last, the fault stops the run: a later round would fail the same way.
   const { root, qory, run } = ending(true, 1);
   assert.match(run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
@@ -13072,15 +13104,19 @@ test('end: a missing outputs.json with an outbox that end cannot use writes no f
     'such folder, is a finding as any other: the run still escalates.'));
 });
 
-test('end: an agent that fails the end check three times still escalates with points', () => {
+// A session that fails the end check three times is a fault of the factory: with an outbox
+// folder, the run stops with fault.json, and no point reaches a member.
+test('end: an agent that fails the end check three times stops the run with fault.json', () => {
   const { root, outbox, args, run } = faultRun();
   assert.equal(run().status, 1);
   assert.equal(run().status, 1);
   const third = run();
   passes(third);
-  assert.match(third.lines.at(-1), THIRD_CHECK);
-  assert.deepEqual(verdicts(args), [`run verdict escalate --points ${path.join(root, 'points.json')}`]);
-  assert.equal(fs.existsSync(path.join(outbox, 'fault.json')), false);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
+  assert.deepEqual(verdicts(args), []);
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  assert.match(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
+    /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
 });
 
 test('end: with no inputs file or no outbox, a fault.json changes nothing', () => {
@@ -13720,11 +13756,12 @@ test('end-gate writes no fault.json when end.json records a verdict of the sessi
     return;
   }
   const { check } = require(path.join(MODULES, 'core', 'hooks', 'end-gate.cjs'));
-  // A session that ends through "Points": end fails three checks and stores escalate, and
-  // records its version for session 2 in end.json.
+  // A session that ends through "Points": with no outbox folder, end fails three checks and
+  // stores escalate, and records its version for session 2 in end.json.
   const qory = escalated();
   qory.env = { ...qory.env, QORY_SESSION: '2' };
   const ended = faultRun(undefined, { qory });
+  composed.writeInputs(ended.inputs, { qory: { run_id: 'run-1', harness_extensions: {} } });
   assert.equal(ended.run().status, 1);
   assert.equal(ended.run().status, 1);
   assert.match(ended.run().lines.at(-1), /so the run ends: .* escalate exited with 0/);
