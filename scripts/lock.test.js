@@ -2116,7 +2116,8 @@ test('lock exits 0 with the findings of qory when the push check refuses the loc
   // spaces: the findings of the push check, each with its cause indented by two more. The
   // title is no finding.
   const title = '🐝 qory';
-  const frame = ['✗ Fix each finding below and push again. The check for acceptance-lock failed:'];
+  const frame =
+    ['✗ Fix each finding below and push again. The check for acceptance-lock failed:'];
   const ask = 'Ask a member to store the criteria they accept as a new version.';
   const last = 'Locked nothing: qory artifact push acceptance-lock exited with 6.';
   const plain = lock(artifacts(), working(), DRAFT,

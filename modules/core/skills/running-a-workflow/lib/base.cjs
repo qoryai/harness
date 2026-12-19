@@ -309,14 +309,13 @@ function qoryPath() {
 }
 
 // The title line that qory prints before an error: its mark and its name.
-const QORY_TITLE = /^🐝 ?qory\.?$/u;
+const QORY_TITLE = /^🐝 qory$/u;
 
 // qoryOutput returns what a call of qory printed, stderr first, as one line: each line trimmed,
-// with no empty line, no title line, and no line that came before, joined by a space.
+// with no empty line and no title line, joined by a space.
 function qoryOutput(ran) {
-  const lines = `${ran.stderr || ''}\n${ran.stdout || ''}`.split('\n')
-    .map((line) => line.trim()).filter((line) => line && !QORY_TITLE.test(line));
-  return [...new Set(lines)].join(' ');
+  return `${ran.stderr || ''}\n${ran.stdout || ''}`.split('\n')
+    .map((line) => line.trim()).filter((line) => line && !QORY_TITLE.test(line)).join(' ');
 }
 
 // The most bytes that workItemShow reads of `work-item show`: the snapshot's comments, ticket

@@ -100,7 +100,8 @@ function work() {
 printf '%s\\n' "$*" >> '${w.args}'
 case "$1 $2 $3" in
 'artifact push build-ledger')
-  [ -e '${w.bin}/fail-push' ] && { printf '🐝 qory.\\nThe push failed: 503 unavailable.\\n' >&2; exit 1; }
+  [ -e '${w.bin}/fail-push' ] &&
+    { printf '🐝 qory\\nThe push failed: 503 unavailable.\\n' >&2; exit 1; }
   cd '${w.store}' || exit 1
   '${process.execPath}' '${PUSH}' push build-ledger "$4" >&2 || exit 1
   n=0
@@ -114,7 +115,7 @@ case "$1 $2 $3" in
   echo "Pushed build-ledger version $n."
   exit 0;;
 'artifact pull build-ledger')
-  [ -e '${w.bin}/fail-pull' ] && { printf '🐝 qory.\\nThe pull failed.\\n' >&2; exit 1; }
+  [ -e '${w.bin}/fail-pull' ] && { printf '🐝 qory\\nThe pull failed.\\n' >&2; exit 1; }
   held=$(ls "$ARTIFACTS/.reports" 2>/dev/null | grep '\\.lock$' | tr '\\n' ' ')
   echo "pull:$held" >> '${w.bin}/locks'
   rm -rf "$ARTIFACTS/build-ledger"
@@ -129,7 +130,7 @@ case "$1 $2 $3" in
   pwd
   exit 0;;
 'work-item show'*)
-  [ -e '${w.bin}/fail-show' ] && { printf '🐝 qory.\\nSign in to qory first.\\n' >&2; exit 4; }
+  [ -e '${w.bin}/fail-show' ] && { printf '🐝 qory\\nSign in to qory first.\\n' >&2; exit 4; }
   [ -e '${w.bin}/kill-show' ] && kill -9 $$
   cat '${w.bin}/work-item.json'
   exit 0;;

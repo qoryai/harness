@@ -4745,7 +4745,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - When a call of qory fails, the line of `running-a-workflow` quotes the error that qory
-  printed, stderr first, each line once. This applies to the push and the pull of the build
+  printed, stderr first. This applies to the push and the pull of the build
   ledger, `work-item show` at `step begin --notes`, and the escalate of `end`. Before, the
   line quoted only the first line of the output, which is the title line `🐝 qory`, so it
   read "exited with 1: 🐝 qory." and left out the error. When qory refuses the push of

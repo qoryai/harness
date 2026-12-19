@@ -7369,15 +7369,13 @@ test('command: a session with no wall runs no command', () => {
   assert.equal(base.qoryPath(), base.walled() ? '/qory/qory' : 'qory');
 });
 
-test('qoryOutput: quotes stderr first, with no title line and no line twice', () => {
+test('qoryOutput: quotes stderr first, with no title line', () => {
   const { qoryOutput } = require('../modules/core/skills/running-a-workflow/lib/base.cjs');
-  assert.equal(qoryOutput({ stderr: '🐝 qory.\n✗ Sign in to qory first.\n', stdout: '' }),
+  assert.equal(qoryOutput({ stderr: '🐝 qory\n✗ Sign in to qory first.\n', stdout: '' }),
     '✗ Sign in to qory first.');
   assert.equal(qoryOutput({ stderr: '🐝 qory\n✗ The push failed.\n  503 unavailable.\n',
     stdout: 'Pushed nothing.\n' }), '✗ The push failed. 503 unavailable. Pushed nothing.');
-  assert.equal(qoryOutput({ stderr: 'The pull failed.\n', stdout: 'The pull failed.\n' }),
-    'The pull failed.');
-  assert.equal(qoryOutput({ stderr: '🐝 qory.\n', stdout: null }), '');
+  assert.equal(qoryOutput({ stderr: '🐝 qory\n', stdout: null }), '');
 });
 
 test('command: arguments, names and rows that the verb does not take', () => {
@@ -11172,11 +11170,11 @@ function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, afte
     `echo '${store}/'; exit 0` : 'exit 1';
   const stored = after ? `cp '${path.join(bin, 'after.json')}' '${path.join(bin, 'index.json')}'`
     : ':';
+  const said = error ? `printf '%s\\n' '🐝 qory' '${error}' >&2`
+    : 'echo "Recorded the verdict escalate."';
   fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${args}'\n` +
     `case "$*" in\n'work-item show') ${show};;\n'artifact pull verdict') ${pull};;\n` +
-    `'run verdict'*) ${stored};;\nesac\n` +
-    `${error ? `printf '%s\\n' '🐝 qory.' '${error}' >&2` : 'echo "Recorded the verdict escalate."'}` +
-    `\nexit ${status}\n`, { mode: 0o755 });
+    `'run verdict'*) ${stored};;\nesac\n${said}\nexit ${status}\n`, { mode: 0o755 });
   return { bin, args, env: { ...process.env, QORY_RUN_ID: 'run-1',
     PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
 }
