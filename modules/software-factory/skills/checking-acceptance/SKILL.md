@@ -53,7 +53,7 @@ folder, or the input file has no `qory.branch_base`, or the checkout lacks its t
 3. For each deliverable of the build plan, check that the change to its Files does what its
    Change cell states.
 4. Work that nobody asked for: a behaviour that no rule of the spec requires, or one that
-   breaks a `Stays:` point of the spec.
+   breaks a point of the spec's `## Not in this work item`.
 5. The text of the pull request: a claim in it that the diff or the records of the run do
    not show.
 6. A criterion whose `check` is `Demo: <title>`: check its code path only.
@@ -91,7 +91,8 @@ an earlier finding of step 7.
 ## From a change request
 
 With acceptance criteria and a `change-description` in `<start>/index.json`, report in step
-4 only work that a rule or a `Stays:` point rules out, whoever wrote it.
+4 only work that a rule or a point of `## Not in this work item` rules out, whoever wrote
+it.
 
 ## Blocking in this area
 

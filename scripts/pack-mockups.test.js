@@ -1359,8 +1359,9 @@ test('each screen of a point "Mockup screen:" of the newest spec has a page', ()
 
 test('a point "Mockup screen:" of the newest spec has exactly one screen id', () => {
   const where = fixture('spec-points', { 'start.html': DETAIL });
-  const spec = (point) => ['## Changes', '', '### Reply', '', point, '- Stays: the rest', '']
-    .join('\n');
+  const spec = (point) => ['## Changes', '', '### Reply', '', point,
+    '- The reply lists the hours.', '', '## Not in this work item', '',
+    '- **The rest of the reply**: only the hours change.', ''].join('\n');
   const packed = (point) => {
     withVersions(where, { 'spec/v1/spec.md': spec(point) });
     return run(where, packArgs(where));
