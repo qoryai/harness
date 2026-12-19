@@ -58,7 +58,7 @@ repository extends.
 | Name | Kind | What it contains |
 |---|---|---|
 | `core` | stack | The `core` module, for any repository. |
-| `software` | stack | `core`, `software-factory` and `browser-screens`. |
+| `software` | stack | `core`, `software-factory`, `browser-screens` and `images`. |
 | `authoring` | stack | `harness-authoring`, and `simple-communication` from `core`. |
 | [`core`][] | module | Rules for plain texts, questions, replies and reviews; the hooks. |
 | [`software-factory`][] | module | The stages of software work, with agents and checks. |

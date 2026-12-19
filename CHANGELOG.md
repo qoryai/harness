@@ -4708,6 +4708,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Every software run has the change command `image`: the `software` stack includes the
+  `images` plugin. Remove `images` from `harness.modules` of a `qory.yaml` that extends the
+  `software` stack, or the compose stops with "Remove one of the two sources of module
+  images."
 - When a `run` exits with 3 and "Push a build plan that passes its check.", the developer
   and the debugger report `Blocked: the checks cannot read the build plan`, and the run
   stops with `fault.json` in `implement-plan` and `fix-failed-checks`. Before, they reported
