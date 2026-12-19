@@ -15061,10 +15061,10 @@ test('registry: the folders beside the plugin folder count only in the modules o
 });
 
 test('registry: the list that core ships has the hash of each skill with workflow-checks.cjs, ' +
-  'and of each result-readers and replay folder', () => {
+  'and of each result-readers, replay and parsers folder', () => {
   const folders = moduleDirs(MODULES).flatMap(({ folder: module }) => {
     const skills = path.join(module, 'skills');
-    const more = ['result-readers', 'replay'].map((name) => path.join(module, name));
+    const more = ['result-readers', 'replay', 'parsers'].map((name) => path.join(module, name));
     return [...fs.existsSync(skills) ? fs.readdirSync(skills).map((skill) => path.join(skills, skill))
       .filter((folder) => fs.existsSync(path.join(folder, 'workflow-checks.cjs'))) : [],
     ...more.filter((folder) => fs.existsSync(folder))];

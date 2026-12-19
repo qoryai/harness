@@ -1,12 +1,13 @@
-// Tests of the proof of the kind "a comment" for shell and Python files (lib/proof-comments.cjs).
+// Tests of the proof of the kind "a comment" for shell and Python files (the parser plugins
+// parsers/sh.cjs and parsers/python.cjs of software-factory).
 // scripts/check.sh runs them. Each case makes a git checkout with a base commit and a head
 // commit, and runs `prove` as a session does, expecting exit 0 for a change of comments only
 // and exit 1 for any other. The cases of shell and Python are those that the first trial of
 // the proof ran, with two changes that the rules of the proof make: a change of white space
 // outside comments fails, and a backquote command substitution with a comment fails.
-// The proof runs bash and python3 by the absolute paths in TOOLS of the module. Set
-// PROOF_TEST_BASH and PROOF_TEST_PYTHON to other paths to run the tests on a machine whose
-// interpreters are elsewhere; a test whose interpreter is missing, or too old, is skipped.
+// The proof runs /bin/bash, as the plugin parsers/sh.cjs of software-factory says, and the
+// python3 of the PATH. Set PROOF_TEST_BASH to another path to run the tests on a machine whose
+// bash 5 is elsewhere; a test whose interpreter is missing, or too old, is skipped.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -21,10 +22,10 @@ const { main } = require(path.join(MODULES, 'core/skills/running-a-workflow/chec
 const { watch } = require('./first-line.js');
 const composed = require('./composed-home.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
-const proofComments = require(path.join(SKILL, 'lib/proof-comments.cjs'));
+const proofParsers = require(path.join(SKILL, 'lib/proof-parsers.cjs'));
+const SH_PLUGIN = require(path.join(MODULES, 'software-factory/parsers/sh.cjs'));
 
-if (process.env.PROOF_TEST_BASH) proofComments.TOOLS.bash = process.env.PROOF_TEST_BASH;
-if (process.env.PROOF_TEST_PYTHON) proofComments.TOOLS.python = process.env.PROOF_TEST_PYTHON;
+if (process.env.PROOF_TEST_BASH) SH_PLUGIN.needs.program.command = process.env.PROOF_TEST_BASH;
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'proof-comments-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -34,15 +35,14 @@ const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
 
 // The versions of the interpreters, or null when one is missing.
 function version(program, args) {
-  if (!fs.existsSync(program)) return null;
   const ran = childProcess.spawnSync(program, args, { encoding: 'utf8', env: ENV });
   return ran.status === 0 ? ran.stdout.trim().split('.').map(Number) : null;
 }
-const BASH = version(proofComments.TOOLS.bash, ['-c', 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"']);
-const PYTHON = version(proofComments.TOOLS.python, ['-c',
+const BASH = version(SH_PLUGIN.needs.program.command, ['-c', 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"']);
+const PYTHON = version('python3', ['-c',
   'import sys; print("%d.%d" % sys.version_info[:2])']);
-const NO_BASH = !BASH || BASH[0] < 5 ? 'bash 5 is not at TOOLS.bash' : false;
-const NO_PYTHON = !PYTHON || PYTHON[0] < 3 || PYTHON[1] < 9 ? 'python 3.9 or later is not at TOOLS.python'
+const NO_BASH = !BASH || BASH[0] < 5 ? `bash 5 is not at ${SH_PLUGIN.needs.program.command}` : false;
+const NO_PYTHON = !PYTHON || PYTHON[0] < 3 || PYTHON[1] < 9 ? 'python3 3.9 or later is not on the PATH'
   : false;
 const OLD_PYTHON = NO_PYTHON || PYTHON[1] < 12 ? 'f-strings parse as one token before Python 3.12'
   : false;
@@ -266,8 +266,14 @@ test('comment proof: a file mode change fails', { skip: NO_BASH }, () => {
 
 // ---- a file that tries to run something ------------------------------------------------------
 
-const lib = { Missing: class extends Error {} };
-const shell = proofComments(lib);
+// shell.shellDump returns the dump of bytes by the plugin of shell, as the proof runs it.
+const { LIBRARY } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs'));
+const parsers = proofParsers(LIBRARY);
+const shell = {
+  shellDump: (bytes) => parsers.dumper({ plugin: parsers.plugins(OUTSIDE)
+    .find((one) => one.id === 'sh'), variant: 'sh', mode: 'comment', data: {},
+  given: { env: ENV, programs: new Map() } })(bytes),
+};
 
 // BYPASS closes the wrapper, redefines the commands of the first trap, runs a builtin, undoes
 // the redefinition and opens a function again to take the end of the wrapper.
@@ -305,7 +311,7 @@ test('comment proof: a closed wrapper with a loop ends at the time limit with a 
   const started = Date.now();
   const got = shell.shellDump(Buffer.from(loop));
   assert.ok(got.problem);
-  assert.ok(Date.now() - started < proofComments.LIMIT_MS + 5000);
+  assert.ok(Date.now() - started < proofParsers.LIMIT_MS + 5000);
   assert.ok(!(got.out || '').includes('EXECUTED'));
   assert.ok((got.out || '').length < 10000);
 });
@@ -331,9 +337,11 @@ test('comment proof: a file that closes the wrapper in one commit fails even whe
   assert.equal(prove(run).status, 1);
 });
 
-test('comment proof: Python 3.13 parses no t-string, and the finding says so', { skip: NO_PYTHON }, () => {
+// The note names the version of the python3 that ran, and a Python that reads t-strings has none.
+test('comment proof: a Python before 3.14 parses no t-string, and the finding says so', { skip: NO_PYTHON }, () => {
   const run = scene({ 'a.py': 'x = 1\n' }, { 'a.py': 'x = t"{1}"\ny = (\n' });
   const got = prove(run);
   assert.equal(got.status, 1);
-  assert.match(got.out, /Python 3\.13 parses no t-string, so a file with one fails\./);
+  const note = `Python ${PYTHON.join('.')} parses no t-string, so a file with one fails.`;
+  assert.equal(got.out.includes(note), PYTHON[1] < 14, got.out);
 });

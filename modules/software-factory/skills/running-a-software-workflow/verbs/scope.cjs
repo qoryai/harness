@@ -434,6 +434,7 @@ module.exports = (lib) => {
     if (!planned.pinned) return null;
     const folder = planned.artifacts[0];
     const context = new lib.Context(folder, 'check', io.home, folder);
+    context.plugin = io.plugin;
     context.inputs = given.inputs === undefined ? null : path.resolve(io.cwd, given.inputs);
     context.workingFolder = git.top(Missing, io.cwd, io.env);
     const track = lib.proposalTrack(context, start.track);

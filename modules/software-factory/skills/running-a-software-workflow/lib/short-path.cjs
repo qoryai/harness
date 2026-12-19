@@ -174,11 +174,14 @@ module.exports = (lib) => {
   }
 
   // The kinds whose proofs read data, with the members of their entry in kind_data. A pattern
-  // of a translation file has <lang> once, where the code of the language is.
+  // of a translation file has <lang> once, where the code of the language is. The entry of a
+  // text value in a code file has more members, each one that a parser plugin of the harness
+  // claims and validates (lib/proof-parsers.cjs), such as the call table javascript.
+  const TEXT = 'a text value in a code file';
   const KIND_DATA = {
     'a document': ['files', 'exclude'],
     'a text that the product shows': ['files', 'placeholders'],
-    'a text value in a code file': ['attributes', 'props', 'javascript', 'python'],
+    [TEXT]: ['attributes', 'props', 'deny'],
     'a look-only change': ['token_files', 'token_types', 'properties', 'variable_words',
       'tailwind'],
   };
@@ -251,15 +254,24 @@ module.exports = (lib) => {
     return table ? `tailwind ${table}` : null;
   }
 
-  // The members of the entry of a language in the data of a text value in a code file, each an
-  // object from the name of a callee to the index of its text argument, or to null.
-  const CALL_TABLES = ['output_calls', 'error_calls', 'i18n_calls'];
-  // A name of a callee: names joined by dots, "a.*" for any one name after "a.", or "*Part" for a
-  // name whose last part ends with Part.
-  const CALLEE = /^(?:\*[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\.\*)?)$/;
+  // regexes returns why list is no list of at least one regular expression that compiles with
+  // flags and matches no empty text, or null.
+  function regexes(list, flags) {
+    const why = listOfTexts(list);
+    if (why) return why;
+    for (const item of list) {
+      try {
+        if (new RegExp(item, flags).test('')) throw new Error('it matches the empty text');
+      } catch (error) {
+        return `has ${quote(item)}, no regular expression for a non-empty text: ${error.message}`;
+      }
+    }
+    return null;
+  }
 
   // displayForm returns why entry, the data of the kind "a text value in a code file", is in no
-  // form that the proofs read (lib/display-positions.cjs), or null.
+  // form that the proofs read (lib/display-positions.cjs, lib/text-deny.cjs), or null. The
+  // members that a parser plugin claims are checked by trackLists.
   function displayForm(entry) {
     for (const key of ['attributes', 'props']) {
       const why = listOfTexts(entry[key]) || (entry[key]
@@ -267,24 +279,8 @@ module.exports = (lib) => {
         ? null : 'has a name that is no name of an attribute');
       if (why) return `${key} ${why}`;
     }
-    for (const language of ['javascript', 'python']) {
-      const calls = entry[language];
-      if (!isObject(calls)) return `${language} is ${jsonKind(calls)}, not an object`;
-      const other = Object.keys(calls).find((key) => !CALL_TABLES.includes(key));
-      if (other !== undefined) return `${language} has the key ${quote(other)}`;
-      for (const table of CALL_TABLES) {
-        if (!isObject(calls[table])) return `${language} has no ${table}, an object`;
-        for (const [name, index] of Object.entries(calls[table])) {
-          if (!CALLEE.test(name)) {
-            return `${language} ${table} has the name ${quote(name)}, no callee`;
-          }
-          if (index !== null && !(Number.isInteger(index) && index >= 0 && index <= 9)) {
-            return `${language} ${table} has for ${quote(name)} no index from 0 to 9, or null`;
-          }
-        }
-      }
-    }
-    return null;
+    const why = regexes(entry.deny, 'i');
+    return why ? `deny ${why}` : null;
   }
 
   // kindDataForm returns why value, the kind_data of short-path.json for the kinds in kinds, is
@@ -304,7 +300,9 @@ module.exports = (lib) => {
       const entry = value[kind];
       if (!isObject(entry)) return `kind_data has no entry for ${quote(kind)}`;
       const other = Object.keys(entry).find((key) => !members.includes(key));
-      if (other !== undefined) return `the entry ${quote(kind)} has the key ${quote(other)}`;
+      if (other !== undefined && kind !== TEXT) {
+        return `the entry ${quote(kind)} has the key ${quote(other)}`;
+      }
       const missing = members.find((key) => entry[key] === undefined);
       if (missing) return `the entry ${quote(kind)} has no ${missing}`;
       let why = null;
@@ -323,7 +321,7 @@ module.exports = (lib) => {
           }
         }
         why = why || listOfTexts(entry.placeholders);
-      } else if (kind === 'a text value in a code file') {
+      } else if (kind === TEXT) {
         why = displayForm(entry);
       } else {
         why = lookForm(entry);
@@ -385,8 +383,8 @@ module.exports = (lib) => {
     return list;
   }
 
-  // trackLists returns the track id, the kinds and the areas of the fast track for the check
-  // of context:
+  // trackLists returns the track id, the kinds, the areas, the kind data and the parser plugins
+  // of the fast track for the check of context (withPlugins):
   // the lists of short-path.json, changed by the keys remove_kinds, remove_sensitive_areas and
   // add_sensitive_areas of factoryExtensions, which checks their shape first.
   // remove_kinds removes kinds and remove_sensitive_areas removes areas, each by a name of
@@ -402,7 +400,7 @@ module.exports = (lib) => {
     const removedAreas = names(changes, 'remove_sensitive_areas',
       MODULE.areas.map((area) => area.name), 'sensitive area', found);
     if (!removedKinds.length && !removedAreas.length && !changes.add_sensitive_areas) {
-      return MODULE;
+      return withPlugins(MODULE, context);
     }
     const kept = MODULE.areas.filter((area) => !removedAreas.includes(area.name));
     const added = changes.add_sensitive_areas || [];
@@ -428,13 +426,26 @@ module.exports = (lib) => {
       taken.add(key(area));
     });
     if (found.length) throw new Missing(found[0], found.slice(1), true);
-    return {
+    return withPlugins({
       track: MODULE.track,
       kinds: MODULE.kinds.filter((kind) => !removedKinds.includes(kind)),
       areas: [...kept, ...added],
       kindData: MODULE.kindData,
       removedKinds,
-    };
+    }, context);
+  }
+
+  // withPlugins returns lists with plugins, the parser plugins of the composed modules of the
+  // plugin folder of context (lib/proof-parsers.cjs). Each key of the entry of a text value in a
+  // code file that a plugin claims must be there in the form that the plugin reads: else
+  // short-path.json is a fault of the module, and the Error names the file.
+  function withPlugins(lists, context) {
+    // proof-parsers.cjs joins lib after this file, so it is required here.
+    const parsers = require('./proof-parsers.cjs')(lib);
+    const plugins = parsers.plugins(context.plugin);
+    const why = parsers.kindDataWhy(plugins, TEXT, MODULE.kindData[TEXT]);
+    if (why) throw new Error(`Fix ${FILE}: the entry ${quote(TEXT)} ${why}.`);
+    return { ...lists, plugins };
   }
 
   // trackFix returns the finding for a track of short-path.json that ids, the track ids that

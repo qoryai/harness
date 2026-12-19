@@ -18,8 +18,16 @@ const { watch } = require('./first-line.js');
 const composed = require('./composed-home.js');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { LIBRARY } = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/registry.cjs'));
-const proofComments = require(path.join(MODULES, 'software-factory/skills/running-a-software-workflow/lib/proof-comments.cjs'));
-if (process.env.PROOF_TEST_PYTHON) proofComments.TOOLS.python = process.env.PROOF_TEST_PYTHON;
+// The proof of a shell file runs bash 5 at the path of the plugin parsers/sh.cjs, or
+// PROOF_TEST_BASH; the tests of shell files skip without it.
+const SH_NEEDS = require(path.join(MODULES, 'software-factory/parsers/sh.cjs')).needs.program;
+if (process.env.PROOF_TEST_BASH) SH_NEEDS.command = process.env.PROOF_TEST_BASH;
+const NO_BASH = /^[5-9]\./.test(childProcess.spawnSync(SH_NEEDS.command,
+  ['-c', 'echo "${BASH_VERSION}"'], { encoding: 'utf8' }).stdout || '') ? false
+  : `bash 5 is not at ${SH_NEEDS.command}`;
+// DENY is the deny list of the kind "a text value in a code file" in short-path.json.
+const DENY = JSON.parse(fs.readFileSync(path.join(SKILL, 'short-path.json'), 'utf8'))
+  .kind_data['a text value in a code file'].deny;
 const proofLib = require(path.join(SKILL, 'workflow-checks.cjs'))(LIBRARY).proof;
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'proof-test-')));
@@ -1206,7 +1214,7 @@ test('prove: more files than the limit, or more time than the budget, is a findi
   const cap = (limits) => {
     const found = scene(BASE);
     commit(found.dir, { 'docs/hours.md': 'Open from 9 to 20.\n', 'README': 'Hello there.\n' });
-    const context = { extensions: () => ({}) };
+    const context = { extensions: () => ({}), plugin: OUTSIDE };
     return proofLib.prove({ cwd: found.dir, env: ENV, inputs: found.inputs(), kind: DOCUMENT,
       lists: proofLib.trackLists(context), limits, plugin: path.join(MODULES, 'core') });
   };
@@ -1261,14 +1269,14 @@ test('prove: a partial clone with a planted transport or upload program runs not
 });
 
 test('the proof takes linear time on a long text', () => {
-  const deny = require(path.join(SKILL, 'lib/text-deny.cjs'));
+  const isPlain = require(path.join(SKILL, 'lib/text-deny.cjs')).plainBy(DENY);
   const started = Date.now();
   const size = 1024 * 1024;
   for (const text of ['a'.repeat(size), 'a.'.repeat(size / 2), 'a-'.repeat(size / 2),
     'select '.repeat(size / 7), 'update '.repeat(size / 7), 'where '.repeat(size / 6),
     '/a'.repeat(size / 2), '../'.repeat(size / 3), '('.repeat(size), '$'.repeat(size),
     '&'.repeat(size), `${'1.'.repeat(size / 2)}x`, `a${'.a'.repeat(size / 2)}`]) {
-    deny.isPlain(text);
+    isPlain(text);
   }
   // The limit has a margin for a loaded machine, and is far under a quadratic run, which
   // takes about 70 s.
@@ -1283,9 +1291,9 @@ test('the proof takes linear time on a long text', () => {
 });
 
 test('a child process stops at the time that is left of the budget', () => {
-  const comments = require(path.join(SKILL, 'lib/proof-comments.cjs'));
+  const parsers = require(path.join(SKILL, 'lib/proof-parsers.cjs'));
   const started = Date.now();
-  const ran = comments.spawn(Error, '/bin/sh', ['-c', 'while :; do :; done'], undefined, tmp, 1000);
+  const ran = parsers.spawn(Error, '/bin/sh', ['-c', 'while :; do :; done'], undefined, tmp, 1000);
   assert.match(ran.problem, /did not finish the parse within 1 s/);
   assert.ok(Date.now() - started < 5000);
 });
@@ -1393,7 +1401,7 @@ test('prove: a translation file with invalid UTF-8 or a deep nesting is a findin
 });
 
 test('the deny list reads a string the same in JavaScript and in Python', {
-  skip: !fs.existsSync(proofComments.TOOLS.python) && 'python3 is missing',
+  skip: childProcess.spawnSync('python3', ['-c', '']).status !== 0 && 'python3 is missing',
 }, () => {
   const deny = require(path.join(SKILL, 'lib/text-deny.cjs'));
   const inputs = ['Saved.', 'Hello, world.', 'Note: saved', 'Total: 5 items', 'Save (optional)',
@@ -1406,21 +1414,22 @@ test('the deny list reads a string the same in JavaScript and in Python', {
     'a \u2003-c b', '<b>x</b>', 'Tom & Jerry', '\u212Aeys/secrets', '../x', '..\\x', 'a/b/c',
     '/etc/passwd', 'C:\\x', 'f(x)', '\u0660(x)', 'x\u0301(y)', '$HOME', '$\u0660', '\u00b2/\u00b3',
     'dr\u00f6\u00dfe', '\ud83d\ude00 ok', 'caf\u00e9.com', 'x\u0660.com', 'a\u001fb;c', ''];
-  const python = proofComments.TOOLS.python;
-  const script = `import json, re, sys, unicodedata\n${proofComments.PY_DENY}\n` +
+  const isPlain = deny.plainBy(DENY);
+  const { PY_DENY } = require(path.join(MODULES, 'software-factory/parsers/python.cjs'));
+  const script = `import json, re, sys, unicodedata\n${PY_DENY}\n` +
     'for one in json.loads(sys.stdin.read()):\n    print(1 if denied(one) else 0)\n';
-  const ran = childProcess.spawnSync(python, ['-I', '-S', '-c', script, 'x',
-    JSON.stringify(deny.PATTERNS), deny.IGNORABLE_PYTHON], { input: JSON.stringify(inputs),
+  const ran = childProcess.spawnSync('python3', ['-I', '-S', '-c', script, 'x',
+    JSON.stringify(DENY.map(deny.ascii)), deny.IGNORABLE_PYTHON], { input: JSON.stringify(inputs),
     encoding: 'utf8', env: ENV });
   assert.equal(ran.status, 0, ran.stderr);
   const theirs = ran.stdout.trim().split('\n').map(Number);
-  const ours = inputs.map((one) => (deny.isPlain(one) ? 0 : 1));
+  const ours = inputs.map((one) => (isPlain(one) ? 0 : 1));
   const apart = inputs.filter((one, at) => ours[at] !== theirs[at]);
   assert.deepEqual(apart, []);
   // The ignorable code points and the ideographic full stops are no way past the host name.
   for (const value of ['evil\u200b.com', 'evil\u00ad.com', 'evil\u2060.com', 'evil\ufeff.com',
-    'evil\u3002com', 'evil\uff61com']) assert.equal(deny.isPlain(value), false, value);
-  assert.equal(deny.isPlain('Note: saved'), true);
+    'evil\u3002com', 'evil\uff61com']) assert.equal(isPlain(value), false, value);
+  assert.equal(isPlain('Note: saved'), true);
 });
 
 test('the ignorable code points of the deny list are those of Unicode', () => {
@@ -1499,7 +1508,7 @@ test('scope --plan: a resolved text is proved against the version of the base', 
   fails(m.scope(m.draft), /^Restore the keys of "locales\/en\.json" to those of the start commit\./);
 });
 
-test('scope --plan: after a merge, taking a deletion of the base is no change, and a kept file is new', () => {
+test('scope --plan: after a merge, taking a deletion of the base is no change, and a kept file is new', { skip: NO_BASH }, () => {
   // The file of run.sh has a conflict, so the merge stays open; old.sh is deleted on the base and
   // changed on the draft.
   const m = merged({ 'run.sh': '# one\nrun\n', 'old.sh': '# one\nold\n' },
@@ -1519,7 +1528,7 @@ test('scope --plan: after a merge, taking a deletion of the base is no change, a
   passes(m.scope(kept, [kept]));
 });
 
-test('scope --plan: the .qory files that qory gives the commits of an unfinished merge prove nothing', () => {
+test('scope --plan: the .qory files that qory gives the commits of an unfinished merge prove nothing', { skip: NO_BASH }, () => {
   const m = merged({ 'run.sh': '# one\nrun\n', '.qory/a.sh': 'run 0\n' }, { 'run.sh': '# two\nrun\n' },
     { 'run.sh': '# three\nrun\n', '.qory/a.sh': 'run 1\n' }, COMMENT);
   const solved = { 'run.sh': '# four\nrun\n' };
@@ -1536,7 +1545,7 @@ test('scope --plan: the .qory files that qory gives the commits of an unfinished
   }
 });
 
-test('scope --plan: after a merge, a file that the base renamed is proved against the base', () => {
+test('scope --plan: after a merge, a file that the base renamed is proved against the base', { skip: NO_BASH }, () => {
   const body = (one, last) => `# ${one}\na\nb\nc\nd\ne\n${last}\n`;
   const m = merged({ 'a.sh': body('one', 'f') }, { 'a.sh': body('two', 'f') },
     { 'a.sh': null, 'b.sh': body('three', 'g') }, COMMENT);

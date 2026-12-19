@@ -198,6 +198,35 @@ modules read. Two modules that ship one format stop the run with exit 3.
 
 [readers]: ../modules/software-factory/skills/running-a-software-workflow/lib/result-readers.cjs
 
+## Add a language to the fast-track proofs
+
+The proofs of "a comment", "a text value in a code file" and "a look-only change" read each
+changed file with the parser plugin of its extension. `software-factory` ships the plugins
+of TypeScript and JavaScript, SQL, HTML, CSS and SCSS, design tokens, shell and Python. A
+file that no plugin reads has the finding "Propose the standard track". Another language
+needs a plugin in a module of the harness:
+
+1. Write `parsers/<id>.cjs` at the top of the module folder. Code that two plugins share
+   goes in `parsers/lib/`.
+2. Export `id`, `extensions`, `modes`, `needs`, `kindData`, `validate` and `dump`, with
+   the contract at the top of [`lib/proof-parsers.cjs`][parsers]. The dump of a file leaves
+   out what the mode allows to change, so two versions with the same dump pass.
+3. For "a text value in a code file", claim the call table of the language in `kindData`,
+   add that table to the entry of the kind in `kind_data` of `short-path.json`, and check
+   its form in `validate`.
+4. Add the hash of the folder `parsers` to
+   `modules/core/skills/running-a-workflow/trusted-checks.json`, as `treeHash` of
+   `lib/registry.cjs` of core computes it. The checks script loads no plugin of a folder that
+   the list lacks, so a module of a repository adds none: a plugin judges the change.
+
+A plugin with `needs.packages` loads its packages from `/opt/qory/parsers/node_modules` of
+qory's agent image. A plugin with `needs.program` runs an interpreter, such as `python3`, of
+the version that it names or later. A machine that lacks either has the finding "Propose the
+standard track: the parsers are not installed.". Two plugins that claim one id, extension or
+call table stop the checks with exit 3.
+
+[parsers]: ../modules/software-factory/skills/running-a-software-workflow/lib/proof-parsers.cjs
+
 ## Mark the files that are screens
 
 Build asks a member before it builds a change to a screen that no demo covers. It finds the

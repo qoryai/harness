@@ -259,6 +259,7 @@ module.exports = (lib) => {
     }
     const folder = planned.artifacts[0];
     const context = new Context(folder, 'check', io.home, folder);
+    context.plugin = io.plugin;
     context.inputs = file;
     context.workingFolder = top;
     const track = lib.proposalTrack(context, planned.track);

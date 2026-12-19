@@ -131,7 +131,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:413`, `:458`, `:490`, `:658-668`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:413`, `:459`, `:491`, `:659-669`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:28`). `probe` prints it as its last
@@ -319,8 +319,8 @@ and `run targeted` its `test` command, which covers any path
 ## The proof of the fast track
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
-  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:87-119`,
-  `:421-423`). An object that a session swaps between the two reads is not caught.
+  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:86-118`,
+  `:419-421`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
   fails the proof. A comment in `$( )` can change
@@ -328,7 +328,7 @@ and `run targeted` its `test` command, which covers any path
 - The values of `kind_data` are in `short-path.json`, beside `kinds`. No setting of
   `qory.yaml` changes them: `trackLists` changes the kinds and the sensitive areas, and
   keeps the kind data of the file
-  (`skills/running-a-software-workflow/lib/short-path.cjs:388-435`).
+  (`skills/running-a-software-workflow/lib/short-path.cjs:386-433`).
 
 ## Secrets typed in demo scripts
 
@@ -456,7 +456,7 @@ finds each part that differs. On the fast track it takes the kind from `## Track
 approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
 report of the fast track that went to a member has only `## Not run` and `## Left out`
 compared: the check runs no proof of the kind
-(`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-146`).
+(`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-147`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
@@ -480,7 +480,7 @@ is red there too for the same variables, `report-build --variables <names>`, wit
 `--fast`, writes `points.json` with one `run_again` point, such as `{"text": "SITE_URL is not
 set.", "action": "run_again", "variables": ["SITE_URL"]}`, and removes an earlier output file.
 It writes no build report and checks no name: `--variables` with no value writes a point with no
-name (`skills/running-a-software-workflow/verbs/report-build.cjs:396-409`, `:422-436`). `check
+name (`skills/running-a-software-workflow/verbs/report-build.cjs:397-410`, `:423-437`). `check
 points`, and so the end check, accepts `variables` only with `run_again`: 1 to 32 different
 names, each of the pattern `VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, as qory's verdict
 schema states (`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`).
@@ -510,11 +510,11 @@ reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
 judge that folder's changes and commits by the Files of its rows of the build plan;
 `revert-attempt` restores the commit where the attempt began in that folder
-(`skills/running-a-software-workflow/verbs/scope.cjs:272-278`, `:308-309`, `:438-449`,
+(`skills/running-a-software-workflow/verbs/scope.cjs:272-278`, `:308-309`, `:439-450`,
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:447-455`). In a session the verb runs
+(`skills/running-a-software-workflow/verbs/scope.cjs:448-456`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
 folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:510-531`).

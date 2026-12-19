@@ -32,9 +32,6 @@ const PICTURE = (page) => `Check the pictures of the changed page ${page} at 360
 const { MOST_PAGES, PAGE_WIDTHS, SCREENSHOT_MOST_FILES } = require(path.join(__dirname, '..',
   'modules/software-factory/skills/running-a-software-workflow/lib/capture.cjs'));
 const homes = require('./composed-home.js');
-const proofComments = require(path.join(SOFTWARE,
-  'skills/running-a-software-workflow/lib/proof-comments.cjs'));
-if (process.env.PROOF_TEST_PYTHON) proofComments.TOOLS.python = process.env.PROOF_TEST_PYTHON;
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'implement-fast-track-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -972,7 +969,7 @@ test('the check of the short report compares its opening and sections with the r
 });
 
 test('a changed button label in a code file passes with the short report and the text of the change', {
-  skip: fs.existsSync(proofComments.TOOLS.python) ? false : 'python3 is missing',
+  skip: childProcess.spawnSync('python3', ['-c', '']).status === 0 ? false : 'python3 is missing',
 }, () => {
   const w = work({ kind: CODE_KIND, change: 'The label "Go" of the order button becomes "OK" ' +
     'in `src/button.py`.' });

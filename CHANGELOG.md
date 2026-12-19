@@ -8,6 +8,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A module adds a language to the proofs of "a comment", "a text value in a code file" and
+  "a look-only change" with one file: `parsers/<id>.cjs` at the top of its folder, which
+  names its file extensions, modes, the parser packages or the interpreter that it needs,
+  and its call table in `kind_data`. `software-factory` ships the plugins of TypeScript and
+  JavaScript, SQL, HTML, CSS and SCSS, design tokens, shell and Python, with the dumps of
+  before. A plugin loads only from a folder whose hash core's `trusted-checks.json` lists,
+  so a module of a repository adds none. Two plugins that claim one extension stop the
+  checks with exit 3.
 - A module adds a demo surface with the member `demo_surface` of its `surface-rules.json`:
   the surface, the skill of the demo author, how the app is reached (`address.kind` `url`,
   `none` or `pattern`), the schema of one action and the replay program, a file of the
@@ -2818,6 +2826,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The proof of a Python file runs the `python3` of the PATH, 3.9 or later, in place of
+  `/usr/bin/python3`, and the proof of a shell file needs `/bin/bash` 5.0 or later. A machine
+  without either has the finding "Propose the standard track: the parsers are not
+  installed.", or leaves the file to the push step, where it stopped the check with exit 3.
+  The note "Python 3.13 parses no t-string" names the version that ran, and a Python of 3.14
+  or later has none.
+- The deny list of "a text value in a code file" is the member `deny` of its entry in
+  `kind_data` of `short-path.json`, and its call tables are those of the parser plugins.
 - `demo check` exits 1 with "Add a module with a demo surface to the stack." when no module
   has `demo_surface`, in place of a check for the skill `scripting-demos`. With a script to
   write, fix or review, it prints "Load the skill <skill> of module <module>.", and

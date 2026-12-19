@@ -55,6 +55,7 @@ module.exports = (lib) => {
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     const folder = starts.planIo(io, given.artifacts, start).artifacts[0];
     const context = new Context(folder, 'check', io.home, folder);
+    context.plugin = io.plugin;
     context.inputs = given.inputs === undefined ? null : path.resolve(io.cwd, given.inputs);
     context.workingFolder = git.top(Missing, io.cwd, io.env);
     const track = lib.proposalTrack(context, start.track);
