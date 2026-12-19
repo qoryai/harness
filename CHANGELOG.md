@@ -4686,6 +4686,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A start of an agent that fails, and a `Blocked:` line of a form that no skill of the
+  workflow lists, stop the run with `fault.json`, as a stop of the checks script does, so
+  that the run pauses as a problem in Qory. Before, each became a point for a member, some
+  with the fix "Tell the person who runs Qory.".
 - The family of a model id drops a prefix of dotted words, so the verification counts
   `us.anthropic.claude-sonnet-4-5` as the family `claude`. Before, the family was
   `us.anthropic.claude`.

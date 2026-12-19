@@ -13152,9 +13152,16 @@ test('end: when the outbox folder takes no fault.json, the run ends through poin
 test('Failures: a stop of the checks script writes fault.json in place of points', () => {
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
-  assert.ok(text.includes('When `qory.outbox` of the input file is an absolute path, write ' +
-    'that line to `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file ' +
-    'there, and run `<skill folder>/checks.cjs end <folder> --inputs <input file>`.'));
+  assert.ok(text.includes('To stop the run with a line: when `qory.outbox` of the input file ' +
+    'is an absolute path, write the line to `<folder>/fault.json` as `{"reason": "<the line>"}`, ' +
+    'in place of any file there, and run `<skill folder>/checks.cjs end <folder> --inputs ' +
+    '<input file>`.'));
+  // A start that fails and a Blocked: line of no known form are faults of the platform, not
+  // decisions for a member: they stop the run as the checks script does, and no point tells
+  // the member to reach the person who runs Qory.
+  assert.ok(text.includes('For a start that fails, or a "Blocked:" line of a form that no ' +
+    'skill of your workflow lists, stop the run with the line, as for the checks script.'));
+  assert.ok(!text.includes('person who runs Qory'));
   // A refused end leaves fault.json in the artifact folder, and the end hook's end call takes
   // it to the outbox, as stopsOnFault shows: points.json and an escalate would stop that.
   assert.ok(text.includes('Then, also when `end` is refused or fails, write no `points.json`, ' +

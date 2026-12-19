@@ -108,8 +108,8 @@ pushed <output> with review findings left.", so that a member decides on those f
 
 ## Failures
 
-A start that fails and a report with `blocked` end the run as "Points" lists, with a line
-of this section. A draft reviewer's last word is
+A start that fails and a report with `blocked` end the run with a line of this section: as
+"Points" lists, or with `fault.json` where its case says so. A draft reviewer's last word is
 `clean` or `changes-needed`, and every other agent's is `done`. A finding has `person` or
 `writer`, `direction` or `no direction`, and `break` or `no break`; `sentence` comes only
 with `writer`, `no direction` and `no break`.
@@ -131,12 +131,12 @@ words, such as "the check of the proposal before its review". The cause is one o
 - exit 2: "its format checks got arguments that they do not take";
 - exit 3: "its format checks could not read <what, in plain words>".
 
-When `qory.outbox` of the input file is an absolute path, write that line to
-`<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file there, and run
-`<skill folder>/checks.cjs end <folder> --inputs <input file>`. Then, also when `end` is
-refused or fails, write no `points.json`, run no verdict command, and end the session with
-the line of the stop, also under a higher workflow. When `qory.outbox` is no absolute path,
-end as "Points" lists, with the line of the stop and no more calls.
+To stop the run with a line: when `qory.outbox` of the input file is an absolute path,
+write the line to `<folder>/fault.json` as `{"reason": "<the line>"}`, in place of any file
+there, and run `<skill folder>/checks.cjs end <folder> --inputs <input file>`. Then, also
+when `end` is refused or fails, write no `points.json`, run no verdict command, and end the
+session with the line of the stop, also under a higher workflow. When `qory.outbox` is no
+absolute path, end as "Points" lists, with the line of the stop and no more calls.
 
 Before the first push, push nothing and use one of these lines:
 
@@ -150,8 +150,9 @@ Before the first push, push nothing and use one of these lines:
 - Any other case: "<The work> did not finish: <the cause>." The work is what the person
   asked for, in their words, such as "The review of the proposal" or `Change "<its
   title>"`. The cause is what it means for the person, in at most 15 words they know. It
-  names no file, folder, lock, store, step or agent. When running the work again cannot
-  help, put the person's next step in `fix`, such as "Tell the person who runs Qory."
+  names no file, folder, lock, store, step or agent. For a start that fails, or a
+  "Blocked:" line of a form that no skill of your workflow lists, stop the run with the
+  line, as for the checks script.
 
 When the push of `<output>` is still refused after the third attempt, use "The run could not
 push its <output>." When a later step fails, also when you cannot take the time, push
