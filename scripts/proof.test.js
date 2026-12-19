@@ -1388,7 +1388,8 @@ test('prove: a git older than 2.44 is a finding to propose the standard track', 
   fails(got, /^Propose the standard track: the git of this machine is older than 2\.44\. The proof needs git 2\.44 or later, and the machine has git version 2\.30\./);
 });
 
-test('the paths and commits of a proof come from the head that it read, not from a HEAD that moved', () => {
+test('the paths and commits of a proof come from the head that it read, ' +
+  'not from a HEAD that moved', () => {
   const git = require(path.join(SKILL, 'lib/git.cjs'));
   const run = scene(BASE);
   const tree = sh(run.dir, 'rev-parse', 'HEAD^{tree}');
