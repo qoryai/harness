@@ -125,6 +125,12 @@ ac-1": read that log in `.reports/runs/` for why. For "Make the code that the lo
 of ac-1 runs faster, or report to a member.", do that. For `Remove "out/junit.xml" from the
 commit: the locked checks write it.`, do that.
 
+Before the first check of a session, `run` runs the install command of `qory.yaml` once.
+When `run` exits with 3 and its first line starts with "Report to a member that the install
+command", the main session starts no agent and ends as "Points" of `running-a-workflow`
+lists, with one `run_again` point: "The install command of qory.yaml failed, so no check ran." An agent reports
+`Blocked: the install command of qory.yaml failed`.
+
 In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
 lists, the checkout can have Build's commits. Then `run targeted` and `probe` exit 3 with
 "Write each check with "not_run": "branch-commits", and run none: Verify runs each check

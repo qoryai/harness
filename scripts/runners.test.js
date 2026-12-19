@@ -766,15 +766,16 @@ test('run targeted: the first check of a session runs qory.install, then qory.fe
   // A failed install exits 3 with the report first, and runs no fetch and no check. The call
   // again runs the fetch and the check, and no install.
   const other = checkout();
-  write(other, 'tests/a.test.js', "require('fs').appendFileSync(process.env.ORDER, 'check\\n');\n");
+  write(other, 'tests/a.test.js',
+    "require('fs').appendFileSync(process.env.ORDER, 'check\\n');\n");
   set({ install: tool('process.exit(4)'), fetch: [note('fetch')] });
   fs.rmSync(order, { force: true });
   env.HOME = fs.mkdtempSync(path.join(tmp, 'home-'));
   const failed = run(other);
   assert.equal(failed.status, 3, failed.out);
-  assert.equal(failed.lines[0],
-    'Report to a member that the install command failed before run targeted.');
-  assert.match(failed.lines[1], /^ {2}It exited 4\. Its output is in \.reports\/runs\/\S+\.log\. .* is the install command of qory\.yaml\.$/);
+  assert.equal(failed.lines[0], 'Report to a member that the install command of qory.yaml ' +
+    'failed, so no check ran.');
+  assert.match(failed.lines[1], /^ {2}It exited 4\. Its output is in \.reports\/runs\/\S+\.log\.$/);
   assert.equal(fs.existsSync(order), false);
   assert.deepEqual(records(other).map((one) => [one.verb, one.state]), [['install', 'red']]);
   const again = run(other);
@@ -790,6 +791,33 @@ test('run targeted: the first check of a session runs qory.install, then qory.fe
   assert.deepEqual(broken.lines.slice(0, 2), ['Give --inputs the inputs.json that qory wrote ' +
     'for the run.', '  qory.install in inputs.json is a list, not a string, so the install ' +
     'command is unknown.']);
+});
+
+test('run lint: the first check of a session runs qory.install, and no qory.fetch', () => {
+  // Catches: a lint, types or build command that needs the packages of the install, such as
+  // a linter that the install installs, run first in a session without them.
+  const dir = checkout();
+  const home = fs.mkdtempSync(path.join(tmp, 'install-lint-'));
+  const plugin = composed.runHome(home);
+  const inputs = path.join(home, 'inputs.json');
+  const order = path.join(home, 'order.txt');
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  const note = (word) => `${process.execPath} -e ${JSON.stringify(`require('fs')` +
+    `.appendFileSync(${JSON.stringify(order)}, ${JSON.stringify(`${word}\n`)})`)}`;
+  fs.writeFileSync(inputs, JSON.stringify({ ...data, qory: { ...data.qory, commands: LINT,
+    install: note('install'), fetch: [note('fetch')] } }));
+  const env = { QORY_RUN_ID: 'run_1', HOME: fs.mkdtempSync(path.join(tmp, 'home-')) };
+  const lint = call(dir, ['run', 'lint', '--inputs', inputs], { plugin, env });
+  assert.equal(lint.status, 0, lint.out);
+  assert.equal(fs.readFileSync(order, 'utf8'), 'install\n');
+  // The record of lint has an earlier id than that of the install, which runs inside the call.
+  assert.deepEqual(records(dir).map((one) => [one.verb, one.kind, one.state]).sort(),
+    [['install', undefined, 'green'], ['run', 'lint', 'green']]);
+  // The first check that runs the tests fetches, and installs no more.
+  const targeted = call(dir, ['run', 'targeted', '--inputs', inputs, 'tests/a.test.js'],
+    { plugin, env });
+  assert.equal(targeted.status, 0, targeted.out);
+  assert.equal(fs.readFileSync(order, 'utf8'), 'install\nfetch\n');
 });
 
 test('run targeted: green with one test, and a record of the commit, limit and counts', () => {
@@ -1162,7 +1190,8 @@ test('run --start: the install runs in the checkout, not in the copy of the star
   const ran = call(dir, ['run', 'targeted', '--inputs', inputs, '--start', 'tests/a.test.js'],
     { plugin, env });
   assert.equal(ran.status, 0, ran.out);
-  assert.match(ran.lines.at(-1), /^Ran targeted on the start commit [0-9a-f]{12}: green, 1 test\.$/);
+  assert.match(ran.lines.at(-1),
+    /^Ran targeted on the start commit [0-9a-f]{12}: green, 1 test\.$/);
   assert.equal(fs.readFileSync(order, 'utf8'), `${fs.realpathSync(dir)}\n`);
 });
 

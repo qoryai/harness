@@ -510,8 +510,8 @@ const fetchFault = (why) => ({ fetch: null, problem: 'Give --inputs the inputs.j
 const INSTALL = 'install';
 
 // installOf returns { install, problem, more } of qory, the member qory of an inputs.json:
-// install is the command that run runs once per session, before the first check that runs the
-// project's tests, so that the packages it installs are in the session's container. install is
+// install is the command that run runs once per session, before the first check, so that the
+// packages it installs are in the session's container. install is
 // "" for none, also with no member, as from an older qory. A member that is no string gives
 // the problem and more, as fetchOf does.
 function installOf(qory) {

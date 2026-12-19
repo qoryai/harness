@@ -8,13 +8,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The agent's tests find the packages that the install command of `qory.yaml` installs. The
-  verb `run` runs `qory.install` of `inputs.json` once per session, at the top of the
-  checkout, before the fetch commands and the first check that runs the project's tests. An
-  empty or absent `qory.install` runs nothing. A failed install stops the check with a line
-  to report it, as a failed fetch does. Before, only the setup container ran the install
-  command, so packages that it installed outside the working folder were missing in the
-  agent's container.
+- The agent's checks find the packages that the install command of `qory.yaml` installs.
+  The verb `run` runs `qory.install` of `inputs.json` once per session, at the top of the
+  checkout, with the time limit of the full suite, before the first check of any kind and
+  before the fetch commands. An empty or absent `qory.install` runs nothing. A failed
+  install ends the run with the point "The install command of qory.yaml failed, so no check
+  ran." Before, only the setup container ran the install command, so packages that it
+  installed outside the working folder were missing in the agent's container.
 - The `images` plugin of the software factory offers the change command `image`, which
   writes a resized copy of a PNG, JPEG, WebP or GIF image of the checkout with ffmpeg:
   `checks.cjs command image logo.png logo-small.webp 200 50`. Its script refuses a path
