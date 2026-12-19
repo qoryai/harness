@@ -49,9 +49,9 @@ outcome of the change.
 - The summary is the outcome only, written last from the parts. When a part stays open, its
   last sentence names each such part, such as "The start date waits for an answer."
 - The background starts with one paragraph on why the work exists.
-- The proposed solution opens with the recommendation in one sentence, then a table
-  "Alternative" | "Why not" for the alternatives you weighed. Each "Why not" states a cost
-  or a fact.
+- The proposed solution opens with the recommendation in one sentence, then one point per
+  alternative you weighed, `**<alternative>**: <why not>.` Each reason states a cost or a
+  fact.
 - Each part has points, one outcome per point, after its picture when it has one. A single
   change is one sentence, the part's first point.
 

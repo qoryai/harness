@@ -149,7 +149,7 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
 - The proposed solution states outcomes that a person can observe, one direction for each
   part, no steps, not who does the work, and no choice for the person.
 - Each of these is a finding marked `writer`, `no direction` and `no break`:
-  - A "Why not" that rests only on who asked, not on a cost or a fact.
+  - A reason against an alternative that rests only on who asked, not on a cost or a fact.
   - A sentence that repeats the fact of another, except the summary and the recommendation
     on the outcome of the parts, and the old value of a change on the background.
   - A sentence or point that the person can leave out and still decide whether to approve.

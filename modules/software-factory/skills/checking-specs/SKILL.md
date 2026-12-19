@@ -51,9 +51,6 @@ and no `![` or `<img`. Judge the rest:
   changes with another answer.
 - Each exclusion that a person recorded is one point of `## Not in this work item`, which
   no part repeats and no rule contradicts.
-- The spec follows "Markdown documents" of `artifact-text`: a summary of two or three
-  sentences, no table but a grid, a change to something that exists as old → new in its
-  point, and each text that the product shows quoted once, with its translations after it.
 - Each criterion is one checkable statement, none stated as met.
 - No summary, question, rule, point or criterion is on internal work, such as lint, type
   checks, a build, passing tests or CI, also when the ticket asks for it.

@@ -33,7 +33,7 @@ picture, and the rule on its length below replaces the word limit of "Markdown d
 - **Sources:** a page is a link, a file its path, and a file of a further repository the
   folder's path below `.qory/repositories`, a colon and the path. With neither: "No public
   page and no file."
-- **Length:** at most 1,500 words, without `## Sources`.
+- **Length:** at most 1,000 words, without `## Sources`.
 
 ## The acceptance criteria
 

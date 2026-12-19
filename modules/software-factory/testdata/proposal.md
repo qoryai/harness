@@ -12,16 +12,13 @@ Support sends that reply to each customer whose order is delayed. On public holi
 
 Change the hours in the text of the saved reply, and send a corrected reply to customers who got the old hours.
 
-| Alternative | Why not |
-|---|---|
-| Keep the hours in one shared setting | Every saved reply would need a change to read the setting. |
+- **Keep the hours in one shared setting**: every saved reply would need a change to read the setting.
 
 ### Support hours
 
 - **Monday to Friday**: 9:00 to 17:00 → 8:00 to 20:00.
 - **Saturday, Sunday and public holidays**: 9:00 to 17:00 → 8:00 to 20:00.
 - **25 December**: 9:00 to 17:00 → closed.
-
 - If the answer is to leave 25 December out, the reply lists 8:00 to 20:00 every day.
 
 ### Saved reply for delayed orders

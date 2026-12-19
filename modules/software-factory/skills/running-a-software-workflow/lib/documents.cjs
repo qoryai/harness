@@ -13,7 +13,7 @@ module.exports = (lib) => {
   // writing-proposals (SKILL.md:69, 189-193: "Never write a path of the machine").
   // For the spec and the decision record,
   // writing-specs (SKILL.md:33-34: "a file of a further repository the folder's path") and
-  // writing-decisions (SKILL.md:47-48: "A file of a further repository is the folder's path")
+  // writing-decisions (SKILL.md:51-52: "A file of a further repository is the folder's path")
   // state only the form of a file of a further repository, and only
   // checking-specs (SKILL.md:40: "each path of the machine the run is on") and
   // checking-decisions (SKILL.md:48: "each path of the machine the run is on") list paths.

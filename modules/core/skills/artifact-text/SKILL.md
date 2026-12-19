@@ -43,16 +43,16 @@ These rules apply to each Markdown text that members read, such as a document, t
 sets the form of a heading, a line, a section or a table, that form applies, because a
 program or a later step reads it.
 
-- Put the point first: a summary of one to three sentences, or the first sentence of a
-  short text.
+- Put the point first: a summary, or the first sentence of a short text.
 - In a text of more than one part, give each part a heading, and write it as short points,
   one fact per point.
-- Write the key words of a point or a sentence in bold.
-- Quote the words of a person or a text that the product shows once, in double quotes.
-  Quote a text of more than one sentence on a line of its own that starts with `>`.
-- Use a table only for a grid: two or more items compared on two or more attributes. Write
-  no column of how things are today next to one of how they are after, and no "None" or
-  "Not stated" for what is new.
+- Write the key words of each point and of the summary in bold.
+- Quote each text that the product shows, and the words of a person, once, in double
+  quotes, with each translation in brackets after it. Quote a text of more than one sentence
+  on a line of its own that starts with `>`.
+- Use a table only for a grid, as `simple-communication` lists. Write no column of how
+  things are today next to one of how they are after, and no "None" or "Not stated" for what
+  is new.
 - Keep every fact that the reader needs: these rules change the form, never the content.
 
 ## Markdown documents
@@ -68,8 +68,6 @@ lists its sections and parts. A part is one piece of the work.
   screen, an email or a form.
 - Write a change to something that exists in its point, as the old value, an arrow and the
   new value: 9:00 to 17:00 → 8:00 to 20:00.
-- Quote each text that the product shows to people in the language of the document, with
-  each translation in brackets after it.
 - State each fact once.
 - Keep it to at most 450 words, without the background after its first paragraph, the
   diagrams, the wireframes, the tables and the sections that its skill leaves out.

@@ -3643,9 +3643,8 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
         'version, such as a framework\'s router, or the new version of the main package ' +
         'requires it at a version that the target\'s version does not meet.',
       'Never decide that packages move together from their names alone',
-      'Never ask about it, in an open or a decided question, and never offer an option, an ' +
-        'alternative or a row of the table "Alternative" and "Why not" that keeps it at its ' +
-        'old version.',
+      'Never ask about it, in an open or a decided question, and never offer an option or an ' +
+        'alternative that keeps it at its old version.',
       'Read the release notes and the requirements of the main package\'s new version for a ' +
         'blocker. Check no other package one by one',
       'The proposal lists each main package and each pair that moves, and no other package.',
@@ -3716,7 +3715,7 @@ test('a move to newer versions: Explore gives the direction, and Shape names eve
   const GUARD = /A web query or a fetched address .*? or an address you found in the target\./;
   const guard = (file) => GUARD.exec(read(file))[0];
   assert.equal(guard('agents/spec-writer.md'), guard('agents/proposal-writer.md'));
-  // The spec of the example passes the checks: a Versions part with a row per package, a
+  // The spec of the example passes the checks: a Versions part with a point per package, a
   // setting in another part, and a possible conflict in the background.
   const versions = '\n### Versions\n\n- **Framework**: 4.1.3 → 4.2.0\n' +
     '- **Router**, moves with the framework: 4.1.3 → 4.2.0\n' +

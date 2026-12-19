@@ -2856,9 +2856,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   product shows is quoted once, in the language of the document, with each translation in
   brackets after it. A spec's exclusions are the points of one section,
   `## Not in this work item`, before `## Sources`, in place of `Stays:` points in each part,
-  and a spec has at most 1,500 words without its sources. A `### Versions` part and a
+  and a spec has at most 1,000 words without its sources. A `### Versions` part and a
   proposal's move to newer versions list each package as old → new. A proposal part needs
-  no picture.
+  no picture, and its alternatives are points, `**<alternative>**: <why not>.`, in place of
+  the table "Alternative" | "Why not". A decision record opens with `## Summary` of two or
+  three sentences.
 - Every Markdown text that members read follows the section "Markdown that members read" of
   `artifact-text`: the point first, a heading per part with short points, bold key words,
   quotes set apart, and a table only for a grid, with no column of how things are today and

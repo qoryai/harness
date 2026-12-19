@@ -60,6 +60,7 @@ the Mermaid blocks, the links, each path of the machine the run is on, and each 
   tasks, and settles nothing that only a person can settle.
 - Nothing in the record comes from no source, and no text contains an assumption.
 - A public page is a link, and a file is its path, with no link.
-- The record has no wireframe and no table.
+- The record opens with `## Summary` of two or three sentences, and has no wireframe and
+  no table.
 - A diagram follows "Pictures" of `writing-decisions` and ${qory:skills/visuals}, and
   matches the decision's items. A diagram of a system's architecture is a finding.

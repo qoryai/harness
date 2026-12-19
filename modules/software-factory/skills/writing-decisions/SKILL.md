@@ -26,6 +26,10 @@ Write the record in `decision-record.md` at the top of the artifact folder.
 Use this form, in this order:
 
 ```markdown
+## Summary
+
+<two or three sentences on the choices, with the key words in bold>
+
 ## Decisions
 
 ### `decision-1`: <the choice, in a few words>
@@ -78,11 +82,11 @@ work that differ in what they cost later.
 
 ## Pictures
 
-These rules replace those on pictures, parts and summary of "Markdown documents" in
-`artifact-text`. The record has only `## Decisions`, no table, no wireframe,
-and no `![` or `<img`, code blocks and diagrams included: write `\![` outside code for a
-literal `![`. A decision has at most one diagram, and the record at most 2. The 450 words
-leave out the diagrams.
+These rules replace those on pictures and parts of "Markdown documents" in `artifact-text`.
+The record has only `## Summary` and `## Decisions`, no table, no wireframe, and no `![` or
+`<img`, code blocks and diagrams included: write `\![` outside code for a literal `![`. A
+decision has at most one diagram, and the record at most 2. The 450 words leave out the
+diagrams.
 
 - A decision has a diagram only to show a change in how two parts call each other, or in a
   flow of states.
