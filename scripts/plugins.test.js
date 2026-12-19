@@ -49,15 +49,10 @@ test(
   for (const name of NAMES) {
     const manifest = fs.readFileSync(path.join(PLUGINS, name, 'qory-module.yaml'), 'utf8');
     assert.match(manifest, new RegExp(`^name: ${name}$`, 'm'), name);
-    // pnpm declares the npm registry, for its change commands add and update and its install
-    // command, and playwright the hosts of its fetch of Chromium. A declared host opens
-    // nothing: the policy of the run sets the hosts.
-    const egress = { pnpm: 'registry\\.npmjs\\.org',
-      playwright: 'cdn\\.playwright\\.dev, storage\\.googleapis\\.com, ' +
-        'playwright\\.download\\.prss\\.microsoft\\.com' }[name] || '';
-    assert.match(manifest, new RegExp(`^egress: \\[${egress}\\]$`, 'm'), name);
-    // Only playwright fetches binaries, with the Playwright that the project installed.
-    assert.equal(/^fetch:/m.test(manifest), name === 'playwright', name);
+    // Only pnpm declares a host: the npm registry, for its change commands add and update and
+    // its install command. A declared host opens nothing: the policy of the run sets the hosts.
+    assert.match(manifest, name === 'pnpm' ? /^egress: \[registry\.npmjs\.org\]$/m
+      : /^egress: \[\]$/m, name);
     assert.equal(exported.get(name), `software-factory/plugins/${name}`,
       `qory.yaml exports no module ${name} at its folder`);
     // Only pnpm sets variables: the store folder, by the name of pnpm 10 and of pnpm 11.
@@ -65,8 +60,6 @@ test(
   }
   assert.match(fs.readFileSync(path.join(PLUGINS, 'pnpm/qory-module.yaml'), 'utf8'),
     /^env:\n {2}npm_config_store_dir: \/tmp\/pnpm-store\n {2}pnpm_config_store_dir: \/tmp\/pnpm-store\n$/m);
-  assert.match(fs.readFileSync(path.join(PLUGINS, 'playwright/qory-module.yaml'), 'utf8'),
-    /^fetch:\n {2}- node_modules\/\.bin\/playwright install chromium\n$/m);
   // Only nextjs provides an agent: one member of the group reviewers.
   for (const name of NAMES) {
     const manifest = fs.readFileSync(path.join(PLUGINS, name, 'qory-module.yaml'), 'utf8');

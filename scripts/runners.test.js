@@ -675,46 +675,6 @@ test('run targeted: in a run that a person starts, it reads the inputs.json of t
   assert.equal(lastRecord(dir).state, 'green');
 });
 
-test('run targeted: the first check of a session runs qory.fetch, and the next one not', () => {
-  // Catches: a session whose tests run without the binaries of a tool, such as its browsers,
-  // that the setup of the run fetched to another HOME, and a fetch before every check.
-  const dir = checkout();
-  const home = fs.mkdtempSync(path.join(tmp, 'fetch-'));
-  const plugin = composed.runHome(home);
-  const inputs = path.join(home, 'inputs.json');
-  const fetched = path.join(home, 'fetched.txt');
-  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
-  const tool = (code) => `${process.execPath} -e ${JSON.stringify(code)}`;
-  data.qory.fetch = [tool(`require('fs').appendFileSync(${JSON.stringify(fetched)}, ` +
-    "process.cwd() + '\\n')")];
-  fs.writeFileSync(inputs, JSON.stringify(data));
-  const env = { QORY_RUN_ID: 'run_1', HOME: fs.mkdtempSync(path.join(tmp, 'home-')) };
-  const run = (at = dir) => call(at, ['run', 'targeted', '--inputs', inputs, 'tests/a.test.js'],
-    { plugin, env });
-  const first = run();
-  assert.equal(first.status, 0, first.out);
-  assert.equal(fs.readFileSync(fetched, 'utf8'), `${fs.realpathSync(dir)}\n`);
-  const fetch = records(dir).find((one) => one.verb === 'fetch');
-  assert.deepEqual([fetch.before, fetch.state, fetch.fetch.length],
-    ['run targeted', 'green', 1]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(env.HOME, '.cache', 'qory',
-    'fetched.json'), 'utf8')).state, 'green');
-  // The marker is in HOME: another checkout with the same HOME fetches nothing.
-  const second = run(checkout());
-  assert.equal(second.status, 0, second.out);
-  assert.equal(fs.readFileSync(fetched, 'utf8'), `${fs.realpathSync(dir)}\n`);
-  // A failed fetch, in a new HOME, exits 3 with the report first, and runs no check.
-  const other = checkout();
-  data.qory.fetch = [tool('process.exit(4)')];
-  fs.writeFileSync(inputs, JSON.stringify(data));
-  env.HOME = fs.mkdtempSync(path.join(tmp, 'home-'));
-  const failed = run(other);
-  assert.equal(failed.status, 3, failed.out);
-  assert.equal(failed.lines[0], 'Report to a member that a fetch failed before run targeted.');
-  assert.match(failed.lines[1], /^ {2}It exited 4\. Its output is in \.reports\/runs\/\S+\.log\. /);
-  assert.deepEqual(records(other).map((one) => [one.verb, one.state]), [['fetch', 'red']]);
-});
-
 test('run targeted: green with one test, and a record of the commit, limit and counts', () => {
   const dir = checkout();
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js']);
@@ -1123,16 +1083,6 @@ test('run targeted: on the fast track, it runs the test command of qory.yaml onc
   const record = lastRecord(dir);
   assert.deepEqual([record.kind, record.command, record.build_plan, record.paths,
     record.limit_minutes, record.counts], ['targeted', 'node tool/lint.js', null, [], 60, null]);
-  // With qory.fetch in the home, the first run fetches once, in the checkout.
-  const home = fetchHome(JSON.parse(fs.readFileSync(inputs, 'utf8')));
-  for (let at = 0; at < 2; at += 1) {
-    const ran = call(dir, ['run', 'targeted', '--inputs', home.inputs], { plugin: home.plugin,
-      env: home.env });
-    assert.equal(ran.status, 0, ran.out);
-  }
-  assert.equal(fs.readFileSync(home.fetched, 'utf8'), `${fs.realpathSync(dir)}\n`);
-  assert.deepEqual(records(dir).filter((one) => one.verb === 'fetch')
-    .map((one) => [one.before, one.state]), [['run targeted', 'green']]);
   // Its exit status is the result, and no line points at a plan.
   const red = call(dir, ['run', 'targeted', '--inputs', inputs], { env: { FAKE_LINT: '1' } });
   assert.equal(red.status, 0, red.out);
@@ -3526,21 +3476,6 @@ function lockedCheckout(more = {}, plan = PLAN()) {
   return dir;
 }
 
-// fetchHome returns { plugin, inputs, env, fetched } of the home of a run, whose inputs.json,
-// at inputs, has the members of data and qory.fetch: a command that adds the folder it runs in
-// to the file fetched. env has a new HOME, where the marker of the fetch goes.
-function fetchHome(data = { qory: {} }) {
-  const home = fs.mkdtempSync(path.join(tmp, 'fetch-home-'));
-  const plugin = composed.compose(home);
-  const inputs = path.join(home, 'inputs.json');
-  const fetched = path.join(home, 'fetched.txt');
-  const code = `require('fs').appendFileSync(${JSON.stringify(fetched)}, process.cwd() + '\\n')`;
-  composed.writeInputs(inputs, { ...data, qory: { run_id: 'run_1', harness_extensions: {},
-    start_commits: [], start_artifacts: '', ...data.qory,
-    fetch: [`${process.execPath} -e ${JSON.stringify(code)}`] } });
-  return { plugin, inputs, env: { HOME: fs.mkdtempSync(path.join(tmp, 'home-')) }, fetched };
-}
-
 test('run locked: runs each check of the lock once and records each, green when all pass', () => {
   const dir = lockedCheckout();
   const got = call(dir, ['run', 'locked']);
@@ -3556,19 +3491,6 @@ test('run locked: runs each check of the lock once and records each, green when 
   assert.deepEqual(lastRecord(dir).checks.map((check) => check.criterion), ['ac-2']);
   assert.equal(call(dir, ['run', 'locked', 'ac-9']).status, 3);
   assert.equal(call(dir, ['run', 'locked', '../x']).status, 2);
-  // With qory.fetch in the home of a Build run, the first run fetches once, in the checkout.
-  const fetching = lockedCheckout();
-  const build = verifyRun(fetching, { steps: false });
-  const data = JSON.parse(fs.readFileSync(path.join(build.home, 'inputs.json'), 'utf8'));
-  const home = fetchHome(data);
-  const env = { ...build.env, ...home.env, QORY_HARNESS_HOME: path.dirname(home.inputs) };
-  for (let at = 0; at < 2; at += 1) {
-    const ran = call(fetching, ['run', 'locked'], { env });
-    assert.equal(ran.status, 0, ran.out);
-  }
-  assert.equal(fs.readFileSync(home.fetched, 'utf8'), `${fs.realpathSync(fetching)}\n`);
-  assert.deepEqual(records(fetching).filter((one) => one.verb === 'fetch')
-    .map((one) => [one.before, one.state]), [['run locked', 'green']]);
 });
 
 test('run locked: refuses a commit that tracks a file in .reports/', () => {

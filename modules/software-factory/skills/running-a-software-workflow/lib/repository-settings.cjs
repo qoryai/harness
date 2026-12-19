@@ -475,37 +475,7 @@ function commands({ inputs, top, env, folder = '.' }) {
   return { commands: value, problem: null, more: [] };
 }
 
-// The member of qory in inputs.json with the fetch commands of the composed modules: the key
-// fetch of each qory-module.yaml, in the order of the compose.
-const FETCH = 'fetch';
-
-// fetch returns { fetch, problem, more } of the file inputs, the path that --inputs takes:
-// fetch is the list of commands that fetch the binaries of a tool, such as its browsers, for
-// the version that the install installed. The install of a locked step runs them, the verb
-// command after it changes a lockfile, and run before the first check of a session that runs
-// the project's tests. fetch is [] for none. A file that cannot be read, or a member that is
-// no list, gives the problem and more, as commands does.
-function fetch({ inputs, top, env }) {
-  const got = readQory(top, inputs, env);
-  return got.problem ? fetchFault(got.problem) : fetchOf(got.qory || {});
-}
-
-// fetchOf returns what fetch returns for qory, the member qory of an inputs.json.
-function fetchOf(qory) {
-  const value = qory[FETCH];
-  if (value === undefined) return { fetch: [], problem: null, more: [] };
-  if (!Array.isArray(value)) {
-    return fetchFault(`qory.${FETCH} in ${INPUTS} is ${kindOf(value)}, not a list`);
-  }
-  return { fetch: value, problem: null, more: [] };
-}
-
-// fetchFault returns what fetch returns for an inputs.json that cannot be read, for why.
-const fetchFault = (why) => ({ fetch: null, problem: 'Give --inputs the inputs.json that ' +
-  'qory wrote for the run.', more: [`${why}, so the fetch commands of the modules are unknown.`] });
-
 module.exports = {
   INPUTS, REPORT, PLACE, LOADED, MAX_INPUTS, check, loadSchema, paths, read, readInputs, readQory,
-  parseQory, readJson, setting, kindOf, isMap, entryExtensions, commands, fetch,
-  fetchOf,
+  parseQory, readJson, setting, kindOf, isMap, entryExtensions, commands,
 };

@@ -16,7 +16,6 @@ factory](../../../../docs/extend.md#use-a-plugin-of-the-software-factory) shows.
 |---|---|---|
 | [`playwright-tests`][] | role note | Role locators, `baseURL` from the app's address and no fixed waits. |
 | [`check-commands.json`][] | checks | `targeted` runs listed test files. |
-| [`qory-module.yaml`][] | fetch | Fetches the Chromium build that the installed Playwright needs. |
 
 The role note is for the developer, the debugger, the acceptance check writer and the
 reviewers, on `*.spec.ts`, `e2e/` folders and `playwright.config.*`. The command runs
@@ -24,12 +23,5 @@ reviewers, on `*.spec.ts`, `e2e/` folders and `playwright.config.*`. The command
 lockfile that your checkout tracks, and writes its result as JUnit XML. For the result file
 and the limits of the rows, read [Playwright check commands](docs/check-commands.md).
 
-The fetch runs `node_modules/.bin/playwright install chromium` in your checkout after each
-install, after an add or update that changes the lockfile, and once per session before the
-first test check. It runs the Playwright that your project installed. It downloads from
-`cdn.playwright.dev`, `storage.googleapis.com` and `playwright.download.prss.microsoft.com`,
-which the policy of the run must allow.
-
 [`playwright-tests`]: skills/playwright-tests/SKILL.md
 [`check-commands.json`]: check-commands.json
-[`qory-module.yaml`]: qory-module.yaml

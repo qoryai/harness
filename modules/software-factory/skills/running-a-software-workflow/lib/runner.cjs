@@ -793,35 +793,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result };
   }
 
-  // fetch runs command, a fetch command of a composed module, once in cwd, for at most minutes
-  // and never past cap, with its output in log, a file of .reports/runs/. when says when it
-  // runs, such as "after command add". It returns { state, findings, result }: green only when
-  // it exits 0. The fix of a red fetch is a report: each fetch runs once, so a call again runs
-  // none.
-  function fetch({ cwd, when, command, minutes, log, env, minuteMs = 60000, cap = Infinity,
-    proc }) {
-    const limitMs = minutes * minuteMs;
-    const capped = cap < Date.now() + limitMs;
-    const result = execute({ cwd, command, paths: [],
-      limitMs: Math.max(Math.min(limitMs, cap - Date.now()), 1), log, env, proc });
-    const cause = (text) => [`Report to a member that a fetch failed ${when}.`,
-      `${text} ${lib.cut(command, 60)} fetches the binaries of the installed versions.`];
-    const reason = exitReason({
-      timeout: (most) => cause(ranPast(most)),
-      capped: () => cause(CAPPED),
-      error: (why) => cause(`It could not start (${why}).`),
-      missing: (exit) => cause(`The shell exited ${exit}, so the program does not exist or ` +
-        'cannot run.'),
-      signal: (signal) => cause(`It ended on the signal ${signal}.`),
-      escaped: (count) => cause(`${count === 1 ? '1 process' : `${count} processes`} of the ` +
-        'command still ran after SIGKILL.'),
-    }, result, minutes, capped) || (result.exit === 0 ? null
-      : cause(`It exited ${result.exit}. Its output is in .reports/runs/` +
-        `${path.basename(log)}.`));
-    return { state: reason ? 'red' : 'green', ...found(reason ? [reason] : []), result };
-  }
-
-  return { targeted, fast, locked, readStep, change, fetch, judge, planWords, relative, capOf,
+  return { targeted, fast, locked, readStep, change, judge, planWords, relative, capOf,
     RESERVE_MS };
 };
 
