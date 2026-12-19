@@ -686,7 +686,7 @@ module.exports = (lib) => {
     return { app: result.app, run: run || null, log };
   }
 
-  return { preflight, runScript, toolCheck, typedKey, scriptLimitMs, serveOf, serveStart, demoScripts,
-    appStarted,
-    pointOf, joined, signInMs, withCause, moduleFolders, MAX_MS, RUN_BUDGET_MS, STOP_MS };
+  return { preflight, runScript, toolCheck, typedKey, scriptLimitMs, serveOf, serveStart,
+    demoScripts, appStarted, pointOf, joined, signInMs, withCause, moduleFolders, MAX_MS,
+    RUN_BUDGET_MS, STOP_MS };
 };

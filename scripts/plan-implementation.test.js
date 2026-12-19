@@ -529,7 +529,7 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
   assert.match(text, /never write an\s+id alone, such as `AC-1` or `ac-1`/);
   assert.match(text, /each Check path of a test file is also in the Files of the same row/);
   assert.match(text, /line `App address: <address>`/);
-  assert.match(text, /The Commands table keeps\s+its six columns/);
+  assert.match(text, /The Commands table keeps\s+its seven columns/);
   assert.match(text, /at most 7 deliverables/);
   // The checks script finds an App address line with no serve command, and the reverse.
   assert.ok(skill('checking-build-plans').replace(/\s+/g, ' ').includes('the line `App ' +
@@ -2848,7 +2848,7 @@ test('the example plan of planning-builds passes the check of build-plan, with i
   // The Summary has the line of the address, outside a code block, with an http address.
   assert.match(EXAMPLE, /\n\nApp address: `https?:\/\/[^\s`]+`\n/);
   assert.match(EXAMPLE, /\n\| serve \| `[^`]+` \| none \| /);
-  // The Commands table keeps its six columns.
+  // The Commands table keeps its seven columns.
   assert.ok(EXAMPLE.includes('| Kind | Command | Test files | Result file | Result format | ' +
     'Rerun | Source |\n|---|---|---|---|---|---|---|\n'));
   // Each Criteria cell is the id and the quoted first sentence, never a bare id.

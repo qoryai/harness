@@ -143,7 +143,8 @@ function readDemoSurface(plugin, verb, trusted) {
     }
   }
   return { module, surface: demo.surface, skill: demo.skill, address: { ...demo.address },
-    scriptSchema, replay: trustedReplay.file, references: { scriptSchema: demo.script_schema, replay: demo.replay } };
+    scriptSchema, replay: trustedReplay.file,
+    references: { scriptSchema: demo.script_schema, replay: demo.replay } };
 }
 
 // reach returns { reached, unknown } for the paths of a change. For each module, the first of

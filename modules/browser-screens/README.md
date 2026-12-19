@@ -17,8 +17,8 @@ The `software` stack has this module. Without it, a stack has no agent for the r
 |---|---|---|
 | [`scripting-demos`][] | skill | Writes, runs and freezes a demo script per scenario. |
 | [`browser-demo-author`][] | agent | Writes the browser actions of one demo script. |
-| [`surface-rules.json`][] | demo surface | Names the skill, the browser actions and the replay program of the demo scripts. |
-| [`browser-actions.schema.json`][] | schema | The actions of a demo script: open, click, type, press and wait. |
+| [`surface-rules.json`][] | demo surface | Names the demo skill, actions and replay. |
+| [`browser-actions.schema.json`][] | schema | The actions of a demo script. |
 | [`settings.json`][] | settings | Lets Claude Code use the skill and the agent. |
 | [`step-roles.json`][] | data | Lists the skill and the role of a `script:` step. |
 

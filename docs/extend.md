@@ -351,10 +351,12 @@ A demo surface is the part of the product that the demo scripts of Build run on,
   and an open is `{"do": "open", "url": "<url>"}`.
 
 `demo surface` prints the demo surface of the composed harness. Two modules with
-`demo_surface`, a reference to no file, a `skill` with no `SKILL.md` in the module, or a
-`pattern` that is no regular expression stop the checks with exit 3 and "Fix the surface
-rules of a module, then compose the harness with qory again." With no demo surface, `demo
-check` exits 1 with "Add a module with a demo surface to the stack."
+`demo_surface` stop the checks with exit 3 and "Keep demo_surface in the surface rules of one
+module, then compose the harness with qory again." A reference to no file, a `skill` with no
+`SKILL.md` in the module, or a `pattern` that is no regular expression stop the checks with
+exit 3 and "Fix the surface rules of a module, then compose the harness with qory again."
+With no demo surface, `demo check` exits 1 with "Add a module with a demo surface to the
+stack."
 
 ## Change the lists of the fast track
 

@@ -483,12 +483,9 @@ module.exports = (lib) => {
 
   return {
     demoAddress, fitsAddress, surfaceAddress, offeredCommands, lineText, moduleSource,
-    checkoutFiles, isTop,
-    sharedFile, placeholders,
-    testsRule,
-    testFiles, COMMAND_COLUMNS, PLACEHOLDER, RERUN_FIELDS, rerunFields, moduleRows, applies,
-    listed,
-    CHANGE_FILE, APP_IMAGES_FILE, fileLabel,
+    checkoutFiles, isTop, sharedFile, placeholders, testsRule, testFiles, COMMAND_COLUMNS,
+    PLACEHOLDER, RERUN_FIELDS, rerunFields, moduleRows, applies, listed, CHANGE_FILE,
+    APP_IMAGES_FILE, fileLabel,
     // The kinds whose row has Test files and whose command may have a placeholder, in words
     // with a verb, as kindWords returns them.
     testKinds: (verb) => kindWords([...BY_TESTS], verb),

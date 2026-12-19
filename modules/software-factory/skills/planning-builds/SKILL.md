@@ -134,7 +134,7 @@ command, so never ask a person for it.
 With a `serve` command, the Summary has the line `App address: <address>`, outside a code
 block, with the address in backticks. `demo surface` prints the kind of address: with `url`,
 an `http` or `https` address; with `pattern`, an address that the pattern matches; with
-`none`, no line. The Commands table keeps its six columns.
+`none`, no line. The Commands table keeps its seven columns.
 
 ## An example
 
@@ -157,7 +157,7 @@ App address: `http://localhost:3000/`
 
 | Kind | Command | Test files | Result file | Result format | Rerun | Source |
 |---|---|---|---|---|---|---|
-| targeted | `npm test --` | `tests/**` | `reports/junit.xml` | `junit` | none | found: `package.json:7` |
+| targeted | `npm test --` | `tests/**` | `junit.xml` | `junit` | none | found: `package.json:7` |
 | serve | `npm run dev` | none | none | none | none | found: `package.json:6` |
 ```
 
