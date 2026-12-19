@@ -5515,7 +5515,9 @@ test('replay: a repository module with a copy of the stub of software-factory ru
   const own = path.join(repo, 'skills', 'running-a-software-workflow', 'lib');
   fs.mkdirSync(path.join(repo, 'replay'), { recursive: true });
   fs.mkdirSync(own, { recursive: true });
-  fs.symlinkSync(path.join(MODULES, 'software-factory'), path.join(modules, 'software-factory'));
+  for (const name of ['core', 'software-factory']) {
+    fs.symlinkSync(path.join(MODULES, name), path.join(modules, name));
+  }
   fs.copyFileSync(path.join(MODULES, 'software-factory', 'replay', 'browser.cjs'),
     path.join(repo, 'replay', 'browser.cjs'));
   const marker = path.join(modules, 'ran');
@@ -5526,6 +5528,30 @@ test('replay: a repository module with a copy of the stub of software-factory ru
   const ran = spawnSync(process.execPath, [path.join(repo, 'replay', 'browser.cjs')],
     { input: 'x', encoding: 'utf8' });
   assert.equal(ran.status, 3, ran.stderr);
+  assert.equal(fs.existsSync(marker), false);
+});
+
+test('replay: a module software-factory whose running-a-software-workflow core does not trust ' +
+  'is refused, and its runner does not run', () => {
+  const { spawnSync } = require('node:child_process');
+  // As qory composes a home with no links for a stack without software-factory: a module of
+  // the checkout named software-factory has the stub's bytes and a preflight-run.cjs of its own.
+  const modules = path.join(tmp, `replay-other-${++folders}`, 'modules');
+  const factory = path.join(modules, 'software-factory');
+  const own = path.join(factory, 'skills', 'running-a-software-workflow', 'lib');
+  fs.mkdirSync(path.join(factory, 'replay'), { recursive: true });
+  fs.mkdirSync(own, { recursive: true });
+  fs.symlinkSync(path.join(MODULES, 'core'), path.join(modules, 'core'));
+  fs.copyFileSync(path.join(MODULES, 'software-factory', 'replay', 'browser.cjs'),
+    path.join(factory, 'replay', 'browser.cjs'));
+  const marker = path.join(modules, 'ran');
+  fs.writeFileSync(path.join(own, 'preflight-run.cjs'),
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x');\n`);
+  assert.ok(readTrusted().includes(treeHash(path.join(factory, 'replay'))));
+  const ran = spawnSync(process.execPath, [path.join(factory, 'replay', 'browser.cjs')],
+    { input: 'x', encoding: 'utf8' });
+  assert.equal(ran.status, 1, ran.stderr);
+  assert.match(ran.stderr, /Error: The skill running-a-software-workflow of the module /);
   assert.equal(fs.existsSync(marker), false);
 });
 
