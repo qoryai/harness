@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { Missing, jsonKind } = require('./base.cjs');
+const { Missing, isObject, jsonKind } = require('./base.cjs');
 const { pluginHome } = require('./plugin.cjs');
 
 // The file that qory writes in the harness home of a run.
@@ -78,4 +78,13 @@ function runQory(io, verb) {
   return qory;
 }
 
-module.exports = { runId, runQory };
+// reviewReports returns qory.review_session.reports of qory, the member qory of an inputs.json,
+// when it is an absolute path, else null: the reports folder of a review session, the one
+// folder that its main agent writes, and so the folder of its points.json.
+function reviewReports(qory) {
+  const reports = isObject(qory) && isObject(qory.review_session)
+    ? qory.review_session.reports : null;
+  return typeof reports === 'string' && path.isAbsolute(reports) ? reports : null;
+}
+
+module.exports = { reviewReports, runId, runQory };

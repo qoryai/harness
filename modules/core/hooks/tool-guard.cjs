@@ -18,7 +18,8 @@
 //   outside the artifact folder. A reviewer of a change and the agent of a hook, which qory
 //   starts as the main agent of its session with qory.review or qory.hook_session in
 //   $QORY_HARNESS_HOME/inputs.json, write their report outside the artifact folder, so this
-//   rule does not apply there.
+//   rule does not apply there. The main agent of a review session also writes points.json
+//   and its lists in qory.review_session.reports, as sessionNote reads them.
 // An agent writes its own report file, <artifacts>/.reports/<agent>-<n>.md, with a write of
 // form file or a patch of reportPatch's form, past the writes key of its file, as ownReport
 // reads the call, and no report file of another agent. A reviewer, an agent whose name ends in
@@ -2583,7 +2584,8 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // The main session of a reviewer, which qory starts with qory.review or qory.hook_session in
   // inputs.json, writes its report outside the artifact folder.
   if (agent || reviewerSession(env)) return null;
-  const outside = paths.find((full) => !artifacts || !inside(full, artifacts));
+  const outside = paths.find((full) => (!artifacts || !inside(full, artifacts)) &&
+    !sessionNote(full, env, fold));
   if (!outside) return null;
   if (!artifacts) {
     return `${LINKED}${folder(root, env, runFolder)} is a link; this call writes ${outside}.`;
@@ -3504,6 +3506,20 @@ function reviewerReport({ call, env, name, cwd, artifacts, fold }) {
   if (above.unsure || !(step || review)) return false;
   const stat = disk.lstat(path.join(above.real, file));
   return !stat || (stat.isFile() && stat.nlink === 1);
+}
+
+// The files that the main agent of a review session writes in its reports folder: its points
+// and the lists of the changed files of workflow-review-implementation.
+const SESSION_NOTES = ['points.json', 'changed-files.txt', 'folder-paths.txt'];
+
+// sessionNote reports whether full, a real path, is a file of SESSION_NOTES in the reports
+// folder of a review session, qory.review_session.reports. The reports of its reviewers,
+// <name>.json, stay theirs. fold compares the folders.
+function sessionNote(full, env, fold) {
+  const session = (qoryInputs(env) || {}).review_session;
+  const reports = session && typeof session.reports === 'string' ? real(session.reports) : null;
+  return reports !== null && fold(path.dirname(full)) === fold(reports) &&
+    SESSION_NOTES.includes(path.basename(full));
 }
 
 // reportFileOf returns the first of paths, the paths that a call writes, real or as written,

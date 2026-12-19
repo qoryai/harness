@@ -4622,6 +4622,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A review session writes `points.json` and the lists of the changed files in its reports
+  folder, `qory.review_session.reports`, the one folder it may write. `check points`, the end
+  check and the tool guard read them there. Before, the writes in the artifact folder were
+  denied, so the session could not end with its points.
 - `checks.cjs resume` goes through in a working folder with no git checkout, such as the
   empty folder of a review session, and records no head for it. Before, it exited 3, so the
   review session started no reviewer.

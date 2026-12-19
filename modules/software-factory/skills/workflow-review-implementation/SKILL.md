@@ -126,8 +126,8 @@ ${qory:agents/acceptance-reviewer}.
    - For any other file with no `+++ ` line, take the path of
      `diff --git a/<path> b/<path>`.
 
-   Write each path once, one per line, to `<folder>/.notes/changed-files.txt`, which is
-   `<paths>`. Also write them to `<folder>/.notes/folder-paths.txt`, which is `<folder
+   Write each path once, one per line, to `<reports>/changed-files.txt`, which is
+   `<paths>`. Also write them to `<reports>/folder-paths.txt`, which is `<folder
    paths>`: a path of the diff at `qory.review_session.diff` as it is, and a path of an
    entry as `<name>: <path>`. When a diff cannot be
    read, end as "Failures" lists, with "The review of the change did not start, because its

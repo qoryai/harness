@@ -66,8 +66,9 @@ const reviewComments = require('../types/review-comments.cjs');
 //   core, reviewer, check and hook, as an object from each kind to its label, the word that a
 //   line shows before the name of the source. Each kind is added once, by one skill;
 // - end(io): more results of the end check, each { line, point, item } as lib/end.cjs lists
-//   them, where io is the io of end with root, the artifact folder, and failed, the count of
-//   the failed checks before this one. One skill at most adds it;
+//   them, where io is the io of end with root, the artifact folder, points, the path of the
+//   session's points.json, and failed, the count of the failed checks before this one. One
+//   skill at most adds it;
 // - ends_without_verdict: the names of the workflows whose session ends with no verdict at
 //   the third failed end check, when it recorded no verdict and wrote no points.json, in a
 //   round of its loop before the last: the end check then writes no points.json and sends no

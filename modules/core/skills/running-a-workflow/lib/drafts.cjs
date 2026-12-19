@@ -17,8 +17,9 @@ function allowed(def, name) {
 
 // draftFile returns the real path of file, a file given to check or push: never a link, which
 // could point a push at any file of the machine, a file that exists, in a check under root,
-// the artifact folder, and no folder. It throws Missing with the fix for any other file.
-function draftFile(mode, root, file) {
+// the artifact folder, or right in also, a folder that the check of points takes too, and no
+// folder. It throws Missing with the fix for any other file.
+function draftFile(mode, root, file, also = null) {
   let real;
   try {
     if (fs.lstatSync(file).isSymbolicLink()) {
@@ -29,7 +30,7 @@ function draftFile(mode, root, file) {
     if (error instanceof Missing) throw error;
     throw new Missing(`Name a file that exists.\n${file} does not exist.`);
   }
-  if (mode === 'check' && !inside(real, root)) {
+  if (mode === 'check' && !inside(real, root) && !(also && path.dirname(real) === also)) {
     throw new Missing(`Name a file under the artifact folder.\n${file} is not under ${root}.`);
   }
   if (!fs.statSync(real).isFile()) throw new Missing(`Name a file.\n${file} is not a file.`);
@@ -46,6 +47,8 @@ function draftFile(mode, root, file) {
 // extensions. clone is the folder of push --clone, or none. env is the io.env of the verb,
 // from which the check of a type reads the key shapes, as Context.env; a call without env, or
 // with a null env, is a fault of the harness.
+// place.reports, when set, is the real path of the reports folder of a review session, whose
+// points.json the check of points takes, as lib/run-id.cjs (reviewReports) reads it.
 // place.spawn, when set, replaces spawnSync for the calls of qory of the check, and
 // place.walled replaces walled of lib/base.cjs, which reports whether the check runs inside
 // the wall of a run.
@@ -68,7 +71,7 @@ function checkFiles(mode, root, def, given, home, plugin = null, store = root, v
   const files = new Map();
   const large = new Set();
   for (const file of given) {
-    const real = draftFile(mode, root, file);
+    const real = draftFile(mode, root, file, type === 'points' ? place.reports || null : null);
     const name = path.basename(real);
     if (files.has(name)) {
       run.find(`Name each file once.\nTwo files are named ${name}.`);
