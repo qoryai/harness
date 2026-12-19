@@ -26,8 +26,8 @@ const { openQuestions, pointCheck, pointsType } = require('../types/points.cjs')
 // end lets the session go on after this many failed checks less one; the next one ends the run.
 const END_TRIES = 3;
 
-// The reason that end writes to fault.json in the outbox when the session recorded no verdict
-// at the third failed check, as stops lists, with finding, its first finding.
+// The reason that end writes to fault.json in the outbox at the third failed check, as stops
+// lists, with finding, its first finding.
 const FAULT_UNFIXED = (finding) => 'The run stopped at the end check, because the session ' +
   `could not fix this in ${END_TRIES} checks: ${finding}`;
 
@@ -626,12 +626,14 @@ function end(io, folder) {
   };
   const quiet = !own && endsWithoutVerdict(io) && stored().number === null &&
     beforeLastRound(stored().stage) && !loopOver();
-  // The third failed check is a fault of the factory, not a decision for a member. When the
-  // session recorded no verdict, stops writes fault.json to the outbox, as FAULT_UNFIXED has
-  // it, so that the run stops as a fault of the harness, in place of each point that would
-  // reach a member: those of the findings, the line below, and the points of a points.json of
-  // the session, which wait until the run is fixed. A recorded verdict stands, so then the run
-  // escalates with the points, as it does with no outbox folder that takes the file.
+  // The third failed check is a fault of the factory, not a decision for a member: after the
+  // quiet case above, stops writes fault.json to the outbox, as FAULT_UNFIXED has it, so that
+  // the run stops as a fault of the harness, in place of each point that would reach a member:
+  // those of the findings, the line below, and the points of a points.json of the session,
+  // which wait until the run is fixed. qory reads fault.json once the session ends, whatever
+  // verdict it recorded, so a recorded passed does not stop the fault. A run that has ended
+  // through "Points", with a recorded verdict other than passed, and a run with no outbox
+  // folder that takes the file escalate with the points.
   // Findings with no point, such as a change that a module's check found with no record, are
   // work of the session alone, and no member reads them. With no point to write, the third
   // failed check stops the run only when the workflow judges; else, since after a workflow
@@ -647,7 +649,7 @@ function end(io, folder) {
     noRoundFollows(stored().stage, loopOver()) ? ofWorkflow(io, 'unfinished') : null);
   // stops reports whether the third failed check stops the run with fault.json, with member
   // set when a point would reach a member.
-  const stops = (member) => Boolean(fault) && none() && (member || workflowOf(io).judges);
+  const stops = (member) => Boolean(fault) && !ended() && (member || workflowOf(io).judges);
   if (failed < END_TRIES) {
     const silent = !own && !found.some((one) => one.point) && !lastLine();
     const next = quiet ? 'the run ends with no verdict'

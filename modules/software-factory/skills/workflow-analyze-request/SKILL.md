@@ -228,9 +228,10 @@ Before the first push, push nothing and end with one of these lines:
 
 - `run-artifacts` cannot be loaded: "The run could not load the rules it needs, so it pushed
   no proposal."
-- A report's "Blocked:" line starts with `input file`: "The run could not read the ticket's
-  input file, so it pushed no proposal."
-- The first pull fails: "The run could not pull the artifacts of the work item."
+- A report's "Blocked:" line starts with `input file`: stop the run with "The run could not
+  read the ticket's input file, so it pushed no proposal."
+- The first pull fails: stop the run with "The run could not pull the artifacts of the work
+  item."
 - The checks script still has findings on the ids of the code explorer's second start for
   the destinations, as the section "Destinations" lists: the first line that the second
   call printed, unchanged, such as "Give only ids from destinations in the inputs:
@@ -239,8 +240,8 @@ Before the first push, push nothing and end with one of these lines:
   error line of the second call, the line that starts with `✗ `, without that mark and
   otherwise unchanged, such as "Check the connection of tg_8k2m4n6p8q0r2s4t in Qory Apiary:
   the host returned 403 to the clone."
-- A start fails: "The run could not start <the work>, so it pushed no proposal.", with the
-  work in plain words, such as "the review of the proposal".
+- A start fails: stop the run with "The run could not start <the work>, so it pushed no
+  proposal.", with the work in plain words, such as "the review of the proposal".
 - The proposal still fails the checks of the proposal before a review after the proposal
   writer's second start: "The run could not make its proposal pass its checks, so it pushed
   no proposal."
@@ -252,10 +253,11 @@ Before the first push, push nothing and end with one of these lines:
   "Failures" of `running-a-workflow` lists.
 
 When the push of the proposal is still refused after the third attempt, push nothing more
-and end with "The run could not push its proposal."
+and stop the run with "The run could not push its proposal."
 
-Each end before the first push, of a refused push, of "Findings" and of "A run with no
-number" has a first `run_again` point, whose `text` is the line that ends the run. The end
+Stop the run with a line as "Failures" of `running-a-workflow` lists. Each end before the
+first push, of a refused push, of "Findings" and of "A run with no number" that ends as
+"Points" lists has a first `run_again` point, whose `text` is the line that ends the run. The end
 of "Findings" also gets one `run_again` point for each finding left that fails a push and
 became no question, and one `answer` point, with the id as `question`, for each question
 that it added. The `text` of each is the finding's `Point:` line without its label, with

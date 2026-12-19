@@ -140,25 +140,27 @@ absolute path, end as "Points" lists, with the line of the stop and no more call
 
 Before the first push, push nothing and use one of these lines:
 
-- A "Blocked:" line that starts with `input file`: "The run could not read the ticket's
-  input file, so it pushed no <output>."
+- A "Blocked:" line that starts with `input file`: stop the run with "The run could not read
+  the ticket's input file, so it pushed no <output>."
 - One that another skill of your workflow lists, with the line and the point it lists.
 - One that starts with `needs <type>`, where `<type>` has only lower-case letters, digits
   and hyphens and is not `a`, with an `answer` point: "The work item has no version of the
   <type>, which the <output> rests on, so the run pushed no <output>."
-- The first pull fails: "The run could not pull the artifacts of the work item."
+- The first pull fails: stop the run with "The run could not pull the artifacts of the work
+  item."
 - Any other case: "<The work> did not finish: <the cause>." The work is what the person
   asked for, in their words, such as "The review of the proposal" or `Change "<its
   title>"`. The cause is what it means for the person, in at most 15 words they know. It
   names no file, folder, lock, store, step or agent. For a start that fails, or a
   "Blocked:" line of a form that no skill of your workflow lists, stop the run with the
-  line, as for the checks script.
+  line.
 
-When the push of `<output>` is still refused after the third attempt, use "The run could not
-push its <output>." When a later step fails, also when you cannot take the time, push
-nothing more, and use "The run pushed the <output>, but not its questions or replies." When
-you pushed no `<output>`, because no file changed, use "The run stopped before it pushed its
-questions or replies, and the <output> did not change."
+When the push of `<output>` is still refused after the third attempt, stop the run with "The
+run could not push its <output>." When a later step fails, also when you cannot take the
+time, push nothing more, and stop the run with "The run pushed the <output>, but not its
+questions or replies." When you pushed no `<output>`, because no file changed, stop the run
+with "The run stopped before it pushed its questions or replies, and the <output> did not
+change."
 
 ## Points
 

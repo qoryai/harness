@@ -1765,9 +1765,14 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
     'take the evidence `film`'));
   assert.ok(review.includes('add `--film` to `film record`'));
   assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
-  // A cause that no change to the repository repairs goes to a member, not to Build.
+  // A cause that no change to the repository repairs goes to a member, not to Build, when its
+  // fix is a variable of the workspace; any other fix, such as a tool, is Qory's and stops the
+  // run.
   const outside = section('An outside cause');
   assert.ok(outside.includes(`\`<qory> run verdict escalate ${POINTS}\``));
+  assert.ok(outside.replace(/\s+/g, ' ').includes('starts with "Add AGENT_"'));
+  assert.ok(outside.replace(/\s+/g, ' ').includes('the fix is in Qory: write no point, and ' +
+    'stop the run as "Failures" of `running-a-workflow` lists'));
   assert.doesNotMatch(outside, /changes-requested/);
   // Nothing to film, and a scenario that failed with the class product or script, end passed
   // with no point: verify-implementation reads the evidence, and the review decides the return.
@@ -1857,7 +1862,7 @@ test('the skill: the point of an outside cause for film passes the check of poin
     'Add AGENT_<name> in Workspace settings > Secrets and variables > Variables.'];
   const filmPoint = section('The film point');
   for (const words of [TEXT, FIXES[0]]) assert.ok(filmPoint.includes(`"${words}"`), words);
-  assert.ok(outside.includes('Write the film point.'));
+  assert.ok(outside.includes('write the film point.'));
   assert.doesNotMatch(outside, /<ids>/);
   // The point as the skill states it: the id of the scenario and the title of its demo script.
   const one = script('scenario-1');

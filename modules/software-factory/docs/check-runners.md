@@ -274,13 +274,14 @@ The finding and the point:
   `a path with a key in its name`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:69-83`,
   `skills/running-a-software-workflow/lib/secrets.cjs:198-200`).
-- Its point is `The run left changes uncommitted.` At the third failed end check, when the
-  session recorded no verdict and the run has an outbox folder, the run stops with
-  `fault.json` in place of the point. Otherwise it ends with the verdict escalate, or with no
-  verdict in `analyze-request` before the last round of its loop, as the registry lists it
-  under `ends_without_verdict`. With no outbox folder, a third
+- Its point is `The run left changes uncommitted.` At the third failed end check,
+  `analyze-request` before the last round of its loop ends with no verdict first, as the
+  registry lists it under `ends_without_verdict`. Otherwise, when the run has an outbox
+  folder and the session recorded no verdict other than `passed`, the run stops with
+  `fault.json` in place of the point; else it ends with the verdict escalate. With no outbox
+  folder, a third
   failed end check whose findings have no point sends no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:604-676`). It escalates
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:604-678`). It escalates
   with one point in place of no verdict, the line of the workflow under `unfinished` of
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each
@@ -351,7 +352,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:606-609`, `:692-698`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:611-614`, `:700-706`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -360,12 +361,12 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:593-609`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:598-614`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:714-715`, `:1185-1186`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
-`skills/running-a-software-workflow/lib/preflight.cjs:710-712`).
+`skills/running-a-software-workflow/lib/preflight.cjs:718-720`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:182-195`). The command can still

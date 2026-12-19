@@ -6,10 +6,11 @@
 // the artifact folder of the session, as run does. It reads the demo scripts from the
 // artifact folder of the session, the store of the run, since the folder of the build plans
 // holds only build plans, and the drafts .demo/<scenario>.json of that folder, which replace
-// the pushed script of their scenario. It writes fault.json, or with no outbox folder in the
-// inputs.json of --inputs points.json, and .reports/preflight/serve.log to the artifact folder
-// of the session. It exits 0 when each part is there, 1 with the fix of each missing part in
-// fault.json, or a point run_again for each in points.json, and 3 when an input is missing or the
+// the pushed script of their scenario. It writes fault.json, when a missing part is a tool such
+// as a browser and the inputs.json of --inputs has an outbox folder, else points.json, and
+// .reports/preflight/serve.log to the artifact folder of the session. It exits 0 when each part
+// is there, 1 with the fix of each missing part in fault.json, or a point run_again for each in
+// points.json, and 3 when an input is missing or the
 // runner of the app returns no result: then a line that starts with "Cause: " states the
 // cause, in the words of the line that ends the run in running-checks/SKILL.md.
 'use strict';

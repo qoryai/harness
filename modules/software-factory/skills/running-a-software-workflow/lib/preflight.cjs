@@ -1,7 +1,8 @@
 // The preflight: before the first demo of the app, it checks the parts of the dev container
-// that a demo of the app needs. For the parts that are missing, it writes fault.json with the
-// fix of each, so that the run stops as a fault of the factory (checks.cjs end), or with no
-// outbox folder a point run_again with its fix for each, so that the session ends with
+// that a demo of the app needs. When a part whose fix is Qory's, a tool such as a browser, is
+// missing and the run has an outbox folder, it writes fault.json with the fix of each missing
+// part, so that the run stops as a fault of the factory (checks.cjs end). Otherwise it writes
+// a point run_again with its fix for each missing part, so that the session ends with
 // escalate:
 // 1. the tool of the demo surface, such as a browser, which its replay program looks for;
 // 2. the app: the serve command of the build plan starts it, and a GET of the address of
@@ -104,6 +105,10 @@ const FIRST = {
 // missing is the tool of the demo surface that the machine lacks.
 const KIND = { missing: 'outside', browser: 'outside', signIn: 'outside', signInSetup: 'setup',
   app: 'setup', outside: 'setup' };
+// The kinds whose fix is Qory's, a tool of the dev container, such as a browser that is missing
+// or failed: with an outbox folder, they stop the run with fault.json. The fix of each other
+// kind is a setting of the workspace or a change to the repository, so it stays a point.
+const QORY_KINDS = new Set(['missing', 'browser']);
 const FALLBACK = {
   app: 'the serve command of the build plan',
   signIn: 'the sign-in variables of the demo scripts',
@@ -641,9 +646,10 @@ module.exports = (lib) => {
 
   // ended returns the result of preflight for did, the parts that it checked, and found, what
   // it found missing: with nothing found, it clears points.json and fault.json, and its last
-  // line ends with passed. A missing part is a fault of the factory, not a decision for a
-  // member: when the inputs file at inputs gives an outbox folder, it writes fault.json with
-  // the text and fix of the point of each found part as its reason, else a point for each.
+  // line ends with passed. A part of QORY_KINDS is a fault of the factory, not a decision for
+  // a member: when one is found and the inputs file at inputs gives an outbox folder, it writes
+  // fault.json with the text and fix of the point of each found part as its reason, also of a
+  // part of another kind, since the fault stops the run. Else it writes a point for each.
   function ended(root, inputs, did, found, passed) {
     const checked = `Checked ${joined(did)}`;
     if (!found.length) {
@@ -652,7 +658,7 @@ module.exports = (lib) => {
         `${passed}.` };
     }
     const points = found.map((one) => one.point || pointOf(one.kind, one.value));
-    const stop = Boolean(faultFile(inputs));
+    const stop = found.some((one) => QORY_KINDS.has(one.kind)) && Boolean(faultFile(inputs));
     if (stop) saveFault(root, points.map((one) => `${one.text} ${one.fix}`).join(' '));
     else savePoints(root, points);
     const first = (one) => {
@@ -662,14 +668,16 @@ module.exports = (lib) => {
     };
     const findings = found.map((one, at) => `${first(one)}\n${one.why}\n` +
       `The fix${stop ? '' : ' of its point'}: ${points[at].fix}\nKind: ${KIND[one.kind]}`);
-    const missing = [...new Set(found.map((one) => one.part))];
-    const parts = missing.length;
     // With fault.json, the last line is the line that ends the session, as the line of a stop
-    // of running-checks/SKILL.md: "The run stopped at the app check, because <cause>."
+    // of running-checks/SKILL.md: "The run stopped at the app check, because <cause>.", with
+    // the cause of each part from its first line, joined with "and".
     if (stop) {
+      const causes = [...new Set(found.map((one) => (one.first || FIRST[one.kind])
+        .replace(/^End the session with [a-z]+\.json: /, '').replace(/\.$/, '')))];
       return { status: 1, findings, points, last: 'The run stopped at the app check, because ' +
-        `${joined(missing)} ${parts === 1 ? 'is' : 'are'} missing.` };
+        `${joined(causes)}.` };
     }
+    const parts = new Set(found.map((one) => one.part)).size;
     return { status: 1, findings, points, last: `${checked}: ${parts} of ` +
       `${plural(did.length, 'part')} ${parts === 1 ? 'is' : 'are'} missing, and ` +
       'points.json has a point run_again for each.' };

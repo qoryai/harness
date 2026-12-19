@@ -8085,14 +8085,17 @@ function template(skill, start, end, fill = []) {
     text.slice(from, to + end.length));
 }
 
-test('lock questions: the point of a store that lacks the lock passes the check of points', () => {
+// A store that lacks the newest lock is a fault of Qory: the run stops with the line, and with
+// no outbox folder the line is the one point, so it passes the check of points.
+test('lock questions: a store that lacks the lock stops the run with its line', () => {
   const skill = 'workflow-write-acceptance-checks';
+  assert.ok(flatSkill(skill).includes('start no writer, and stop the run as "Failures" of ' +
+    '`running-a-workflow` lists, with "Qory lacks the newest acceptance lock'));
+  assert.ok(!flatSkill(skill).includes('person who runs Qory'));
   const text = template(skill, '"Qory lacks the newest acceptance lock', 'checks."')
     .slice(1, -1);
-  const fix = template(skill, '"Tell the person who runs Qory."', '').slice(1, -1);
-  assert.equal(fix, 'Tell the person who runs Qory.');
   const root = blockedRun({ report: null, question: null,
-    points: [{ text, action: 'run_again', fix }] });
+    points: [{ text, action: 'run_again' }] });
   passes(check(root, 'points', path.join(root, 'points.json')));
 });
 
@@ -12250,9 +12253,9 @@ test('end: with no point to write, the third failed check ends with no verdict',
   assert.match(verdicts(qory.args)[0], ESCALATED);
 });
 
-// With an outbox folder, the third failed check of a judging session that recorded no verdict
-// writes fault.json there, also in a round before the last, so that the run stops as a fault of
-// the harness and never reads as succeeded. In the last round, an unfinished line escalates.
+// With an outbox folder, the third failed check of a judging session writes fault.json there,
+// in a round before the last and in the last round, where an unfinished line would else reach a
+// member, so that the run stops as a fault of the harness and never reads as succeeded.
 test('end: with an outbox, the third failed check writes fault.json in place of a point', () => {
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
   const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
@@ -13119,6 +13122,23 @@ test('end: an agent that fails the end check three times stops the run with faul
     /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
 });
 
+// A judging session records passed before it ends. qory reads fault.json once the session ends,
+// whatever verdict it recorded, so the third failed check stops the run there too.
+test('end: after a recorded passed, the third failed check stops the run with fault.json', () => {
+  const qory = sessionsQory({ 1: { verdict: 'passed' } });
+  const { root, outbox, args, run } = faultRun(undefined, { qory: { ...qory,
+    env: inSession(qory, '1') } });
+  assert.match(run().lines.at(-1), /At check 3, the run stops with fault\.json\.$/);
+  assert.equal(run().status, 1);
+  const third = run();
+  passes(third);
+  assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
+  assert.deepEqual(verdicts(args), []);
+  assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  assert.match(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
+    /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
+});
+
 test('end: with no inputs file or no outbox, a fault.json changes nothing', () => {
   // A session outside a run gets no check.
   const outside = faultRun('The run stopped at the push, because the store failed.');
@@ -13196,8 +13216,14 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   // decisions for a member: they stop the run as the checks script does, and no point tells
   // the member to reach the person who runs Qory.
   assert.ok(text.includes('For a start that fails, or a "Blocked:" line of a form that no ' +
-    'skill of your workflow lists, stop the run with the line, as for the checks script.'));
+    'skill of your workflow lists, stop the run with the line.'));
   assert.ok(!text.includes('person who runs Qory'));
+  // An input file that cannot be read, a first pull and a push that fail are Qory's too.
+  for (const line of ['stop the run with "The run could not read the ticket\'s input file',
+    'stop the run with "The run could not pull the artifacts of the work item."',
+    'stop the run with "The run could not push its <output>."']) {
+    assert.ok(text.includes(line), line);
+  }
   // A refused end leaves fault.json in the artifact folder, and the end hook's end call takes
   // it to the outbox, as stopsOnFault shows: points.json and an escalate would stop that.
   assert.ok(text.includes('Then, also when `end` is refused or fails, write no `points.json`, ' +

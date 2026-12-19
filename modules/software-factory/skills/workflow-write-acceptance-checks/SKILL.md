@@ -122,9 +122,9 @@ reviewer and the questions writer.
    end as "Failures" lists.
    - A line that starts with "Report to a member" or "Fix the setup": start no writer, and
      end as "Failures" lists.
-   - A line that starts with "Push again": start no writer, and end as "Points" lists, with
-     one `run_again` point, "Qory lacks the newest acceptance lock, so the run could not
-     lock the checks.", whose `fix` is "Tell the person who runs Qory."
+   - A line that starts with "Push again": start no writer, and stop the run as "Failures"
+     of `running-a-workflow` lists, with "Qory lacks the newest acceptance lock, so the run
+     could not lock the checks."
    - A line that starts with "Keep acceptance-lock version <N>": start no writer and push
      nothing more. Copy `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json` to
      `<folder>/acceptance-lock.json` with Read and Write, and do steps 9 and 10 with lock

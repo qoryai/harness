@@ -86,8 +86,9 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
    - With any other 1, run `step end <step> failed`, run
      `check points` on the `points.json` that it wrote, and end the run with those points,
      as "Points" of `running-a-workflow` lists.
-   - With 3, run `step end <step> failed`, and end as "Points" lists, with "The run stopped
-     at the app check, because <cause>.", with the cause from the line `Cause:`.
+   - With 3, run `step end <step> failed`, and stop the run as "Failures" of
+     `running-a-workflow` lists, with "The run stopped at the app check, because <cause>.",
+     with the cause from the line `Cause:`.
 8. Run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`. When its last line
    ends with the sha256 of the script, keep it. When its last line says "it failed in", do
    "Start the author again", with the first line quoted. With 3, run `step end <step>
