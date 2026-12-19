@@ -107,9 +107,11 @@ If a tool of your module uses a credential, list its variable in the module, as 
 This repository exports eleven plugins of the software factory: `typescript`, `react`,
 `nextjs`, `pnpm`, `vitest`, `playwright`, `drizzle`, `postgresql`, `redis`, `docker-compose`
 and `images`. Each plugin is a module for a tool of software work, so the eleven sit below
-the factory, in `modules/software-factory/plugins/`. The `software` stack lists none of
-them. A repository that extends the `software` stack lists the modules of its tools under
-`modules`, by name:
+the factory, in `modules/software-factory/plugins/`. The `software` stack lists `images`,
+because its command `image` applies to every checkout, and none of the others. A repository
+that extends the `software` stack lists the modules of its other tools under `modules`, by
+name. If it lists `images` too, the compose stops with "Remove one of the two sources of
+module images.":
 
 ```yaml
 apiVersion: qory.dev/v1alpha1

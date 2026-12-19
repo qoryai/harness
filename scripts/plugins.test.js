@@ -1,13 +1,13 @@
 // Tests of the plugins of the software factory, the modules typescript, react, nextjs, pnpm,
 // vitest, playwright, drizzle, postgresql, redis and images: their manifests and exports, their
 // check-commands.json, change-commands.json and surface-rules.json against the schemas, the
-// example report of nextjs-reviewer against qory's review report schema, and a compose of all
-// ten with the software stack: the members of agents/reviewers, the rows of role-notes.json,
-// the role notes that sample files get, the lines of the verbs commands, surfaces and command,
-// with a stand-in for pnpm and with ffmpeg for images, the arguments that the pattern of add
-// takes, the commands that the guard denies, and the test files of usual layouts that the
-// targeted rows of vitest and playwright take. scripts/check.sh runs them, with QORY and
-// QORY_SOURCE set.
+// example report of nextjs-reviewer against qory's review report schema, and a compose of the
+// software stack, which has images, with the other nine: the members of agents/reviewers, the
+// rows of role-notes.json, the role notes that sample files get, the lines of the verbs
+// commands, surfaces and command, with a stand-in for pnpm and with ffmpeg for images, the
+// arguments that the pattern of add takes, the commands that the guard denies, and the test
+// files of usual layouts that the targeted rows of vitest and playwright take.
+// scripts/check.sh runs them, with QORY and QORY_SOURCE set.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -32,9 +32,10 @@ const { watch } = require('./first-line.js');
 const { moduleDirs } = require('./module-dirs.cjs');
 
 // The names of the ten plugins of the compose of the tests, in the order that it lists them in
-// qory.yaml.
+// qory.yaml. The software stack has images, so the compose appends only the other nine.
 const NAMES = ['drizzle', 'postgresql', 'redis', 'playwright', 'vitest', 'pnpm', 'nextjs',
   'react', 'typescript', 'images'];
+const APPENDED = NAMES.filter((name) => name !== 'images');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'plugins-test-')));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -179,7 +180,8 @@ test('the example report of nextjs-reviewer passes the review report schema', ()
 });
 
 // composed composes a copy of this repository with qory, the binary that QORY names, from a
-// checkout that extends the software stack and lists the ten modules, and returns the checkout.
+// checkout that extends the software stack and lists the nine modules of APPENDED, and returns
+// the checkout. The rows of images come from the stack alone.
 let composedCheckout = null;
 function composed() {
   if (composedCheckout) return composedCheckout;
@@ -196,7 +198,7 @@ function composed() {
     'harness:',
     `  extends: {path: ${quoted}, stack: software}`,
     '  modules:',
-    ...NAMES.map((name) => `    - source: {path: ${quoted}, module: ${name}}`),
+    ...APPENDED.map((name) => `    - source: {path: ${quoted}, module: ${name}}`),
     ''].join('\n'));
   const env = { ...process.env, HOME: tmp, XDG_CONFIG_HOME: tmp, GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: '/dev/null' };
@@ -210,6 +212,8 @@ function composed() {
 const home = () => path.join(composed(), '.qory/harness');
 
 test('a compose with the ten modules has 7 reviewers and 12 role notes', () => {
+  assert.ok(fs.existsSync(path.join(home(), 'modules/images/change-commands.json')),
+    'the software stack composes images');
   const rows = readJson(path.join(home(), 'roles.json')).roles;
   const reviewers = rows.filter((row) => row.role === 'agents/reviewers');
   assert.deepEqual(reviewers.map((row) => row.agent), ['code-reviewer', 'test-reviewer',

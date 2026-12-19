@@ -42,13 +42,13 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
 | [Checks][checks] | Checks of 17 kinds of documents, and of the paths of a change. |
 | [`settings.json`][] | Claude Code permissions; no `.env` reads, no background tasks. |
 | [`credential-variables.json`][] | Secret names, such as `ANTHROPIC_*`, for the checks. |
-| [Plugins][plugins] | 11 modules, each selected by its name. |
+| [Plugins][plugins] | 11 modules; the software stack has `images`. |
 
 The plugins of the software factory are [`typescript`][], [`react`][], [`nextjs`][],
 [`pnpm`][], [`vitest`][], [`playwright`][], [`drizzle`][], [`postgresql`][], [`redis`][],
-[`docker-compose`][] and [`images`][]. Each is a separate module that no stack lists: select
-it under
-`harness.modules` in your `qory.yaml`, as [Use a plugin of the software factory][use] shows.
+[`docker-compose`][] and [`images`][]. Each is a separate module. The `software` stack has
+`images`. Select each of the others under `harness.modules` in your `qory.yaml`, as [Use a
+plugin of the software factory][use] shows.
 
 ## Notes for maintainers, in docs/
 
