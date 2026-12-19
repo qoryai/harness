@@ -1,0 +1,74 @@
+---
+name: judging-criteria
+description: Load before you review the states of a verification matrix. Contains what the review reads, when a state is lowered, and the steps.
+---
+
+# Judging criteria
+
+Load `reviewing-changes` first and `judging-findings` next.
+
+## What the review reads
+
+- The verification: the file at `qory.review_session.verification`, a read-only copy of the
+  newest verification of the stage, which `matrix` wrote. Read no `verification` from
+  `qory.start_artifacts` and none at the top of the artifact folder.
+- The `acceptance-criteria` of the version that the verification checked and the newest
+  `acceptance-lock`, from `<start>`, the folder in `qory.start_artifacts`, or when it is
+  `""`, `/tmp/qory-artifacts` where that folder exists, else `.qory/artifacts`. For each
+  type, read `<start>/index.json`, leave out each entry whose newest version that is not
+  `cancelled` is `withdrawn`, and take the entry left whose `name` is `main`, missing or
+  empty, else the one entry left. `<N>` is `criteria_version` of the verification for the
+  criteria and `newest_version` of the entry for the lock; `<name>` is the entry's `name`,
+  or `main`. Read `<start>/<type>/<name>/v<N>/<file>`, where `<file>` is
+  `acceptance-criteria.json` or `acceptance-lock.json`.
+- For each row whose `evidence` starts with `Demo video: ` or `Pictures: `, the newest
+  `demo-evidence` of the scenario that it names, such as `scenario 2`, found as above with
+  `<name>` `scenario-2`, at `<start>/demo-evidence/<name>/v<N>/<name>.json`.
+- The file at `qory.review_session.diff`, and the read-only folder at
+  `qory.review_session.commit_folder`, as the working folder is empty. When
+  `qory.review_session.repositories` exists, also the `diff` and the `commit_folder` of each
+  of its entries, as `judging-findings` lists.
+- The file at `qory.review_session.previous_findings`, when the member exists.
+
+The stage has no verification of the commit in three cases: `qory.review_session` has no
+`verification`; `target_version` of that file is not `qory.review_session.commit`; or
+`criteria_version` of that file is not `criteria.version` of the acceptance lock of
+`<start>`, so the file is of other acceptance criteria. Then write the report with an empty
+`findings` list and read nothing more, since qory raises a finding for that. With a line
+"No acceptance criteria." in the prompt, the matrix has no row: read no criteria and no
+lock, and write an empty `findings` list. The verification cannot be read when its file
+does not exist, is a link, or is no JSON. A file of `<start>` cannot be read also when
+`<name>` is `.`, `..` or has more than letters, digits, `.`, `_` and `-`. When the
+verification, `qory.start_artifacts`, one of the two files of `<start>`, or the
+`demo-evidence` of a scenario that a row names cannot be read, stop and write no file.
+
+## Lowering a state
+
+You lower a state and never raise one. A row with `met` whose evidence does not show the
+criterion is one finding. A row with `not_met` stays as it is. The finding is `blocking`.
+
+## How a criterion is quoted
+
+Quote a criterion as its id in capitals and its first sentence:
+`AC-3, "The reply states that support is closed on 25 December"`.
+
+## Review of the matrix
+
+1. For each row with the state `met` of a criterion with no `removed` member, read the
+   criterion and its `evidence`.
+2. When the evidence names a locked check, trace one input that the criterion describes
+   through its file in the copy: the check must assert the criterion's outcome.
+3. When the evidence names a scenario, its `demo-evidence` has the `verdict` `passed` and
+   each step passed, and its steps show the criterion's words.
+4. With each row shown, write an empty `findings` list.
+
+## Blocking in this area
+
+- `blocking`: a lowered state, with a `failing input` proof: the input, the lines or steps
+  that it takes, and the result.
+- `non-blocking`: evidence that is true but too thin to check, with a `broken rule` proof.
+
+## Check list
+
+- Each open finding of this area in `previous_findings` is repeated with its `id` while it
+  is still true, and closed in `closes` otherwise.

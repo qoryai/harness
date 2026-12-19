@@ -1,0 +1,144 @@
+// The restore of the checkout around a run of the app: changes records each path that
+// `git status` of the checkout top lists, and putBack puts each path that the app changed
+// since then back as it was. Only the top checkout is put back: a folder, such as a further
+// repository or a submodule in it, is left as it is and is not counted.
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const git = require('./git.cjs');
+
+// The most paths that a line of putBack names.
+const SHOWN = 5;
+const FIX = 'Run film pages in the checkout of the work';
+
+module.exports = (lib) => {
+  const { Missing, cut, plainLine, plural } = lib;
+
+  const under = (file, folder) => file === folder || file.startsWith(`${folder}/`);
+  const content = (one) => Boolean(one) && (one.kind === 'file' || one.kind === 'link');
+
+  // changes returns a Map from each path of `git status` of the checkout top, from the top, to
+  // { code, kind, id, mode }: the two letters of the status; the kind of the path, file, link,
+  // folder or none; the id of the content of a file, which write stores in the object store
+  // of the checkout, or `link:<target>` for a link, else null; and the permission bits, or
+  // null with no path. Paths under .qory and under the artifact folder root are left out, and
+  // with root as the top, those under .film, where the pictures are.
+  function changes(env, top, root, write) {
+    const out = git.ok(Missing, top, ['status', '--porcelain=v1', '-z', '--untracked-files=all',
+      '--no-renames'], FIX, { env });
+    const inside = path.relative(fs.realpathSync(top), fs.realpathSync(root));
+    const outside = inside.startsWith('..') || path.isAbsolute(inside);
+    const kept = (file) => !under(file, '.qory') &&
+      (outside || !under(file, inside === '' ? '.film' : inside));
+    const found = new Map();
+    const files = [];
+    for (const entry of out.split('\0').filter((one) => one.length > 3)) {
+      const file = entry.slice(3).replace(/\/$/, '');
+      if (!kept(file)) continue;
+      const full = path.join(top, file);
+      let stat = null;
+      try {
+        stat = fs.lstatSync(full);
+      } catch {
+        // No path: the kind is none.
+      }
+      let kind = 'none';
+      if (stat) kind = stat.isFile() ? 'file' : stat.isSymbolicLink() ? 'link' : 'folder';
+      found.set(file, { code: entry.slice(0, 2), kind,
+        id: kind === 'link' ? `link:${fs.readlinkSync(full)}` : null,
+        mode: stat ? stat.mode & 0o777 : null });
+      if (kind === 'file') files.push(file);
+    }
+    if (files.length) {
+      const ids = git.ok(Missing, top, ['hash-object', ...(write ? ['-w'] : []), '--no-filters',
+        '--', ...files], FIX, { env }).trim().split('\n');
+      files.forEach((file, at) => { found.get(file).id = ids[at]; });
+    }
+    return found;
+  }
+
+  // place writes one, what changes returned for file, at its path: its content and its
+  // permission bits, or nothing for no path.
+  function place(env, top, file, one) {
+    const full = path.join(top, file);
+    if (one.kind === 'link') {
+      fs.symlinkSync(one.id.slice('link:'.length), full);
+    } else if (one.kind === 'file') {
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, git.ok(Missing, top, ['cat-file', 'blob', one.id], FIX,
+        { env, raw: true }));
+      fs.chmodSync(full, one.mode);
+    }
+  }
+
+  // restore puts file back as was, from before the run, with now, its state after the run. A
+  // path with no change before gets the entry of the index when git tracks it, and goes when
+  // it is new. When the write of was fails after the path went, now is written back.
+  function restore(env, top, file, was, now) {
+    const full = path.join(top, file);
+    if (!was) {
+      if (now.code === '??') fs.rmSync(full, { force: true });
+      else git.ok(Missing, top, ['checkout', '--', file], FIX, { env });
+      return;
+    }
+    fs.rmSync(full, { force: true });
+    try {
+      place(env, top, file, was);
+    } catch (error) {
+      try {
+        fs.rmSync(full, { force: true });
+        if (content(now)) place(env, top, file, now);
+      } catch {
+        // The first error says that the path is not restored.
+      }
+      throw error;
+    }
+  }
+
+  // list returns the first SHOWN paths of files, each in double quotes and cut to 60
+  // characters.
+  const list = (files) => files.slice(0, SHOWN).map((one) => `"${cut(plainLine(one), 58)}"`)
+    .join(', ') + (files.length > SHOWN ? ', ...' : '');
+
+  // putBack puts each path of the checkout top that the app changed since before, what
+  // changes returned before the run, back as it was. Each path is restored apart, and a
+  // failure goes on with the rest. A folder on both sides, with no file or link, is left as
+  // it is. It throws nothing, and returns the lines "Restored <n> paths that the app changed:
+  // <paths>." and "Could not restore: <paths>.", joined, or null with no changed path.
+  function putBack(env, top, root, before) {
+    let after;
+    try {
+      after = changes(env, top, root, true);
+    } catch (error) {
+      return 'Could not restore the files that the app changed: ' +
+        `${cut(plainLine(String(error.message).split('\n')[0]), 80)}`;
+    }
+    const sign = (one) => (one ? `${one.kind} ${one.id} ${one.mode}` : 'clean');
+    const moved = [...new Set([...before.keys(), ...after.keys()])].sort().filter((file) => {
+      const was = before.get(file);
+      const now = after.get(file);
+      if (!content(was) && !content(now) &&
+        [was, now].some((one) => one && one.kind === 'folder')) return false;
+      return sign(was) !== sign(now);
+    });
+    const done = [];
+    const failed = [];
+    for (const file of moved) {
+      try {
+        restore(env, top, file, before.get(file), after.get(file));
+        done.push(file);
+      } catch {
+        failed.push(file);
+      }
+    }
+    const lines = [
+      ...(done.length ? [`Restored ${plural(done.length, 'path')} that the app changed: ` +
+        `${list(done)}.`] : []),
+      ...(failed.length ? [`Could not restore: ${list(failed)}.`] : []),
+    ];
+    return lines.length ? lines.join('\n') : null;
+  }
+
+  return { changes, putBack };
+};

@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Check commands of a module, version 1",
+  "description": "check-commands.json at the top of a module: the commands that the module offers for the kinds of checks of a build plan, one row per kind and tool, such as a package manager. A row applies when each glob of its when matches at least one file that git ls-files lists, as lib/globs.cjs of core matches globs. Of the rows of one kind in one file, the first row that applies counts. A targeted command may have one placeholder, {path} or {folder}, where the paths of the test files or their folders go. A placeholder is {path} or {folder} with no $ directly before it, so ${path} and $${path} have none. The code that fills a command reads a placeholder by the same rule.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "kind",
+      "when",
+      "command"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "kind": {
+        "description": "The kind of check of a build plan.",
+        "enum": [
+          "targeted",
+          "serve"
+        ]
+      },
+      "when": {
+        "description": "Globs of files, matched from the top of the checkout, such as pnpm-lock.yaml.",
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+        }
+      },
+      "command": {
+        "description": "One line with no | and no backtick, so that it fits in a cell of the Commands table.",
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^|`]+$",
+        "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+      },
+      "tests": {
+        "description": "Globs of the test files that the command runs, matched from the top of the checkout, such as **/*.test.ts. Only targeted has it, and needs it.",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 50,
+        "items": {
+          "description": "One glob of at most 200 characters, with no |, no backtick and no space at its start or end.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^|\\s`](?:[^|`]*[^|\\s`])?$",
+          "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+        }
+      },
+      "result": {
+        "description": "The result file that the command writes. Only targeted has it, and needs it.",
+        "type": "object",
+        "required": [
+          "file",
+          "format"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "A path below the top of the checkout, with no .. part, space, | or backtick.",
+            "type": "string",
+            "pattern": "^(?!(?:.*/)?\\.\\.(?:/|$))[^/\\s|`][^\\s|`]*$"
+          },
+          "format": {
+            "description": "The format of the file, which a composed module reads: the base of its result-readers/<format>.cjs, such as junit for JUnit XML.",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+          }
+        }
+      },
+      "rerun": {
+        "description": "The rerun template: the command that runs one failed test alone, with {file}, {classname} or {name}, which the run fills from the result file as arguments, never as shell text. Only targeted has it.",
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^(?=.*(?<!\\$)\\{(?:file|classname|name)\\})(?!.*(?<!\\$)\\{(?:path|folder)\\})[^|`]+$",
+        "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+      },
+      "address": {
+        "description": "The address of the app after the command starts it, in the form that the address of the demo surface of the stack sets: an http or https URL for url, none for none, a match of its pattern for pattern. Only serve has it.",
+        "type": "string",
+        "pattern": "^[^\\s|`]+$"
+      }
+    },
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "targeted"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "tests"
+          ],
+          "properties": {
+            "command": {
+              "description": "A command has {path} or {folder} at most once.",
+              "pattern": "^(?!.*(?<!\\$)\\{(?:path|folder)\\}.*(?<!\\$)\\{(?:path|folder)\\})"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "not": {
+                "const": "targeted"
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "command": {
+              "description": "Only a targeted command has {path} or {folder}.",
+              "pattern": "^(?!.*(?<!\\$)\\{(?:path|folder)\\})"
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "not": {
+                "const": "targeted"
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "tests": {
+              "not": {}
+            },
+            "rerun": {
+              "not": {}
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "targeted"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "address": {
+              "not": {}
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "serve"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "result": {
+              "not": {}
+            }
+          }
+        }
+      }
+    ]
+  }
+}

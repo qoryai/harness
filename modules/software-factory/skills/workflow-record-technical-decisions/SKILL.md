@@ -1,0 +1,50 @@
+---
+name: workflow-record-technical-decisions
+description: "Orchestrate one ticket's technical decision record."
+---
+
+# Record technical decisions
+
+This workflow requires subagents. First load ${qory:skills/run-artifacts},
+${qory:skills/running-a-workflow}, then ${qory:skills/running-a-software-workflow}. There,
+`<output>` is `decision-record`, `<workflow>` is `record-technical-decisions`, and what
+changed is decision ids. Without one, end with "The run could not load the rules it needs,
+so it pushed no decision record."
+
+Give the line "Working folder: read" at each start of every agent.
+
+## The order of the run
+
+1. Pull, then run `<qory> work-item show`.
+2. Start ${qory:agents/explorer} with the input file's path, the artifact folder, and this
+   question: How does the target work today for each technical choice that
+   the parts under "## Changes" in the newest spec leave open?
+3. Copy the newest `decision-record`. Start ${qory:agents/decision-writer} with those
+   paths, the run's number, the notes, any higher workflow's fact or finding and the code
+   explorer's report.
+4. Do the first item of "Questions and replies".
+5. Start ${qory:agents/decision-reviewer} with the writer's inputs, its newest lists "What
+   only a person can settle" and "Review comments", and `declines.md`.
+6. Push the record only when it changed:
+
+   ```
+   <qory> artifact push decision-record <folder>/decision-record.md
+   ```
+
+7. Do the other items of "Questions and replies", then "The end".
+
+## Failures
+
+A "Blocked:" line that starts with `no way left` ends the run with an `answer` point: "No
+way to build meets the spec after the answer "<the answer>" to "<the question>", so the run
+pushed no technical decision record." They are those of the newest question whether the
+spec changes.
+
+Its "Add:" item asks "Do you want to change the spec, or go on with no technical decision
+record?", with each way to build that the run found and the rule or exclusion of the spec
+that it breaks, quoted, as its context's start. Its options and their explanations:
+
+- "Change the spec: <the rule or exclusion that the change removes>": "The run then writes
+  the technical decision record on the changed spec."
+- "Go on with no technical decision record": "The work goes on, and no record states its
+  technical choices."

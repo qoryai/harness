@@ -1,0 +1,76 @@
+TREE {
+ "version": 180004,
+ "stmts": [
+  {
+   "stmt": {
+    "CreateFunctionStmt": {
+     "funcname": [
+      {
+       "String": {
+        "sval": "one"
+       }
+      }
+     ],
+     "returnType": {
+      "names": [
+       {
+        "String": {
+         "sval": "pg_catalog"
+        }
+       },
+       {
+        "String": {
+         "sval": "int4"
+        }
+       }
+      ],
+      "typemod": -1
+     },
+     "options": [
+      {
+       "DefElem": {
+        "defname": "as",
+        "arg": {
+         "List": {
+          "items": [
+           {
+            "String": {
+             "sval": "\nBEGIN\n  -- body note\n  RETURN 1;\nEND "
+            }
+           }
+          ]
+         }
+        },
+        "defaction": "DEFELEM_UNSPEC"
+       }
+      },
+      {
+       "DefElem": {
+        "defname": "language",
+        "arg": {
+         "String": {
+          "sval": "plpgsql"
+         }
+        },
+        "defaction": "DEFELEM_UNSPEC"
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
+TOKEN "CREATE"
+TOKEN "FUNCTION"
+TOKEN "one"
+TOKEN "("
+TOKEN ")"
+TOKEN "RETURNS"
+TOKEN "int"
+TOKEN "AS"
+TOKEN "$$\nBEGIN\n  -- body note\n  RETURN 1;\nEND $$"
+TOKEN "LANGUAGE"
+TOKEN "plpgsql"
+TOKEN ";"
+LAYOUT "CREATE FUNCTION one() RETURNS int AS $$\nBEGIN\n  -- body note\n  RETURN 1;\nEND $$ LANGUAGE plpgsql;\n"

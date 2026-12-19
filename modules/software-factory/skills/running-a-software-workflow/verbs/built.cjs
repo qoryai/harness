@@ -1,0 +1,650 @@
+// built --inputs <inputs>: in a review session of Build, whether the last implement-plan
+// session of the run built nothing, so that the session starts no reviewer. It reads the rows
+// of .reports/build-ledger.json of the artifact folder, which resume writes: each row of the
+// workflow implement-plan whose run is qory.run_id of the harness home, as the ledger
+// writes it and whatever QORY_RUN_ID is, of the highest session of those rows
+// below QORY_SESSION, the session of the review. qory numbers the sessions of a run from 1 up,
+// so a row of this session or a later one is forged, and counts for none. A row with no run or
+// no session, from a ledger before those members, counts for none, so the reviewers start. A
+// row plan, the change to the build plan, counts as neither done nor failed, and so does a
+// failed fix of a non-blocking finding that needs a change to the build plan (deferred).
+//
+// The session built nothing when it has a failed row, no done row, and in each folder where it
+// has a row, the base of its first row there is the commit of the review of that folder:
+// qory.review_session.commit of the inputs for the working folder, and for another folder the
+// commit of its entry in qory.review_session.repositories, by name. A row with no folder is of
+// the working folder. A folder with no such commit is not where the review started, so the
+// reviewers start. Commits in a folder where the session has no row count for nothing, such
+// as those that qory commits after the session: the next round reviews them. Then built writes
+// one point run_again to .reports/nothing-built.json, checks it as check points checks a point,
+// runs `<qory> run verdict changes-requested --points` with that file, and prints the point and
+// the line of the verdict, which starts "Start no reviewer:". Its text starts "Nothing was
+// built:" with the cause, from the report of the last failed row: a line "Blocked: needs a
+// change to the build plan:" with the plan row of the session done, or with none done, or the
+// reason of another report. It exits 0, also with the verdict, 1 when qory run verdict failed,
+// 2 for wrong arguments, and 3 for an input that it cannot read.
+//
+// The ledger is a copy that only the checks script writes: the guard denies agents its path.
+// A row whose base an agent forged skips the reviewers of one round only, and built never
+// records passed: Verify and the gate still run. The reason of the point is text of an agent,
+// which a member reads, cut and with no control character; it starts no action of qory or
+// Qory Apiary. built skips a text with a key and takes the next, which has fewer words of the
+// report and the plan.
+//
+// go-back --inputs <inputs> [--screens <file>]: in a review session of Build, whether the plan must
+// change before a review can pass, so that the stage starts again at its first workflow. With no
+// --screens, it reads the failed rows of the same session of implement-plan whose step no later
+// row of that session ended done: the report of such a row has a line "Blocked: needs a change to
+// criterion <ac-N>: <the change>", "Blocked: needs a change to the answer of <question id>: <what
+// blocks it>" or "Blocked: needs a demo criterion for a screen change: <path>" of a developer or
+// the debugger, or a line "Blocked: needs a file that the plan does not list: <path>" that screens
+// <step> wrote, a line "Blocked: needs the build plan done again: ..." that step end wrote at
+// the limit of changes to the build plan, or a line "Blocked: needs the acceptance checks written
+// again" of a developer or the debugger, or "Write the acceptance checks again: ..." of run locked,
+// when the checkout lacks the commit of the lock. With --screens, it reads only the lines "needs a
+// demo criterion for a screen change: <path>" of that file, which screens --list wrote for the
+// paths of the change. A point shows <path> as screens wrote it, `<name>: <path>` for a file of
+// another folder of the run. For each criterion, each answer, the screen files together, the files
+// that the plan does not list together, each step at the limit and the lost acceptance checks
+// together it writes one point go_back to
+// .reports/go-back.json, checks it as check points checks a point, runs `<qory> run verdict
+// changes-requested --points` with that file, and prints each point and the line of the
+// verdict, which starts "Start no reviewer:". Qory Apiary starts the stage again only where the
+// process gives the workflow a return; elsewhere the point counts as run_again. It exits 0, also
+// with the verdict, 1 when qory run verdict failed, 2 for wrong arguments, and 3 for an input
+// that it cannot read: a ledger that is missing or cannot be read, a QORY_SESSION
+// that is no number, or a file of --screens that cannot be read never counts as no line. It reads
+// no qory.review_session: the rows of the session before it are the facts, whatever commit the
+// review has.
+//
+// A member reads the text of a point go_back when the stage went back as often as its limit
+// allows, so each text says in plain words what the plan must change. The words after the
+// colon are text of an agent, cut and with no control character, as the reason of built.
+'use strict';
+
+const childProcess = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { readQory } = require('../lib/repository-settings.cjs');
+const secrets = require('../lib/secrets.cjs');
+
+const USAGE = 'Give built --inputs <path of inputs.json>.';
+const INPUTS_FIX = 'Give built --inputs the inputs.json that qory wrote for the run.';
+const LEDGER = path.join('.reports', 'build-ledger.json');
+const POINTS = path.join('.reports', 'nothing-built.json');
+const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
+const WORKFLOW = 'implement-plan';
+// The lines of a developer or the debugger whose step needs a change that only the plan
+// makes, as the agents software-developer and software-debugger report them, and the line of
+// screens for a screen file that no demo criterion covers.
+const STOPPED = '^(?:\\*\\*)?Blocked:(?:\\*\\*)?[ \\t]+';
+const CRITERION_STOP = new RegExp(`${STOPPED}needs a change to criterion \`?(ac-[1-9][0-9]*)\`?` +
+  '(?![\\w`-])(?::[ \\t]*(.*))?$');
+const ANSWER_STOP = new RegExp(`${STOPPED}needs a change to the answer of ` +
+  '`?([a-z0-9-]{1,32})`?:[ \\t]*(\\S.*)$');
+const SCREEN_LINE = /^needs a demo criterion for a screen change: (\S.*)$/;
+const SCREEN_STOP = new RegExp(`${STOPPED}${SCREEN_LINE.source.slice(1)}`);
+// The line of screens <step> for a screen file that the step changed outside its Files
+// (verbs/screens.cjs, OUTSIDE_LINE), which the session restores before the step ends failed.
+const FILE_STOP = new RegExp(`${STOPPED}needs a file that the plan does not list: (\\S.*)$`);
+// The line that step end wrote to the report of a failed step that needs a change to the
+// build plan when the run was at its limit of such changes (lib/ledger.cjs, PLAN_LIMIT_LINE).
+const PLAN_LIMIT_STOP = new RegExp(`${STOPPED}needs the build plan done again:`);
+// The line of a developer or the debugger whose run locked stopped on a lock whose commit the
+// checkout lacks, and the first line of that stop of run locked (verbs/run.cjs).
+const LOST_STOP = new RegExp(`${STOPPED}needs the acceptance checks written again|` +
+  '^Write the acceptance checks again:');
+// The text of the point of lost acceptance checks.
+const LOST_TEXT = 'The approved acceptance checks were lost.';
+// The most paths of screen files in the text of a point, and the most points of a verdict.
+const SCREEN_PATHS = 3;
+const MAX_POINTS = 20;
+// The most words of a member's answer in the text of a point.
+const ANSWER_WORDS = 20;
+// The start of the line of a developer or the debugger whose step needs a change to the build
+// plan, as the agents software-developer and software-debugger report it.
+const PLAN_STOP = /^(?:\*\*)?Blocked:(?:\*\*)?[ \t]+needs a change to the build plan:/;
+// The lines of a report whose text is the reason of a failed step: another Blocked: line, else
+// the line Cause: of the debugger.
+const REASONS = [/^(?:\*\*)?Blocked:(?:\*\*)?[ \t]+(\S.*)$/, /^(?:\*\*)?Cause:(?:\*\*)?[ \t]+(\S.*)$/];
+// The words of a cut cell and of a cut reason, as the review cuts a list.
+const CELL_WORDS = 8;
+const REASON_WORDS = 40;
+
+const make = (lib) => {
+  const {
+    CONTROL_ALL, Context, Missing, POINT_TEXT, Run, artifactFolder, isObject, plural,
+    pointCheck, qoryPath, readPlan, sentenceParts, storedFeedback, wordsOf, writeJson,
+  } = lib;
+  const starts = require('../lib/start.cjs')(lib);
+
+  // runOf returns { run, session }: the run id of the harness home of io (runId), which the
+  // rows of the ledger have, and the number of QORY_SESSION, 0 for a value that is no whole
+  // number from 1 to 999999, so that no row is below it and the reviewers start. It throws
+  // when one is not set: without the number of the session, two sessions of one run count as
+  // one.
+  function runOf(io) {
+    const env = io.env || {};
+    const run = starts.runId(io, 'built');
+    if (!run) {
+      throw new Missing('Run built in a run of qory.', ['The session is in no run that qory ' +
+        'started, so built cannot select the rows of this run.']);
+    }
+    if (!env.QORY_SESSION) {
+      throw new Missing('Run built in a session of qory.', ['QORY_SESSION is not set, so ' +
+        'built cannot select the rows of this session.']);
+    }
+    const number = /^[1-9][0-9]{0,5}$/.test(env.QORY_SESSION) ? Number(env.QORY_SESSION) : 0;
+    return { run, session: number };
+  }
+
+  // commitsOf returns a Map of each folder of the review to its commit: '.' to
+  // qory.review_session.commit of the inputs, the commit of the review, and the name of each
+  // entry of qory.review_session.repositories with a name and a commit to that commit.
+  function commitsOf(io, inputs) {
+    const got = readQory(io.cwd, inputs, io.env);
+    if (got.problem) throw new Missing(INPUTS_FIX, [`${got.problem}.`]);
+    const session = isObject(got.qory) ? got.qory.review_session : undefined;
+    const commit = isObject(session) ? session.commit : undefined;
+    if (typeof commit !== 'string' || !commit) {
+      throw new Missing(INPUTS_FIX, [`${inputs} has no qory.review_session.commit.`]);
+    }
+    const commits = new Map([['.', commit]]);
+    for (const one of Array.isArray(session.repositories) ? session.repositories : []) {
+      if (isObject(one) && typeof one.name === 'string' && one.name !== '.' &&
+        typeof one.commit === 'string' && one.commit && !commits.has(one.name)) {
+        commits.set(one.name, one.commit);
+      }
+    }
+    return commits;
+  }
+
+  // fromReview reports whether rows, the rows of a session, start at the commits of the review:
+  // the base of the first row of each folder is the commit of that folder in commits.
+  function fromReview(rows, commits) {
+    const firsts = new Map();
+    for (const row of rows) {
+      const folder = typeof row.folder === 'string' ? row.folder : '.';
+      if (!firsts.has(folder)) firsts.set(folder, row.base);
+    }
+    return [...firsts].every(([folder, base]) => commits.get(folder) === base);
+  }
+
+  // rowsOf returns the steps of the copy of the ledger, or none when resume wrote no copy.
+  function rowsOf(root) {
+    const file = path.join(root, LEDGER);
+    if (!fs.existsSync(file)) return [];
+    let data;
+    try {
+      data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      data = null;
+    }
+    if (!isObject(data) || !Array.isArray(data.steps)) {
+      throw new Missing('Run checks.cjs resume, then built again.',
+        [`${LEDGER} cannot be read as JSON.`]);
+    }
+    return data.steps.filter(isObject);
+  }
+
+  // lastSession returns the rows of implement-plan of run, of the highest session below
+  // current, the session of the review. A row of current or a later session is forged.
+  function lastSession(steps, run, current) {
+    const mine = steps.filter((row) => row.workflow === WORKFLOW && row.run === run &&
+      Number.isInteger(row.session) && row.session < current);
+    const top = mine.reduce((most, row) => Math.max(most, row.session), 0);
+    return mine.filter((row) => row.session === top);
+  }
+
+  // plainOf returns text as words of a point: no control character, no code mark, ' for each
+  // double quote, one sentence, with no full stop at its end.
+  function plainOf(text) {
+    const clean = String(text).replace(CONTROL_ALL, ' ').replace(/`|\*\*|__/g, '')
+      .replace(/["“”]/g, '\'').replace(/\s+/g, ' ').trim();
+    const [first = ''] = sentenceParts(clean);
+    return first.trim().replace(/[.!?…]+$/, '');
+  }
+
+  // cutWords returns text cut to its first count words and "...", when it has more.
+  const cutWords = (text, count) => {
+    const words = text.split(' ').filter(Boolean);
+    return words.length > count ? `${words.slice(0, count).join(' ')}...` : text;
+  };
+
+  // stepOf returns { head, words, tail, other } of the step of row, as <the step> of the texts
+  // of the skill: words is the part that a long point cuts, and other the words of the step
+  // with no id and no words of an agent, for a point whose text fails the check of a point.
+  function stepOf(io, inputs, row, root) {
+    const deliverable = /^deliverable:(d-[1-9][0-9]*)$/.exec(row.id);
+    if (deliverable) {
+      const start = starts.readStart(io.cwd, inputs, io.env);
+      let plan;
+      try {
+        plan = readPlan(starts.planIo(io, undefined, start));
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+        throw new Missing(INPUTS_FIX, [`${start.artifacts || artifactFolder(io)} cannot be read.`]);
+      }
+      const found = plan.deliverables.find((one) => one.id === deliverable[1]);
+      const change = found ? plainOf(found.change) : '';
+      const other = 'a planned change';
+      return change ? { head: `the planned change ${deliverable[1]}, "`, words: change, tail: '"',
+        other } : { head: `the planned change ${deliverable[1]}`, words: '', tail: '', other };
+    }
+    const point = /^fix:(p[1-9][0-9]*)$/.exec(row.id);
+    if (point) {
+      let words = '';
+      try {
+        const found = storedFeedback(new Context(root, 'check', io.home)).points
+          .find((one) => isObject(one) && one.id === point[1]);
+        words = found && typeof found.quote === 'string' ? wordsOf(found.quote) : '';
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+      }
+      const other = 'the fix of a point of feedback';
+      return words ? { head: 'the fix of the feedback "', words, tail: '"', other }
+        : { head: other, words: '', tail: '', other };
+    }
+    const fixed = (head) => ({ head, words: '', tail: '', other: head });
+    if (/^fix:/.test(row.id)) return fixed('the fix of a finding');
+    if (/^script:/.test(row.id)) return fixed('the demo script of a demo scenario');
+    return fixed('a step of the build');
+  }
+
+  // causeOf returns { form, reason } of the report of row: plan with the line of a change to
+  // the build plan, else other with the reason of its first other Blocked: line or its Cause:
+  // line, or none.
+  function causeOf(row) {
+    const report = typeof row.report === 'string' ? row.report.replace(/\r\n?/g, '\n') : '';
+    const lines = report.split('\n').map((line) => line.trim());
+    if (lines.some((line) => PLAN_STOP.test(line))) return { form: 'plan', reason: '' };
+    for (const pattern of REASONS) {
+      const found = lines.map((line) => pattern.exec(line)).find(Boolean);
+      if (found) return { form: 'other', reason: plainOf(found[1]) };
+    }
+    return { form: 'other', reason: '' };
+  }
+
+  // deferred reports whether row is a failed step fix:f<N> whose severity is non-blocking and
+  // whose report has the line of a change to the build plan. implement-plan changes no plan
+  // for such a finding, which stays open, and goes on with the next step, so the row counts as
+  // neither done nor failed. The ledger check of review-implementation has the same rule for its
+  // open step. step begin sets the severity from the open-findings.json of qory.
+  const deferred = (row) => row.state === 'failed' && /^fix:f[1-9][0-9]*$/.test(String(row.id)) &&
+    row.severity === 'non-blocking' && causeOf(row).form === 'plan';
+
+  // textOf returns the text of the point for the step, the cause, and whether the session's
+  // plan row is done, cut to POINT_TEXT characters as the review cuts a list: first the words
+  // of the step, then the reason.
+  function textOf(step, cause, planned) {
+    const render = (words, reason) => {
+      const it = `${step.head}${words}${step.tail}`;
+      if (cause.form === 'plan') {
+        return `Nothing was built: ${it} needs a change to the build plan, which the run ` +
+          `${planned ? 'made for the next round' : 'could not make'}.`;
+      }
+      // A cut reason ends with "...", and gets no full stop after it.
+      const end = reason.endsWith('...') ? '' : '.';
+      return reason ? `Nothing was built: the run could not build ${it}: ${reason}${end}`
+        : `Nothing was built: the run could not build ${it}.`;
+    };
+    const { reason } = cause;
+    let text = render(step.words, reason);
+    if ([...text].length > POINT_TEXT) text = render(cutWords(step.words, CELL_WORDS), reason);
+    if ([...text].length > POINT_TEXT) {
+      text = render(cutWords(step.words, CELL_WORDS), cutWords(reason, REASON_WORDS));
+    }
+    if ([...text].length > POINT_TEXT) text = render(cutWords(step.words, CELL_WORDS), '');
+    return text;
+  }
+
+  // findingOf returns the first finding of the check of a point on point, as check points
+  // runs it, or null when it passes.
+  function findingOf(point) {
+    const run = new Run(null);
+    pointCheck(run, point, 1, new Set());
+    return run.findings.length === 0 ? null : run.findings[0];
+  }
+
+  // verdict runs `<qory> run verdict changes-requested --points <file>`, and returns whether it
+  // exited 0.
+  // verdict runs `<qory> run verdict changes-requested --points <file>`, and once more with no
+  // points when that fails, and returns the last line of the verb: a session that records no
+  // verdict here ends as qory decides, which may be passed, so a verdict that qory refuses with
+  // the points still makes the loop go round. count is the number of the points.
+  // verdict returns { line, sent }: the line of the verdict, and whether qory recorded one.
+  function verdict(io, file, count) {
+    const send = (more) => {
+      const ran = childProcess.spawnSync(io.qory || qoryPath(),
+        ['run', 'verdict', 'changes-requested', ...more],
+        { cwd: io.cwd, env: io.env, encoding: 'utf8', timeout: 100000 });
+      return !ran.error && ran.status === 0;
+    };
+    if (send(['--points', file])) {
+      return { sent: true, line: `Start no reviewer: the run recorded changes-requested with ${
+        count === 1 ? 'that point' : 'those points'}.` };
+    }
+    return send([])
+      ? { sent: true, line: 'Start no reviewer: qory refused the points, so the run recorded ' +
+        'changes-requested with no point.' }
+      : { sent: false,
+        line: 'Start no reviewer: qory run verdict failed, so the run ends with no verdict.' };
+  }
+
+  function run(io, inputs) {
+    const current = runOf(io);
+    const commits = commitsOf(io, inputs);
+    const root = artifactFolder(io);
+    const rows = lastSession(rowsOf(root), current.run, current.session);
+    const steps = rows.filter((row) => row.id !== 'plan' && !deferred(row));
+    const failed = steps.filter((row) => row.state === 'failed');
+    const done = steps.filter((row) => row.state === 'done');
+    if (!failed.length || done.length || !fromReview(rows, commits)) {
+      io.out.write('Review the change: the last implement-plan session of this run has ' +
+        `${done.length} done and ${plural(failed.length, 'failed step')}.\n`);
+      return 0;
+    }
+    const last = failed.at(-1);
+    const plan = rows.filter((row) => row.id === 'plan')
+      .reduce((top, row) => (!top || row.pass > top.pass ? row : top), null);
+    const step = stepOf(io, inputs, last, root);
+    const cause = causeOf(last);
+    const planned = Boolean(plan) && plan.state === 'done';
+    // The first text with no key that passes the check of a point: with the reason, without
+    // it, and with the words of the step that no agent wrote. A key is a shape of a key or a
+    // value of a secret variable, as freeze scans for them.
+    const texts = [textOf(step, cause, planned), textOf(step, { ...cause, reason: '' }, planned),
+      textOf({ head: step.other, words: '', tail: '' }, { ...cause, reason: '' }, planned)];
+    const values = secrets.secretValues(io.env);
+    let point = null;
+    let finding = null;
+    for (const text of texts) {
+      const one = { text, action: 'run_again' };
+      const found = secrets.scanLine(text, values) ? 'The text of the point has a key.'
+        : findingOf(one);
+      if (!found) {
+        point = one;
+        break;
+      }
+      finding = finding || found;
+    }
+    if (!point) {
+      throw new Missing('Send this line to the harness maintainers.', [finding.split('\n')[0]]);
+    }
+    const file = path.join(root, POINTS);
+    writeJson(file, [point]);
+    const sent = verdict(io, file, 1);
+    io.out.write(`${point.text}\n${sent.line}\n`);
+    return sent.sent ? 0 : 1;
+  }
+
+  // record writes points to file of root, runs the verdict with it, prints the text of each
+  // point and the line of the verdict, and returns 0, or 1 when qory recorded no verdict.
+  function record(io, root, name, points) {
+    const file = path.join(root, name);
+    writeJson(file, points);
+    mark(io, file);
+    const sent = verdict(io, file, points.length);
+    io.out.write(`${points.map((point) => point.text).join('\n')}\n${sent.line}\n`);
+    return sent.sent ? 0 : 1;
+  }
+
+  // pointOf returns the first of texts, each the text of a point with the action action, that
+  // has no key and passes the check of a point, as a point. The last text has no word of an
+  // agent, so a text that fails is a fault of the harness.
+  function pointOf(io, texts, action) {
+    const values = secrets.secretValues(io.env);
+    let finding = null;
+    for (const text of texts) {
+      const one = { text, action };
+      const found = secrets.scanLine(text, values) ? 'The text of the point has a key.'
+        : findingOf(one);
+      if (!found) return one;
+      finding = finding || found;
+    }
+    throw new Missing('Send this line to the harness maintainers.', [finding.split('\n')[0]]);
+  }
+
+  // stopsOf returns { criteria, answers, screens, files, limits, lost } of the Blocked: lines
+  // of rows, the rows of one session: the reason of each criterion id and of each question id,
+  // the paths of the screen files, the paths of the files that the plan does not list, the
+  // rows at the limit of changes to the build plan, and the rows whose acceptance checks were
+  // lost, each once, from the report of each failed row whose step no later row ended done.
+  function stopsOf(rows) {
+    const out = { criteria: new Map(), answers: new Map(), screens: [], files: [], limits: [],
+      lost: [] };
+    rows.forEach((row, at) => {
+      if (row.state !== 'failed' || row.id === 'plan' || typeof row.report !== 'string' ||
+        rows.slice(at + 1).some((one) => one.id === row.id && one.state === 'done')) return;
+      for (const line of row.report.replace(/\r\n?/g, '\n').split('\n').map((one) => one.trim())) {
+        const criterion = CRITERION_STOP.exec(line);
+        const answer = ANSWER_STOP.exec(line);
+        const screen = SCREEN_STOP.exec(line);
+        if (criterion && !out.criteria.has(criterion[1])) {
+          out.criteria.set(criterion[1], plainOf(criterion[2] || ''));
+        }
+        if (answer && !out.answers.has(answer[1])) out.answers.set(answer[1], plainOf(answer[2]));
+        if (screen && !out.screens.includes(screen[1])) out.screens.push(screen[1]);
+        const file = FILE_STOP.exec(line);
+        if (file && !out.files.includes(file[1])) out.files.push(file[1]);
+        if (PLAN_LIMIT_STOP.test(line) && !out.limits.includes(row)) out.limits.push(row);
+        if (LOST_STOP.test(line) && !out.lost.includes(row)) out.lost.push(row);
+      }
+    });
+    return out;
+  }
+
+  // criterionTexts returns the texts of the point of the criterion id with reason, the first
+  // with the first sentence of the criterion in the newest acceptance criteria of root and the
+  // reason, the last with no word of an agent or of the criteria.
+  function criterionTexts(io, root, id, reason) {
+    let words = '';
+    try {
+      const newest = new Context(root, 'check', io.home)
+        .newest('acceptance-criteria', 'acceptance-criteria.json');
+      const found = JSON.parse(newest.text).criteria
+        .find((one) => isObject(one) && one.id === id);
+      words = found && typeof found.text === 'string' ? plainOf(found.text) : '';
+    } catch {
+      words = '';
+    }
+    const name = id.toUpperCase();
+    const end = reason.endsWith('...') ? '' : '.';
+    return [
+      ...(words && reason ? [`${name}, "${words}", cannot be met as approved: ${reason}${end}`,
+        `${name}, "${cutWords(words, CELL_WORDS)}", cannot be met as approved: ` +
+          `${cutWords(reason, REASON_WORDS)}${cutWords(reason, REASON_WORDS).endsWith('...')
+            ? '' : '.'}`] : []),
+      ...(words ? [`${name}, "${cutWords(words, CELL_WORDS)}", cannot be met as approved.`] : []),
+      ...(reason ? ['An acceptance criterion cannot be met as approved: ' +
+        `${cutWords(reason, REASON_WORDS)}${cutWords(reason, REASON_WORDS).endsWith('...')
+          ? '' : '.'}`] : []),
+      'An acceptance criterion cannot be met as approved.',
+    ];
+  }
+
+  // answerTexts returns the texts of the point of the answer to the question id with reason,
+  // the first with the answer of that question in the questions of root: its option, else the
+  // first sentence of its note, cut to ANSWER_WORDS words.
+  function answerTexts(io, root, id, reason) {
+    let words = '';
+    try {
+      const found = new Context(root, 'check', io.home).questions()
+        .find((one) => isObject(one) && one.id === id);
+      const answer = found && isObject(found.answer) ? found.answer : {};
+      const given = [answer.option, answer.note].find((one) => typeof one === 'string' &&
+        one.trim());
+      words = given ? cutWords(plainOf(given), ANSWER_WORDS) : '';
+    } catch {
+      words = '';
+    }
+    const cut = cutWords(reason, REASON_WORDS);
+    const end = cut.endsWith('...') ? '' : '.';
+    return [
+      ...(words ? [`The build cannot follow the answer "${words}": ${cut}${end}`] : []),
+      `The build cannot follow an answer of a member: ${cut}${end}`,
+      'The build cannot follow an answer of a member.',
+    ];
+  }
+
+  // screenTexts returns the texts of the point of the screen files paths: the first with the
+  // first SCREEN_PATHS paths, the last with none.
+  function screenTexts(paths) {
+    return pathTexts('The change alters a screen that has no demo in the acceptance criteria',
+      paths);
+  }
+
+  // pathTexts returns the texts of a point that starts with start and lists paths: the first
+  // with the first SCREEN_PATHS paths, the last with none.
+  function pathTexts(start, paths) {
+    const rest = paths.length - SCREEN_PATHS;
+    const shown = paths.slice(0, SCREEN_PATHS).map((one) => one.replace(CONTROL_ALL, ' '))
+      .join(', ');
+    return [`${start}: ${shown}${rest > 0 ? `, and ${rest} more` : ''}.`, `${start}.`];
+  }
+
+  // limitTexts returns the texts of the point of step, as stepOf returns it, whose change the
+  // build plan did not get at the limit: the first with the words of the step, the last with
+  // no word of an agent.
+  function limitTexts(step) {
+    const render = (it) => `Qory could not change the build plan for ${it}, so it is not ` +
+      'built.';
+    return [render(`${step.head}${step.words}${step.tail}`),
+      render(`${step.head}${cutWords(step.words, CELL_WORDS)}${step.tail}`), render(step.other)];
+  }
+
+  // screenFile returns the paths of the lines of screens in file, each once. A file that
+  // cannot be read throws: it never counts as a change with no such screen file.
+  function screenFile(io, file) {
+    let text;
+    try {
+      text = fs.readFileSync(path.resolve(io.cwd, file), 'utf8');
+    } catch {
+      throw new Missing('Run screens with --list, then give go-back --screens that file.',
+        [`${file} cannot be read.`]);
+    }
+    const paths = text.replace(/\r\n?/g, '\n').split('\n')
+      .map((line) => SCREEN_LINE.exec(line)).filter(Boolean).map((found) => found[1]);
+    return [...new Set(paths)];
+  }
+
+  // known throws when go-back cannot tell the rows of the last implement-plan session: with
+  // no copy of the ledger, which resume writes, or with a QORY_SESSION that is no number. built
+  // starts the reviewers then; go-back never counts either as no line.
+  function known(root, current) {
+    if (!fs.existsSync(path.join(root, LEDGER))) {
+      throw new Missing('Run checks.cjs resume, then go-back again.',
+        [`${LEDGER} is missing.`]);
+    }
+    if (!current.session) {
+      throw new Missing('Run go-back in a session of qory.', ['QORY_SESSION is no number ' +
+        'of a session, so go-back cannot select the rows of the session before it.']);
+    }
+  }
+
+  // stops returns the stops of the last implement-plan session below the session of io, as
+  // stopsOf lists them, for the end check of a review session, which has root, the artifact
+  // folder. It returns null when the session or the ledger is not known.
+  function stops(io, root) {
+    try {
+      const current = runOf(io);
+      known(root, current);
+      return stopsOf(lastSession(rowsOf(root), current.run, current.session));
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return null;
+    }
+  }
+
+  // The sessions of one run share the artifact folder, so a file of an earlier session can
+  // outlive it. mark writes the run and the session of io beside file, as <file>.session, and
+  // nothing when they are not known; mine reports whether file has the mark of the run and
+  // the session of io. A file with no mark, or with another one, is of no session that the
+  // end check can name, so it does not count.
+  const markOf = (file) => `${file}.session`;
+  function session(io) {
+    try {
+      const current = runOf(io);
+      return current.session ? current : null;
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+      return null;
+    }
+  }
+  function mark(io, file) {
+    const current = session(io);
+    if (current) writeJson(markOf(file), current);
+    else fs.rmSync(markOf(file), { force: true });
+  }
+  function mine(io, file) {
+    const current = session(io);
+    if (!current || !fs.existsSync(file)) return false;
+    try {
+      const kept = JSON.parse(fs.readFileSync(markOf(file), 'utf8'));
+      return isObject(kept) && kept.run === current.run && kept.session === current.session;
+    } catch {
+      return false;
+    }
+  }
+
+  function goBack(io, inputs, screens) {
+    const current = runOf(io);
+    const got = readQory(io.cwd, inputs, io.env);
+    if (got.problem) {
+      throw new Missing('Give go-back --inputs the inputs.json that qory wrote for the run.',
+        [`${got.problem}.`]);
+    }
+    const root = artifactFolder(io);
+    if (screens === null) known(root, current);
+    const stops = screens === null
+      ? stopsOf(lastSession(rowsOf(root), current.run, current.session))
+      : { criteria: new Map(), answers: new Map(), screens: screenFile(io, screens),
+        files: [], limits: [], lost: [] };
+    const points = [
+      ...[...stops.criteria].map(([id, reason]) => criterionTexts(io, root, id, reason)),
+      ...[...stops.answers].map(([id, reason]) => answerTexts(io, root, id, reason)),
+      ...(stops.screens.length ? [screenTexts(stops.screens)] : []),
+      ...(stops.files.length ? [pathTexts('The change needs a file that the plan does not ' +
+        'list', stops.files)] : []),
+      ...stops.limits.map((row) => limitTexts(stepOf(io, inputs, row, root))),
+      ...(stops.lost.length ? [[LOST_TEXT]] : []),
+    ].slice(0, MAX_POINTS).map((texts) => pointOf(io, texts, 'go_back'));
+    if (!points.length) {
+      io.out.write(screens === null
+        ? 'Go on: the last implement-plan session of this run reported no change that ' +
+          'the plan must make.\n'
+        : 'Go on: no screen file of the change needs a demo criterion.\n');
+      return 0;
+    }
+    return record(io, root, GO_BACK_POINTS, points);
+  }
+
+  const GO_BACK_USAGE = 'Give go-back --inputs <path of inputs.json>, and --screens <file> ' +
+    'for the list of screens.';
+  const plainArg = (value) => typeof value === 'string' && value && !value.startsWith('-');
+
+  return { stops, screenFile, mark, mine, verbs: {
+    'go-back': {
+      usage: ['go-back --inputs <path> [--screens <file>]'],
+      args: (io, what, rest) => (what === '--inputs' && plainArg(rest[0]) &&
+        (rest.length === 1 || (rest.length === 3 && rest[1] === '--screens' && plainArg(rest[2])))
+        ? null : GO_BACK_USAGE),
+      run: (io, what, rest) => goBack(io, rest[0], rest.length === 3 ? rest[2] : null),
+    },
+    built: {
+      usage: ['built --inputs <path>'],
+      args: (io, what, rest) => (what === '--inputs' && rest.length === 1 && rest[0] &&
+        !rest[0].startsWith('-') ? null : USAGE),
+      run: (io, what, rest) => run(io, rest[0]),
+    },
+  } };
+};
+
+module.exports = (lib) => make(lib).verbs;
+// stops, screenFile and mine, for the end check of a review session
+// (lib/blocked-criterion.cjs), and mark, for the list of screens (verbs/screens.cjs).
+module.exports.facts = (lib) => {
+  const { stops, screenFile, mark, mine } = make(lib);
+  return { stops, screenFile, mark, mine };
+};

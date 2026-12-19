@@ -1,0 +1,88 @@
+---
+name: checking-acceptance-checks
+description: Load before you report the acceptance checks you wrote, and before you review them. Contains what a review of the checks reads and the steps of the review.
+---
+
+# Checking acceptance checks
+
+A writer works through "Review of the checks" before it reports, and a reviewer does it.
+
+## What the review reads
+
+The draft `acceptance-lock.json` at the top of the artifact folder, the file of each of its
+`checks`, and the writer's report, with one item per check under "Checks:". An item of a
+check that the writer wrote has the id of the record of its last run,
+`.reports/runs/<id>.json` of the artifact folder, with the output in the file of its `logs`.
+Only the checks script writes those records, for the runs of this session; no report is
+evidence of how a check ran. Skip "A Markdown document" of `reviewing-drafts`.
+
+"Changed paths:" holds the output of `git status --porcelain --untracked-files=all` and of
+`git diff --name-only --no-renames <start commit>`, run in the working folder before each
+review, with no line of a path under `.qory/`. A path `<name>: <path>` is in the folder
+`<name>` of your line "Folders:".
+
+Here `break` means that the run must not push the lock while the finding is left.
+
+## Review of the checks
+
+Each finding below marked `writer`, `no direction` and `break` makes the writer write the
+check again.
+
+In change mode, a check kept for a changed criterion that does not test its new words is
+such a finding.
+
+A check listed as `- <id>: kept: <why>` is a locked check that the writer did not change, or
+a new check whose entry has `"already_met": true`. A why that does not hold is such a
+finding:
+
+- For a cause of the run, the why holds when the check tests what the criterion asks, and
+  its "Fix first:" line is about the code.
+- For `kept: the start commit already meets <id>: <what the writer checked>`, the claim
+  holds when the check tests what the criterion asks, and the code of the start commit
+  already does it: read that code and the records of the runs. An entry with
+  `"already_met": true` whose check the report does not list with this claim, or whose
+  check would pass whatever the code does, is such a finding.
+
+With the line "The check of <id> gave two results on the start commit.", you get the lines
+that both runs printed. A check whose result depends on a time, an order, a port or a file
+that an earlier run left is such a finding.
+
+1. A quote of a person or a criterion that differs from its source is a finding.
+2. Each entry's `path` is the Check cell of a row of the build plan whose Criteria cell
+   lists the criterion. A check path is a relative path with no space and no `.` or `..`
+   part, whose file name has an extension, such as `tests/export.test.ts`; `n/a`, `none`,
+   `-`, `TBD` and a scenario id are none. The check scope of that row is its Check path, and
+   each folder of its Files that is the first folder of the Check path or lies below it
+   (`src/` and `src/test/resources/` for `src/test/java/x/FooTest.java`), unless the folder
+   contains a Files entry of any row that is a file and no Check path, such as `src/` with
+   `src/a.ts`; a Check path with no folder adds none. A code folder that contains its check,
+   such as `src/export/` for `src/export/export.test.ts`, is in scope, and `check-reviewer`
+   reports a write there to code under test. Each other path of "Changed paths:", but a
+   Result file of a row of `## Commands` in the build plan, is a new helper or fixture below
+   a folder of the check scope of such a row. A change to code under test, to a file of
+   another row, or to a file that exists and is no check is a finding marked `writer`, `no
+   direction` and `break`.
+3. Each check states the outcome of its criterion as an assertion. A test of another
+   outcome, a test that passes whatever the code does, and a test that reads a private
+   detail are findings. A value that a check asserts and that differs from its criterion is
+   a finding marked `writer`, `no direction` and `break`: the check does not test the
+   criterion.
+4. Each check fails on the start commit because the outcome is missing, as the log of its
+   record shows. A green run and a failure from an error of the check itself are findings
+   marked `break`. A check that opens the app fails at the freeze because no app runs:
+   that is no error of the check. A record whose values differ from the entry is no
+   finding. A missing record and no failure on the start commit are no finding for an entry
+   with `"not_run": "branch-commits"`, nor for a kept check. Judge an entry with
+   `"already_met": true` as above.
+5. A check whose command or files change the setup of the tests, such as a flag or a
+   variable in the command that the targeted row lacks, is such a finding.
+6. A test of a check with a skip, xfail or only mark, such as `test.skip`, `it.only`, `xit`,
+   `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is such a finding.
+7. A note or a "Fix first:" line that concerns the checks is applied, except for a kept
+   check whose why holds. A change that nobody asked for is a finding.
+8. A call to a service on an outside host that a check does not stub is a finding, marked
+   `break` when the files of the check can stub it, else `no break`.
+9. No check and no report contains a secret.
+
+`lock` checks the path, the command and the criteria of each entry, and no finding rests on
+a put-back of Verify's second run.

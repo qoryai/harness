@@ -1,0 +1,60 @@
+---
+name: checking-demos
+description: Load before you review the frames of a filmed demo scenario.
+---
+
+# Checking demos
+
+You compare what the frames show with what each step of the demo script expects.
+
+## What you get
+
+- The demo script, a JSON file: each of its `steps` has `step`, `title`, `expected` and
+  `actions`; its `evidence` is `film` or `pictures`.
+- With `film`, two frames for each step: `step-<N>-start.png` and `step-<N>-reached.png`.
+- With `pictures`, one picture for each step: `<id>-step-<N>.png`.
+
+When the run failed in a step N, the session tells you N and the reason. Step N is `failed`,
+each later step is `not-reached`, and the class sorts why the action failed.
+
+## Judge a step
+
+1. Read the `title` and `expected` result of the step, then its `start` and `reached`
+   frames.
+2. The step is `passed` when the `reached` frame shows each part of the `expected` result,
+   with the same words, numbers and places. A different value, a missing element or an
+   error message that the result does not list makes it `failed`.
+3. The step is `not-reached` when the run stopped earlier, or when its frames show another
+   screen than the one the step needs.
+4. Write the finding of a `failed` step as one sentence for a person who has not seen the
+   frames: what the frame shows, in its words, and what the step expects. Quote no secret.
+
+Judge nothing that the `expected` result does not list.
+
+## Sort a failed step
+
+Give the first failed step one class:
+
+- `product`: the app ran the actions, and what it shows differs from the `expected` result.
+- `script`: an action of the script went wrong, so the film does not show the screen that
+  the step needs, or the `expected` result does not match the demo scenario.
+- `setup`: the app was not in the state the scenario starts from, such as a sign-in page, an
+  unreachable app or missing data.
+
+When a failure fits two classes, pick `setup` before `script`, `script` before `product`.
+
+## What a picture cannot show
+
+With `pictures`, list in "Needs film:" the number of each step whose `expected` result is a
+change over time, and give that step the line `not-reached` in this report only. With
+`film`, leave out "Needs film:".
+
+## The report
+
+Use the shape of the section "Expected output" of your agent file.
+
+- One line for each step, in order: `Step <N>: passed`, `Step <N>: failed: <the finding>`
+  or `Step <N>: not-reached`, with no other text on them.
+- `Class: <class>` with a failed step, one of `product`, `script` and `setup`.
+- Under "Unverified:", a claim that you could not check.
+- The last line is `done`, or `blocked` when you stopped before the end of the review.

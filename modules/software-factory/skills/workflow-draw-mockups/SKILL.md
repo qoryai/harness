@@ -1,0 +1,47 @@
+---
+name: workflow-draw-mockups
+description: "Orchestrate the mockups of one ticket's screens."
+---
+
+# Draw mockups
+
+This workflow requires subagents. First load ${qory:skills/run-artifacts},
+${qory:skills/running-a-workflow}, then ${qory:skills/running-a-software-workflow}. There,
+`<output>` is `mockup`, and `<workflow>` is `draw-mockups`.
+Without one, end with "The run could not load the rules it needs, so it pushed no mockup."
+
+Give the line "Working folder: read" at each start of every agent.
+
+## The order of the run
+
+1. Pull, then run `<qory> work-item show`.
+2. Start ${qory:agents/explorer} with the artifact folder, to find the target's styles and
+   the screens nearest to those of the newest spec.
+3. Start ${qory:agents/designer} with the artifact folder, the run's number, the notes, any
+   higher workflow's fact or finding, and that report. With `- none` under "Files:", skip
+   steps 5 and 6, and end "The end" with "The spec states no screen change, so the run
+   pushed no mockup.", or, when a push of questions or replies fails, with "The run stopped
+   before it pushed its questions or replies, and the spec states no screen change, so it
+   pushed no mockup."
+4. Do the first item of "Questions and replies".
+5. Start ${qory:agents/mockup-reviewer} with the designer's inputs and lists, and
+   `declines.md`.
+6. Push the pages under "Files:", each `<folder>/mockup-draft/<screen id>.html`:
+
+   ```
+   <qory> artifact push mockup <folder>/mockup-draft/screens.json <page>...
+   ```
+
+   With any other path, or no `screens.json`, push nothing, and end with
+   "The design step listed files that the run cannot push, so it pushed no mockup."
+
+7. Do the other items of "Questions and replies", then "The end".
+
+## Lines that end the run
+
+These "Blocked:" lines end the run:
+
+- `no browser`: "The image of this run has no browser to render the pages for the review,
+  so the run pushed no mockup."
+- `render`: "The pages failed their checks or their render, so the run pushed no mockup."
+- `pictures`: "The review could not see the pictures, so the run pushed no mockup."

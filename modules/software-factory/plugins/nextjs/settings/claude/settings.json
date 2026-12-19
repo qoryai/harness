@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(harness:checking-nextjs)",
+      "Agent(harness:nextjs-reviewer)"
+    ]
+  }
+}

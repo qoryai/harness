@@ -1,0 +1,70 @@
+---
+name: changing-code
+description: Load before you change code for one step of a build. Contains the paths you may change, the tests, the checks you run and the list of what you left out.
+---
+
+# Changing code
+
+You change the code of one step and report. You commit nothing and push nothing.
+
+## The step
+
+- A deliverable: its row in the build plan. Read the plan at the path you get, never a
+  draft. With `none` in Criteria, the outcome is what the description and the `fix` points
+  ask; keep the rest of the change request's code. Write the test of the Check cell in this
+  step.
+- A finding: its text is in the open findings file whose path you get. When it is not true,
+  change no file, and give the reason in your line `Change:`.
+- A fix from feedback, `Fix first: p<N>: <change>`: the point's words are in `quote` of
+  `feedback.json`. Report one line `Reply: fixed: <what changed>`, never `Reply: disputed:`.
+- At a later start: fix the cause of the red lines that you get first.
+
+## The paths you change
+
+Change only the paths that the Files cell of your deliverable lists; for a finding, those
+of any deliverable and of a line "Also in the Files:". A path that ends with `/` is a
+folder.
+
+- When the change needs any other path, change no file, and report the change that the
+  build plan needs.
+- Change no locked file, nothing under `.qory/`, and add no `.gitignore` file.
+- In resolve-conflicts, change only the files of the line "Change only these files.",
+  also in `.qory/change-requests/<name>`.
+- In implement-fast-track, a file `<name>: <path>` of `## Track` is `<path>` in
+  `.qory/change-requests/<name>`.
+- With the line "Folder: <name> at <folder>", the step is in that folder: a path
+  `<name>: <path>` of a Files cell is `<path>` in `<folder>`. For a finding, only the Files
+  cells of that folder count.
+- Write no key, token or password into a file; use its variable.
+
+## Tests
+
+Add or change a test for each branch or calculation that you add. Add no skip, xfail or only
+mark. Keep green every test that passed at the start.
+
+## The checks you run
+
+Run each check in the forms that `running-checks` lists, with `--inputs <path>`. With the
+line "Folder: <name> at <folder>", add `--folder <name>` after it to each `run` but
+`run locked`, which runs each locked check in its own folder, and to `command`.
+
+1. After each change, run `checks.cjs run targeted '<path>'... --inputs <path>` with your
+   test files, until they are green.
+2. When your Check cell is a locked check, run `checks.cjs run locked <criterion> --inputs
+   <path>` until it is green.
+3. Before you report, run `run lint`, `run types` and `run build` the same way, and fix each
+   red line that your change causes.
+
+When the output of a red `run lint`, `run types`, `run build` or `run targeted` says that a
+variable is not set, such as `Missing required env var: SITE_URL`, run that check no more:
+quote those lines of its output under `Checks:` of your report, and go on.
+
+When a check stays red after 5 runs and you find no cause, report its last line.
+
+## The list of what you left out
+
+End your report with `Left out:`: one line `- <item>: <risk>` for each part you did not
+build and each `shortcut:` comment, with its path and line.
+
+- With no item: the one line `Left out: none`.
+- With items: the line `Left out:`, one line per item, then the line `# End`.

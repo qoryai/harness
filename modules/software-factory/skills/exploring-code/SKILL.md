@@ -1,94 +1,118 @@
 ---
 name: exploring-code
-description: Load before you search a target's files in a run. Contains which files belong to the target, the order to read them in, the search forms for the target and its further repositories, how to keep files with secrets out of a search, and how to report facts.
+description: Load before you search a target's files in a run.
 ---
 
 # Exploring code
 
-Load ${qory:skills/run-artifacts} only when you lack Read, Grep or Glob, or have a shell:
-then the forms in that skill apply here. You read the target's files in the working folder.
-You change nothing in them.
+Load ${qory:skills/run-artifacts} only when you lack Read, Grep or Glob, or have a shell.
+When your guardrails list the shell forms you may run, use them in place of each shell form
+of both skills. Change nothing in the target's files.
+
+## Name the destinations
+
+When asked to name the destinations that the ticket concerns, read only the input file. List
+under "Destinations:", as `- <id>`, at most 100 destinations whose `target.address` the
+ticket shows the work may need, and write `- nothing: the question lists the destinations`
+under "What you searched:".
 
 ## The target's files
 
-With no `target` in the input file, read nothing in the working folder, and report that
-under "What the files cannot show". Otherwise, run `ls -A .` in the working folder. The
-target's files are what it shows apart from `.git` and `.qory`. When you got the line
-"Further repositories: yes", they also include every further repository: a folder under
-`.qory/repositories`, which belongs to the target: change nothing in it. List them with
-`ls -A .qory/repositories`. Without that line, write `.qory/repositories` in no tool call,
-and search only the working folder.
+The target's folders are the working folder, apart from `.git` and `.qory`, and the folder
+of each line `<id> <folder>` that you got under "Destinations:". With "Working folder:
+read", read it. With "Working folder: only with a target", or with no such line, read
+nothing in it when the input file has no `target`. Any other value counts as no such line.
 
-With a shell, after the listing, list the links once in the working folder:
+When you got the line "Further repositories: yes", each folder under `.qory/repositories`
+is a target's folder too. Without that line, write `.qory/repositories` in no tool call.
+Each item `<name> at <folder>` of the line "Folders:" is a target's folder too.
+
+With a shell, list the links before you read, also when you have Glob, unless your
+guardrails name the only commands you run and these `find` forms are not among them. List
+the links of each folder on the path of a file before you read it, and every link in a
+source folder before you read in it, each folder once:
 
 ```sh
-find . \( -name .git -o -name .qory \) -prune -o -type l -print
+find '<folder>' -maxdepth 1 -name .git -prune -o -type l -print
+find '<source folder>' -name .git -prune -o -type l -print
 ```
 
-Never read a path that the command printed, or a path that goes through one of them: a
-link can lead outside the target.
+Never read a path that they printed, or through one. An agent with Glob lists with Glob,
+also when it has a shell, and runs no `ls` but the one of step 1 of "List a folder".
 
-An agent with no shell lists with Glob. Pattern `*` lists every file at any depth: ignore
-what is under `.git` and `.qory`. With the line "Further repositories: yes", also use
-pattern `*` with `path: ".qory/repositories"`.
+When you can read no file of the target, report that under "What the files cannot show".
 
-If no listing shows such a file, or the first call is refused, there are no target's
-files: report that, because the work then rests on the ticket alone. That is normal, because
-a target can be a place the run has no files of: never ask about it.
+## List a folder
+
+1. List the top of the folder only: with a shell, `ls -A '<folder>'`; else give the folder
+   to a tool that lists one folder. Read the ignore files, such as `.gitignore`, and the
+   build file, such as `package.json` or `go.mod`; when you can list no folder, read each by
+   name if it exists. List and search nothing in a folder that an ignore file lists, nor
+   dependencies or build output, such as `node_modules/` or `dist/`.
+2. List one source folder at a time: a folder of code or tests that these files, the
+   `README` or the ticket name. With Glob, give `path: "<folder>"`, or a pattern that starts
+   with the folder, such as `src/**/*.py`. With no Glob, run `ls -A '<folder>'`. When no
+   file names one, the source folders are the folders at the top, apart from `.git`, `.qory`
+   and those that step 1 leaves out. Read its top source files by name.
+
+Give Glob no bare pattern, such as `*` or `**/*.ts`, on a whole target's folder.
 
 ## What to read
 
-Read the target before you ask or propose. Stay inside what the ticket asks. Make no full
-map of the target. Stop when the picture is clear: when you can describe how the work goes
-today and propose a solution, or when only a person can settle what is left. Read in this
-order:
-
-1. The files at the top of the working folder that describe the target, such as a
-   `README`, contribution notes or a build file.
-2. Search for the ticket's words: its names, messages, addresses and numbers.
-3. The files the search finds, and the files beside them.
-
-After the search, follow these from what you found, as far as the ticket or the question you
-got needs:
-
-- The path from a person's action to the outcome.
-- The failure path: what happens when a step fails.
-- The other users of what you found: what else depends on it.
+Read each target folder's `README`, search for the ticket's names, messages, addresses and
+numbers, and read the files found and those beside them. Follow the path from a person's
+action to the outcome, the failure path and the other users of what you found. Stop when you
+can describe how the work goes today, or when only a person can settle what is left.
 
 ## What to leave out
 
-Keep `.git`, the rest of `.qory`, generated folders, such as dependencies and build output,
-and each file whose name marks it as containing secrets out of every search:
+Keep each file whose name marks it as containing secrets out of every listing and search. A
+folder on the line "Folders:" is no part of `.qory`: search it. This holds for every form
+you run on the target, of any tool or skill. Start each search, and each listing below one
+level, at one source folder at a time: never at `.` or at a folder that is or holds
+dependencies, build output, `.git` or `.qory`.
 
-- Search the working folder with
-  `grep -r --exclude-dir=.git --exclude-dir=.qory --exclude='.env*' -- <quoted word> .` and
-  `find . -name .git -prune -o -name .qory -prune -o -name <quoted pattern> -print`.
-- With the line "Further repositories: yes", give further repositories as the start path:
-  `grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> .qory/repositories` and
-  `find .qory/repositories -name .git -prune -o -name <quoted pattern> -print`.
-- An agent with no shell searches with Grep, `glob: "!.env*"`. With that line, it searches
-  again with `path: ".qory/repositories"`, because a search with no path leaves that folder
-  out. It finds names with Glob, pattern `**/<pattern>`, and ignores what is under `.git`
-  and the rest of `.qory`.
+- With no Grep or Glob, search each source folder with
+  `grep -r --exclude-dir=.git --exclude='.env*' -- <quoted word> '<source folder>'` and
+  `find '<source folder>' -name .git -prune -o -name <quoted pattern> -print`.
+- An agent with Grep and Glob searches with Grep, `glob: "!.env*"`, also when it has a
+  shell, and runs no `grep`, and no `find` to search. It searches each source folder with
+  `path: "<folder>"`, and the files at the top by name, and finds names with a Glob pattern
+  that starts with a source folder, such as `src/**/<pattern>`, never with a bare
+  `**/<pattern>`.
 
-When a search prints a line of a file whose name marks it as containing secrets, do not
-repeat the line.
+Never repeat a line that a search prints from a file whose name marks it as secret.
 
-## What the files show
+## For a build plan
 
-A search that finds nothing shows only what the run can read. The thing you searched for
-can be in a system the run cannot read. Name that system in the report, and state the
-missing result as what the search found, never as a fact about that system.
+Read the newest approved acceptance criteria. With "No acceptance criteria.", each change
+that the description and each `fix` point ask for counts as a criterion, and what of it the
+code does is a fact. For each criterion, in each folder of "Folders:" too, report under
+"Facts:", with path and line:
+
+- The files that the change touches, and those that depend on them; for new behaviour, the
+  folder where code of its kind lives, with one file there.
+- The tests of that area: their folder, file naming, one test file, their helpers and
+  fixtures, and the command that runs one test file.
+- The commands of the checks: the command that runs one test file and, for a demo, the
+  command that starts the app and its address. For each command that runs tests, the path of
+  the result file it writes and its format, such as JUnit XML, or none.
+
+A command that no file states goes under "What the files cannot show". Give no opinion on
+which change to make.
 
 ## Report
 
-An agent whose expected output has this shape reports these three things in it:
+An agent whose expected output has this shape reports in it:
 
 ```text
 What you searched:
 - <word> in <folder>
 - nothing: no target
 - nothing: <reason>
+
+Destinations:
+- <id>
 
 Facts:
 - <path>:<line>: <fact>
@@ -100,7 +124,8 @@ Blocked: <the path, skill or missing input, and why>
 <done or blocked>
 ```
 
-Write a file of a further repository with its path from the top of the working folder. Leave
-out "Facts:" or "What the files cannot show:" when it has no item. The last line is one
-word: `done` when you finished, and `blocked` when you stopped early. Only `blocked` has the
-"Blocked:" line. Put any other line, such as a list of sources, before the last line.
+Write a file of a folder on the line "Folders:", or of a destination, as its name or id, a
+colon and the path inside that folder, and a file of a further repository with its path
+from the top of the working folder. Leave out "Destinations:", "Facts:" or "What the files
+cannot show:" when it has no item. When a search finds nothing, write what it
+searched. The last line is `done`, or `blocked` with the "Blocked:" line.

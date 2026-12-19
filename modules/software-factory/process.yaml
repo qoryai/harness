@@ -1,90 +1,308 @@
 apiVersion: qory.dev/v1alpha1
 name: Software factory
-summary: Agents change code in your repositories. Each ticket needs a repository.
+summary: Agents change code in your repositories. Each work item needs a repository.
 description: |-
-  Each ticket comes from a work source, such as an issue tracker. Agents take the ticket through the stages, and at the end of each stage a member approves the result before the next stage starts. Changes go to your repositories through the destination you connect.
+  Each work item starts from a ticket, or from a change request. Agents take it through the stages. A member approves the result of each stage before the next stage starts, except Build, whose approval Qory Apiary records with no member after a clean review, or with the member who accepts an escalation. Changes go to your repositories through the destination you connect.
 
   You connect: where work comes from, where changes go, and a model.
 type: qory.software
 stack: software
+type_settings:
+  json_schema:
+    {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "required": ["full_suite"],
+      "properties": {
+        "full_suite": {"type": "boolean"}
+      }
+    }
 process:
-  schema: qory.process/v1
+  schema: qory.process/v2
   machine: default
-  stages:
-    - id: st_r79kph11eg
-      name: Explore
-      description: >-
-        Agents read the ticket, its comments and the target, and write questions
-        for members about what the ticket leaves open. The stage ends with a proposal: the
-        general direction for solving the ticket.
-      inputs: []
-      sequence:
-        - workflow: explore-a-ticket
-      outputs:
-        - type: proposal
-          required: true
-      gate: {kind: person, approvers: members}
-    - id: st_p9w5cvh311
-      name: Shape
-      description: >-
-        Agents turn the ticket and the proposal into a spec of the rules that change, and
-        into acceptance criteria: at most seven statements of when the work is done. Where
-        the change needs them, agents record technical decisions, draw mockups of changed
-        screens, and write demo scenarios for what a person sees. The stage ends with a spec
-        and acceptance criteria, plus any of those.
-      inputs:
-        - type: proposal
-          required: false
-      sequence:
-        - workflow: shape-a-ticket
-      outputs:
-        - type: spec
-          required: true
-        - type: acceptance-criteria
-          required: true
-        - type: decision-record
-          required: false
-        - type: mockup
-          required: false
-        - type: demo-scenarios
-          required: false
-      gate: {kind: person, approvers: members}
-    - id: st_6ns22c4pav
-      name: Build
-      description: >-
-        Agents change the code in the target's repositories so that it meets the
-        spec. The stage ends with the change committed on one branch in each repository.
-      inputs: []
-      sequence: []
-      outputs: []
-      gate: {kind: person, approvers: members}
-    - id: st_m1mqbeywdg
-      name: Verify
-      description: >-
-        Agents test the change against the acceptance criteria. The stage
-        ends with the test results and the evidence, such as screenshots and a demo video.
-      inputs: []
-      sequence: []
-      outputs: []
-      gate: {kind: person, approvers: members}
-    - id: st_k9kpv17xmy
-      name: Release
-      description: >-
-        Agents send the change through the destination you connect, for example
-        as a pull request in each repository. The stage ends when the destination has the
-        change for each repository.
-      inputs: []
-      sequence: []
-      outputs: []
-      gate: {kind: person, approvers: members}
+  chain_limit: 5
+  tracks:
+    - id: standard
+      name: Standard
+      description: Spec, plan, build, tests and review.
+    - id: fast-track
+      name: Fast track
+      description: A small change to a text or the look.
+      hint: Colour, spacing and the like, keeping what the product does. Skips Shape and Verify's run, with one short review.
+  processes:
+    - id: pr_7whv0xsbsg
+      name: Deliver
+      start: {take_in: true}
+      start_stage:
+        picked_by: pr_sh3kxwa7kb
+        from: [st_p9w5cvh311, st_6ns22c4pav, st_m1mqbeywdg]
+        default: st_m1mqbeywdg
+      stages:
+        - id: st_r79kph11eg
+          name: Explore
+          description: >-
+            Agents read the ticket and its comments, read the destinations that the ticket
+            concerns, and write questions for members about what the ticket leaves open. The
+            stage ends with a proposal: the general direction for solving the ticket and the
+            destinations it changes.
+          inputs: []
+          sequence:
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: analyze-request
+          outputs:
+            - type: proposal
+              required: true
+          gate: {kind: person, approvers: members, tracks: [standard, fast-track]}
+        - id: st_p9w5cvh311
+          name: Shape
+          description: >-
+            Agents turn the ticket or the change request into a spec and at most seven
+            acceptance criteria. Where needed, they add a proposal, technical decisions,
+            mockups and demo scenarios.
+          inputs:
+            - type: proposal
+              required: false
+          sequence:
+            - workflow: write-specification
+          outputs:
+            - type: spec
+              required: true
+            - type: acceptance-criteria
+              required: true
+            - type: proposal
+              required: false
+            - type: decision-record
+              required: false
+            - type: mockup
+              required: false
+            - type: demo-scenarios
+              required: false
+          gate: {kind: person, approvers: members}
+          unless: {track: fast-track}
+        - id: st_6ns22c4pav
+          name: Build
+          description: >-
+            Agents plan, make and review the change. A new change request is sent as work in
+            progress.
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: true
+            - type: spec
+              required: true
+              unless: {track: fast-track}
+            - type: acceptance-criteria
+              required: true
+              unless: {track: fast-track}
+            - type: demo-scenarios
+              required: false
+          sequence:
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: plan-implementation
+              unless: {track: fast-track}
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: write-acceptance-checks
+                    return: {stage: st_6ns22c4pav, limit: 2}
+                    full_suite: false
+              unless: {track: fast-track}
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: implement-plan
+                    return: {stage: st_6ns22c4pav, limit: 2}
+                  - workflow: review-implementation
+                    return: {stage: st_6ns22c4pav, limit: 2}
+              unless: {track: fast-track}
+            - loop:
+                rounds: 2
+                body:
+                  - workflow: implement-fast-track
+                  - workflow: review-fast-track
+              when: {track: fast-track}
+          outputs:
+            - type: pull-request
+              required: true
+            - type: questions
+              required: false
+            - type: build-report
+              required: true
+            - type: build-plan
+              required: false
+            - type: acceptance-lock
+              required: false
+            - type: build-ledger
+              required: false
+            - type: demo-script
+              required: false
+            - type: screenshot
+              required: false
+            - type: feedback
+              required: false
+          gate: {kind: none}
+        - id: st_m1mqbeywdg
+          name: Verify
+          description: >-
+            Agents record each demo scenario as a demo video or pictures, run the acceptance
+            checks from Build, and mark each acceptance criterion Met or Not met. When
+            Verify finds a failure, the work item returns to Build, at most 2 times for the
+            same failure. The stage changes no code. It ends with the verification and the
+            recorded demos. On the Fast track, no agent runs here: you check and approve the
+            change.
+          shared_run: true
+          inputs:
+            - type: pull-request
+              required: true
+            - type: spec
+              required: true
+              unless: {track: fast-track}
+            - type: acceptance-criteria
+              required: true
+              unless: {track: fast-track}
+            - type: acceptance-lock
+              required: false
+            - type: build-ledger
+              required: false
+            - type: build-plan
+              required: false
+            - type: demo-scenarios
+              required: false
+            - type: demo-script
+              required: false
+          sequence:
+            - workflow: record-demos
+              return: {stage: st_6ns22c4pav, limit: 2}
+              when: {input: demo-scenarios}
+            - workflow: verify-implementation
+              unless: {track: fast-track}
+            - workflow: review-verification
+              return: {stage: st_6ns22c4pav, limit: 2}
+              unless: {track: fast-track}
+          outputs:
+            - type: verification
+              required: true
+              unless: {track: fast-track}
+            - type: demo-evidence
+              required: false
+            - type: demo-video
+              required: false
+            - type: screenshot
+              required: false
+            - type: walkthrough
+              required: false
+          gate: {kind: person, approvers: members}
+        - id: st_k9kpv17xmy
+          name: Release
+          description: >-
+            The change is handed over for review.
+          hands_over: true
+          inputs: []
+          sequence: []
+          outputs: []
+          gate: {kind: person, approvers: members}
+    - id: pr_8htn51amwd
+      name: Resolve conflicts
+      start: {event: change.conflicted, member: true}
+      round_limit: 2
+      stages:
+        - id: st_7j81k6kkdz
+          name: Resolve conflicts
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: false
+            - type: acceptance-criteria
+              required: false
+            - type: build-plan
+              required: false
+            - type: acceptance-lock
+              required: false
+          sequence:
+            - workflow: resolve-conflicts
+          outputs:
+            - type: questions
+              required: false
+          gate: {kind: none}
+    - id: pr_sh3kxwa7kb
+      name: Analyze feedback
+      start:
+        feedback: new
+        member: true
+        when: {stage_reached: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}}
+      round_limit: 2
+      stages:
+        - id: st_zr4p98sye1
+          name: Analyze feedback
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: false
+            - type: spec
+              required: false
+            - type: acceptance-criteria
+              required: false
+            - type: demo-scenarios
+              required: false
+          sequence:
+            - workflow: analyze-feedback
+          outputs:
+            - type: feedback
+              required: false
+            - type: questions
+              required: false
+            - type: build-ledger
+              required: false
+          gate: {kind: none}
+      then:
+        changes-requested: {process: pr_7whv0xsbsg, stage: st_6ns22c4pav}
+    - id: pr_1s52kpm3y1
+      name: Fix failed checks
+      start: {event: change.checks_failed, member: true}
+      round_limit: 2
+      stages:
+        - id: st_dv07zvw92x
+          name: Fix failed checks
+          shared_run: true
+          inputs:
+            - type: proposal
+              required: false
+            - type: acceptance-criteria
+              required: false
+            - type: build-plan
+              required: false
+            - type: acceptance-lock
+              required: false
+          sequence:
+            - workflow: fix-failed-checks
+          outputs:
+            - type: questions
+              required: false
+          gate: {kind: none}
+    - id: pr_mk63qn1fdz
+      name: Update from base
+      start: {event: change.out_of_date}
+      round_limit: 2
+      access: write
+      stages:
+        - id: st_2p9202s6j9
+          name: Update from base
+          sequence: []
+          gate: {kind: none}
 artifact_types:
   - name: acceptance-criteria
+  - name: verification
   - name: mockup
   - name: screenshot
   - name: demo-video
-  - name: explainer
+  - name: walkthrough
   - name: decision-record
-  - name: change
+  - name: proposal
+  - name: questions
   - name: spec
     base_view: document
     size_limit: 1048576
@@ -93,42 +311,1509 @@ artifact_types:
     base_view: document
     size_limit: 1048576
     max_files: 1
-  - name: branch
+  - name: pull-request
     base_view: structured
-    size_limit: 65536
+    size_limit: 786432
     max_files: 1
-    # The content of contracts/harness/v1/branch.schema.json in the qory repository.
+    deliver: {send: after_gate}
+    # The same JSON Schema is in running-a-software-workflow/schemas/pull-request.schema.json.
     json_schema:
       {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "https://qory.dev/contracts/harness/v1/branch.schema.json",
-        "title": "The branch format, version 1",
-        "description": "A work item's branch and the commit in each repository: the file of a version of a structured artifact type branch.",
+        "title": "Pull request, version 1",
+        "description": "The change of a Build run: title, text, commits and steps.",
         "type": "object",
-        "required": ["ref", "repositories"],
+        "required": [
+          "target",
+          "title",
+          "text",
+          "commits",
+          "head",
+          "base",
+          "branch",
+          "base_branch",
+          "steps"
+        ],
         "additionalProperties": false,
         "properties": {
-          "ref": {"description": "The branch's name, the same in each repository: qory/ followed by the work item's id.", "type": "string", "pattern": "^qory/wi_[A-Za-z0-9_-]{1,64}$"},
-          "repositories": {
-            "description": "Each repository with the commit of the branch in it, at least one.",
+          "target": {
+            "title": "Target",
+            "$ref": "#/$defs/reference"
+          },
+          "title": {
+            "title": "Title",
+            "$ref": "#/$defs/title"
+          },
+          "text": {
+            "title": "Description",
+            "$ref": "#/$defs/text"
+          },
+          "commits": {
+            "title": "Commits",
             "type": "array",
             "minItems": 1,
             "items": {
+              "$ref": "#/$defs/commit"
+            },
+            "x-qory-fill": "pushed-commits"
+          },
+          "head": {
+            "title": "Head commit",
+            "$ref": "#/$defs/commit",
+            "x-qory-fill": "pushed-head"
+          },
+          "base": {
+            "title": "Base commit",
+            "$ref": "#/$defs/commit",
+            "x-qory-fill": "pushed-base"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^\\x00-\\x20\\x7f~^:?*\\[\\\\/-][^\\x00-\\x20\\x7f~^:?*\\[\\\\]*$",
+            "not": {
+              "pattern": "\\.\\.|//|@\\{|(^|/)\\.|\\.lock(/|$)|[./]$|^@$"
+            },
+            "allOf": [
+              {
+                "$ref": "#/$defs/line"
+              }
+            ],
+            "x-qory-fill": "pushed-branch"
+          },
+          "base_branch": {
+            "title": "Base branch",
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^\\x00-\\x20\\x7f~^:?*\\[\\\\/-][^\\x00-\\x20\\x7f~^:?*\\[\\\\]*$",
+            "not": {
+              "pattern": "\\.\\.|//|@\\{|(^|/)\\.|\\.lock(/|$)|[./]$|^@$"
+            },
+            "allOf": [
+              {
+                "$ref": "#/$defs/line"
+              }
+            ],
+            "x-qory-fill": "pushed-base-branch"
+          },
+          "earlier_commits": {
+            "title": "Earlier commits",
+            "type": "integer",
+            "minimum": 1,
+            "x-qory-fill": "pushed-commits-left-out"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "array",
+            "items": {
               "type": "object",
-              "required": ["system", "path", "commit"],
+              "required": [
+                "commit",
+                "step"
+              ],
               "additionalProperties": false,
               "properties": {
-                "system": {"description": "The host the repository is on, such as github.com: a lower-case host name of at most 253 characters.", "type": "string", "pattern": "^[a-z0-9.-]{0,252}[a-z0-9-]$"},
-                "path": {
-                  "description": "The repository's path on the host, such as acme/web: at most 200 characters of segments joined by slashes, with no ., .. or .git segment.",
+                "commit": {
                   "type": "string",
-                  "maxLength": 200,
-                  "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
-                  "not": {"pattern": "(^|/)(\\.\\.?|\\.[Gg][Ii][Tt])(/|$)"}
+                  "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
                 },
-                "commit": {"description": "A full commit id: 40 or 64 lower-case hexadecimal digits.", "type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"}
+                "step": {
+                  "type": "string",
+                  "$ref": "#/$defs/line",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "folder": {
+                  "description": "The name of the folder of the run whose checkout has the commit, a change request in qory.change_requests; left out for the working folder.",
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                }
               }
             }
+          }
+        },
+        "$defs": {
+          "line": {
+            "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+          },
+          "title": {
+            "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/title"
+          },
+          "text": {
+            "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/text",
+            "not": {
+              "pattern": "(^|\\n)<!-- qory:(start|end) -->"
+            }
+          },
+          "reference": {
+            "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/reference"
+          },
+          "commit": {
+            "description": "A commit: the repository is the collection, the commit id is the path.",
+            "allOf": [
+              {
+                "$ref": "#/$defs/reference"
+              },
+              {
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "properties": {
+                      "path": {
+                        "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+  - name: build-plan
+    base_view: document
+    size_limit: 1048576
+    max_files: 1
+    audience: agents
+  - name: build-report
+    base_view: document
+    size_limit: 1048576
+    max_files: 1
+  - name: build-ledger
+    base_view: structured
+    size_limit: 1048576
+    max_files: 1
+    audience: agents
+    withdrawable: false
+    # The same JSON Schema is in running-a-software-workflow/schemas/build-ledger.schema.json.
+    json_schema:
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Build ledger, version 1",
+        "description": "Build's steps with their input hashes, and escalations.",
+        "type": "object",
+        "required": [
+          "steps",
+          "escalations"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/step"
+            }
+          },
+          "escalations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/escalation"
+            }
+          }
+        },
+        "$defs": {
+          "step": {
+            "type": "object",
+            "required": [
+              "id",
+              "pass",
+              "kind",
+              "workflow",
+              "inputs",
+              "state",
+              "base",
+              "attempts",
+              "replays",
+              "started_at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^(plan|checks|small-change|revert|deliverable:d-[1-9][0-9]{0,2}|fix:[a-z0-9-]{1,40}|script:scenario-[1-9][0-9]?(#[23])?)$"
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "kind": {
+                "enum": [
+                  "plan",
+                  "checks",
+                  "deliverable",
+                  "fix",
+                  "script",
+                  "small-change",
+                  "revert"
+                ]
+              },
+              "workflow": {
+                "$ref": "#/$defs/workflow"
+              },
+              "run": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "session": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999
+              },
+              "inputs": {
+                "$ref": "#/$defs/sha256"
+              },
+              "state": {
+                "enum": [
+                  "running",
+                  "done",
+                  "failed"
+                ]
+              },
+              "folder": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "folder_bases": {
+                "description": "A step of the fast track with no folder: each other folder of the run where it committed, with the commit where it began there.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "folder",
+                    "base"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "base": {
+                      "$ref": "#/$defs/commit"
+                    }
+                  }
+                }
+              },
+              "base": {
+                "$ref": "#/$defs/commit"
+              },
+              "commit": {
+                "$ref": "#/$defs/commit"
+              },
+              "script_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "severity": {
+                "enum": [
+                  "blocking",
+                  "non-blocking"
+                ]
+              },
+              "last_point": {
+                "type": "string",
+                "pattern": "^p[1-9][0-9]{0,2}$"
+              },
+              "notes": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "escalated": {
+                "enum": [
+                  "finding"
+                ]
+              },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/attempt"
+                }
+              },
+              "pushed": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/version"
+                }
+              },
+              "report": {
+                "type": "string",
+                "maxLength": 8192
+              },
+              "lock": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "already_met": {
+                "type": "array",
+                "maxItems": 512,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^ac-[1-9][0-9]*$"
+                }
+              },
+              "reply": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "fixed",
+                      "disputed"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                }
+              },
+              "replays": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "started_at": {
+                "$ref": "#/$defs/time"
+              },
+              "ended_at": {
+                "$ref": "#/$defs/time"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "state": {
+                      "const": "done"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "commit",
+                    "ended_at"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "script"
+                    },
+                    "state": {
+                      "const": "done"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "script_sha256"
+                  ]
+                }
+              }
+            ]
+          },
+          "attempt": {
+            "type": "object",
+            "required": [
+              "agent",
+              "role",
+              "tier",
+              "model"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "agent": {
+                "$ref": "#/$defs/name"
+              },
+              "role": {
+                "$ref": "#/$defs/name"
+              },
+              "tier": {
+                "enum": [
+                  "light",
+                  "balanced",
+                  "thinking"
+                ]
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[!-~]+$"
+              }
+            }
+          },
+          "escalation": {
+            "type": "object",
+            "required": [
+              "workflow",
+              "reason",
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "workflow": {
+                "$ref": "#/$defs/workflow"
+              },
+              "reason": {
+                "enum": [
+                  "short-path",
+                  "plan-limit",
+                  "check-judged-wrong",
+                  "findings-open",
+                  "preflight",
+                  "no-agent",
+                  "other"
+                ]
+              },
+              "detail": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "at": {
+                "$ref": "#/$defs/time"
+              }
+            }
+          },
+          "version": {
+            "type": "object",
+            "required": [
+              "type",
+              "name",
+              "version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/name"
+              },
+              "name": {
+                "$ref": "#/$defs/name"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999
+              }
+            }
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 32
+          },
+          "workflow": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,54}$"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9:.]+([Zz]|[+-][0-9]{2}:[0-9]{2})$"
+          }
+        }
+      }
+  - name: acceptance-lock
+    base_view: structured
+    size_limit: 1048576
+    max_files: 1
+    audience: agents
+    withdrawable: false
+    # The same JSON Schema is in running-a-software-workflow/schemas/acceptance-lock.schema.json.
+    json_schema:
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Acceptance lock, version 1",
+        "description": "The hashes of the locked acceptance checks.",
+        "type": "object",
+        "required": [
+          "criteria",
+          "start_commit",
+          "commit",
+          "checks"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "type": "object",
+            "required": [
+              "version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "decision": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "sha256": {
+                "description": "The SHA-256 of each live criterion, by criterion id.",
+                "type": "object"
+              }
+            }
+          },
+          "start_commit": {
+            "$ref": "#/$defs/commit"
+          },
+          "commit": {
+            "$ref": "#/$defs/commit"
+          },
+          "checks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/$defs/check"
+            }
+          },
+          "build_plan": {
+            "type": "object",
+            "required": [
+              "version",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          },
+          "step_manifest": {
+            "$ref": "#/$defs/step_manifest"
+          }
+        },
+        "allOf": [
+          {
+            "required": [
+              "step_manifest"
+            ]
+          }
+        ],
+        "$defs": {
+          "check": {
+            "type": "object",
+            "required": [
+              "criterion",
+              "path",
+              "sha256",
+              "command",
+              "format"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "failed_with"
+                ]
+              },
+              {
+                "required": [
+                  "not_run"
+                ]
+              },
+              {
+                "required": [
+                  "already_met"
+                ]
+              }
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "criterion": {
+                "type": "string",
+                "pattern": "^ac-[1-9][0-9]{0,3}$"
+              },
+              "repository": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+                "not": {
+                  "pattern": "(^|/)\\.\\.?(/|$)"
+                }
+              },
+              "path": {
+                "$ref": "#/$defs/path"
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "criterion_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "command": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "format": {
+                "description": "The format of the Result file, which a composed module reads: the base of its result-readers/<format>.cjs.",
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+              },
+              "failed_with": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 255
+              },
+              "not_run": {
+                "const": "branch-commits"
+              },
+              "already_met": {
+                "const": true
+              }
+            }
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^[^/\\s][^\\s]*$",
+            "not": {
+              "pattern": "(^|/)\\.\\.?(/|$)"
+            },
+            "allOf": [
+              {
+                "$ref": "#/$defs/line"
+              }
+            ]
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "line": {
+            "description": "One line of text: no control character, no U+2028 or U+2029, and no Cf character but U+200C and U+200D (emoji joiners).",
+            "type": "string",
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]*$"
+          },
+          "step_manifest": {
+            "title": "Step manifest, version 1",
+            "description": "The steps that qory runs in step containers before a workflow's session.",
+            "type": "object",
+            "required": [
+              "steps"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/$defs/manifest_step"
+                }
+              },
+              "put_back": {
+                "$ref": "#/$defs/manifest_put_back"
+              },
+              "install": {
+                "description": "The commands that install what the steps need, at most one for each repository. Before each step, they run in that step's clone, in the order of the list.",
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "$ref": "#/$defs/manifest_install"
+                }
+              },
+              "start": {
+                "$ref": "#/$defs/manifest_start"
+              },
+              "inputs": {
+                "description": "The artifact types whose files each step's command reads, read-only, at /run/qory/inputs/<type>/: the versions that the session reads.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/manifest_artifact_type_name"
+                }
+              }
+            }
+          },
+          "manifest_artifact_type_name": {
+            "description": "The name of an artifact type: lowercase letters and digits in groups joined by single hyphens, starting with a letter, 1 to 64 bytes.",
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          },
+          "manifest_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,64}$"
+          },
+          "manifest_repository": {
+            "description": "A repository of the run: the name of a change request folder of the run, as qory.change_requests has it, or the path of a repository on the run's system. A value that is both stops the run.",
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+            "not": {
+              "pattern": "(^|/)\\.\\.?(/|$)"
+            }
+          },
+          "manifest_path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "pattern": "^[^/\\x00-\\x1f\\x7f\\\\][^\\x00-\\x1f\\x7f\\\\]*$",
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "(^|/)\\.\\.?(/|$)"
+                },
+                {
+                  "pattern": "/$"
+                }
+              ]
+            }
+          },
+          "manifest_commit": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "manifest_place": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "repository": {
+                "$ref": "#/$defs/manifest_repository"
+              },
+              "path": {
+                "$ref": "#/$defs/manifest_path"
+              }
+            }
+          },
+          "manifest_folder": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "repository": {
+                "$ref": "#/$defs/manifest_repository"
+              },
+              "path": {
+                "anyOf": [
+                  {
+                    "const": "."
+                  },
+                  {
+                    "$ref": "#/$defs/manifest_path"
+                  }
+                ]
+              }
+            }
+          },
+          "manifest_step": {
+            "type": "object",
+            "required": [
+              "id",
+              "command",
+              "result_file",
+              "minutes",
+              "read_only"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/manifest_id"
+              },
+              "repository": {
+                "description": "The repository that the command runs in, at its folder in the step's working folder; left out for the run's repository.",
+                "$ref": "#/$defs/manifest_repository"
+              },
+              "command": {
+                "description": "The command, which runs in the repository's folder.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "result_file": {
+                "description": "The file that the command writes its result to, relative to the repository's folder.",
+                "$ref": "#/$defs/manifest_path"
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "read_only": {
+                "type": "array",
+                "maxItems": 1000,
+                "items": {
+                  "$ref": "#/$defs/manifest_place"
+                }
+              },
+              "harness": {
+                "description": "true for a command that runs from the harness: the command gets the composed harness home, read-only, at /opt/qory/harness, and its installs do not. Left out, false.",
+                "type": "boolean"
+              },
+              "variables": {
+                "description": "true for a command that needs run variables: the command gets the run variables that the JSON files of the step's inputs list, by name, in a top-level variables array, at most 32 names in all. Its installs do not. Left out, false.",
+                "type": "boolean"
+              }
+            }
+          },
+          "manifest_install": {
+            "description": "One install command, which runs before each step in that step's clone.",
+            "type": "object",
+            "required": [
+              "command",
+              "minutes"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "repository": {
+                "description": "The repository that the command runs in, at its folder in the step's working folder; left out for the run's repository.",
+                "$ref": "#/$defs/manifest_repository"
+              },
+              "command": {
+                "description": "The command, which runs in the repository's folder.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "minutes": {
+                "description": "The most minutes the command runs, from 1 to the run's time limit. This time limit is separate from the step's minutes.",
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "manifest_start": {
+            "description": "The app that the steps reach: the command that starts it in a copy of the run's repositories, its port and its time limit.",
+            "type": "object",
+            "required": [
+              "command",
+              "port",
+              "minutes"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "command": {
+                "description": "The command that starts the app, at the top of the copy.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "port": {
+                "description": "The port that the app listens on.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "minutes": {
+                "description": "The most minutes of the app's start, from 1 to the run's time limit. The image resolver's time counts against it.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "resolve": {
+                "description": "The image resolver: a command that writes images.json and skipped.json to the folder $QORY_RESOLVE_OUTPUT. Left out, no image is pulled for the app.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            }
+          },
+          "manifest_put_back": {
+            "type": "object",
+            "required": [
+              "base",
+              "folders",
+              "keep",
+              "steps"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "base": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "commit"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "repository": {
+                      "$ref": "#/$defs/manifest_repository"
+                    },
+                    "commit": {
+                      "$ref": "#/$defs/manifest_commit"
+                    }
+                  }
+                }
+              },
+              "folders": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1000,
+                "items": {
+                  "$ref": "#/$defs/manifest_folder"
+                }
+              },
+              "keep": {
+                "type": "array",
+                "maxItems": 1000,
+                "items": {
+                  "$ref": "#/$defs/manifest_place"
+                }
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "$ref": "#/$defs/manifest_id"
+                }
+              }
+            }
+          }
+        }
+      }
+  - name: demo-script
+    base_view: structured
+    size_limit: 1048576
+    max_files: 1
+    audience: agents
+    # The same JSON Schema is in running-a-software-workflow/schemas/demo-script.schema.json.
+    json_schema:
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Demo script, version 1",
+        "description": "The actions of one approved demo scenario, in the form of the demo surface of the stack.",
+        "type": "object",
+        "required": [
+          "scenario",
+          "title",
+          "evidence",
+          "source",
+          "setup",
+          "steps"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "pattern": "^scenario-[1-9][0-9]?$"
+          },
+          "title": {
+            "type": "string",
+            "$ref": "#/$defs/line",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "evidence": {
+            "enum": [
+              "film",
+              "pictures"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "setup": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/$defs/action"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/step"
+            }
+          },
+          "variables": {
+            "description": "The run variables that the type actions of the script type: AGENT_ and the name of each variable, each once.",
+            "type": "array",
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^AGENT_[A-Z][A-Z0-9_]{0,63}$"
+            }
+          }
+        },
+        "$defs": {
+          "step": {
+            "type": "object",
+            "required": [
+              "step",
+              "title",
+              "expected",
+              "actions"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "step": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "title": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "expected": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "actions": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "items": {
+                  "$ref": "#/$defs/action"
+                }
+              }
+            }
+          },
+          "action": {
+            "description": "One action, in a form of the demo surface of the stack, which the push check checks.",
+            "type": "object",
+            "required": [
+              "do"
+            ],
+            "properties": {
+              "do": {
+                "type": "string",
+                "pattern": "^[a-z][a-z-]{0,31}$"
+              }
+            }
+          },
+          "line": {
+            "description": "One line of text: no control character, no U+2028 or U+2029, and no Cf character but U+200C and U+200D (emoji joiners).",
+            "type": "string",
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]*$"
+          }
+        }
+      }
+  - name: demo-evidence
+    base_view: structured
+    size_limit: 1048576
+    max_files: 1
+    audience: agents
+    # The same JSON Schema is in running-a-software-workflow/schemas/demo-evidence.schema.json.
+    json_schema:
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Demo evidence, version 1",
+        "description": "One demo scenario's verdict on one commit.",
+        "type": "object",
+        "required": [
+          "scenario",
+          "title",
+          "commit",
+          "planned",
+          "evidence",
+          "verdict",
+          "script",
+          "steps"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "pattern": "^scenario-[1-9][0-9]?$"
+          },
+          "title": {
+            "type": "string",
+            "$ref": "#/$defs/line",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "commit": {
+            "$ref": "#/$defs/commit"
+          },
+          "planned": {
+            "enum": [
+              "film",
+              "pictures"
+            ]
+          },
+          "evidence": {
+            "enum": [
+              "film",
+              "pictures",
+              "none"
+            ]
+          },
+          "verdict": {
+            "enum": [
+              "passed",
+              "failed"
+            ]
+          },
+          "class": {
+            "enum": [
+              "product",
+              "script",
+              "setup"
+            ]
+          },
+          "script": {
+            "$ref": "#/$defs/version"
+          },
+          "media": {
+            "$ref": "#/$defs/version"
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/$defs/step"
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "verdict": {
+                  "const": "failed"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "class"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "evidence": {
+                  "enum": [
+                    "film",
+                    "pictures"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "media"
+              ]
+            }
+          }
+        ],
+        "$defs": {
+          "step": {
+            "type": "object",
+            "required": [
+              "step",
+              "title",
+              "expected",
+              "verdict",
+              "frames"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "step": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "title": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "expected": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "verdict": {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "not-reached"
+                ]
+              },
+              "frames": {
+                "type": "array",
+                "maxItems": 2,
+                "items": {
+                  "$ref": "#/$defs/frame"
+                }
+              },
+              "finding": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          },
+          "frame": {
+            "type": "object",
+            "required": [
+              "at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "enum": [
+                  "start",
+                  "reached"
+                ]
+              },
+              "time_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "file": {
+                "type": "string",
+                "pattern": "^scenario-[1-9][0-9]?-step-[1-8]\\.png$"
+              }
+            }
+          },
+          "version": {
+            "type": "object",
+            "required": [
+              "type",
+              "name",
+              "version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/name"
+              },
+              "name": {
+                "$ref": "#/$defs/name"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999
+              }
+            }
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 64
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          },
+          "line": {
+            "description": "One line of text: no control character, no U+2028 or U+2029, and no Cf character but U+200C and U+200D (emoji joiners).",
+            "type": "string",
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f]*$"
+          }
+        }
+      }
+  - name: feedback
+    base_view: structured
+    size_limit: 1048576
+    max_files: 1
+    withdrawable: false
+    # The same JSON Schema is in running-a-software-workflow/schemas/feedback.schema.json.
+    json_schema:
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Feedback",
+        "description": "What people asked for after they saw the change, sorted into points. A version keeps every source and point of the version before it.",
+        "type": "object",
+        "required": [
+          "sources",
+          "points"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/$defs/source"
+            }
+          },
+          "points": {
+            "type": "array",
+            "maxItems": 999,
+            "items": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "$defs": {
+          "source": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "note",
+                  "comment",
+                  "answer"
+                ]
+              },
+              "id": {
+                "$ref": "#/$defs/source_id"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 40,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9:.]+([Zz]|[+-][0-9]{2}:[0-9]{2})$"
+              },
+              "by": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "text": {
+                "type": "string",
+                "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/text",
+                "minLength": 1
+              }
+            }
+          },
+          "point": {
+            "type": "object",
+            "required": [
+              "id",
+              "source",
+              "quote",
+              "sort",
+              "change"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^p[1-9][0-9]{0,2}$"
+              },
+              "source": {
+                "$ref": "#/$defs/source_id"
+              },
+              "quote": {
+                "type": "string",
+                "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/text",
+                "minLength": 1
+              },
+              "sort": {
+                "enum": [
+                  "fix",
+                  "criterion-change",
+                  "question",
+                  "outside"
+                ]
+              },
+              "output": {
+                "enum": [
+                  "acceptance-criteria",
+                  "demo-scenarios"
+                ]
+              },
+              "item": {
+                "type": "string",
+                "pattern": "^(ac|scenario)-[1-9][0-9]{0,3}$"
+              },
+              "criterion": {
+                "description": "On a fix of the acceptance criteria from a person's comment: add when the point adds the criterion of its item, remove when it removes it. With none, the point changes its words.",
+                "enum": [
+                  "add",
+                  "remove"
+                ]
+              },
+              "change": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "reply": {
+                "type": "string",
+                "$ref": "#/$defs/line",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              "question": {
+                "type": "string",
+                "pattern": "^q[1-9][0-9]{0,3}$"
+              }
+            }
+          },
+          "source_id": {
+            "description": "The id of the note: gd_, es_ or rc_ of a note, an_ of an answer. A comment or a reply with no id has cm_ and the first 16 hexadecimal digits of the SHA-256 of its at, a line feed and its text.",
+            "type": "string",
+            "pattern": "^(gd|es|an|rc)_[0-9a-z]{1,32}$|^cm_[0-9a-f]{16}$"
+          },
+          "line": {
+            "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
           }
         }
       }

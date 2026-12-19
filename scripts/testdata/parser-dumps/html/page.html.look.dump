@@ -1,0 +1,26 @@
+DOCTYPE ["html","",""]
+ELEMENT ["http://www.w3.org/1999/xhtml","html",[]]
+ COMMENT "<!-- page head -->"
+ ELEMENT ["http://www.w3.org/1999/xhtml","head",[]]
+  ELEMENT ["http://www.w3.org/1999/xhtml","title",[]]
+   TEXT "T"
+  ELEMENT ["http://www.w3.org/1999/xhtml","style",[]]
+   ROOT
+    RULE "p"
+     DECL color <color>
+     DECL padding <spacing>
+ TEXT "\n"
+ ELEMENT ["http://www.w3.org/1999/xhtml","body",[]]
+  TEXT "\n"
+  COMMENT "<!--[if IE]><p>Old</p><![endif]-->"
+  TEXT "\n"
+  ELEMENT ["http://www.w3.org/1999/xhtml","p",[["","","title","Greeting"],["","","class","CLASSES tw:||padding tw:||color"],["","","style","ROOT DECL color <color> DECL display: block"]]]
+   TEXT "Hi there"
+  TEXT "\n"
+  ELEMENT ["http://www.w3.org/1999/xhtml","a",[["","","href","/a"]]]
+   TEXT "Go"
+  TEXT "\n"
+  ELEMENT ["http://www.w3.org/1999/xhtml","script",[]]
+   TEXT "// script note\nvar x = 1;"
+  TEXT "\n\n\n"
+LAYOUT "<!doctype html>\n<html>\n<!-- page head -->\n<head><title>T</title><style>\u0001</style></head>\n<body>\n<!--[if IE]><p>Old</p><![endif]-->\n<p title=\"Greeting\" class=\u0001 style=\u0001>Hi there</p>\n<a href=\"/a\">Go</a>\n<script>// script note\nvar x = 1;</script>\n</body>\n</html>\n"

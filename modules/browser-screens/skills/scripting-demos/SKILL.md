@@ -1,0 +1,120 @@
+---
+name: scripting-demos
+description: "Write, run and freeze the demo script of each approved demo scenario, in a Build run of implement-plan."
+---
+
+# Scripting demos
+
+The words `<qory>`, `<folder>` and `<inputs>` mean what they mean in
+`workflow-implement-plan`. `<skill folder>` is the folder of the skill `running-a-workflow`,
+not the folder of this skill. Run each call of `preflight` and `demo run` with a tool
+timeout of at least 600 s, alone in its call.
+
+Give the line "Working folder: read" at each start of `check-reviewer`.
+
+The last line of `demo check` that starts with "Write the demo script of" lists the
+scenarios with no script, in order, and the version `<S>` of the demo scenarios.
+`<scenarios>` is `<folder>/demo-scenarios/main/v<S>/demo-scenarios.md`. Do "For each
+scenario" for each scenario of that list, then for each other scenario that a fault line or
+a line "Start check-reviewer" is about.
+A fault line of `demo check` is a line before its last line that starts at column 0 and
+starts with neither "Start check-reviewer" nor "Load the skill".
+
+## For each scenario
+
+A change of a script after its first pass of `demo run` is a correction, at most 2 per
+scenario. Do these steps for one scenario `<id>` before the next. `<step>` is `script:<id>`
+for its first script, and `script:<id>#<k+1>` for a correction, where `<k>` is the number of
+done steps `script:<id>`, `script:<id>#2` and `script:<id>#3` in
+`<folder>/.reports/build-ledger.json`.
+
+When the line of `demo check` for `<id>` starts with "Start check-reviewer", do step 1, then
+go on from step 5. When it starts with "Push the frozen script", copy the pushed file
+`<folder>/demo-script/<id>/v<N>/<id>.json`, with the largest `<N>`, to
+`<folder>/.demo/<id>.json`, do step 1, and go on from step 5 on that copy, as a correction.
+
+1. Run `<skill folder>/checks.cjs step begin <step> implement-plan --inputs <inputs>
+   <scenarios>` once per `<step>`. With "Replay", go to the next scenario.
+2. Run `<skill folder>/checks.cjs notes browser-demo-author`, with no `--files`.
+3. Start ${qory:agents/demo-author} with the input file's path, `<folder>`, the path of the
+   build plan that the run started with, the run's number, the notes, `<id>`, the path of
+   `<scenarios>`, and the path `<folder>/.demo/<id>.actions.json`, where it writes its
+   file. For a correction, add the path of the script that passed,
+   `<folder>/demo-script/<id>/v<N>/<id>.json` with the largest `<N>`, and each line of
+   `demo check` or `demo run` that asked for it. A report with `blocked`, and a start that
+   fails, end the step with `step end <step> failed`, then end the run as "Failures" of
+   `running-a-workflow` lists, with "The demo script of <id>, <the title>" as the work and
+   "demo script" as `<output>`.
+4. Run `<skill folder>/checks.cjs demo write <id>`. When its last line starts with "Wrote
+   .demo", `.demo/<id>.json` is built. With the last line "Wrote no demo script." and a
+   first line "Fix the scenario", run `step end <step> failed`, and end as "Failures"
+   lists, with that line's cause. With that last line and another first line, do "Start
+   the author again". With 1, run `step end <step> failed`, and end as "Failures" lists.
+5. Run `<skill folder>/checks.cjs demo check <id> --inputs <inputs>`, and take only the
+   lines about `<id>`.
+   - With a fault line that starts with "Keep the script of": when a line starts with
+     "Push the frozen script", push the file of the frozen script again, then do this step
+     again. Otherwise run `step end <step> failed`, and end as "Failures" lists, with the
+     cause "its script needs a third correction, and a script has 2".
+   - With another fault line, the first line of each fault is the fix: do "Start the author
+     again", with those lines.
+   - With 1, run `step end <step> failed`, and end as "Failures" lists.
+   - With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the
+     path of the report file, and count the start: for the first review of `script:<id>`,
+     `starts <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other
+     review, `starts <run> implement-plan-<n>-check-reviewer 2`. When a `starts` but the
+     first exits with 1, run `step end <step> failed`, and end as "Failures" lists. Start
+     ${qory:agents/check-reviewer} with the input file's path, `<folder>`, the run's number,
+     the notes, the path of `<scenarios>`, `<folder>/.demo/<id>.json`, and the path of the
+     report file. For `script:<id>`, add the line "Review the first demo
+     script" and `<id>`; for a correction, the line "Review the change to a demo script"
+     and the path of the script that passed. With `blocked`, run `step end <step> failed`,
+     and end as "Failures" lists. Run the same `step end` again for the report file, and do
+     no step 6 to 9 while it prints a line that starts with "Start check-reviewer" or "Fix
+     the blocking findings". With `changes-needed` and only non-blocking findings, after a
+     `starts` of `implement-plan-<n>-check-reviewer 2` in this follow printed "This is the
+     last start.", go on to step 6 with the script as reviewed. With any other
+     `changes-needed`, do "Start the author again", with each finding quoted. Review a
+     script that changes after its review again.
+6. Run `<skill folder>/checks.cjs check demo-script --inputs <inputs>
+   <folder>/.demo/<id>.json`. With findings, run `step end <step> failed`, and end as
+   "Failures" lists, with the first line that `check` printed as the cause.
+7. Before the first run of a script in this session, run
+   `<skill folder>/checks.cjs preflight --inputs <inputs>` once, until it exits with 0.
+   - With 1, run `step end <step> failed`, run
+     `check points` on the `points.json` that it wrote, and end the run with those points,
+     as "Points" of `running-a-workflow` lists.
+   - With 3, run `step end <step> failed`, and end as "Points" lists, with "The run stopped
+     at the app check, because <cause>.", with the cause from the line `Cause:`.
+8. Run `<skill folder>/checks.cjs demo run <id> --inputs <inputs>`. When its last line
+   ends with the sha256 of the script, keep it. When its last line says "it failed in", do
+   "Start the author again", with the first line quoted. With 3, run `step end <step>
+   failed`, and end as "Failures" lists for the checks script.
+9. Run `<skill folder>/checks.cjs step end <step> done` once more. With a line that starts
+   with "Start check-reviewer" or "Fix the blocking findings", go back to step 5.
+   Otherwise push the script:
+
+   ```
+   <qory> artifact push demo-script --name <id> <folder>/.demo/<id>.json
+   ```
+
+   When the push exits with 4 or fails, run step 6 again, then push again, at most twice
+   more. When the third push also fails, run `step end <step> failed`, and end as
+   "Failures" lists, with the cause "the push of the demo script failed".
+10. Run `<skill folder>/checks.cjs step end <step> done --script-sha256 <sha256>` with the
+    sha256 of step 8, `--report` with the path of the demo author's last report, and one
+    `--attempt browser-demo-author,demo-author,balanced` per start of the author. With a
+    line that starts with "Run demo run", do steps 8 to 10 again, once; with that line
+    again, run `step end <step> failed`, and end as "Failures" lists.
+
+## Start the author again
+
+Start the demo author again at most twice for one script before its first push, or for one
+correction, with each line that the check printed, quoted, the path of its last report and
+the path of its file, and tell it to fix only those lines. Then go on from step 4. When the
+script still breaks a rule after the second start, run `step end <step> failed`, and end as
+"Failures" lists, with the cause "its actions still break the rules for a demo script after
+two fixes".
+
+When every scenario has its script, go back to "The order of the run" of
+`workflow-implement-plan`.

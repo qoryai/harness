@@ -9,7 +9,7 @@ const test = require('node:test');
 const { pathToFileURL } = require('node:url');
 
 const script = path.join(__dirname,
-  '../modules/software-factory/skills/designing-mockups/render-mockups.js');
+  '../modules/software-factory/skills/designing-mockups/render-mockups.cjs');
 const render = require(script);
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'render-test-')));
@@ -43,6 +43,11 @@ test('the flags turn off the network and never allow a page to read files', () =
   assert.ok(render.FLAGS.includes('--host-resolver-rules=MAP * ~NOTFOUND'));
   assert.ok(render.FLAGS.includes('--no-sandbox'));
   assert.ok(!render.FLAGS.includes('--allow-file-access-from-files'));
+});
+
+test('the browser opens no macOS keychain, so it shows no dialog', () => {
+  assert.ok(render.FLAGS.includes('--use-mock-keychain'));
+  assert.ok(render.FLAGS.includes('--password-store=basic'));
 });
 
 test('the browser lays out a tall page as wide as its picture, with no scrollbar', () => {
@@ -153,7 +158,7 @@ test('wrong arguments exit with 2, and no argument starts another program', asyn
   for (const argv of wrong) {
     const { status, err } = await run(argv);
     assert.equal(status, 2, argv.join(' '));
-    assert.match(err, /^Usage: render-mockups\.js /m, argv.join(' '));
+    assert.match(err, /^Usage: render-mockups\.cjs /m, argv.join(' '));
   }
 });
 
@@ -174,7 +179,7 @@ test('--pages and --out accept only mockup-draft and mockup-render under artifac
 
 test('a folder with no packed page or a wrong name fails before the browser starts', async () => {
   const browser = process.execPath;
-  assert.match((await run(args(), browser)).err, /Run pack-mockups\.js first/);
+  assert.match((await run(args(), browser)).err, /Run pack-mockups\.cjs first/);
   write(path.join(pagesDir, 'Bad Name.html'), 'x');
   assert.match((await run(args(), browser)).err, /at most 32/);
   fs.rmSync(path.join(pagesDir, 'Bad Name.html'));
@@ -190,7 +195,7 @@ test('a page name with a line break, an ESC or a mark is written on one line', a
   write(path.join(pagesDir, bad), 'x');
   try {
     const { status, err } = await run(args(), browser);
-    assert.equal(status, 1);
+    assert.equal(status, 0);
     assert.equal(err, 'Name each page with at most 32 lower-case letters, digits and hyphens: '
       + 'x   INJECTED [31m.html\n');
   } finally {
@@ -203,8 +208,27 @@ test('a refusal leaves no picture of an earlier render', async () => {
   const browser = process.execPath;
   fs.mkdirSync(renderDir, { recursive: true });
   write(path.join(renderDir, 'old.png'), 'x');
-  assert.equal((await run(args(), browser)).status, 1);
+  // A refusal is a result that the designer fixes: exit 0, with its line and no pictures.
+  const refused = await run(args(), browser);
+  assert.equal(refused.status, 0);
+  assert.match(refused.err, /^Run pack-mockups\.cjs first/);
+  assert.equal(refused.out, 'Rendered nothing.\n');
   assert.deepEqual(fs.readdirSync(renderDir), []);
+});
+
+test('a browser that exits before it starts gives no result: exit 1', async () => {
+  // Catches: a browser that did not start read as a refusal of a page, with exit 0.
+  const stand = path.join(tmp, 'gone.sh');
+  write(stand, '#!/bin/sh\nexit 1\n');
+  fs.chmodSync(stand, 0o755);
+  write(path.join(pagesDir, 'a.html'), 'x');
+  try {
+    const result = await run(args(), stand);
+    assert.equal(result.status, 1, result.err);
+    assert.match(result.err, /^The browser exited before it started/);
+  } finally {
+    fs.rmSync(path.join(pagesDir, 'a.html'));
+  }
 });
 
 // until resolves with the first value of check that is not null. It rejects with the error that

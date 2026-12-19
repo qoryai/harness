@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Change commands of a module, version 1",
+  "description": "change-commands.json at the top of a module: the commands that change the files of a checkout, such as the command that adds a package or the one that generates a migration, which an agent runs only with checks.cjs command <name>. A row applies when each glob of its when matches at least one tracked file, or untracked file that git does not ignore. Of the rows of one name in one file, the first row that applies counts.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "name",
+      "when",
+      "command",
+      "writes"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "name": {
+        "description": "The name that checks.cjs command takes, such as add: lower-case letters, digits and -, at most 40 characters, starting with a letter.",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,39}$"
+      },
+      "when": {
+        "description": "Globs of files, matched from the top of the checkout, such as a lock file.",
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+        }
+      },
+      "command": {
+        "description": "The program and its first words, one line with no | and no backtick, that starts with the program, not with a variable such as NAME=value. The verb runs it in the top folder of the checkout, with the arguments of the call after it.",
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^(?!\\s*[A-Za-z_][A-Za-z0-9_]*=)[^|`]+$",
+        "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+      },
+      "spellings": {
+        "description": "Other words after the program that run the same command, such as i for install. The tool guard denies these too when a session runs them directly; the verb runs only command.",
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^|`]+$",
+          "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+        }
+      },
+      "arguments": {
+        "description": "The arguments that a call may give. A row without it takes none.",
+        "type": "object",
+        "required": [
+          "pattern",
+          "max"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "description": "A JavaScript regular expression that each argument matches whole, with the flag u.",
+            "type": "string",
+            "minLength": 1,
+            "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+          },
+          "max": {
+            "description": "The most arguments of one call.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          }
+        }
+      },
+      "writes": {
+        "description": "Globs of the paths that the command may change, matched from the top of the checkout. A change of any other path that git does not ignore makes the call fail.",
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+        }
+      }
+    }
+  }
+}

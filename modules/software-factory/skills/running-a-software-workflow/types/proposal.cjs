@@ -1,0 +1,591 @@
+// The check of the type proposal: proposal.md, sources.json, targets.json and the wireframes,
+// as writing-proposals lists their rules.
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { readQory } = require('../lib/repository-settings.cjs');
+
+module.exports = (lib) => {
+  const {
+    address, appAddress, areaOf, blank, brief, characters, commandsTable,
+    DESTINATION_ID,
+    factoryExtensions, filesCell, folderLines, lastingFolders, oneFolder, trackFiles,
+    trackFolders,
+    folderRef, isObject, jsonKind,
+    lexists, lines, markdownText, parseJson, paths, personRun,
+    quote,
+    same, sections, short,
+    TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
+  } = lib;
+
+  // The kind of ## Commands: serve, the command that starts the app for the pictures of the
+  // changed pages, may have a row.
+  // The title of the commands of a folder of the run other than the working folder, after
+  // ## Commands, as a build plan has it: the form of a name of lib/plan.cjs (filesCell).
+  const FOLDER_TITLE = /^Commands in ([a-z0-9]+(?:-[a-z0-9]+)*)$/;
+  const COMMAND_KINDS = ['serve'];
+
+  // The one workflow whose verdict proposes the track: no other stage has a gate with tracks.
+  const PROPOSES_TRACK = 'analyze-request';
+
+  const WIREFRAME = /^[a-z0-9-]+\.svg$/;
+
+  // The most targets of targets.json, and the most characters of the why of one target.
+  const MAX_TARGETS = 20;
+
+  const WHY = 500;
+
+  // The most files of a proposal version, as
+  // checking-proposals (SKILL.md:14: "has at most 10 files and 5 MiB in total") lists. Each
+  // file has at most the 256 KB that checkFiles of core allows, so 10 files stay below 5 MiB,
+  // and sources.json below 1 MiB.
+  const MAX_FILES = 10;
+
+  // The members of an entry of sources.json, each with the most characters of its text, as
+  // checking-proposals (SKILL.md:26: "Each entry has these members, and no other") lists
+  // them. kind, ref and why are required. A kind is open: any word of this form.
+  const SOURCE_MEMBERS = new Map([['kind', 32], ['ref', 2048], ['container', 200],
+    ['locator', 500], ['why', WHY]]);
+
+  const REQUIRED_MEMBERS = ['kind', 'ref', 'why'];
+
+  const SOURCE_KIND = /^[a-z][a-z0-9-]{0,31}$/;
+
+  // The most characters of the reason of the fast track, which the run sends as
+  // --track-reason: qory run verdict counts its Unicode characters and refuses more than 300
+  // (qory 19e738e7, cmd/artifact.go:982 and :996-1004, verdictformat.MaxReason).
+  const TRACK_REASON = 300;
+
+
+  // serveAddress finds, in ## Commands with a serve command, an App address that does not
+  // fit the address of the demo surface, as the check of build-plan finds it in ## Summary
+  // (surfaceAddress of lib/check-commands.cjs); on a surface whose kind is url, or with none,
+  // no line "App address: <url>", one whose value is no http or https URL, or one whose host
+  // breaks the host rule of lib/plan.cjs: film pages opens the changed pages under that
+  // address.
+  function serveAddress(run, part) {
+    run.did('app address');
+    const { value, plain, url, badHost } = appAddress(part.lines);
+    const section = `## ${part.title}`;
+    // find is run.find, with a long first line cut as folderLines cuts it.
+    const find = (text) => run.find(part.title === 'Commands' ? text
+      : folderLines(text, section));
+    const demo = lib.demoAddress(run.context.plugin, 'check');
+    if (demo.kind !== 'url') {
+      const found = lib.surfaceAddress(value, plain, demo, `${section} of proposal.md`);
+      if (found) find(found);
+      return;
+    }
+    if (value === null) {
+      find(`Add the line "App address: <url>" under the table of ${section} of ` +
+        'proposal.md.\nThe pictures of the changed pages open the app there. Write an http ' +
+        'address in backticks: `http://localhost:3000/`.');
+    } else if (badHost) {
+      find(`Set the App address host in ${section} of proposal.md to letters, digits, . ` +
+        'and -.\nThe host starts and ends with a letter or digit and has no .., or is an IPv6 ' +
+        `address in brackets. The value is ${short(value, 80)}.`);
+    } else if (!url) {
+      find(`Set the App address in ${section} of proposal.md to an http or https URL.` +
+        `\nThe value is ${short(value, 80)}.`);
+    }
+  }
+
+  // commandsPart checks the table of part, ## Commands or ## Commands in <name>, with
+  // commandsTable of lib/build.cjs, and its App address with a serve row. folder is the folder
+  // of the checkout whose files count, as commandsTable takes it.
+  function commandsPart(run, part, folder = '.') {
+    const found = commandsTable(run, part, { file: 'proposal.md', kinds: COMMAND_KINDS,
+      required: [], folder });
+    if (found && found.given.has('serve')) serveAddress(run, part);
+  }
+
+  // folderCommands checks parts, the sections ## Commands in <name> of a proposal on the fast
+  // track, as the check of build-plan checks those of a build plan: in a run, each folder of
+  // the run whose name a changed file of ## Track has (trackFolders) has its section, and no
+  // other folder has one. Outside a run, or with inputs that cannot be read, it checks only
+  // the table of each section, because a name may then be of a further repository.
+  function folderCommands(run, parts, fast) {
+    const lasting = runFolders(run.context);
+    const names = lasting ? trackFolders(fast.change, lasting) : null;
+    const titled = new Map(parts.map((part) => [FOLDER_TITLE.exec(part.title)[1], part]));
+    for (const name of names || []) {
+      if (titled.has(name)) continue;
+      run.find(`Add ## Commands in ${brief(name, 56)} to proposal.md.\n## Track changes files ` +
+        'in that folder, and the run checks each folder with the commands of its section.');
+    }
+    for (const [name, part] of titled) {
+      if (names && !names.includes(name)) {
+        run.find(`Remove ## Commands in ${brief(name, 56)} from proposal.md.\n## Track changes ` +
+          'no file in that folder.');
+        continue;
+      }
+      commandsPart(run, part, lasting ? lasting.get(name) || null : null);
+    }
+  }
+
+  // trackForm checks the form of ## Track that
+  // writing-proposals (SKILL.md:131: "a full stop right after it") lists, and returns
+  // the fast track as { kind, change, lines, lists }, or null for another track, a missing
+  // section or a form it refuses. lists is what trackLists returns for the check: the track
+  // id, the kinds of the fast track and the sensitive areas of short-path.json in this
+  // skill's folder, as
+  // writing-proposals (SKILL.md:97: "whole change is of one of the kinds")
+  // and checking-proposals list them, each area with the patterns of its files, as the
+  // repository changes them. The form: the line "<Name> track." alone for a track that takes
+  // no kind, or, for the track of short-path.json, the line "<Name>: <kind>. <exact
+  // change>" and the line "Reason: <why>". The id is the name in lower case with a hyphen
+  // for each space, such as fast-track for "Fast track". Only that track uses the lists;
+  // proposal reads and checks the extensions for every track. As for the line "No public
+  // page and no file." under ## Sources, a line may have spaces around it and blank lines
+  // around it. Whether the change fits its kind, touches no sensitive area and keeps what
+  // the product does, as the reason states, is for the reviewer to judge.
+  function trackForm(run, list) {
+    run.did('## Track');
+    const part = sections(list, 2).slice(1).find((one) => one.title === 'Track');
+    if (!part) return null;
+    // The lines of a code block are no line of ## Track, as trackLine reads them.
+    const body = part.lines.filter((line) => !blank(line) && !line.fenced);
+    const first = body.length ? body[0].text.trim() : '';
+    const named = trackHead(first);
+    if (!named) {
+      run.find('Start ## Track of proposal.md with "Standard track." or "Fast track: <kind>. ' +
+        '<change>".');
+      return null;
+    }
+    const { id, rest } = named;
+    const fast = trackName(TRACK_LISTS.track);
+    if (id !== TRACK_LISTS.track) {
+      if (rest !== '.') {
+        run.find('Write the name of the track alone, such as "Standard track.", under ## Track ' +
+          `of proposal.md.\nOnly "${fast}" takes a kind and a change. The line is ` +
+          `${quote(first)}.`);
+      } else if (body.length > 1) {
+        run.find('Remove each line after the first from ## Track of proposal.md.\n' +
+          `${quote(first)} takes no other line. Line 2 is ${quote(body[1].text)}.`);
+      }
+      return null;
+    }
+    // The second line, "Reason: " and why the change keeps what the product does.
+    const reason = body.slice(1);
+    const reasoned = reason.length === 1 && !reason[0].fenced &&
+      /^Reason: \S/.test(reason[0].text.trim());
+    if (!reasoned) {
+      const has = reason.length > 1 ? `${reason.length} lines after the first`
+        : reason.length ? 'no "Reason: " on line 2' : 'no line 2';
+      run.find(`End ## Track of proposal.md with one line "Reason: <why>": it has ${has}.`);
+    } else {
+      // The text after "Reason: ", as the run passes it.
+      const size = [...reason[0].text.trim().slice('Reason: '.length)].length;
+      if (size > TRACK_REASON) {
+        run.find(`Shorten the reason under ## Track of proposal.md to at most ${TRACK_REASON} ` +
+          'characters.\nThe run sends it as --track-reason, which qory run verdict takes with ' +
+          `at most ${TRACK_REASON} characters. The reason has ${size}.`);
+      }
+    }
+    const lists = trackLists(run.context);
+    const kinds = lists.kinds.map((kind) => `"${kind}"`).join(', ') || 'none';
+    const form = /^: ([^ .][^.]*[^ .]|[^ .])\. (\S.*)$/.exec(rest);
+    if (!/^: \S/.test(rest) || /^: [^.]*$/.test(rest)) {
+      run.find(`Write ## Track as "${fast}: <kind>. <exact change>" in proposal.md.\n` +
+        `The line has no kind and change after "${fast}:". The kinds: ${kinds}.`);
+      return null;
+    }
+    if (!form) {
+      run.find(`Write ## Track as "${fast}: <kind>. <exact change>" in proposal.md.\n` +
+        `The line is ${quote(first)}: write one space after the colon, a full stop right ` +
+        'after the kind and one space after it.');
+      return null;
+    }
+    const kind = form[1];
+    if (lists.removedKinds.includes(kind)) {
+      run.find('Write "Standard track." in proposal.md: qory.yaml removes the kind of the ' +
+        `fast track.\nThe kind is ${quote(kind)}.`);
+      return null;
+    }
+    if (!lists.kinds.includes(kind)) {
+      run.find(`Name a kind of the list after "${fast}: " under ## Track of proposal.md.\n` +
+        `${quote(kind)} is none of them. The kinds: ${kinds}.`);
+      return null;
+    }
+    if (!reasoned) return null;
+    return { kind, change: form[2], lines: [first, reason[0].text.trim()], lists };
+  }
+
+  // FURTHER is the folder of the clones of the further repositories in the working folder.
+  const FURTHER = '.qory/repositories';
+
+  // furtherRepository reports whether top, the working folder, or null, has the clone of a
+  // further repository at .qory/repositories/<repository>: a folder with .git. qory clones
+  // each one at its path, and no further repository lies inside another.
+  function furtherRepository(top, repository) {
+    const parts = repository.split('/');
+    return Boolean(top) && parts.every((part) => /^[A-Za-z0-9._-]+$/.test(part) &&
+      part !== '.' && part !== '..') &&
+      fs.existsSync(path.join(top, FURTHER, ...parts, '.git'));
+  }
+
+  // topOf returns the working folder of context: where the check runs, as runQory reads it.
+  const topOf = (context) => context.workingFolder || process.cwd();
+
+  // furtherOf returns a function that reports whether a path is that of a further repository
+  // of the run of context: one with a clone in the working folder (furtherRepository), or in
+  // end --offline, which reads no working folder, an entry of QORY_RUN_REPOSITORIES after its
+  // first, the run's repository.
+  function furtherOf(context) {
+    if (!context.offline) {
+      const top = topOf(context);
+      return (repository) => furtherRepository(top, repository);
+    }
+    const names = new Set(String((context.env || {}).QORY_RUN_REPOSITORIES || '').split(',')
+      .map((one) => one.trim()).filter(Boolean).slice(1));
+    return (repository) => names.has(repository);
+  }
+
+  // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
+  // at the top of the artifact folder, as
+  // writing-proposals (SKILL.md:240-241: "in the artifact folder, next to `proposal.md`")
+  // lists. A push has no artifact folder: qory gives it the files of the version.
+  function atTop(run, files) {
+    if (run.context.mode !== 'check' || !run.context.root) return;
+    for (const name of files.keys()) {
+      if ((name !== 'sources.json' && !WIREFRAME.test(name)) ||
+        lexists(path.join(run.context.root, name))) continue;
+      run.find(`Put ${short(name, 36)} at the top of the artifact folder, next to ` +
+        'proposal.md.\nThe file is in another folder.');
+    }
+  }
+
+  function proposal(run, files) {
+    // The proposal writer and the proposal reviewer have no shell to read the extensions, so
+    // check prints the software-factory object that it used, on stderr, and the session
+    // passes that line to them unchanged. Extensions that cannot be read, or that break
+    // extensions.schema.json or the lists of short-path.json, stop check and push with exit 3
+    // and the fix, whatever the track, and print no line; end gives the fix as a finding.
+    const changes = factoryExtensions(run.context);
+    trackLists(run.context);
+    if (run.context.mode === 'check') {
+      const set = run.context.extensions()['software-factory'] !== undefined;
+      run.tell(`Extensions: ${set ? JSON.stringify(changes) : 'none'}`);
+    }
+    // A file that checkFiles refused, by its name or its size, has its own finding.
+    if (files.size > MAX_FILES) {
+      run.find(`Give the proposal at most ${MAX_FILES} files: it has ${files.size}.\nThey are ` +
+        'proposal.md, sources.json, targets.json and the wireframes.');
+    }
+    const md = files.get('proposal.md');
+    if (!md) {
+      run.find('Add proposal.md to the files: a proposal version has exactly one.');
+      return;
+    }
+    const list = lines(md);
+    // The section that a script reads and breaks without must be there: on the fast track,
+    // ## Commands, whose table the run reads from the approved proposal (lib/plan.cjs). A
+    // proposal with no ## Track counts as the standard track. The order and the other
+    // sections are not checked.
+    run.did('sections');
+    const parts = sections(list, 2).slice(1);
+    const titles = parts.map((part) => part.title);
+    const track = trackLine(md);
+    // folderTitle finds a section ## Commands in <name> of the fast track.
+    const folderTitle = folderTitles(run.context);
+    const onFast = Boolean(track) && track.id === TRACK_LISTS.track;
+    if (onFast && !titles.includes('Commands')) {
+      run.find('Add ## Commands to proposal.md.\nThe fast track reads its table.');
+    }
+    const commands = onFast && parts.find((part) => part.title === 'Commands');
+    if (commands) commandsPart(run, commands);
+    const fast = trackForm(run, list);
+    if (fast) folderCommands(run, parts.filter((part) => folderTitle(part.title)), fast);
+    // The rules for how an agent writes a proposal run only in a check, of a session or at the
+    // end of a run: a push may be a version that a person uploads, and such a rule never
+    // refuses it. The rules of the stored version, such as its sections, its links and the
+    // members of sources.json, run in both.
+    const written = run.context.mode === 'check';
+    // writing-proposals (SKILL.md:242-243: "Link it from the proposed solution by its file name"):
+    // an image links a wireframe of the same version by its file name.
+    // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
+    // allows that one exception.
+    const images = (addr) => WIREFRAME.test(addr) && files.has(addr);
+    atTop(run, files);
+    markdownText(run, 'proposal.md', md, { images });
+    for (const [name, text] of files) {
+      if (name.endsWith('.svg')) characters(run, name, null, text);
+    }
+    // That no file ref of sources.json has .qory/repositories, a .. part or a machine path,
+    // only checking-proposals (SKILL.md:38: "never contains `.qory/repositories`") states.
+    run.did('sources');
+    const json = files.get('sources.json');
+    // writing-proposals (SKILL.md:16-18: "`sources.json` next to it"): the draft of a session
+    // has the file, also with no source. A push may be a person's version, which has none.
+    if (json === undefined && run.context.mode === 'check' && !run.context.offline) {
+      run.find('Add sources.json to the files of the proposal.\nA proposal with no source has ' +
+        'it too, as {"sources": []}.');
+    }
+    const data = json === undefined ? { sources: [] } : parseJson(json, 'sources.json', 'sources');
+    const fileEntries = new Map();
+    data.sources.forEach((entry, place) => {
+      const where = `source ${place + 1}`;
+      if (!isObject(entry)) {
+        run.find(`Write ${where} of sources.json as an object: it is ${jsonKind(entry)}.`);
+        return;
+      }
+      sourceMembers(run, where, entry, written);
+      for (const [key, value] of Object.entries(entry)) {
+        if (typeof value === 'string') {
+          characters(run, 'sources.json', `${key} of ${where}`, value, { oneLine: true });
+        }
+      }
+      const ref = typeof entry.ref === 'string' ? entry.ref : '';
+      if (entry.kind === 'page') {
+        const why = address(ref);
+        if (why) {
+          run.find(`Fix the ref of ${where} in sources.json: ${why}.\nThe ref is ${quote(ref)}.`);
+        }
+      } else if (entry.kind === 'file') {
+        paths(run, 'sources.json', `ref of ${where}`, ref);
+        if (ref.replace(/\\/g, '/').split('/').includes('..')) {
+          run.find(`Remove the .. part from the ref of ${where} in sources.json.\nThe ref is ` +
+            `${quote(ref)}.`);
+        }
+        const item = typeof entry.container === 'string' ? `${entry.container}: ${ref}` : ref;
+        unlistedContainer(run, where, entry.container);
+        fileEntries.set(item, { ref });
+      }
+    });
+    if (fast) fastTrack(run, fast, fileEntries);
+    targetsCheck(run, files);
+  }
+
+  // targetsCheck checks targets.json, as
+  // checking-proposals (SKILL.md:43: "A proposal of a run whose input file has") lists:
+  // required with destinations in the inputs, and their ids only.
+  function targetsCheck(run, files) {
+    const listed = run.context.destinations();
+    const json = files.get('targets.json');
+    if (json === undefined && !listed?.length) return;
+    run.did('targets');
+    if (json === undefined) {
+      run.find('Add targets.json to the proposal: the run has destinations.\nList in it each ' +
+        'destination that a change of the proposal goes to.');
+      return;
+    }
+    const data = parseJson(json, 'targets.json', 'targets');
+    for (const key of Object.keys(data).filter((one) => one !== 'targets')) {
+      run.find(`Remove the member ${quote(brief(key, 24))} from targets.json.\nIts one member ` +
+        'is targets.');
+    }
+    const { targets } = data;
+    if (targets.length < 1 || targets.length > MAX_TARGETS) {
+      run.find(`Give targets.json 1 to ${MAX_TARGETS} targets: it has ${targets.length}.`);
+    }
+    const known = listed && new Set(listed.map((one) => one.id));
+    const ids = new Set();
+    targets.forEach((entry, place) => {
+      const where = `target ${place + 1}`;
+      if (!isObject(entry)) {
+        run.find(`Write ${where} of targets.json as an object: it is ${jsonKind(entry)}.`);
+        return;
+      }
+      for (const key of Object.keys(entry).filter((one) => !['id', 'why'].includes(one))) {
+        run.find(`Remove the member ${quote(brief(key, 24))} from ${where} of targets.json.\n` +
+          'A target has only id and why.');
+      }
+      const { id, why } = entry;
+      if (typeof id !== 'string' || !DESTINATION_ID.test(id)) {
+        run.find(`Write the id of ${where} in targets.json as tg_ and 16 characters.\nThe id is ` +
+          `${typeof id === 'string' ? quote(id) : jsonKind(id)}.`);
+      } else if (ids.has(id)) {
+        run.find(`List each destination once in targets.json: ${id} is there more than once.`);
+      } else if (known && !known.has(id)) {
+        run.find(`Name only destinations of the inputs in targets.json: ${id} is none of them.`);
+      }
+      if (typeof id === 'string') ids.add(id);
+      if (typeof why !== 'string' || !why.trim()) {
+        run.find(`Write why ${where} of targets.json matters, in 1 to ${WHY} characters.`);
+        return;
+      }
+      const size = [...why].length;
+      if (size > WHY) {
+        run.find(`Cut the why of ${where} in targets.json to ${WHY} characters: it has ${size}.`);
+      }
+      characters(run, 'targets.json', `why of ${where}`, why, { oneLine: true });
+    });
+  }
+
+  // sourceMembers checks the members of entry, the source where of sources.json, against
+  // SOURCE_MEMBERS: no other member, each a text of 1 to its most characters, counted as
+  // Unicode characters, kind, ref and why present, and the form of kind. characters checks
+  // that each text is on one line.
+  function sourceMembers(run, where, entry, written) {
+    const names = [...SOURCE_MEMBERS.keys()].join(', ');
+    for (const key of Object.keys(entry).filter((one) => !SOURCE_MEMBERS.has(one))) {
+      run.find(`Remove the member ${quote(brief(key, 24))} from ${where} of sources.json.\n` +
+        `A source has only ${names.replace(/, (?=[^,]*$)/, ' and ')}.`);
+    }
+    for (const [key, most] of SOURCE_MEMBERS) {
+      const value = entry[key];
+      if (value === undefined && !REQUIRED_MEMBERS.includes(key)) continue;
+      if (typeof value !== 'string') {
+        run.find(`Write the ${key} of ${where} in sources.json as a text of 1 to ${most} ` +
+          `characters: it is ${jsonKind(value)}.`);
+        continue;
+      }
+      // A why of only spaces says nothing, so it counts as empty with written, in a check. A
+      // push keeps the count of the contract, since a person may upload the version.
+      const size = written && key === 'why' && !value.trim() ? 0 : [...value].length;
+      if (size < 1 || size > most) {
+        run.find(`Write the ${key} of ${where} in sources.json in 1 to ${most} characters: it ` +
+          `has ${size}.`);
+      } else if (key === 'kind' && !SOURCE_KIND.test(value)) {
+        run.find(`Write the kind of ${where} in sources.json as a lower-case word, such as ` +
+          'file.\nA kind starts with a letter, then letters, digits and hyphens. It is ' +
+          `${quote(brief(value, 40))}.`);
+      }
+    }
+  }
+
+  // unlistedContainer finds a container that starts with tg_ and that the inputs do not
+  // list, as checking-proposals (SKILL.md:33: "A `container` that starts with `tg_`")
+  // lists. With no inputs, or with the inputs of a run with no store, such as a person's run
+  // (personRun), which has no destinations, it finds nothing.
+  function unlistedContainer(run, where, container) {
+    if (typeof container !== 'string' || !container.startsWith('tg_')) return;
+    if (!run.context.inputs || personRun(run.context.inputs, run.context.env,
+      run.context.workingFolder)) return;
+    const listed = run.context.destinations() || [];
+    if (!listed.some((one) => one.id === container)) {
+      run.find(`Write an id of destinations in the inputs as the container of ${where} in ` +
+        `sources.json.\nThe container ${quote(brief(container, 24))} is none of them.`);
+    }
+  }
+
+
+  // runFolders returns lastingFolders of the inputs of context: the folder of each name that a
+  // changed file of the fast track may have before its path, or null outside a run, with
+  // inputs that cannot be read, or in a run with one folder, which checks no name, as before
+  // a run had folders.
+  function runFolders(context) {
+    const qory = runQory(context);
+    return qory === null || oneFolder(qory) ? null : lastingFolders(qory);
+  }
+
+  // runQory returns the member qory of the inputs of context, or null outside a run, or with
+  // inputs that cannot be read.
+  function runQory(context) {
+    if (!context.inputs) return null;
+    const got = readQory(context.workingFolder || process.cwd(), context.inputs, context.env);
+    return got.problem ? null : got.qory;
+  }
+
+  // folderTitles returns a function of a section title that reports whether it is a section
+  // ## Commands in <name>. In a run with one folder (oneFolder of lib/plan.cjs) there is
+  // none: such a title is a section of no kind, as it was before a run had folders.
+  function folderTitles(context) {
+    const qory = runQory(context);
+    const single = qory !== null && oneFolder(qory);
+    return (title) => !single && FOLDER_TITLE.test(title);
+  }
+
+  // fastTrack checks that the exact change of the fast track has each changed file in a code
+  // span, that a file of another folder, `<name>: <path>`, names a folder of the run
+  // (runFolders), that sources.json lists each such file as a `file` entry, that no ref of a
+  // changed file has a character of a glob, that no changed file is or may be a folder, as
+  // folderRef reads its ref, and that no changed file matches a pattern of a sensitive area.
+  // fileEntries maps each file of sources.json, as ## Sources lists it, to its ref, the path
+  // from the root of its repository, which the patterns match.
+  function fastTrack(run, fast, fileEntries) {
+    const files = trackFiles(fast.change);
+    if (!files.length) {
+      run.find('Write each changed file in a code span in the change under ## Track of ' +
+        'proposal.md.');
+    }
+    const isFurther = furtherOf(run.context);
+    const lasting = runFolders(run.context);
+    for (const file of files) {
+      const { folder, problem } = filesCell(file, true, true);
+      const repository = folder.includes('/');
+      if (!problem && repository && lasting && !isFurther(folder)) {
+        run.find('Name a further repository of the run by its path under ## Track of ' +
+          `proposal.md.\n${quote(brief(folder, 56))} is no further repository of the run.`);
+      // A further repository of the run is no folder of it, and the run takes it.
+      } else if (!problem && !repository && folder !== '.' && lasting && !lasting.has(folder) &&
+        !isFurther(folder)) {
+        const names = [...lasting.keys()];
+        run.find('Write each changed file under ## Track of proposal.md in a folder of the run, ' +
+          `or with no name.\n${quote(brief(folder, 56))} is no folder of a change request that ` +
+          `every run of the work item has. ${names.length ? `The folders are ` +
+            `${names.slice(0, -1).join(', ')}${names.length > 1 ? ' and ' : ''}${names.at(-1)}.`
+            : 'The run has none.'}`);
+      }
+      const entry = fileEntries.get(file);
+      if (!entry) {
+        run.find('List each changed file in sources.json, or remove it from ## Track.\n' +
+          `${quote(file)} is no file of sources.json.`);
+      }
+      const ref = entry ? entry.ref : file;
+      if (/[*?{}[\]]/.test(ref)) {
+        run.find('List each changed file by its exact path under ## Track of proposal.md.\n' +
+          `${quote(ref)} has *, ?, {, }, [ or ].`);
+      } else if (folderRef(ref)) {
+        run.find('List each changed file under ## Track of proposal.md, not a folder.\n' +
+          `${quote(ref)} has no extension, so it may be a folder.`);
+      }
+      const area = areaOf(ref, fast.lists.areas);
+      if (area) {
+        run.find('Write "Standard track." in proposal.md: a changed file is in a sensitive ' +
+          `area.\n${quote(file)} is in the sensitive area ${quote(area.name)} ` +
+          `(${quote(area.pattern)}).`);
+      }
+    }
+  }
+
+  // verdictTrack returns the fixes for the track of verdict, the body of the verdict that the
+  // run recorded, against ## Track of text, the proposal.md at the top of the artifact folder:
+  // the same id, fast-track or the lower-case word before " track", and on the fast track the
+  // text after "Reason: " as the reason, compared exactly. A proposal with no ## Track, or one
+  // whose first line starts with no track, gives none: the check of the draft reports it. So
+  // does a workflow other than PROPOSES_TRACK, such as `write-specification`; null is an
+  // unknown one.
+  function verdictTrack(text, verdict, workflow = null) {
+    const found = trackLine(text);
+    if (!found || (workflow !== null && workflow !== PROPOSES_TRACK)) return [];
+    const { id, body } = found;
+    const reason = id === TRACK_LISTS.track && /^Reason: (\S.*)$/.exec(body[1] || '');
+    // The id of a track is one word of ## Track; a long one goes on the line of the cause.
+    const flag = id.length > 20 ? '--track <id>' : `--track ${id}`;
+    const again = `Record the verdict again with ${flag}` +
+      (reason ? ' and --track-reason "<text after Reason:>".' : '.') +
+      (id.length > 20 ? `\nThe id is ${quote(id)}.` : '');
+    const { track } = verdict;
+    if (track === undefined) return [`${again}\nThe verdict has no track.`];
+    if (!isObject(track) || typeof track.id !== 'string') {
+      return [`${again}\nThe verdict's track is ${jsonKind(track)} with no text id.`];
+    }
+    if (track.id !== id) {
+      return [`${again}\nThe verdict has the track ${quote(track.id)}, and proposal.md the ` +
+        `${quote(id)} track.`];
+    }
+    if (reason && track.reason !== reason[1]) {
+      return [`${again}\nThe verdict has another reason than the line "Reason: " of ## Track.`];
+    }
+    return [];
+  }
+
+  return {
+    type: 'proposal',
+    main: 'proposal.md',
+    words: 'proposal',
+    reviewer: 'proposal-reviewer',
+    check: proposal,
+    // proposal finds a missing proposal.md: a proposal version has exactly one.
+    mainOptional: true,
+    allowed: (name) => ['proposal.md', 'sources.json', 'targets.json'].includes(name) ||
+      WIREFRAME.test(name),
+    // A proposal needs proposal.md or sources.json: its wireframes alone are no draft.
+    draft: (names) => names.some((name) => /\.(md|json)$/.test(name)),
+    // end and end --offline compare the track of the recorded verdict with proposal.md.
+    verdict: verdictTrack,
+  };
+};

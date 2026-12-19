@@ -1,0 +1,142 @@
+---
+name: workflow-verify-implementation
+description: "Verify the change of a Build run, in a run of the workflow verify-implementation."
+---
+
+# Verify implementation
+
+This workflow requires subagents. The session changes no code, starts no reviewer of the
+verification and records no verdict.
+
+Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
+${qory:skills/running-a-software-workflow}. There, `<workflow>` is `verify-implementation`,
+and in "Failures", `<output>` stands for "verification". Without one, start nothing and end
+with "The run could not load the rules it needs, so the change was not verified."
+
+`<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
+skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
+`<folder>` when that is `""`. `<N>` is the number of the approved acceptance-lock version,
+as step 3 finds it. `<lines>` is the lines of "A work item with no acceptance criteria" of
+`running-a-software-workflow` for such a work item, else nothing.
+
+Write nothing in the checkout. Push only `verification` and `walkthrough`. Start no agent
+but the two walkthrough agents.
+
+For a work item with no acceptance criteria, a missing `qory.step_results` is no reason to
+end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix
+--no-criteria`, which prints "No acceptance criteria at <commit>."
+
+## The order of the run
+
+1. Pull, then run `<qory> work-item show`, then `<skill folder>/checks.cjs resume` once. Run
+   no `step begin` and no `step end`.
+2. When `work-item show` printed no `run.id`, or the input file has no `qory.step_results`
+   or no `qory.start_artifacts`, start nothing and end as "Failures" lists, with "The change
+   was not verified, because the run has no id or the input file has no step results."
+3. In `<start>/index.json`, the entry of `artifacts` whose `type` is `acceptance-lock` has
+   `approved_version`, the `id` of a version of `versions`: `<N>` is its `number`.
+   Otherwise start nothing and end as "Points" lists, with one `run_again` point:
+   - With no such entry, the text is "The work item has no acceptance lock, so the change
+     was not verified." and the `fix` is "Lock the acceptance checks in Build and approve
+     the lock, then run Verify again."
+   - With the entry, and `approved_version` null or the `id` of no version, the text is "No
+     acceptance lock is approved, so the change was not verified." and the `fix` is
+     "Approve the acceptance lock, then run Verify again."
+4. Run `<skill folder>/checks.cjs lock --verify --version <V>`.
+   `<V>` is the `version` of `source.json` in the folder of `qory.step_results`. When the
+   file cannot be read, or its `version` is no whole number from 1, end as "Failures"
+   lists, with "The change was not verified, because the step results name no lock
+   version."
+   - With 0, go on.
+   - With 1, start no agent, push nothing, and run no verdict command. End with the line
+     "<k> locked files differ from the acceptance lock, so the change was not verified:
+     <paths>." `<paths>` is the path in each line of `lock --verify` that starts with
+     "Restore" or "Make", joined by ", ". With one file, write "1 locked file differs". A
+     line "Restore the history of <repository> on its HEAD, then verify again." counts in
+     neither: add "The history of <repository> lacks the base of the step manifest." for
+     each, after the line of the files, or alone when no locked file differs. When no line
+     has a path or a repository, use "The stored acceptance lock differs from its record, so
+     the change was not verified."
+   - With 1 and the first line "Write the acceptance-lock again: the stored acceptance-lock
+     version <V> counts as no lock.", do the same, but end with "The acceptance lock is out
+     of date, so the change was not verified."
+   - With 3 and the first line "Pass --version <M> once acceptance-lock version <M> is
+     approved.", where `<M>` is not `<N>`, or with 3 and the first two lines "Pass --version
+     the approved acceptance-lock version." and "Version <N> is the approved one, not <M>.",
+     start nothing and end as "Points" lists, with one `run_again` point. Its text is
+     "Acceptance lock version <M> is newer than the approved version <N>, so the change was
+     not verified." and its `fix` is "Approve acceptance lock version <M>, then run Verify
+     again."
+   - With 2, 4, or 3 with other lines, end as "Failures" lists for the checks script.
+5. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`, then, in a later Bash
+   call, `<skill folder>/checks.cjs run locked --second-run --inputs <inputs>`, each once
+   from the working folder. With 0 or 1, go on; with 2, 3 or 4, end as "Failures" lists for
+   the checks script.
+6. Run `<skill folder>/checks.cjs matrix --version <V>` once. It writes
+   `<folder>/verification.json` and prints one last line, "<m> met, <n> not met, <k> not
+   verified at <commit>." With 1, end as "Points" lists, with
+   "The run stopped at the matrix of the verification, because its format checks could not
+   load." With another status, end as "Failures" lists for the checks script.
+7. Run `<skill folder>/checks.cjs check verification --inputs <inputs>
+   <folder>/verification.json`. With findings and a first line that starts with "Pull
+   version", run `<qory> artifact pull acceptance-criteria` and the check once more. With
+   findings and a first line that starts with "Write the verification after", end as
+   "Points" lists, with that line. With any other findings, end as "Points" lists, with
+   "The run stopped at the check of the verification before its push, because the
+   verification that the run wrote breaks its format rules."
+8. Push with `<qory> artifact push verification <folder>/verification.json` in every round,
+   with no `compare`, whatever its states. When the push is still refused after the third
+   attempt, end with "The run could not push its verification."
+9. Do "The walkthrough", then "The end".
+
+## The walkthrough
+
+A step that says "keep the reason" ends this section: push no walkthrough, and go to "The
+end". Round 1 is the first write of `walkthrough.md`, and round 2 the write after its
+findings.
+
+1. Run `<skill folder>/checks.cjs files` once. With a status other than 0, keep the reason
+   "the list of changed files was not written", or, when its first line starts with "Write
+   no walkthrough", "Qory could not find the change request's base". From the working
+   folder, run `<skill folder>/checks.cjs diff --from <base>` with `base` of
+   `<folder>/.reports/changed-files.json`, and `diff --from <base> --folder <name>` with the
+   `base` and `name` of each entry of its `folders`. `<diff>` is the path on the last line
+   of the first, "Read <path>.", with a line `<name>: <path>` for each other. With a status
+   other than 0, keep the reason "an agent or the check script failed".
+2. Start the writer. Run `notes walkthrough-writer` with no `--files`, and count the start
+   with `verify-implementation-1-walkthrough-writer`. When `notes` or `starts` exits with a
+   status other than 0, keep the reason "an agent or the check script failed". Otherwise
+   start ${qory:agents/walkthrough-writer} with `<inputs>`, `<folder>`, `<diff>` and
+   `<lines>`, and nothing else. When the start fails, or `<folder>/walkthrough.md` does not
+   exist after it, keep the same reason.
+3. Run `<skill folder>/checks.cjs check walkthrough --inputs <inputs>
+   <folder>/walkthrough.md`. With no finding, go on to 4. With findings, its lines are the
+   findings of the round: after round 1 go to 6a, and
+   after round 2 go to 6b. With 2, 3 or 4, keep the reason "an agent or the check script
+   failed".
+4. Run `notes walkthrough-reviewer` with no `--files`, and count the start with
+   `verify-implementation-1-walkthrough-reviewer`. When either exits with a
+   status other than 0, keep the reason "the review of the walkthrough did not finish".
+   Otherwise start ${qory:agents/walkthrough-reviewer} with `<inputs>`, `<folder>`,
+   `<diff>` and `<lines>`, and nothing else.
+5. When the last line of the report is `clean`, go to 7. When it is `changes-needed`, its
+   findings are the findings of the round: after round 1 go to 6a, and after round 2 go to
+   6b. For any other result, keep the reason "the review of the walkthrough did not
+   finish".
+6. The findings of a round:
+   - 6a, after round 1: start the writer again as in step 2, with the findings quoted
+     unchanged. Do steps 3, 4 and 5 again.
+   - 6b, after round 2, the removal: start the writer as in step 2, with the findings quoted
+     and these words: "Remove the false words of each claim that the reviewer disproved,
+     and keep the line and the group of each changed file. List under ## Not checked what
+     you could not check. Write no note under a false claim." Then run step 3 once. With no
+     finding, go to 7. With findings or another status, keep the reason "the check still
+     failed after the removal".
+7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`. When the push is
+   still refused after the third attempt, keep the reason "the push was refused 3 times".
+
+## The end
+
+Run no verdict command. End with one line, and a second line when "The walkthrough" kept a
+reason: "The walkthrough was not stored: <reason>." The first line is the line of `matrix`,
+such as "3 met, 1 not met, 0 not verified at 4e1c9b0a."

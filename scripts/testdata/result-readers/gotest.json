@@ -1,0 +1,26 @@
+{"Action":"start","Package":"example.com/calc/calc"}
+{"Action":"run","Package":"example.com/calc/calc","Test":"TestAdd"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestAdd","Output":"=== RUN   TestAdd\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestAdd","Output":"--- PASS: TestAdd (0.00s)\n","OutputType":"frame"}
+{"Action":"pass","Package":"example.com/calc/calc","Test":"TestAdd"}
+{"Action":"run","Package":"example.com/calc/calc","Test":"TestSub"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestSub","Output":"=== RUN   TestSub\n","OutputType":"frame"}
+{"Action":"run","Package":"example.com/calc/calc","Test":"TestSub/negative"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestSub/negative","Output":"=== RUN   TestSub/negative\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestSub/negative","Output":"    calc_test.go:14: Add(1, -1) = 0, want 1\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestSub/negative","Output":"--- FAIL: TestSub/negative (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/calc/calc","Test":"TestSub/negative"}
+{"Action":"run","Package":"example.com/calc/calc","Test":"TestSub/zero"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestSub/zero","Output":"=== RUN   TestSub/zero\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestSub/zero","Output":"--- PASS: TestSub/zero (0.00s)\n","OutputType":"frame"}
+{"Action":"pass","Package":"example.com/calc/calc","Test":"TestSub/zero"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestSub","Output":"--- FAIL: TestSub (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/calc/calc","Test":"TestSub"}
+{"Action":"run","Package":"example.com/calc/calc","Test":"TestLater"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestLater","Output":"=== RUN   TestLater\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestLater","Output":"    calc_test.go:20: not yet\n"}
+{"Action":"output","Package":"example.com/calc/calc","Test":"TestLater","Output":"--- SKIP: TestLater (0.00s)\n","OutputType":"frame"}
+{"Action":"skip","Package":"example.com/calc/calc","Test":"TestLater"}
+{"Action":"output","Package":"example.com/calc/calc","Output":"FAIL\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/calc/calc","Output":"FAIL\texample.com/calc/calc\t0.314s\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/calc/calc"}

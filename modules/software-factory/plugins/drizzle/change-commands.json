@@ -1,0 +1,3 @@
+[
+  {"name": "generate", "when": ["pnpm-lock.yaml", "drizzle.config.*"], "command": "pnpm --config.verify-deps-before-run=false exec drizzle-kit generate", "spellings": ["exec drizzle-kit generate", "drizzle-kit generate"], "writes": ["drizzle/**"]}
+]

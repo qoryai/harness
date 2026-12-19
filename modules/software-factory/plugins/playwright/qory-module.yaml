@@ -1,0 +1,8 @@
+apiVersion: qory.dev/v1alpha1
+name: playwright
+description: >-
+  The plugin of the software factory for Playwright: the role note playwright-tests, and
+  check commands for targeted.
+egress: [cdn.playwright.dev, storage.googleapis.com, playwright.download.prss.microsoft.com]
+fetch:
+  - node_modules/.bin/playwright install chromium

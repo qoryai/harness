@@ -1,0 +1,5 @@
+[
+  {"kind": "serve", "when": ["pnpm-lock.yaml"], "command": "pnpm --config.verify-deps-before-run=false exec next dev", "address": "http://localhost:3000"},
+  {"kind": "serve", "when": ["package-lock.json"], "command": "npx next dev", "address": "http://localhost:3000"},
+  {"kind": "serve", "when": ["yarn.lock"], "command": "yarn next dev", "address": "http://localhost:3000"}
+]
