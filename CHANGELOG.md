@@ -4630,6 +4630,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - Implement plan records no verdict when the acceptance checks were lost: it ends the step
   failed and leaves the point to `go-back` of the review. Before, it recorded
   `changes-requested`, which qory refuses for a workflow that does not judge.
+- `checks.cjs check questions` no longer refuses a question stored earlier with no `about`
+  when it is asked again.
 - `checks.cjs resume` goes through in a working folder with no git checkout, such as the
   empty folder of a review session, and records no head for it. Before, it exited 3, so the
   review session started no reviewer.

@@ -71,6 +71,7 @@ function aboutCheck(run, which, question, earlier, readable) {
   const { about } = question;
   const who = short(which, 24);
   if (about === undefined) {
+    if (earlier && earlier.about === undefined) return;
     run.find(`Add about to ${who}: {"work_item": true}, or the type and name of an output.\n` +
       `${which} has no about.`);
     return;
