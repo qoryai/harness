@@ -826,8 +826,8 @@ test('the acceptance reviewer leaves to the tools only the cases that they check
   says(tools, 'No finding for a deliverable that is not `done` in the build ledger, a changed ' +
     'path that no Files cell lists, or the build report.');
   // The tool checks a deliverable at its freeze only, so a later fix: step can undo it.
-  says(tools, 'A tool checks that the work branch changes the Files of a deliverable only when ' +
-    'it freezes its step: a later `fix:` step that undoes the change is a finding of step 3.');
+  says(tools, 'A tool checks that a deliverable changes its Files only when it freezes its ' +
+    'step: a later `fix:` step that undoes the change is a finding of step 3.');
   // Each case in which notBuilt prints "Did not check that <id> changes its Files".
   says(tools, 'So is a deliverable whose Files the diff does not change, when a Files path is ' +
     'under `.qory` or in a further repository, or none is in the copy of the first folder, or ' +

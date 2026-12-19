@@ -4744,6 +4744,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `freeze` of a deliverable commits a step that deletes a file that an earlier step of the
+  same work branch added. The step's Files count as changed when they differ from the commit
+  where the step began, by the build ledger, or from `qory.branch_base`. Before, `freeze`
+  compared them with `qory.branch_base` alone, saw no change, and refused the step with "it
+  changes none of its Files".
 - When the tool guard denies an agent's write of another report file, the deny shows the
   agent's name, which starts the name of its report file. In `running-a-workflow`, the
   session names a report by the agent's name, never by its role, such as `developer`.
