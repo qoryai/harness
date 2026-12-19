@@ -151,9 +151,17 @@ checkout: Verify runs the locked checks first.". Follow the line.
 The output of the serve command is in `.reports/preflight/serve.log` of the artifact folder.
 With no `serve` command in the build plan, `preflight` checks the browser alone.
 
-For each missing part, `preflight` writes a point `run_again` with its fix to `points.json`
-of the artifact folder, and exits 1. Then change no code: run `check points` on
-`points.json`, and end the session.
+When a part is missing, `preflight` exits 1. Change no code.
+
+- When the browser or the tool of the demo surface is missing or fails, and the file that
+  you gave `--inputs` has an absolute `qory.outbox`, `preflight` writes the fix of each
+  missing part to `fault.json` of the artifact folder, and its last line starts with "The
+  run stopped at". Run `<skill folder>/checks.cjs end <artifact folder> --inputs <that
+  file>`. Then, also when `end` is refused or fails, write no `points.json`, run no verdict
+  command, and end the session with that last line.
+- Otherwise `preflight` writes a point `run_again` with its fix to `points.json` of the
+  artifact folder for each missing part: run `check points` on `points.json`, and end the
+  session.
 
 Exit 3 means that an input is missing or the check did not finish. The line of the output
 that starts with `Cause:` contains the cause, in the words of the line that ends the run,

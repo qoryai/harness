@@ -66,13 +66,13 @@ function pointCheck(run, point, place, open) {
         'variables.');
     }
   }
-  // running-a-workflow (SKILL.md:188: "one line of 1 to 500 characters"): the text is
+  // running-a-workflow (SKILL.md:193: "one line of 1 to 500 characters"): the text is
   // one line of 1 to 500 characters.
   run.did('texts');
   const { text, action, question } = point;
   pointText(run, text, { subject: `the text of ${which}`, file: 'points.json',
     where: `text of ${which}` });
-  // running-a-workflow (SKILL.md:193: "the id of an open question"): an answer point
+  // running-a-workflow (SKILL.md:198: "the id of an open question"): an answer point
   // has the id of an open question of the draft questions.json, and a run_again point none.
   run.did('actions');
   if (!ACTIONS.includes(action)) {
