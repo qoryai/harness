@@ -3339,8 +3339,8 @@ test('a plan with rows in two folders builds both, and a fix in the folder of it
     { commit: first, step: 'deliverable:d-1' },
     { commit: built, step: id, folder: WEB }, { commit: fixedAt, step: fix, folder: WEB }]);
   const text = read(sent.report);
-  assert.ok(text.includes(`\nCommit: ${first}. Commit in ${WEB}: ${fixedAt}. Review rounds: 2.\n`),
-    text);
+  assert.ok(text.includes(` done on commit ${first}, and on ${fixedAt} in ${WEB}. `), text);
+  assert.ok(text.includes(' **2 review rounds**, '), text);
   assert.ok(text.includes('\n| Step | Folder | Pass | Kind | State | Commit | Role | Tier | ' +
     'Model |\n'), text);
   // The working folder's cell is empty.
@@ -3528,7 +3528,7 @@ test('the report of a work item with criteria and no lock says None, also with a
   assert.equal(call('resume').status, 0);
   doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES, [], []);
   const text = reported(w, call);
-  assert.ok(text.includes('## Checks\n\nNone.\n\nFull suite: '), text);
+  assert.ok(text.includes('## Checks\n\nNo acceptance check.\n\nFull suite: '), text);
 });
 
 test('the skill starts no submission writer for a work item from a change request', () => {

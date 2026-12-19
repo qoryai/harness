@@ -9624,7 +9624,7 @@ test('report-build: ## Replies has the reply of each done row of a fix, in the o
   const lib = { ...LIBRARY, ...require(path.join(SKILL, 'lib/documents.cjs'))(LIBRARY) };
   const { repliesText } = require(path.join(SKILL, 'lib/report-build.cjs'))(lib);
   const machine = lib.machinePattern('/home/dev');
-  assert.deepEqual(repliesText([], machine), ['None.']);
+  assert.deepEqual(repliesText([], machine), ['No reply.']);
   const REFUSED = 'a reply that this report cannot show';
   assert.deepEqual(repliesText([{ id: 'p2', words: 'the colour', word: 'fixed', text: 'Blue.' },
     { id: 'f1', word: 'disputed', text: 'See /home/dev/notes.txt.' }], machine),
@@ -9810,8 +9810,9 @@ test('report-build: a change and two fixes write an output that lists the three 
     { commit: commits[1], step: 'fix:f1' }, { commit: commits[2], step: 'fix:f2' }]);
   const text = reportOf(dir);
   assert.ok(text.endsWith('\n') && !text.endsWith('\n\n'));
-  assert.match(text, new RegExp('^## Summary\\n\\nCommit: [0-9a-f]{40}\\. ' +
-    'Review rounds: 0\\.\\n\\n## Steps\\n\\n'));
+  assert.match(text, new RegExp('^## Summary\\n\\n\\*\\*3 of 3 steps\\*\\* done on commit ' +
+    '[0-9a-f]{40}\\. \\*\\*0 of 2 acceptance checks\\*\\* green on that commit\\. ' +
+    '\\*\\*No review round\\*\\*\\.\\n\\n## Steps\\n\\n'));
   // Role, Tier and Model list each agent start of a row in order, and none for a row with none.
   const steps = (ids) => ids.map(([id, at, cells]) =>
     `| ${id} | 1 | ${id.split(':')[0]} | done | ${commits[at]} | ${cells} |`).join('\n');
@@ -9819,14 +9820,14 @@ test('report-build: a change and two fixes write an output that lists the three 
     '|---|---|---|---|---|---|---|---|', steps([['deliverable:d-1', 0, 'none | none | none'],
       ['fix:f1', 1, 'developer, debugger | thinking, balanced | model-a, unknown'],
       ['fix:f2', 2, 'none | none | none']])].join('\n')), text);
-  // Counts has the replays, the rounds and the returns, and no other row.
-  assert.ok(text.includes(['## Review rounds', '', 'None.', '',
+  // Counts has the replays, the rounds and the returns, and no other point.
+  assert.ok(text.includes(['## Review rounds', '', 'No review round.', '',
     'The result of the last round is in the review in Qory Apiary, not in this report.', '',
-    '## Replies', '', 'None.', '', '## Checks', '', '| Check | Start | Head |', '|---|---|---|',
-    '| ac-1: tests/ac1.test.js | red | unknown |', '| ac-2: tests/ac2.test.js | red | unknown |',
-    '', 'Full suite: unknown.', '', '## Counts', '', '| Count | Value |', '|---|---|',
-    '| Replayed steps | 0 |', '| Review rounds | 0 |', '| Returns | 0 |', '', '## Not run', '',
-    'None.', '', ''].join('\n')), text);
+    '## Replies', '', 'No reply.', '', '## Checks', '', '| Check | Start | Head |',
+    '|---|---|---|', '| ac-1: tests/ac1.test.js | red | unknown |',
+    '| ac-2: tests/ac2.test.js | red | unknown |', '', 'Full suite: unknown.', '',
+    '## Counts', '', '- **Replayed steps**: 0', '- **Review rounds**: 0', '- **Returns**: 0', '',
+    '## Not run', '', 'Every step is done.', '', ''].join('\n')), text);
   assert.ok(text.endsWith('## Left out\n\n- deliverable:d-1: Export of dates: nobody reads them yet.\n- deliverable:d-1: Retry: the call never fails.\n'));
   // The same records give the same bytes.
   assert.equal(bcall(dir, ['report-build']).status, 0);
@@ -9847,7 +9848,7 @@ test('report-build: a change and two fixes write an output that lists the three 
 test('report-build: Left out reads none when no row has an item', () => {
   const { dir } = buildRepo('Built it.\n\nLeft out: none\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nnone\n'));
+  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'));
 });
 
 test('report-build: a commit outside base..HEAD gets no entry, a commit in two ranges goes to the later row, and a commit in no done range gets none', () => {
@@ -10046,7 +10047,7 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
   // No row with a list gives none.
   const plain = fastRepo();
   assert.equal(bcall(plain.dir, ['report-build', '--fast']).status, 0);
-  assert.ok(reportOf(plain.dir).endsWith('## Left out\n\nnone\n'));
+  assert.ok(reportOf(plain.dir).endsWith('## Left out\n\nNothing.\n'));
 });
 
 // The feedback of a fast-track run with a point outside the fast track for each [source,
@@ -10121,7 +10122,7 @@ test('report-build --fast: a criterion change that has ended is not listed as no
     'because the Fast track is only for a document.\n'), reportOf(dir));
   storeVersion(dir, 'acceptance-criteria', 'acceptance-criteria.json', '{}', 'gd_1');
   assert.equal(bcall(dir, ['report-build', '--fast']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nnone\n'), reportOf(dir));
+  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'), reportOf(dir));
 });
 
 // A session that made no commit, such as after a note whose only request is outside the fast
@@ -10311,8 +10312,8 @@ test('report-build: the latest round is rendered, and the earlier rounds are cop
     '| f3: The full suite failed. | suite | yes | none |',
     '\nThe result of the last round is in the review in Qory Apiary, not in this report.',
   ].join('\n'));
-  assert.match(text, /Review rounds: 2\.\n/);
-  assert.match(text, /\| Returns \| 2 \|/);
+  assert.match(text, /\*\*2 review rounds\*\*, 2 with a blocking finding\.\n/);
+  assert.match(text, /- \*\*Returns\*\*: 2\n/);
   // A later session with no open-findings.json keeps every round of the previous version.
   const none = putRound(ROUND(2));
   fs.rmSync(path.join(path.dirname(none), 'open-findings.json'));
@@ -10359,7 +10360,8 @@ test('check build-report: renders the tables again and refuses a table with one 
   assert.equal(away.lines[0], 'Run the verb in the checkout of the work.', away.out);
   for (const [from, to, section] of [['| red | green |\n| ac-2', '| red | red |\n| ac-2', 'Checks'],
     ['| deliverable:d-1 | 1 |', '| deliverable:d-1 | 2 |', 'Steps'], ['| f2: A second point |', '| f2: A third point |', 'Review rounds'],
-    ['Review rounds: 1.', 'Review rounds: 3.', 'Summary'], ['| Returns | 1 |', '| Returns | 0 |', 'Counts']]) {
+    ['**1 review round**', '**3 review rounds**', 'Summary'],
+    ['- **Returns**: 1', '- **Returns**: 0', 'Counts']]) {
     assert.ok(text.includes(from), from);
     fs.writeFileSync(file, text.replace(from, to));
     const bad = check();
@@ -10380,7 +10382,7 @@ test('check build-report: renders the tables again and refuses a table with one 
   fs.writeFileSync(person, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
     start_commits: [], start_artifacts: '' } }));
   for (const [from, to] of [['| f2: A second point |', '| f2: A third point |'],
-    ['Review rounds: 1.', 'Review rounds: 3.'], ['| Returns | 1 |', '| Returns | 0 |']]) {
+    ['**1 review round**', '**3 review rounds**'], ['- **Returns**: 1', '- **Returns**: 0']]) {
     fs.writeFileSync(file, text.replace(from, to));
     const got = call(dir, ['check', 'build-report', '--inputs', person, file]);
     assert.equal(got.status, 0, from + got.out + got.err);
@@ -10391,7 +10393,7 @@ test('check build-report: renders the tables again and refuses a table with one 
   // The other tables are still compared.
   fs.writeFileSync(file, text.replace('| red | green |\n| ac-2', '| red | red |\n| ac-2'));
   answered(call(dir, ['check', 'build-report', '--inputs', person, file]));
-  fs.writeFileSync(file, text.replace('| Returns | 1 |', '| Returns | 0 |'));
+  fs.writeFileSync(file, text.replace('- **Returns**: 1', '- **Returns**: 0'));
   fs.rmSync(path.join(dir, '.qory/artifacts/.reports/build-ledger.json'));
   const noLedger = check();
   assert.equal(noLedger.status, 0);
@@ -10466,11 +10468,11 @@ test('report-build: a backslash before a pipe is escaped, an empty proof is none
   assert.ok(text.includes(`| f3: Third | code-reviewer | yes | ${'x'.repeat(497)}... |`));
 });
 
-test('report-build: a round with no open finding shows None., and criteria and scenarios name ' +
+test('report-build: a round with no open finding shows No open finding., and criteria and scenarios name ' +
   'their kind', () => {
   const { text } = reportFor(LEDGER(1, [{ id: 'f1', severity: 'blocking', point: 'Closed',
     state: 'dismissed' }]));
-  assert.ok(text.includes('### Round 1\n\nNone.\n\nThe result'), text);
+  assert.ok(text.includes('### Round 1\n\nNo open finding.\n\nThe result'), text);
   const kinds = reportFor(LEDGER(1, [
     { id: 'f1', severity: 'blocking', point: 'Not met',
       source: { kind: 'criterion', name: 'AC-3' } },
@@ -10491,7 +10493,7 @@ test('report-build: the closing line of an earlier version is left out of the ea
   assert.equal(bcall(dir, ['report-build', '--inputs', inputs]).status, 0);
   const text = reportOf(dir);
   assert.equal(text.split(closing).length, 2);
-  assert.ok(text.includes('### Round 1\n\nOld round 1.\n\n### Round 2\n\nNone.\n\n' +
+  assert.ok(text.includes('### Round 1\n\nOld round 1.\n\n### Round 2\n\nNo open finding.\n\n' +
     `${closing}\n\n## Replies`), text);
 });
 
@@ -10644,7 +10646,7 @@ test('report-build: the checks column reads the newest clean record of the head,
   const text = reportOf(dir);
   assert.ok(text.includes('| ac-1: tests/ac1.test.js | red | green |'), text);
   assert.ok(text.includes('| ac-2: tests/ac2.test.js | red | unknown |'), text);
-  assert.ok(text.includes('| Replayed steps | 3 |'), text);
+  assert.ok(text.includes('- **Replayed steps**: 3'), text);
 });
 
 // ---- report-build: the title, Left out, the output, and the folder ---------------------
@@ -10705,14 +10707,14 @@ test('report-build: Left out accepts * bullets, blank lines after the header and
   assert.ok(reportOf(dir).endsWith('## Left out\n\n- deliverable:d-1: Dates: nobody reads them.\n'));
   setReport(dir, 'Built it.\n\n**Left out:** none\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nnone\n'));
+  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'));
 });
 
 test('report-build: a row whose report has no Left out: line has no item and no finding', () => {
   const { dir } = buildRepo('Built it. Nothing else to say.');
   const got = bcall(dir, ['report-build']);
   assert.equal(got.status, 0, got.out + got.err);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nnone\n'));
+  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'));
 });
 
 // UNREAD is the item that report-build renders for a row with a list that it cannot read.
@@ -10782,7 +10784,7 @@ test('report-build: a header in another spelling renders the placeholder line', 
 test('report-build: a sentence with the words left out is not a header', () => {
   const { dir } = buildRepo('Nothing was left out: the plan is built.\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.ok(reportOf(dir).endsWith('## Left out\n\nnone\n'));
+  assert.ok(reportOf(dir).endsWith('## Left out\n\nNothing.\n'));
 });
 
 test('report-build: a merge commit in the range of a row has an entry, and so do the commits of its side', () => {

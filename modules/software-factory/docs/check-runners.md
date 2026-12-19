@@ -301,7 +301,7 @@ With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 wh
 no full commit id and tree id, also with `--due`
 (`skills/running-a-software-workflow/lib/start.cjs:165-171`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
-(`skills/running-a-software-workflow/lib/report-build.cjs:78-88`). When the checkout lacks
+(`skills/running-a-software-workflow/lib/report-build.cjs:83-93`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
 the commit where the work branch was cut."
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:250-253`).
@@ -431,13 +431,17 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:395-463`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:420-493`):
 
-- `## Summary`: `Commit: <HEAD>. Review rounds: <N>.`, where `<N>` is
-  the highest round number. Each other folder of the run with a row of the build ledger adds
-  `Commit in <name>: <HEAD of that folder>.` before `Review rounds`, in the order of its
-  first row, and `## Steps` then has a column `Folder`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:409-429`). `steps` of
+- `## Summary`: one paragraph for a person, from the records alone, such as "**3 of 4
+  steps** done on commit `<HEAD>`. **2 of 3 acceptance checks** green on that commit. **2
+  review rounds**, 1 with a blocking finding.": the steps whose newest pass is done, the
+  locked checks green on the head, as the column `Head` of `## Checks` has them, and the
+  highest round number with the rounds that had a blocking finding. Each other folder of the
+  run with a row of the build ledger adds `, and on <HEAD of that folder> in <name>` after
+  the commit, in the order of its first row, and `## Steps` then has a column `Folder`,
+  empty for the working folder
+  (`skills/running-a-software-workflow/lib/report-build.cjs:400-419`, `:434-468`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:140-167`). qory maps each
@@ -448,18 +452,19 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:395-463`):
   newest done row `checks` of the ledger has its criterion in `already_met`, else `red`
   when the lock has `failed_with` above 0, else `unknown`. `Head` is its result in the
   newest clean record of `run locked` on the head.
-- `## Counts`: a table with `Replayed steps`, the sum of `replays` of the ledger rows;
+- `## Counts`: three points, `Replayed steps`, the sum of `replays` of the ledger rows;
   `Review rounds`, as in the summary; and `Returns`, the rounds with a blocking finding.
 - `## Not run`: a line `- <step>, pass <N>: <state>` for each ledger row that is not
-  `done`, or `None.`.
+  `done`, or `Every step is done.`.
+- A section with nothing to list has one short line, such as `No reply.` or `Nothing.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:398-404`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:423-429`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:211-227`, `:379-392`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:216-232`, `:384-397`).
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the

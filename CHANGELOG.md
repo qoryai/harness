@@ -2867,6 +2867,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   no "None" for what is new. That covers the documents, the context of a question, a reply,
   demo scenarios, the walkthrough, the build plan and the text of a change. A heading, line,
   section or table whose form a skill sets, because a program reads it, keeps that form.
+- The build report of the standard track opens with a summary for a person, from the
+  records alone, such as "**3 of 4 steps** done on commit `<head>`. **2 of 3 acceptance
+  checks** green on that commit. **2 review rounds**, 1 with a blocking finding." in place
+  of "Commit: <head>. Review rounds: 2.". `## Counts` lists its three counts as points in
+  place of a `Count | Value` table. A section with nothing to list has one short line, such
+  as "No reply.", "No open finding.", "Every step is done." or "Nothing.", in place of
+  "None." or "none", on both tracks. `## Steps` and `## Checks` stay tables.
 - The proof of a Python file runs the `python3` of the PATH, 3.9 or later, in place of
   `/usr/bin/python3`, and the proof of a shell file needs `/bin/bash` 5.0 or later. An older
   one stops the check with exit 3 and "Run the proof where <interpreter> <version> or later

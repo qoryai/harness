@@ -956,7 +956,7 @@ test('the check of the short report compares its opening and sections with the r
     return call('check', 'build-report', ...flags, file);
   };
   const again = 'Run report-build --fast to write ';
-  const left = checked((md) => md.replace('## Left out\n\nnone', '## Left out\n\n- d-1: a text'),
+  const left = checked((md) => md.replace('## Left out\n\nNothing.', '## Left out\n\n- d-1: a text'),
     ...I(w));
   assert.equal(left.status, 0, left.out + left.err);
   assert.deepEqual(left.lines.slice(0, 2), [`${again}## Left out of build-report.md again.`,
@@ -970,7 +970,7 @@ test('the check of the short report compares its opening and sections with the r
   assert.deepEqual(opening.lines.slice(0, 2), [`${again}the opening of build-report.md again.`,
     '  The text before the first ## heading differs from the records.']);
   // Without --inputs, the kind of the proposal is unknown: the check compares nothing.
-  const bare = checked((md) => md.replace('## Left out\n\nnone', '## Left out\n\n- d-1: a text'));
+  const bare = checked((md) => md.replace('## Left out\n\nNothing.', '## Left out\n\n- d-1: a text'));
   assert.equal(bare.status, 0, bare.out + bare.err);
   assert.match(bare.err, /^Pass --inputs with inputs\.json of a fast-track session: the fast-track sections were not checked\.$/m);
   assert.equal(checked((md) => md, ...I(w)).status, 0);
@@ -2311,7 +2311,8 @@ test('newOutside counts the points outside the fast track against the lines of t
   const twice = { change: 'Make the button send the order twice.' };
   const fast = (count) => `# Build report: Fast track\n\n## Left out\n\n${
     Array(count).fill(NOT_BUILT('Make the button send the order twice')).join('\n')}\n`;
-  const standard = '## Summary\n\nCommit: abc1234. Review rounds: 1.\n';
+  const standard = '## Summary\n\n**1 of 1 step** done on commit abc1234. **1 review round**, 0 with a ' +
+    'blocking finding.\n';
   assert.equal(newOutside({ outside: [twice], previous: null }), true);
   assert.equal(newOutside({ outside: [twice], previous: fast(1) }), false);
   // A second point with the same line is new.
