@@ -1549,25 +1549,40 @@ module.exports = (lib) => {
 
   // installOf returns the install command that the qory.yaml of the run's repository sets, as
   // inputs, the path of the run's inputs.json, gives it (commands of
-  // lib/repository-settings.cjs), or undefined. Inputs that cannot be read exit 3 with the fix.
+  // lib/repository-settings.cjs), with the fetch commands after it (withFetch), or undefined.
+  // Inputs that cannot be read exit 3 with the fix.
   function installOf(inputs, top, env) {
     const got = repositorySettings.commands({ inputs, top, env });
     if (got.problem) throw new Missing(got.problem, got.more);
-    return got.commands.install;
+    return withFetch(got.commands.install, inputs, top, env);
+  }
+
+  // withFetch returns install, an install command, with each command of qory.fetch of inputs
+  // after it, joined with &&, as qory runs an install with /bin/sh -c: they fetch the binaries
+  // of a tool, such as its browsers, for the versions that the install installed. qory takes
+  // one install per repository, so they join its command. It returns undefined for no install.
+  // Inputs that cannot be read exit 3 with the fix.
+  function withFetch(install, inputs, top, env) {
+    if (install === undefined) return undefined;
+    const got = repositorySettings.fetch({ inputs, top, env });
+    if (got.problem) throw new Missing(got.problem, got.more);
+    return [install, ...got.fetch].join(' && ');
   }
 
   // folderSettings returns a function of the folder of a change request below top that returns
   // { install, minutes, targeted } of that folder: the install command of its entry in inputs,
-  // the path of the run's inputs.json, and its full-suite and targeted-check limits, as run
-  // targeted --folder reads them (commands of lib/repository-settings.cjs and limits of
-  // lib/limits.cjs, with folder). Inputs that cannot be read exit 3 with the fix.
+  // the path of the run's inputs.json, with the fetch commands after it (withFetch), and its
+  // full-suite and targeted-check limits, as run targeted --folder reads them (commands of
+  // lib/repository-settings.cjs and limits of lib/limits.cjs, with folder). Inputs that cannot
+  // be read exit 3 with the fix.
   function folderSettings(inputs, top, env) {
     return (folder) => {
       const limit = limits({ inputs, top, env, folder });
       if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
       const got = repositorySettings.commands({ inputs, top, env, folder });
       if (got.problem) throw new Missing(got.problem, got.more);
-      return { install: got.commands.install, minutes: limit.minutes.full_suite,
+      return { install: withFetch(got.commands.install, inputs, top, env),
+        minutes: limit.minutes.full_suite,
         targeted: limit.minutes.targeted_checks };
     };
   }
@@ -2004,10 +2019,11 @@ module.exports = (lib) => {
   // step's command is its check's command, and each kept file lies in a folder of
   // put_back.folders and is no locked file. qory runs the lock that source.json of the step
   // results names. install is the one of installsOf, with commands.install of qory.commands
-  // in the inputs.json of the run, or of the entry of a folder, and none outside a run, and the
-  // full-suite limit as its minutes (settingsOf). start is the app of the plan's serve row
-  // (startOf), and without the plan the start of the manifest. With start, a manifest with a
-  // step film gets filmed with its minutes: only that step may have harness or variables.
+  // in the inputs.json of the run, or of the entry of a folder, and qory.fetch after it
+  // (withFetch), and none outside a run, and the full-suite limit as its minutes (settingsOf).
+  // start is the app of the plan's serve row (startOf), and without the plan the start of the
+  // manifest. With start, a manifest with a step film gets filmed with its minutes: only that
+  // step may have harness or variables.
   // Inputs that cannot be read give their finding ahead of those on put_back.keep, on a
   // manifest that differs from the lock, and on the history of a repository.
   function verifyManifest(data, io) {

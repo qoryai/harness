@@ -4622,6 +4622,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A project that moves to a newer Playwright gets the Chromium build that the new version
+  needs. The module `playwright` sets `fetch` in `qory-module.yaml` to
+  `node_modules/.bin/playwright install chromium`. The install of a locked step runs the
+  `fetch` commands after the install command, and the verb `command` runs them after an add or
+  update that changes the lockfile. The verb `run` runs them once per session, before the
+  first check that runs the project's tests. Before, the browser tests failed: the image had
+  only the build of the old version.
 - On the fast track, a proposal whose `## Track` has no Fast track change, such as
   "Standard track.", ends the session before any agent starts, with one point that
   `report-build --fast --escalate` writes: "The approved proposal has no Fast track change.".

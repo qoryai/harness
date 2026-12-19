@@ -76,16 +76,18 @@ jobs:
       # It writes qory.credential_variables to each inputs.json, and the compose's
       # exclude_lines to .qory/harness-report.json. It takes the description and hint of
       # each track of process.yaml, `variables` on a run_again point of a verdict, and the
-      # check writer's stash with ':!/[.]qory/*'.
+      # check writer's stash with ':!/[.]qory/*'. It reads the `fetch` key of
+      # modules/software-factory/plugins/playwright/qory-module.yaml, and writes qory.fetch to
+      # each inputs.json.
       # Move to a release when one has them.
-      QORY_COMMIT: 71df6f4937dbd2cabbf3458846a86f9ff264d73f
+      QORY_COMMIT: 0d255e9185b9042ba322d9cbcf21de43fa46f9b3
       # qory's commit that the tests read the contract files from, such as
       # contracts/harness/v1/review-report.schema.json, and scripts/check.sh compares the
       # primitives, verification and acceptance-criteria files with. It is the commit of
-      # QORY_COMMIT, on qory's main branch. The step "Fetch qory's contracts" sets
+      # QORY_COMMIT. The step "Fetch qory's contracts" sets
       # QORY_SOURCE to the folder of that commit.
       # scripts/findings.test.js reads this pin to name the commit in its error.
-      QORY_CONTRACTS_COMMIT: 71df6f4937dbd2cabbf3458846a86f9ff264d73f
+      QORY_CONTRACTS_COMMIT: 0d255e9185b9042ba322d9cbcf21de43fa46f9b3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

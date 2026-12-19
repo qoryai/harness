@@ -5139,13 +5139,14 @@ function atCommit(doc, commit) {
 }
 
 // installRun returns a run of root and work, as furtherRun gives it with commits and pulls,
-// whose inputs.json has commands as qory.commands and settings as the settings of
-// software-factory, when given.
-function installRun(root, work, { commands, settings, commits = {}, pulls = {} } = {}) {
+// whose inputs.json has commands as qory.commands, fetch as qory.fetch and settings as the
+// settings of software-factory, when given.
+function installRun(root, work, { commands, fetch, settings, commits = {}, pulls = {} } = {}) {
   const qory = furtherRun(root, work, commits, pulls);
   const file = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
   const data = readJson(file);
   if (commands !== undefined) data.qory.commands = commands;
+  if (fetch !== undefined) data.qory.fetch = fetch;
   if (settings) data.qory.harness_extensions = { 'software-factory': settings };
   writeJson(file, data);
   return qory;
@@ -5198,6 +5199,44 @@ test('lock writes commands.install of the run, with the full-suite limit, and no
       'for the run.', '  commands in inputs.json is a string, not a map, so the commands of the ' +
       'repository are unknown.']);
   });
+
+test('lock runs the fetch commands of qory.fetch after the install, in its one entry', () => {
+  // Catches: a locked step that tests with the binaries of the old version of a tool, such as
+  // its browsers, after the install of a new one, and a second install entry, which qory
+  // refuses.
+  const { work, commit } = installWork();
+  const root = installRoot();
+  const set = { commands: { install: 'npm ci' }, fetch: ['tool fetch', 'other fetch'] };
+  const result = lock(root, work, { ...DRAFT, commit }, installRun(root, work, set));
+  exitsWith(result, 0);
+  const written = readJson(result.file);
+  assert.deepEqual(written.step_manifest.install,
+    [{ command: 'npm ci && tool fetch && other fetch', minutes: 60 }]);
+  // lock --verify computes the same entry from the same inputs.
+  const server = next('server');
+  fs.cpSync(root, server, { recursive: true });
+  stored(server, 1, written);
+  exitsWith(verify(server, work, [], installRun(root, work, { ...set,
+    pulls: { server, store: next('store') } })), 0);
+  // With no fetch command the entry is the install; with no install there is no entry.
+  const run = (options) => {
+    const at = installRoot();
+    const got = lock(at, work, { ...DRAFT, commit }, installRun(at, work, options));
+    exitsWith(got, 0);
+    return readJson(got.file).step_manifest;
+  };
+  assert.deepEqual(run({ ...set, fetch: [] }).install, [{ command: 'npm ci', minutes: 60 }]);
+  assert.equal('install' in run({ commands: { test: 'npm test' }, fetch: ['tool fetch'] }),
+    false);
+  // A qory.fetch that is no list stops the lock with the fix of the inputs.
+  const at = installRoot();
+  const broken = lock(at, work, { ...DRAFT, commit }, installRun(at, work,
+    { ...set, fetch: 'tool fetch' }));
+  exitsWith(broken, 3);
+  assert.deepEqual(broken.lines.slice(0, 2), ['Give --inputs the inputs.json that qory wrote ' +
+    'for the run.', '  qory.fetch in inputs.json is a string, not a list, so the fetch ' +
+    'commands of the modules are unknown.']);
+});
 
 test('lock gives a further repository no install, and lock --verify computes it again', () => {
   // Catches: the install of the run's repository written for every repository.
@@ -5468,7 +5507,7 @@ function folderWork() {
 // whose start commit is start for each folder that work has, and whose start artifacts are
 // root. list is QORY_RUN_REPOSITORIES, and pulls has the server and the store of fakeQory.
 function folderRun(root, work, start, { requests = [{ name: NAME, why: 'source' }],
-  list = 'example-org/shop', pulls = {} } = {}) {
+  list = 'example-org/shop', pulls = {}, fetch } = {}) {
   const qory = fakeQory({ run: true, repositories: list, ...pulls });
   const folders = requests.map((one) => `.qory/change-requests/${one.name}`)
     .filter((folder) => fs.existsSync(path.join(work, folder)));
@@ -5479,7 +5518,8 @@ function folderRun(root, work, start, { requests = [{ name: NAME, why: 'source' 
     change_requests: requests.map((one) => ({ collection: 'web', ref: 'main', why: one.why,
       name: one.name, folder: `.qory/change-requests/${one.name}`,
       harness_extensions: one.extensions || {},
-      ...(one.commands ? { commands: one.commands } : {}) })) } });
+      ...(one.commands ? { commands: one.commands } : {}) })),
+    ...(fetch ? { fetch } : {}) } });
   return qory;
 }
 
@@ -5621,6 +5661,13 @@ test('lock takes the install command and the limits of a check\'s folder from it
   assert.deepEqual(manifest.steps.map((one) => one.minutes), [5, 7]);
   assert.deepEqual(manifest.install, [{ repository: NAME,
     command: 'pnpm install --frozen-lockfile', minutes: 20 }]);
+  // The fetch commands of qory.fetch run after the install of the folder, in its one entry.
+  const fetchRoot = folderArtifacts();
+  const fetched = lock(fetchRoot, work, FOLDER_DRAFT, folderRun(fetchRoot, work, start,
+    { ...options, fetch: ['tool fetch'] }));
+  exitsWith(fetched, 0);
+  assert.deepEqual(readJson(fetched.file).step_manifest.install, [{ repository: NAME,
+    command: 'pnpm install --frozen-lockfile && tool fetch', minutes: 20 }]);
   // lock --verify computes the same install, and holds the steps of one folder to one limit.
   const server = next('server');
   fs.cpSync(root, server, { recursive: true });
