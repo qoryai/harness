@@ -2,19 +2,20 @@
 
 This file lists what limits the reads of a run of the `software` stack on Claude Code and
 on Codex. Paths are relative to `modules/software-factory/`. A path that starts with `qory`
-is in the qory repository at commit `b49421da`.
+is in the qory repository at commit `68006929`.
 
 ## Claude Code
 
 - In a run of a read workflow, qory sets `permissions.defaultMode` to `dontAsk`
-  (`qory cmd/settings_inline.go:227-247`). That mode denies, with no prompt, each tool call
-  that needs a permission and that no rule of the run's settings allows.
+  (`qory internal/render/claude/read.go:24-25`,
+  `qory internal/render/claude/review.go:136`). That mode denies, with no prompt, each tool
+  call that needs a permission and that no rule of the run's settings allows.
 - `settings/claude/settings.json:108` sets `blockReadsOutsideWorkingDirectories`, so Claude
   Code denies a Read call outside the working directories. In a read run, qory adds the
   artifact folder and the folder of destination clones to
   `permissions.additionalDirectories`. It allows Read and Edit in the artifact folder, and
-  Read in the folder of destination clones (`qory cmd/settings_inline.go:207-216`,
-  `:229-247`).
+  Read in the folder of destination clones (`qory cmd/settings_inline.go:203-216`,
+  `qory internal/render/claude/read.go:50-57`).
 - `modules/core/settings/claude/settings.json:67-69` adds the plugin folder,
   `$QORY_HARNESS_HOME/claude/plugin`, to `permissions.additionalDirectories`, so that a
   walled run reads `change-records.json` and `change-kinds.json` there, which the home holds
@@ -33,14 +34,14 @@ is in the qory repository at commit `b49421da`.
 Codex has no rule like `blockReadsOutsideWorkingDirectories`. In a run without a wall, only
 the sandbox of Codex limits what a run reads. In a walled headless run, qory starts
 `codex exec` with `--sandbox danger-full-access`, so no sandbox of Codex limits the run,
-and the wall is the limit (`qory internal/render/codex/start.go:143-150`).
+and the wall is the limit (`qory internal/render/codex/start.go:149-156`).
 
 ## Commands a read run may not run
 
 `read_denied_commands` in `qory-module.yaml` lists commands, each as the words that a
 command line starts with. qory reads it from commit `68006929` on, and denies them in a
 walled read run: a run in the wall whose workflow or whose documents have access `read`
-(`docs/run.md` of qory at commit `68006929`, "Read workflows"):
+(`qory docs/run.md`, "Read workflows"):
 
 - On Codex, the run gets `rules/read-access.rules` in its Codex home, with a `forbidden`
   rule for each command. A command that matches no rule runs.
