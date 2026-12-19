@@ -8,10 +8,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `software-factory` sets `read_denied_commands` in `qory-module.yaml`: 86 commands that
-  a run of a read workflow may not run, such as `rm`, `git push`, `git -C`, `curl` and
-  `npm`. qory denies them in that run's settings on Codex and on Claude Code, and in no
-  other run. `docs/read-access.md` lists what still gets through.
+- `software-factory` sets `read_denied_commands` in `qory-module.yaml`: the commands that
+  a read run may not run, such as `rm`, `git push`, `git -C`, `curl` and `npm`. qory denies
+  them in the settings of a walled read run on Codex and on Claude Code.
+  `docs/read-access.md` lists what still gets through.
 - A module adds a language to the proofs of "a comment", "a text value in a code file" and
   "a look-only change" with one file: `parsers/<id>.cjs` at the top of its folder, which
   names its file extensions, modes, the parser packages or the interpreter that it needs,

@@ -82,8 +82,8 @@ Other modules set more keys, such as `roles` and `provides` (section "Agents"), 
 the plan. `software-factory` sets the same scope check for `build-plan` and `proposal`. A
 module can set `fetch`, a list of commands that fetch the binaries of its tool for the
 installed version, such as `node_modules/.bin/playwright install chromium` of `playwright`.
-`software-factory` sets `read_denied_commands`, the commands that a run of a read workflow
-may not run ([`read-access.md`](../modules/software-factory/docs/read-access.md)).
+`software-factory` sets `read_denied_commands`, the commands that a read run may not run
+([`read-access.md`](../modules/software-factory/docs/read-access.md)).
 The section "The module manifest" of [qory's specification][spec] defines every key.
 
 ## Skills

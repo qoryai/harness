@@ -76,7 +76,7 @@ description: >-
   review session of Verify, which starts the two reviewers; the skill
   workflow-record-demos, which films the demo scenarios and stores their demo evidence, with
   the skill checking-demos and the agent demo-reviewer, which judges the frames; and
-  read_denied_commands, the commands that a run of a read workflow may not run.
+  read_denied_commands, the commands that a read run may not run.
 roles:
   agents:
     reviewers: many
@@ -153,9 +153,10 @@ push_checks:
   - type: feedback
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, feedback]
     reads: [acceptance-criteria, questions]
-# The commands that a run of a read workflow may not run, each the words that a command line
-# starts with. qory denies each of them in that run's settings on Codex and on Claude Code,
-# and in no other run. docs/read-access.md lists what still gets through.
+# The commands that a read run may not run, each the words that a command line starts with.
+# qory denies each of them in the settings of a walled read run, a run whose workflow or whose
+# documents have access read, on Codex and on Claude Code. docs/read-access.md lists what
+# still gets through.
 read_denied_commands:
   # Programs that delete or move files.
   - [rm]

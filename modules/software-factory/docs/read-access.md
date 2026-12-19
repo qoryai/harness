@@ -37,15 +37,18 @@ and the wall is the limit (`qory internal/render/codex/start.go:143-150`).
 
 ## Commands a read run may not run
 
-`read_denied_commands` in `qory-module.yaml` lists 86 commands, each as the words that a
-command line starts with. qory at `f17a3511` denies them only in a run of a read workflow,
-so a run of any other workflow, such as a Build run, keeps every program
-(`qory docs/run.md`):
+`read_denied_commands` in `qory-module.yaml` lists commands, each as the words that a
+command line starts with. qory denies them in a walled read run: a run in the wall whose
+workflow or whose documents have access `read` (`qory docs/run.md`, "Read workflows"):
 
-- On Codex, a walled read run gets `rules/read-access.rules` in its Codex home, with a
-  `forbidden` rule for each command. A command that matches no rule runs.
+- On Codex, the run gets `rules/read-access.rules` in its Codex home, with a `forbidden`
+  rule for each command. A command that matches no rule runs.
 - On Claude Code, the run's settings get the deny rules `Bash(<words> *)` and
   `Bash(<words>)` for each command. A deny rule wins over an allow rule.
+
+A run that writes, such as a Build run, does not get the list. A review session does not
+get it either: on Claude Code its allow list and `dontAsk` limit it, and on Codex a review
+session in a run that writes does not start.
 
 The list denies programs that delete, move or write files; git subcommands that write or
 reach a remote; git's global options before a subcommand (`-C`, `-c`, `--git-dir`,
@@ -60,5 +63,8 @@ A rule matches the first words of a command, so these get through: redirects suc
 options before a subcommand. The list is best effort. The wall is the limit: the Docker
 container of a read run, with the checkout mounted read-only.
 
-The list denies nothing that `workflow-analyze-request` and its agents run: `ls -A`,
-`grep -r`, `find`, `/qory/qory` and `node` with the checks scripts. They run no git command.
+The workflows with `access: read` in `stacks/software/qory-stack.yaml` are analyze-request,
+write-requirements, record-technical-decisions, draw-mockups, write-demo-scenarios,
+write-specification, review-implementation, review-fast-track and review-verification.
+Their skills and the agents of `software-factory` name no command on the list. They run
+`ls -A`, `grep -r`, `find`, `/qory/qory` and the checks scripts.
