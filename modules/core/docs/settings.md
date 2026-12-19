@@ -13,7 +13,8 @@ files itself, and no Edit rule covers that write. The reports, the `.md` files a
 `points.json` stay writable.
 
 A review session's main agent can write only `qory.review_session.reports`, so it writes
-`points.json` there, not in the artifact folder.
+`points.json` in `session/` there, not in the artifact folder. qory reads each `.json` file at
+the top of that folder as a reviewer's report.
 
 The rules cover no shell command. For the shell, the tool guard runs the rules of
 `modules/core/hooks/reports-guard.cjs`.

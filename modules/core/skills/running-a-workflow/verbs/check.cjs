@@ -9,14 +9,15 @@ const path = require('node:path');
 
 const { Missing, folderOf } = require('../lib/base.cjs');
 const { checkFiles } = require('../lib/drafts.cjs');
-const { reviewReports, runQory } = require('../lib/run-id.cjs');
+const { reviewPoints, runQory } = require('../lib/run-id.cjs');
 const { pointsType } = require('../types/points.cjs');
 
-// reportsOf returns the real path of the reports folder of a review session, as inputs.json
-// of the harness home gives it, or null in any other session or when it cannot be read.
+// reportsOf returns the real path of the folder of points.json of a review session, as
+// inputs.json of the harness home gives it, or null in any other session or when it cannot be
+// read.
 function reportsOf(io) {
   try {
-    const reports = reviewReports(runQory(io, 'check'));
+    const reports = reviewPoints(runQory(io, 'check'));
     return reports && fs.realpathSync(reports);
   } catch (error) {
     if (error instanceof Missing || error.code === 'ENOENT') return null;
@@ -24,8 +25,8 @@ function reportsOf(io) {
   }
 }
 
-// rootOf returns the artifact folder of the check of def on file. In a review session,
-// points.json in its reports folder belongs to the first artifact folder that exists.
+// rootOf returns the artifact folder of the check of def on file. In a review session, its
+// points.json belongs to the first artifact folder that exists.
 function rootOf(io, def, file, reports) {
   let real = null;
   try {

@@ -4622,10 +4622,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- A review session writes `points.json` and the lists of the changed files in its reports
-  folder, `qory.review_session.reports`, the one folder it may write. `check points`, the end
-  check and the tool guard read them there. Before, the writes in the artifact folder were
-  denied, so the session could not end with its points.
+- A review session writes the lists of the changed files in its reports folder,
+  `qory.review_session.reports`, the one folder it may write, and `points.json` in `session/`
+  there, since qory reads each `.json` file at the top as a reviewer's report. `check points`,
+  the end check and the tool guard read them there. Before, the writes in the artifact folder
+  were denied, so the session could not end with its points.
 - A build whose checkout lacks the commit of the acceptance lock goes back to its plan with
   the point "The approved acceptance checks were lost.": `go-back` reads the line `Blocked:
   needs the acceptance checks written again` or the line `Write the acceptance checks again:`

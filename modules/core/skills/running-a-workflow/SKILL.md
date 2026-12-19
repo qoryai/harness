@@ -181,7 +181,7 @@ When any of this fails, write the point with `run_again` and no `question`.
 Write `points.json` at the top of the artifact folder, in place of any that exists, and
 never push it. With no artifact folder, write it in `/tmp/qory-artifacts` where that folder
 exists, else in `.qory/artifacts`. When the input file has `qory.review_session`, write it in
-the folder `qory.review_session.reports` instead, and use that path for
+the folder `session` of `qory.review_session.reports` instead, and use that path for
 `<folder>/points.json` below. The file is a JSON list of 1 to 20 points, in the order
 of this skill's lines and findings. Each point has these members, and no other:
 

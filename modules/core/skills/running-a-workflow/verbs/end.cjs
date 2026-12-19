@@ -20,7 +20,7 @@ const {
   FAULT, faultFile, outboxDrafts, readFault, readInputs, workflowIn, writeFault,
 } = require('../lib/outbox.cjs');
 const { agentNames, pluginHome } = require('../lib/plugin.cjs');
-const { reviewReports, runId } = require('../lib/run-id.cjs');
+const { reviewPoints, runId } = require('../lib/run-id.cjs');
 const { openQuestions, pointCheck, pointsType } = require('../types/points.cjs');
 
 // end lets the session go on after this many failed checks less one; the next one ends the run.
@@ -91,13 +91,14 @@ function reviewSession(inputs) {
   return isObject(data) && isObject(data.qory) && isObject(data.qory.review_session);
 }
 
-// pointsOf returns the path of points.json of the session: in the reports folder of a review
-// session, as the inputs.json at inputs gives it, since its main agent writes no other folder;
-// else at the top of root, the artifact folder.
+// pointsOf returns the path of points.json of the session: in a review session, in the folder
+// that reviewPoints of lib/run-id.cjs reads from the inputs.json at inputs, since its main
+// agent writes no other folder; else at the top of root, the artifact folder. writeJson makes
+// the folder.
 function pointsOf(root, inputs) {
   const { data } = inputs ? readInputs(inputs) : {};
-  const reports = reviewReports(isObject(data) ? data.qory : null);
-  return path.join(reports || root, 'points.json');
+  const folder = reviewPoints(isObject(data) ? data.qory : null);
+  return path.join(folder || root, 'points.json');
 }
 
 // failures reads how many checks of end failed so far in this session, from

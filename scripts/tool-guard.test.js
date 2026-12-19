@@ -4270,11 +4270,14 @@ test('in a review session, the main session and other agents keep the rules of a
   }
   assert.equal(call(write(path.join(runFolder, 'points.json'))), null);
   firstLine(call(write(file)), 'Start an agent to change');
-  // It writes points.json and its lists in the reports folder, and no report of a reviewer.
-  for (const name of ['points.json', 'changed-files.txt', 'folder-paths.txt']) {
+  // It writes its lists and session/points.json in the reports folder, and no report of a
+  // reviewer: qory reads each .json file at the top as one.
+  for (const name of ['changed-files.txt', 'folder-paths.txt',
+    path.join('session', 'points.json')]) {
     assert.equal(call(write(path.join(reports, name))), null, name);
   }
-  for (const name of ['code-reviewer.json', 'other.txt', path.join('sub', 'points.json')]) {
+  for (const name of ['code-reviewer.json', 'points.json', 'other.txt',
+    path.join('sub', 'points.json'), path.join('session', 'other.json')]) {
     firstLine(call(write(path.join(reports, name))), 'Start an agent to change');
   }
   // Another agent writes in the working folder and elsewhere, as in any run.

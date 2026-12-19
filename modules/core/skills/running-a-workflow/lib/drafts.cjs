@@ -47,8 +47,8 @@ function draftFile(mode, root, file, also = null) {
 // extensions. clone is the folder of push --clone, or none. env is the io.env of the verb,
 // from which the check of a type reads the key shapes, as Context.env; a call without env, or
 // with a null env, is a fault of the harness.
-// place.reports, when set, is the real path of the reports folder of a review session, whose
-// points.json the check of points takes, as lib/run-id.cjs (reviewReports) reads it.
+// place.reports, when set, is the real path of the folder of points.json of a review session,
+// which the check of points takes, as lib/run-id.cjs (reviewPoints) reads it.
 // place.spawn, when set, replaces spawnSync for the calls of qory of the check, and
 // place.walled replaces walled of lib/base.cjs, which reports whether the check runs inside
 // the wall of a run.

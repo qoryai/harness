@@ -18,8 +18,8 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   failed, or the session ran no end and a `points.json` that an earlier step or session left
   is not marked yet. Without `qory.outbox`, and when the check cannot start, runs past 170 s
   or a signal ends it, the session ends with no verdict and no `fault.json` too.
-- In a review session, `points.json` lies in `qory.review_session.reports`, the one folder
-  that its main agent writes (`skills/running-a-workflow/verbs/end.cjs`, `pointsOf`).
+- In a review session, `points.json` lies in `session/` of `qory.review_session.reports`, the
+  one folder that its main agent writes (`skills/running-a-workflow/verbs/end.cjs`, `pointsOf`).
   `endedOnPoints` looks only in the artifact folder. A review session has no `qory.outbox`,
   so the gate writes no `fault.json` there in any case.
 - At its third failed check, the end check writes no `points.json` and sends no `escalate`

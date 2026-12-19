@@ -78,13 +78,15 @@ function runQory(io, verb) {
   return qory;
 }
 
-// reviewReports returns qory.review_session.reports of qory, the member qory of an inputs.json,
-// when it is an absolute path, else null: the reports folder of a review session, the one
-// folder that its main agent writes, and so the folder of its points.json.
-function reviewReports(qory) {
+// reviewPoints returns the folder of points.json of a review session, or null in any other
+// session: session/ in qory.review_session.reports of qory, the member qory of an inputs.json,
+// when that is an absolute path. The main agent writes only the reports folder, and qory reads
+// each .json file at its top as the report of a reviewer.
+function reviewPoints(qory) {
   const reports = isObject(qory) && isObject(qory.review_session)
     ? qory.review_session.reports : null;
-  return typeof reports === 'string' && path.isAbsolute(reports) ? reports : null;
+  return typeof reports === 'string' && path.isAbsolute(reports)
+    ? path.join(reports, 'session') : null;
 }
 
-module.exports = { reviewReports, runId, runQory };
+module.exports = { reviewPoints, runId, runQory };
