@@ -11,8 +11,9 @@ Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workfl
 ${qory:skills/running-a-software-workflow}, with `<workflow>` `fix-failed-checks` and
 `<output>` "fix". The stage has this one workflow and no loop, so an end through "Points"
 records `escalate`. Without a skill, end the session with "The run could not load the rules
-it needs, so it changed no code.", after you write it as `{"reason": "<the line>"}` to
-`fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
+it needs, so it changed no code.", after you write it as `{"reason": "<the line>", "module":
+"<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox` of
+the input file when that is an absolute path.
 
 `<inputs>` is the input file, and `<start>` its `qory.start_artifacts`, or the artifact
 folder `<folder>` when that is `""`. The Fast track is `track` `fast-track` in `<inputs>`.

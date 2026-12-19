@@ -164,13 +164,13 @@ function faultCause(ran) {
   return null;
 }
 
-// writeFault writes {"reason": "The run stopped at the end check, because <cause>."} to
-// fault.json in the outbox folder of qory.outbox of inputs.json, as qoryInputs reads it, so
-// that qory ends the run as a fault of the harness. It returns true when it wrote the file. It
-// writes nothing when qory.outbox is no absolute path, when the outbox folder or the folder
-// above it is a link, or when fault.json exists: an end check before this one wrote it, with
-// its cause. It repeats the rules of writeFault of lib/outbox.cjs and requires no file of the
-// checks script, because a crash of those files can be the cause that it writes.
+// writeFault writes {"reason": "The run stopped at the end check, because <cause>.", "module":
+// "core"} to fault.json in the outbox folder of qory.outbox of inputs.json, as qoryInputs
+// reads it, so that qory ends the run as a fault of the harness. It returns true when it wrote
+// the file. It writes nothing when qory.outbox is no absolute path, when the outbox folder or
+// the folder above it is a link, or when fault.json exists: an end check before this one wrote
+// it, with its cause. It repeats the rules of writeFault of lib/outbox.cjs and requires no file
+// of the checks script, because a crash of those files can be the cause that it writes.
 function writeFault(env, cause) {
   const qory = qoryInputs(env);
   const outbox = qory && qory.outbox;
@@ -194,7 +194,7 @@ function writeFault(env, cause) {
     const fd = fs.openSync(path.join(folder, 'fault.json'),
       O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644);
     try {
-      fs.writeSync(fd, `${JSON.stringify({ reason }, null, 2)}\n`);
+      fs.writeSync(fd, `${JSON.stringify({ reason, module: 'core' }, null, 2)}\n`);
     } finally {
       fs.closeSync(fd);
     }

@@ -335,11 +335,16 @@ function checkOutput({ io, types, type, schema, full, file, dir, clock }) {
 }
 
 // The file that ends the run on a fault of the platform, such as a checks script that cannot
-// run: {"reason": "<one line>"}, and no other member. The session writes it in the artifact
-// folder, and end writes it to the outbox folder, where qory reads it after the session, pushes
-// nothing and ends the run as failed by a fault of the harness.
+// run: {"reason": "<one line>", "module": "<name>"}, and no other member. module is the name
+// of the module whose code wrote the fault. The session writes it in the artifact folder, and
+// end writes it to the outbox folder, where qory reads it after the session, pushes nothing
+// and ends the run as failed by a fault of the harness.
 const FAULT = 'fault.json';
 const FAULT_MAX = 500;
+// The most characters of module in fault.json.
+const MODULE_MAX = 64;
+// The module of the code of core, which writes the faults of end and of the end gate.
+const CORE = 'core';
 
 // faultFile returns the path of fault.json in the outbox folder of the inputs file at inputs,
 // or null when the session has no inputs file, or the file has no usable qory.outbox.
@@ -357,9 +362,10 @@ function faultFile(inputs) {
 // fault.json.
 const oneLine = (reason) => short(reason.replace(/\s+/g, ' ').trim(), FAULT_MAX);
 
-// readFault returns null when file does not exist, else { reason }: the reason of the file on
-// one line, as oneLine fixes it, or null when the file has no reason with a character other
-// than white space. Other members are left out.
+// readFault returns null when file does not exist, else { reason, module }: the reason of the
+// file on one line, as oneLine fixes it, or null when the file has no reason with a character
+// other than white space, and its module, or null when that is no name of 1 to MODULE_MAX
+// characters. Other members are left out.
 function readFault(file) {
   try {
     fs.lstatSync(file);
@@ -369,19 +375,20 @@ function readFault(file) {
   }
   const { data, missing, setup } = readJson(file);
   if (missing) return null;
-  const reason = !setup && isObject(data) && typeof data.reason === 'string'
-    ? oneLine(data.reason) : '';
-  return { reason: reason || null };
+  const object = !setup && isObject(data);
+  const reason = object && typeof data.reason === 'string' ? oneLine(data.reason) : '';
+  const length = object && typeof data.module === 'string' ? [...data.module].length : 0;
+  return { reason: reason || null, module: length && length <= MODULE_MAX ? data.module : null };
 }
 
-// writeFault writes reason, cut to one line of at most FAULT_MAX characters, to file, the
-// fault.json of faultFile, and returns true, or false when the outbox folder or the folder
-// above it is a link, or the file cannot be written.
-function writeFault(file, reason) {
+// writeFault writes reason, cut to one line of at most FAULT_MAX characters, and name, the
+// module whose code wrote the fault, to file, the fault.json of faultFile, and returns true, or
+// false when the outbox folder or the folder above it is a link, or the file cannot be written.
+function writeFault(file, reason, name) {
   // linked with no type checks the outbox folder and the folder above it.
   if (linked(path.dirname(file), '')) return false;
   try {
-    writeJson(file, { reason: oneLine(reason) }, 'the outbox folder');
+    writeJson(file, { reason: oneLine(reason), module: name }, 'the outbox folder');
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     return false;
@@ -390,6 +397,6 @@ function writeFault(file, reason) {
 }
 
 module.exports = {
-  FAULT, FILL, OUTBOX_FIX, faultFile, limit, linked, outboxDrafts, outboxFolder, readFault,
+  CORE, FAULT, FILL, OUTBOX_FIX, faultFile, limit, linked, outboxDrafts, outboxFolder, readFault,
   readInputs, readOutputs, workflowIn, writeFault,
 };

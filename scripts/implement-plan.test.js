@@ -2823,6 +2823,7 @@ const stops = (w, results, inputs) => {
   assert.equal(fs.existsSync(path.join(w.artifacts, 'points.json')), false);
   const fault = path.join(JSON.parse(read(inputs)).qory.outbox, 'fault.json');
   assert.match(JSON.parse(read(fault)).reason, /^The run stopped at the end check, because /);
+  assert.equal(JSON.parse(read(fault)).module, 'core');
 };
 
 test('an implement-plan session whose end check fails three times stops the run', () => {
