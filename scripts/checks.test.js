@@ -13266,6 +13266,11 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'is an absolute path, write the line to `<folder>/fault.json` as `{"reason": "<the line>"}`, ' +
     'in place of any file there, and run `<skill folder>/checks.cjs end <folder> --inputs ' +
     '<input file>`.'));
+  // A checks script that cannot run cannot run end either, nor can the end hook: the line goes
+  // to the outbox folder, where qory reads it.
+  assert.ok(text.includes('When the checks script cannot run, write it as `{"reason": "<the ' +
+    'line>"}` to `fault.json` in the folder `qory.outbox` of the input file instead, and run ' +
+    'no `end`.'));
   // A start that fails and a Blocked: line of no known form are faults of the platform, not
   // decisions for a member: they stop the run as the checks script does, and no point tells
   // the member to reach the person who runs Qory.
@@ -13510,19 +13515,21 @@ test('end: a registry that cannot load stops no fault.json from reaching the out
   assert.equal(run().status, 3);
 });
 
-test('Failures: an exit 1 of the checks script ends as Points, with no fault.json', () => {
-  // The fault of "Failures" covers only a refusal, a script that cannot run, and exits 2 and 3.
+test('Failures: an exit 1 of the checks script writes fault.json to the outbox', () => {
+  // An exit 1 is a script that cannot load or a disk with no room: Qory's to fix, not a
+  // member's, and the session writes the stop where qory reads it.
   const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  const WRITE = ', after you write it as `{"reason": "<the line>"}` to `fault.json` in the ' +
+    'folder `qory.outbox` of the input file.';
   for (const [name, text] of [
-    ['running-a-software-workflow', 'When `changes` exits with 1, end as "Points" lists, with ' +
-      '"The run stopped at the ' +
-      'comparison of the criteria with the acceptance lock, because its format checks could ' +
-      'not load."'],
-    ['workflow-review-implementation', 'With 1, start no member, and end as "Points" lists, with ' +
-      '"The run stopped at the start of the reviewers, because the disk has no room for their ' +
-      'copies of the working folder." With 2 or more, end as "Failures" lists for the checks ' +
-      'script.'],
+    ['running-a-software-workflow', 'When `changes` exits with 1, end the session with "The ' +
+      'run stopped at the comparison of the criteria with the acceptance lock, because its ' +
+      'format checks could not load."' + WRITE],
+    ['workflow-review-implementation', 'With 1, start no member, and end the session with "The ' +
+      'run stopped at the start of the reviewers, because the disk has no room for their ' +
+      'copies of the working folder."' + WRITE + ' With 2 or more, end as "Failures" lists for ' +
+      'the checks script.'],
   ]) {
     assert.ok(skill(name).includes(text), `${name}: ${text}`);
   }

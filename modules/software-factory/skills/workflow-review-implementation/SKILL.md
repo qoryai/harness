@@ -149,9 +149,10 @@ ${qory:agents/acceptance-reviewer}.
    with `<previous>` at the end. Start each member of a `Start:` line in turn, each in the
    foreground. After "Run panel again with --after <n>", run it again so once those members
    returned, and start the members of its `Start:` lines. With 1, start no member, and end
-   as "Points" lists, with "The run stopped at the start of the reviewers, because the disk
-   has no room for their copies of the working folder." With 2 or more, end as "Failures"
-   lists for the checks script.
+   the session with "The run stopped at the start of the reviewers, because the disk has no
+   room for their copies of the working folder.", after you write it as
+   `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file.
+   With 2 or more, end as "Failures" lists for the checks script.
 
 Before each start, run `notes <agent> --files <paths>` and count the start with
 `review-implementation-1-<agent>` as `<name>`. When `starts` exits with 1, start no

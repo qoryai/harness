@@ -4704,9 +4704,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   script does, so that the run pauses as a problem in Qory, in each workflow. So do a pull
   of the acceptance criteria that fails, a store that lacks the newest acceptance lock, a
   preflight that exits 3 while demo scripts are written, and a film that lacks a tool.
-  Rules of the run or a checks script that cannot load stop the run too: the session writes
-  `fault.json` to the outbox folder itself. Before, each became a point for a member, some
-  with the fix "Tell the person who runs Qory.".
+  Rules of the run or a checks script that cannot load or run, and a disk with no room for
+  the reviewers, stop the run too: the session writes `fault.json` to the outbox folder
+  itself. Before, each became a point for a member, some with the fix "Tell the person who
+  runs Qory.".
 - A project that moves to a newer Playwright gets the Chromium build that the new version
   needs. The module `playwright` sets `fetch` in `qory-module.yaml` to
   `node_modules/.bin/playwright install chromium`. The install of a locked step runs the
