@@ -431,19 +431,15 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:422-499`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:417-486`):
 
-- `## Summary`: one paragraph for a person, from the records alone, such as "**3 of 4
-  steps** done on commit `4e1c9b0a2f3d`. **2 of 3 acceptance checks** green on that
-  commit. **2 review rounds**, 1 with a blocking finding.": the steps whose newest pass is
-  done, the locked checks green on the head, as the column `Head` of `## Checks` has them,
-  and the highest round number with the rounds that had a blocking finding. With no such
-  round, the last sentence is only "**2 review rounds**.". Each commit has its first 12
-  characters in code font, as the lines of the fast track show it. Each other folder of the
-  run with a row of the build ledger adds `` , and on `<HEAD of that folder>` in <name> ``
-  after the commit, in the order of its first row, and `## Steps` then has a column
-  `Folder`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:400-420`, `:436-474`). `steps` of
+- `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
+  done. **2 of 3 acceptance checks** green.": the steps whose newest pass is done, and the
+  locked checks green on the head, as the column `Head` of `## Checks` has them. With no
+  locked check, the second sentence is "The work item has no acceptance criteria." or "The
+  build has no acceptance check.". Each other folder of the run with a row of the build
+  ledger adds a column `Folder` to `## Steps`, empty for the working folder
+  (`skills/running-a-software-workflow/lib/report-build.cjs:400-415`, `:431-461`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:140-167`). qory maps each
@@ -461,7 +457,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:422-499`):
 - A section with nothing to list has one short line, such as `No reply.` or `Nothing.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:425-431`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:420-426`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then

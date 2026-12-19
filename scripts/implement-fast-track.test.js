@@ -2311,8 +2311,7 @@ test('newOutside counts the points outside the fast track against the lines of t
   const twice = { change: 'Make the button send the order twice.' };
   const fast = (count) => `# Build report: Fast track\n\n## Left out\n\n${
     Array(count).fill(NOT_BUILT('Make the button send the order twice')).join('\n')}\n`;
-  const standard = '## Summary\n\n**1 of 1 step** done on commit abc1234. **1 review round**, 0 with a ' +
-    'blocking finding.\n';
+  const standard = '## Summary\n\n**1 of 1 step** done. **1 of 1 acceptance check** green.\n';
   assert.equal(newOutside({ outside: [twice], previous: null }), true);
   assert.equal(newOutside({ outside: [twice], previous: fast(1) }), false);
   // A second point with the same line is new.

@@ -398,25 +398,20 @@ module.exports = (lib) => {
   }
 
   // summaryText returns the paragraph of ## Summary, from the records alone: the steps whose
-  // newest pass is done, out of the steps of the ledger, on head, the head commit with the
-  // head of each other folder; the locked checks green on that commit, as the column Head of
-  // ## Checks has them; and count, the highest round, with returns, the rounds with a
-  // blocking finding, left out when none has one.
-  // described is true for a work item with no acceptance criteria.
-  function summaryText({ rows, head, results, described, count, returns }) {
+  // newest pass is done, out of the steps of the ledger, and the locked checks green on the
+  // head, as the column Head of ## Checks has them. described is true for a work item with
+  // no acceptance criteria.
+  function summaryText({ rows, results, described }) {
     const newest = new Map(rows.map((row) => [row.id, row]));
     const done = [...newest.values()].filter((row) => row.state === 'done').length;
-    const steps = newest.size ? `**${done} of ${plural(newest.size, 'step')}** done on commit ` +
-      `${head}.` : `**No step** ran on commit ${head}.`;
+    const steps = newest.size ? `**${done} of ${plural(newest.size, 'step')}** done.`
+      : '**No step** ran.';
     const green = results.filter((one) => one.head === 'green').length;
     const checks = results.length
-      ? ` **${green} of ${plural(results.length, 'acceptance check')}** green on that commit.`
-      : ` ${described ? 'The work item has no acceptance criteria.'
-        : 'The build has no acceptance check.'}`;
-    const blocking = returns ? `, ${returns} with a blocking finding` : '';
-    const rounds = count ? ` **${plural(count, 'review round')}**${blocking}.`
-      : ' **No review round**.';
-    return `${steps}${checks}${rounds}`;
+      ? `**${green} of ${plural(results.length, 'acceptance check')}** green.`
+      : described ? 'The work item has no acceptance criteria.'
+        : 'The build has no acceptance check.';
+    return `${steps} ${checks}`;
   }
 
   // render returns the text of build-report.md of the standard track for what gather
@@ -433,18 +428,11 @@ module.exports = (lib) => {
     const count = rounds.reduce((most, one) => Math.max(most, one.number), 0);
     const rows = ledger.steps;
     const out = [];
-    // Each other folder of the run with a row adds the head of its checkout, in the order of
-    // its first row, and a column Folder in Steps, empty for the working folder: a run with
-    // one folder reads as before.
+    // Each other folder of the run with a row adds a column Folder in Steps, empty for the
+    // working folder: a run with one folder reads as before.
     const folderOf = (row) => (typeof row.folder === 'string' ? row.folder : '.');
     const folderCell = (row) => (folderOf(row) === '.' ? '' : folderOf(row));
     const others = [...new Set(rows.map(folderOf))].filter((name) => name !== '.');
-    // Each commit of the summary has 12 characters, as the lines of the fast track show it.
-    const short = (commit) => `\`${commit.slice(0, 12)}\``;
-    const commits = others.map((name) => {
-      const at = heads && heads(name);
-      return `, and on ${at ? short(at) : 'no commit'} in ${name}`;
-    });
     // The Start and Head results of each locked check, as ## Checks lists them. Start is the
     // result on the start commit: green for a check that the lock has as already met, and for
     // a check of a criterion that the newest done row checks has in already_met, which passed
@@ -457,8 +445,7 @@ module.exports = (lib) => {
         : check.failed_with > 0 ? 'red' : 'unknown',
       head: stateAt(records, head, check) }));
     const returns = rounds.filter((one) => one.blocking).length;
-    out.push(['Summary', [summaryText({ rows, head: `${short(head)}${commits.join('')}`, results,
-      described: data.described, count, returns })]]);
+    out.push(['Summary', [summaryText({ rows, results, described: data.described })]]);
     // Role, Tier and Model have one value per agent start of the row, in the order of the
     // starts, or none. A model that fails the check of the report, such as a link that is
     // not https://, is unknown: a done row never changes, so the check would fail each run.

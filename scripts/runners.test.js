@@ -9842,9 +9842,8 @@ test('report-build: a change and two fixes write an output that lists the three 
     { commit: commits[1], step: 'fix:f1' }, { commit: commits[2], step: 'fix:f2' }]);
   const text = reportOf(dir);
   assert.ok(text.endsWith('\n') && !text.endsWith('\n\n'));
-  assert.match(text, new RegExp('^## Summary\\n\\n\\*\\*3 of 3 steps\\*\\* done on commit ' +
-    '`[0-9a-f]{12}`\\. \\*\\*0 of 2 acceptance checks\\*\\* green on that commit\\. ' +
-    '\\*\\*No review round\\*\\*\\.\\n\\n## Steps\\n\\n'));
+  assert.ok(text.startsWith('## Summary\n\n**3 of 3 steps** done. **0 of 2 acceptance checks** ' +
+    'green.\n\n## Steps\n\n'), text);
   // Role, Tier and Model list each agent start of a row in order, and none for a row with none.
   const steps = (ids) => ids.map(([id, at, cells]) =>
     `| ${id} | 1 | ${id.split(':')[0]} | done | ${commits[at]} | ${cells} |`).join('\n');
@@ -10344,7 +10343,7 @@ test('report-build: the latest round is rendered, and the earlier rounds are cop
     '| f3: The full suite failed. | suite | yes | none |',
     '\nThe result of the last round is in the review in Qory Apiary, not in this report.',
   ].join('\n'));
-  assert.match(text, /\*\*2 review rounds\*\*, 2 with a blocking finding\.\n/);
+  assert.match(text, /- \*\*Review rounds\*\*: 2\n/);
   assert.match(text, /- \*\*Returns\*\*: 2\n/);
   // A later session with no open-findings.json keeps every round of the previous version.
   const none = putRound(ROUND(2));
@@ -10392,7 +10391,7 @@ test('check build-report: renders the tables again and refuses a table with one 
   assert.equal(away.lines[0], 'Run the verb in the checkout of the work.', away.out);
   for (const [from, to, section] of [['| red | green |\n| ac-2', '| red | red |\n| ac-2', 'Checks'],
     ['| deliverable:d-1 | 1 |', '| deliverable:d-1 | 2 |', 'Steps'], ['| f2: A second point |', '| f2: A third point |', 'Review rounds'],
-    ['**1 review round**', '**3 review rounds**', 'Summary'],
+    ['** done.', '** finished.', 'Summary'],
     ['- **Returns**: 1', '- **Returns**: 0', 'Counts']]) {
     assert.ok(text.includes(from), from);
     fs.writeFileSync(file, text.replace(from, to));
@@ -10414,7 +10413,7 @@ test('check build-report: renders the tables again and refuses a table with one 
   fs.writeFileSync(person, JSON.stringify({ qory: { run_id: 'run-1', harness_extensions: {},
     start_commits: [], start_artifacts: '' } }));
   for (const [from, to] of [['| f2: A second point |', '| f2: A third point |'],
-    ['**1 review round**', '**3 review rounds**'], ['- **Returns**: 1', '- **Returns**: 0']]) {
+    ['** done.', '** finished.'], ['- **Returns**: 1', '- **Returns**: 0']]) {
     fs.writeFileSync(file, text.replace(from, to));
     const got = call(dir, ['check', 'build-report', '--inputs', person, file]);
     assert.equal(got.status, 0, from + got.out + got.err);
@@ -10505,8 +10504,6 @@ test('report-build: a round with no open finding shows No open finding., and cri
   const { text } = reportFor(LEDGER(1, [{ id: 'f1', severity: 'blocking', point: 'Closed',
     state: 'dismissed' }]));
   assert.ok(text.includes('### Round 1\n\nNo open finding.\n\nThe result'), text);
-  // A round with no blocking finding leaves the clause on blocking findings out.
-  assert.ok(text.includes(' **1 review round**.\n'), text);
   const kinds = reportFor(LEDGER(1, [
     { id: 'f1', severity: 'blocking', point: 'Not met',
       source: { kind: 'criterion', name: 'AC-3' } },
