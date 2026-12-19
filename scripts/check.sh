@@ -49,12 +49,12 @@
 # A module is each folder that module_dirs prints: each folder right under modules/, and each
 # deeper folder with a qory-module.yaml, such as the plugins of the software factory under
 # modules/software-factory/plugins/. Every rule reads the files of a module inside another
-# too: rules 1 to 4, 6, 8, 10, 13 and 14 and the check of each check-commands.json find the
-# modules with module_dirs, and rules 5, 7, 12 and 15 find their files at any depth. Two
+# too: rules 1 to 4, 6, 8, 10, 13, 14 and 16 and the check of each check-commands.json find
+# the modules with module_dirs, and rules 5, 7, 12 and 15 find their files at any depth. Two
 # modules with one name stop the script before the rules run on this repository.
-# Rules 4, 6, 7 and 8 read each SKILL.md that skill_files prints. Rules 1 to 4, 8 and 15 read
-# a file that starts with a byte order mark as they read it without the mark. Without node,
-# the script exits 1 at its start. Before the first qory call, scripts/hook-commands.js
+# Rules 4, 6, 7, 8 and 16 read each SKILL.md that skill_files prints. Rules 1 to 4, 8 and 15
+# read a file that starts with a byte order mark as they read it without the mark. Without
+# node, the script exits 1 at its start. Before the first qory call, scripts/hook-commands.js
 # checks the 13 hook commands of the settings of core: 3 for Claude Code, 3 for Codex, 2 for
 # Copilot CLI, 3 for Cursor and 2 for Gemini CLI.
 #
