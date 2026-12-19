@@ -21,7 +21,7 @@ const INPUTS_FIX = 'Give --inputs the inputs.json that qory wrote for the run.';
 module.exports = (lib) => {
   const {
     Missing, OLD_COMMAND_COLUMNS, appAddress, brief, cells, changeDescription, checkCell,
-    commandsTable, criteriaTarget, criterionList, filesCell, folderWords, full, inOrder,
+    commandsTable, criteriaTarget, criterionList, delimiter, filesCell, folderWords, full, inOrder,
     isObject, isPath, isRow, lastingFolders, lines, liveCriteria, liveLocks, markdownText,
     MAX_DELIVERABLES, memberLimit, oneFolder, parseJson, plural, sectionRows, scenarios,
     sectionTable, sectionTitles, sections, short, shown, table, takenIn, withRerun, wrongWords,
@@ -510,7 +510,9 @@ module.exports = (lib) => {
     .trimEnd();
   // tableForm returns partText with each table as the cells of its header and rows, after
   // withRerun: a table of commands of a version before the column Rerun has the form of the
-  // same table with the Rerun none in each row.
+  // same table with the Rerun none in each row. A Rerun of `none` in backticks is none, as the
+  // check of the table reads it. The second line of a table counts only as a delimiter row
+  // with as many cells as the header, so that a table with a shorter one differs.
   function tableForm(text, title) {
     const list = partOf(text, title);
     const form = [];
@@ -518,7 +520,13 @@ module.exports = (lib) => {
       const found = isRow(list[at]) ? table(list, at) : null;
       if (found) {
         const read = withRerun(found);
-        form.push(...[read.header, ...read.rows].map((row) => row.join(' | ')));
+        const second = at + 1 < found.end ? cells(list[at + 1].text) : [];
+        const rerun = read.header.indexOf('Rerun');
+        const plain = (row) => row.map((cell, place) => (place === rerun &&
+          cell.replace(/`/g, '').trim() === 'none' ? 'none' : cell));
+        form.push(read.header.join(' | '),
+          delimiter(second) && second.length === found.header.length ? '---' : 'no delimiter',
+          ...read.rows.map((row) => plain(row).join(' | ')));
       } else form.push(list[at].text);
       at = found ? found.end : at + 1;
     }

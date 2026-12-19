@@ -2494,6 +2494,12 @@ test('build-plan: a plan of implement-plan may add the column Rerun, with none i
   passes(planPush(root, old), 'build-plan');
   passes(planPush(root, PLAN), 'build-plan');
   passes(planCheck(root, PLAN), 'build-plan');
+  // A Rerun of none in backticks is none, as the check of the table reads it.
+  passes(planPush(root, PLAN.replace('| junit | none |', '| junit | `none` |')), 'build-plan');
+  // A delimiter row with fewer cells than the header is a change: the table would not show.
+  const short = PLAN.replace('|---|---|---|---|---|---|---|', '|---|---|---|---|---|---|');
+  assert.notEqual(short, PLAN);
+  fails(planPush(root, short), KEEP_COMMANDS);
   // The column with another value than none, or with another change, is still a change.
   fails(planPush(root, PLAN.replace('| junit | none |', '| junit | `npm test -- {file}` |')),
     KEEP_COMMANDS);
