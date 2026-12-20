@@ -3793,6 +3793,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `.github/workflows/check.yml` builds qory at main's commit `b49421da`. Its compose
   stops with exit status 2 on a module that ships `qory-harness-home` under
   `files/<runtime>/`, for every runtime, so no such file gets into the harness home.
+- `.github/workflows/check.yml` builds qory at `9f95c915`, in place of `68006929`: its
+  verification format has no `not_verified`, which `matrix` no longer writes.
 - `.github/workflows/check.yml` builds qory at `4f46875f`, in place of `4ffb0529`. It
   lets a variable of a module's `env` name an absolute path, such as `/tmp/pnpm-store` of
   the `pnpm` module, which `4ffb0529` refuses.
