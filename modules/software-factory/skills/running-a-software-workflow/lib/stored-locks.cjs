@@ -177,6 +177,27 @@ module.exports = (lib) => {
     return null;
   }
 
+  // lost reports whether the acceptance checks of the work item were lost: index.json lists
+  // no live lock, such as when the only lock is of a cancelled run, and the approved criteria
+  // version has a live criterion planned as Tests, for which write-acceptance-checks writes a
+  // lock ("No check to write" of its skill writes none). Verify runs only a stored lock of the
+  // approved criteria (pinnedLock of qory, cmd/steplock.go). In a run it reads fresh pulls,
+  // else the artifact folder; a version that cannot be read exits 3 (docOf).
+  // shortcut: a live lock of an older criteria version counts as no loss, because "No
+  // criterion changed" of write-acceptance-checks keeps such a lock; replace it when that path
+  // locks the approved version.
+  function lost(io, verb) {
+    const store = lib.runId(io, verb) ? lib.lockReader.pull(io, LOCK, null, verb)
+      : lib.artifactFolder(io);
+    if (versionsOf(store, LOCK, verb).some(live)) return false;
+    const number = lib.approvedNumber(new lib.Context(store, 'check', null),
+      'acceptance-criteria');
+    if (number === null) return false;
+    const { data } = docOf(io, 'acceptance-criteria', 'acceptance-criteria.json', number, verb);
+    return Array.isArray(data.criteria) && data.criteria.some((one) => isObject(one) &&
+      one.check === 'Tests' && !one.removed);
+  }
+
   // newestDoc returns the parsed file of the newest live version of type, as index.json of
   // a fresh pull of the type in a run, or of the artifact folder outside a run, lists it, or
   // null when it lists none.
@@ -188,5 +209,5 @@ module.exports = (lib) => {
     return newest ? docOf(io, type, file, newest.number, verb).data : null;
   }
 
-  return { counted, docOf, older, baseline, newestDoc, fits };
+  return { counted, docOf, older, baseline, lost, newestDoc, fits };
 };

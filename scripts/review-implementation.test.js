@@ -8,6 +8,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -20,7 +21,7 @@ const SOFTWARE = path.join(MODULES, 'software-factory');
 const SCRIPT = path.join(CORE, 'skills/running-a-workflow/checks.cjs');
 const { main } = require(SCRIPT);
 const { watch } = require('./first-line.js');
-const { shSpawn } = require('./sh-fakes.js');
+const { shSpawn, pullsOf } = require('./sh-fakes.js');
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'review-implementation-test-')));
 // viaSh starts each fake program in tmp through /bin/sh; see scripts/sh-fakes.js.
@@ -518,9 +519,10 @@ fs.cpSync(path.join(SOFTWARE, 'skills/running-a-software-workflow'),
   path.join(PLUGIN, 'skills/running-a-software-workflow'), { recursive: true });
 fs.copyFileSync(path.join(SOFTWARE, 'process.yaml'), path.join(PLUGIN, 'process.yaml'));
 
-// session returns a call of the checks script from the checkout, in a run of the stub.
+// session returns a call of the checks script from the checkout, in a run of the stub, which
+// spawn starts.
 let runs = 0;
-function session(w) {
+function session(w, spawn = viaSh) {
   const env = { ...w.env, QORY_RUN_ID: `run-${++runs}`,
     PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   const call = (...argv) => {
@@ -528,7 +530,7 @@ function session(w) {
     let err = '';
     const first = watch();
     const status = main(argv, {
-      cwd: w.repo, artifacts: [w.artifacts], env, plugin: w.plugin, qory: w.qory, spawn: viaSh,
+      cwd: w.repo, artifacts: [w.artifacts], env, plugin: w.plugin, qory: w.qory, spawn,
       out: { write: (text) => { out += text; } },
       err: { write: (text) => { err += text; } },
       firstLine: first.firstLine,
@@ -1267,7 +1269,8 @@ test('the rule of step 1 reads each path of a git diff whole', () => {
 // with the base of the review commit, unless the row sets them.
 function builtWork(rows, session = '2', feedback = null) {
   const w = work(CLEAN);
-  const call = sessionWith(w, session);
+  // pullsOf answers the pulls of the store that go-back reads with the artifact folder.
+  const call = sessionWith(w, session, pullsOf(w.artifacts, viaSh));
   // The run of the session is qory.run_id of the home copy, which built reads; the rows of
   // the ledger have the same id.
   const inputs = JSON.parse(read(w.inputs));
@@ -1293,8 +1296,8 @@ function builtWork(rows, session = '2', feedback = null) {
 }
 
 // sessionWith returns a call of session, with QORY_SESSION set to number, or unset for null.
-function sessionWith(w, number) {
-  const call = session(w);
+function sessionWith(w, number, spawn = viaSh) {
+  const call = session(w, spawn);
   if (number === null) delete call.env.QORY_SESSION;
   else call.env.QORY_SESSION = number;
   return call;
@@ -1491,6 +1494,54 @@ test('go-back records one go_back point when the acceptance checks were lost', (
   const quoted = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: 'It exited 3 ' +
     'with "Write the acceptance checks again: the checkout lacks the commit."\n' }]);
   assert.match(goBack(quoted).lines[0], /^Go on: /);
+});
+
+// storeLock writes to the artifact folder of made approved acceptance criteria whose one
+// criterion has the check check, and, unless lock is null, acceptance-lock version 1 with the
+// members of lock, each with the SHA-256 of its file in index.json, as a pull lists it.
+function storeLock(made, check, lock) {
+  const index = JSON.parse(read(made.w.artifacts, 'index.json'));
+  const store = (type, data, more, version = {}) => {
+    const text = JSON.stringify(data);
+    const folder = path.join(made.w.artifacts, type, 'main', 'v1');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, `${type}.json`), text);
+    index.artifacts.push({ type, name: 'main', approved_version: null, newest_version: 1,
+      ...more, versions: [{ id: `av_${type}`, number: 1, at: T,
+        writer: { kind: 'run', run_id: 'run_0', workflow: 'write-acceptance-checks' },
+        files: [{ filename: `${type}.json`,
+          sha256: crypto.createHash('sha256').update(text).digest('hex') }], ...version }] });
+  };
+  store('acceptance-criteria', { summary: 'One criterion covers the export.',
+    criteria: [{ id: 'ac-1', text: 'The export has at most the limit of rows.', check }] },
+  { approved_version: 'av_acceptance-criteria' });
+  if (lock !== null) {
+    store('acceptance-lock', { criteria: { version: 1 } },
+      lock.cancelled ? { newest_version: null } : {}, lock);
+  }
+  fs.writeFileSync(path.join(made.w.artifacts, 'index.json'), JSON.stringify(index));
+}
+
+test('go-back records one go_back point when no lock of the approved criteria counts', () => {
+  const on = 'Go on: the last implement-plan session of this run reported no change that the ' +
+    'plan must make.';
+  const done = [{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) }];
+  // The only lock is of a cancelled run: no step ran run locked, and the store tells it.
+  for (const lock of [{ cancelled: true }, { withdrawn: true }, null]) {
+    const made = builtWork(done);
+    storeLock(made, 'Tests', lock);
+    const result = goBack(made);
+    assert.equal(result.status, 0, result.out + result.err);
+    assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')),
+      [{ text: 'The approved acceptance checks were lost.', action: 'go_back' }]);
+    assert.deepEqual(result.lines, ['The approved acceptance checks were lost.', RECORDED]);
+  }
+  // A lock that counts goes on, and so do criteria with no Tests criterion, which get no lock.
+  for (const [check, lock] of [['Tests', {}], ['Demo', { cancelled: true }]]) {
+    const made = builtWork(done);
+    storeLock(made, check, lock);
+    assert.deepEqual(goBack(made).lines, [on]);
+  }
 });
 
 test('go-back goes on with no such line, and reads only the failed rows that built reads', () => {

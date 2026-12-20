@@ -4744,6 +4744,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A build whose acceptance lock no longer counts, such as the only lock of a cancelled run,
+  goes back to its plan with the point "The approved acceptance checks were lost." when the
+  approved criteria have a live Tests criterion. `run locked` then exits with 3 and "Write
+  the acceptance checks again", and `go-back` and the end check of Review implementation
+  read the store too. Before, the build went on with no lock, and Verify stopped before its
+  session.
 - When a call of qory fails, the line of `running-a-workflow` quotes the error that qory
   printed, stderr first. This applies to the push and the pull of the build
   ledger, `work-item show` at `step begin --notes`, and the escalate of `end`. Before, the
