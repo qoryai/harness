@@ -152,6 +152,20 @@ test('the session reads the approved proposal, starts the developer once and com
   contains(section(WORKFLOW, 'A step that fails'), 'Start no agent again');
 });
 
+test('with locked checks, the developer gets their paths and the step runs them before freeze', () => {
+  // write-acceptance-checks locked a check of each Tests criterion before the change (1333).
+  const step = section(WORKFLOW, 'The step');
+  contains(step, 'With locked checks, also pass the line `Locked checks: <path>, <path>. ' +
+    'Change no locked check.`, with the `path` of each entry of `checks` in ' +
+    '`<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, where `<L>` is the newest ' +
+    'version with no `cancelled` set to `true`.');
+  inOrder(step, '`run build --inputs <inputs>`', 'with locked checks `run locked --inputs ' +
+    '<inputs>`', '`freeze <step> --inputs <inputs>`');
+  contains(step, 'a `run locked` whose last line counts 1 red or more');
+  contains(section(WORKFLOW, 'A step that fails'),
+    '- a red `run locked`: "its acceptance checks failed";');
+});
+
 test('the session starts only the developer and the submission writer, and records no verdict', () => {
   const started = [...new Set(WORKFLOW.match(/\$\{qory:agents\/[a-z-]+\}/g))].sort();
   assert.deepEqual(started, ['${qory:agents/developer}', '${qory:agents/submission-writer}']);

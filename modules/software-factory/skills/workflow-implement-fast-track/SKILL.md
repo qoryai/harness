@@ -72,6 +72,10 @@ Give the line "Working folder: read" at each start of the developer.
    "Further repositories: yes" or "no", the step's id, and the first line of `## Track` with
    its "Reason:" line, quoted. For each open finding, also pass its `Fix first:` or
    `Left unfixed:` line, its `replies` and `disputed`, and the path of `open-findings.json`.
+   With locked checks, also pass the line `Locked checks: <path>, <path>. Change no locked
+   check.`, with the `path` of each entry of `checks` in
+   `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, where `<L>` is the newest
+   version with no `cancelled` set to `true`.
 4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. A
    `Blocked:` line that starts with `Blocked: the note asks for more than the Fast track:`
    ends the step as "A step that fails" lists. One that starts with `Blocked: needs a
@@ -86,7 +90,8 @@ Give the line "Working folder: read" at each start of the developer.
    change.
 7. Run these calls, each in a separate Bash call, in this order:
    `<skill folder>/checks.cjs prove --inputs <inputs>`, `run lint --inputs <inputs>`,
-   `run build --inputs <inputs>` and `freeze <step> --inputs <inputs>`, then
+   `run build --inputs <inputs>`, with locked checks `run locked --inputs <inputs>`, and
+   `freeze <step> --inputs <inputs>`, then
    `run lint --inputs <inputs> --folder <name>`, `run build --inputs <inputs> --folder
    <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each folder of the
    change.
@@ -99,9 +104,9 @@ Give the line "Working folder: read" at each start of the developer.
      not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set",
      and run no later call. When the report of the developer quotes such lines of lint or
      build, do that section in place of that `run`.
-   - Any other call that exits with 1, a `run` whose last line says red, or a red `freeze`,
-     whose last line starts with "Froze nothing" or "Checked": do "A step that fails", and
-     run no later call.
+   - Any other call that exits with 1, a `run` whose last line says red, a `run locked`
+     whose last line counts 1 red or more, or a red `freeze`, whose last line starts with
+     "Froze nothing" or "Checked": do "A step that fails", and run no later call.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 8. Run `step end <step> done --report <file>`, with the report of the developer,
    `--attempt <agent>,developer,thinking` and, when "Pictures" pushed in this step,
@@ -177,6 +182,7 @@ where the work is "The change" and the cause is one of these clauses:
   check of the Fast track";
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
+- a red `run locked`: "its acceptance checks failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
   changed the code after the run committed it";
 - a red `freeze` whose line "Scanned ... for keys:" ends with 1 finding or more: "a commit

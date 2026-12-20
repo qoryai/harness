@@ -1338,6 +1338,29 @@ test('run targeted: on the fast track, a path runs with the targeted row of the 
     'the checkout, then push it.');
 });
 
+// implement-fast-track runs the checks that write-acceptance-checks locked by the targeted
+// row of the proposal: the lock has no build plan.
+test('run locked: on the fast track, it runs the checks of a lock with no build plan', () => {
+  const dir = checkout(null);
+  commitFiles(dir, 'checks', { 'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) " +
+    "!== 4) throw new Error('ac-1');\n" });
+  lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
+    command: 'node tool/runner.js tests/ac1.test.js' }] }]);
+  const row = '| targeted | `node tool/runner.js {path}` | `tests/**` | `out/junit.xml` | ' +
+    'junit | none | repository: package.json:13 |';
+  const inputs = proposed(dir, proposalText(FAST_TRACK, [...COMMAND_ROWS, row]),
+    { commands: TEST });
+  const got = call(dir, ['run', 'locked', '--inputs', inputs]);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1),
+    /^Ran 1 locked check of acceptance-lock version 1 on [0-9a-f]{12}: 1 green, 0 red\.$/);
+  // A change that breaks the criterion makes the check red.
+  commitFiles(dir, 'change', { 'src/a.js': 'exports.add = (a, b) => a - b;\n' });
+  const red = call(dir, ['run', 'locked', '--inputs', inputs]);
+  assert.equal(red.status, 0, red.out);
+  assert.match(red.lines.at(-1), /: 0 green, 1 red\.$/);
+});
+
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
   const dir = checkout(null);
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),

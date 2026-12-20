@@ -51,7 +51,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   runs a path with the proposal's `targeted` row, and with no path the `test` command of
   `qory.yaml` as before. The proof of the fast track leaves out each file that the change
   adds with the path and the bytes of a check of the lock that qory pulled, but for the
-  sensitive areas.
+  sensitive areas. `implement-fast-track` gives the developer the paths of the locked
+  checks, with "Change no locked check.", and runs `run locked` before `freeze`: a red
+  check fails the step.
 - Verify works with no acceptance lock when no criterion has the check `Tests`:
   `matrix --no-lock` reads the approved criteria of the launch snapshot, and Verify and its
   review need no step results. With a `Tests` criterion, `matrix --no-lock` asks for the
