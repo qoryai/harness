@@ -248,9 +248,10 @@ test('a change that shows on a screen never stops the run, and the session takes
     // screens reads a path with no name as one of the working folder.
     'each path with `<name>: ` before it,',
     // A later step that lists no page keeps the pages of the steps before it.
-    'Take the pages of the whole change: the paths of the line `Pages:` in the `report` of ' +
-    'each row of `steps`', 'then in the report of the developer, each path once, leaving ' +
-    'out `none`.',
+    // This step's pages come first, so the page it just changed is filmed.
+    'Take the pages of the whole change: the paths of the line `Pages:` in the report of the ' +
+    'developer, then in the `report` of each done row of `steps`', 'newest first, each path ' +
+    'once, leaving out `none`.',
     'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder ' +
     `<name>\` for a folder of the change, with the first ${MOST_PAGES} address ` +
     'paths of step 2', 'and a tool timeout of at least 600 s.',
@@ -1691,8 +1692,9 @@ function pictures(w, call, pages) {
   fs.writeFileSync(file, `${listed}\n`);
   const got = { screens: call('screens', ...I(w), '--files', file) };
   const uncovered = / with no demo criterion\.$/.test(got.screens.lines.at(-1) || '');
-  const whole = [...ledger.steps.map((one) => /^Pages: (.*)$/m.exec(one.report || '')),
-    [0, pages]].filter(Boolean).flatMap((line) => line[1].split(', '))
+  const whole = [[0, pages], ...ledger.steps.filter((one) => one.state === 'done').reverse()
+    .map((one) => /^Pages: (.*)$/m.exec(one.report || ''))]
+    .filter(Boolean).flatMap((line) => line[1].split(', '))
     .filter((one, at, all) => one !== 'none' && all.indexOf(one) === at);
   if (!uncovered || whole.length === 0) return got;
   got.film = call('film', 'pages', ...whole.slice(0, MOST_PAGES), ...I(w));
@@ -1806,6 +1808,10 @@ test('a later step with Pages: none takes the pictures of the pages of the earli
     { paths: ['/orders'] });
   assert.equal(got.push.status, 0, got.push.out + got.push.err);
   assert.match(got.push.out, /^Pushed screenshot pages version /);
+  // The pages of this step come first, then those of the done steps, newest first.
+  assert.equal(pictures(w, call, '/settings').film.status, 0);
+  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
+    { paths: ['/settings', '/orders'] });
   assert.notEqual(commit, JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'))
     .steps[0].commit);
 });
