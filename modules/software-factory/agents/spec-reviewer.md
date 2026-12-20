@@ -24,6 +24,7 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the review.
 - ${qory:skills/checking-specs}, next: the check list.
+- ${qory:skills/writing-proposals}, only on the fast track: its "The acceptance criteria".
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
   package.
 - ${qory:skills/artifact-text} and ${qory:skills/simple-communication}, before you work
@@ -41,7 +42,9 @@ Read the newest version, the folder `<type>/main/v<N>/` with the largest `<N>`, 
 `acceptance-criteria`, `proposal`, `mockup`, `questions` and `review-comments`. Fetch no web
 page. With the line "Fast track: no spec", the one draft is `acceptance-criteria.json`:
 check it as "The acceptance criteria" of `writing-proposals` lists, against `## Track` of
-`proposal.md` at the top of the artifact folder.
+`proposal.md` at the top of the artifact folder. There no rule of `checking-specs` on a
+spec applies: a criterion rests on the change of `## Track`, not on a rule, and `Person` is
+right on a criterion that no test can check, as the fast track writes no `Tests`.
 
 ## Stop conditions
 

@@ -34,16 +34,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   film can decide. The Verify stage and the README say a criterion is Met, Not met, or yours
   to judge.
 - A fast-track proposal comes with its acceptance criteria. Explore writes
-  `acceptance-criteria.json` beside the proposal, with the check `Demo: <page>` or
-  `Person`, has the spec review check it, and pushes it, so a member approves both at
-  Explore's gate. Verify judges them: the pictures of the changed pages that Build took are
-  the proof of a Demo criterion, and a Person criterion shows them too. They count only as
-  the version that the done Build step of the verified commit lists as pushed; with none, a
-  Demo criterion is not met, "No picture shows it.", and goes back to Build.
+  `acceptance-criteria.json` beside the proposal, with the check `Demo: <page>` when the
+  app has a `serve` command and an address, else `Person`, and has the spec review check
+  it. Verify judges them: the pictures of the changed pages that Build took, of the whole
+  change, are the proof of a Demo criterion, and a Person criterion shows them too. They
+  count only as the version that the newest done Build step of the verified commit that
+  took pictures lists as pushed; with none, a Demo criterion is not met, "No picture shows
+  it.", and goes back to Build. The push check refuses a Person row without them.
 - Verify works with no acceptance lock when no criterion has the check `Tests`:
   `matrix --no-lock` reads the approved criteria of the launch snapshot, and Verify and its
-  review need no step results. A fast-track work item with no criteria, from before Explore
-  wrote them, gets the empty verification of a work item with no criteria.
+  review need no step results. With a `Tests` criterion, `matrix --no-lock` asks for the
+  lock's version. A fast-track work item with no criteria, from before Explore wrote them,
+  gets the empty verification of a work item with no criteria.
 - Each check of the acceptance lock has `observed`: one sentence, written when the check is
   locked, of what the passing check shows, such as "An order export has one row per
   order." `lock` locks nothing for a check with none, and a changed line needs the check
