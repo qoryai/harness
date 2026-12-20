@@ -111,9 +111,9 @@ module.exports = (lib) => {
   // read targets only is no run with no work branch (baseOf).
   // artifacts is start_artifacts, null when it is "": the run has no store, as in a person's
   // run. review is review_session when qory has that object, the mark of a review session, as
-  // reviewOf returns it, else null. workflow is the name of qory.workflow, or null. All three are null without inputs. track
-  // is the member track when it is a text, else null. branchBase is { commit, tree } of
-  // qory.branch_base, null without the member, and merge is { start, unfinished } of
+  // reviewOf returns it, else null. All three are null without inputs. track is the member
+  // track when it is a text, else null, and workflow the name of qory.workflow, or null.
+  // branchBase is { commit, tree } of qory.branch_base, null without the member, and merge is { start, unfinished } of
   // qory.merge_start and qory.unfinished_merge_commits, null without the first. Both are those
   // of folder, as membersOf reads them. source is true when folder is the one of the change
   // request that the work item was taken in from, and named when folder, other than '.', is the

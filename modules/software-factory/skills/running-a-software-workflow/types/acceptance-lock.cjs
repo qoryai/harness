@@ -1898,8 +1898,9 @@ module.exports = (lib) => {
       if (!file) {
         throw new Missing(`Set the Result file of targeted in the ${plan.fast ? 'proposal'
           : 'build plan'} to a path in the checkout, then push it.`, [`Row ${got.row.row} of ` +
-          `targeted in ${plan.fast ? 'the approved proposal' : `build-plan version ${num(number)}`}` +
-          ' has none, and the step manifest of the lock needs it.']);
+          `targeted in ${plan.fast ? 'the approved proposal'
+            : `build-plan version ${num(number)}`} has none, and the step manifest of the ` +
+          'lock needs it.']);
       }
       return file;
     });
@@ -2078,8 +2079,9 @@ module.exports = (lib) => {
   // lock: none when it passes the schema and the rules of manifestProblem, and is what
   // manifestOf computes from data, with the minutes and the bases of further repositories
   // that the manifest has. With fast, the plan of the fast track (fastPlan of lib/plan.cjs),
-  // the lock records no build plan, and the Result files come from fast. Those come from the run that made the lock: the minutes must be 1
-  // to MOST, the base of the run's repository must be the lock's commit, and each further
+  // the lock records no build plan, and the Result files come from fast. Those come from the
+  // run that made the lock: the minutes must be 1 to MOST, the base of the run's repository
+  // must be the lock's commit, and each further
   // base an ancestor of that repository's HEAD; the base of a folder of a change request must
   // also hold each locked file of that folder. The Result file of each step and keep come
   // from the build-plan version that data records, in qory.start_artifacts in a run and in
