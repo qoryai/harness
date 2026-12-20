@@ -4,7 +4,7 @@
 // of the command that still runs after the stop, no result file, a result file that the run did not
 // write, zero tests, a skipped test, or a mismatch in the file that the reader of its format finds.
 // A failed test of the targeted checks runs once more alone before it counts as failed, while the
-// limit of the call has time left: the first run and the reruns share one limit. With no rerun
+// limit of the row has time left: the first run and the reruns share one limit. With no rerun
 // template, it runs by its file: when the result file has its file, that file is one that the
 // caller allows and at most 10 files fail, with the command of the same row filled with that file,
 // or with its folder for a row with {folder}. With a rerun template, each failed test runs alone,
@@ -345,15 +345,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       mismatch: null };
   }
 
-  // relative returns file as a path below cwd, or null when it is none.
+  // relative returns file as a path below cwd that lib.isTestPath takes, or null when it is
+  // none.
   function relative(cwd, file) {
     if (typeof file !== 'string' || !file) return null;
     const shown = path.isAbsolute(file) ? path.relative(cwd, file) : path.normalize(file);
-    if (!shown || shown.startsWith('..') || path.isAbsolute(shown) ||
-      !/^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/.test(shown)) {
-      return null;
-    }
-    return shown;
+    return lib.isTestPath(shown) ? shown : null;
   }
 
   // targeted runs command, the command of one targeted row, once, filled with values as fill of

@@ -5794,6 +5794,31 @@ test('reading-the-work and reviewing-drafts read a file with Read when a search 
       drafts.indexOf('## Sentence rules')).includes(rule), 'reviewing-drafts');
   });
 
+// A spec writer edited the copy of a spec written before the form changed, and kept its
+// tables of today and after in every part that no word concerned.
+test('a writer rewrites a copied part whose form breaks a rule of its skill', () => {
+  const flat = (file) => fs.readFileSync(path.join(MODULES, file, 'SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const work = flat('core/skills/reading-the-work');
+  const change = work.slice(work.indexOf('## Change only what a word concerns'),
+    work.indexOf('## Read an answer'));
+  assert.ok(change.includes('Rewrite each part of the copy whose form breaks a rule of ' +
+    '`artifact-text` or of your artifact\'s skill, such as a table of today and after, in the ' +
+    'form they ask for, and keep every fact.'), 'reading-the-work');
+  assert.ok(change.includes('Where your artifact\'s skill says to keep every other byte, keep ' +
+    'the form too.'), 'reading-the-work: the carve-out');
+  assert.ok(flat('core/skills/artifact-text').includes('is as that version has it, unless its ' +
+    'form breaks a rule of this skill or of the artifact\'s skill: then it has the form they ' +
+    'ask for, with the same facts.'), 'artifact-text');
+  assert.ok(flat('software-factory/skills/writing-decisions').includes('and in each part ' +
+    'whose form breaks a rule of this skill, as `reading-the-work` lists.'),
+  'writing-decisions');
+  assert.ok(flat('software-factory/skills/writing-proposals').includes('and each part whose ' +
+    'form breaks a rule of this skill, as `reading-the-work` lists,'), 'writing-proposals');
+  assert.ok(flat('software-factory/skills/checking-specs').includes('Each rule is a point of ' +
+    'its part, never a row of a table.'), 'checking-specs');
+});
+
 // ---- Time and size ------------------------------------------------------------------------
 
 // HOSTILE are lines of about 200 KB that made a pattern of the script take seconds or more.
