@@ -108,8 +108,10 @@ another folder of the run is the head of that folder when the checks were locked
   (`skills/running-a-software-workflow/verbs/run.cjs:1226-1237`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
-  of the approved proposal, which has no Files. Any other lock that records no `build_plan`
-  fails `lock --verify` with "Lock the checks again: the lock records no build plan."
+  of the approved proposal, which has no Files, so the second run keeps no file
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1911-1915`). Any other lock
+  that records no `build_plan` fails `lock --verify` with "Lock the checks again: the lock
+  records no build plan."
   (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2263-2273`).
 
 ## The cache of the lock
