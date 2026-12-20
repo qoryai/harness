@@ -192,8 +192,8 @@ test('the skill reads the criteria, and ends with run_again for a Tests criterio
     'checks." and its `fix` is "Move the work item back to Shape, so that a run there writes ' +
     'the acceptance criteria."');
   // The fast track skips Shape: Explore writes its criteria.
-  says(order, 'On the fast track, the first case above, its `fix` is "Move the work item back ' +
-    'to Explore, so that a run there writes the acceptance criteria."');
+  says(order, 'On the fast track, which the first case of this list finds, the `fix` is "Move ' +
+    'the work item back to Explore, so that a run there writes the acceptance criteria."');
   const w = work();
   const call = session(w);
   const file = path.join(w.artifacts, 'points.json');
