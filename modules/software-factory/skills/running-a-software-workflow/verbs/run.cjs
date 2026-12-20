@@ -121,6 +121,7 @@ module.exports = (lib) => {
   const branches = require('../lib/branch-commits.cjs')(lib);
   const rewrites = require('../lib/rewrites.cjs')(lib);
   const preflights = require('../lib/preflight.cjs')(lib);
+  const locks = require('../lib/stored-locks.cjs')(lib);
 
   // hasDaemon reports whether the session of env has a Docker daemon: whether its socket, the
   // unix:// path of DOCKER_HOST or DOCKER_SOCKET, takes a connection within PROBE_MS. Only a
@@ -681,10 +682,14 @@ module.exports = (lib) => {
       { pinned: true, fresh: true });
     if (!lock.version) {
       // A stored lock that the schema of the type refuses is in the store: a pull changes
-      // nothing, and the next lock is a first lock.
+      // nothing, and the next lock is a first lock. In Build, approved checks whose lock no
+      // longer counts, such as one of a cancelled run, are lost, as for the writer: Build
+      // writes the checks again.
+      const lost = !lock.unfit && !steps && !again && locks.lost(io, 'run locked');
       throw new Missing(lock.unfit ? `Write the ${def.type} again: the stored one counts as ` +
-        'no lock.' : 'Pull the artifacts, then run locked again.\nindex.json lists no ' +
-        `${def.type} version that counts.`);
+        'no lock.' : lost ? `Write the acceptance checks again: index.json lists no ${def.type} ` +
+        'version that counts.' : 'Pull the artifacts, then run locked again.\nindex.json lists ' +
+        `no ${def.type} version that counts.`);
     }
     // In Build, a lock whose commit HEAD does not descend from counts as none, as for the
     // writer (verb changes): its files count for nothing, and Build writes the checks again.

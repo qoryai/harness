@@ -4744,6 +4744,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A build whose acceptance lock no longer counts, such as the only lock of a cancelled run,
+  goes back to its plan with the point "The approved acceptance checks were lost." when the
+  approved criteria have a live Tests criterion. `run locked` then exits with 3 and "Write
+  the acceptance checks again", and `go-back` and the end check of Review implementation
+  read the store too. Before, the build went on with no lock, and Verify stopped before its
+  session.
 - `findings open` prints the problem and the proof of each finding on indented lines
   `Problem:` and `Proof:` under its line, the problem cut to 500 characters and the proof
   whole. Implement plan passes them to the developer and the debugger with the finding, and
