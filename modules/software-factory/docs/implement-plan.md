@@ -15,11 +15,11 @@ commit `b49421da`.
 
 `implement-plan` loads the skill that the line "Load the skill <skill> of module <module>."
 of `demo check` names, with no qory reference to the skill
-(`skills/workflow-implement-plan/SKILL.md:106-111`). The skill and its module come from the
+(`skills/workflow-implement-plan/SKILL.md:104-109`). The skill and its module come from the
 `demo_surface` member of that module's `surface-rules.json`, such as `scripting-demos` of
 `browser-screens` (`../browser-screens/surface-rules.json`). A qory reference, such as
 `${qory:skills/<name>}`, is a requirement, and it resolves only within the composed entries
 of the stack (`qory contracts/harness/v1/README.md:1973-1976`). So a reference would fail
 the compose of a stack without that module. With the name alone, such a stack still composes
 `implement-plan`, and the session ends with a `run_again` point when it needs the skill
-(`skills/workflow-implement-plan/SKILL.md:100-104`).
+(`skills/workflow-implement-plan/SKILL.md:98-102`).

@@ -4757,6 +4757,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `not_verified` of the verification: `matrix` no longer writes it, and the schema has no
   such member.
+- The finding that `implement-plan` made of each row of the verification that is not met.
+  qory raises that finding, with the cause as its proof, and `findings open` prints it, so
+  Build no longer gets each criterion twice. A fix of the finding "Acceptance criterion
+  <ac-N> is not met." still runs `run locked <ac-N>` first.
 
 - The setting `install_command` of `harness.extensions.software-factory`: `commands.install`
   of `qory.yaml` takes its place. The module rows of the kinds `lint`, `types`, `build`,

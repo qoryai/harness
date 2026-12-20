@@ -73,10 +73,8 @@ the planner and the plan reviewer.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took whose version does not
   have the `stage_id` of `stage.id`, read `<folder>/<type>/<name>/v<number>/<type>.json`.
   Each point of `points` in the verdict is one finding: its `text`, and its `fix` when it
-  has one. Each row of `matrix` in the verification whose `state` is `not_met` is one
-  finding: "<criterion> is not met: <evidence>", with the `criterion` in upper case, such as
-  `AC-3`. Number them `f<N>` on from the highest id in `open-findings.json`, points first.
-  Each counts as `blocking`.
+  has one. Number them `f<N>` on from the highest id in `open-findings.json`. Each counts as
+  `blocking`.
 
 ## Removed demo scenarios
 
@@ -214,8 +212,8 @@ The targeted checks of a step:
 - A fix: one `run targeted '<path>'... --inputs <inputs>`, with each check path of the build
   plan in its folder that is not the path of a locked check, and one `run locked --inputs
   <inputs>`, when such checks exist.
-- A fix of a finding of Verify "<AC-N> is not met": first `run locked <ac-N> --inputs
-  <inputs>`, with that criterion, to see what fails.
+- A fix of the finding "Acceptance criterion <ac-N> is not met.": first `run locked <ac-N>
+  --inputs <inputs>`, with that criterion, to see what fails.
 
 ## A step that fails
 
