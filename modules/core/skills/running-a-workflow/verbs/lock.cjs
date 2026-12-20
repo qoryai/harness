@@ -45,8 +45,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  MAX_FINDING_LINES, Missing, QORY_READ_MS, QORY_TITLE, artifactFolder, folderOf, inside, isObject,
-  parseJson, plural, qoryPath, quote, readFile, short, writeJson,
+  MAX_FINDING_LINES, Missing, QORY_PUSH_MS, QORY_READ_MS, QORY_TITLE, artifactFolder, folderOf,
+  inside, isObject, parseJson, plural, qoryPath, quote, readFile, short, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { checkFiles } = require('../lib/drafts.cjs');
@@ -62,10 +62,6 @@ const CHUNK = 1024 * 1024;
 
 // The most bytes of a main file of a version that readPinned reads.
 const MAX_PINNED = 16 * 1024 * 1024;
-
-// The milliseconds that one push of qory may take, as end allows its verdict. A pull takes at
-// most QORY_READ_MS.
-const QORY_TIME = 100000;
 
 // lockType returns the one type of the registry with a lock.
 function lockType(io) {
@@ -386,7 +382,7 @@ function lockFile(io, def, draft) {
   // The push makes a newer lock: the cache goes before it, so that no read during the push
   // keeps the old lock, and after it, so that the next read pulls the new one.
   forget(io, 'lock');
-  const ran = qory(io, ['artifact', 'push', def.type, draft], QORY_TIME);
+  const ran = qory(io, ['artifact', 'push', def.type, draft], QORY_PUSH_MS);
   forget(io, 'lock');
   // A refused push prints the lines of qory, which the session acts on; a qory that could not
   // start gave no result.

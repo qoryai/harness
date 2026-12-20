@@ -1085,7 +1085,7 @@ test('a pull gets the time up to the shared deadline, at most 100 s, and none af
 test('each hook gives a read of qory all of QORY_READ_MS before the runtime ends it', () => {
   const settings = path.join(MODULES, 'core', 'settings');
   const read = (file) => fs.readFileSync(path.join(settings, file), 'utf8');
-  const claude = JSON.parse(read('claude/settings.json')).hooks;
+  const { env, hooks: claude } = JSON.parse(read('claude/settings.json'));
   const codex = Object.fromEntries([...read('codex/config.toml')
     .matchAll(/^\[\[hooks\.(\w+)\]\]$[\s\S]*?^timeout = (\d+)$/gm)]
     .map(([, event, seconds]) => [event, Number(seconds) * 1000]));
@@ -1096,8 +1096,9 @@ test('each hook gives a read of qory all of QORY_READ_MS before the runtime ends
   for (const ms of [claude.PreToolUse[0].hooks[0].timeout * 1000, codex.PreToolUse]) {
     assert.ok(ms > guard, `a PreToolUse hook ends at ${ms} ms, before the pulls at ${guard} ms`);
   }
-  // The end check: eight reads, the verdict of 100 s and the pattern checks of 10 s.
-  assert.ok(CHECK_MS >= 8 * QORY_READ_MS + 110000);
+  // A budget adds one read's limit once. The end check has the verdict of 100 s and the
+  // pattern checks of 10 s besides.
+  assert.ok(CHECK_MS >= QORY_READ_MS + 110000);
   const stops = [claude.Stop[0].hooks[0].timeout * 1000, codex.Stop,
     json('cursor/hooks.json').stop[0].timeout * 1000,
     json('copilot/hooks.json').agentStop[0].timeoutSec * 1000,
@@ -1105,6 +1106,8 @@ test('each hook gives a read of qory all of QORY_READ_MS before the runtime ends
   for (const ms of stops) {
     assert.ok(ms > CHECK_MS, `an end hook ends at ${ms} ms, before the check at ${CHECK_MS} ms`);
   }
+  // A Bash call of Claude Code with no timeout of its own: one read and the 120 s default.
+  assert.equal(Number(env.BASH_DEFAULT_TIMEOUT_MS), QORY_READ_MS + 120000);
 });
 
 test('a pull that does not return ends in a refusal of the write, never in an allow', () => {

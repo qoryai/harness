@@ -489,8 +489,8 @@ function end(io, folder) {
   // that seen has that version too. So one end call runs at most one work-item show and four
   // pulls of the verdict, two in each lookup, besides the verdict of 100 s, and the checks at
   // the end at most one read for each rule of a module that runs one, such as a pull of the
-  // questions. Each read takes at most QORY_READ_MS, and end-gate.cjs gives the end check the
-  // time of all of them. When the first lookup found no id, end pulls nothing after the verdict.
+  // questions. Each read takes at most QORY_READ_MS, which end-gate.cjs adds once to the time of
+  // the end check. When the first lookup found no id, end pulls nothing after the verdict.
   const sent = (failed) => {
     const line = verdict(io, points);
     if (session !== null) {

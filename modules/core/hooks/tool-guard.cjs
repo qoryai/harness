@@ -217,7 +217,7 @@ const SHAPES = new Set(['for', 'select', 'case', 'in', 'fi', 'done', 'esac', 'th
 const TOKEN = /[^\s'"`(),;=<>|&]+/g;
 // The most comparisons of a path, a pattern or a word with a file that the guard makes in
 // one call, and the most time it spends, in ms: the runtime runs a call whose hook passes its
-// timeout of 480 s, and the guard ends well before that.
+// timeout of 290 s, and the guard ends well before that.
 const WORK_LIMIT = 200000;
 const TIME_LIMIT = 20000;
 const TOO_MUCH = 'Split this command into smaller calls: the guard stopped before it read ' +
@@ -571,11 +571,11 @@ class Spent extends Error {}
 
 // The most time, in ms, that the guard waits on `qory artifact pull` in one call. The pulls of
 // the call share one budget: each gets only the time up to its deadline plus this, as io.until
-// of the lock reader, so all end 420 s after the call started at the latest (TIME_LIMIT of 20 s
-// and this of 400 s), before the runtime ends a hook at 480 s. This is QORY_READ_MS of
+// of the lock reader, so all end 190 s after the call started at the latest (TIME_LIMIT of 20 s
+// and this of 170 s), before the runtime ends a hook at 290 s. This is QORY_READ_MS of
 // lib/base.cjs, so that one pull can wait out a restart of Qory Apiary or the gateway.
 // spend.waiting moves the deadline of the work by the time of the pulls, up to this.
-const WAIT_LIMIT = 400000;
+const WAIT_LIMIT = 170000;
 
 // budget returns spend(units, clock), which counts units of work of one call and throws Spent
 // past WORK_LIMIT units or past deadline, a time in ms. It reads the clock when clock is true,
@@ -794,7 +794,7 @@ function caseless(dir) {
 
 // lockSetup returns { base, io, lockType, readLock }: the reader of the lock of checks.cjs, and
 // the io that it takes, for root, the working folder. until is the time in ms after which no
-// pull starts, and by which each pull ends; with none, a pull takes at most 400 s. now and spawn
+// pull starts, and by which each pull ends; with none, a pull takes at most 170 s. now and spawn
 // are the clock and the process starter of the pulls, which the lock reader takes as io.now and
 // io.spawn; with none it uses Date.now and spawnSync.
 function lockSetup({ root, env, script = process.argv[1], plugin, artifacts, until, now,

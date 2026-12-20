@@ -4746,14 +4746,17 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A read of Qory Apiary through qory, such as `work-item show` or `artifact pull`, waits out
   a restart of Qory Apiary or the gateway. qory sends a read again while they are
-  unavailable, and the harness stopped it before then: after 5 s for the pull of the criteria
-  at the end check, 20 s for `work-item show`, the pulls of the verdict at `end` and of a
-  return at `fixes`, and the pulls of the end check, and 100 s for the pull of the build
-  ledger and of the lock. Each read now gets 400 s (`QORY_READ_MS` of
-  `running-a-workflow/lib/base.cjs`). The pulls of the tool guard share 400 s in place of
-  60 s, and its `PreToolUse` hook on Claude Code and Codex ends at 480 s in place of 120 s.
-  The end check ends at 3,340 s in place of 170 s, and the end hook of each runtime at
-  3,400 s in place of 180 s. A push and a verdict, which qory sends once, keep 100 s.
+  unavailable, for at most 150 s, and the harness stopped it before then: after 5 s for the
+  pull of the criteria at the end check, 20 s for `work-item show`, the pulls of the verdict
+  at `end` and of a return at `fixes`, and the pulls of the end check, and 100 s for the pull
+  of the build ledger and of the lock. Each read now gets 170 s (`QORY_READ_MS` of
+  `running-a-workflow/lib/base.cjs`). A time limit that holds reads adds one read's limit
+  once. The pulls of the tool guard share 170 s in place of 60 s, and its `PreToolUse` hook
+  on Claude Code and Codex ends at 290 s in place of 120 s. The end check ends at 340 s in
+  place of 170 s, and the end hook of each runtime at 350 s in place of 180 s. A push of an
+  artifact, which reads before it sends, gets 270 s in place of 100 s, and a verdict, which
+  qory sends once, keeps 100 s. On Claude Code, a Bash call with no timeout of its own ends
+  at 290 s (`BASH_DEFAULT_TIMEOUT_MS`) in place of 120 s.
 - When a call of qory fails, the line of `running-a-workflow` quotes the error that qory
   printed, stderr first. This applies to the push and the pull of the build
   ledger, `work-item show` at `step begin --notes`, and the escalate of `end`. Before, the

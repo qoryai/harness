@@ -36,7 +36,7 @@ on a Mac with Node 24, a call that the guard lets run took 30.5 ms, and `node -e
 
 ## A guard that runs past its timeout or does not start
 
-The `PreToolUse` hook of Claude Code has a timeout of 480 seconds and the key
+The `PreToolUse` hook of Claude Code has a timeout of 290 seconds and the key
 `onFailure: "block"` (`settings/claude/settings.json`). A guard that runs past the timeout,
 such as during a slow pull of the lock, or that does not start, blocks the call on Claude
 Code 2.1.295 or later. Earlier Claude Code builds drop that key, and there such a call runs.

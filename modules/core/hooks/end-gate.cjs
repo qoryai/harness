@@ -33,12 +33,10 @@ const path = require('node:path');
 
 const RUN_FOLDER = '/tmp/qory-artifacts';
 
-// The most time, in ms, of the end check. One end call runs at most eight reads of qory of
-// QORY_READ_MS (lib/base.cjs), 400 s each: five to look up the verdict (verbs/end.cjs), two
-// for the end rules of the modules, which pull, and one of the work item through the cache.
-// With the verdict of 100 s and the pattern checks of 10 s that is 3,310 s, and 30 s more for
-// the rest. The end hook of each runtime ends at 3,400 s.
-const CHECK_MS = 3340000;
+// The most time, in ms, of the end check: QORY_READ_MS of lib/base.cjs, 170 s, added once, as a
+// budget adds one read's limit once, and 170 s for the rest, the verdict of 100 s included.
+// The end hook of each runtime ends at 350 s.
+const CHECK_MS = 340000;
 
 // readInput returns the JSON object that the runtime wrote to stdin, or {}.
 function readInput() {

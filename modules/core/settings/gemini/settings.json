@@ -84,7 +84,7 @@
               "DYLD_CLOSURE_DIR": "",
               "DYLD_FORCE_PLATFORM": ""
             },
-            "timeout": 3400000
+            "timeout": 350000
           }
         ]
       }
