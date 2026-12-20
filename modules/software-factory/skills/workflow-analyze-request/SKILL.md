@@ -117,13 +117,7 @@ file: this report file is the one exception."
    ```
 
    Leave out `<folder>/targets.json` when the proposal writer's newest report does not list
-   it under `Files:`. When that report lists `acceptance-criteria.json`, push the criteria
-   right after, when they changed, as "Copy and compare the proposal" lists for the type
-   `acceptance-criteria`:
-
-   ```
-   <qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json
-   ```
+   it under `Files:`.
 
    Take the time, as "Times" lists. When the questions changed, start
    ${qory:agents/questions-writer} with the artifact folder, the time and the lists of its

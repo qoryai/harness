@@ -2340,8 +2340,7 @@ test('with no lock, Verify runs matrix --no-lock; the fast track writes its crit
     '`--pushed screenshot/pages/<N>`, with the version that the push printed');
   inOrder(read('skills', 'workflow-analyze-request', 'SKILL.md'),
     'and on the fast track `acceptance-criteria.json`', 'start ${qory:agents/spec-review}',
-    'the line "Fast track: no spec"',
-    '<qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json');
+    'the line "Fast track: no spec"');
   inOrder(read('skills', 'writing-proposals', 'SKILL.md'), 'App address: ',
     '## The acceptance criteria', 'On the fast track, write `acceptance-criteria.json`',
     'The check is `Demo: <title>`', 'when the `serve` row has a command and the line ' +
