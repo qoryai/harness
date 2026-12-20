@@ -51,6 +51,8 @@ reviewer and the questions writer.
      "Fast track: ", the run is on the fast track: read the `## Commands` of that
      `proposal.md` as the plan's, which has no deliverable, and tell the writer and the
      reviewer at each start "Fast track: the plan is the approved proposal."
+   - With no version of `build-plan`, `track` of `inputs.json` `fast-track`, and an approved
+     proposal with no such line, do "No check to write".
    - With no version of `build-plan` otherwise, start no agent, push nothing, and end as
      "Points" lists, with one `run_again` point. Its text is "The work item has no build plan, so
      the run wrote no acceptance checks." and its `fix` is "Run Plan implementation, so that

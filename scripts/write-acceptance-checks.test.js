@@ -137,6 +137,14 @@ test('the skill starts the writer, then the reviewer', () => {
     'criterion is planned as Tests, so the run wrote no acceptance checks."');
   assert.match(oneLine(section(WORKFLOW, 'The order of the run')),
     /With no live Tests criterion, do "No check to write"\./);
+  // A member's pick of Fast for a proposal written for the standard track has no build plan
+  // and no fast-track proposal: the run ends passed, not with "Run Plan implementation", which
+  // the fast track never runs, so the run would go round until its limit.
+  const order = oneLine(section(WORKFLOW, 'The order of the run'));
+  const picked = order.indexOf('With no version of `build-plan`, `track` of `inputs.json` ' +
+    '`fast-track`, and an approved proposal with no such line, do "No check to write".');
+  assert.ok(picked > order.indexOf('"Fast track: the plan is the approved proposal."'), order);
+  assert.ok(picked < order.indexOf('With no version of `build-plan` otherwise'), order);
   // The check reviewer's starts count by the pass of the step, so the next round, which runs a
   // step that did not end done as a new pass, has 3 starts again.
   says(section(WORKFLOW, 'The order of the run'), 'Before each start, run ' +
