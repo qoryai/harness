@@ -2912,6 +2912,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- On the fast track, Verify runs `verify-implementation` and `review-verification`, and
+  needs the verification, as on the standard track. Explore's outputs list
+  `acceptance-criteria`, not required. The hint of the fast track reads "Colour, spacing and
+  the like, keeping what the product does. Skips Shape, with one short review.", and the
+  last sentence of Verify's description "On the Fast track, no demos are recorded." The
+  Build report of the fast track no longer lists Verify's run under "Not run". Explore
+  pushes the criteria of a fast-track proposal, so a member approves both at its gate, and
+  its end check refuses a fast-track proposal with no stored version of them: "Push
+  acceptance-criteria: a fast-track proposal carries its criteria." The verdict check of a
+  type gets the folder of the versions as its fourth argument. The copy of
+  `acceptance-criteria.schema.json` is qory's again, with the pattern
+  `^(Tests|Person|Demo: [^\r\n]+)$` on a criterion's check.
 - The evidence of a criterion with the check `Tests` is the `observed` line of its checks,
   "Its tests failed.", "Its tests ran out of time.", "The app did not start.", or, for a
   finding of the second run, "Other changed files alter its test result." The first and the
