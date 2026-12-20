@@ -8,6 +8,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Verify shows each criterion with its proof. A row of the verification of the software
+  factory may have `proof`, a list of `{type, file}`: a file of a version of that artifact
+  type on the verified commit. A row has `proof`, `evidence`, or both. For a criterion with
+  a demo check, the proof is the film of its scenario, or for pictures the last reached
+  picture. The verification schema is qory's, with the states `met`, `not_met` and `person`
+  and the optional `sensitive_areas`; `matrix` writes neither, and the check of a
+  verification refuses both. A push refuses `proof` on a row whose criterion has no demo
+  check, and on a row that is not met unless it is the proof of its failed demo.
+- Each check of the acceptance lock has `observed`: one sentence, written when the check is
+  locked, of what the passing check shows, such as "An order export has one row per
+  order." `lock` locks nothing for a check with none, and a changed line needs the check
+  review. The verification shows the line as the evidence of a met criterion with the check
+  `Tests`.
+
 - `software-factory` sets `read_denied_commands` in `qory-module.yaml`: the commands that
   a read run may not run, such as `rm`, `git push`, `git -C`, `curl` and `npm`. qory denies
   them in the settings of a walled read run on Codex and on Claude Code.
@@ -2868,6 +2882,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The evidence of a criterion with the check `Tests` is the `observed` line of its checks,
+  "Its tests failed.", "Its tests ran out of time.", "The app did not start.", or, for a
+  finding of the second run, "Other changed files alter its test result." The first and the
+  second run are judged alike. The evidence names no check, path, exit code or test count:
+  "Locked check `<path>` passed: exit 0, 3 tests." is gone. `matrix` prints the check, the
+  cause and the files of each criterion that is not met, and writes them to its record.
+  Build runs the locked checks of such a criterion first. A met demo row has its film or
+  picture as proof, in place of "Demo video: scenario 1".
+- A criterion that Verify cannot prove is no longer "not verified": it is a fault of the
+  run, such as a missing or stale record, a check that did not run for a cause of the run,
+  or dependencies that did not install. `matrix` writes nothing and exits 3 with "Report to
+  a member: the run could not prove <ac-N>.", and the session stops the run with
+  `fault.json` and "The run could not prove <AC-N>." `matrix` prints "<m> met, <n> not met
+  at <commit>." The check of a verification compares each evidence and proof with the
+  record of `matrix`, and a push compares the proof of each met demo row with the demo
+  evidence.
+
 - Specs and proposals read as short points in place of tables. A spec opens with a summary
   of two or three sentences with the key words in bold, and each part is short points, one
   rule each. A change to something that exists reads in its point as old → new, such as
@@ -4717,6 +4748,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `push_checks`.
 
 ### Removed
+
+- `not_verified` of the verification: `matrix` no longer writes it, and the schema has no
+  such member.
 
 - The setting `install_command` of `harness.extensions.software-factory`: `commands.install`
   of `qory.yaml` takes its place. The module rows of the kinds `lint`, `types`, `build`,
