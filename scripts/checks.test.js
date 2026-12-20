@@ -8371,6 +8371,16 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, 
   }
   const env = { ...(verdict ? trackQory(verdict) : stub(0, { runId: 'run_9f4n2' })).env,
     QORY_HARNESS_HOME: DECOY_ROLES(), QORY_SESSION: '2' };
+  if (lock !== undefined) {
+    // A qory before the stub answers the pull of the criteria with root.
+    const bin = path.join(tmp, `criteria-bin-${++folders}`);
+    fs.mkdirSync(bin);
+    const next = path.join(env.PATH.split(path.delimiter)[0], 'qory');
+    fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh\ncase "$*" in\n'artifact pull ` +
+      `acceptance-criteria'*) echo '${root}/'; exit 0;;\nesac\nexec '${next}' "$@"\n`,
+    { mode: 0o755 });
+    env.PATH = `${bin}${path.delimiter}${env.PATH}`;
+  }
   return call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'), env }, ['end', root]);
 };
 // approvedLock approves version 1 of the acceptance criteria of root, whose ac-4 is planned as
