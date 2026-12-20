@@ -190,8 +190,7 @@ On the fast track, write `acceptance-criteria.json` at the top of the artifact f
 report. A member approves them with the proposal. Each criterion rests on the exact change
 of `## Track`, as the fast track has no spec. The check is `Demo: <title>` for a change that
 a person sees on a page, with the page as the title, when the `serve` row has a command and
-the line `App address:`; `Tests` for a change that a test of the repository's test tool can
-show, with a `targeted` row; else `Person`. On the standard track, write no criteria: Shape
+the line `App address:`; else `Person`. On the standard track, write no criteria: Shape
 writes them.
 
 ## The sources
