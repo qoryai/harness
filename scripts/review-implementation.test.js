@@ -1530,8 +1530,9 @@ test('go-back records one go_back point when no lock of the approved criteria co
   const on = 'Go on: the last implement-plan session of this run reported no change that the ' +
     'plan must make.';
   const done = [{ id: 'deliverable:d-1', state: 'done', base: 'a'.repeat(40) }];
-  // The only lock is of a cancelled run: no step ran run locked, and the store tells it.
-  for (const lock of [{ cancelled: true }, { withdrawn: true }, null]) {
+  // The only lock is of a cancelled run, or none was pushed: no step ran run locked, and
+  // index.json of the store shows it.
+  for (const lock of [{ cancelled: true }, null]) {
     const made = builtWork(done);
     storeLock(made, 'Tests', lock);
     const result = goBack(made);
@@ -1540,8 +1541,10 @@ test('go-back records one go_back point when no lock of the approved criteria co
       [{ text: 'The approved acceptance checks were lost.', action: 'go_back' }]);
     assert.deepEqual(result.lines, ['The approved acceptance checks were lost.', RECORDED]);
   }
-  // A lock that counts goes on, and so do criteria with no Tests criterion, which get no lock.
-  for (const [check, lock] of [['Tests', {}], ['Demo', { cancelled: true }]]) {
+  // A lock that counts goes on, and so do criteria with no Tests criterion, which get no lock,
+  // and a withdrawn lock, which stops the next Build for a member, so going back would repeat.
+  for (const [check, lock] of [['Tests', {}], ['Demo', { cancelled: true }],
+    ['Tests', { withdrawn: true }]]) {
     const made = builtWork(done);
     storeLock(made, check, lock);
     assert.deepEqual(goBack(made).lines, [on]);

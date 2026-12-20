@@ -8348,13 +8348,13 @@ test('blocked-criterion: the end check asks for a go_back point only in the sess
 // mark is the session of the mark of the list of screens and of the points of go-back, which
 // the verbs write beside them: 2 is this session, and null writes none.
 const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, mark = 2,
-  lock = undefined }) => {
+  lock = undefined, sha = null }) => {
   const marked = (root, name) => {
     if (mark !== null) write(root, `${name}.session`, { run: 'run_9f4n2', session: mark });
   };
   const root = blockedRun({ report: null, points: null });
   started(root, {});
-  if (lock !== undefined) approvedLock(root, lock);
+  if (lock !== undefined) approvedLock(root, lock, sha);
   const home = harnessHome();
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_9f4n2',
     workflow: { name: 'review-implementation', judges: true } } }));
@@ -8372,7 +8372,7 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, 
   const env = { ...(verdict ? trackQory(verdict) : stub(0, { runId: 'run_9f4n2' })).env,
     QORY_HARNESS_HOME: DECOY_ROLES(), QORY_SESSION: '2' };
   if (lock !== undefined) {
-    // A qory before the stub answers the pull of the criteria with root.
+    // A fake qory placed before the stub returns root for the pull of the criteria.
     const bin = path.join(tmp, `criteria-bin-${++folders}`);
     fs.mkdirSync(bin);
     const next = path.join(env.PATH.split(path.delimiter)[0], 'qory');
@@ -8384,13 +8384,14 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, 
   return call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'), env }, ['end', root]);
 };
 // approvedLock approves version 1 of the acceptance criteria of root, whose ac-4 is planned as
-// Tests, and, unless lock is null, stores acceptance-lock version 1 with the members of lock.
-function approvedLock(root, lock) {
+// Tests, with sha as the SHA-256 of its file in index.json, or else that of the file, and,
+// unless lock is null, stores acceptance-lock version 1 with the members of lock.
+function approvedLock(root, lock, sha = null) {
   const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
   const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
   criteria.approved_version = criteria.versions[0].id;
   const file = path.join(root, 'acceptance-criteria/main/v1/acceptance-criteria.json');
-  criteria.versions[0].files[0].sha256 = require('node:crypto').createHash('sha256')
+  criteria.versions[0].files[0].sha256 = sha || require('node:crypto').createHash('sha256')
     .update(fs.readFileSync(file)).digest('hex');
   if (lock !== null) {
     index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
@@ -8470,6 +8471,11 @@ test('blocked-criterion: the end check of a review-implementation session asks f
     assert.ok(lost.lines.includes(RUN_GO_BACK), lost.out);
   }
   assert.ok(!reviewEnd({ lock: {} }).lines.includes(RUN_GO_BACK));
+  // Criteria whose file differs from index.json cannot be read: the line is the pull.
+  const differs = reviewEnd({ lock: { cancelled: true }, sha: 'f'.repeat(64) });
+  assert.ok(!differs.lines.includes(RUN_GO_BACK), differs.out);
+  assert.ok(differs.lines.includes('Run `qory artifact pull acceptance-criteria --version 1`, ' +
+    'then end again.'), differs.out);
   // The points of go-back of an earlier session of the run, or with no mark, are stale: with
   // a verdict of this session that has no go_back point, the session did not go back.
   for (const mark of [1, null]) {

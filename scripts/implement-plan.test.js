@@ -2781,6 +2781,10 @@ test('a lock of a cancelled run stops run locked with the line that sends the ru
     assert.equal(ran.status, 3, ran.out);
     assert.equal(ran.lines[0], 'Write the acceptance checks again: index.json lists no ' +
       'acceptance-lock version that counts.');
+    // The second run of Verify reads no loss of Build.
+    const second = call('run', 'locked', '--second-run', '--inputs', w.inputs);
+    assert.ok(second.status !== 0 && !second.out.includes('Write the acceptance checks again'),
+      second.out);
     // With no approved criteria, no checks were approved, so none is lost.
     criteria.approved_version = null;
     fs.writeFileSync(file, JSON.stringify(index));

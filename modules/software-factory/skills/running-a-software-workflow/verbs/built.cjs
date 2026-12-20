@@ -604,7 +604,7 @@ const make = (lib) => {
       ? stopsOf(lastSession(rowsOf(root), current.run, current.session))
       : { criteria: new Map(), answers: new Map(), screens: screenFile(io, screens),
         files: [], limits: [], lost: [] };
-    // A lock lost in store, such as one of a cancelled run, stops no step when no step runs
+    // A lock lost in the store, such as one of a cancelled run, stops no step when no step runs
     // run locked, so go-back reads the store too.
     if (screens === null && !stops.lost.length && locks.lost(io, 'go-back')) {
       stops.lost.push(null);

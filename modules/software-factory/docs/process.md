@@ -411,8 +411,8 @@ A run goes back only for work that the plan must do again:
   the failed step has that line, or the line `Blocked: needs the acceptance checks written
   again` of a developer or the debugger. The point reads "The approved acceptance checks
   were lost."
-- No lock counts, and the approved criteria have a live Tests criterion: the only lock is
-  of a cancelled run, a withdrawal, or was never pushed. Verify runs only a lock of the
+- No lock counts, and the approved criteria have a live Tests criterion: for example, the
+  only lock is of a cancelled run, or no lock was pushed. Verify runs only a lock of the
   approved criteria. `run locked` exits with 3 and "Write the acceptance checks again", and
   `go-back` and the end check of `review-implementation` read the store too, since a step
   with no locked check runs no `run locked`. The point is the one above
