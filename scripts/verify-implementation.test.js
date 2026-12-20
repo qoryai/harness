@@ -2330,10 +2330,11 @@ test('with no lock, Verify runs matrix --no-lock; the fast track writes its crit
     'The check is `Demo: <title>`', 'when the `serve` row has a command and the line ' +
     '`App address:`; else `Person`.');
   // Each agent loads the skill of the other's half only on the fast track.
-  inOrder(read('agents', 'proposal-writer.md'), '${qory:skills/writing-specs}, only on the ' +
-    'fast track');
-  inOrder(read('agents', 'spec-reviewer.md'), '${qory:skills/writing-proposals}, only on the ' +
-    'fast track', 'There no rule of `checking-specs` on a spec applies');
+  inOrder(read('agents', 'proposal-writer.md'), '${qory:skills/writing-specs}, only when the ' +
+    'work item is on the fast track');
+  inOrder(read('agents', 'spec-reviewer.md'), '${qory:skills/writing-proposals}, only when ' +
+    'the input has the line "Fast track: no spec"',
+    'There no rule of `checking-specs` on a spec applies');
 });
 
 test('the skill has its name, a description, its sections and short lines', () => {

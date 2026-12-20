@@ -24,7 +24,8 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the review.
 - ${qory:skills/checking-specs}, next: the check list.
-- ${qory:skills/writing-proposals}, only on the fast track: its "The acceptance criteria".
+- ${qory:skills/writing-proposals}, only when the input has the line "Fast track: no spec":
+  its "The acceptance criteria".
 - ${qory:skills/managing-dependencies}, only when the work moves, adds or removes a
   package.
 - ${qory:skills/artifact-text} and ${qory:skills/simple-communication}, before you work
