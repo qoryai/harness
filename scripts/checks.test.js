@@ -7667,7 +7667,7 @@ test('criteria: only the member removed marks a criterion removed', () => {
     { text: 'Removed items stay in the list.', check: 'Later' }));
   fails(push(kept, 'acceptance-criteria'),
     /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>", "Person" or /);
-  // A removed criterion keeps its text and its check as they were, and neither is checked.
+  // A removed criterion keeps its text and its check as they were, and the type check checks neither.
   passes(push(fixture(setCriterion('ac-4', { removed: { reason: 'It ended.' } })),
     'acceptance-criteria'));
   const long = fixture(setCriterion('ac-4',
