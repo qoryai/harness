@@ -2761,6 +2761,37 @@ test('the session ends on another blocked report as "Failures" lists, with no re
     [`run verdict escalate --points ${points}`]);
 });
 
+test('a lock of a cancelled run stops run locked with the line that sends the run back to the plan',
+  () => {
+    const w = work();
+    const call = session(w);
+    lockFirst(w, call);
+    // The run that pushed the lock was cancelled, such as after its push failed. The pull
+    // lists the SHA-256 of the approved criteria, which run locked reads for a Tests criterion.
+    const file = path.join(w.store, 'index.json');
+    const index = JSON.parse(read(file));
+    const lock = index.artifacts.find((one) => one.type === 'acceptance-lock');
+    lock.newest_version = null;
+    for (const one of lock.versions) one.cancelled = true;
+    const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+    criteria.versions[0].files = [{ filename: 'acceptance-criteria.json',
+      sha256: crypto.createHash('sha256').update(CRITERIA).digest('hex') }];
+    fs.writeFileSync(file, JSON.stringify(index));
+    const ran = call('run', 'locked', 'ac-1', '--inputs', w.inputs);
+    assert.equal(ran.status, 3, ran.out);
+    assert.equal(ran.lines[0], 'Write the acceptance checks again: index.json lists no ' +
+      'acceptance-lock version that counts.');
+    // The second run of Verify reads no loss of Build.
+    const second = call('run', 'locked', '--second-run', '--inputs', w.inputs);
+    assert.ok(second.status !== 0 && !second.out.includes('Write the acceptance checks again'),
+      second.out);
+    // With no approved criteria, no checks were approved, so none is lost.
+    criteria.approved_version = null;
+    fs.writeFileSync(file, JSON.stringify(index));
+    assert.equal(call('run', 'locked', 'ac-1', '--inputs', w.inputs).lines[0],
+      'Pull the artifacts, then run locked again.');
+  });
+
 test('a lock whose commit the checkout lacks stops run locked, and the run goes back to the plan',
   () => {
     const w = work();

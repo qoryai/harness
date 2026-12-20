@@ -41,7 +41,9 @@
 // <step> wrote, a line "Blocked: needs the build plan done again: ..." that step end wrote at
 // the limit of changes to the build plan, or a line "Blocked: needs the acceptance checks written
 // again" of a developer or the debugger, or "Write the acceptance checks again: ..." of run locked,
-// when the checkout lacks the commit of the lock. With --screens, it reads only the lines "needs a
+// when the checkout lacks the commit of the lock or no lock counts. It also reads the store: a
+// work item whose acceptance checks were lost there (lost of lib/stored-locks.cjs) goes back as
+// for that line. With --screens, it reads only the lines "needs a
 // demo criterion for a screen change: <path>" of that file, which screens --list wrote for the
 // paths of the change. A point shows <path> as screens wrote it, `<name>: <path>` for a file of
 // another folder of the run. For each criterion, each answer, the screen files together, the files
@@ -118,6 +120,7 @@ const make = (lib) => {
     pointCheck, qoryPath, readPlan, sentenceParts, storedFeedback, wordsOf, writeJson,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
+  const locks = require('../lib/stored-locks.cjs')(lib);
 
   // runOf returns { run, session }: the run id of the harness home of io (runId), which the
   // rows of the ledger have, and the number of QORY_SESSION, 0 for a value that is no whole
@@ -601,6 +604,11 @@ const make = (lib) => {
       ? stopsOf(lastSession(rowsOf(root), current.run, current.session))
       : { criteria: new Map(), answers: new Map(), screens: screenFile(io, screens),
         files: [], limits: [], lost: [] };
+    // A lock lost in the store, such as one of a cancelled run, stops no step when no step runs
+    // run locked, so go-back reads the store too.
+    if (screens === null && !stops.lost.length && locks.lost(io, 'go-back')) {
+      stops.lost.push(null);
+    }
     const points = [
       ...[...stops.criteria].map(([id, reason]) => criterionTexts(io, root, id, reason)),
       ...[...stops.answers].map(([id, reason]) => answerTexts(io, root, id, reason)),
