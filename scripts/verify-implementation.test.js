@@ -2087,6 +2087,135 @@ test('matrix: with no criteria, a failed demo is still in failed_scenarios', () 
   assert.deepEqual(verification(wk).failed_scenarios.map((one) => one.scenario), ['scenario-1']);
 });
 
+// unlocked is a served of work whose criteria have no check Tests, ac-4 as Person, and that has
+// no lock: qory runs no check before the session (1333).
+const unlocked = (store) => {
+  const file = path.join(store, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  doc.criteria.find((one) => one.id === 'ac-4').check = 'Person';
+  write(file, doc);
+  const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+  index.artifacts = index.artifacts.filter((one) => one.type !== 'acceptance-lock');
+  write(path.join(store, 'index.json'), index);
+  fs.rmSync(path.join(store, 'acceptance-lock'), { recursive: true });
+};
+const noLock = (wk) => call(wk, ['matrix', '--no-lock']);
+
+// fastWork returns a work of unlocked on the fast track, as Qory Apiary sets the member track,
+// whose ac-1 to ac-3 are Demo criteria with no demo recorded. Its store and the run API have
+// version 1 of the pictures of pages and a build ledger with a done step of
+// implement-fast-track on the work's commit that lists that version under pushed. Each member
+// of pages changes one fact: commit, run, workflow (of the version's writer), files, and
+// listed false for a step that lists no pictures.
+function fastWork(pages = {}) {
+  const wk = work({ ...noSteps, served: unlocked });
+  const file = path.join(wk.home, 'inputs.json');
+  write(file, { ...JSON.parse(fs.readFileSync(file, 'utf8')), track: 'fast-track' });
+  for (const store of [wk.store, wk.server]) {
+    const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+    const writer = { kind: 'run', run_id: pages.run || 'run_b',
+      workflow: pages.workflow || 'implement-fast-track' };
+    index.artifacts.push(listing('screenshot', 'pages', [stored('av_pages1', 1, { writer,
+      files: (pages.files || ['pages-1-390.png', 'pages-1-1280.png'])
+        .map((filename) => ({ filename, sha256: 'd'.repeat(64) })) })]));
+    write(path.join(store, 'index.json'), index);
+    write(path.join(store, 'build-ledger', 'main', 'v1', 'build-ledger.json'), { steps: [{
+      id: 'small-change', pass: 1, workflow: 'implement-fast-track', run: 'run_b',
+      state: 'done', commit: pages.commit || wk.commit, attempts: [],
+      pushed: pages.listed === false ? [] : [{ type: 'screenshot', name: 'pages', version: 1 }],
+    }] });
+  }
+  return wk;
+}
+const PAGES = ['pages-1-390.png', 'pages-1-1280.png'].map((file) => ({ type: 'screenshot', file }));
+
+test('matrix --no-lock: criteria with no check Tests get their state with no lock', () => {
+  const wk = work({ ...noSteps, served: unlocked, evidence: DEMO_1 });
+  const got = noLock(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(got.lines.at(-1), `3 met, 0 not met, 1 for a person to judge at ` +
+    `${wk.commit.slice(0, 8)}.`);
+  const doc = verification(wk);
+  assert.equal(doc.criteria_version, 1);
+  assert.deepEqual(rows(doc), [['ac-1', 'met', undefined, FILM_1],
+    ['ac-2', 'met', undefined, FILM_1], ['ac-3', 'met', undefined, PICTURE_2],
+    ['ac-4', 'person', 'No picture or film shows it.']]);
+  assert.equal(recordOf(wk).lock, null);
+  const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // A criterion with the check Tests needs the lock that qory ran.
+  const tests = work({ ...noSteps, served: (store) => {
+    unlocked(store);
+    const file = path.join(store, 'acceptance-criteria', 'main', 'v1',
+      'acceptance-criteria.json');
+    const criteria = JSON.parse(fs.readFileSync(file, 'utf8'));
+    criteria.criteria.find((one) => one.id === 'ac-4').check = 'Tests';
+    write(file, criteria);
+  }, evidence: DEMO_1 });
+  const refused = noLock(tests);
+  assert.equal(refused.status, 3);
+  assert.match(refused.out + refused.err, /inputs\.json has no qory\.step_results/);
+  assert.ok(!fs.existsSync(path.join(tests.store, 'verification.json')));
+});
+
+test('matrix: on the fast track, a Demo criterion is met with the pictures of the pages that ' +
+  'Build took for the verified commit, and a Person one shows them', () => {
+  const wk = fastWork();
+  const got = noLock(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  // The Person criterion has the same pictures, for a member to judge.
+  assert.deepEqual(rows(verification(wk)), [['ac-1', 'met', undefined, PAGES],
+    ['ac-2', 'met', undefined, PAGES], ['ac-3', 'met', undefined, PAGES],
+    ['ac-4', 'person', undefined, PAGES]]);
+  const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // Pictures of another commit, of another run, from another workflow, that no step lists, or
+  // none: a Demo criterion is not met, and goes back to Build.
+  for (const pages of [{ commit: OTHER }, { run: 'run_x' }, { workflow: 'record-demos' },
+    { listed: false }, { files: [] }]) {
+    const other = fastWork(pages);
+    const again = noLock(other);
+    assert.equal(again.status, 0, again.out + again.err);
+    const got = rows(verification(other));
+    assert.deepEqual([got[0], got[3]], [['ac-1', 'not_met', 'No picture shows it.'],
+      ['ac-4', 'person', 'No picture or film shows it.']], JSON.stringify(pages));
+  }
+});
+
+test('verification push: the pictures of the pages of a met row are judged again', () => {
+  const wk = fastWork();
+  assert.equal(noLock(wk).status, 0);
+  const file = path.join(wk.store, 'verification.json');
+  const push = () => call({ ...wk, dir: wk.server }, ['push', 'verification', file]);
+  const passed = push();
+  assert.equal(passed.status, 0, passed.out + passed.err);
+  // A picture that the version of pages lacks is no proof.
+  const doc = verification(wk);
+  doc.matrix[0].proof = [{ type: 'screenshot', file: 'pages-2-390.png' }];
+  write(file, doc);
+  const refused = push();
+  assert.equal(refused.status, 1, refused.out + refused.err);
+  assert.match(refused.out, /The proof of ac-1 in verification\.json is not the film or picture/);
+});
+
+test('a fast-track work item with no criteria, from before Explore wrote them, gets the empty ' +
+  'verification', () => {
+  const wk = work({ ...noSteps, served: (store) => {
+    takenIn()(store);
+    const file = path.join(store, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts = index.artifacts.filter((one) => one.type !== 'change-description');
+    write(file, index);
+  } });
+  const got = bare(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  const pushed = call({ ...wk, dir: wk.server }, ['push', 'verification',
+    path.join(wk.store, 'verification.json')]);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
+});
+
 // ---- The skill workflow-verify-implementation ---------------------------------------------------
 
 const WORKFLOW = read('skills', 'workflow-verify-implementation', 'SKILL.md');

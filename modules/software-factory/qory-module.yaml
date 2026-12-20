@@ -147,7 +147,8 @@ push_checks:
     reads: [demo-script]
   - type: verification
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, verification]
-    reads: [acceptance-criteria, acceptance-lock, questions, demo-evidence, demo-scenarios]
+    reads: [acceptance-criteria, acceptance-lock, questions, demo-evidence, demo-scenarios,
+      build-ledger, screenshot]
   - type: walkthrough
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, walkthrough]
   - type: feedback

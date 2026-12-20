@@ -1,6 +1,7 @@
 // The demo evidence that judges a criterion with the check `Demo: <title>`, and that shows one
-// with the check Person: matrix in the session, and the push check of verification outside
-// it, judge alike. Only the newest
+// with the check Person, and on the fast track the pictures of the changed pages (byPages):
+// matrix in the session, and the push check of verification outside it, judge alike. Only the
+// newest
 // demo-evidence version of a scenario counts, and only when a Record demos session pushed it;
 // matrix never falls back to an older version. A film or pictures count only when the
 // evidence's media version is in index.json, counts (neither withdrawn nor cancelled), and a
@@ -168,5 +169,44 @@ module.exports = (lib) => {
     return proof.length ? { state: 'person', proof } : { state: 'person', text: UNSHOWN };
   }
 
-  return { MEDIA, RECORD_DEMOS, byDemo, failedScenarios, forPerson };
+  // The Build workflow of the fast track, whose steps take the pictures of the changed pages,
+  // a picture of them as screenshot pages names it, and the evidence with no such picture.
+  const FAST_BUILD = 'implement-fast-track';
+  const PAGE = /^pages-[1-9][0-9]?-[1-9][0-9]{1,3}\.png$/;
+  const NO_PICTURE = 'No picture shows it.';
+
+  // byPages returns { state, proof } of a criterion with the check `Demo: <title>` on the fast
+  // track, which records no demo: met with each picture of the version of screenshot pages that
+  // the newest done step of implement-fast-track with commit lists under pushed in ledger, the
+  // build ledger as Context, when that version is the newest of pages that counts and that
+  // step's run pushed it. Else not_met with NO_PICTURE: a change with no picture goes back to
+  // Build. context has index.json, which lists the files of each version.
+  function byPages(context, ledger, commit) {
+    const newest = ledger ? ledger.newest('build-ledger', 'build-ledger.json') : null;
+    const data = newest ? parseJson(newest.text, `build-ledger version ${newest.number}`) : null;
+    const steps = isObject(data) && Array.isArray(data.steps) ? data.steps.filter(isObject) : [];
+    const step = steps.filter((one) => one.workflow === FAST_BUILD && one.state === 'done' &&
+      one.commit === commit).pop();
+    const listed = step && Array.isArray(step.pushed) ? step.pushed.filter((one) =>
+      isObject(one) && one.type === 'screenshot' && one.name === 'pages').pop() : null;
+    const version = counted(context, 'screenshot', 'pages');
+    const writer = version && isObject(version.writer) ? version.writer : {};
+    const files = version && Array.isArray(version.files) ? version.files
+      .filter((one) => isObject(one) && PAGE.test(one.filename)).map((one) => one.filename) : [];
+    const shows = listed && version && listed.version === version.number &&
+      writer.kind === 'run' && writer.workflow === FAST_BUILD && writer.run_id === step.run &&
+      files.length > 0;
+    return shows ? { state: 'met', proof: files.map((file) => ({ type: MEDIA.pictures, file })) }
+      : { state: 'not_met', text: NO_PICTURE, proof: [] };
+  }
+
+  // personPages returns { state: 'person', ... } of a criterion with the check Person on the
+  // fast track: the pictures of byPages as its proof, or with none the text UNSHOWN.
+  function personPages(context, ledger, commit) {
+    const got = byPages(context, ledger, commit);
+    return got.state === 'met' ? { state: 'person', proof: got.proof }
+      : { state: 'person', text: UNSHOWN };
+  }
+
+  return { MEDIA, RECORD_DEMOS, byDemo, byPages, failedScenarios, forPerson, personPages };
 };

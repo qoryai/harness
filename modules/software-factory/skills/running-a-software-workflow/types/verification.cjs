@@ -8,8 +8,9 @@
 // criterion has the state person exactly when its check is Person. sensitive_areas, which
 // matrix does not write yet, is refused. In a push, a met criterion with a demo check needs
 // demo evidence that shows it met, with that proof, and a criterion with the check Person the
-// proof and evidence that matrix computes from the demo evidence. For a
-// work item with no acceptance criteria (changeDescription of lib/build.cjs), no criteria are
+// proof and evidence that matrix computes from the demo evidence; a row whose proof is the
+// pictures of the changed pages of the fast track, the proof that byPages computes. For a
+// work item with no acceptance criteria (criterialess of lib/build.cjs), no criteria are
 // read, and only the record of matrix --no-criteria is compared.
 'use strict';
 
@@ -18,8 +19,8 @@ const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 
 module.exports = (lib) => {
-  const { COMMIT, MATRIX_RECORD, byDemo, changeDescription, characters, criteriaVersion,
-    forPerson, isObject, jsonFile, paths, short } = lib;
+  const { COMMIT, MATRIX_RECORD, byDemo, byPages, characters, criteriaVersion, criterialess,
+    forPerson, isObject, jsonFile, paths, personPages, short } = lib;
 
   const FILE = 'verification.json';
 
@@ -123,6 +124,13 @@ module.exports = (lib) => {
   function demoRows(run, data, live) {
     if (run.context.mode !== 'push' || !COMMIT.test(data.target_version)) return;
     run.did('demo evidence');
+    // judge returns the state of the Demo criterion of row, by the pictures of the pages when
+    // its proof has one, else by its demo; the push store has the build ledger.
+    const pages = (row) => (row.proof || []).some((one) => isObject(one) &&
+      /^pages-/.test(one.file));
+    const judge = (row, demo) => (pages(row)
+      ? byPages(run.context, run.context, data.target_version)
+      : byDemo(run.context, demo[1].trim(), data.target_version));
     const demos = new Map(live.map((one) => [one.id, /^Demo: (.+)$/.exec(one.check || '')]));
     const wrong = (row) => `Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not ` +
       'the film or picture of its demo.';
@@ -131,7 +139,8 @@ module.exports = (lib) => {
       const demo = demos.get(row.criterion);
       if (people.has(row.criterion)) {
         if (row.state !== 'person') continue;
-        const got = forPerson(run.context, row.criterion, data.target_version);
+        const got = pages(row) ? personPages(run.context, run.context, data.target_version)
+          : forPerson(run.context, row.criterion, data.target_version);
         if (row.evidence !== got.text || !sameProof(row, got.proof)) {
           run.find(`Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not the ` +
             'film or pictures of the scenarios that show it.');
@@ -146,12 +155,12 @@ module.exports = (lib) => {
         continue;
       }
       if (row.state === 'not_met' && row.proof) {
-        const got = byDemo(run.context, demo[1].trim(), data.target_version);
+        const got = judge(row, demo);
         if (got.state !== 'not_met' || !sameProof(row, got.proof)) run.find(wrong(row));
         continue;
       }
       if (row.state !== 'met') continue;
-      const got = byDemo(run.context, demo[1].trim(), data.target_version);
+      const got = judge(row, demo);
       if (got.state === 'met' && sameProof(row, got.proof)) continue;
       if (got.state === 'met') {
         run.find(wrong(row));
@@ -184,7 +193,7 @@ module.exports = (lib) => {
   // the line for a member comes before any finding of the format.
   function verification(run, files) {
     const { context } = run;
-    const described = changeDescription(context) !== null;
+    const described = criterialess(context);
     const judged = described ? null : criteriaVersion(run, 'the verification',
       { plugin: context.plugin, env: context.env || process.env }, 'check verification');
     if (!described && !judged) return;
