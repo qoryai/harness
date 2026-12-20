@@ -247,10 +247,13 @@ test('a change that shows on a screen never stops the run, and the session takes
     'With another last line, exit 0 and a folder of the change not read yet,',
     // screens reads a path with no name as one of the working folder.
     'each path with `<name>: ` before it,',
-    'With `Pages: none` in the report of the developer',
+    // A later step that lists no page keeps the pages of the steps before it.
+    'Take the pages of the whole change: the paths of the line `Pages:` in the `report` of ' +
+    'each row of `steps`', 'then in the report of the developer, each path once, leaving ' +
+    'out `none`.',
     'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder ' +
     `<name>\` for a folder of the change, with the first ${MOST_PAGES} address ` +
-    'paths of that line', 'and a tool timeout of at least 600 s.',
+    'paths of step 2', 'and a tool timeout of at least 600 s.',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
     'With 4, push no more; with another failure, push again, at most twice more. After a push ' +
     'that exits with 4, or a third push that fails, remove `<folder>/.film/pages/`');
@@ -1673,8 +1676,8 @@ const PICTURES = { runner: PAGES_RUNNER, browsers: [process.execPath] };
 
 // pictures does "Pictures" of the skill for the line Pages: of the developer's report: it
 // writes the paths that the change changed since the base of the first row, runs screens, and
-// with a screen file and a page, runs film pages and pushes the pictures. It returns the result
-// of each call that ran.
+// with a screen file and a page of the whole change, from the reports of the ledger's rows and
+// pages, runs film pages and pushes the pictures. It returns the result of each call that ran.
 function pictures(w, call, pages) {
   fs.rmSync(path.join(w.artifacts, '.film', 'pages'), { recursive: true, force: true });
   const ledger = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'));
@@ -1688,8 +1691,11 @@ function pictures(w, call, pages) {
   fs.writeFileSync(file, `${listed}\n`);
   const got = { screens: call('screens', ...I(w), '--files', file) };
   const uncovered = / with no demo criterion\.$/.test(got.screens.lines.at(-1) || '');
-  if (!uncovered || pages === 'none') return got;
-  got.film = call('film', 'pages', ...pages.split(', ').slice(0, MOST_PAGES), ...I(w));
+  const whole = [...ledger.steps.map((one) => /^Pages: (.*)$/m.exec(one.report || '')),
+    [0, pages]].filter(Boolean).flatMap((line) => line[1].split(', '))
+    .filter((one, at, all) => one !== 'none' && all.indexOf(one) === at);
+  if (!uncovered || whole.length === 0) return got;
+  got.film = call('film', 'pages', ...whole.slice(0, MOST_PAGES), ...I(w));
   if (got.film.status !== 0) return got;
   const folder = path.join(w.artifacts, '.film', 'pages');
   const shots = fs.readdirSync(folder).filter((one) => /^pages-.*\.png$/.test(one)).sort()
@@ -1778,6 +1784,30 @@ test('a fast-track change with a screen file: the session takes pictures of its 
     'step 1.']);
   assert.equal(fs.existsSync(path.join(w.repo, 'dev.log')), false);
   assert.equal(read(w.repo, 'README.md'), 'The shop.\n');
+});
+
+// A later step on a new commit whose developer lists no page still takes the pictures of the
+// pages of the whole change, which Verify reads as the proof of a Demo criterion at its commit.
+test('a later step with Pages: none takes the pictures of the pages of the earlier steps', () => {
+  const w = work({ serve: ADDRESS });
+  w.plugin = screenPlugin(true);
+  w.preflight = PICTURES;
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, LABELS, '/orders');
+  assert.equal(pictures(w, call, '/orders').push.status, 0);
+  finish(w, call, written);
+  // The next step changes a file that is no screen file, on a new commit.
+  writeFile(w, 'README.md', 'The shop, with labels.\n');
+  const commit = commitChange(w, 'Describe the labels');
+  const got = pictures(w, call, 'none');
+  assert.equal(got.film.status, 0, got.film.out + got.film.err);
+  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
+    { paths: ['/orders'] });
+  assert.equal(got.push.status, 0, got.push.out + got.push.err);
+  assert.match(got.push.out, /^Pushed screenshot pages version /);
+  assert.notEqual(commit, JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'))
+    .steps[0].commit);
 });
 
 test('a session that takes no picture lists none, also with pictures that an earlier ' +

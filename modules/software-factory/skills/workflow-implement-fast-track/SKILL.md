@@ -135,11 +135,13 @@ No exit of a call of this section ends the run or fails the step.
    - Otherwise write "The run took no picture of the changed pages: " and the last line of
      `screens` with 0, or its first line, in your output, and skip the rest of this
      section.
-2. With `Pages: none` in the report of the developer, or with no such line, write "The run
-   took no picture of the changed pages: the developer listed none." in your output, and
-   skip the rest of this section.
+2. Take the pages of the whole change: the paths of the line `Pages:` in the `report` of
+   each row of `steps` in `<folder>/.reports/build-ledger.json`, then in the report of the
+   developer, each path once, leaving out `none`. With no path, write "The run took no
+   picture of the changed pages: the developer listed none." in your output, and skip the
+   rest of this section.
 3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder
-   <name>` for a folder of the change, with the first 3 address paths of that line, such as
+   <name>` for a folder of the change, with the first 3 address paths of step 2, such as
    `film pages /orders /settings --inputs <inputs>`, and a tool timeout of at least 600 s.
    With an exit other than 0, write "The run took no picture of the changed pages: " and
    the first line of `film pages` in your output, and skip the rest of this section.
