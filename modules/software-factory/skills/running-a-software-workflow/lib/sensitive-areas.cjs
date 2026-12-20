@@ -6,7 +6,7 @@
 // of the branch, also in a checkout with no history. matrix writes the areas to the
 // verification and its record; report-build lists their files in the text of the pull request.
 // shortcut: only the working folder counts, not a folder of qory.change_requests; replace it when
-// the verification names the folder of a file.
+// the verification names the folder of a file. A path under .qory counts as any other path.
 'use strict';
 
 const git = require('./git.cjs');

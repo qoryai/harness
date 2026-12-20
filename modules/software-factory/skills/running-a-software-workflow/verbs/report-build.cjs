@@ -388,6 +388,9 @@ module.exports = (lib) => {
     // The findings on the text are for the submission writer, so the call exits 0, and still
     // removes an earlier output file. With no qory.branch_base, the text has no part of the
     // sensitive areas: matrix of Verify then stops the run.
+    // shortcut: the part of the areas counts toward the 20000 characters of the text, so many
+    // areas of long paths leave a finding that the writer cannot fix by shortening its text;
+    // replace it when a change that large is seen.
     const file = path.resolve(io.cwd, inputs);
     const { qory } = readQory(io.cwd, file, io.env);
     const got = readText(root, io.env, areasText(touchedAreas(io, { inputs: file,

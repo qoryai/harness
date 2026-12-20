@@ -490,7 +490,7 @@ under each area's name as a heading its files, at most 50, and "- and <N> more" 
 rest. It has no such part when no area is touched, or with no `qory.branch_base`, where
 `matrix` of Verify stops the run. The schema of the type judges the whole text, so a text
 over 20000 characters is a finding for the submission writer
-(`skills/running-a-software-workflow/verbs/report-build.cjs:388-394`,
+(`skills/running-a-software-workflow/verbs/report-build.cjs:388-397`,
 `skills/running-a-software-workflow/lib/sensitive-areas.cjs:42-53`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
@@ -515,7 +515,7 @@ is red there too for the same variables, `report-build --variables <names>`, wit
 `--fast`, writes `points.json` with one `run_again` point, such as `{"text": "SITE_URL is not
 set.", "action": "run_again", "variables": ["SITE_URL"]}`, and removes an earlier output file.
 It writes no build report and checks no name: `--variables` with no value writes a point with no
-name (`skills/running-a-software-workflow/verbs/report-build.cjs:429-443`, `:455-469`). `check
+name (`skills/running-a-software-workflow/verbs/report-build.cjs:432-446`, `:458-472`). `check
 points`, and so the end check, accepts `variables` only with `run_again`: 1 to 32 different
 names, each of the pattern `VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, as qory's verdict
 schema states (`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`).
