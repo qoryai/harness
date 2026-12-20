@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = (lib) => {
-  const { isObject, lockCache, plainLine, qoryPath } = lib;
+  const { isObject, lockCache, plainLine, qoryPath, QORY_READ_MS } = lib;
 
   // At most this many deliverables, unless a member's answer allows more.
   const MAX_DELIVERABLES = 7;
@@ -106,7 +106,7 @@ module.exports = (lib) => {
     const qory = qoryPath();
     const read = () => {
       const ran = (context.spawn || childProcess.spawnSync)(qory, ['work-item', 'show'],
-        { env: process.env, encoding: 'utf8', timeout: 20000, maxBuffer: NOTES_BYTES });
+        { env: process.env, encoding: 'utf8', timeout: QORY_READ_MS, maxBuffer: NOTES_BYTES });
       let item = null;
       try {
         item = ran.error || ran.status !== 0 ? null : JSON.parse(ran.stdout);

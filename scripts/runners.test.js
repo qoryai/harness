@@ -524,19 +524,52 @@ test('run targeted: a red first row does not stop the second row', () => {
   assert.deepEqual([record.state, record.counts], ['red', { tests: 2, failed: 1, skipped: 0 }]);
 });
 
-test('run targeted: the rows share one limit, so a slow first row leaves the second row less time', () => {
+test('run targeted: each row has the whole limit, so a slow row takes no time from the next', () => {
   // A minute lasts 700 ms here, so the limit of 5 minutes lasts 3500 ms. Each test file waits
-  // 2100 ms: the second row gets about 1400 ms, the rest of the limit, and runs past it.
+  // 2100 ms: both rows together take more than the limit, and each row alone less.
   const wait = 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100);\n';
   const dir = tools([UNIT, E2E], { 'tests/slow.test.js': wait, 'e2e/slow.spec.js': wait });
   const got = call(dir, ['run', 'targeted', 'tests/slow.test.js', 'e2e/slow.spec.js'],
     { minuteMs: 700 });
-  assert.equal(got.status, 1, got.out);
-  assert.equal(got.lines[0], 'Make the targeted command faster, or raise ' +
-    'command_limits_minutes.targeted_checks in qory.yaml.');
+  assert.equal(got.status, 0, got.out);
   const record = lastRecord(dir);
-  assert.deepEqual(record.groups.map((one) => one.state), ['green', 'red']);
-  assert.equal(record.timed_out, true);
+  assert.deepEqual(record.groups.map((one) => one.state), ['green', 'green']);
+  assert.equal(record.timed_out, false);
+  // A row that runs past the limit is still red.
+  const slow = 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4200);\n';
+  write(dir, 'e2e/slower.spec.js', slow);
+  const red = call(dir, ['run', 'targeted', 'tests/slow.test.js', 'e2e/slower.spec.js'],
+    { minuteMs: 700 });
+  assert.equal(red.status, 1, red.out);
+  assert.equal(red.lines[0], 'Make the targeted command faster, or raise ' +
+    'command_limits_minutes.targeted_checks in qory.yaml.');
+  assert.deepEqual(lastRecord(dir).groups.map((one) => one.state), ['green', 'red']);
+});
+
+test('run targeted: a path with [ ], ( ), a space or a \' reaches the tool as it is', () => {
+  // Unquoted, the shell would expand tests/[locale]/a.test.js to the decoy tests/l/a.test.js,
+  // which throws, and would stop on ( or '.
+  const odd = ['tests/[locale]/a.test.js', 'tests/(shop)/cart.test.js', 'tests/my cart.test.js',
+    "tests/it's.test.js"];
+  const dir = tools([UNIT], { ...Object.fromEntries(odd.map((one) => [one, '\n'])),
+    'tests/l/a.test.js': "throw new Error('decoy');\n" });
+  const got = call(dir, ['run', 'targeted', ...odd]);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /: green, 4 tests\.$/);
+  assert.deepEqual(calls(dir, 'unit'), [odd]);
+  assert.equal(lastRecord(dir).command, "node tool/args.js unit 'tests/[locale]/a.test.js' " +
+    "'tests/(shop)/cart.test.js' 'tests/my cart.test.js' 'tests/it'\\''s.test.js'");
+  // A failed test of such a file runs again alone, in a checkout whose tool has not run.
+  const again = tools([UNIT], { [odd[0]]: '\n', [odd[1]]: '\n' });
+  const flaky = call(again, ['run', 'targeted', odd[0], odd[1]], { env: { FAKE_FLAKY: odd[0] } });
+  assert.equal(flaky.status, 0, flaky.out);
+  assert.deepEqual(calls(again, 'unit'), [[odd[0], odd[1]], [odd[0]]]);
+  assert.deepEqual(lastRecord(again).reruns, [{ file: odd[0], state: 'green' }]);
+  // A first - stays refused: the tool would read the path as an option.
+  const dash = call(dir, ['run', 'targeted', '-x.test.js']);
+  assert.equal(dash.status, 2, dash.out);
+  assert.equal(`${dash.out}${dash.err}`.split('\n').slice(0, 2).join('\n'), 'Give run targeted ' +
+    'relative paths with no part . or .. and no - first.\n  "-x.test.js" is not such a path.');
 });
 
 test('run targeted: with no placeholder, the paths go at the end of the command', () => {
@@ -998,7 +1031,7 @@ test('run: lint by its exit status, a kind with no command, and wrong arguments'
   assert.equal(call(dir, ['run', 'locked']).status, 3);
   assert.equal(call(dir, ['run', 'locked', 'ac-x']).status, 2);
   assert.equal(call(dir, ['run', 'lint', 'a.js']).status, 2);
-  for (const bad of ['../a.js', '-x', '/etc/passwd', 'a b.js', 'a/./b.js']) {
+  for (const bad of ['../a.js', '-x', '/etc/passwd', 'a\nb.js', 'a/./b.js', 'a//b.js']) {
     assert.equal(call(dir, ['run', 'targeted', bad]).status, 2, bad);
   }
 });
@@ -1596,6 +1629,26 @@ test('scope: a change outside the deliverable\'s scope fails, one inside passes'
     '  The scope is the files of d-1, which build plan version 1 lists as src/a.js, lib/.',
     'Checked 3 changed paths against the files of d-1: 1 outside.',
   ]);
+});
+
+test('scope: a Files path with [ ] matches only that path, not the paths of the glob', () => {
+  const plan = PLAN().replace('`src/a.js`, `lib/`', '`app/[locale]/page.tsx`, `app/(shop)/`');
+  const dir = checkout(plan);
+  write(dir, 'app/[locale]/page.tsx', 'export default 1;\n');
+  write(dir, 'app/(shop)/cart.tsx', 'export default 2;\n');
+  assert.equal(call(dir, ['scope', 'deliverable:d-1']).status, 0);
+  // app/l/page.tsx matches the glob app/[locale]/page.tsx, and is outside the scope.
+  write(dir, 'app/l/page.tsx', 'export default 3;\n');
+  const got = call(dir, ['scope', 'deliverable:d-1']);
+  answered(got);
+  assert.deepEqual(got.lines.slice(0, 1), ['Undo the change to "app/l/page.tsx", or end the ' +
+    'step as failed: it is outside the scope.']);
+  // freeze commits the paths of the Files, and git reads them as they are.
+  fs.rmSync(path.join(dir, 'app/l'), { recursive: true });
+  const frozen = call(dir, ['freeze', 'deliverable:d-1']);
+  assert.equal(frozen.status, 0, frozen.out);
+  assert.equal(sh(dir, 'show', '--name-only', '--format=', 'HEAD'),
+    'app/(shop)/cart.tsx\napp/[locale]/page.tsx');
 });
 
 test('scope: harness files count as any path, and .qory and an untracked result file as none', () => {
@@ -3899,19 +3952,19 @@ test('run locked: names a path run targeted does not take, and where commands di
     `| targeted | \`${long}\` | \`**\` | \`out/junit.xml\` | junit | none | repository: \`package.json\` |` }));
   const body = (sum, error) => `if (require('../src/a.js').add(${sum}) !== ${error[1]}) ` +
     `throw new Error('${error[0]}');\n`;
-  write(dir, 'tests/[id].test.js', body('2, 2', ['x', 4]));
+  write(dir, '-tests/id.test.js', body('2, 2', ['x', 4]));
   write(dir, 'tests/ac2.test.js', body('0, 1', ['y', 1]));
   sh(dir, 'add', '-A');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'checks');
   lockOf(dir, [{ checks: [
-    { criterion: 'ac-1', path: 'tests/[id].test.js', command: 'node tool/runner.js x' },
+    { criterion: 'ac-1', path: '-tests/id.test.js', command: 'node tool/runner.js x' },
     { criterion: 'ac-2', path: 'tests/ac2.test.js', command: `${long} tests/ac2.test.js --x` },
   ] }]);
   const got = call(dir, ['run', 'locked']);
   assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), ['Rename the check of ac-1 to a path of letters, ' +
-    'digits and . _ / @ + -, then lock again.', '  The lock puts the path in a shell command, ' +
-    'and tests/[id].test.js has another character, so the check did not run.']);
+  assert.deepEqual(got.lines.slice(0, 2), ['Rename the check of ac-1 to a path that does not ' +
+    'start with -, then lock again.', '  The test tool reads -tests/id.test.js as an option, so ' +
+    'the check did not run.']);
   const built = `${long} tests/ac2.test.js`;
   const from = built.length - 20;
   assert.ok(got.lines.includes(`  The lock has "...${built.slice(from)} --x", not ` +
@@ -4255,7 +4308,7 @@ test('run: a pattern in .git/info/exclude is red, and a bad path shows no key', 
   assert.equal(got.status, 1, got.out);
   assert.equal(got.lines[0], EXCLUDED);
   assert.deepEqual([lastRecord(dir).state, lastRecord(dir).clean], ['red', false]);
-  const bad = call(dir, ['run', 'targeted', `${TOKEN} x.js`]);
+  const bad = call(dir, ['run', 'targeted', `-${TOKEN}.js`]);
   assert.equal(bad.status, 2);
   assert.ok(!bad.out.includes(TOKEN) && !bad.err.includes(TOKEN), bad.err);
   const masked = call(dir, ['run', 'targeted', `tests/${TOKEN}.js`]);
@@ -5025,6 +5078,16 @@ test('the build plan check refuses a Files cell that is no list of paths', () =>
   const { paths, problem } = filesCell('`src/a.js`, lib/, `qory.yaml`');
   assert.deepEqual({ paths, problem }, { paths: ['src/a.js', 'lib/', 'qory.yaml'], problem: null });
   for (const cell of ['', '`a b.js`', '../x', '/etc/x', 'a//b', '-x', 'src/*.js']) {
+    assert.notEqual(filesCell(cell).problem, null, cell);
+  }
+  // A name of a web framework, such as [locale], (shop), $id.tsx, [page=fruit] or a folder
+  // that starts with -, is a part of a path.
+  const names = ['app/[locale]/page.tsx', 'app/(shop)/cart.tsx', 'app/[id]/', 'routes/$id.tsx',
+    'src/routes/fruits/[page=fruit]/+page.svelte', 'routes/posts/-components/x.tsx',
+    'src/pages/{Product.name}.js', 'src/routes/index!.tsx', 'app/%5Fprivate/page.tsx'];
+  const framework = filesCell(names.map((one) => `\`${one}\``).join(', '));
+  assert.deepEqual([framework.paths, framework.problem], [names, null]);
+  for (const cell of ['`-x/a.tsx`', '`a:b.ts`', '`a|b.ts`', '`a\\b.ts`', '`a?.ts`']) {
     assert.notEqual(filesCell(cell).problem, null, cell);
   }
 });

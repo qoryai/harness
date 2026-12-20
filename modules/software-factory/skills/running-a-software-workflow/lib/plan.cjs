@@ -25,9 +25,12 @@ module.exports = (lib) => {
 
   const FILE = 'build-plan.md';
 
-  // A path of the Files cell: parts of letters, digits and . _ @ + -, separated by /, none
-  // of them . or .., the first not starting with -. A folder ends with /.
-  const PART = /^[A-Za-z0-9._@+][A-Za-z0-9._@+-]*$/;
+  // A part of a path of the Files cell: letters, digits and . _ @ + - [ ] ( ) $ = { } ! %, so
+  // that a name of a web framework fits, such as [id], (shop), $id.tsx or -components. Parts
+  // are separated by /, none is . or .., and the path does not start with -. A folder ends
+  // with /. Each reader compares the paths as they are, and git reads them as literal paths
+  // (lib/git.cjs).
+  const PART = /^[A-Za-z0-9._@+[\]()$={}!%-]+$/;
 
   // A path of a folder of the run other than the working folder: `<name>: <path>`, the form of
   // qory's file references (docs/run.md, "change_requests"). A name has lower-case letters
@@ -67,7 +70,8 @@ module.exports = (lib) => {
     const found = items.map((item) => inFolder(item, names, further));
     for (const { path: item } of found) {
       const parts = item.replace(/\/$/, '').split('/');
-      if (!item || !parts.every((part) => PART.test(part) && part !== '.' && part !== '..')) {
+      if (!item || item.startsWith('-') ||
+        !parts.every((part) => PART.test(part) && part !== '.' && part !== '..')) {
         return { paths: [], folder: '.', folders: [], problem: `${quote(item)} is no path in ` +
           'the checkout' };
       }
@@ -107,7 +111,7 @@ module.exports = (lib) => {
       one.folder !== '.');
 
   // trackFiles returns the text of each code span of change, the exact change of the fast
-  // track, where writing-proposals (SKILL.md:132: "Write each changed file in a code span")
+  // track, where writing-proposals (SKILL.md:133: "Write each changed file in a code span")
   // puts each changed file.
   function trackFiles(change) {
     return lib.codeSpans(change)
@@ -377,6 +381,58 @@ module.exports = (lib) => {
     return rows.find((row) => row.command) || rows[0];
   }
 
+  // isTestPath reports whether text is a path of a test file that run targeted and the lock
+  // take: relative, with no part empty, . or .., no - first, which a tool reads as an option,
+  // and no control character. Any other character is fine: fill quotes it for the shell.
+  const isTestPath = (text) => typeof text === 'string' && text !== '' &&
+    !text.startsWith('-') && !/[\u0000-\u001f\u007f]/.test(text) &&
+    text.split('/').every((part) => part && part !== '.' && part !== '..');
+
+  // SHELL_WORD is a value that the shell reads as it is, with no quotes.
+  const SHELL_WORD = /^[A-Za-z0-9._/@+-]+$/;
+
+  // shellValue returns value as shell text that the shell reads as value alone, at a place
+  // inside quoted, the open quote there: null, ' or ". A value of SHELL_WORD stays as it is,
+  // so the command of a plain path does not change.
+  function shellValue(value, quoted) {
+    if (SHELL_WORD.test(value)) return value;
+    if (quoted === '"') return value.replace(/["\\$`]/g, '\\$&');
+    const inner = value.replace(/'/g, `'\\''`);
+    return quoted === '\'' ? inner : `'${inner}'`;
+  }
+
+  // quotesOf returns the open quote at each place of command, as the shell reads it: null, '
+  // or ". A \ outside single quotes escapes the next character, which outside quotes gets \.
+  function quotesOf(command) {
+    const out = [];
+    let quoted = null;
+    for (let at = 0; at < command.length; at += 1) {
+      out[at] = quoted;
+      const char = command[at];
+      if (char === '\\' && quoted !== '\'') {
+        out[at + 1] = quoted || '\\';
+        at += 1;
+      } else if ((char === '\'' && quoted !== '"') || (char === '"' && quoted !== '\'')) {
+        quoted = quoted ? null : char;
+      }
+    }
+    out[command.length] = quoted;
+    return out;
+  }
+
+  // partsOf returns command split at each run of white space that the shell reads as a break
+  // between words, outside quotes and not escaped, as quotes, quotesOf of command, gives it:
+  // the words and the runs in turn, from a word, as split(/(\s+)/) returns them.
+  function partsOf(command, quotes) {
+    const parts = [''];
+    for (let at = 0; at < command.length; at += 1) {
+      const gap = /\s/.test(command[at]) && quotes[at] === null;
+      if (gap !== (parts.length % 2 === 0)) parts.push('');
+      parts[parts.length - 1] += command[at];
+    }
+    return parts;
+  }
+
   // valuesOf returns what fills command, the command of a targeted row, for paths: the
   // paths, or their folders when command has {folder}, with . for a file at the top, each
   // once. With no path, {folder} gets ., the top of the checkout, and {path} gets nothing.
@@ -387,22 +443,31 @@ module.exports = (lib) => {
   }
 
   // fill returns command, the command of a targeted row, with values, as valuesOf returns
-  // them: each word of command with {path} or {folder} repeats once per value, with the
+  // them: each word of command with {path} or {folder}, as the shell reads the words
+  // (partsOf), repeats once per value, with the
   // value in place of the placeholder, so `go test ./{folder}/...` with a and b is `go test
   // ./a/... ./b/...`. The value . takes the / before {folder} out with it, so `./{folder}/...`
   // with . is `./...`. With no placeholder the values go at the end. With no value, the word
-  // with the placeholder goes. The rest of the text stays as it is: no cd and no quotes are
-  // added, so each value is a path of letters, digits and . _ / @ + -, as isPath of
-  // verbs/run.cjs and relative of lib/runner.cjs take it.
+  // with the placeholder goes. The rest of the text stays as it is: no cd is added. A value
+  // with a character outside letters, digits and . _ / @ + - is quoted as the quotes around
+  // its place need (shellValue), so the shell expands no glob such as [id] in it.
   function fill(command, values) {
-    if (!placeholders(command).length) return [command, ...values].join(' ');
-    const put = (part, value) => (value === '.' ? part.replace(/(?<=.)\/\{folder\}/g, '')
-      : part).replace(PLACEHOLDER, () => value);
+    if (!placeholders(command).length) {
+      const quoted = quotesOf(command)[command.length];
+      return [command, ...values.map((value) => shellValue(value, quoted))].join(' ');
+    }
+    const quotes = quotesOf(command);
+    const put = (part, start, value) => (value === '.'
+      ? part.replace(/(?<=.)\/\{folder\}/g, '').replace(PLACEHOLDER, '.')
+      : part.replace(PLACEHOLDER, (found, at) => shellValue(value, quotes[start + at])));
     const out = [];
-    for (const part of command.split(/(\s+)/)) {
+    let start = 0;
+    for (const part of partsOf(command, quotes)) {
       if (!placeholders(part).length) out.push(part);
-      else if (values.length) out.push(values.map((value) => put(part, value)).join(' '));
-      else if (out.length) out.pop();
+      else if (values.length) {
+        out.push(values.map((value) => put(part, start, value)).join(' '));
+      } else if (out.length) out.pop();
+      start += part.length;
     }
     return out.join('').trim();
   }
@@ -413,7 +478,7 @@ module.exports = (lib) => {
   // around it need: "$1" outside quotes, ${1} inside double quotes and '"$1"' inside single
   // quotes. fields lists the fields that template names. The run passes the values of a failed
   // test as those parameters, so the shell never reads a value as shell text. A placeholder
-  // with a $ directly before it stays, as in fill.
+  // with a $ or \ directly before it stays, as in fill.
   function rerunCommand(template) {
     let command = '';
     let quoted = null;
@@ -483,25 +548,21 @@ module.exports = (lib) => {
       ? [place] : []));
   }
 
-  // SHELL_PATH is the form of a check path that the lock puts in a shell command, which qory
-  // runs with /bin/sh -c: letters, digits and . _ / @ + -, with no - first, so that the path
-  // needs no quotes and is never read as an option.
-  const SHELL_PATH = /^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/;
-
   // checkRow returns { row, command } of check, a check of the acceptance lock with criterion
   // and path, from plan, { version, commands } as readPlan returns it: the targeted row whose
   // Test files match the path, which is relative to the check's repository, and the row's
   // command filled with that path, as run targeted fills it, or null when the row has no
-  // command. A path that the lock cannot put in a shell command, or that no row or two rows
-  // match, gives { problem }, the fix and the cause.
+  // command. A path that isTestPath refuses, or that no row or two rows match, gives
+  // { problem }, the fix and the cause.
   function checkRow(plan, check) {
     const named = `the check of ${check.criterion}`;
     const file = typeof check.path === 'string' ? check.path : '';
     const shown = brief(plainLine(file), 80);
-    if (!SHELL_PATH.test(file)) {
-      return { problem: [`Rename ${named} to a path of letters, digits and . _ / @ + -, then ` +
-        'lock again.', `The lock puts the path in a shell command, and ${shown} ` +
-        `${file.startsWith('-') ? 'starts with -' : 'has another character'}.`] };
+    if (!isTestPath(file)) {
+      const dash = file.startsWith('-');
+      return { problem: [`Rename ${named} to a path ${dash ? 'that does not start with -'
+        : 'of a file below the checkout'}, then lock again.`, dash
+        ? `The test tool reads ${shown} as an option.` : `${shown} is no such path.`] };
     }
     const rows = plan.commands.targeted || [];
     const at = matcher(rows)(file);
@@ -675,7 +736,7 @@ module.exports = (lib) => {
 
   return {
     filesCell, checkCell, folderWords, lastingFolders, oneFolder, trackFiles, trackFolders, covers,
-    plainCell, isPath, appAddress, appPort, planAddress,
+    plainCell, isPath, isTestPath, appAddress, appPort, planAddress,
     readPlan, writeScope, changesOf, STEP,
     planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
     commandsTitle, deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill, rerunCommand,

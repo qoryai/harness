@@ -3330,6 +3330,64 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.equal(lib.fill('go test {folder}/...', ['.']), 'go test ./...');
   assert.equal(lib.fill('tool --dir={folder}', ['.']), 'tool --dir=.');
   assert.equal(lib.fill('tool src/{folder}/x', ['.']), 'tool src/x');
+  // A value with another character is quoted as the quotes around its place need, so the shell
+  // reads it as one word and expands no glob in it. A plain value stays as it is.
+  assert.equal(lib.fill('npx vitest run', ['app/[locale]/page.test.tsx', 'app/(shop)/a b.tsx']),
+    "npx vitest run 'app/[locale]/page.test.tsx' 'app/(shop)/a b.tsx'");
+  assert.equal(lib.fill('jest {path} --ci', ["it's.test.js", 'a.test.js']),
+    "jest 'it'\\''s.test.js' a.test.js --ci");
+  assert.equal(lib.fill('go test ./{folder}/...', ['pkg/[id]']), "go test ./'pkg/[id]'/...");
+  assert.equal(lib.fill('tool --file="{path}"', ['a $b"`c\\.js']),
+    'tool --file="a \\$b\\"\\`c\\\\.js"');
+  assert.equal(lib.fill("tool --file='{path}'", ["it's.js"]), "tool --file='it'\\''s.js'");
+  assert.equal(lib.fill("echo \\' {path}", ['[a]']), "echo \\' '[a]'");
+  // The shell reads each filled value back as it was.
+  const values = ['app/[locale]/x.test.tsx', 'app/(shop)/a b.ts', "it's", 'a $b"`c\\.js'];
+  for (const command of ['printf "%s\\n"', 'printf "%s\\n" {path}', 'printf "%s\\n" "{path}"',
+    "printf '%s\\n' '{path}'"]) {
+    const ran = require('node:child_process').spawnSync('/bin/sh',
+      ['-c', lib.fill(command, values)], { encoding: 'utf8' });
+    assert.deepEqual(ran.stdout.split('\n').slice(0, -1), values, command);
+  }
+  // A word in quotes with a space is one word: it repeats whole for each value, so each
+  // value stays inside its quotes, and with no value the whole word goes.
+  const hostile = ['app/(shop)/a.test.tsx', 'app/(shop)/b.test.tsx', 'b;touch X;#.test.js'];
+  assert.equal(lib.fill('node x "--spec {path}" --ci', hostile.slice(0, 2)),
+    'node x "--spec app/(shop)/a.test.tsx" "--spec app/(shop)/b.test.tsx" --ci');
+  assert.equal(lib.fill("node x '--x {path}'", ['a b.js', "it's.js"]),
+    "node x '--x a b.js' '--x it'\\''s.js'");
+  assert.equal(lib.fill('node x "--spec {path}" --ci', []), 'node x --ci');
+  assert.equal(lib.fill('node x a\\ {path}', ['[a]']), "node x a\\ '[a]'");
+  for (const command of ['printf "%s\\n" "--spec {path}"', "printf '%s\\n' '--x {path}'"]) {
+    const ran = require('node:child_process').spawnSync('/bin/sh',
+      ['-c', lib.fill(command, hostile)], { encoding: 'utf8' });
+    assert.deepEqual(ran.stdout.split('\n').slice(0, -1),
+      hostile.map((one) => `${command.includes('spec') ? '--spec' : '--x'} ${one}`), command);
+  }
+  // \{path} is no placeholder, as the shell reads it as text: the values go at the end, in
+  // quotes, and a hostile value runs nothing.
+  assert.deepEqual(lib.placeholders('tool \\{path} "\\{folder}" {path}'), ['{path}']);
+  assert.equal(lib.fill('tool \\{path}', ['x;id;#']), "tool \\{path} 'x;id;#'");
+  assert.equal(lib.fill('tool "\\{path}"', ['$(id)']), "tool \"\\{path}\" '$(id)'");
+  for (const [command, text] of [['printf "%s\\n" \\{path}', '{path}'],
+    ['printf "%s\\n" "\\{path}"', '\\{path}']]) {
+    const ran = require('node:child_process').spawnSync('/bin/sh',
+      ['-c', lib.fill(command, ['x;echo RAN;#', '$(echo RAN)'])], { encoding: 'utf8' });
+    assert.deepEqual(ran.stdout.split('\n').slice(0, -1),
+      [text, 'x;echo RAN;#', '$(echo RAN)'], command);
+  }
+  // isTestPath takes any relative path but one with a first -, an empty, . or .. part, or a
+  // control character.
+  for (const good of ['app/[locale]/page.test.tsx', 'app/(shop)/cart.test.tsx', 'a b.test.js',
+    "it's.test.js", 'a;b.test.js', '..a/b.js']) {
+    assert.equal(lib.isTestPath(good), true, good);
+  }
+  for (const bad of ['', '-x.test.js', '/abs/a.js', '../a.js', 'a/../b.js', 'a/./b.js', 'a//b.js',
+    'a/', 'a\nb.js', 'a\u0000b.js', 'a\tb.js', null]) {
+    assert.equal(lib.isTestPath(bad), false, JSON.stringify(bad));
+  }
+  // A path with [ ] matches a row whose Test files have **.
+  assert.deepEqual(picked('app/[locale]/a.test.ts'), [[1, ['app/[locale]/a.test.ts']]]);
   // A row with the Command none and Test files matches as any row, with the command null.
   const idle = lib.rowsFor({ version: 4, commands: lib.commandsOf(targetedRows(
     '| targeted | none | `docs/**` | none | none | none | The tool runs no folder. |')) },
@@ -3359,7 +3417,7 @@ test('the schema of check-commands.json and the table read one placeholder rule'
   // Each pattern of the schema accepts a command exactly when the count of placeholders fits.
   const [once, never] = rules.map((one) => new RegExp(one.then.properties.command.pattern, 'u'));
   for (const command of ['tool', 'tool {path}', 'tool {folder} {path}', 'tool ${path}',
-    'tool $${path} {folder}', 'tool {path}{path}']) {
+    'tool $${path} {folder}', 'tool {path}{path}', 'tool \\{path}', 'tool "\\{path}" {folder}']) {
     const count = lib.placeholders(command).length;
     assert.equal(once.test(command), count <= 1, command);
     assert.equal(never.test(command), count === 0, command);

@@ -2722,8 +2722,11 @@ function walking({ pushFails = false, pull = true } = {}) {
       write(file, doc);
     }
   }
+  // qory fills base and head with a reference whose address path is the commit id.
+  const commit = (id) => ({ collection: 'example/orders',
+    address: { system: 'git.example.com', path: id } });
   if (pull) write(path.join(wk.server, 'pull-request', 'main', 'v1', 'pull-request.json'),
-    { base, head: wk.head });
+    { base: commit(base), head: commit(wk.head) });
   write(path.join(wk.store, 'verification.json'), { target_version: wk.head });
   wk.file = path.join(wk.store, 'walkthrough.md');
   wk.log = path.join(next('log'), 'qory.log');

@@ -22,8 +22,9 @@ before your first start. Edit them in place, as `reading-the-work` lists:
 
 - Keep its background and sources, unless an answer, a review comment or what you read shows
   that a part of them is wrong.
-- Edit only what each answer and review comment you apply concerns, and change its sections
-  to those of this skill.
+- Edit only what each answer and review comment you apply concerns, and each part whose form
+  breaks a rule of this skill, as `reading-the-work` lists, and change its sections to those
+  of this skill.
 - Then check that each outcome the ticket or an answer settles is still stated, such as
   each package that a person asks to move. When two points state one fact, keep the one that
   matches the answer.

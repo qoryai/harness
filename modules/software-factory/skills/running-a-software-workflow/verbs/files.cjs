@@ -82,7 +82,7 @@ module.exports = (lib) => {
   }
 
   // endpoints returns { base, head } of requested, else of the newest pull-request version of
-  // the run, both checked against the checkout.
+  // the run, the address paths of its base and head, both checked against the checkout.
   function endpoints(io, top) {
     const change = requested(io, top);
     if (change) return change;
@@ -95,7 +95,8 @@ module.exports = (lib) => {
     const data = parseJson(newest.text, `pull-request version ${newest.number}`);
     const found = {};
     for (const name of ['base', 'head']) {
-      const value = isObject(data) ? data[name] : undefined;
+      const address = isObject(data) && isObject(data[name]) ? data[name].address : undefined;
+      const value = isObject(address) ? address.path : undefined;
       if (typeof value !== 'string' || !git.COMMIT.test(value)) {
         throw new Missing(`Run files after Build pushed its pull request.\npull-request ` +
           `version ${newest.number} has no full ${name} commit.`);

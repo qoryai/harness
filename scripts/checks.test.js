@@ -5802,6 +5802,31 @@ test('reading-the-work and reviewing-drafts read a file with Read when a search 
       drafts.indexOf('## Sentence rules')).includes(rule), 'reviewing-drafts');
   });
 
+// A spec writer edited the copy of a spec written before the form changed, and kept its
+// tables of today and after in every part that no word concerned.
+test('a writer rewrites a copied part whose form breaks a rule of its skill', () => {
+  const flat = (file) => fs.readFileSync(path.join(MODULES, file, 'SKILL.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const work = flat('core/skills/reading-the-work');
+  const change = work.slice(work.indexOf('## Change only what a word concerns'),
+    work.indexOf('## Read an answer'));
+  assert.ok(change.includes('Rewrite each part of the copy whose form breaks a rule of ' +
+    '`artifact-text` or of your artifact\'s skill, such as a table of today and after, in the ' +
+    'form they ask for, and keep every fact.'), 'reading-the-work');
+  assert.ok(change.includes('Where your artifact\'s skill says to keep every other byte, keep ' +
+    'the form too.'), 'reading-the-work: the carve-out');
+  assert.ok(flat('core/skills/artifact-text').includes('is as that version has it, unless its ' +
+    'form breaks a rule of this skill or of the artifact\'s skill: then it has the form they ' +
+    'ask for, with the same facts.'), 'artifact-text');
+  assert.ok(flat('software-factory/skills/writing-decisions').includes('and in each part ' +
+    'whose form breaks a rule of this skill, as `reading-the-work` lists.'),
+  'writing-decisions');
+  assert.ok(flat('software-factory/skills/writing-proposals').includes('and each part whose ' +
+    'form breaks a rule of this skill, as `reading-the-work` lists,'), 'writing-proposals');
+  assert.ok(flat('software-factory/skills/checking-specs').includes('Each rule is a point of ' +
+    'its part, never a row of a table.'), 'checking-specs');
+});
+
 // ---- Time and size ------------------------------------------------------------------------
 
 // HOSTILE are lines of about 200 KB that made a pattern of the script take seconds or more.
@@ -7377,6 +7402,15 @@ test('command: a session with no wall runs no command', () => {
   assert.equal(base.qoryPath(), base.walled() ? '/qory/qory' : 'qory');
 });
 
+test('qoryOutput: quotes stderr first, with no title line', () => {
+  const { qoryOutput } = require('../modules/core/skills/running-a-workflow/lib/base.cjs');
+  assert.equal(qoryOutput({ stderr: '🐝 qory\n✗ Sign in to qory first.\n', stdout: '' }),
+    '✗ Sign in to qory first.');
+  assert.equal(qoryOutput({ stderr: '🐝 qory\n✗ The push failed.\n  503 unavailable.\n',
+    stdout: 'Pushed nothing.\n' }), '✗ The push failed. 503 unavailable. Pushed nothing.');
+  assert.equal(qoryOutput({ stderr: '🐝 qory\n', stdout: null }), '');
+});
+
 test('command: arguments, names and rows that the verb does not take', () => {
   const plugin = changeModules({ fake: FAKE_ROWS });
   const checkout = changeCheckout();
@@ -8346,12 +8380,14 @@ test('blocked-criterion: the end check asks for a go_back point only in the sess
 // list of screens of the session.
 // mark is the session of the mark of the list of screens and of the points of go-back, which
 // the verbs write beside them: 2 is this session, and null writes none.
-const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, mark = 2 }) => {
+const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, mark = 2,
+  lock = undefined, sha = null }) => {
   const marked = (root, name) => {
     if (mark !== null) write(root, `${name}.session`, { run: 'run_9f4n2', session: mark });
   };
   const root = blockedRun({ report: null, points: null });
   started(root, {});
+  if (lock !== undefined) approvedLock(root, lock, sha);
   const home = harnessHome();
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_9f4n2',
     workflow: { name: 'review-implementation', judges: true } } }));
@@ -8368,8 +8404,36 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, 
   }
   const env = { ...(verdict ? trackQory(verdict) : stub(0, { runId: 'run_9f4n2' })).env,
     QORY_HARNESS_HOME: DECOY_ROLES(), QORY_SESSION: '2' };
+  if (lock !== undefined) {
+    // A fake qory placed before the stub returns root for the pull of the criteria.
+    const bin = path.join(tmp, `criteria-bin-${++folders}`);
+    fs.mkdirSync(bin);
+    const next = path.join(env.PATH.split(path.delimiter)[0], 'qory');
+    fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh\ncase "$*" in\n'artifact pull ` +
+      `acceptance-criteria'*) echo '${root}/'; exit 0;;\nesac\nexec '${next}' "$@"\n`,
+    { mode: 0o755 });
+    env.PATH = `${bin}${path.delimiter}${env.PATH}`;
+  }
   return call({ cwd: tmp, plugin: path.join(home, 'modules', 'core'), env }, ['end', root]);
 };
+// approvedLock approves version 1 of the acceptance criteria of root, whose ac-4 is planned as
+// Tests, with sha as the SHA-256 of its file in index.json, or else that of the file, and,
+// unless lock is null, stores acceptance-lock version 1 with the members of lock.
+function approvedLock(root, lock, sha = null) {
+  const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
+  const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  criteria.approved_version = criteria.versions[0].id;
+  const file = path.join(root, 'acceptance-criteria/main/v1/acceptance-criteria.json');
+  criteria.versions[0].files[0].sha256 = sha || require('node:crypto').createHash('sha256')
+    .update(fs.readFileSync(file)).digest('hex');
+  if (lock !== null) {
+    index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
+      newest_version: lock.cancelled ? null : 1, versions: [{ id: 'av_lock1', number: 1,
+        writer: { kind: 'run', run_id: 'run_7kq2m' }, at: '2026-10-18T09:30:00Z', files: [],
+        ...lock }] });
+  }
+  write(root, 'index.json', index);
+}
 const STOPPED_ROW = { id: 'deliverable:d-1', state: 'failed',
   report: 'Change: none\nBlocked: needs a change to criterion ac-3: the reply has no hours.' };
 const RUN_GO_BACK = 'Run checks.cjs go-back --inputs <inputs>, as step 3 of ' +
@@ -8433,6 +8497,18 @@ test('blocked-criterion: the end check of a review-implementation session asks f
   // So does a row whose acceptance checks were lost.
   assert.ok(reviewEnd({ rows: [{ ...STOPPED_ROW, report: 'Blocked: needs the acceptance checks ' +
     'written again. run locked stopped.\n' }] }).lines.includes(RUN_GO_BACK));
+  // So does a store where no lock of the approved criteria counts, with no row that stopped;
+  // a lock that counts does not.
+  for (const lock of [{ cancelled: true }, null]) {
+    const lost = reviewEnd({ lock });
+    assert.ok(lost.lines.includes(RUN_GO_BACK), lost.out);
+  }
+  assert.ok(!reviewEnd({ lock: {} }).lines.includes(RUN_GO_BACK));
+  // Criteria whose file differs from index.json cannot be read: the line is the pull.
+  const differs = reviewEnd({ lock: { cancelled: true }, sha: 'f'.repeat(64) });
+  assert.ok(!differs.lines.includes(RUN_GO_BACK), differs.out);
+  assert.ok(differs.lines.includes('Run `qory artifact pull acceptance-criteria --version 1`, ' +
+    'then end again.'), differs.out);
   // The points of go-back of an earlier session of the run, or with no mark, are stale: with
   // a verdict of this session that has no go_back point, the session did not go back.
   for (const mark of [1, null]) {
@@ -11151,9 +11227,11 @@ function started(root, counts) {
 // item of the run runId, or exits 1 when runId is null. artifact pull verdict writes index to
 // the folder store and prints that folder, or exits 1 when index is null. After run verdict,
 // the pull writes after in place of index, when after is set. work-item show prints stage as
-// the stage of the work item, when it is set. By default the run recorded no verdict.
+// the stage of the work item, when it is set. With error set, run verdict prints the title
+// line of qory and error on stderr in place of its line, as a failed qory does. By default the
+// run recorded no verdict.
 function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, after = null,
-  stage = undefined } = {}) {
+  stage = undefined, error = null } = {}) {
   const bin = path.join(tmp, `bin-${++folders}`);
   fs.mkdirSync(bin);
   const args = path.join(bin, 'args');
@@ -11167,10 +11245,11 @@ function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, afte
     `echo '${store}/'; exit 0` : 'exit 1';
   const stored = after ? `cp '${path.join(bin, 'after.json')}' '${path.join(bin, 'index.json')}'`
     : ':';
+  const said = error ? `printf '%s\\n' '🐝 qory' '${error}' >&2`
+    : 'echo "Recorded the verdict escalate."';
   fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${args}'\n` +
     `case "$*" in\n'work-item show') ${show};;\n'artifact pull verdict') ${pull};;\n` +
-    `'run verdict'*) ${stored};;\nesac\n` +
-    `echo "Recorded the verdict escalate."\nexit ${status}\n`, { mode: 0o755 });
+    `'run verdict'*) ${stored};;\nesac\n${said}\nexit ${status}\n`, { mode: 0o755 });
   return { bin, args, env: { ...process.env, QORY_RUN_ID: 'run-1',
     PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
 }
@@ -13503,6 +13582,19 @@ test('end: a stop whose escalate fails sends it again at the next end call', () 
   assert.equal(verdicts(failing.args).length, 1);
   passes(failing.run());
   assert.equal(verdicts(failing.args).length, 2);
+});
+
+// A failed qory prints its title line before the error: the line of end quotes the error.
+test('end: a failed escalate quotes the error of qory, not its title line', () => {
+  const reason = 'The run stopped at the push, because its format checks could not start.';
+  const failing = faultRun(reason,
+    { clean: true, qory: stub(1, { error: '✗ Sign in to qory first.' }) });
+  fs.renameSync(failing.outbox, `${failing.outbox}-real`);
+  fs.symlinkSync(`${failing.outbox}-real`, failing.outbox);
+  const result = failing.run();
+  assert.equal(result.status, 0);
+  assert.match(result.lines.at(-1),
+    / run verdict escalate exited with 1: ✗ Sign in to qory first\.$/);
 });
 
 // With a qory.outbox that is not an absolute path, end has no outbox folder: the session ends

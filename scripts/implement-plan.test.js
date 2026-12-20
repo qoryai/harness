@@ -182,7 +182,9 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   contains(WORKFLOW, '`<inputs>` is the input file, and `<in>` its folder.');
   const facts = section(WORKFLOW, 'The facts of the steps');
   contains(facts, 'run `findings open <in>/open-findings.json`');
-  contains(facts, 'Each line `Fix first: <id>` or `Left unfixed: <id>` is one finding.');
+  contains(facts, 'Each line `Fix first: <id>` or `Left unfixed: <id>` is one finding, and ' +
+    'the indented lines `Problem:` and `Proof:` after it are its problem and the proof of it. ' +
+    'After a line `<n> more findings in <file>`, read the rest from the file.');
   assert.doesNotMatch(oneLine(WORKFLOW),
     /when the prompt contains the path of `open-findings\.json`/);
   contains(section(WORKFLOW, 'The order of the run'), 'take each entry of `inputs` whose `from` ' +
@@ -1587,7 +1589,8 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
   assert.ok(!facts.includes('An exit with 1 means'));
   contains(facts, 'The file of each point is `<folder>/feedback/main/v<F>/feedback.json`');
   const step = section(WORKFLOW, 'A step');
-  contains(step, 'the finding quoted: its `Fix first:` or `Left unfixed:` line or text');
+  contains(step, 'the finding quoted: its `Fix first:` or `Left unfixed:` line with its ' +
+    '`Problem:` and `Proof:` lines, or its text');
   contains(step, 'the path of its file, and the line of "The files of a change request".');
   // The end line counts the findings as before, and adds the points of feedback fixed when
   // the session built one.
@@ -1601,8 +1604,9 @@ test('the session builds each fix of a member\'s feedback as a step fix:p<N>', (
 });
 
 test('the session passes the replies of a finding and counts the fixed and disputed ones', () => {
-  contains(section(WORKFLOW, 'A step'), 'its `Fix first:` or `Left unfixed:` line or text, the ' +
-    '`replies` and `disputed` of an open finding, the path of its file');
+  contains(section(WORKFLOW, 'A step'), 'its `Fix first:` or `Left unfixed:` line with its ' +
+    '`Problem:` and `Proof:` lines, or its text, the `replies` and `disputed` of an open ' +
+    'finding, the path of its file');
   contains(section(WORKFLOW, 'The end'), 'end with "The change is ready for review: <k> planned ' +
     'changes built, <m> findings fixed, <d> disputed." `<k>` counts the steps `deliverable:` ' +
     'that this session ended done, and `<m>` and `<d>` the steps `fix:` that it ended done ' +
@@ -1633,8 +1637,10 @@ test('the session fixes a finding of open-findings.json in the inputs folder', (
       round: 1 }] }] }));
   const open = openIn(w, call, file);
   assert.equal(open.status, 0, open.out);
-  assert.equal(open.lines[0], 'Fix first: f3 (blocking, from code-reviewer, disputed, ' +
-    'src/orders.cjs:2): The export has no line per order.');
+  // The developer gets the finding's line with its problem and its proof.
+  assert.deepEqual(open.lines.slice(0, 3), ['Fix first: f3 (blocking, from code-reviewer, ' +
+    'disputed, src/orders.cjs:2): The export has no line per order.',
+  '  Problem: The export is empty.', '  Proof: AC-1, "The export has one line per order"']);
   const id = 'fix:f3';
   assert.equal(call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
     ...stepFiles(w), file).status, 0);
@@ -2761,6 +2767,37 @@ test('the session ends on another blocked report as "Failures" lists, with no re
   assert.deepEqual(logOf(w).filter((one) => one.startsWith('run verdict')),
     [`run verdict escalate --points ${points}`]);
 });
+
+test('a lock of a cancelled run stops run locked with the line that sends the run back to the plan',
+  () => {
+    const w = work();
+    const call = session(w);
+    lockFirst(w, call);
+    // The run that pushed the lock was cancelled, such as after its push failed. The pull
+    // lists the SHA-256 of the approved criteria, which run locked reads for a Tests criterion.
+    const file = path.join(w.store, 'index.json');
+    const index = JSON.parse(read(file));
+    const lock = index.artifacts.find((one) => one.type === 'acceptance-lock');
+    lock.newest_version = null;
+    for (const one of lock.versions) one.cancelled = true;
+    const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+    criteria.versions[0].files = [{ filename: 'acceptance-criteria.json',
+      sha256: crypto.createHash('sha256').update(CRITERIA).digest('hex') }];
+    fs.writeFileSync(file, JSON.stringify(index));
+    const ran = call('run', 'locked', 'ac-1', '--inputs', w.inputs);
+    assert.equal(ran.status, 3, ran.out);
+    assert.equal(ran.lines[0], 'Write the acceptance checks again: index.json lists no ' +
+      'acceptance-lock version that counts.');
+    // The second run of Verify reads no loss of Build.
+    const second = call('run', 'locked', '--second-run', '--inputs', w.inputs);
+    assert.ok(second.status !== 0 && !second.out.includes('Write the acceptance checks again'),
+      second.out);
+    // With no approved criteria, no checks were approved, so none is lost.
+    criteria.approved_version = null;
+    fs.writeFileSync(file, JSON.stringify(index));
+    assert.equal(call('run', 'locked', 'ac-1', '--inputs', w.inputs).lines[0],
+      'Pull the artifacts, then run locked again.');
+  });
 
 test('a lock whose commit the checkout lacks stops run locked, and the run goes back to the plan',
   () => {

@@ -52,10 +52,10 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 The command of a check is the command of the targeted row whose Test files match the Check
 path, filled with the path as `running-checks` lists.
 Give each check a path that matches the Test files of exactly one targeted row of the build
-plan, of letters, digits and `. _ / @ + -`: `run targeted`, `probe` and `lock` stop on
-another path. Add no flag, no variable and no other path. A row with two criteria has two
-entries under `checks`, each with the same path and command. Put checks of two criteria that
-share a folder under a `{folder}` row in one test file, or in separate folders.
+plan, with no `-` first: `run targeted`, `probe` and `lock` stop on another path. Add no
+flag, no variable and no other path. A row with two criteria has two entries under
+`checks`, each with the same path and command. Put checks of two criteria that share a
+folder under a `{folder}` row in one test file, or in separate folders.
 
 ## The time of a check
 
