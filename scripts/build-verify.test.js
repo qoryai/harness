@@ -1519,10 +1519,10 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     // none. The new checks fail by design, so no full suite runs after write-acceptance-checks.
     ...['plan-implementation', 'write-acceptance-checks'].flatMap((workflow) => ['        - loop:',
       '            rounds: 2', '            body:', `              - workflow: ${workflow}`,
-      // The checks run on both tracks.
-      ...(workflow === 'plan-implementation' ? ['          unless: {track: fast-track}']
+      ...(workflow === 'plan-implementation' ? []
         : ['                return: {stage: st_6ns22c4pav, limit: 2}',
-          '                full_suite: false'])]),
+          '                full_suite: false']),
+      '          unless: {track: fast-track}']),
     '        - loop:',
     '            rounds: 2',
     '            body:',
@@ -1579,13 +1579,10 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   assert.doesNotMatch(tracks, /\d rounds/);
   const readme = fs.readFileSync(path.join(MODULES, 'software-factory/README.md'), 'utf8');
   assert.doesNotMatch(readme, /\d\s+rounds/);
-  // The checks run on both tracks: on the fast track they lock the Tests criteria by the
-  // commands of the approved proposal.
-  assert.deepEqual(stageOf('Build').sequence.slice(0, 2), [
-    { loop: { rounds: 2, body: [{ workflow: 'plan-implementation' }] },
-      unless: { track: 'fast-track' } },
-    { loop: { rounds: 2, body: [{ workflow: 'write-acceptance-checks',
-      return: { stage: 'st_6ns22c4pav', limit: 2 }, full_suite: false }] } }]);
+  assert.deepEqual(stageOf('Build').sequence.slice(0, 2), [{ workflow: 'plan-implementation' },
+    { workflow: 'write-acceptance-checks', return: { stage: 'st_6ns22c4pav', limit: 2 },
+      full_suite: false }]
+    .map((entry) => ({ loop: { rounds: 2, body: [entry] }, unless: { track: 'fast-track' } })));
   assert.deepEqual(stageOf('Build').sequence.slice(2).map((entry) => [Object.keys(entry),
     Object.keys(entry.loop), entry.unless || entry.when]), [
     [['loop', 'unless'], ['rounds', 'body'], { track: 'fast-track' }],
@@ -1714,7 +1711,7 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
   const CHECKS = { ...BACK, full_suite: false };
   assert.deepEqual(build.sequence.slice(0, 2), PLANNED.map((workflow, at) =>
     ({ loop: { rounds: 2, body: [{ workflow, ...(at === 1 ? CHECKS : {}) }] },
-      ...(at === 0 ? { unless: { track: 'fast-track' } } : {}) })));
+      unless: { track: 'fast-track' } })));
   assert.deepEqual(build.sequence[2].loop.body, [{ workflow: 'implement-plan', ...BACK },
     { workflow: 'review-implementation', ...BACK }]);
   assert.deepEqual(Object.keys(build.sequence[2]), ['loop', 'unless']);
@@ -1829,12 +1826,12 @@ test('Analyze feedback on a qory stub: its stage runs analyze-feedback, and Buil
   assert.ok(skill.includes('`<qory> run verdict changes-requested` for its line "Build: ' +
     'needed", which sends the work item back to Build, else `<qory> run verdict passed`.'));
   assert.doesNotMatch(skill, /stage\.round|earlier round|goes round|first step of a Build/);
-  // On the fast track, Build runs the checks and the loop of the small change, which reads
-  // the points that Analyze feedback sorted.
+  // On the fast track, Build runs the loop of the small change alone, which reads the points
+  // that Analyze feedback sorted.
   const small = fast();
   note(small);
   const quick = runStage(build, small, buildStub());
-  assert.deepEqual([runsOf(quick), quick.end], [[CHECKED, ...SMALL(1)], 'approved']);
+  assert.deepEqual([runsOf(quick), quick.end], [SMALL(1), 'approved']);
   // A required output that no run stores runs the standard loop again: the last loop that ran.
   const gap = shaped();
   note(gap);
@@ -2018,28 +2015,24 @@ test('Build on a qory stub: the gate is none, and the outputs are as declared', 
 // proposal alone.
 const fast = (types = { proposal: 1 }) => workItem(types, 'fast-track');
 const SMALL = (n) => [`implement-fast-track ${n}`, `review-fast-track ${n}`];
-// CHECKED is the run of write-acceptance-checks before the loop of the small change: it locks
-// the checks of the Tests criteria on both tracks.
-const CHECKED = 'write-acceptance-checks 1';
 
-test('Build on a qory stub: on the fast track the checks and the loop of the small change run, at most 2 rounds', () => {
+test('Build on a qory stub: on the fast track only the loop of the small change runs, at most 2 rounds', () => {
   const build = stageOf('Build');
-  // Build does not wait for the spec and the criteria, and the plan is passed over by its
-  // unless on the track.
+  // Build does not wait for the spec and the criteria, and the plan and the checks are passed
+  // over by their unless on the track.
   const clean = runStage(build, fast(), buildStub());
-  assert.deepEqual(runsOf(clean), [CHECKED, ...SMALL(1)]);
+  assert.deepEqual(runsOf(clean), SMALL(1));
   assert.deepEqual([clean.end, clean.automatic], ['approved', true]);
   const second = runStage(build, fast(), buildStub(['changes-requested']));
-  assert.deepEqual([runsOf(second), second.end], [[CHECKED, ...SMALL(1), ...SMALL(2)],
-    'approved']);
+  assert.deepEqual([runsOf(second), second.end], [[...SMALL(1), ...SMALL(2)], 'approved']);
   // Two reviews that request changes end at the limit of 2 rounds, for a member.
   const over = runStage(build, fast(), buildStub(Array(2).fill('changes-requested')));
-  assert.deepEqual(runsOf(over), [CHECKED, ...SMALL(1), ...SMALL(2)]);
+  assert.deepEqual(runsOf(over), [...SMALL(1), ...SMALL(2)]);
   assert.deepEqual([over.end, over.cause], ['escalated', 'round_limit']);
   // A required output that no run stores runs the loop of the small change again, not the
   // standard loop, which the track passed over.
   const gap = runStage(build, fast(), buildStub([], ['build-report']));
-  assert.deepEqual(runsOf(gap), [CHECKED, ...SMALL(1), ...SMALL(2)]);
+  assert.deepEqual(runsOf(gap), [...SMALL(1), ...SMALL(2)]);
   assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit', ['build-report']]);
   // The proposal is required on both tracks.
   assert.deepEqual(runStage(build, fast({}), buildStub()), { runs: [], end: 'waiting_inputs' });
@@ -2064,10 +2057,10 @@ test('Build on a qory stub: the standard track and a work item with no track run
     assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit',
       ['build-report']], track);
   }
-  // A work item on the fast track runs no plan, also when it has a spec: the track holds the
-  // plan back, whatever the work item has.
+  // A work item on the fast track runs neither the plan nor the checks, also when it has
+  // criteria: the track holds both entries back, whatever the work item has.
   const moved = fast({ proposal: 1, spec: 1, 'acceptance-criteria': 1 });
-  assert.deepEqual(runsOf(runStage(build, moved, buildStub())), [CHECKED, ...SMALL(1)]);
+  assert.deepEqual(runsOf(runStage(build, moved, buildStub())), SMALL(1));
 });
 
 test('Verify on a qory stub: the fast track verifies its criteria as the standard track does',
@@ -2187,7 +2180,7 @@ test('Request changes at Verify\'s gate on the fast track runs implement-fast-tr
   const build = stageOf('Build');
   const verify = stageOf('Verify');
   const item = fast();
-  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [CHECKED, ...SMALL(1)]);
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), SMALL(1));
   // verify-implementation stores the verification, and its review passes.
   const verified = (workflow) => (workflow === 'verify-implementation'
     ? { verdict: null, push: ['verification'] } : { verdict: 'passed', push: [] });
@@ -2196,11 +2189,12 @@ test('Request changes at Verify\'s gate on the fast track runs implement-fast-tr
   // of Verify's entries. Qory Apiary counts no return for it.
   assert.equal(requestChanges(verify), build.id);
   assert.deepEqual(item.returns, {});
-  // Build starts at its first entry: the plan is passed over again by its unless on the
-  // track, the checks run, and the loop of the small change runs from round 1. Its session
+  // Build starts at its first entry: the plan and the checks are passed over again by their
+  // unless on the track, and the loop of the small change runs from round 1. Its session
   // reads the member's note in `work-item show` (scripts/implement-fast-track.test.js).
   const again = runStage(build, item, buildStub());
-  assert.deepEqual([runsOf(again), again.end], [[CHECKED, ...SMALL(1)], 'approved']);
+  assert.deepEqual([runsOf(again), again.end], [SMALL(1), 'approved']);
+  for (const workflow of PLANNED) assert.ok(!runsOf(again).includes(workflow), workflow);
   assert.equal(runStage(verify, item, verified).end, 'at_gate');
 });
 

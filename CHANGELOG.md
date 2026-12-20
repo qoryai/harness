@@ -2923,13 +2923,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- On the fast track, Build runs `write-acceptance-checks` too: it locks a check of each
-  `Tests` criterion of the approved criteria, and Verify runs those checks. A fast-track
-  proposal's criteria may have the check `Tests`, with a `targeted` row. Explore's end
-  check refuses a fast-track proposal whose criteria have a `Tests` criterion and whose
-  `## Commands` has no `targeted` row with a command: "Add a targeted row with a command
-  to ## Commands of proposal.md." The Build report of the fast track lists only the build
-  plan as not run: "The build plan: the checks of the kind replace it."
 - On the fast track, Verify runs `verify-implementation` and `review-verification`, and
   needs the verification, as on the standard track. Explore's outputs list
   `acceptance-criteria`, not required. The hint of the fast track reads "Colour, spacing and
