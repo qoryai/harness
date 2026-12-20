@@ -56,8 +56,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
-  CONTROL_ALL, Missing, REFUSED_ALL, artifactFolder, cut, inside, isObject, plural, qoryPath,
-  quote, short, withLock, workItemShow,
+  CONTROL_ALL, Missing, REFUSED_ALL, artifactFolder, cut, inside, isObject, plural, qoryOutput,
+  qoryPath, quote, short, withLock, workItemShow,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
@@ -284,9 +284,8 @@ function qory(io, ledger, action, verb, file) {
   let why = null;
   if (ran.error) why = `${command} could not run: ${ran.error.message}`;
   else if (ran.status !== 0) {
-    const first = `${ran.stderr || ''}\n${ran.stdout || ''}`.split('\n')
-      .find((line) => line.trim());
-    why = `${command} exited with ${ran.status}${first ? `: ${first.trim()}` : ''}`;
+    const said = qoryOutput(ran);
+    why = `${command} exited with ${ran.status}${said ? `: ${said}` : ''}`;
   }
   if (why) throw new Missing(fit(`${fix}\n`, /[.!?]$/.test(why) ? why : `${why}.`));
 }
@@ -360,9 +359,8 @@ function noteIds(io) {
   if (ran.error) why = `${command} could not run: ${ran.error.message}`;
   else if (ran.signal) why = `${command} stopped with ${ran.signal}`;
   else if (ran.status !== 0) {
-    const first = `${ran.stderr || ''}\n${ran.stdout || ''}`.split('\n')
-      .find((line) => line.trim());
-    why = `${command} exited with ${ran.status}${first ? `: ${first.trim()}` : ''}`;
+    const said = qoryOutput(ran);
+    why = `${command} exited with ${ran.status}${said ? `: ${said}` : ''}`;
   } else if (!isObject(item) || !Array.isArray(item.notes)) {
     why = `${command} printed no list notes`;
   }
