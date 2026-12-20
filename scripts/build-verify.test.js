@@ -5175,7 +5175,7 @@ test('verification: the members and values of its schema', () => {
 test('verification: each live criterion once in matrix', () => {
   const twice = 'Keep ac-1 once in matrix of verification.json.\n';
   const cases = [
-    [(doc) => doc.matrix.push({ criterion: 'ac-1', state: 'not_met', proof: FILM_1 }),
+    [(doc) => doc.matrix.push({ criterion: 'ac-1', state: 'met', proof: FILM_1 }),
       `${twice}It is there 2 times.`],
     [(doc) => doc.matrix.splice(1, 1),
       'Add ac-2 to matrix of verification.json.\nIt is not there.'],
@@ -5359,6 +5359,21 @@ test('verification: a push judges each met demo row again from the demo evidence
     doc.matrix[0].proof = [{ type: 'demo-video', file: 'scenario-2.mp4' }];
   }))), refused('The proof of ac-1 in verification.json is not the film or picture of its ' +
     'demo.'));
+  // Proof on a row of a criterion with no demo check is refused.
+  // Catches: a picture typed by hand on a row of Tests.
+  exactly(push(fixture(), 'verification', verificationFile(oneDemo((doc) => {
+    doc.matrix[3].proof = FILM_1;
+  }))), 'Remove the proof of ac-4 from verification.json, or run matrix again.\nIts ' +
+    'criterion has no demo check.');
+  // A demo row that is not met keeps only the proof of its failed demo.
+  // Catches: a film of another scenario put on a row that is not met.
+  const notMet = (proof) => verificationFile(oneDemo((doc) => {
+    doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The demo of scenario-1 ' +
+      'failed in step 2 (product): The hours are missing.', proof };
+  }));
+  passes(push(failed, 'verification', notMet(FILM_1)), 'verification');
+  exactly(push(failed, 'verification', notMet([{ type: 'demo-video', file: 'scenario-2.mp4' }])),
+    refused('The proof of ac-1 in verification.json is not the film or picture of its demo.'));
   // A demo row that is not met needs no evidence of the push store.
   passes(push(bare(), 'verification', verificationFile(oneDemo((doc) => {
     doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The film did not record.' };

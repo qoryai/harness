@@ -586,12 +586,12 @@ proof must be the record's
 (`skills/running-a-software-workflow/types/verification.cjs:63-109`). Until their own work
 lands, `check verification` and the push refuse the state `person` and `sensitive_areas`,
 which `matrix` does not write
-(`skills/running-a-software-workflow/types/verification.cjs:157-166`).
+(`skills/running-a-software-workflow/types/verification.cjs:171-180`).
 It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
 item with no acceptance criteria, and one other than that version, which qory refuses. A
 push and `end --offline` compare none, as their containers have no launch snapshot, and
 check the criteria of the rows only when `criteria_version` is the version that their store
-has (`skills/running-a-software-workflow/types/verification.cjs:172-197`).
+has (`skills/running-a-software-workflow/types/verification.cjs:186-211`).
 A row has `evidence`, `proof`, or both, for the member who reads the verification. For a
 criterion with the check `Tests`, `evidence` is the `observed` line of each of its checks in
 the lock, which the check writer wrote when it locked the check, or "Its tests pass." when
@@ -604,9 +604,10 @@ Build: <evidence>" for each such criterion, with its cause below it: the check a
 reasons, the files of the second run's findings, or the cause of the app. It writes the same
 cause to its record (`skills/running-a-software-workflow/verbs/matrix.cjs:96-163`, `:344`,
 `:352-354`). For a criterion with a demo check, `proof` is the film of its scenario,
-`{"type": "demo-video", "file": "scenario-<N>.mp4"}`, or for pictures the last reached picture: that of the first step that
-did not pass, else of the last step
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:92-136`). `matrix` writes `proof`
+`{"type": "demo-video", "file": "scenario-<N>.mp4"}`, or for pictures the last reached
+picture: that of the first step that did not pass, else of the last step, by the name that
+`film` gives it in the media version, `scenario-<N>-step-<M>.png`
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:92-138`). `matrix` writes `proof`
 only with at least one file, and never writes `not_verified`.
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
@@ -621,10 +622,12 @@ scenario with that title. It counts only when a Record demos session pushed it, 
 `writer.workflow` of `index.json` records it, and `matrix` never reads an older version. A
 film or pictures count only when the evidence's `media` version is in `index.json`, neither
 withdrawn nor cancelled, and a Record demos session pushed it too
-(`skills/running-a-software-workflow/lib/demo-evidence.cjs:21-55`, `:79-136`). The push
+(`skills/running-a-software-workflow/lib/demo-evidence.cjs:21-55`, `:79-138`). The push
 check of `verification` reads `demo-evidence` and judges each met row of such a criterion
 again, with its proof, so that a met row that the evidence does not show is refused outside
-the session (`skills/running-a-software-workflow/types/verification.cjs:111-137`).
+the session. It refuses `proof` on a row whose criterion has no demo check, and on a row
+that is not met unless it is the proof of the failed demo
+(`skills/running-a-software-workflow/types/verification.cjs:111-151`).
 
 `matrix --no-criteria` is for a work item with no acceptance criteria
 (`changeDescription` of `skills/running-a-software-workflow/lib/build.cjs`), which has no
@@ -632,4 +635,4 @@ lock. It writes the verification with an empty `matrix`, the failed scenarios, a
 `criteria_version`, and the record with the lock `null`
 (`skills/running-a-software-workflow/verbs/matrix.cjs:244-250`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
-(`skills/running-a-software-workflow/types/verification.cjs:141-170`).
+(`skills/running-a-software-workflow/types/verification.cjs:155-184`).

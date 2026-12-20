@@ -111,22 +111,36 @@ module.exports = (lib) => {
   // demoRows finds, in a push, each met row of a criterion of live with the check
   // `Demo: <title>` whose demo evidence in the push store does not show it met on
   // target_version with the row's proof, as byDemo of lib/demo-evidence.cjs judges it for
-  // matrix. The record of
-  // matrix is in the session, so the push judges the evidence again. It runs whatever
-  // criteria_version is: a met row of a criterion that live lacks is not judged here. A
-  // target_version that is no commit id is a finding already, so it judges nothing then.
+  // matrix; a not met row of such a criterion with proof other than its failed demo's; and
+  // proof on a row of a criterion of live with no demo check. The record of matrix is in the
+  // session, so the push judges the evidence again. It runs whatever criteria_version is: a
+  // row of a criterion that live lacks is not judged here. A target_version that is no commit
+  // id is a finding already, so it judges nothing then.
   function demoRows(run, data, live) {
     if (run.context.mode !== 'push' || !COMMIT.test(data.target_version)) return;
     run.did('demo evidence');
     const demos = new Map(live.map((one) => [one.id, /^Demo: (.+)$/.exec(one.check || '')]));
+    const wrong = (row) => `Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not ` +
+      'the film or picture of its demo.';
     for (const row of data.matrix) {
-      const demo = row.state === 'met' && demos.get(row.criterion);
-      if (!demo) continue;
+      const demo = demos.get(row.criterion);
+      if (!demo) {
+        if (demos.has(row.criterion) && row.proof) {
+          run.find(`Remove the proof of ${row.criterion} from ${FILE}, or run matrix again.\n` +
+            'Its criterion has no demo check.');
+        }
+        continue;
+      }
+      if (row.state === 'not_met' && row.proof) {
+        const got = byDemo(run.context, demo[1].trim(), data.target_version);
+        if (got.state !== 'not_met' || !sameProof(row, got.proof)) run.find(wrong(row));
+        continue;
+      }
+      if (row.state !== 'met') continue;
       const got = byDemo(run.context, demo[1].trim(), data.target_version);
       if (got.state === 'met' && sameProof(row, got.proof)) continue;
       if (got.state === 'met') {
-        run.find(`Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not the ` +
-          'film or picture of its demo.');
+        run.find(wrong(row));
       } else {
         run.find(got.state === 'not_met'
           ? `Run matrix again, or set ${row.criterion} to not_met in ${FILE} with the line ` +

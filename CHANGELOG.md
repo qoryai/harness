@@ -14,7 +14,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a demo check, the proof is the film of its scenario, or for pictures the last reached
   picture. The verification schema is qory's, with the states `met`, `not_met` and `person`
   and the optional `sensitive_areas`; `matrix` writes neither, and the check of a
-  verification refuses both.
+  verification refuses both. A push refuses `proof` on a row whose criterion has no demo
+  check, and on a row that is not met unless it is the proof of its failed demo.
 - Each check of the acceptance lock has `observed`: one sentence, written when the check is
   locked, of what the passing check shows, such as "An order export has one row per
   order." `lock` locks nothing for a check with none, and a changed line needs the check

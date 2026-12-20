@@ -91,14 +91,16 @@ module.exports = (lib) => {
 
   // proofOf returns the proof of one, an entry of demosOf whose media shows, as the verification
   // row has it: its film, or for pictures the last reached picture: the picture of the first
-  // step that did not pass, else of the last step.
+  // step that did not pass, else of the last step. Each file has the name that film gives it
+  // in the media version of the scenario, which shows checks (verbs/film.cjs).
   function proofOf({ scenario, data }) {
     if (data.evidence === 'film') return [{ type: MEDIA.film, file: `${scenario}.mp4` }];
     const steps = data.steps.filter(isObject);
     const step = steps.find((one) => one.verdict !== 'passed') || steps[steps.length - 1];
-    const frame = step && Array.isArray(step.frames) && step.frames.find((one) =>
-      isObject(one) && one.at === 'reached' && one.file);
-    return frame ? [{ type: MEDIA.pictures, file: frame.file }] : [];
+    const file = step && `${scenario}-step-${step.step}.png`;
+    const reached = step && Array.isArray(step.frames) && step.frames.some((one) =>
+      isObject(one) && one.at === 'reached' && one.file === file);
+    return reached ? [{ type: MEDIA.pictures, file }] : [];
   }
 
   // byDemo returns { state, text, proof } of a criterion with the check `Demo: <title>` from

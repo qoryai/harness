@@ -784,6 +784,13 @@ test('matrix: a lock with no observed line gives a plain line; the proof is the 
   // The picture is of the first step that did not pass.
   assert.deepEqual(rows(verification(wk)).slice(2), [
     ['ac-3', 'met', undefined, PICTURE_2], ['ac-4', 'met', 'Its tests pass.']]);
+  // A picture whose name is not the one film gives the step in the scenario's media is none.
+  // Catches: evidence that names a picture of another scenario as the proof.
+  const other = { ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], steps: [
+    { step: 1, verdict: 'passed', frames: [{ at: 'reached', file: 'scenario-1-step-1.png' }] }] } };
+  assert.deepEqual(faultOf(work({ records: [{ checks: [check('ac-4', 'green')] }],
+    evidence: other, lock })), ['ac-3', 'The demo of scenario-2 has no pictures from Record ' +
+    'demos.']);
 });
 
 test('matrix: the run ID is qory.run_id of the home, never QORY_RUN_ID', () => {
