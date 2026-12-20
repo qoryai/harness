@@ -59,8 +59,10 @@ that an earlier run left is such a finding.
    such as `src/export/` for `src/export/export.test.ts`, is in scope, and `check-reviewer`
    reports a write there to code under test. Each other path of "Changed paths:", but a
    Result file of a row of `## Commands` in the build plan, is a new helper or fixture below
-   a folder of the check scope of such a row. A change to code under test, to a file of
-   another row, or to a file that exists and is no check is a finding marked `writer`, `no
+   a folder of the check scope of such a row. With "Fast track: the plan is the approved
+   proposal.", each `path` is a new path that one targeted row of the proposal's
+   `## Commands` matches. A change to code under test, to a file
+   of another row, or to a file that exists and is no check is a finding marked `writer`, `no
    direction` and `break`.
 3. Each check states the outcome of its criterion as an assertion. A test of another
    outcome, a test that passes whatever the code does, and a test that reads a private
