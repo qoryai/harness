@@ -61,6 +61,8 @@ reviewer and the questions writer.
    - With no version of `acceptance-criteria`, end the same way. Its text is "The work item
      has no acceptance criteria, so the run wrote no acceptance checks." and its `fix` is
      "Move the work item back to Shape, so that a run there writes the acceptance criteria."
+     On the fast track, the first case above, its `fix` is "Move the work item back to
+     Explore, so that a run there writes the acceptance criteria."
    - With no live Tests criterion, do "No check to write".
    - With no deliverable, skip the next case, and tell the writer and the reviewer at each
      start that each Tests check is at a new path that one targeted row matches.

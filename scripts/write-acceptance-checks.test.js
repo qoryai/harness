@@ -191,6 +191,9 @@ test('the skill reads the criteria, and ends with run_again for a Tests criterio
   says(order, '"The work item has no acceptance criteria, so the run wrote no acceptance ' +
     'checks." and its `fix` is "Move the work item back to Shape, so that a run there writes ' +
     'the acceptance criteria."');
+  // The fast track skips Shape: Explore writes its criteria.
+  says(order, 'On the fast track, the first case above, its `fix` is "Move the work item back ' +
+    'to Explore, so that a run there writes the acceptance criteria."');
   const w = work();
   const call = session(w);
   const file = path.join(w.artifacts, 'points.json');
@@ -207,6 +210,10 @@ test('the skill reads the criteria, and ends with run_again for a Tests criterio
   [{ text: 'The work item has no acceptance criteria, so the run wrote no acceptance checks.',
     action: 'run_again',
     fix: 'Move the work item back to Shape, so that a run there writes the acceptance criteria.' }],
+  [{ text: 'The work item has no acceptance criteria, so the run wrote no acceptance checks.',
+    action: 'run_again',
+    fix: 'Move the work item back to Explore, so that a run there writes the acceptance ' +
+      'criteria.' }],
   missing('AC-3, "The export has a footer line"')]) {
     const checked = check(points);
     assert.equal(checked.status, 0, checked.out + checked.err);
