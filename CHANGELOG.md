@@ -43,12 +43,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it.", and goes back to Build. The push check refuses a Person row without them.
 - On the fast track, the acceptance checks of the `Tests` criteria follow the approved
   proposal when the work item has no build plan. Its `## Commands` may have a `targeted`
-  row, checked as a build plan's is, and its criteria may have the check `Tests`.
-  `write-acceptance-checks` writes each check at a new path that a `targeted` row matches,
-  and the lock records no build plan: its step manifest comes from the proposal's
-  commands. `scope checks` and `freeze checks` take those paths only in a run of
-  `write-acceptance-checks`. The proof of the fast track leaves out each file that the
-  change adds with the path and the bytes of a check of the stored lock, but for the
+  row, checked as a build plan's is. `write-acceptance-checks` writes each check at a new
+  path that a `targeted` row matches, and the lock records no build plan: its step manifest
+  comes from the proposal's commands, and the push check of the lock reads the proposal.
+  `scope checks` and `freeze checks` take those paths only in a run of
+  `write-acceptance-checks`, and `changes` keeps the lock in a later round. `run targeted`
+  runs a path with the proposal's `targeted` row, and with no path the `test` command of
+  `qory.yaml` as before. The proof of the fast track leaves out each file that the change
+  adds with the path and the bytes of a check of the lock that qory pulled, but for the
   sensitive areas.
 - Verify works with no acceptance lock when no criterion has the check `Tests`:
   `matrix --no-lock` reads the approved criteria of the launch snapshot, and Verify and its

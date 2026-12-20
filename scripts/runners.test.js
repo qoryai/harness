@@ -1313,6 +1313,31 @@ test('run: with no build plan, targeted runs the test command of qory.yaml, and 
     { env: { FAKE_LINT: '1' } }).status, 0);
 });
 
+// On the fast track, a targeted row of the proposal runs the locked checks by their paths, and
+// with no path the test command of qory.yaml still runs (1333).
+test('run targeted: on the fast track, a path runs with the targeted row of the proposal', () => {
+  const dir = checkout(null);
+  const row = (result) => '| targeted | `node tool/lint.js {path}` | `tests/**` | ' +
+    `${result} | junit | none | repository: package.json:13 |`;
+  const inputs = proposed(dir, proposalText(FAST_TRACK, [...COMMAND_ROWS,
+    row('`out/junit.xml`')]), { commands: TEST });
+  const whole = call(dir, ['run', 'targeted', '--inputs', inputs]);
+  assert.equal(whole.status, 0, whole.out);
+  assert.equal(lastRecord(dir).command, 'node tool/lint.js');
+  // The tool writes no Result file, so the check is red, and its finding names the proposal,
+  // where the row is.
+  const one = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs]);
+  assert.equal(one.status, 1, one.out);
+  assert.deepEqual([lastRecord(dir).command, lastRecord(dir).paths],
+    ['node tool/lint.js tests/a.test.js', ['tests/a.test.js']]);
+  assert.equal(one.lines[0], 'Make the targeted command write its results to its Result ' +
+    'file, as proposal.md states.');
+  const bare = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', proposed(dir,
+    proposalText(FAST_TRACK, [...COMMAND_ROWS, row('none')]), { commands: TEST })]);
+  assert.equal(bare.lines[0], 'Set the Result file of targeted in the proposal to a path in ' +
+    'the checkout, then push it.');
+});
+
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
   const dir = checkout(null);
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),

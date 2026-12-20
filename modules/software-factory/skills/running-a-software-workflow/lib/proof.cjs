@@ -599,8 +599,11 @@ module.exports = (lib) => {
         source.workingFolder = context.workingFolder;
         source.plugin = context.plugin;
       }
-      const track = proposalTrack(source, start && start.track);
-      if (!track || !track.fast) return;
+      const found = proposalTrack(source, start && start.track);
+      if (!found || !found.fast) return;
+      // Only the locks of the folder that qory pulled leave a check out: an agent can write
+      // the session's folder.
+      const track = source === context ? { ...found, locked: [] } : found;
       run.did('proof of the fast track');
       const done = proveTrack({ cwd: context.workingFolder, env, inputs: context.inputs, track,
         parsers: { leave: true } });

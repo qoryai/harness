@@ -1131,6 +1131,10 @@ test('a fast-track session locks its checks by the commands of the approved prop
   const call = session(w);
   // qory gives the push check the run's inputs.json, with its member track.
   fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+  const first = call('changes');
+  assert.equal(first.status, 0, first.out + first.err);
+  assert.equal(first.lines.at(-1), 'Full run: no acceptance lock counts, so every criterion is ' +
+    'new.');
   begin(w, call, 1, { fast: true });
   const items = writeChecks(w, call);
   const writer = report(w, 'acceptance-check-writer-1',
@@ -1157,6 +1161,10 @@ test('a fast-track session locks its checks by the commands of the approved prop
   assert.equal(lock.build_plan, undefined);
   const verified = call('lock', '--verify');
   assert.equal(verified.status, 0, verified.out + verified.err);
+  // With no build plan, the approved proposal keeps the lock: a later round writes no check.
+  const later = call('changes');
+  assert.equal(later.status, 0, later.out + later.err);
+  assert.deepEqual(later.lines, ['No criterion changed since acceptance-lock version 1.']);
 });
 
 // offBase gives the run of w the inputs.json of a later round of write-acceptance-checks: the

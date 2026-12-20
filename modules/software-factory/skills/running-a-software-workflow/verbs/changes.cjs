@@ -202,6 +202,16 @@ module.exports = (lib) => {
     }
   }
 
+  // fastRun reports whether the run of io is on the fast track, whose approved proposal is the
+  // plan of the checks: that of qory.start_artifacts in the inputs.json of the harness home,
+  // with its member track (fastPlan of lib/plan.cjs). Outside a run it is false.
+  function fastRun(io) {
+    if (!starts.runId(io, 'run changes')) return false;
+    const { start } = starts.homeStart(io, undefined, undefined, 'run changes');
+    return Boolean(start.artifacts &&
+      lib.fastPlan(new Context(start.artifacts, 'check', io.home), start.track));
+  }
+
   function run(io) {
     const { lockType, readLock, pull, workingFolder } = lockReader;
     const def = lockType(io);
@@ -211,7 +221,8 @@ module.exports = (lib) => {
       io.print(lines, last);
       return 0;
     };
-    // The mode is full when nothing is locked, or no build plan exists to keep.
+    // The mode is full when nothing is locked, or no build plan, nor on the fast track the
+    // approved proposal, exists to keep.
     // shortcut: with no lock that counts, the run redoes every criterion, because there is
     // no locked criteria version to compare with; replace it when a run can name a base.
     // A full run lists the criteria of feedbackAsks too, so that the planner changes their
@@ -237,7 +248,7 @@ module.exports = (lib) => {
         'index.json.');
     }
     const context = new Context(artifactFolder(io), 'check', io.home);
-    if (!countedOf(context, 'build-plan').length) {
+    if (!countedOf(context, 'build-plan').length && !fastRun(io)) {
       return full('the work item has no build plan, so every criterion is new');
     }
     // A lock whose commit HEAD does not descend from, such as the commit of a session whose

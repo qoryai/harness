@@ -1062,7 +1062,8 @@ test('qory-module.yaml has a push check per type, with the types that each check
     'pull-request': null,
     'build-plan': 'acceptance-criteria, acceptance-lock, questions, build-ledger',
     'build-report': null,
-    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
+    // The lock of the fast track follows the approved proposal (1333).
+    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, proposal, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
     verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, ' +
