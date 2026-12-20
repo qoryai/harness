@@ -53,10 +53,6 @@ const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?: \S/m;
 const ANSWER = /^Blocked: needs a change to the answer of `?([a-z0-9-]{1,32})`?: \S/m;
 // The kinds of a record of a change of this module, for an end check with no registry.
 const OWN_KINDS = require('../change-kinds.json');
-// The most milliseconds of all pulls of the stored locks, the verification and the build
-// ledger in one end check: the end hook counts them in its time too. A pull with no time
-// left is a line of the end check, as any version that cannot be read.
-const READ_MS = 20000;
 
 module.exports = (lib) => {
   const { isObject } = lib;
@@ -342,7 +338,10 @@ module.exports = (lib) => {
   // the session of a record.
   function end(io) {
     const home = homeOf(io.plugin);
-    const timed = { ...io, until: (io.now || Date.now)() + READ_MS };
+    // All pulls of the stored locks, the verification and the build ledger share QORY_READ_MS
+    // of core, so that a pull can wait out a restart of Qory Apiary or the gateway. A pull with
+    // no time left is a line of the end check, as any version that cannot be read.
+    const timed = { ...io, until: (io.now || Date.now)() + lib.QORY_READ_MS };
     const read = [...relocked(timed), ...claims(timed)];
     const faults = [...new Set(read.filter((one) => one.fault).map((one) => one.fault))]
       .map((line) => ({ line, point: null }));

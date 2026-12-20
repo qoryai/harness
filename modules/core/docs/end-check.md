@@ -16,7 +16,7 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   "Points", also when every end call failed, and the run keeps the verdict that it recorded.
   Two cases then end with no verdict and no `fault.json`: the session's verdict command
   failed, or the session ran no end and a `points.json` that an earlier step or session left
-  is not marked yet. Without `qory.outbox`, and when the check cannot start, runs past 170 s
+  is not marked yet. Without `qory.outbox`, and when the check cannot start, runs past 340 s
   or a signal ends it, the session ends with no verdict and no `fault.json` too.
 - In a review session, `points.json` lies in `session/` of `qory.review_session.reports`, the
   one folder that its main agent writes (`skills/running-a-workflow/verbs/end.cjs`, `pointsOf`).

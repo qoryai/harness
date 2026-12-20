@@ -56,8 +56,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
-  CONTROL_ALL, Missing, REFUSED_ALL, artifactFolder, cut, inside, isObject, plural, qoryOutput,
-  qoryPath, quote, short, withLock, workItemShow,
+  CONTROL_ALL, Missing, QORY_PUSH_MS, QORY_READ_MS, REFUSED_ALL, artifactFolder, cut, inside,
+  isObject, plural, qoryOutput, qoryPath, quote, short, withLock, workItemShow,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
@@ -270,13 +270,14 @@ function writeMark(root, mark, verb) {
 }
 
 // qory runs `<qory> artifact <action> <type> [<file>]`, or throws the line to run: for a
-// push, resume and the verb again, because the push may have stored the version.
-// io.spawn, when a caller sets it, replaces spawnSync.
+// push, resume and the verb again, because the push may have stored the version. A pull takes
+// at most QORY_READ_MS, and a push QORY_PUSH_MS. io.spawn, when a caller sets it, replaces
+// spawnSync.
 function qory(io, ledger, action, verb, file) {
   const program = io.qory || qoryPath();
   const args = ['artifact', action, ledger.type, ...(file ? [file] : [])];
   const ran = (io.spawn || childProcess.spawnSync)(program, args,
-    { env: io.env, encoding: 'utf8', timeout: 100000 });
+    { env: io.env, encoding: 'utf8', timeout: action === 'pull' ? QORY_READ_MS : QORY_PUSH_MS });
   // The name of the program, not its path, so that the line keeps room for the error.
   const command = `${path.basename(program)} artifact ${action} ${ledger.type}`;
   const fix = action === 'push' ? `Run checks.cjs resume, then ${verb} again.`

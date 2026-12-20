@@ -44,6 +44,7 @@ and no `![` or `<img`. Judge the rest:
   the ticket.", and adds only facts that the run found.
 - A part that changes a screen has `Mockup screen: <screen id>` as its first point, and no
   part has a wireframe drawn in text.
+- Each rule is a point of its part, never a row of a table.
 - No rule has an id of an item, such as `ac-3`, a file name, a path, a folder, a field name,
   a technology or a plan, except a package, its version and a setting that a move to newer
   versions changes.

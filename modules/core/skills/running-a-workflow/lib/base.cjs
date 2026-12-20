@@ -308,6 +308,16 @@ function qoryPath() {
   return walled() ? WALLED_QORY : 'qory';
 }
 
+// The most time, in ms, of one call of qory that reads the run API, such as `work-item show` or
+// `artifact pull`, while it sends the read again during a restart of Qory Apiary or the gateway.
+// qory bounds a read at 150 s, and this adds 20 s of margin.
+// A budget that holds reads adds one read's limit once. tool-guard.cjs copies it as WAIT_LIMIT;
+// end-gate.cjs sizes CHECK_MS from it.
+const QORY_READ_MS = 170000;
+
+// The most time, in ms, of `qory artifact push`: qory reads before it sends the POST once.
+const QORY_PUSH_MS = 100000 + QORY_READ_MS;
+
 // The title line that qory prints before an error: its mark and its name.
 const QORY_TITLE = /^🐝 qory$/u;
 
@@ -327,7 +337,7 @@ const SHOW_BYTES = 4 * 1024 * 1024;
 // states each failure in its own lines. spawn, when given, replaces spawnSync.
 function workItemShow(program, env, spawn = childProcess.spawnSync) {
   const ran = (spawn || childProcess.spawnSync)(program, ['work-item', 'show'],
-    { env, encoding: 'utf8', timeout: 20000, maxBuffer: SHOW_BYTES });
+    { env, encoding: 'utf8', timeout: QORY_READ_MS, maxBuffer: SHOW_BYTES });
   let item = null;
   if (!ran.error && ran.status === 0) {
     try {
@@ -499,6 +509,6 @@ module.exports = {
   CONTROL, CONTROL_ALL, HIDDEN, plain, hex, cut, short, given, plainLine, findingLines, quote, quoteBoth, fullQuote, plural, inside,
   lexists,
   readFile, parseJson, writeJson, sha256, isObject, jsonKind, valueText, ID, label, entries,
-  characterCount, sized, Run, walled, qoryPath, QORY_TITLE, qoryOutput, workItemShow, folderOf,
-  artifactFolder, withLock,
+  characterCount, sized, Run, walled, qoryPath, QORY_READ_MS, QORY_PUSH_MS, QORY_TITLE, qoryOutput,
+  workItemShow, folderOf, artifactFolder, withLock,
 };
