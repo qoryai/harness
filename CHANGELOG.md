@@ -4748,6 +4748,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `( )`, a space or `'`, such as `app/[locale]/page.test.tsx`, and put it in the command in
   quotes. Before, they refused such a path, and a failed test in such a file did not run again
   alone. A path that starts with `-` is still refused.
+- The Files of a deliverable in the build plan take a folder with `[ ]` or `( )`, such as
+  `app/[locale]/page.tsx` or `app/(shop)/`. Before, the plan check refused such a path.
 - Each targeted row of a `run targeted` has the whole limit of the targeted checks. Before,
   the rows shared one limit, so a slow row left the rows after it no time to run.
 - `freeze` of a deliverable commits a step that deletes a file that an earlier step of the

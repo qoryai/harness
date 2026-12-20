@@ -25,9 +25,11 @@ module.exports = (lib) => {
 
   const FILE = 'build-plan.md';
 
-  // A path of the Files cell: parts of letters, digits and . _ @ + -, separated by /, none
-  // of them . or .., the first not starting with -. A folder ends with /.
-  const PART = /^[A-Za-z0-9._@+][A-Za-z0-9._@+-]*$/;
+  // A path of the Files cell: parts of letters, digits and . _ @ + - [ ] ( ), separated by
+  // /, none of them . or .., the first not starting with -, so that a folder such as [id] or
+  // (shop) of a web framework fits. A folder ends with /. Each reader compares the paths as
+  // they are, and git reads them as literal paths (lib/git.cjs).
+  const PART = /^[A-Za-z0-9._@+[\]()][A-Za-z0-9._@+[\]()-]*$/;
 
   // A path of a folder of the run other than the working folder: `<name>: <path>`, the form of
   // qory's file references (docs/run.md, "change_requests"). A name has lower-case letters

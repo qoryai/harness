@@ -1631,6 +1631,26 @@ test('scope: a change outside the deliverable\'s scope fails, one inside passes'
   ]);
 });
 
+test('scope: a Files path with [ ] matches only that path, not the paths of the glob', () => {
+  const plan = PLAN().replace('`src/a.js`, `lib/`', '`app/[locale]/page.tsx`, `app/(shop)/`');
+  const dir = checkout(plan);
+  write(dir, 'app/[locale]/page.tsx', 'export default 1;\n');
+  write(dir, 'app/(shop)/cart.tsx', 'export default 2;\n');
+  assert.equal(call(dir, ['scope', 'deliverable:d-1']).status, 0);
+  // app/l/page.tsx matches the glob app/[locale]/page.tsx, and is outside the scope.
+  write(dir, 'app/l/page.tsx', 'export default 3;\n');
+  const got = call(dir, ['scope', 'deliverable:d-1']);
+  answered(got);
+  assert.deepEqual(got.lines.slice(0, 1), ['Undo the change to "app/l/page.tsx", or end the ' +
+    'step as failed: it is outside the scope.']);
+  // freeze commits the paths of the Files, and git reads them as they are.
+  fs.rmSync(path.join(dir, 'app/l'), { recursive: true });
+  const frozen = call(dir, ['freeze', 'deliverable:d-1']);
+  assert.equal(frozen.status, 0, frozen.out);
+  assert.equal(sh(dir, 'show', '--name-only', '--format=', 'HEAD'),
+    'app/(shop)/cart.tsx\napp/[locale]/page.tsx');
+});
+
 test('scope: harness files count as any path, and .qory and an untracked result file as none', () => {
   const dir = checkout();
   fs.writeFileSync(path.join(dir, '.gitignore'), '');
@@ -5060,6 +5080,10 @@ test('the build plan check refuses a Files cell that is no list of paths', () =>
   for (const cell of ['', '`a b.js`', '../x', '/etc/x', 'a//b', '-x', 'src/*.js']) {
     assert.notEqual(filesCell(cell).problem, null, cell);
   }
+  // A folder of a web framework, such as [locale] or (shop), is a part of a path.
+  const framework = filesCell('`app/[locale]/page.tsx`, `app/(shop)/cart.tsx`, app/[id]/');
+  assert.deepEqual([framework.paths, framework.problem],
+    [['app/[locale]/page.tsx', 'app/(shop)/cart.tsx', 'app/[id]/'], null]);
 });
 
 // ---- the start of the run, --artifacts and --plan ----------------------------------------
