@@ -38,6 +38,10 @@
 // it (idHistory of lib/documents.cjs), but for a member's undo of the record of its removal:
 // that answer opens its return with the words that it had, as undoneBack reads it.
 //
+// The check Person. No version changes a check to or from Person, not even with a tick, an
+// answer or a record: the lock, the build plan and Build leave out a criterion that a member
+// judges. A fix point of a person's comment adds no criterion with that check.
+//
 // A record of a change. A record of a kind with opens in the data of the registry, such as
 // the criterion of change-kinds.json (lib/change-records.cjs of core), opens a change of the
 // words of the criterion of its about, when the run decided it after the newest approval, no
@@ -438,6 +442,17 @@ module.exports = (lib) => {
       read = fromShow(context);
       if (!locked()) return;
     }
+    // A criterion that a member judges keeps the check Person, and no other gets it: no run
+    // moves a criterion into or out of the lock, not even one a member ticked or answered.
+    const [wasPerson, nowPerson] = [demos(newest.text, true), demos(text, true)];
+    const moved = changed.filter((id) => wasPerson.has(id) !== nowPerson.has(id));
+    if (moved.length) {
+      const one = moved.length === 1;
+      run.find(`Keep the ${one ? 'check' : 'checks'} of ${listed(moved)} as version ` +
+        `${newest.number} has ${one ? 'it' : 'them'}.\nIn this stage a run never changes a ` +
+        'check to or from Person, not even for a criterion a member ticked or answered.\n' +
+        `This version changes ${listed(moved, true)}.`);
+    }
     const notes = push ? lib.workItemNotes(context) : { notes: read.notes };
     if (notes.why !== undefined || !Array.isArray(notes.notes)) {
       run.find(`${step}\nThe check could not read the notes on the work item, so it cannot ` +
@@ -445,7 +460,7 @@ module.exports = (lib) => {
       return;
     }
     const ticked = ticksOf(notes.notes);
-    let open = changed.filter((id) => !ticked.has(id));
+    let open = changed.filter((id) => !ticked.has(id) && !moved.includes(id));
     if (!open.length && !added.length) return;
     if (lib.countedOf(context, 'questions').length &&
       context.newest('questions', 'questions.json') === null) {
@@ -459,13 +474,14 @@ module.exports = (lib) => {
     // Each added criterion needs an opening of its own: one of the points that add a
     // criterion, in the order of the file.
     // A point of a person's comment that adds a criterion opens the one of its item, when
-    // tests check it: no run writes a demo scenario for a new criterion.
+    // tests check it: no run writes a demo scenario for a new criterion, and no run puts a
+    // new criterion in the hands of a member.
     const asks = asked(context);
     const was = demos(newest.text);
     const now = demos(text);
+    const tests = (id) => !now.has(id) && !nowPerson.has(id);
     // A removed criterion that a member's undo of its removal brings back needs no point.
-    const rest = added.filter((id) => !(asks.adds.has(id) && !now.has(id)) &&
-      !answers.back(id));
+    const rest = added.filter((id) => !(asks.adds.has(id) && tests(id)) && !answers.back(id));
     const fresh = rest.slice(rest.length ? addedBy(context, newest.text) : 0);
     if (fresh.length) {
       const it = fresh.length === 1 ? 'it' : 'each';
@@ -473,7 +489,7 @@ module.exports = (lib) => {
         'adds it.\nIn this stage a run adds one criterion for each point of the feedback ' +
         'that adds one, from a member\'s note or answer. A tick or a record of a change ' +
         `adds none.\n${RECORDED_BY} also adds the criterion of the item of a fix point ` +
-        'that adds one, with Tests as its check.\n' +
+        'that adds one. Tests is the only check it may give that criterion.\n' +
         `This version adds ${listed(fresh, true)}.`);
     }
     if (!open.length) return;
@@ -485,12 +501,10 @@ module.exports = (lib) => {
     const scenes = recorded.shown.size ? scenarioOf(context) : new Map();
     const tied = (id) => [...(recorded.shown.get(scenes.get(now.get(id))) || [])]
       .some((run) => recorded.ids.get(id).has(run));
-    // A criterion that a member judges keeps the check Person, and no other gets it: a record
-    // never moves a criterion into or out of the lock.
-    const [wasPerson, nowPerson] = [demos(newest.text, true), demos(text, true)];
-    const follows = (id) => (wasPerson.has(id) || nowPerson.has(id)
-      ? wasPerson.has(id) && nowPerson.has(id)
-      : (!was.has(id) && !now.has(id)) || (was.get(id) === now.get(id) && tied(id)));
+    // A criterion with the check Person kept it (moved), and its record opens a change of
+    // its words.
+    const follows = (id) => nowPerson.has(id) ||
+      (!was.has(id) && !now.has(id)) || (was.get(id) === now.get(id) && tied(id));
     // The record of a criterion that a point added is later than the version that added
     // it, so it opens no change of its words: a second record does. A record that is later
     // than a comment that removes the criterion is the record of that removal, and opens
@@ -524,7 +538,7 @@ module.exports = (lib) => {
       'also change the words of a criterion, once the questions have the record of that ' +
       'change, but never a criterion whose change a member undid.\nFor a criterion that a ' +
       'demo checks, the questions also need the record of the change of its demo scenario, ' +
-      'and its check stays as it is.\nA record never changes a check to or from Person.\n' +
+      'and its check stays as it is.\n' +
       `${RECORDED_BY} removes a criterion only with the ` +
       'record of the removal and a fix point of a person\'s comment that removes it.\n' +
       `This version changes ${listed(open, true)}.`);

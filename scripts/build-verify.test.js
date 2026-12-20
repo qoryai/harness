@@ -6612,6 +6612,11 @@ const UNTICKED = (ids) => new RegExp(`^Leave ${ids} as version \\d+ has (it|them
   'question about each: a member\'s answer lets the run change it\\. In this stage a run may ' +
   'change only');
 
+// MOVED matches the finding of a version that changes the check of ids to or from Person.
+const MOVED = (ids) => new RegExp(`^Keep the checks? of ${ids} as version \\d+ has (it|them)\\. ` +
+  'In this stage a run never changes a check to or from Person, not even for a criterion a ' +
+  `member ticked or answered\\. This version changes ${ids}\\.`);
+
 // AGAIN is the start of a finding of a push that could not read what the limit reads.
 const AGAIN = 'Push again; if it fails again, tell the person who runs Qory\\. ';
 
@@ -6890,11 +6895,19 @@ test('a record of a changed criterion after the approval opens that criterion', 
   // A member who picked the change keeps it open.
   storeRecord(root, answered(RECORD_WHAT));
   accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
-  // A record never moves a criterion out of the lock: Tests to Person stays closed.
-  // Catches: a Tests criterion that a record turns into one that no check proves.
+  // No run moves a criterion out of the lock: Tests to Person stays closed, with a record,
+  // and with a member's tick too.
+  // Catches: a Tests criterion that a run turns into one that no check proves.
   const judged = reworded(['ac-4']);
   criterionOf(judged.criteria, 'ac-4').check = 'Person';
-  fails(pushCriteria(root, judged, BY_PLAN), UNTICKED('ac-4'));
+  const moved = pushCriteria(root, judged, BY_PLAN);
+  fails(moved, MOVED('ac-4'));
+  assert.doesNotMatch(moved.out, /Leave ac-4/);
+  const ticked = { ...BY_PLAN, notes: [NOTE('gd_a', ['ac-3', 'ac-4'])] };
+  fails(pushCriteria(root, judged, ticked), MOVED('ac-4'));
+  criterionOf(judged.criteria, 'ac-3').check = 'Person';
+  fails(pushCriteria(root, judged, ticked), MOVED('ac-3 and ac-4'));
+  accepted(pushCriteria(root, reworded(['ac-3', 'ac-4']), ticked));
 });
 
 test('a record opens a criterion only for plan-implementation, and never its removal', () => {
@@ -7241,11 +7254,15 @@ test('a fix point that adds a criterion opens the criterion of its item for plan
     fails(limit(withAdded(['ac-5', 'ac-6'])), ADDED('ac-6'));
     const told = limit(withAdded(['ac-6'])).lines;
     assert.ok(told.includes('  plan-implementation also adds the criterion of the item of a fix ' +
-      'point that adds one, with Tests as its check.'), told.join('\n'));
-    // A demo checks no criterion that a point adds.
-    const shown = withAdded(['ac-5']);
-    criterionOf(shown.criteria, 'ac-5').check = 'Demo: Read the hours';
-    fails(limit(shown), ADDED('ac-5'));
+      'point that adds one. Tests is the only check it may give that criterion.'),
+    told.join('\n'));
+    // A demo checks no criterion that a point adds, and no member judges one.
+    // Catches: a run that adds a criterion out of the lock, which no check proves.
+    for (const check of ['Demo: Read the hours', 'Person']) {
+      const shown = withAdded(['ac-5']);
+      criterionOf(shown.criteria, 'ac-5').check = check;
+      fails(limit(shown), ADDED('ac-5'));
+    }
     // A fix point with no `criterion`, one that removes, a point of another sort and one of
     // the demo scenarios add none.
     for (const point of [{ item: 'ac-5' }, { item: 'ac-5', criterion: 'remove' },
