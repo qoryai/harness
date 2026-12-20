@@ -970,14 +970,18 @@ module.exports = (lib) => {
   }
 
   // criterialess reports whether the work item has no acceptance criteria that count, as
-  // changeDescription reads them, whatever its origin. Verify reads it: there a work item with
-  // none is one from a change request, or one of the fast track that Explore gave no criteria,
-  // before 1333. Build keeps changeDescription, so the pictures of the fast track stay. With
-  // no index.json, nothing is known: false, so that the read of the criteria stops.
+  // changeDescription reads them, and is one from a change request or one of the fast track,
+  // which a version of the build ledger by implement-fast-track shows: Explore gave it no
+  // criteria, before 1333. Verify reads it. Build keeps changeDescription, so the pictures of
+  // the fast track stay. With no index.json, nothing is known: false, so that the read of the
+  // criteria stops.
   function criterialess(context) {
     if (!context.index) return false;
-    return !context.index.artifacts.some((one) => one.type === 'acceptance-criteria' &&
+    const criteria = context.index.artifacts.some((one) => one.type === 'acceptance-criteria' &&
       one.versions.some((version) => version.cancelled !== true || gateApproved(version)));
+    const fast = context.counts('build-ledger').some(({ writer }) => isObject(writer) &&
+      writer.workflow === 'implement-fast-track');
+    return !criteria && (takenIn(context) !== null || fast);
   }
 
   // criteriaStop returns the target of criteriaTarget, or null after one finding. With no

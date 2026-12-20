@@ -2198,22 +2198,53 @@ test('verification push: the pictures of the pages of a met row are judged again
   assert.match(refused.out, /The proof of ac-1 in verification\.json is not the film or picture/);
 });
 
-test('a fast-track work item with no criteria, from before Explore wrote them, gets the empty ' +
-  'verification', () => {
-  const wk = work({ ...noSteps, served: (store) => {
-    takenIn()(store);
+// Explore writes the criteria of the fast track with no spec: their check and push read none.
+test('Explore: the criteria of a fast-track proposal pass check and push with no spec', () => {
+  const wk = work({ ...noSteps });
+  for (const store of [wk.store, wk.server]) {
+    for (const name of ['acceptance-criteria', 'spec', 'spec.md']) {
+      fs.rmSync(path.join(store, name), { recursive: true, force: true });
+    }
     const file = path.join(store, 'index.json');
     const index = JSON.parse(fs.readFileSync(file, 'utf8'));
-    index.artifacts = index.artifacts.filter((one) => one.type !== 'change-description');
+    index.artifacts = index.artifacts.filter((one) =>
+      !['acceptance-criteria', 'spec'].includes(one.type));
     write(file, index);
-  } });
-  const got = bare(wk);
-  assert.equal(got.status, 0, got.out + got.err);
-  const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  }
+  const draft = path.join(wk.store, 'acceptance-criteria.json');
+  fs.copyFileSync(path.join(TESTDATA, 'acceptance-criteria.json'), draft);
+  const checked = call(wk, ['check', 'acceptance-criteria', draft]);
   assert.equal(checked.status, 0, checked.out + checked.err);
-  const pushed = call({ ...wk, dir: wk.server }, ['push', 'verification',
-    path.join(wk.store, 'verification.json')]);
+  const pushed = call({ ...wk, dir: wk.server }, ['push', 'acceptance-criteria', draft]);
   assert.equal(pushed.status, 0, pushed.out + pushed.err);
+});
+
+// A fast-track work item is one with a version of the build ledger by implement-fast-track
+// (criterialess of lib/build.cjs). Another work item with no criteria is no such one: its
+// verification waits for approved criteria.
+test('a fast-track work item with no criteria, from before Explore wrote them, gets the empty ' +
+  'verification', () => {
+  for (const workflow of ['implement-fast-track', 'implement-plan']) {
+    const wk = work({ ...noSteps, served: (store) => {
+      takenIn()(store);
+      const file = path.join(store, 'index.json');
+      const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+      index.artifacts = index.artifacts.filter((one) => one.type !== 'change-description');
+      index.artifacts.push(listing('build-ledger', 'main', [stored('av_bl1', 1,
+        { writer: { kind: 'run', run_id: 'run_b', workflow } })]));
+      write(file, index);
+    } });
+    const got = bare(wk);
+    const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+    const pushed = call({ ...wk, dir: wk.server }, ['push', 'verification',
+      path.join(wk.store, 'verification.json')]);
+    if (workflow === 'implement-fast-track') {
+      for (const one of [got, checked, pushed]) assert.equal(one.status, 0, one.out + one.err);
+    } else {
+      assert.notEqual(checked.status, 0, checked.out);
+      assert.match(checked.out, /no approved acceptance criteria/);
+    }
+  }
 });
 
 // ---- The skill workflow-verify-implementation ---------------------------------------------------

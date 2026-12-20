@@ -576,7 +576,7 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:289-290`, `:380-381`,
-`skills/running-a-software-workflow/lib/build.cjs:1142-1239`, `:1241-1268`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1147-1244`, `:1246-1273`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence and
 proof of each matrix row, the cause of each criterion with the check `Tests` that is not
 met, and the failed scenarios
@@ -647,7 +647,8 @@ whose proof or evidence differs from what `matrix` writes for it
 `matrix --no-criteria` is for a work item with no acceptance criteria
 (`criterialess` of `skills/running-a-software-workflow/lib/build.cjs`), which has no
 lock: one taken in from a change request, or one of the fast track that Explore gave no
-criteria, from before Explore wrote them. It writes the verification with an empty
+criteria, from before Explore wrote them. A version of the build ledger by
+`implement-fast-track` shows the fast track. It writes the verification with an empty
 `matrix`, the failed scenarios, and no `criteria_version`, and the record with the lock
 `null`
 (`skills/running-a-software-workflow/verbs/matrix.cjs:253-259`). `check verification` of
@@ -660,7 +661,7 @@ need no lock, so qory runs no check before the session, and the run has no
 snapshot alone, and refuses a version with a `Tests` criterion. `matrix --no-lock` gives
 each Demo and Person criterion its state as `matrix --version` does, and writes the record
 with the lock `null`
-(`skills/running-a-software-workflow/lib/build.cjs:1201-1260`,
+(`skills/running-a-software-workflow/lib/build.cjs:1206-1265`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:275-290`, `:392-400`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
