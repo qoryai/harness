@@ -12480,7 +12480,7 @@ test('end: with an outbox, the third failed check writes fault.json in place of 
     'fault.json in the outbox, and the session ends with no verdict.'), third.out);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
     reason: 'The run stopped at the end check, because the session could not fix this in 3 ' +
-      `checks: ${NO_POINT_LINE}` });
+      `checks: ${NO_POINT_LINE}`, module: 'core' });
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   assert.deepEqual(verdicts(qory.args), []);
 });
@@ -13148,18 +13148,24 @@ test('end: the third failed check runs the verdict escalate, whatever qory.workf
 
 // faultRun makes a run whose spec draft breaks a rule and whose reviewers returned no reports,
 // the findings that follow when a step stops early, or with clean a run with no finding, and
-// an inputs.json with qory.outbox. With reason, the session wrote fault.json with it to the
-// artifact folder. It returns the folder, the outbox, the inputs file, the calls of the stub
-// qory, by default one that recorded no verdict, and run, which runs end with that inputs.json.
-function faultRun(reason, { clean = false, qory = stub() } = {}) {
+// an inputs.json with qory.outbox, and qory.workflow when workflow is given. With reason, the
+// session wrote fault.json with it and module SESSION_MODULE to the artifact folder. It returns
+// the folder, the outbox, the inputs file, the calls of the stub qory, by default one that
+// recorded no verdict, and run, which runs end with that inputs.json.
+// SESSION_MODULE is the module that a session writes to fault.json: qory.workflow.module of its
+// inputs.json.
+const SESSION_MODULE = 'software-factory';
+
+function faultRun(reason, { clean = false, qory = stub(), workflow } = {}) {
   const root = clean ? fixture() : fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, clean ? {}
     : { 'write-requirements-1-spec-reviewer': 1, 'write-requirements-1-questions-reviewer': 1 });
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
   const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
-  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
-  if (reason !== undefined) write(root, 'fault.json', { reason });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox,
+    ...(workflow ? { workflow } : {}) } });
+  if (reason !== undefined) write(root, 'fault.json', { reason, module: SESSION_MODULE });
   const { args, env } = qory;
   const run = () => call({ cwd: tmp, plugin: RUN_PLUGIN, env }, ['end', root, '--inputs', inputs]);
   return { root, outbox, inputs, args, run };
@@ -13167,8 +13173,9 @@ function faultRun(reason, { clean = false, qory = stub() } = {}) {
 
 // stopsOnFault checks that end, with the fault.json of reason in the artifact folder, checks no
 // draft or report, runs no verdict, writes no points.json and writes fault.json with that reason
-// to the outbox. end runs twice: as the session runs it after it writes fault.json, also on a
-// runtime with no end hook, and as the end hook runs it later, which changes nothing.
+// and the session's module to the outbox. end runs twice: as the session runs it after it writes
+// fault.json, also on a runtime with no end hook, and as the end hook runs it later, which
+// changes nothing.
 function stopsOnFault(reason) {
   const { root, outbox, args, run } = faultRun(reason);
   const result = run();
@@ -13176,7 +13183,7 @@ function stopsOnFault(reason) {
   assert.deepEqual(result.lines, ['Checked fault.json, so the run stops: wrote it to the ' +
     'outbox, and the session ends with no verdict.']);
   const file = path.join(outbox, 'fault.json');
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { reason });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { reason, module: SESSION_MODULE });
   const bytes = fs.readFileSync(file);
   const counter = path.join(root, '.reports', 'end.json');
   const before = fs.existsSync(counter) && fs.readFileSync(counter, 'utf8');
@@ -13229,7 +13236,7 @@ test('end: with fault.json, end skips the findings that follow a stop', () => {
   older(root);
   passes(run());
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
-    { reason });
+    { reason, module: SESSION_MODULE });
   assert.deepEqual(verdicts(args), []);
 });
 
@@ -13237,12 +13244,21 @@ test('end: a script puts the reason of fault.json on one line, or writes the fix
   const unread = 'The run stopped at the end check, because the fault.json that the session ' +
     'wrote breaks its form, so the reason of the stop is lost.';
   const long = `${'x'.repeat(249)}...${'x'.repeat(248)}`;
-  for (const [text, reason] of [
-    [JSON.stringify({ reason: 'The run stopped at the push,\nbecause the store failed.' }),
-      'The run stopped at the push, because the store failed.'],
-    [JSON.stringify({ reason: 'x'.repeat(501) }), long],
-    [JSON.stringify({ reason: '' }), unread],
+  // The module of the session's file stays, also with no reason. With no module of 1 to 64
+  // characters, end writes qory.workflow.module of the inputs file, and core, the module of its
+  // code, when the inputs file has none, as here.
+  const module = SESSION_MODULE;
+  for (const [text, reason, written = 'core'] of [
+    [JSON.stringify({ reason: 'The run stopped at the push,\nbecause the store failed.', module }),
+      'The run stopped at the push, because the store failed.', module],
+    [JSON.stringify({ reason: 'x'.repeat(501), module }), long, module],
+    [JSON.stringify({ reason: 'The run stopped.', module: 'm'.repeat(64) }), 'The run stopped.',
+      'm'.repeat(64)],
+    [JSON.stringify({ reason: '', module }), unread, module],
     [JSON.stringify({ reason: 'The run stopped.', step: 'push' }), 'The run stopped.'],
+    [JSON.stringify({ reason: 'The run stopped.', module: '' }), 'The run stopped.'],
+    [JSON.stringify({ reason: 'The run stopped.', module: 'm'.repeat(65) }), 'The run stopped.'],
+    [JSON.stringify({ reason: 'The run stopped.', module: 7 }), 'The run stopped.'],
     [JSON.stringify(['The run stopped.']), unread],
     ['not json', unread],
   ]) {
@@ -13253,9 +13269,25 @@ test('end: a script puts the reason of fault.json on one line, or writes the fix
     assert.equal(result.lines.at(-1), 'Checked fault.json, so the run stops: wrote it to the ' +
       'outbox, and the session ends with no verdict.');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
-      { reason }, text);
+      { reason, module: written }, text);
     assert.deepEqual(verdicts(args), []);
     assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  }
+});
+
+test('end: a fault.json in the older form gets the module of the workflow in the inputs', () => {
+  // A session that wrote {"reason"} alone: end writes qory.workflow.module of the inputs file.
+  for (const [text, reason] of [
+    [JSON.stringify({ reason: 'The run stopped.' }), 'The run stopped.'],
+    ['not json', 'The run stopped at the end check, because the fault.json that the session ' +
+      'wrote breaks its form, so the reason of the stop is lost.'],
+  ]) {
+    const { root, outbox, run } = faultRun(undefined,
+      { workflow: { name: 'write-requirements', module: 'requirements' } });
+    fs.writeFileSync(path.join(root, 'fault.json'), text);
+    passes(run());
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+      { reason, module: 'requirements' }, text);
   }
 });
 
@@ -13268,7 +13300,7 @@ test('end: an outputs.json that the setup left missing stops the run with fault.
   assert.match(result.lines.at(-1), /so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')), {
     reason: 'The run stopped at the end check of its outputs, because there is no ' +
-      'outputs.json beside the inputs file.' });
+      'outputs.json beside the inputs file.', module: 'core' });
   assert.deepEqual(verdicts(args), []);
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
   // The next end check reads that fault.json and lets the session end.
@@ -13302,8 +13334,10 @@ test('end: an agent that fails the end check three times stops the run with faul
   assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
   assert.deepEqual(verdicts(args), []);
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
-  assert.match(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
+  const stopped = JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8'));
+  assert.match(stopped.reason,
     /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
+  assert.equal(stopped.module, 'core');
 });
 
 // A judging session records passed before it ends. qory reads fault.json once the session ends,
@@ -13319,8 +13353,10 @@ test('end: after a recorded passed, the third failed check stops the run with fa
   assert.match(third.lines.at(-1), /; check 3 of 3, so the run stops: wrote fault\.json in the outbox, and the session ends with no verdict\.$/);
   assert.deepEqual(verdicts(args), []);
   assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
-  assert.match(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')).reason,
+  const stopped = JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8'));
+  assert.match(stopped.reason,
     /^The run stopped at the end check, because the session could not fix this in 3 checks: /);
+  assert.equal(stopped.module, 'core');
 });
 
 test('end: with no inputs file or no outbox, a fault.json changes nothing', () => {
@@ -13393,14 +13429,13 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   const text = fs.readFileSync(path.join(MODULES, 'core/skills/running-a-workflow/SKILL.md'),
     'utf8').replace(/\s+/g, ' ');
   assert.ok(text.includes('To stop the run with a line: when `qory.outbox` of the input file ' +
-    'is an absolute path, write the line to `<folder>/fault.json` as `{"reason": "<the line>"}`, ' +
-    'in place of any file there, and run `<skill folder>/checks.cjs end <folder> --inputs ' +
-    '<input file>`.'));
+    'is an absolute path, write the line to `<folder>/fault.json` as `{"reason": "<the line>", ' +
+    '"module": "<qory.workflow.module of the input file>"}`, in place of any file there, and ' +
+    'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`.'));
   // A checks script that cannot run cannot run end either, nor can the end hook: the line goes
   // to the outbox folder, where qory reads it.
-  assert.ok(text.includes('When the checks script cannot run, write it as `{"reason": "<the ' +
-    'line>"}` to `fault.json` in the folder `qory.outbox` of the input file instead, and run ' +
-    'no `end`.'));
+  assert.ok(text.includes('When the checks script cannot run, write that JSON to `fault.json` ' +
+    'in the folder `qory.outbox` of the input file instead, and run no `end`.'));
   // A start that fails and a Blocked: line of no known form are faults of the platform, not
   // decisions for a member: they stop the run as the checks script does, and no point tells
   // the member to reach the person who runs Qory.
@@ -13462,8 +13497,9 @@ test('Failures: rules or a checks script that cannot load write fault.json to th
   const dir = path.join(MODULES, 'software-factory/skills');
   const read = (name) => fs.readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8')
     .replace(/\s+/g, ' ');
-  const WRITE = ', after you write it as `{"reason": "<the line>"}` to `fault.json` in the ' +
-    'folder `qory.outbox` of the input file when that is an absolute path.';
+  const WRITE = ', after you write it as `{"reason": "<the line>", "module": ' +
+    '"<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox` ' +
+    'of the input file when that is an absolute path.';
   const START = /end the session with "The run could not load the rules it needs[^"]*"/g;
   const workflows = fs.readdirSync(dir).filter((name) => name.startsWith('workflow-'));
   const reviews = ['workflow-review-fast-track', 'workflow-review-implementation',
@@ -13624,7 +13660,7 @@ test('end: a fault.json with a line break ends with exactly one of a fault or an
   passes(follows.run());
   passes(follows.run());
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(follows.outbox, 'fault.json'), 'utf8')),
-    { reason: fixed });
+    { reason: fixed, module: 'core' });
   assert.deepEqual(verdicts(follows.args), []);
   assert.equal(fs.existsSync(path.join(follows.root, 'points.json')), false);
   // A session that ended as "Points" and stored escalate: the end hook then finds it, and
@@ -13662,7 +13698,7 @@ test('end: a registry that cannot load stops no fault.json from reaching the out
   passes(result);
   assert.match(result.lines.at(-1), /^Checked fault\.json, so the run stops: /);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
-    { reason });
+    { reason, module: SESSION_MODULE });
   // Without fault.json, the registry still stops end with exit 3.
   fs.rmSync(path.join(root, 'fault.json'));
   fs.rmSync(path.join(outbox, 'fault.json'));
@@ -13734,8 +13770,9 @@ test('Failures: an exit 1 of the checks script writes fault.json to the outbox, 
   // outbox folder, so its exit 1 stays a point.
   const skill = (name) => fs.readFileSync(path.join(MODULES, 'software-factory', 'skills', name,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
-  const WRITE = ', after you write it as `{"reason": "<the line>"}` to `fault.json` in the ' +
-    'folder `qory.outbox` of the input file when that is an absolute path.';
+  const WRITE = ', after you write it as `{"reason": "<the line>", "module": ' +
+    '"<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox` ' +
+    'of the input file when that is an absolute path.';
   for (const [name, text] of [
     ['running-a-software-workflow', 'When `changes` exits with 1, end the session with "The ' +
       'run stopped at the comparison of the criteria with the acceptance lock, because its ' +
@@ -14079,7 +14116,8 @@ test('end-gate writes fault.json when the end check crashes, or exits 2 or 3', (
     const result = run();
     assert.equal(result.status, status, result.text);
     assert.equal(result.text.split('\n').at(-1), wrote);
-    const { reason } = readFault(file);
+    const { reason, module } = readFault(file);
+    assert.equal(module, 'core');
     assert.ok(reason.startsWith(start), reason);
     if (typeof cause === 'string') assert.equal(reason.slice(start.length), cause);
     else assert.match(reason.slice(start.length), cause);
@@ -14208,7 +14246,7 @@ test('end-gate writes fault.json after a failed end call, and none after Points'
       'if (require.main === module) process.exitCode = exports.main();\n', 3],
   ]) {
     const run = gateHome(script, status);
-    write(run.root, 'fault.json', { reason });
+    write(run.root, 'fault.json', { reason, module: SESSION_MODULE });
     const own = spawnSync(process.execPath, [run.checks, 'end', run.root, '--inputs', run.inputs],
       { cwd: run.work, env: run.env, encoding: 'utf8' });
     assert.notEqual(own.status, 0, own.stdout + own.stderr);

@@ -11,8 +11,9 @@ Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workfl
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `implement-fast-track`,
 and `<output>` is `build-report`, in plain words "build report". Without one, start nothing
 and end the session with "The run could not load the rules it needs, so it changed no
-code.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
-`qory.outbox` of the input file when that is an absolute path.
+code.", after you write it as `{"reason": "<the line>", "module": "<qory.workflow.module of
+the input file>"}` to `fault.json` in the folder `qory.outbox` of the input file when that
+is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file, and `<in>` its folder. `<start>` is the folder in

@@ -2898,7 +2898,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   at <commit>." The check of a verification compares each evidence and proof with the
   record of `matrix`, and a push compares the proof of each met demo row with the demo
   evidence.
-
+- `fault.json` has a required `module` beside `reason`: the name of the module whose code
+  wrote the fault, so the log of a stopped run shows where the defect is. The end check and
+  the end gate write `core`, the app check of `software-factory` writes `software-factory`,
+  and a session writes `qory.workflow.module` of `inputs.json`. The end check keeps the
+  module of a `fault.json` that the session wrote. When that file has no module, the end
+  check writes `qory.workflow.module` of `inputs.json`, else `core`. This needs a qory whose
+  fault schema takes `module` and that writes `qory.workflow.module`.
 - Specs and proposals read as short points in place of tables. A spec opens with a summary
   of two or three sentences with the key words in bold, and each part is short points, one
   rule each. A change to something that exists reads in its point as old → new, such as

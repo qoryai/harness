@@ -251,7 +251,9 @@ function stops(one, cause) {
   assert.match(found.text, /^Fix the outputs file of the run\.\n/m);
   assert.match(found.text, /so the run stops: wrote fault\.json in the outbox/);
   assert.doesNotMatch(found.text, /<outbox>/);
-  const { reason } = JSON.parse(fs.readFileSync(path.join(one.outbox, 'fault.json'), 'utf8'));
+  const { reason, module } = JSON.parse(fs.readFileSync(path.join(one.outbox, 'fault.json'),
+    'utf8'));
+  assert.equal(module, 'core');
   const start = 'The run stopped at the end check of its outputs, because ';
   assert.ok(reason.startsWith(start), reason);
   if (typeof cause === 'string') assert.equal(reason.slice(start.length), cause);
