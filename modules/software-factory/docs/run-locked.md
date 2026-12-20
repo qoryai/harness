@@ -112,7 +112,7 @@ another folder of the run is the head of that folder when the checks were locked
   (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1911-1915`). Any other lock
   that records no `build_plan` fails `lock --verify` with "Lock the checks again: the lock
   records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2263-2273`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2277-2287`).
 
 ## The cache of the lock
 

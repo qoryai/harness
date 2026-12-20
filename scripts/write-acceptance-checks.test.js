@@ -1184,6 +1184,19 @@ test('a fast-track session locks its checks by the commands of the approved prop
   const later = call('changes');
   assert.equal(later.status, 0, later.out + later.err);
   assert.deepEqual(later.lines, ['No criterion changed since acceptance-lock version 1.']);
+  // lock --verify reads the proposal that qory pulled at the start, not the one in the artifact
+  // folder, which a session can write.
+  const pinned = fresh('pinned');
+  fs.cpSync(w.artifacts, pinned, { recursive: true });
+  for (const file of [w.inputs, path.join(w.home, 'inputs.json')]) {
+    const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+    inputs.qory.start_artifacts = pinned;
+    fs.writeFileSync(file, JSON.stringify(inputs));
+  }
+  const written = path.join(w.artifacts, 'proposal/main/v1/proposal.md');
+  fs.writeFileSync(written, FAST.replace('reports/junit.xml', 'reports/other.xml'));
+  const kept = call('lock', '--verify');
+  assert.equal(kept.status, 0, kept.out + kept.err);
 });
 
 // The commits of a fast track's checks become the run's start, which implement-fast-track's

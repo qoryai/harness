@@ -2075,6 +2075,20 @@ module.exports = (lib) => {
     return lib.planAt(lib.artifactFolder(pinned), pinned, number);
   }
 
+  // fastOf returns the plan of the fast track (fastPlan of lib/plan.cjs) from the approved
+  // proposal where planOf reads a build plan: the folder of qory.start_artifacts in a run,
+  // which no agent writes, and store, the folder of the lock, outside a run.
+  function fastOf(io, store) {
+    const track = starts.runTrack(io, 'lock --verify');
+    let folder = store;
+    if (starts.runId(io, 'lock --verify')) {
+      const { start } = starts.homeStart(io, undefined, undefined, 'lock --verify');
+      if (start.artifacts === null) return null;
+      folder = lib.artifactFolder(starts.planIo(io, undefined, start));
+    }
+    return lib.fastPlan(new Context(folder, 'check', io.home), track);
+  }
+
   // verifyManifest returns the findings of lock --verify on step_manifest of data, the stored
   // lock: none when it passes the schema and the rules of manifestProblem, and is what
   // manifestOf computes from data, with the minutes and the bases of further repositories
@@ -2264,8 +2278,8 @@ module.exports = (lib) => {
     const number = isObject(data) && isObject(data.build_plan) ? data.build_plan.version : null;
     // On the fast track the lock records no build plan, and its manifest comes from the
     // commands of the approved proposal.
-    const fast = isObject(data) && data.build_plan === undefined && store ? lib.fastPlan(
-      new Context(store, 'check', io.home), starts.runTrack(io, 'lock --verify')) : null;
+    const fast = isObject(data) && data.build_plan === undefined && store
+      ? fastOf(io, store) : null;
     if (fast) return verifyManifest(data, io, fast);
     if (!Number.isInteger(number)) {
       return [[`${AGAIN}the lock records no build plan.`, 'The step manifest of the lock ' +
