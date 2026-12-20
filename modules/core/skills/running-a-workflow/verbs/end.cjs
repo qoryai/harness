@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  Missing, Run, isObject, parseJson, plural, qoryOutput, qoryPath, readFile, sha256, short,
-  workItemShow, writeJson,
+  Missing, QORY_READ_MS, Run, isObject, parseJson, plural, qoryOutput, qoryPath, readFile, sha256,
+  short, workItemShow, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { allowed, checkFiles } = require('../lib/drafts.cjs');
@@ -280,7 +280,7 @@ function newerThan(root, file, types) {
 // of lib/lock-cache.cjs, which a process of an agent can write.
 function storedVerdict(io, qory, hidden, known = null) {
   const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
-    { env: io.env, encoding: 'utf8', timeout: 20000 });
+    { env: io.env, encoding: 'utf8', timeout: QORY_READ_MS });
   const exited = (args, ran) => `qory ${args} ` +
     (ran.error ? `could not run: ${ran.error.message}` : `exited ${ran.status}`);
   let id = known;
@@ -486,10 +486,11 @@ function end(io, folder) {
   // workflow whose stack entry sets judges: false, which records no other verdict: end cannot
   // tell whether the run goes round, so a member decides. With QORY_SESSION, end pulls the verdict
   // again after it, with the run's id of the first lookup, and saves end.json with failed, so
-  // that seen has that version too. So one end call runs at most one work-item show and two
-  // pulls of 20 s each, besides the verdict, and the checks at the end at most one pull of 5 s
-  // for each rule of a module that runs one, such as a pull of the questions, within the
-  // time of the end hook. When the first lookup found no id, end pulls nothing after the verdict.
+  // that seen has that version too. So one end call runs at most one work-item show and four
+  // pulls of the verdict, two in each lookup, besides the verdict of 100 s, and the checks at
+  // the end at most one read for each rule of a module that runs one, such as a pull of the
+  // questions. Each read takes at most QORY_READ_MS, and end-gate.cjs gives the end check the
+  // time of all of them. When the first lookup found no id, end pulls nothing after the verdict.
   const sent = (failed) => {
     const line = verdict(io, points);
     if (session !== null) {

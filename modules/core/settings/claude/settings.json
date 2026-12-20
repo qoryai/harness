@@ -10,7 +10,7 @@
             "command": "/usr/bin/env",
             "args": ["-i", "$QORY_NODE", "$QORY_HARNESS_HOME/hooks/tool-guard-claude.cjs",
               "${CLAUDE_PROJECT_DIR}"],
-            "timeout": 120,
+            "timeout": 480,
             "onFailure": "block"
           }
         ]
@@ -37,7 +37,7 @@
             "command": "/usr/bin/env",
             "args": ["-i", "$QORY_NODE", "$QORY_HARNESS_HOME/hooks/end-gate-claude.cjs",
               "${CLAUDE_PROJECT_DIR}"],
-            "timeout": 180
+            "timeout": 3400
           }
         ]
       }

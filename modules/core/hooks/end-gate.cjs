@@ -33,6 +33,13 @@ const path = require('node:path');
 
 const RUN_FOLDER = '/tmp/qory-artifacts';
 
+// The most time, in ms, of the end check. One end call runs at most eight reads of qory of
+// QORY_READ_MS (lib/base.cjs), 400 s each: five to look up the verdict (verbs/end.cjs), two
+// for the end rules of the modules, which pull, and one of the work item through the cache.
+// With the verdict of 100 s and the pattern checks of 10 s that is 3,310 s, and 30 s more for
+// the rest. The end hook of each runtime ends at 3,400 s.
+const CHECK_MS = 3340000;
+
 // readInput returns the JSON object that the runtime wrote to stdin, or {}.
 function readInput() {
   try {
@@ -273,7 +280,7 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   const root = folder(work, env);
   const ran = childProcess.spawnSync(process.execPath,
     ['-e', RUNNER, checks, root, ...(inputs ? [inputs] : [])],
-    { cwd: work, env, encoding: 'utf8', timeout: 170000 });
+    { cwd: work, env, encoding: 'utf8', timeout: CHECK_MS });
   // On a crash the fix comes first, before any text that checks.cjs printed.
   const parts = ran.status === CRASHED ? [ran.stderr, ran.stdout] : [ran.stdout, ran.stderr];
   let text = parts.map((part) => part || '').join('').trim();
@@ -316,4 +323,4 @@ function clearCache(root, script = process.argv[1]) {
 }
 
 module.exports = { readInput, base, folder, inputsFile, qoryInputs, HOOK_SESSION, hookSession,
-  check, rootOf, clearCache };
+  check, rootOf, clearCache, CHECK_MS };

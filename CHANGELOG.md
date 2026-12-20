@@ -4744,6 +4744,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A read of Qory Apiary through qory, such as `work-item show` or `artifact pull`, waits out
+  a restart of Qory Apiary or the gateway. qory sends a read again while they are
+  unavailable, and the harness stopped it before then: after 5 s for the pull of the criteria
+  at the end check, 20 s for `work-item show`, the pulls of the verdict at `end` and of a
+  return at `fixes`, and the pulls of the end check, and 100 s for the pull of the build
+  ledger and of the lock. Each read now gets 400 s (`QORY_READ_MS` of
+  `running-a-workflow/lib/base.cjs`). The pulls of the tool guard share 400 s in place of
+  60 s, and its `PreToolUse` hook on Claude Code and Codex ends at 480 s in place of 120 s.
+  The end check ends at 3,340 s in place of 170 s, and the end hook of each runtime at
+  3,400 s in place of 180 s. A push and a verdict, which qory sends once, keep 100 s.
 - When a call of qory fails, the line of `running-a-workflow` quotes the error that qory
   printed, stderr first. This applies to the push and the pull of the build
   ledger, `work-item show` at `step begin --notes`, and the escalate of `end`. Before, the

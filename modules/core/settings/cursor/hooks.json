@@ -18,7 +18,7 @@
     "stop": [
       {
         "command": "/usr/bin/env -i \"$QORY_NODE\" \"$QORY_HARNESS_HOME/hooks/end-gate-cursor.cjs\"",
-        "timeout": 180
+        "timeout": 3400
       }
     ]
   }
