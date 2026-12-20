@@ -576,7 +576,7 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:289-291`, `:381-382`,
-`skills/running-a-software-workflow/lib/build.cjs:1165-1272`, `:1274-1299`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1167-1274`, `:1276-1301`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence and
 proof of each matrix row, the cause of each criterion with the check `Tests` that is not
 met, and the failed scenarios
@@ -586,7 +586,7 @@ must be in the record, no state may be above the state in the record, and each e
 proof must be the record's
 (`skills/running-a-software-workflow/types/verification.cjs:66-113`). In the file, and in
 the record, a criterion has the state `person` exactly when its check is `Person`
-(`skills/running-a-software-workflow/types/verification.cjs:178-192`). Until its own work
+(`skills/running-a-software-workflow/types/verification.cjs:180-194`). Until its own work
 lands, `check verification` and the push refuse `sensitive_areas`, which `matrix` does not
 write (`skills/running-a-software-workflow/types/verification.cjs:212-217`).
 It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
@@ -642,7 +642,7 @@ the session. It refuses `proof` on a row whose criterion has neither a demo chec
 check `Person`, and on a row that is not met unless it is the proof of the failed demo. It
 reads the demo scenarios too, and refuses a row of a criterion with the check `Person`
 whose proof or evidence differs from what `matrix` writes for it
-(`skills/running-a-software-workflow/types/verification.cjs:115-176`).
+(`skills/running-a-software-workflow/types/verification.cjs:115-178`).
 
 `matrix --no-criteria` is for a work item with no acceptance criteria
 (`criterialess` of `skills/running-a-software-workflow/lib/build.cjs`), which has no
@@ -653,7 +653,7 @@ criteria, from before Explore wrote them. A version of the build ledger by
 `null`
 (`skills/running-a-software-workflow/verbs/matrix.cjs:253-259`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
-(`skills/running-a-software-workflow/types/verification.cjs:196-222`).
+(`skills/running-a-software-workflow/types/verification.cjs:198-224`).
 
 `matrix --no-lock` is for approved criteria with no criterion with the check `Tests`. They
 need no lock, so qory runs no check before the session, and the run has no
@@ -662,7 +662,7 @@ snapshot alone. A version with a `Tests` criterion has a lock: `matrix --no-lock
 it with "Pass --version the approved acceptance-lock version.". `matrix --no-lock` gives
 each Demo and Person criterion its state as `matrix --version` does, and writes the record
 with the lock `null`
-(`skills/running-a-software-workflow/lib/build.cjs:1207-1272`,
+(`skills/running-a-software-workflow/lib/build.cjs:1209-1274`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:275-291`, `:393-401`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
@@ -674,8 +674,9 @@ ledger. A later step with no pictures keeps them. With no such
 picture, the criterion is not met, with the evidence "No picture shows it.", and goes back
 to Build. A criterion with the check `Person` shows the same pictures, or with none "No
 picture or film shows it." The push check judges a row whose proof is such a picture the
-same way, and refuses a `Person` row without the pictures that Build took; it reads the
-build ledger and the screenshots
+same way, and refuses a `Person` row without the pictures that Build took. It takes such a
+picture as proof only for a work item with a build ledger by `implement-fast-track`, as
+matrix takes it only on the fast track; it reads the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:178-211`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:349-359`,
-`skills/running-a-software-workflow/types/verification.cjs:124-135`, `:142-145`).
+`skills/running-a-software-workflow/types/verification.cjs:124-137`, `:144-147`).

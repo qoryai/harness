@@ -20,7 +20,7 @@ const { isDeepStrictEqual } = require('node:util');
 
 module.exports = (lib) => {
   const { COMMIT, MATRIX_RECORD, byDemo, byPages, characters, criteriaVersion, criterialess,
-    forPerson, isObject, jsonFile, paths, personPages, short } = lib;
+    fastBuilt, forPerson, isObject, jsonFile, paths, personPages, short } = lib;
 
   const FILE = 'verification.json';
 
@@ -126,7 +126,9 @@ module.exports = (lib) => {
     run.did('demo evidence');
     // judge returns the state of the Demo criterion of row, by the pictures of the pages when
     // its proof has one, else by its demo; the push store has the build ledger.
-    const pages = (row) => (row.proof || []).some((one) => isObject(one) &&
+    // The pictures of the pages are proof only on the fast track, as matrix takes them.
+    const fast = fastBuilt(run.context);
+    const pages = (row) => fast && (row.proof || []).some((one) => isObject(one) &&
       /^pages-/.test(one.file));
     const judge = (row, demo) => (pages(row)
       ? byPages(run.context, run.context, data.target_version)
@@ -141,7 +143,7 @@ module.exports = (lib) => {
         if (row.state !== 'person') continue;
         // On the fast track, the pictures of the pages are the proof whenever Build took them.
         const shown = personPages(run.context, run.context, data.target_version);
-        const got = pages(row) || shown.proof ? shown
+        const got = pages(row) || (fast && shown.proof) ? shown
           : forPerson(run.context, row.criterion, data.target_version);
         if (row.evidence !== got.text || !sameProof(row, got.proof)) {
           run.find(`Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not the ` +

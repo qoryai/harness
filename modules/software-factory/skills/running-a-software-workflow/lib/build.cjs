@@ -969,19 +969,21 @@ module.exports = (lib) => {
     return !context.index || criterialess(context) ? takenIn(context) : null;
   }
 
+  // fastBuilt reports whether a version of the build ledger by implement-fast-track counts:
+  // the work item is on the fast track, also where no inputs.json names the track, as in a push.
+  const fastBuilt = (context) => context.counts('build-ledger').some(({ writer }) =>
+    isObject(writer) && writer.workflow === 'implement-fast-track');
+
   // criterialess reports whether the work item has no acceptance criteria that count, as
   // changeDescription reads them, and is one from a change request or one of the fast track,
-  // which a version of the build ledger by implement-fast-track shows: Explore gave it no
-  // criteria, before 1333. Verify reads it. Build keeps changeDescription, so the pictures of
-  // the fast track stay. With no index.json, nothing is known: false, so that the read of the
-  // criteria stops.
+  // which fastBuilt shows: Explore gave it no criteria, before 1333. Verify reads it. Build
+  // keeps changeDescription, so the pictures of the fast track stay. With no index.json,
+  // nothing is known: false, so that the read of the criteria stops.
   function criterialess(context) {
     if (!context.index) return false;
     const criteria = context.index.artifacts.some((one) => one.type === 'acceptance-criteria' &&
       one.versions.some((version) => version.cancelled !== true || gateApproved(version)));
-    const fast = context.counts('build-ledger').some(({ writer }) => isObject(writer) &&
-      writer.workflow === 'implement-fast-track');
-    return !criteria && (takenIn(context) !== null || fast);
+    return !criteria && (takenIn(context) !== null || fastBuilt(context));
   }
 
   // criteriaStop returns the target of criteriaTarget, or null after one finding. With no
@@ -1309,7 +1311,7 @@ module.exports = (lib) => {
     pullAgain, criteriaTarget, criteriaFile,
     noCriteria, linkProblem, lockDoc, lockCounts,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
-    liveCriteria, changeDescription, criterialess, takenIn, shapeProposal, criteriaVersion,
-    launchCriteria,
+    liveCriteria, changeDescription, criterialess, fastBuilt, takenIn, shapeProposal,
+    criteriaVersion, launchCriteria,
   };
 };

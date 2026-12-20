@@ -2116,6 +2116,8 @@ function fastWork(pages = {}) {
     const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
     const writer = { kind: 'run', run_id: pages.run || 'run_b',
       workflow: pages.workflow || 'implement-fast-track' };
+    index.artifacts.push(listing('build-ledger', 'main', [stored('av_bl1', 1, { writer: {
+      kind: 'run', run_id: 'run_b', workflow: 'implement-fast-track' } })]));
     index.artifacts.push(listing('screenshot', 'pages', [stored('av_pages1', 1, { writer,
       files: (pages.files || ['pages-1-390.png', 'pages-1-1280.png'])
         .map((filename) => ({ filename, sha256: 'd'.repeat(64) })) })]));
@@ -2236,6 +2238,20 @@ test('verification push: the pictures of the pages of a met row are judged again
     assert.equal(got.status, 1, `${JSON.stringify(step)} ${got.out}${got.err}`);
     assert.match(got.out, /ac-1/, JSON.stringify(step));
   }
+});
+
+// The pictures of the pages are proof only on the fast track: a standard work item, with no
+// build ledger of implement-fast-track, judges a Demo row by its demo.
+test('verification push: a standard Demo row whose proof is a picture of pages is refused', () => {
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  assert.equal(matrix(wk).status, 0);
+  const file = path.join(wk.store, 'verification.json');
+  const doc = verification(wk);
+  doc.matrix[0].proof = [{ type: 'screenshot', file: 'pages-1-1280.png' }];
+  write(file, doc);
+  const got = call({ ...wk, dir: wk.server }, ['push', 'verification', file]);
+  assert.equal(got.status, 1, got.out + got.err);
+  assert.match(got.out, /The proof of ac-1 in verification\.json is not the film or picture/);
 });
 
 // Explore writes the criteria of the fast track with no spec: their check and push read none.
