@@ -61,8 +61,9 @@ the planner and the plan reviewer.
 - **Check paths:** a Check cell is a check path when it is a relative path with no space and
   no `.` or `..` part, whose file name has an extension.
 - **Open findings:** run `findings open <in>/open-findings.json`. Each line `Fix first:
-  <id>` or `Left unfixed: <id>` is one finding. With more than 200, read the rest from the
-  file.
+  <id>` or `Left unfixed: <id>` is one finding, and the indented lines `Problem:` and
+  `Proof:` after it are its problem and the proof of it. After a line `<n> more findings in
+  <file>`, read the rest from the file.
 - **Feedback points:** run `<skill folder>/checks.cjs feedback points`. Each line `Fix
   first: p<N>: <change>` is one feedback point, with the id `p<N>` and the change to make.
   Take no other line. With 2 or 3, end as "Failures" lists for the checks script. The file
@@ -161,10 +162,10 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
    2. Start `<agent>` with the input file's path, the artifact folder, the line "Working
       folder: read", the path of the build plan, the run's number, the notes, the line
       "Further repositories: yes" or "no", the step's id, and the row of the deliverable, or
-      the finding quoted: its `Fix first:` or `Left unfixed:` line or text, the `replies`
-      and `disputed` of an open finding, the path of its file, and the line of "The files of
-      a change request". Pass the notes unchanged: never tell the agent to follow a
-      criterion or the build plan over a note.
+      the finding quoted: its `Fix first:` or `Left unfixed:` line with its `Problem:` and
+      `Proof:` lines, or its text, the `replies` and `disputed` of an open finding, the
+      path of its file, and the line of "The files of a change request". Pass the notes
+      unchanged: never tell the agent to follow a criterion or the build plan over a note.
       From the second attempt on, also pass the lines of each red call before, quoted, and
       the last report of each earlier attempt.
    3. Check its report, `<folder>/.reports/<agent>-<n>.md`. The line `Blocked: needs a

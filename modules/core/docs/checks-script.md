@@ -108,5 +108,5 @@ exits 4.
   (`verbs/panel.cjs:301, 312`). With a module prefix such as `harness:`, such a line can be
   longer than the limit of 100 characters for the first line of a finding.
 - Known limit: no check compares the `--reviewers` list of `findings round` with the group
-  `reviewers` (`verbs/findings.cjs:7-9`). Replace it with a check of the list against the
+  `reviewers` (`verbs/findings.cjs:8-10`). Replace it with a check of the list against the
   group in `findings round`.

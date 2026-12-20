@@ -4750,6 +4750,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the acceptance checks again", and `go-back` and the end check of Review implementation
   read the store too. Before, the build went on with no lock, and Verify stopped before its
   session.
+- `findings open` prints the problem and the proof of each finding on indented lines
+  `Problem:` and `Proof:` under its line, the problem cut to 500 characters and the proof
+  whole. Implement plan passes them to the developer and the debugger with the finding, and
+  Fast track to its developer. Before, `findings open` printed no problem or proof, so Build
+  did not see what is wrong or why, such as the cause of a criterion that is not met. A
+  finding prints whole or not at all, within 200 lines.
 - `run targeted`, `probe` and the acceptance lock take a test file whose path has `[ ]`,
   `( )`, a space or `'`, such as `app/[locale]/page.test.tsx`, and put it in the command in
   quotes. Before, they refused such a path, and a failed test in such a file did not run again
