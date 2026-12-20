@@ -570,7 +570,7 @@ module.exports = (lib) => {
       ...(shots.length ? [...shots, ''] : []),
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
-      '- The build plan: the checks of the kind replace it.',
+      '- The build plan and the acceptance checks: the checks of the kind replace them.',
       '',
       '## Left out', '',
       ...(left.length ? left : [NOTHING_LEFT]), '',
