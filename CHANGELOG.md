@@ -4788,6 +4788,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `checks.cjs files` reads the base and head commits of the pull request from the path of
+  their address, as the pull-request schema has them and qory fills them. It read them as
+  commit ids, so it stopped with "pull-request version <n> has no full base commit." and
+  Verify stored no walkthrough.
 - A build whose acceptance lock no longer counts, such as the only lock of a cancelled run,
   goes back to its plan with the point "The approved acceptance checks were lost." when the
   approved criteria have a live Tests criterion. `run locked` then exits with 3 and "Write

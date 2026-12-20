@@ -527,7 +527,7 @@ and the change of the stopped pass is in no step.
 (`skills/running-a-software-workflow/lib/start.cjs:485-508`). Such a folder's change runs
 from the `branch_base` of its entry to its HEAD, and each of its paths is `<name>: <path>`;
 the record then has `folders`, one `{ name, folder, base, head }` each
-(`skills/running-a-software-workflow/verbs/files.cjs:51-68`, `:186-210`). A folder that is
+(`skills/running-a-software-workflow/verbs/files.cjs:51-68`, `:187-211`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs:573-582`). `scope`, `freeze`,
