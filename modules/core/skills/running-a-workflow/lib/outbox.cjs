@@ -17,7 +17,7 @@ const { OUTBOX_BROKEN, OUTBOX_SETUP } = require('./end.cjs');
 const INPUTS_MAX = 1024 * 1024;
 const OUTBOX_MAX = 1024 * 1024;
 
-// The time that all the pattern checks of one end check share: the end hook has 180 s.
+// The time that all the pattern checks of one end check share (CHECK_MS of end-gate.cjs).
 // QORY_OUTBOX_TEST, a JSON object, can only lower it with patternMs.
 const PATTERN_MS = 10000;
 

@@ -104,8 +104,8 @@ module.exports = (lib) => {
       if (one.read_only === true) continue;
       if (!writable(one.path)) continue;
       // shortcut: a git call may take 120 s, with 5 or more per checkout, and end-gate.cjs stops
-      // the whole check after 170 s, so that the session ends unchecked; set one time limit for
-      // all the calls when a checkout needs longer.
+      // the whole check after CHECK_MS, which counts no git call, so that the session ends
+      // unchecked; set one time limit for all the calls when a checkout needs longer.
       const work = left(one.path, io.env);
       if (!work || seen.has(work.top)) continue;
       seen.add(work.top);

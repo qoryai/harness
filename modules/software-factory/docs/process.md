@@ -411,6 +411,12 @@ A run goes back only for work that the plan must do again:
   the failed step has that line, or the line `Blocked: needs the acceptance checks written
   again` of a developer or the debugger. The point reads "The approved acceptance checks
   were lost."
+- No lock counts, and the approved criteria have a live Tests criterion: for example, the
+  only lock is of a cancelled run, or no lock was pushed. Verify runs only a lock of the
+  approved criteria. `run locked` exits with 3 and "Write the acceptance checks again", and
+  `go-back` and the end check of `review-implementation` read the store too, since a step
+  with no locked check runs no `run locked`. The point is the one above
+  (`skills/running-a-software-workflow/lib/stored-locks.cjs`, `lost`).
 
 A build plan that the checks cannot read is no such cause: a `run` exits with 3 and the
 first line "Push a build plan that passes its check.", a developer or the debugger reports
@@ -498,7 +504,7 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:46-51`, `:105-113`). With the change built
+(`skills/workflow-implement-fast-track/SKILL.md:46-51`, `:106-114`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
@@ -619,7 +625,7 @@ holds them.
   the pictures of the first folder with a screen file, with `film pages --folder`. `prove`,
   `report-build --fast` and the check of `pull-request` prove each folder, and a folder with
   no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:84-93`, `:127-129`,
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:85-94`, `:128-130`,
   `skills/running-a-software-workflow/lib/proof.cjs:501-530`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough

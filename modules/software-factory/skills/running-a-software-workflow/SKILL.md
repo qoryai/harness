@@ -334,7 +334,8 @@ causes:
   acceptance checks written again`, or a `run locked` that stops with `Write the acceptance
   checks again`.
 - In `review-implementation`: a line `needs a demo criterion for a screen change: <path>`
-  that `checks.cjs screens` prints.
+  that `checks.cjs screens` prints, or acceptance checks lost in the store, which
+  `checks.cjs go-back` reads.
 
 Before the verdict, record each change under "Changed:" and commit each change of a done
 step: qory pushes only committed work.

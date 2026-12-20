@@ -16,7 +16,7 @@ is in the qory repository at commit `68006929`.
   `permissions.additionalDirectories`. It allows Read and Edit in the artifact folder, and
   Read in the folder of destination clones (`qory cmd/settings_inline.go:203-216`,
   `qory internal/render/claude/read.go:50-57`).
-- `modules/core/settings/claude/settings.json:67-69` adds the plugin folder,
+- `modules/core/settings/claude/settings.json:76-78` adds the plugin folder,
   `$QORY_HARNESS_HOME/claude/plugin`, to `permissions.additionalDirectories`, so that a
   walled run reads `change-records.json` and `change-kinds.json` there, which the home holds
   as copies (`skills/running-a-software-workflow/SKILL.md:271-273`). No rule allows Edit
