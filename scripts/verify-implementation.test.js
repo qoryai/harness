@@ -655,10 +655,6 @@ case "$1 $2" in
     '${lone}/acceptance-lock/main/'
   echo '${lone}'` : `echo '${server}'`}
   exit 0;;
-'run verdict')
-  echo "$3 $4" >> '${bin}.verdicts'
-  cp "$5" '${bin}.points'
-  exit 0;;
 esac
 exit 1
 `, { mode: 0o755 });
@@ -985,29 +981,18 @@ test('matrix: a check whose second run differs or has a file beside it is not me
   assert.equal(rows(verification(same)).at(-1)[1], 'met');
 });
 
-test('causes: the review of Verify sends Build the cause of each criterion from the record', () => {
-  // Catches: a cause that reaches only the session's output, so Build gets no check or file.
+test('matrix: the record has the cause of a criterion that is not met, for Build', () => {
+  // Catches: a cause that reaches only the session's output.
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
     second: { state: 'red', checks: [again('ac-4', 'red')] } });
   assert.equal(matrix(wk).status, 0);
-  const put = 'Put back checks/runner-settings: it changes the result of locked check ac-4.';
   assert.deepEqual(recordOf(wk).matrix.at(-1), { criterion: 'ac-4', state: 'not_met',
-    evidence: CHANGED, cause: [put] });
-  const got = call(wk, ['causes', '--inputs', path.join(wk.home, 'inputs.json')]);
-  assert.equal(got.status, 0, got.out + got.err);
-  const points = [{ text: `AC-4 is not met: ${CHANGED}`, action: 'run_again', fix: put }];
-  assert.deepEqual(JSON.parse(fs.readFileSync(`${wk.bin}.points`, 'utf8')), points);
-  assert.equal(fs.readFileSync(`${wk.bin}.verdicts`, 'utf8'), 'changes-requested --points\n');
-  assert.deepEqual(got.lines, [points[0].text,
-    'Go on: the run recorded changes-requested with the causes for Build.']);
-  // A met criterion has no cause, and the review records no verdict.
+    evidence: CHANGED, cause: ['Put back checks/runner-settings: it changes the result of ' +
+      'locked check ac-4.'] });
+  // A met criterion has no cause.
   const met = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   assert.equal(matrix(met).status, 0);
   assert.equal('cause' in recordOf(met).matrix.at(-1), false);
-  const none = call(met, ['causes', '--inputs', path.join(met.home, 'inputs.json')]);
-  assert.deepEqual([none.status, none.lines], [0,
-    ['Go on: the record of matrix has no cause for Build.']]);
-  assert.equal(fs.existsSync(`${met.bin}.verdicts`), false);
 });
 
 test('matrix: a finding of one check stands when the next check of the criterion has no result',
@@ -2174,8 +2159,7 @@ test('review-verification: no review session or no step results starts nothing',
   const steps = section(REVIEW, 'The order of the run');
   inOrder(steps, '1. Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume`',
     '2. When the input file has no `qory.review_session`',
-    '3. Run `<skill folder>/checks.cjs causes --inputs <inputs>` once.',
-    '4. Do "The reviewers", then "The round".');
+    '3. Do "The reviewers", then "The round".');
   assert.ok(oneLine(steps).includes('`qory.step_results` or `qory.start_artifacts` is missing, ' +
     'start nothing and end as "Failures" lists, with "The verification was not reviewed, ' +
     'because the input file has no review session or no step results."'));
@@ -2191,14 +2175,14 @@ test('review-verification: no review session or no step results starts nothing',
     'the verification was not reviewed."'));
 });
 
-test('review-verification: no lock --verify, no write, no push, a verdict only of causes', () => {
+test('review-verification: no lock --verify, no write, no push and no verdict', () => {
   // Catches: a step that runs lock --verify in the copy of the commit, which has no git folder,
   // and a text that says the review checks the lock.
   assert.doesNotMatch(REVIEW, /lock --verify|acceptance lock|locked files? differ/);
   assert.doesNotMatch(REVIEW, /run locked|checks\.cjs matrix|artifact push/);
   assert.doesNotMatch(REVIEW, /<qory> run verdict/);
-  assert.ok(oneLine(REVIEW).includes('It changes no file of the work and pushes no artifact. ' +
-    'It records a verdict only through `causes`.'));
+  assert.ok(oneLine(REVIEW).includes('It changes no file, pushes no artifact and records no ' +
+    'verdict.'));
   assert.ok(oneLine(REVIEW).includes('Start no agent but the two reviewers.'));
 });
 

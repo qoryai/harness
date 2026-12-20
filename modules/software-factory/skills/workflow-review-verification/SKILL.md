@@ -6,8 +6,7 @@ description: "Review the verification of a Verify run as a review session, in a 
 # Review verification
 
 This workflow requires subagents. The session reviews the newest verification of the stage
-and the change under it. It changes no file of the work and pushes no artifact. It records a
-verdict only through `causes`.
+and the change under it. It changes no file, pushes no artifact and records no verdict.
 
 Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workflow}, then
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `review-verification`,
@@ -33,10 +32,7 @@ file. Start no agent but the two reviewers.
    `qory.start_artifacts` is missing, start nothing and end as "Failures" lists, with "The
    verification was not reviewed, because the input file has no review session or no step
    results."
-3. Run `<skill folder>/checks.cjs causes --inputs <inputs>` once. It sends Build the
-   cause of each criterion that is not met. With 0, go on, whatever it printed. With 2 or
-   3, end as "Failures" lists for the checks script.
-4. Do "The reviewers", then "The round".
+3. Do "The reviewers", then "The round".
 
 The stage has no verification of the commit when `qory.review_session.verification` is
 missing, or that file's `target_version` is not `qory.review_session.commit` or its

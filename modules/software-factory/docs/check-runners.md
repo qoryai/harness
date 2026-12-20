@@ -575,11 +575,11 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 `source.json`. That version must be the approved version of the snapshot, whose file it
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:275-276`, `:350-351`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:274-275`, `:349-350`,
 `skills/running-a-software-workflow/lib/build.cjs:1135-1226`, `:1228-1252`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence and
 proof of each matrix row, the cause of each criterion with the check `Tests` that is not met,
-and the failed scenarios (`skills/running-a-software-workflow/verbs/matrix.cjs:238-242`).
+and the failed scenarios (`skills/running-a-software-workflow/verbs/matrix.cjs:237-241`).
 `check verification` reads that record: the commit must equal `target_version`, each row
 must be in the record, no state may be above the state in the record, and each evidence and
 proof must be the record's
@@ -601,15 +601,10 @@ that did not start, as the step results show, "The app did not start.", and a fi
 the second run "Other changed files alter its test result." The evidence names no check,
 path, exit code or test count. `matrix` prints, before its last line, a line "Fix <ac-N> in
 Build: <evidence>" for each such criterion, with its cause below it: the check and its
-reasons, the files of the second run's findings, or the cause of the app
-(`skills/running-a-software-workflow/verbs/matrix.cjs:96-164`, `:345`, `:353-355`). The
-review of Verify runs `causes`, which sends Build each cause of the record as a point of a
-`changes-requested` verdict: the text "<AC-N> is not met: <evidence>" and the
-cause as its `fix`, with no code mark, which Build reads as a finding of Verify
-(`skills/running-a-software-workflow/verbs/built.cjs:636-667`,
-`skills/workflow-review-verification/SKILL.md`, step 3). For a criterion
-with a demo check, `proof` is the film of its scenario, `{"type": "demo-video", "file":
-"scenario-<N>.mp4"}`, or for pictures the last reached picture: that of the first step that
+reasons, the files of the second run's findings, or the cause of the app. It writes the same
+cause to its record (`skills/running-a-software-workflow/verbs/matrix.cjs:96-163`, `:344`,
+`:352-354`). For a criterion with a demo check, `proof` is the film of its scenario,
+`{"type": "demo-video", "file": "scenario-<N>.mp4"}`, or for pictures the last reached picture: that of the first step that
 did not pass, else of the last step
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:92-136`). `matrix` writes `proof`
 only with at least one file, and never writes `not_verified`.
@@ -619,7 +614,7 @@ dependencies that did not install, or no demo evidence from Record demos. `matri
 file and exits 3 with "Report to a member: the run could not prove <ac-N>." and the cause on
 the next line. The session stops the run with `fault.json` and the reason "The run could not
 prove <AC-N>."; the cause stays in its output
-(`skills/running-a-software-workflow/verbs/matrix.cjs:341-344`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:340-343`,
 `skills/workflow-verify-implementation/SKILL.md`, step 6).
 A criterion with the check `Demo: <title>` reads the newest `demo-evidence` version of the
 scenario with that title. It counts only when a Record demos session pushed it, as
@@ -635,6 +630,6 @@ the session (`skills/running-a-software-workflow/types/verification.cjs:111-137`
 (`changeDescription` of `skills/running-a-software-workflow/lib/build.cjs`), which has no
 lock. It writes the verification with an empty `matrix`, the failed scenarios, and no
 `criteria_version`, and the record with the lock `null`
-(`skills/running-a-software-workflow/verbs/matrix.cjs:245-251`). `check verification` of
+(`skills/running-a-software-workflow/verbs/matrix.cjs:244-250`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
 (`skills/running-a-software-workflow/types/verification.cjs:141-170`).

@@ -100,9 +100,8 @@ module.exports = (lib) => {
   // byChecks returns, for entries, the results of the checks of one criterion in one run,
   // { reason } when one did not run for a cause of the run, { state, text, causes } when one
   // shows the criterion not met, or null when each is green. causes names each check and file
-  // for Build: matrix prints it and writes it to its record, which the review of Verify sends
-  // to Build as points (causes of verbs/built.cjs); the row never has it. second is true for
-  // the second run.
+  // for Build: matrix prints it and writes it to its record; the row never has it. second is
+  // true for the second run.
   function byChecks(entries, second = false) {
     const run = second ? 'the second run of' : 'the';
     const Run = second ? 'The second run of' : 'The';
