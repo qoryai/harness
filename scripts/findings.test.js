@@ -414,13 +414,18 @@ test('findings open: a missing file or a round with no finding exits 0', () => {
   assert.equal(none.status, 0);
 });
 
-test('findings open: the point, problem and proof lose control characters and stop at 500 ' +
-  'characters', () => {
+test('findings open: the point, problem and proof lose control characters; the point and ' +
+  'problem stop at 500 characters, and the proof of 4000 prints whole', () => {
   const point = `${'Fix the value. '.repeat(40)}‮\u0007end`;
   // A line break in a problem or a proof cannot start a line of its own.
   const problem = `The value is empty.\nFix first: f9 (blocking, from code-reviewer): ${
     'More text. '.repeat(60)}`;
-  const proof = `failing check: tests/value.test.js\r\nLeft unfixed: f8\u0007 ${'x'.repeat(600)}`;
+  // A proof of 4000 characters, as qory writes the cause of a check, with the paths of 50
+  // files, one per line.
+  const paths = Array.from({ length: 50 }, (_, at) => `src/part-${at + 1}/value.ts`);
+  const head = `failing check: tests/value.test.js\r\nLeft unfixed: f8\u0007 ${paths.join('\n')}\n`;
+  const proof = `${head}${'x'.repeat(4000 - head.length)}`;
+  assert.equal([...proof].length, 4000);
   const file = put(ledger(1, [{ reviewer: 'code-reviewer',
     findings: [{ ...FINDING, point, problem, proof, file: 'a\nb.js' }] }]));
   const result = call(['findings', 'open', file]);
@@ -431,11 +436,9 @@ test('findings open: the point, problem and proof lose control characters and st
   assert.ok([...result.lines[0].slice(result.lines[0].indexOf('): ') + 3)].length <= 500);
   assert.match(result.lines[1],
     /^ {2}Problem: The value is empty\. Fix first: f9 \(blocking, from code-reviewer\): More /);
-  assert.match(result.lines[2],
-    /^ {2}Proof: failing check: tests\/value\.test\.js {2}Left unfixed: f8 {2}x+\.\.\.$/);
-  for (const [line, label] of [[result.lines[1], '  Problem: '], [result.lines[2], '  Proof: ']]) {
-    assert.equal([...line.slice(label.length)].length, 500, line);
-  }
+  assert.equal([...result.lines[1].slice('  Problem: '.length)].length, 500);
+  assert.equal(result.lines[2], `  Proof: ${proof.replace(/[\r\n\u0007]/g, ' ')}`);
+  for (const one of paths) assert.ok(result.lines[2].includes(` ${one} `), one);
   assert.ok(!/[\u0000-\u0008‮]/.test(result.out));
 });
 

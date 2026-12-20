@@ -68,8 +68,10 @@ function readLimited(full, name, size, most = MAX_BYTES, raw = false) {
 // open returns { lines, last, absent } for the open-findings.json at file: the lines of each
 // finding, those to fix first and then those left unfixed, each in the order of the file, at
 // most MAX_FINDING_LINES of them with a line that counts the rest of each, and one line on what
-// it checked. A finding has its line, then a line Problem: and a line Proof:, indented, each
-// when the finding has one and cut to POINT_TEXT characters, and prints whole or not at all.
+// it checked. A finding has its line, then a line Problem: cut to POINT_TEXT characters and a
+// line Proof: in full, indented, each when the finding has one, and prints whole or not at
+// all. The proof is whole because qory writes the cause of a check in it, with the paths of
+// up to 50 files.
 // Only an open blocking finding needs the stages of the work item, so only then does open look
 // them up. A file that does not exist has no finding, and absent is its path. A link or a
 // folder exits 3: qory writes a regular file, and so does a file over FINDINGS_BYTES.
@@ -108,8 +110,9 @@ function open(io, file) {
   const left = findings.filter((one) => !first.includes(one));
   const tail = (one) => `${one.disputed ? ', disputed' : ''}` +
     `${one.file ? `, ${one.file}${one.line ? `:${one.line}` : ''}` : ''}): ${one.point}`;
-  const details = (one) => [['Problem', one.problem], ['Proof', one.proof]]
-    .filter(([, text]) => text).map(([label, text]) => `  ${label}: ${cut(text, POINT_TEXT)}`);
+  const details = (one) => [
+    ...(one.problem ? [`  Problem: ${cut(one.problem, POINT_TEXT)}`] : []),
+    ...(one.proof ? [`  Proof: ${one.proof}`] : [])];
   const each = [
     ...first.map((one) =>
       [`${FIX_FIRST}${one.id} (${one.severity}, from ${one.from}${tail(one)}`, ...details(one)]),
