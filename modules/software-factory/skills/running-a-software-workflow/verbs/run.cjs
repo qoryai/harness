@@ -1134,7 +1134,7 @@ module.exports = (lib) => {
     const runId = starts.runId(io, 'run locked --second-run');
     const first = secondRuns.firstRun(lib.artifactFolder(io), lock.number, work.commit, runId);
     const extra = { ...ran.limited, ...(first ? { first: first.id } : {}) };
-    // stop ends the call with no check run: each Tests criterion is not verified, for reason.
+    // stop ends the call with no check run: no Tests criterion can be proved, for reason.
     // A call with no result exits 1: a stop, a check with no state, a file of binaryLines,
     // which the copy cannot have as on its base, or a changed locked file.
     const stop = (finding, last) => done('red', [finding], last,

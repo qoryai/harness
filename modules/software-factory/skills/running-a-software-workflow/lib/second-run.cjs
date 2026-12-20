@@ -759,12 +759,12 @@ module.exports = (lib) => {
   }
 
   // readOf returns null when the record second, as secondRun returns it, read the bases of the
-  // start of the run, else the reason that it is not verified. matrix computes them again: the
+  // start of the run, else the reason that it proves nothing. matrix computes them again: the
   // base of the run's repository is the commit of the lock version number, as lock --verify
   // reads it; the base of a further repository is its single entry of qory.start_commits in
   // $QORY_HARNESS_HOME/inputs.json, by the real path of its folder below top, or, in a
   // session with step results, its commit in put_back.base of the lock. A lock or an
-  // inputs.json that cannot be read, and a record with no bases, are not verified. A record
+  // inputs.json that cannot be read, and a record with no bases, prove nothing. A record
   // with no bases gets the reason that it was written before records had them, by an older
   // harness.
   function readOf(io, second, number, top) {
@@ -874,23 +874,26 @@ module.exports = (lib) => {
   const unreadText = (file, id) => `Remove ${printable(file)}: the second run cannot copy it ` +
     `for the review of locked check ${id}.`;
 
-  // againOf returns { findings } of the criterion id from the record second, as secondRun
-  // returns it, and the checks of the first record, each a finding of a result that differs,
-  // of a binary file, of a file that changes how git writes the copy, or of a file that the
-  // review copy lacks. It returns { reason } when no check has a finding and the second run
-  // has no result of a check: a finding of one check stands when another has no result.
+  // againOf returns { findings, entries } of the criterion id from the record second, as
+  // secondRun returns it, and the checks of the first record. findings has each finding of a
+  // result that differs, of a binary file, of a file that changes how git writes the copy, or
+  // of a file that the review copy lacks; entries has the result of each check in second, which
+  // matrix judges as it judges the first run. It returns { reason } when no check has a finding
+  // and the second run has no result of a check: a finding of one check stands when another
+  // has no result.
   function againOf(second, firstChecks, id) {
     if (typeof second.not_run === 'string') return { reason: second.not_run };
     const differs = [];
     const binaries = [];
     const configs = [];
+    const entries = [];
     let reason = null;
     for (const check of firstChecks.filter((one) => isObject(one) && one.criterion === id)) {
       const entry = second.checks.find((one) => isObject(one) && one.criterion === id &&
         one.path === check.path);
-      const shown = printable(check.path);
       if (!entry) {
-        reason = reason || `The second run has no result of locked check \`${shown}\`.`;
+        reason = reason || `The second run has no result of locked check ` +
+          `\`${printable(check.path)}\`.`;
         continue;
       }
       const binary = Array.isArray(entry.binary) ? entry.binary : [];
@@ -901,22 +904,17 @@ module.exports = (lib) => {
       const unread = Array.isArray(entry.unread) ? entry.unread : [];
       configs.push(...unread.map((file) => unreadText(file, id)));
       if (entry.ran === false) continue;
-      if (entry.install_failed === true) {
-        reason = reason || 'The dependencies did not install, so the second run of ' +
-          `${id} did not run: read its install log.`;
-      } else if (entry.timed_out) {
-        reason = reason || `The second run of locked check \`${shown}\` timed out after ` +
-          `${entry.seconds} s, so it has no result.`;
-      } else if (!['green', 'red'].includes(entry.state) || entry.no_result === true ||
-        (Array.isArray(entry.reasons) && String(entry.reasons[0]).startsWith('not run:'))) {
-        reason = reason || `The second run of locked check \`${shown}\` did not run, so it ` +
-          'has no result.';
-      } else if (entry.state !== check.state) {
+      entries.push(entry);
+      // A result that differs is one of two plain results; matrix judges any other.
+      const plain = ['green', 'red'].includes(entry.state) && !entry.timed_out &&
+        entry.no_result !== true && entry.install_failed !== true &&
+        !(Array.isArray(entry.reasons) && String(entry.reasons[0]).startsWith('not run:'));
+      if (plain && entry.state !== check.state) {
         differs.push(putBackText(Array.isArray(entry.put_back) ? entry.put_back : [], id));
       }
     }
     const findings = [...differs, ...binaries, ...configs];
-    return findings.length || !reason ? { findings } : { reason };
+    return findings.length || !reason ? { findings, entries } : { reason };
   }
 
   return { FOLDERS_FILE, layout, dirtyOf, writeReview, clone, makeCopy, firstRun, secondRun,
