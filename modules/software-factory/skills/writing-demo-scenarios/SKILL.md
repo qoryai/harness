@@ -39,7 +39,7 @@ Evidence: pictures
   `Demo: <title>`, word for word.
 - **Starting state:** the account, its role and sign-in, the data and the open screen.
 - **Steps:** at most 8. "Screen" is the mockup's screen id, or the screen's name.
-- **Shows:** each `ac-N` that a step shows.
+- **Shows:** each `ac-N` that a step shows, also one planned as `Person`.
 - **Evidence:** the last line, after a blank line: `Evidence: pictures` when each step
   shows a state that stays on the screen, or `Evidence: film` for a change over time.
 

@@ -1014,11 +1014,11 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
     'Agents record each demo scenario as a demo video or pictures, run the acceptance',
-    'checks from Build, and mark each acceptance criterion Met or Not met. When',
-    'Verify finds a failure, the work item returns to Build, at most 2 times for the',
-    'same failure. The stage changes no code. It ends with the verification and the',
-    'recorded demos. On the Fast track, no agent runs here: you check and approve the',
-    'change.']
+    'checks from Build, and mark each acceptance criterion Met, Not met, or yours to',
+    'judge. When Verify finds a failure, the work item returns to Build, at most 2',
+    'times for the same failure. The stage changes no code. It ends with the',
+    'verification and the recorded demos. On the Fast track, no agent runs here: you',
+    'check and approve the change.']
     .map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
@@ -1066,7 +1066,7 @@ test('qory-module.yaml has a push check per type, with the types that each check
     'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
-    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence',
+    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, demo-scenarios',
     walkthrough: null,
     feedback: 'acceptance-criteria, questions',
   };
@@ -2623,6 +2623,20 @@ test('build-plan: at most 7 deliverables, each with a different id d-<N>', () =>
     /^Give each deliverable of build-plan.md a different id\. d-1 is there twice\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| d-2 |', '| 2 |'))),
     /^Write the id of deliverable 2 in build-plan.md as d-<N>\. The id is "2"\.$/);
+});
+
+test('build-plan: a criterion planned as Person is in a row of any check', () => {
+  const root = fixture();
+  version(root, 'acceptance-criteria', 'main', 1, 'acceptance-criteria.json',
+    criteriaDoc((list) => { criterionOf(list, 'ac-3').check = 'Person'; }));
+  passes(push(root, 'build-plan', planFile(PLAN)), 'build-plan');
+  passes(push(root, 'build-plan', planFile(PLAN.replace('| scenario-2 |', '| n/a |'))),
+    'build-plan');
+  passes(push(root, 'build-plan', planFile(PLAN.replace(`${D3}\n`, '')
+    .replace(`| ${CR4} |`, `| ${CR4}; ${CR3} |`))), 'build-plan');
+  // Catches: a criterion that only a member judges, which Build never builds.
+  fails(push(root, 'build-plan', planFile(PLAN.replace(`${D3}\n`, ''))),
+    /^Add AC-3 to the Criteria of a deliverable of build-plan.md\. No row lists AC-3\.$/);
 });
 
 test('build-plan: each criterion is one of the approved criteria, and each is in a row', () => {
@@ -4841,11 +4855,13 @@ test('acceptance-lock: each check is of a criterion planned as Tests', () => {
 });
 
 test('acceptance-lock: the Tests criteria of the criteria version of the lock', () => {
-  // Version 1 is approved; a person's version 2 adds ac-5 as Tests and plans ac-4 as a Demo.
+  // Version 1 is approved; a person's version 2 adds ac-5 as Tests and ac-6 as Person, and
+  // plans ac-4 as a Demo. ac-6 needs no check, as a member judges it.
   const criteria = criteriaDoc((list) => {
     criterionOf(list, 'ac-4').check = 'Demo: Read the new hours';
     list.push({ id: 'ac-5', text: 'The corrected reply contains the order number.',
-      check: 'Tests' });
+      check: 'Tests' }, { id: 'ac-6', text: 'The corrected reply reads politely.',
+      check: 'Person' });
   });
   const root = () => {
     const folder = fixture();
@@ -4861,9 +4877,12 @@ test('acceptance-lock: the Tests criteria of the criteria version of the lock', 
     .digest('hex');
   doc.criteria.sha256 = hashesOf(criteria);
   both(root, doc, (result) => passes(result, 'acceptance-lock'));
-  doc.checks[0].criterion = 'ac-4';
-  both(root, doc, (result) => fails(result,
-    /^Set the criterion of check 1 of acceptance-lock.json to a criterion planned as Tests\. Criteria version 2 does not plan ac-4 as Tests\.$/));
+  for (const id of ['ac-4', 'ac-6']) {
+    doc.checks[0].criterion = id;
+    both(root, doc, (result) => fails(result, new RegExp('^Set the criterion of check 1 of ' +
+      'acceptance-lock.json to a criterion planned as Tests\\. Criteria version 2 does not ' +
+      `plan ${id} as Tests\\.$`)));
+  }
   // A lock of version 1, where ac-4 is planned as Tests, is below the approved version 2.
   both(root, LOCK_DOC, (result) => exactly(result, 'Set /criteria/version of ' +
     'acceptance-lock.json to 2.\nVersion 2 is the approved version of the acceptance ' +
@@ -5174,6 +5193,10 @@ test('verification: a work item with no criteria has empty lists, and no other d
     // A work item with criteria needs criteria_version, which the schema leaves optional.
     exactly(mode(fixture(), 'verification', verificationFile(EMPTY)), 'Set criteria_version ' +
       'of verification.json to 1, or run matrix again.\nThe work item has acceptance criteria.');
+    // A row of state person has no criterion that a member judges.
+    fails(mode(taken(fixture()), 'verification', verificationFile({ ...EMPTY,
+      matrix: [{ criterion: 'ac-1', state: 'person', evidence: 'No picture or film shows it.' }],
+    })), /^Set the state of ac-1 in verification\.json to met or not_met, or run matrix again\.$/);
     // Criteria that nobody approved are no work item with none.
     fails(mode(taken(fixture(), true), 'verification', verificationFile(EMPTY)),
       /^Write the verification after a person approves the acceptance criteria\./);
@@ -5318,13 +5341,18 @@ test('verification: in a check, no state is above the record of matrix', () => {
     doc.matrix[3].evidence = 'An order export is fast.';
   }))), 'Set the evidence of ac-4 in verification.json to the record\'s, or run matrix ' +
     'again.\nThe record of matrix has other evidence for ac-4.');
-  // The state person and sensitive_areas, which matrix does not write, are refused, in a
-  // push too.
+  // The state person of a criterion with a demo check, and sensitive_areas, which matrix
+  // does not write, are refused, in a push too. In a check, the record of matrix has ac-3 as
+  // not_met too.
+  const notPerson = 'Set the state of ac-3 in verification.json to met or not_met, or run ' +
+    'matrix again.\nOnly a criterion with the check Person has the state person.';
+  const asPerson = verificationFile(verified((doc) => { doc.matrix[2].state = 'person'; }));
+  exactly(push(recorded(fixture()), 'verification', asPerson), notPerson);
+  const both = check(recorded(fixture()), 'verification', asPerson);
+  assert.deepEqual(both.lines.slice(0, -1), [notPerson, 'Set the state of ac-3 in ' +
+    'verification.json to not_met, or run matrix again.\nThe record of matrix has ac-3 as ' +
+    'not_met.'].flatMap(printed), both.out);
   for (const mode of [check, push]) {
-    exactly(mode(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
-      doc.matrix[2].state = 'person';
-    }))), 'Set the state of ac-3 in verification.json to met or not_met, or run matrix ' +
-      'again.\nmatrix writes no state person.');
     exactly(mode(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
       doc.sensitive_areas = [];
     }))), 'Remove sensitive_areas from verification.json.\nmatrix writes none.');
@@ -5357,6 +5385,86 @@ test('verification: in a check, no state is above the record of matrix', () => {
   passes(push(recorded(fixture(), (record) => { record.matrix[3].state = 'not_met'; }),
     'verification', file), 'verification');
   passes(push(fixture(), 'verification', file), 'verification');
+});
+
+// withPerson returns a fixture in which a person stored version 2 of the criteria, which
+// plans ac-3 as Person, and index.json approves it and demo scenarios version 1. With shown,
+// the Shows: line of scenario-1, whose film counts, lists ac-3 too; scenario-2, which lists it
+// always, has no demo evidence.
+function withPerson(shown = true) {
+  const folder = fixture();
+  listed(folder, 'acceptance-criteria', 2, 'av_ac2', { writer: PERSON, at: LATER });
+  version(folder, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json',
+    criteriaDoc((list) => { criterionOf(list, 'ac-3').check = 'Person'; }));
+  indexed(folder, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+      'av_ac2';
+  });
+  approveScenarios(folder);
+  if (shown) {
+    const file = path.join(folder, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md');
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
+      .replace('Shows: ac-1, ac-2', 'Shows: ac-1, ac-2, ac-3'));
+  }
+  return folder;
+}
+
+test('verification: a criterion with the check Person has the state person, with the proof ' +
+  'of the scenarios that show it', () => {
+  const person = (row) => verificationFile(verified((doc) => {
+    doc.matrix[2] = { criterion: 'ac-3', state: 'person', ...row };
+  }));
+  const filmed = person({ proof: FILM_1 });
+  const unshown = person({ evidence: 'No picture or film shows it.' });
+  const wrong = 'Run matrix again.\nThe proof of ac-3 in verification.json is not the film or ' +
+    'pictures of the scenarios that show it.';
+  for (const mode of [check, push]) {
+    passes(mode(withPerson(), 'verification', filmed), 'verification');
+  }
+  // A push judges the proof again: the film of scenario-1, which shows ac-3, and with no
+  // scenario whose media counts, the line and no proof.
+  // Catches: a person row with a film of a scenario that does not show it, or with none.
+  exactly(push(withPerson(), 'verification', unshown), wrong);
+  passes(push(withPerson(false), 'verification', unshown), 'verification');
+  exactly(push(withPerson(false), 'verification', filmed), wrong);
+  // With no demo scenarios at all, the line is the proof.
+  const scenarioless = () => {
+    const root = withPerson(false);
+    fs.rmSync(path.join(root, 'demo-scenarios'), { recursive: true });
+    indexed(root, (index) => {
+      index.artifacts = index.artifacts.filter((one) => one.type !== 'demo-scenarios');
+    });
+    return root;
+  };
+  passes(push(scenarioless(), 'verification', unshown), 'verification');
+  // Another state of that criterion is refused: a member judges it, so it never blocks.
+  // Catches: a person row lowered to not_met, which would send the item back to Build.
+  for (const state of ['met', 'not_met']) {
+    for (const mode of [check, push]) {
+      exactly(mode(withPerson(), 'verification', person({ state, proof: FILM_1 })),
+        'Set the state of ac-3 in verification.json to person, or run matrix again.\nIts ' +
+        'check is Person, so a member judges it.');
+    }
+  }
+  // A push whose criteria_version is not the one of its store judges the state person too.
+  // Catches: met on a Person row, or person on a Tests row, in a push of an older version.
+  const older = (change) => verificationFile(JSON.stringify(verified(change)));
+  fails(push(withPerson(), 'verification', older((doc) => {
+    doc.matrix[2] = { criterion: 'ac-3', state: 'met', proof: FILM_1 };
+  })), /^Set the state of ac-3 in verification\.json to person, or run matrix again\.$/);
+  fails(push(withPerson(), 'verification', older((doc) => {
+    doc.matrix[2] = { criterion: 'ac-3', state: 'person', proof: FILM_1 };
+    doc.matrix[3].state = 'person';
+  })), /^Set the state of ac-4 in verification\.json to met or not_met, or run matrix again\.$/);
+  // In a check, the record of matrix has the criterion as person, and the file must too.
+  const recordedPerson = (record) => { record.matrix[2] = { criterion: 'ac-3', state: 'person',
+    proof: FILM_1 }; };
+  passes(check(recorded(withPerson(), recordedPerson), 'verification', filmed), 'verification');
+  const lowered = check(recorded(withPerson(), recordedPerson), 'verification',
+    person({ state: 'not_met', proof: FILM_1 }));
+  assert.ok(lowered.out.includes('Set the state of ac-3 in verification.json to person, or ' +
+    'run matrix again.'), lowered.out);
+  assert.match(lowered.lines.at(-1), /; 2 findings\.$/);
 });
 
 // oneDemo returns VERIFICATION with ac-1 the one met row of a demo, ac-2 not met, after
@@ -6566,6 +6674,11 @@ const UNTICKED = (ids) => new RegExp(`^Leave ${ids} as version \\d+ has (it|them
   'question about each: a member\'s answer lets the run change it\\. In this stage a run may ' +
   'change only');
 
+// MOVED matches the finding of a version that changes the check of ids to or from Person.
+const MOVED = (ids) => new RegExp(`^Keep the checks? of ${ids} as version \\d+ has (it|them)\\. ` +
+  'In this stage a run never changes a check to or from Person, not even for a criterion a ' +
+  `member ticked or answered\\. This version changes ${ids}\\.`);
+
 // AGAIN is the start of a finding of a push that could not read what the limit reads.
 const AGAIN = 'Push again; if it fails again, tell the person who runs Qory\\. ';
 
@@ -6844,6 +6957,19 @@ test('a record of a changed criterion after the approval opens that criterion', 
   // A member who picked the change keeps it open.
   storeRecord(root, answered(RECORD_WHAT));
   accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  // No run moves a criterion out of the lock: Tests to Person stays closed, with a record,
+  // and with a member's tick too.
+  // Catches: a Tests criterion that a run turns into one that no check proves.
+  const judged = reworded(['ac-4']);
+  criterionOf(judged.criteria, 'ac-4').check = 'Person';
+  const moved = pushCriteria(root, judged, BY_PLAN);
+  fails(moved, MOVED('ac-4'));
+  assert.doesNotMatch(moved.out, /Leave ac-4/);
+  const ticked = { ...BY_PLAN, notes: [NOTE('gd_a', ['ac-3', 'ac-4'])] };
+  fails(pushCriteria(root, judged, ticked), MOVED('ac-4'));
+  criterionOf(judged.criteria, 'ac-3').check = 'Person';
+  fails(pushCriteria(root, judged, ticked), MOVED('ac-3 and ac-4'));
+  accepted(pushCriteria(root, reworded(['ac-3', 'ac-4']), ticked));
 });
 
 test('a record opens a criterion only for plan-implementation, and never its removal', () => {
@@ -7190,11 +7316,15 @@ test('a fix point that adds a criterion opens the criterion of its item for plan
     fails(limit(withAdded(['ac-5', 'ac-6'])), ADDED('ac-6'));
     const told = limit(withAdded(['ac-6'])).lines;
     assert.ok(told.includes('  plan-implementation also adds the criterion of the item of a fix ' +
-      'point that adds one, with Tests as its check.'), told.join('\n'));
-    // A demo checks no criterion that a point adds.
-    const shown = withAdded(['ac-5']);
-    criterionOf(shown.criteria, 'ac-5').check = 'Demo: Read the hours';
-    fails(limit(shown), ADDED('ac-5'));
+      'point that adds one. Tests is the only check it may give that criterion.'),
+    told.join('\n'));
+    // A demo checks no criterion that a point adds, and no member judges one.
+    // Catches: a run that adds a criterion out of the lock, which no check proves.
+    for (const check of ['Demo: Read the hours', 'Person']) {
+      const shown = withAdded(['ac-5']);
+      criterionOf(shown.criteria, 'ac-5').check = check;
+      fails(limit(shown), ADDED('ac-5'));
+    }
     // A fix point with no `criterion`, one that removes, a point of another sort and one of
     // the demo scenarios add none.
     for (const point of [{ item: 'ac-5' }, { item: 'ac-5', criterion: 'remove' },

@@ -55,7 +55,7 @@ back what an earlier deliverable added.
    breaks a point of the spec's `## Not in this work item`.
 5. The text of the pull request: a claim in it that the diff or the records of the run do
    not show.
-6. A criterion whose `check` is `Demo: <title>`: check its code path only.
+6. A criterion whose `check` is `Demo: <title>` or `Person`: check its code path only.
 7. Screen changes with no demo criterion. A screen file that `checks.cjs screens` finds is
    no finding. When the script did not check some files, your prompt has its line that
    starts with `Check the review for screen changes: `, after the path of the input file.

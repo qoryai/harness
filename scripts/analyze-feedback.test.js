@@ -615,6 +615,14 @@ test('a comment that changes the words of a criterion that tests check is a fix 
     types: { 'acceptance-criteria': [{ data: JSON.stringify(removed) }] } });
   fails(gone, 'Set the sort of point p1 to question.');
   assert.ok(gone.lines.includes('  ac-4 is removed, so a member decides whether it comes back.'));
+  // A criterion that a member judges stays a question too.
+  const judged = JSON.parse(CRITERIA);
+  judged.criteria[3].check = 'Person';
+  const person = check(fix(), { notes,
+    types: { 'acceptance-criteria': [{ data: JSON.stringify(judged) }] } });
+  fails(person, 'Set the sort of point p1 to question.');
+  assert.ok(person.lines.includes('  A member judges ac-4, so a member decides the change of ' +
+    'its words.'), person.out);
   // A criterion whose change by a run a member undid: no record opens it again, so a member
   // decides the next change of its words. A record that the member kept changes nothing.
   const undid = check(fix(), { notes, types: undoTypes() });
@@ -1478,6 +1486,20 @@ test('feedback points prints the scenarios of a linked criteria version that cha
   const [gone] = groupsOf(criteria({ data: cut, decision: 'gd_1' }));
   assert.deepEqual(gone.points, [{ id: 'ac-2', quote: { before: ripple.quote.before,
     after: null }, item: 'scenario-1' }]);
+  // A criterion that a member judges, which a Shows: line lists, changes that scenario when
+  // its check becomes Tests; with no Shows: line that lists it, no scenario changes.
+  // Catches: a Tests criterion left on a Shows: line, which the next push of the scenarios
+  // refuses.
+  const judged = edit(CRITERIA, [`${AC4}, "check": "Tests"`, `${AC4}, "check": "Person"`]);
+  const tested = edit(judged, [`${AC4}, "check": "Person"`, `${AC4_NEW}, "check": "Tests"`]);
+  const shows = [edit(SCENARIOS, ['Shows: ac-3', 'Shows: ac-3, ac-4'])];
+  const personOf = (texts) => sourcesIn(points(scenarioStore({ feedback: [{ data: ON_AC4 }],
+    'acceptance-criteria': [{ data: judged }, { data: tested, decision: 'gd_1' }] }, texts)));
+  const [moved] = personOf(shows);
+  assert.deepEqual(moved.points, [{ id: 'ac-4', quote: {
+    before: { text: JSON.parse(`{${AC4}}`).text, check: 'Person' },
+    after: { text: JSON.parse(`{${AC4_NEW}}`).text, check: 'Tests' } }, item: 'scenario-2' }]);
+  assert.deepEqual(personOf([SCENARIOS]), []);
 });
 
 test('a note with points on the scenarios too has one group with both kinds of points', () => {

@@ -291,7 +291,7 @@ test('checking-tampering sorts it.only as blocking, and judging-criteria reads d
 test('judging-criteria lowers a state, never raises one, and states the quote form', () => {
   const text = read('skills', 'judging-criteria', 'SKILL.md');
   assert.match(text, /You lower a state and never raise one\./);
-  assert.match(text, /A row with `not_met` stays as it is/);
+  assert.match(text, /A row with `not_met` or `person` stays as it is/);
   assert.match(text, /The finding is `blocking`/);
   assert.match(text, /`AC-3, "The reply states that\s+support is closed on 25 December"`/);
   // The sections that have no place in the JSON are gone.
@@ -871,6 +871,104 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   assert.match(cut.err, /; 1 finding\.$/m);
   assert.match(cut.out + cut.err,
     /^Put "scenario-9" back in failed_scenarios of verification\.json, or run matrix again\.$/m);
+});
+
+// asPerson returns a served of work that plans ac-3 as Person in the criteria, and stores the
+// testdata's demo scenarios as version 1, approved, with the line Shows: ac-1, ac-2 of
+// scenario-1 as shows. scenario-2 shows ac-3.
+const asPerson = (shows = 'Shows: ac-1, ac-2') => (store) => {
+  const file = path.join(store, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  doc.criteria.find((one) => one.id === 'ac-3').check = 'Person';
+  write(file, doc);
+  write(path.join(store, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md'), fs.readFileSync(
+    path.join(TESTDATA, 'demo-scenarios.md'), 'utf8').replace('Shows: ac-1, ac-2', shows));
+  const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+  index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version = 'av_demo1';
+  write(path.join(store, 'index.json'), index);
+};
+const PICTURES_2 = [1, 2].map((step) => ({ type: 'screenshot',
+  file: `scenario-2-step-${step}.png` }));
+
+test('matrix: a criterion with the check Person has the state person, with the film or each ' +
+  'picture of the scenarios that show it', () => {
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  const wk = work({ records, evidence: DEMO_1, served: asPerson() });
+  const got = matrix(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  // A person row is neither met nor not met, and has no line for Build.
+  assert.deepEqual(got.lines,
+    [`3 met, 0 not met, 1 for a person to judge at ${wk.commit.slice(0, 8)}.`]);
+  const doc = verification(wk);
+  assert.deepEqual(rows(doc)[2], ['ac-3', 'person', undefined, PICTURES_2]);
+  assert.deepEqual(recordOf(wk).matrix[2], doc.matrix[2]);
+  // matrix pulls the demo scenarios, whose Shows: lines name the scenarios of ac-3.
+  assert.ok(fs.readFileSync(`${wk.bin}.pulls`, 'utf8').includes('demo-scenarios'));
+  const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  assert.match(checked.err, /; 0 findings\./);
+  // Each scenario that shows it gives its proof, in the order of the scenarios; a scenario that
+  // failed gives it too, and the row stays person.
+  // Catches: a person row that a failed demo makes not met, which sends the item back.
+  const failed = { ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], verdict: 'failed',
+    steps: [{ step: 1, verdict: 'passed', frames: [{ at: 'reached',
+      file: 'scenario-2-step-1.png' }] }, { step: 2, verdict: 'failed', finding: 'No text.' }] } };
+  const two = work({ records, evidence: failed, served: asPerson('Shows: ac-1, ac-2, ac-3') });
+  assert.equal(matrix(two).status, 0);
+  assert.deepEqual(rows(verification(two))[2], ['ac-3', 'person', undefined,
+    [...FILM_1, PICTURES_2[0]]]);
+  assert.deepEqual(verification(two).failed_scenarios.map((one) => one.scenario), ['scenario-2']);
+  // With no film or picture of a scenario that shows it, the row has the line for the member.
+  // Catches: a fault of the run for a criterion that a member judges anyway.
+  const none = work({ records, evidence: { 'scenario-1': DEMO_1['scenario-1'] },
+    served: asPerson() });
+  assert.equal(matrix(none).status, 0);
+  assert.deepEqual(rows(verification(none))[2], ['ac-3', 'person',
+    'No picture or film shows it.']);
+  // Evidence of another commit, evidence that Record demos did not push, and demo scenarios
+  // that no member approved give no proof.
+  // Catches: a picture of an older commit, or one that a Verify session pushed, as the proof.
+  const unproved = (wk) => {
+    assert.equal(matrix(wk).status, 0);
+    assert.deepEqual(rows(verification(wk))[2], ['ac-3', 'person',
+      'No picture or film shows it.']);
+  };
+  unproved(work({ records, served: asPerson(), evidence: { ...DEMO_1,
+    'scenario-2': { ...DEMO_1['scenario-2'], commit: OTHER } } }));
+  unproved(work({ records, evidence: DEMO_1, served: (store) => {
+    asPerson()(store);
+    const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+    index.artifacts.find((one) => one.type === 'demo-evidence' && one.name === 'scenario-2')
+      .versions[0].writer = { ...RECORDED, workflow: 'verify-implementation' };
+    write(path.join(store, 'index.json'), index);
+  } }));
+  unproved(work({ records, evidence: DEMO_1, served: (store) => {
+    asPerson()(store);
+    const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+    index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version = null;
+    write(path.join(store, 'index.json'), index);
+  } }));
+  // A work item with no demo scenarios at all, as when no criterion is planned as a demo.
+  // Catches: a fault of the run for demo scenarios that do not exist.
+  const bare = work({ records, evidence: DEMO_1, served: (store) => {
+    asPerson()(store);
+    fs.rmSync(path.join(store, 'demo-scenarios'), { recursive: true });
+    const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+    index.artifacts = index.artifacts.filter((one) => one.type !== 'demo-scenarios');
+    write(path.join(store, 'index.json'), index);
+  } });
+  const plain = matrix(bare);
+  assert.equal(plain.status, 0, plain.out + plain.err);
+  assert.deepEqual(rows(verification(bare))[2], ['ac-3', 'person',
+    'No picture or film shows it.']);
+  // A Shows: line forged in the local store counts for nothing: matrix reads the run's.
+  const forged = work({ records, evidence: DEMO_1, served: asPerson(), forge: (store) => {
+    write(path.join(store, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md'),
+      fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
+        .replace('Shows: ac-1, ac-2', 'Shows: ac-1, ac-2, ac-3'));
+  } });
+  assert.equal(matrix(forged).status, 0);
+  assert.deepEqual(rows(verification(forged))[2], ['ac-3', 'person', undefined, PICTURES_2]);
 });
 
 test('matrix: a locked check that ran out of time is not met', () => {

@@ -20,10 +20,10 @@ spec", then the check list.
 3. A rule with no criterion, unless it waits for an answer, a criterion that rests on no
    rule, and a criterion whose values differ from its rule are findings that quote both. The
    points of a `### Versions` part are one rule, with one criterion.
-4. `Demo` on a criterion that no person can see, or `Tests` on one that a person sees on a
-   mockup screen, is a finding. A ticket that changes what people see on a screen with no
-   `Demo` criterion, or a ticket that changes nothing people see on a screen with one, is a
-   finding.
+4. `Demo` on a criterion that no person can see, `Tests` on one that a person sees on a
+   mockup screen, and `Person` on one that a test or a film can decide, are findings. A
+   ticket that changes what people see on a screen with no `Demo` criterion, or a ticket
+   that changes nothing people see on a screen with one, is a finding.
 5. A criterion dropped or merged to stay at 7 is a finding, marked `writer` and `break`.
 6. Check each rule against its source; a file `<folder>: <path>` is at
    `.qory/repositories/<folder>/<path>`. List a rule on another page than those of the

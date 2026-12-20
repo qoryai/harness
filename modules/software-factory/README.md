@@ -22,8 +22,8 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
 - Fast track: the work item skips Shape, and Build runs only [Implement (fast track)][],
   which makes the change of the proposal, and [Review (fast track)][], its review.
 - Verify: [Record demos][] films each approved demo scenario, [Verify implementation][]
-  marks each criterion Met or Not met, and [Review verification][] starts its two
-  reviewers.
+  marks each criterion Met, Not met, or yours to judge, and [Review verification][] starts
+  its two reviewers.
 - Release has no workflow: a person on your team reviews and merges each pull request that
   Build sends.
 - Resolve conflicts: [Resolve conflicts][] resolves the conflicts of a merge of the base

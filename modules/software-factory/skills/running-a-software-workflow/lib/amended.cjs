@@ -240,9 +240,10 @@ module.exports = (lib) => {
   const rowOf = (row) => (row ? { text: row.text, check: row.check } : null);
 
   // ripples returns, for source id, the ripple points of the criteria versions that a run
-  // linked to it, or none when no such version changed a Demo criterion, or when a version of
-  // demo-scenarios linked to it is later than the newest of them. The rows before are those of
-  // the version before the first linked version, and the rows after those of the newest.
+  // linked to it, or none when no such version changed a Demo or Person criterion, or when a
+  // version of demo-scenarios linked to it is later than the newest of them. The rows before
+  // are those of the version before the first linked version, and the rows after those of the
+  // newest.
   function ripples(context, id) {
     const versions = context.counts('acceptance-criteria').slice()
       .sort((a, b) => a.number - b.number);
@@ -265,7 +266,10 @@ module.exports = (lib) => {
     for (const criterion of [...diff.changed, ...diff.added, ...diff.removed]) {
       const old = before.get(criterion);
       const row = after.get(criterion);
-      if (![old, row].some((one) => one && DEMO.test(one.check))) continue;
+      // A criterion that a member judges ripples only to a scenario whose Shows: line lists it.
+      if (![old, row].some((one) => one && (DEMO.test(one.check) || one.check === 'Person'))) {
+        continue;
+      }
       const title = row && DEMO.test(row.check) ? row.check.slice('Demo: '.length).trim() : null;
       const quote = { before: rowOf(old), after: rowOf(row) };
       const items = shown.filter((scenario) => scenario.shows.includes(criterion) ||
