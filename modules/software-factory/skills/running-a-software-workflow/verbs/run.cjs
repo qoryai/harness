@@ -77,12 +77,6 @@ const PROBE_MS = 5000;
 // A criterion as the lock has it.
 const { CRITERION_ID: CRITERION } = require('../lib/criterion.cjs');
 
-// A path that run targeted passes to the command: below the top of the checkout, with no
-// part . or .., and never read as an option.
-const PATH = /^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/;
-const isPath = (text) => PATH.test(text) &&
-  text.split('/').every((part) => part && part !== '.' && part !== '..');
-
 // takeFlag returns { set, rest }: set is true for flag in args, null when it is there twice,
 // else false, and rest the other arguments.
 function takeFlag(args, flag) {
@@ -268,9 +262,9 @@ module.exports = (lib) => {
     if (kind !== 'targeted' && paths.length) {
       return `Give run ${kind} no path: only run targeted takes the paths of test files.`;
     }
-    const bad = paths.find((one) => !isPath(one));
+    const bad = paths.find((one) => !lib.isTestPath(one));
     if (bad !== undefined) {
-      return 'Give run targeted paths of letters, digits and . _ / @ + -, with no part . or ..\n' +
+      return 'Give run targeted relative paths with no part . or .. and no - first.\n' +
         `${quote(secrets.shown(bad, secrets.secretValues(io.env)))} is not such a path.`;
     }
     return null;
@@ -427,26 +421,26 @@ module.exports = (lib) => {
       const allowed = (file) => (tracked ? tracked.has(file) : paths.some((one) =>
         file === one || file.startsWith(one.endsWith('/') ? one : `${one}/`)));
       const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
-      // The rows share the limit of the call. A row with a Result file and no Result format,
-      // which the check of a plan finds, gets the finding of a format with no reader.
+      // Each row has the whole limit, so a slow row takes no time from the rows after it. A row
+      // with a Result file and no Result format, which the check of a plan finds, gets the
+      // finding of a format with no reader.
       // With a serve row, the app runs for the checks, and its start counts against no limit
       // of a check. Also with --folder, it is the app of ## Commands, at the top of the run's
       // checkout, as the lock writes it for Verify.
       const app = appOf(io, lib.readPlan(pinned, { none: true }));
       const top = app && (toStart && folder === undefined ? work.top
         : git.top(Missing, io.cwd, io.env));
-      const ran = withApp(io, app, top, minutes, `run ${kind}`, (env) => {
-        const deadline = Date.now() + minutes * (io.minuteMs || 60000);
-        return groups.map((one, at) => runner.targeted({ cwd: work.top,
+      const ran = withApp(io, app, top, minutes, `run ${kind}`, (env) =>
+        groups.map((one, at) => runner.targeted({ cwd: work.top,
           command: one.row.command, values: one.values, resultFile: files[at],
-          format: one.row.format || 'none', rerun: one.row.rerun, minutes, deadline,
+          format: one.row.format || 'none', rerun: one.row.rerun, minutes,
           logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
           allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep,
-          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin }));
-      }, work.top, limit.minutes[FULL]);
+          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin })),
+      work.top, limit.minutes[FULL]);
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
-        groups[0].command);
+        groups[0].values);
       mustFail = inStep && result.state === 'green';
       if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
@@ -584,23 +578,24 @@ module.exports = (lib) => {
   }
 
   // failedRight reports whether one, the result of a red run targeted of check, a path from
-  // top, the top of the checkout, with command, the command as filled, as runner.targeted
-  // returns it, is the red run that a new check needs on the start commit: the row ran its
-  // command within the limit and wrote its Result file, with 1 test or more, none skipped, 1
-  // failed or more, and no failed test in a file that the Result file names and that is not
-  // check. Many runners name no file of a test: a failed test with no file counts only when a
-  // word of command is check, so that the command ran that file alone. A failed file that the
-  // Result file names ran again alone, and a green rerun made the run green.
+  // top, the top of the checkout, as runner.targeted returns it, with values, what filled the
+  // command (lib.valuesOf), is the red run that a new check needs on the start commit: the
+  // row ran its command within the limit and wrote its Result file, with 1 test or more, none
+  // skipped, 1 failed or more, and no failed test in a file that the Result file names and
+  // that is not check. Many runners name no file of a test: a failed test with no file counts
+  // only when check is a value of the command, so that the command ran that file alone. A
+  // failed file that the Result file names ran again alone, and a green rerun made the run
+  // green.
   // Only the log shows whether a test failed because the outcome is missing or from an error
   // of the check: an error element of JUnit can be either, and other formats have none.
-  function failedRight(one, check, top, command) {
+  function failedRight(one, check, top, values) {
     if (one.state !== 'red' || !one.counts || one.counts.mismatch || one.counts.tests === 0 ||
       one.counts.failed === 0 || one.counts.skipped > 0 || one.timedOut) return false;
     const own = path.normalize(check);
     const named = one.counts.failures.filter((test) => test.file !== null);
     if (named.some((test) => runner.relative(top, test.file) !== own)) return false;
-    return named.length === one.counts.failures.length || (command || '').split(/\s+/)
-      .some((word) => path.normalize(word.replace(/^[^=]*=/, '')) === own);
+    return named.length === one.counts.failures.length ||
+      values.some((value) => path.normalize(value) === own);
   }
 
   // together returns the result of a run of two targeted rows or more from ran, the result of
@@ -1318,5 +1313,4 @@ module.exports = (lib) => {
   };
 };
 
-module.exports.isPath = isPath;
 module.exports.INPUTS_USAGE = INPUTS_USAGE;
