@@ -10139,6 +10139,33 @@ test('report-build: the text lists the files of each sensitive area since qory.b
   assert.equal(fs.existsSync(outboxPath(dir)), false);
 });
 
+test('report-build: the part of the sensitive areas has at most 4000 characters, with every ' +
+  'area, and the same fewer files in each', () => {
+  const { dir, start } = buildRepo();
+  // 8 areas of 50 files with long paths: about 8 × 50 × 80 characters in full.
+  // Catches: a part over qory's limit with the writer's text, or an area left out to fit it.
+  const areas = Array.from({ length: 8 }, (_, at) => ({ name: `area ${at + 1}`,
+    patterns: [`a${at + 1}/**`] }));
+  const long = 'x'.repeat(60);
+  commitFiles(dir, 'areas', Object.fromEntries(areas.flatMap((_, at) =>
+    Array.from({ length: 50 }, (__, n) => [`a${at + 1}/${long}/${String(n).padStart(2, '0')}.txt`,
+      'x\n']))));
+  const got = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {
+    'software-factory': { add_sensitive_areas: areas } },
+  branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } }) });
+  assert.equal(got.status, 0, got.out + got.err);
+  const plain = TEXT.split('\n').slice(2).join('\n').trim();
+  const { text } = outboxOf(dir);
+  assert.ok(text.endsWith(`\n\n${plain}`), text);
+  const part = text.slice(0, -(plain.length + 2));
+  assert.ok(part.length <= 4000, `${part.length} characters`);
+  const listed = part.split('\n### ').slice(1).map((one) => one.trimEnd().split('\n'));
+  assert.deepEqual(listed.map((lines) => lines[0]), areas.map((one) => one.name));
+  const counts = listed.map((lines) => lines.filter((line) => line.startsWith('- `')).length);
+  assert.ok(counts[0] > 0 && counts[0] < 50 && counts.every((one) => one === counts[0]), counts);
+  for (const lines of listed) assert.equal(lines.at(-1), `- and ${50 - counts[0]} more`);
+});
+
 test('report-build: a file name of a sensitive area stays in its code span on its line', () => {
   const { dir, start } = buildRepo();
   // A line feed and a comment, and backticks: each name stays one item of the list.

@@ -16,8 +16,10 @@
 
 const git = require('./git.cjs');
 
-// The most files of one area that the text of a pull request lists.
+// The most files of one area that the text of a pull request lists, and the most characters
+// of the part of the areas, so that the writer's text keeps the rest of the 20000 of qory.
 const MOST_LISTED = 50;
+const MOST_CHARACTERS = 4000;
 
 // The first line of each fault of the areas, which workflow-verify-implementation names: the
 // session stops the run with the line "The run could not list the sensitive areas of the
@@ -94,19 +96,24 @@ module.exports = (lib) => {
   }
 
   // areasText returns the part of the text of a pull request for touched, as touchedAreas
-  // returns it: the heading, then under each area's name its files as code spans, at most
-  // MOST_LISTED, and "and <N> more" for the rest. With no area it returns ''.
+  // returns it: the heading, then under each area's name its files as code spans, and "and <N>
+  // more" for the rest. Each area lists the same most files, MOST_LISTED or fewer, the most
+  // that keep the part within MOST_CHARACTERS; every area's name stays. With no area it
+  // returns ''.
   function areasText(touched) {
     if (!touched || !touched.length) return '';
-    const parts = touched.map(({ area, files }) => [`### ${area}`, '',
-      ...files.slice(0, MOST_LISTED).map((file) => `- ${codeSpan(file)}`),
-      ...(files.length > MOST_LISTED ? [`- and ${files.length - MOST_LISTED} more`] : [])]
-      .join('\n'));
-    return ['## Sensitive areas', ...parts].join('\n\n');
+    const part = (most) => ['## Sensitive areas', ...touched.map(({ area, files }) =>
+      [`### ${area}`, '', ...files.slice(0, most).map((file) => `- ${codeSpan(file)}`),
+        ...(files.length > most ? [`- and ${files.length - most} more`] : [])].join('\n'))]
+      .join('\n\n');
+    let most = MOST_LISTED;
+    while (most > 0 && part(most).length > MOST_CHARACTERS) most -= 1;
+    return part(most);
   }
 
   return { touchedAreas, areasText };
 };
 
 module.exports.MOST_LISTED = MOST_LISTED;
+module.exports.MOST_CHARACTERS = MOST_CHARACTERS;
 module.exports.FAULT = FAULT;

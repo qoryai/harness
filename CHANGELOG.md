@@ -28,8 +28,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   areas of the change." The check of a verification refuses `sensitive_areas` other than
   the record's. The pull request's description that `report-build` writes starts with "##
   Sensitive areas", then each area's name with its files as code spans, at most 50, and
-  "and N more" for the rest, before the writer's text; it has no such part when no area is
-  touched. It reads the bases from `inputs.json` of the harness home, as `matrix` does.
+  "and N more" for the rest, before the writer's text. Each area lists the same number of
+  files, fewer when needed, so that the part has at most 4000 characters; it has no such
+  part when no area is touched. It reads the bases from `inputs.json` of the harness home,
+  as `matrix` does.
 - A criterion may have the check `Person`: one that no test or film can decide, which a
   member judges at the gate. `matrix` writes it with the state `person`, which blocks
   nothing and sends nothing back to Build. Its proof is the film, else each reached picture,
