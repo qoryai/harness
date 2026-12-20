@@ -461,11 +461,11 @@ module.exports = (lib) => {
       if (!at.length) {
         throw new Missing((probe ? 'Probe a check whose path matches the Test files of a ' +
           'targeted row.' : 'Give run targeted paths that the Test files of a targeted ' +
-          'row match.') + `\n${named} matches no targeted row of build-plan version ` +
-          `${plan.version}.`);
+          'row match.') + `\n${named} matches no targeted row of ${planName(plan)}.`);
       }
       if (at.length > 1) {
-        throw new Missing('Change the Test files of the targeted rows in the build plan so ' +
+        throw new Missing(`Change the Test files of the targeted rows in ${plan.fast
+          ? 'the proposal' : 'the build plan'} so ` +
           `that one matches ${probe ? 'the check' : 'each path'}.\n${named} matches rows ` +
           `${rowNumbers(at.map((place) => rows[place].row))}.`);
       }
@@ -488,6 +488,10 @@ module.exports = (lib) => {
   // needs no quotes and is never read as an option.
   const SHELL_PATH = /^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/;
 
+  // planName names plan, as readPlan or fastPlan returns it, in a finding.
+  const planName = (plan) => (plan.fast ? 'the approved proposal'
+    : `build-plan version ${plan.version}`);
+
   // checkRow returns { row, command } of check, a check of the acceptance lock with criterion
   // and path, from plan, { version, commands } as readPlan returns it: the targeted row whose
   // Test files match the path, which is relative to the check's repository, and the row's
@@ -506,14 +510,16 @@ module.exports = (lib) => {
     const rows = plan.commands.targeted || [];
     const at = matcher(rows)(file);
     if (!at.length) {
-      return { problem: [`Add a targeted row whose Test files match ${named} to the build ` +
-        `plan, then lock again.`, `No targeted row of build-plan version ${plan.version} ` +
-        `matches ${shown}.`] };
+      return { problem: [plan.fast ? `Move ${named} to a path that a targeted row of the ` +
+        'proposal matches, then lock again.' : `Add a targeted row whose Test files match ` +
+        `${named} to the build plan, then lock again.`, `No targeted row of ` +
+        `${planName(plan)} matches ${shown}.`] };
     }
     if (at.length > 1) {
-      return { problem: ['Change the Test files of the targeted rows so that one row matches ' +
-        `${named}.`, `Rows ${rowNumbers(at.map((place) => rows[place].row))} of build-plan ` +
-        `version ${plan.version} match ${shown}.`] };
+      return { problem: [plan.fast ? `Move ${named} to a path that one targeted row of the ` +
+        'proposal matches, then lock again.' : 'Change the Test files of the targeted rows ' +
+        `so that one row matches ${named}.`, `Rows ${rowNumbers(at.map((place) =>
+        rows[place].row))} of ${planName(plan)} match ${shown}.`] };
     }
     const row = rows[at[0]];
     return { row, command: row.command && fill(row.command, valuesOf(row.command, [file])) };
@@ -543,6 +549,18 @@ module.exports = (lib) => {
       : { fast: false, kind: null, change: null, text };
   }
 
+  // fastPlan returns the approved proposal of context on the fast track, as approvedTrack finds
+  // it with track, as the plan that the checks follow: { version: null, number: null, address:
+  // null, deliverables: [], commands, text, fast: true }, with the commands of its ## Commands,
+  // or of ## Commands in <folder>. It returns null on another track.
+  function fastPlan(context, track, folder = '.') {
+    const proposal = approvedTrack(context, track);
+    if (!proposal || !proposal.fast) return null;
+    return { version: null, number: null, address: null, deliverables: [],
+      commands: commandsOf(proposal.text, PROPOSAL_LACK, folder), text: proposal.text,
+      fast: true };
+  }
+
   // readPlan returns { version, address, badHost, deliverables, commands } of the newest
   // pulled build plan: address is the URL of the line "App address:" of ## Summary, or null
   // for none, and badHost is the value of that line when it has a URL whose host breaks
@@ -560,12 +578,9 @@ module.exports = (lib) => {
   // agent can write to it.
   function readPlan(io, { none = false, folder = '.' } = {}) {
     const root = artifactFolder(io);
-    const proposal = io.pinned ? approvedTrack(new Context(root, 'check', io.home), io.track)
+    const fast = io.pinned ? fastPlan(new Context(root, 'check', io.home), io.track, folder)
       : null;
-    if (proposal && proposal.fast) {
-      return { root, version: null, address: null, badHost: null, deliverables: [],
-        commands: commandsOf(proposal.text, PROPOSAL_LACK, folder), none: true, fast: true };
-    }
+    if (fast) return { root, ...fast, badHost: null, none: true };
     const newest = pulled(root, io, none && io.pinned);
     if (!newest) {
       return { root, version: null, address: null, badHost: null, deliverables: [], commands: {},
@@ -676,7 +691,7 @@ module.exports = (lib) => {
   return {
     filesCell, checkCell, folderWords, lastingFolders, oneFolder, trackFiles, trackFolders, covers,
     plainCell, isPath, appAddress, appPort, planAddress,
-    readPlan, writeScope, changesOf, STEP,
+    readPlan, fastPlan, writeScope, changesOf, STEP,
     planAt, planHash, planListed, newestPulled, sectionRows, approvedTrack, commandsOf,
     commandsTitle, deliverablesOf, oneRow, rowsFor, checkRow, valuesOf, fill, rerunCommand,
   };

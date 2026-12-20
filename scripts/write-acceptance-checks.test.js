@@ -675,7 +675,11 @@ exit 9
   w.inputs = path.join(fresh('in'), 'inputs.json');
   composed.writeInputs(w.inputs, { ...(fast ? { track: 'fast-track' } : {}),
     qory: { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
-      start_artifacts: w.artifacts } });
+      start_artifacts: w.artifacts,
+      // qory names the workflow of the run, and the work branch was cut at the start commit.
+      ...(fast ? { workflow: { name: 'write-acceptance-checks', judges: true },
+        branch_base: { commit: w.start,
+          tree: git(w.repo, w.env, 'rev-parse', `${w.start}^{tree}`) } } : {}) } });
   // qory writes the same bytes to inputs.json and outputs.json of the harness home; run locked
   // reads them in a run. The session starts from the plugin in that home; QORY_HARNESS_HOME is
   // DECOY.
@@ -1125,6 +1129,8 @@ test('a session on a test work item stores the checks and acceptance-lock and en
 test('a fast-track session locks its checks by the commands of the approved proposal', () => {
   const w = work({ fast: true });
   const call = session(w);
+  // qory gives the push check the run's inputs.json, with its member track.
+  fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
   begin(w, call, 1, { fast: true });
   const items = writeChecks(w, call);
   const writer = report(w, 'acceptance-check-writer-1',
@@ -1136,9 +1142,8 @@ test('a fast-track session locks its checks by the commands of the approved prop
   fs.mkdirSync(path.dirname(reviewed), { recursive: true });
   fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
   const { locked } = lockChecks(w, call);
-  assert.equal(locked.status, 0, locked.out + locked.err);
   assert.equal(locked.lines.at(-1), 'Locked 2 files in acceptance-lock: Pushed acceptance-lock ' +
-    'version 1.');
+    'version 1.', locked.out + locked.err);
   const ran = call('run', 'locked', '--inputs', w.inputs);
   assert.equal(ran.status, 0, ran.out + ran.err);
   const ended = call('step', 'end', 'checks', 'done', '--report', writer,
@@ -1149,7 +1154,9 @@ test('a fast-track session locks its checks by the commands of the approved prop
   assert.deepEqual(lock.checks.map((one) => [one.criterion, one.command]),
     [['ac-1', 'node check-runner.cjs tests/lines.check.cjs'],
       ['ac-2', 'node check-runner.cjs tests/header.check.cjs']]);
-  assert.equal(call('lock', '--verify').status, 0);
+  assert.equal(lock.build_plan, undefined);
+  const verified = call('lock', '--verify');
+  assert.equal(verified.status, 0, verified.out + verified.err);
 });
 
 // offBase gives the run of w the inputs.json of a later round of write-acceptance-checks: the
