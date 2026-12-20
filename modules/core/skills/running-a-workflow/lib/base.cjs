@@ -311,7 +311,8 @@ function qoryPath() {
 // The most time, in ms, of one call of qory that reads the run API, such as `work-item show` or
 // `artifact pull`, while it sends the read again during a restart of Qory Apiary or the gateway.
 // qory bounds a read at 150 s, and this adds 20 s of margin.
-// A budget that holds reads adds one read's limit once. tool-guard.cjs and end-gate.cjs copy it.
+// A budget that holds reads adds one read's limit once. tool-guard.cjs copies it as WAIT_LIMIT;
+// end-gate.cjs sizes CHECK_MS from it.
 const QORY_READ_MS = 170000;
 
 // The most time, in ms, of `qory artifact push`: qory reads before it sends the POST once.

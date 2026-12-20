@@ -1035,7 +1035,7 @@ test('the guard reads the approved version of the criteria, not a newer one', ()
   }
 });
 
-test('a pull gets the time up to the shared deadline, at most 100 s, and none after it', () => {
+test('a pull gets the time up to the shared deadline, at most QORY_READ_MS, and none after it', () => {
   const run = (options, call, take = 0) => {
     const one = liftCase(options);
     const timed = fakeTime(one, { take });
@@ -1080,8 +1080,8 @@ test('a pull gets the time up to the shared deadline, at most 100 s, and none af
   assert.match(none.reason, /had no time left/);
 });
 
-// The hook files copy QORY_READ_MS of lib/base.cjs, since a composed home has them in another
-// folder. Catches: a hook that the runtime ends before a read of qory had all its time.
+// tool-guard.cjs copies QORY_READ_MS of lib/base.cjs as WAIT_LIMIT; end-gate.cjs sizes CHECK_MS
+// from it. Catches: a hook that the runtime ends before a read of qory had all its time.
 test('each hook gives a read of qory all of QORY_READ_MS before the runtime ends it', () => {
   const settings = path.join(MODULES, 'core', 'settings');
   const read = (file) => fs.readFileSync(path.join(settings, file), 'utf8');
