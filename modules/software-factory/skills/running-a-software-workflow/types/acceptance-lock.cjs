@@ -965,7 +965,8 @@ module.exports = (lib) => {
   // manifest keeps every check and needs no review, unless a cause of the run of the session
   // (lib/rewrites.cjs) names a criterion of the draft: the writer may keep the check of a
   // cause, and the review judges why. A check that the draft has as already met and the
-  // newest lock does not is no kept check: the review judges its claim. io is the io of lock.
+  // newest lock does not is no kept check: the review judges its claim, as it judges an
+  // observed line that changed. io is the io of lock.
   function unreviewed(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
@@ -984,6 +985,7 @@ module.exports = (lib) => {
     const causes = rewrites.causes(folder, io.env);
     if (data.checks.every((check) => isObject(check) && !causes.has(check.criterion) &&
       before.some((old) => old.criterion === check.criterion && keeps(old, check) &&
+        old.observed === check.observed &&
         (check.already_met === undefined || old.already_met === check.already_met)))) {
       return [];
     }

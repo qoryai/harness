@@ -3,8 +3,9 @@
 // that the schema cannot state: target_version is a full commit id, criteria_version is
 // present and is the version of the acceptance criteria that the lock that qory ran locks,
 // each live criterion of that version is in matrix once (criteriaVersion of lib/build.cjs),
-// and, in a check, no state is above the record that the verb matrix wrote, each proof is the
-// record's, and each failed scenario of that record is in failed_scenarios. In a push, a met
+// and, in a check, no state is above the record that the verb matrix wrote, each evidence and
+// proof is the record's, and each failed scenario of that record is in failed_scenarios. The
+// state person and sensitive_areas, which matrix does not write yet, are refused. In a push, a met
 // criterion with a demo check needs demo evidence that shows it met, with that proof, as
 // matrix judges it. For a
 // work item with no acceptance criteria (changeDescription of lib/build.cjs), no criteria are
@@ -22,9 +23,8 @@ module.exports = (lib) => {
   const FILE = 'verification.json';
 
 
-  // A state, from the highest: the record of matrix is the ceiling of the file. A person row
-  // sends nothing back, so it ranks with met; matrix writes none.
-  const RANK = { met: 2, person: 2, not_met: 1 };
+  // A state, from the highest: the record of matrix is the ceiling of the file.
+  const RANK = { met: 2, not_met: 1 };
 
   // criteriaOnce checks that each live criterion is in matrix exactly once, and that each
   // criterion there is live.
@@ -55,9 +55,9 @@ module.exports = (lib) => {
 
   // aboveRecord finds a state of the file above the record that the verb matrix wrote, in a
   // check, and a record that is missing or that matrix did not write: a verification typed by
-  // hand has no record. A criterion that the record lacks, a proof other than the record's,
-  // and a failed scenario of the record that the file lacks are findings too. form is the
-  // arguments of the matrix that writes the record.
+  // hand has no record. A criterion that the record lacks, an evidence or a proof other than
+  // the record's, and a failed scenario of the record that the file lacks are findings too.
+  // form is the arguments of the matrix that writes the record.
   // shortcut: the push reads no record; the guard stops an edit after step 8. Replace if
   // qory's push check gets the checkout.
   function aboveRecord(run, data, form = '--version <N>') {
@@ -98,6 +98,9 @@ module.exports = (lib) => {
       } else if (RANK[row.state] > RANK[got.state]) {
         run.find(`Set the state of ${row.criterion} in ${FILE} to ${got.state}, or run matrix ` +
           `again.\nThe record of matrix has ${row.criterion} as ${got.state}.`);
+      } else if (row.evidence !== got.evidence) {
+        run.find(`Set the evidence of ${row.criterion} in ${FILE} to the record's, or run ` +
+          `matrix again.\nThe record of matrix has other evidence for ${row.criterion}.`);
       } else if (!sameProof(row, got.proof)) {
         run.find(`Set the proof of ${row.criterion} in ${FILE} to the record's, or run matrix ` +
           `again.\nThe record of matrix has other proof for ${row.criterion}.`);
@@ -150,6 +153,16 @@ module.exports = (lib) => {
       run.find(`Set target_version of ${FILE} to the verified commit's full id.\nIt is ` +
         `${short(data.target_version, 80)}, and a full id is 40 or 64 lower-case hexadecimal ` +
         'digits.');
+    }
+    // shortcut: a row for a person and sensitive_areas come with their own pieces of work;
+    // until then only matrix's members pass.
+    run.did('members of matrix');
+    if (data.sensitive_areas !== undefined) {
+      run.find(`Remove sensitive_areas from ${FILE}.\nmatrix writes none.`);
+    }
+    for (const row of data.matrix.filter((one) => one.state === 'person')) {
+      run.find(`Set the state of ${row.criterion} in ${FILE} to met or not_met, or run matrix ` +
+        'again.\nmatrix writes no state person.');
     }
     if (described) {
       aboveRecord(run, data, '--no-criteria');

@@ -1753,7 +1753,8 @@ test('a claim that the start commit meets a criterion needs a review before the 
   const file = path.join(w.artifacts, 'acceptance-lock.json');
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
-    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1, observed: 'The reply shows the new hours.' });
+    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1,
+      observed: 'The reply shows the new hours.' });
   fs.writeFileSync(file, JSON.stringify(draft));
   assert.equal(lockChecks(w, call).locked.status, 0);
   // The review of the draft is clean, and the step could end.
@@ -1816,7 +1817,8 @@ function greenLock(w, call) {
   const file = path.join(w.artifacts, 'acceptance-lock.json');
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
-    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1, observed: 'The reply shows the new hours.' });
+    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1,
+      observed: 'The reply shows the new hours.' });
   fs.writeFileSync(file, JSON.stringify(draft));
   assert.equal(lockChecks(w, call).locked.status, 0);
   return file;
@@ -1859,7 +1861,8 @@ function metDraft(w, call, text = GREEN_CHECK(1)) {
   const file = path.join(w.artifacts, 'acceptance-lock.json');
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
-    command: 'node check-runner.cjs tests/header.check.cjs', already_met: true, observed: 'The reply shows the new hours.' });
+    command: 'node check-runner.cjs tests/header.check.cjs', already_met: true,
+      observed: 'The reply shows the new hours.' });
   fs.writeFileSync(file, JSON.stringify(draft));
   scoped(call('scope', 'checks', '--inputs', w.inputs), false);
   const frozen = call('freeze', 'checks', '--inputs', w.inputs);
@@ -3055,7 +3058,8 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
   const file = path.join(w.artifacts, 'acceptance-lock.json');
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
-    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1, observed: 'The reply shows the new hours.' });
+    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1,
+      observed: 'The reply shows the new hours.' });
   fs.writeFileSync(file, JSON.stringify(draft));
   assert.equal(lockChecks(w, call).locked.status, 0);
   const first = call('run', 'locked', '--inputs', w.inputs);

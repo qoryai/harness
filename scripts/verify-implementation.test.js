@@ -608,8 +608,8 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
     const type = MEDIA[doc.evidence || 'film'];
     write(path.join(store, 'demo-evidence', scenario, 'v1', `${scenario}.json`), {
       scenario, commit, planned: 'film', evidence: 'film', verdict: 'passed',
-      steps: [{ step: 1, verdict: 'passed', frames: [{ at: 'reached', file: `${scenario}-step-1.png` }] },
-        { step: 2, verdict: 'passed', frames: [{ at: 'reached', file: `${scenario}-step-2.png` }] }],
+      steps: [1, 2].map((step) => ({ step, verdict: 'passed',
+        frames: [{ at: 'reached', file: `${scenario}-step-${step}.png` }] })),
       ...(type ? { media: { type, name: scenario, version: 1 } } : {}), ...doc });
     index.artifacts.push(listing('demo-evidence', scenario, [stored(`av_de_${scenario}`, 1)]));
     if (type) index.artifacts.push(listing(type, scenario, [stored(`av_m_${scenario}`, 1)]));
@@ -752,7 +752,7 @@ const PICTURE_2 = [{ type: 'screenshot', file: 'scenario-2-step-2.png' }];
 const DEMO_1 = { 'scenario-1': { title: 'Read the new hours' },
   'scenario-2': { title: 'Read the closed day', evidence: 'pictures' } };
 
-test('matrix: a green locked check is met with its observed line, and a demo with its film or last picture', () => {
+test('matrix: a green check is met with its observed line, a demo with its film or picture', () => {
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   const got = matrix(wk);
   assert.equal(got.status, 0, got.out + got.err);
@@ -768,22 +768,22 @@ test('matrix: a green locked check is met with its observed line, and a demo wit
   // No scenario failed: the list is there and empty, as the format of qory requires.
   assert.deepEqual(doc.failed_scenarios, []);
   assert.deepEqual(recordOf(wk), { commit: wk.commit, lock: 1,
-    matrix: doc.matrix.map(({ criterion, state, proof }) => ({ criterion, state,
-      ...(proof ? { proof } : {}) })), failed_scenarios: [] });
+    matrix: doc.matrix, failed_scenarios: [] });
 });
 
-test('matrix: a lock with no observed line gives a plain line, and the last passed picture is the proof', () => {
+test('matrix: a lock with no observed line gives a plain line; the proof is the last reached ' +
+  'picture', () => {
   const lock = { checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
     command: 'node t.js', failed_with: 1 }] };
   const evidence = { ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], steps: [
     { step: 1, verdict: 'passed', frames: [{ at: 'reached', file: 'scenario-2-step-1.png' }] },
-    { step: 2, verdict: 'not-reached', frames: [{ at: 'reached', file: 'scenario-2-step-2.png' }] },
-  ] } };
+    { step: 2, verdict: 'not-reached',
+      frames: [{ at: 'reached', file: 'scenario-2-step-2.png' }] }] } };
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence, lock });
   assert.equal(matrix(wk).status, 0);
+  // The picture is of the first step that did not pass.
   assert.deepEqual(rows(verification(wk)).slice(2), [
-    ['ac-3', 'met', undefined, [{ type: 'screenshot', file: 'scenario-2-step-1.png' }]],
-    ['ac-4', 'met', 'Its tests pass.']]);
+    ['ac-3', 'met', undefined, PICTURE_2], ['ac-4', 'met', 'Its tests pass.']]);
 });
 
 test('matrix: the run ID is qory.run_id of the home, never QORY_RUN_ID', () => {
@@ -814,12 +814,14 @@ test('matrix: a stored lock that the schema of its type refuses counts as no loc
 });
 
 test('matrix: a failed locked check or a failed demo is not met, and the draft passes check', () => {
+  const reached = (step) => [{ at: 'reached', file: `scenario-2-step-${step}.png` }];
   const wk = work({ records: [{ state: 'red', checks: [check('ac-4', 'red')] }],
     evidence: { ...DEMO_1, 'scenario-2': { title: 'Read the closed day', verdict: 'failed',
-      evidence: 'pictures', class: 'setup', steps: [{ step: 1, verdict: 'passed', frames: [{ at: 'reached',
-        file: 'scenario-2-step-1.png' }] }, { step: 2, verdict: 'failed', finding:
-        'The app did not start.\u200b ', frames: [{ at: 'reached', file: 'scenario-2-step-2.png' }] },
-      { step: 3, verdict: 'not-reached', frames: [{ at: 'reached', file: 'scenario-2-step-3.png' }] }] },
+      evidence: 'pictures', class: 'setup', steps: [
+        { step: 1, verdict: 'passed', frames: reached(1) },
+        { step: 2, verdict: 'failed', finding: 'The app did not start.\u200b ',
+          frames: reached(2) },
+        { step: 3, verdict: 'not-reached', frames: reached(3) }] },
     // No criterion rests on scenario-9: its failure is in failed_scenarios all the same.
     'scenario-9': { title: 'Print the reply', verdict: 'failed', class: 'product',
       steps: [{ step: 1, verdict: 'failed', finding: 'The page is empty.' }] },
@@ -827,7 +829,11 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
     // Catches: failed_scenarios with the failures of every commit.
     'scenario-8': { title: 'Save the reply', verdict: 'failed', class: 'product',
       commit: OTHER, steps: [{ step: 1, verdict: 'failed', finding: 'No button.' }] } } });
-  assert.equal(matrix(wk).status, 0);
+  const got = matrix(wk);
+  assert.equal(got.status, 0);
+  // The output names the check and its cause for Build; the row names neither.
+  assert.deepEqual(got.lines.slice(0, 2), ['Fix ac-4 in Build: Its tests failed.',
+    '  Locked check `tests/ac-4.test.js`.']);
   const doc = verification(wk);
   // Each scenario whose newest evidence on the commit did not pass, with the cause of its row.
   assert.deepEqual(doc.failed_scenarios, [
@@ -841,9 +847,8 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   // The row has the step, the class and the finding that Build reads, with no hidden character.
   assert.equal(doc.matrix[2].evidence,
     'The demo of scenario-2 failed in step 2 (setup): The app did not start.');
-  // The failed scenario's media shows: its proof is the picture of its last passed step, as
-  // a demo that fails in a step keeps no picture of it.
-  assert.deepEqual(doc.matrix[2].proof, [{ type: 'screenshot', file: 'scenario-2-step-1.png' }]);
+  // The failed scenario's media shows: its proof is the picture of the step that failed.
+  assert.deepEqual(doc.matrix[2].proof, PICTURE_2);
   // The evidence of a failed check names no check, path, exit code or count.
   assert.equal(doc.matrix[3].evidence, 'Its tests failed.');
   assert.equal('proof' in doc.matrix[3], false);
@@ -861,7 +866,20 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
     /^Put "scenario-9" back in failed_scenarios of verification\.json, or run matrix again\.$/m);
 });
 
-test('matrix: a criterion with no result, a check that did not run and a stale record are a fault', () => {
+test('matrix: a locked check that ran out of time is not met', () => {
+  // Catches: a timeout of the code under test sent to a member as a fault of the run.
+  const wk = work({ records: [{ state: 'red', checks: [check('ac-4', 'red',
+    { timed_out: true, reasons: ['Locked check `tests/ac-4.test.js` ran past its limit.'] })] }],
+  evidence: DEMO_1 });
+  const got = matrix(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(rows(verification(wk)).at(-1), ['ac-4', 'not_met',
+    'Its tests ran out of time.']);
+  assert.deepEqual(got.lines.slice(0, 2), ['Fix ac-4 in Build: Its tests ran out of time.',
+    '  Locked check `tests/ac-4.test.js`: Locked check `tests/ac-4.test.js` ran past its limit.']);
+});
+
+test('matrix: no result, a check that did not run and a stale record are a fault', () => {
   const green = { checks: [check('ac-4', 'green')] };
   const stale = [
     [{ ...green, commit: OTHER }],
@@ -882,15 +900,16 @@ test('matrix: a criterion with no result, a check that did not run and a stale r
     const wk = work({ records, evidence: DEMO_1 });
     const [id, cause] = faultOf(wk);
     assert.equal(id, 'ac-4');
-    assert.match(cause,
-      /^The newest record of run locked of version 1 on [0-9a-f]{12} is no clean run of every check\.$/);
+    assert.match(cause, new RegExp('^The newest record of run locked of version 1 on ' +
+      '[0-9a-f]{12} is no clean run of every check\\.$'));
   }
   assert.deepEqual(faultOf(work({ records: [{ checks: [] }] })),
     ['ac-1', 'The run has no demo evidence of its scenario.']);
   assert.deepEqual(faultOf(work({ records: [{ checks: [] }], evidence: DEMO_1 })),
     ['ac-4', 'The locked checks have no check of this criterion.']);
   const unrun = work({ records: [{ state: 'red', checks: [
-    check('ac-4', 'red', { reasons: ['not run: the call ran out of time'] })] }], evidence: DEMO_1 });
+    check('ac-4', 'red', { reasons: ['not run: the call ran out of time'] })] }],
+  evidence: DEMO_1 });
   assert.deepEqual(faultOf(unrun),
     ['ac-4', 'The locked check `tests/ac-4.test.js` did not run, so it shows nothing.']);
   // A green record that another run wrote, or that names no run, is no record of this run.
@@ -912,7 +931,7 @@ test('matrix: a criterion with no result, a check that did not run and a stale r
 });
 
 // CHANGED is the evidence of a criterion whose second run has a finding: it names no file.
-const CHANGED = 'Changed files beside its tests change their result.';
+const CHANGED = 'Other changed files alter its test result.';
 
 // again returns one entry of checks of a record of the second run, with the fields that
 // verbs/run.cjs writes for a check that ran again.
@@ -923,9 +942,13 @@ test('matrix: a check whose second run differs or has a file beside it is not me
   // Catches: the record of the second run ignored.
   const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
     second: { state: 'red', checks: [again('ac-4', 'red')] } });
-  assert.equal(matrix(wk).status, 0);
+  const got = matrix(wk);
+  assert.equal(got.status, 0);
   const doc = verification(wk);
   assert.deepEqual(rows(doc).at(-1), ['ac-4', 'not_met', CHANGED]);
+  // The output names the file for Build.
+  assert.deepEqual(got.lines.slice(0, 2), [`Fix ac-4 in Build: ${CHANGED}`, '  Put back ' +
+    'checks/runner-settings: it changes the result of locked check ac-4.']);
   const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
   assert.equal(checked.status, 0, checked.out + checked.err);
   // Two files, and a binary file beside the check.
@@ -989,11 +1012,13 @@ test('matrix: with no second run that counts, a met criterion is a fault', () =>
     evidence: DEMO_1 });
   assert.equal(matrix(red).status, 0);
   assert.equal(rows(verification(red)).at(-1)[1], 'not_met');
-  // A second run that timed out, or that ran no check, has no result.
+  // A second run that timed out is not met, as a first run that timed out is.
   const slow = work({ ...green4,
     second: { checks: [again('ac-4', 'red', { timed_out: true, seconds: 600 })] } });
-  assert.equal(reasonOf4(slow), 'The second run of locked check ' +
-    '`tests/ac-4.test.js` timed out after 600 s, so it has no result.');
+  assert.equal(matrix(slow).status, 0);
+  assert.deepEqual(rows(verification(slow)).at(-1).slice(1),
+    ['not_met', 'Its tests ran out of time.']);
+  // A second run that ran no check has no result.
   const base = work({ ...green4, second: {
     checks: undefined, not_run: 'The checkout has no commit 9f3a01c2b7de of the lock, so no ' +
       'check ran a second time.' } });
@@ -1150,19 +1175,18 @@ test('matrix: a record whose result is not in the step results is a fault', () =
   const stopped = work({ ...green, second: { state: 'red', checks: [again('ac-4', 'red',
     { no_result: true, stopped: true })] } });
   assert.equal(reasonOf4(stopped), 'The second run of locked check `tests/ac-4.test.js` did ' +
-    'not run, so it has no result.');
-  // A check whose install failed is not met: Build can fix the dependencies. In the second
-  // run, after a first run that installed them, it is a fault.
+    'not run, so it shows nothing.');
+  // A check whose install failed is a fault in either run: the run ends with a point for a
+  // member before any check when the install fails.
   // Catches: the line of a check that did not run, which gives no cause.
   const uninstalled = work({ records: [{ state: 'red', checks: [check('ac-4', 'red',
     { no_result: true, install_failed: true })] }], evidence: DEMO_1 });
-  assert.equal(matrix(uninstalled).status, 0);
-  assert.deepEqual(rows(verification(uninstalled)).at(-1), ['ac-4', 'not_met',
-    'Its tests did not run, because the dependencies did not install.']);
+  assert.equal(reasonOf4(uninstalled),
+    'The dependencies did not install, so the locked checks did not run.');
   const again4 = work({ ...green, second: { state: 'red', checks: [again('ac-4', 'red',
     { no_result: true, install_failed: true })] } });
   assert.equal(reasonOf4(again4), 'The dependencies did not install, so the second run of ' +
-    'ac-4 did not run: read its install log.');
+    'locked checks did not run.');
 });
 
 test('matrix: a green record of the second run after a red one stays not met', () => {
@@ -1359,12 +1383,13 @@ test('matrix: the families of a build that stopped at its round limit, and of no
     { id: 'fix:f1', pass: 2, state: 'failed', attempts: [attempt('unknown')] }] };
   const plugin = () => layout({ models: { 'tamper-reviewer': 'claude-opus-5',
     'verification-reviewer': 'claude-opus-5' } });
-  const limit = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1, ledger: stopped,
-    plugin: plugin() });
+  const limit = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    ledger: stopped, plugin: plugin() });
   assert.equal(matrix(limit).status, 0);
   assert.deepEqual(verification(limit).model_families, ['claude', 'deepseek', 'qwen', 'unknown']);
   // With no version of the ledger, only the reviewers of Verify give a family.
-  const none = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1, plugin: plugin() });
+  const none = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    plugin: plugin() });
   assert.equal(matrix(none).status, 0);
   assert.deepEqual(verification(none).model_families, ['claude']);
 });
@@ -1382,7 +1407,8 @@ test('matrix: a forged local store gives no state: it reads the criteria, demo e
       write(path.join(store, 'build-ledger', 'main', 'v1', 'build-ledger.json'), { steps: [
         { id: 'x', attempts: [{ agent: 'a', role: 'r', tier: 'thinking', model: 'claude-x' },
           { agent: 'a', role: 'r', tier: 'thinking', model: 'deepseek-x' }] }] });
-      const file = path.join(store, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
+      const file = path.join(store, 'acceptance-criteria', 'main', 'v1',
+        'acceptance-criteria.json');
       const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
       doc.criteria = doc.criteria.filter((one) => one.id !== 'ac-4');
       write(file, doc);
@@ -1394,7 +1420,8 @@ test('matrix: a forged local store gives no state: it reads the criteria, demo e
       write(path.join(store, 'build-ledger', 'main', 'v1', 'build-ledger.json'), { steps: [
         { id: 'x', attempts: [{ agent: 'a', role: 'r', tier: 'thinking', model: 'claude-x' },
           { agent: 'a', role: 'r', tier: 'thinking', model: 'deepseek-x' }] }] });
-      const file = path.join(store, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
+      const file = path.join(store, 'acceptance-criteria', 'main', 'v1',
+        'acceptance-criteria.json');
       const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
       doc.criteria = doc.criteria.filter((one) => one.id !== 'ac-4');
       write(file, doc);
@@ -1572,7 +1599,8 @@ function laterServed(store) {
 test('matrix: it pulls the lock before a version that an answer links, by its number', () => {
   const wk = ranLock(work({ served: laterServed, launch: approveIn('av_ac2'), lean: true,
     evidence: DEMO_1, records: [{ lock: 2, checks: [check('ac-4', 'green'),
-      check('ac-5', 'green')] }], second: { lock: 2, bases: [{ folder: '', commit: 'a'.repeat(40) }] } }), 2);
+      check('ac-5', 'green')] }],
+    second: { lock: 2, bases: [{ folder: '', commit: 'a'.repeat(40) }] } }), 2);
   const result = call(wk, ['matrix', '--version', '2']);
   assert.equal(result.status, 0, result.out + result.err);
   // Version 3 is the target, because lock 1 binds its answer, so nothing sends the work item
@@ -2063,7 +2091,7 @@ test('the skill starts no reviewer and records no verdict: the review session ru
   // A criterion that the run cannot prove stops the run as a fault, with the cause.
   assert.ok(oneLine(WORKFLOW).includes('With 3 and the first line "Report to a member: the run ' +
     'could not prove <ac-N>.", stop the run as "Failures" of `running-a-workflow` lists, with ' +
-    '"The run could not prove <ac-N>: <the second line>", cut to 500 characters.'));
+    '"The run could not prove <AC-N>.", such as "The run could not prove AC-3.".'));
   assert.doesNotMatch(oneLine(WORKFLOW), /qory writes the findings/);
   // The limit of the verdict is in modules/core/hooks/tool-guard.cjs: a skill has none.
   assert.doesNotMatch(WORKFLOW, /shortcut:/);
@@ -2753,17 +2781,20 @@ test('the texts of Verify take a work item with no acceptance criteria, and no o
   }
 });
 
-test('matrix: an app that did not start for the locked checks shows its cause', () => {
-  // Catches: a reason that names a missing result, which sends a member to look for a fault
-  // of qory, when the app of the checks did not start.
+test('matrix: an app that did not start for the locked checks is not met, with its cause', () => {
+  // Catches: a fault of the run when the change stops the app of the checks from starting.
   const green = { records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 };
   const cause = 'Fix the image resolver: it exited with 1.';
-  for (const [pass, words] of [['first', 'the locked checks'],
-    ['second', 'the second run of the locked checks']]) {
+  for (const pass of ['first', 'second']) {
     const wk = work(green);
     write(path.join(wk.steps, pass, 'start.json'), JSON.stringify({ pass, result: 'failed',
       seconds: 3, cause, exit: 1, signal: null, skipped: [], pulled: [] }));
-      assert.equal(reasonOf4(wk), `The app did not start for ${words}. ${cause}`);
+    const got = matrix(wk);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.deepEqual(rows(verification(wk)).at(-1).slice(1),
+      ['not_met', 'The app did not start, so its tests did not run.']);
+    assert.deepEqual(got.lines.slice(0, 2), ['Fix ac-4 in Build: The app did not start, so ' +
+      'its tests did not run.', `  ${cause}`]);
   }
   // An app that started changes nothing.
   const wk = work(green);

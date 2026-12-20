@@ -665,11 +665,11 @@ function check(root, type, ...files) {
     fs.mkdirSync(path.dirname(record), { recursive: true });
     write(root, '.reports/matrix-record.json', { commit: doc.target_version, lock: 1,
       // A criterion in two rows takes its best state, so that the record is never below the
-      // file, with the proof of that row.
+      // file, with the evidence and proof of that row.
       matrix: [...(doc.matrix || []).reduce((best, row) => (best.has(row.criterion) &&
         best.get(row.criterion).state === 'met' ? best : best.set(row.criterion, row)),
-      new Map()).values()].map(({ criterion, state, proof }) => ({ criterion, state,
-        ...(proof ? { proof } : {}) })),
+      new Map()).values()].map(({ criterion, state, evidence, proof }) => ({ criterion, state,
+        ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}) })),
       failed_scenarios: (doc.failed_scenarios || []).map((one) => one.scenario) });
   }
   return checkBare(root, type, ...files);
@@ -5175,8 +5175,8 @@ test('verification: the members and values of its schema', () => {
 test('verification: each live criterion once in matrix', () => {
   const twice = 'Keep ac-1 once in matrix of verification.json.\n';
   const cases = [
-    [(doc) => doc.matrix.push({ criterion: 'ac-1', state: 'not_met', evidence: 'Step 1 failed.',
-      proof: FILM_1 }), `${twice}It is there 2 times.`],
+    [(doc) => doc.matrix.push({ criterion: 'ac-1', state: 'not_met', proof: FILM_1 }),
+      `${twice}It is there 2 times.`],
     [(doc) => doc.matrix.splice(1, 1),
       'Add ac-2 to matrix of verification.json.\nIt is not there.'],
     [(doc) => { doc.matrix[1].criterion = 'ac-9'; }, 'Remove ac-9 from matrix of ' +
@@ -5234,9 +5234,8 @@ test('verification: criteria_version is the version of the criteria that the run
 // recorded writes the record of matrix at the place that check verification reads, for the
 // criteria of VERIFICATION: each row as in record, with its proof.
 function recorded(folder, change = () => {}) {
-  const record = { commit: C2, lock: 1, matrix: VERIFICATION.matrix.map(({ criterion, state,
-    proof }) => ({ criterion, state, ...(proof ? { proof } : {}) })),
-  failed_scenarios: ['scenario-2'] };
+  const record = { commit: C2, lock: 1, matrix: clone(VERIFICATION.matrix),
+    failed_scenarios: ['scenario-2'] };
   change(record);
   fs.mkdirSync(path.join(folder, '.reports'), { recursive: true });
   write(folder, '.reports/matrix-record.json', record);
@@ -5250,15 +5249,28 @@ test('verification: in a check, no state is above the record of matrix', () => {
   passes(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
     doc.matrix[3].state = 'not_met';
   }))), 'verification');
-  // Met or person above not met is refused.
+  // Met above not met is refused.
   exactly(check(recorded(fixture(), (record) => { record.matrix[3].state = 'not_met'; }),
     'verification', file),
   'Set the state of ac-4 in verification.json to not_met, or run matrix again.\n' +
   'The record of matrix has ac-4 as not_met.');
+  // Evidence other than the record's is refused.
+  // Catches: a line of evidence typed by hand over the record's.
   exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
-    doc.matrix[2].state = 'person';
-  }))), 'Set the state of ac-3 in verification.json to not_met, or run matrix again.\n' +
-  'The record of matrix has ac-3 as not_met.');
+    doc.matrix[3].evidence = 'An order export is fast.';
+  }))), 'Set the evidence of ac-4 in verification.json to the record\'s, or run matrix ' +
+    'again.\nThe record of matrix has other evidence for ac-4.');
+  // The state person and sensitive_areas, which matrix does not write, are refused, in a
+  // push too.
+  for (const mode of [check, push]) {
+    exactly(mode(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+      doc.matrix[2].state = 'person';
+    }))), 'Set the state of ac-3 in verification.json to met or not_met, or run matrix ' +
+      'again.\nmatrix writes no state person.');
+    exactly(mode(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+      doc.sensitive_areas = [];
+    }))), 'Remove sensitive_areas from verification.json.\nmatrix writes none.');
+  }
   // A criterion that the record lacks has no result.
   exactly(check(recorded(fixture(), (record) => { record.matrix.pop(); }), 'verification', file),
     'Run matrix again.\nThe record of matrix has no result for ac-4.');
@@ -5416,8 +5428,7 @@ function exampleFolder() {
   });
   version(folder, 'verification', 'main', 1, 'verification.json', verified((doc) => {
     doc.target_version = EXAMPLE_COMMIT;
-    doc.matrix = [{ criterion: 'ac-1', state: 'met', evidence: 'Demo video: scenario 1' }];
-    doc.not_verified = [];
+    doc.matrix = [{ criterion: 'ac-1', state: 'met', proof: FILM_1 }];
   }));
   fs.mkdirSync(path.join(folder, '.reports'), { recursive: true });
   write(folder, '.reports/changed-files.json', { base: C1, head: EXAMPLE_COMMIT,

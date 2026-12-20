@@ -212,6 +212,8 @@ The targeted checks of a step:
 - A fix: one `run targeted '<path>'... --inputs <inputs>`, with each check path of the build
   plan in its folder that is not the path of a locked check, and one `run locked --inputs
   <inputs>`, when such checks exist.
+- A fix of a finding of Verify "<AC-N> is not met": first `run locked <ac-N> --inputs
+  <inputs>`, with that criterion, to see what fails.
 
 ## A step that fails
 
