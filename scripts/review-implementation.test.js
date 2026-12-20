@@ -1269,8 +1269,12 @@ test('the rule of step 1 reads each path of a git diff whole', () => {
 // with the base of the review commit, unless the row sets them.
 function builtWork(rows, session = '2', feedback = null) {
   const w = work(CLEAN);
-  // pullsOf answers the pulls of the store that go-back reads with the artifact folder.
-  const call = sessionWith(w, session, pullsOf(w.artifacts, viaSh));
+  // The pulls of the lock and the criteria that go-back reads give the artifact folder.
+  const lock = pullsOf(w.artifacts, viaSh);
+  const call = sessionWith(w, session, (command, args = [], options = {}) =>
+    (args.slice(0, 3).join(' ') === 'artifact pull acceptance-criteria'
+      ? { status: 0, stdout: `${w.artifacts}${path.sep}\n`, stderr: '' }
+      : lock(command, args, options)));
   // The run of the session is qory.run_id of the home copy, which built reads; the rows of
   // the ledger have the same id.
   const inputs = JSON.parse(read(w.inputs));
