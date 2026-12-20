@@ -335,8 +335,10 @@ module.exports = (lib) => {
       lib.runId) : here;
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
-    // targeted takes the test command of qory.yaml, which covers each path.
-    const full = kind === 'targeted' && plan.none;
+    // targeted takes the test command of qory.yaml, which covers each path; on the fast track
+    // a targeted row of the approved proposal's ## Commands runs the checks of its criteria.
+    const full = kind === 'targeted' && plan.none &&
+      !(plan.fast && (plan.commands.targeted || []).length);
     if (full && paths.length && plan.fast) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
         [`${section} of the approved proposal has no targeted row.`]);

@@ -486,7 +486,7 @@ module.exports = (lib) => {
     const fast = given.plan ? fastTrack(io, given) : null;
     if (fast) return scopeFast(io, given, fast);
     const found = inScope(io, 'scope', given);
-    if (found.plan.fast) return stepFast(io, given, found, 'scope');
+    if (found.plan.fast && found.step !== 'checks') return stepFast(io, given, found, 'scope');
     // Without a base no commit is scanned, but a bad file of key shapes still stops scope.
     keyValues(io);
     const keys = found.base
@@ -664,7 +664,9 @@ module.exports = (lib) => {
     return secrets.scanLine(line, secrets.secretValues(io.env)) ? step : line;
   }
 
-  // stepFast is freeze, and scope <step>, on the fast track, with found, what inScope returns:
+  // stepFast is freeze, and scope <step>, on the fast track, with found, what inScope returns,
+  // for a step of implement-fast-track; the step checks of write-acceptance-checks is scoped
+  // and frozen as with no build plan:
   // the proof reads only commits, so the verb commits nothing, prints a finding for an
   // uncommitted change, and checks the commits since the base as scope --plan does.
   function stepFast(io, given, found, verb) {
@@ -765,7 +767,7 @@ module.exports = (lib) => {
   function freeze(io, given) {
     starts.startOnly(io, given.inputs, 'freeze');
     const found = inScope(io, 'freeze', given);
-    if (found.plan.fast) return stepFast(io, given, found, 'freeze');
+    if (found.plan.fast && found.step !== 'checks') return stepFast(io, given, found, 'freeze');
     const { step } = given;
     const label = step || 'the build plan';
     if (found.outside.length || found.work.excluded) {
