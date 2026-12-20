@@ -578,8 +578,9 @@ launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:274-275`, `:349-350`,
 `skills/running-a-software-workflow/lib/build.cjs:1135-1226`, `:1228-1252`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence and
-proof of each matrix row, the cause of each criterion with the check `Tests` that is not met,
-and the failed scenarios (`skills/running-a-software-workflow/verbs/matrix.cjs:237-241`).
+proof of each matrix row, the cause of each criterion with the check `Tests` that is not
+met, and the failed scenarios
+(`skills/running-a-software-workflow/verbs/matrix.cjs:237-241`).
 `check verification` reads that record: the commit must equal `target_version`, each row
 must be in the record, no state may be above the state in the record, and each evidence and
 proof must be the record's
