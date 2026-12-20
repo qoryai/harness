@@ -89,8 +89,24 @@ module.exports = (lib) => {
     return Boolean(version) && recorded(version);
   }
 
-  // byDemo returns { state, text } of a criterion with the check `Demo: <title>` from the
-  // demo-evidence of the scenario with that title on commit, or { reason }.
+  // proofOf returns the proof of one, an entry of demosOf whose media shows, as the verification
+  // row has it: its film, or for pictures the last reached picture: the picture of the first
+  // step that did not pass, else of the last step. Each file has the name that film gives it
+  // in the media version of the scenario, which shows checks (verbs/film.cjs).
+  function proofOf({ scenario, data }) {
+    if (data.evidence === 'film') return [{ type: MEDIA.film, file: `${scenario}.mp4` }];
+    const steps = data.steps.filter(isObject);
+    const step = steps.find((one) => one.verdict !== 'passed') || steps[steps.length - 1];
+    const file = step && `${scenario}-step-${step.step}.png`;
+    const reached = step && Array.isArray(step.frames) && step.frames.some((one) =>
+      isObject(one) && one.at === 'reached' && one.file === file);
+    return reached ? [{ type: MEDIA.pictures, file }] : [];
+  }
+
+  // byDemo returns { state, text, proof } of a criterion with the check `Demo: <title>` from
+  // the demo-evidence of the scenario with that title on commit, or { reason } when that
+  // evidence cannot prove it: a fault of the run, which no Build round fixes. A met state has
+  // proof and no text; a scenario that failed has proof when its media shows.
   function byDemo(context, title, commit) {
     const found = demosOf(context).filter((one) => one.data.title === title);
     if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
@@ -105,20 +121,20 @@ module.exports = (lib) => {
     }
     const failed = found.find((one) => one.data.verdict !== 'passed');
     if (failed) {
-      return { state: 'not_met', text: failedText(failed) };
+      const proof = MEDIA[failed.data.evidence] && shows(context, failed) ? proofOf(failed) : [];
+      return { state: 'not_met', text: failedText(failed), proof };
     }
     const shown = found.find((one) => MEDIA[one.data.evidence]);
     if (!shown) {
       return { reason: `The demo of ${found[0].scenario} passed with no film and no pictures.` };
     }
     const film = shown.data.evidence === 'film';
-    if (!shows(context, shown)) {
+    const proof = shows(context, shown) ? proofOf(shown) : [];
+    if (!proof.length) {
       return { reason: `The demo of ${shown.scenario} has no ${film ? 'film' : 'pictures'} ` +
         'from Record demos.' };
     }
-    // Qory Apiary links "scenario <N>", with a space, to the evidence of scenario-<N>.
-    return { state: 'met', text: `${film ? 'Demo video' : 'Pictures'}: ` +
-      `${shown.scenario.replace(/^scenario-/, 'scenario ')}` };
+    return { state: 'met', proof };
   }
 
   return { MEDIA, RECORD_DEMOS, byDemo, failedScenarios };

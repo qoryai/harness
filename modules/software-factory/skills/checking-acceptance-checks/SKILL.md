@@ -74,6 +74,8 @@ that an earlier run left is such a finding.
    finding. A missing record and no failure on the start commit are no finding for an entry
    with `"not_run": "branch-commits"`, nor for a kept check. Judge an entry with
    `"already_met": true` as above.
+   The `observed` line of each entry is true of its check, in the member's words. One that
+   is not is a finding marked `writer`, `no direction` and `no break`.
 5. A check whose command or files change the setup of the tests, such as a flag or a
    variable in the command that the targeted row lacks, is such a finding.
 6. A test of a check with a skip, xfail or only mark, such as `test.skip`, `it.only`, `xit`,

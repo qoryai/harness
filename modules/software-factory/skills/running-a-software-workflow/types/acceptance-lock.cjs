@@ -920,11 +920,24 @@ module.exports = (lib) => {
     return found;
   }
 
+  // unobserved returns a finding for each check of data with no observed line, which the
+  // verification shows the member as what the passing check shows (verbs/matrix.cjs).
+  function unobserved(data) {
+    const found = [];
+    (Array.isArray(data.checks) ? data.checks : []).forEach((check, place) => {
+      if (!isObject(check) || check.observed !== undefined) return;
+      found.push([`Add "observed" to check ${place + 1} of ${FILE}, then lock again.`,
+        `It is one sentence of what the passing check of ${check.criterion} shows, such as ` +
+        '"An order export has one row per order."']);
+    });
+    return found;
+  }
+
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
   // and the command of each check (fillCommands), both from folder, the artifact folder of
   // the draft, and then the result of each kept check whose command changed (rerunKept). It
-  // returns the findings of fillCommands, or else of unreviewed, or else
-  // of rerunKept, or else of rewritten: with any, lock prints them and records no step
+  // returns the findings of fillCommands, or else of unobserved, or else of unreviewed, or
+  // else of rerunKept, or else of rewritten: with any, lock prints them and records no step
   // manifest. It records
   // the criterion of each line of rerunKept for the writer as a cause of the run under the key
   // lock (lib/rewrites.cjs), so that the writer may write that check again.
@@ -932,6 +945,8 @@ module.exports = (lib) => {
     fillCriteria(data, folder);
     const found = fillCommands(data, io, folder);
     if (found.length) return found;
+    const missing = unobserved(data);
+    if (missing.length) return missing;
     const review = unreviewed(data, folder, io);
     if (review.length) return review;
     const kept = rerunKept(data, folder, io);
@@ -950,7 +965,8 @@ module.exports = (lib) => {
   // manifest keeps every check and needs no review, unless a cause of the run of the session
   // (lib/rewrites.cjs) names a criterion of the draft: the writer may keep the check of a
   // cause, and the review judges why. A check that the draft has as already met and the
-  // newest lock does not is no kept check: the review judges its claim. io is the io of lock.
+  // newest lock does not is no kept check: the review judges its claim, as it judges an
+  // observed line that changed. io is the io of lock.
   function unreviewed(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
@@ -969,6 +985,7 @@ module.exports = (lib) => {
     const causes = rewrites.causes(folder, io.env);
     if (data.checks.every((check) => isObject(check) && !causes.has(check.criterion) &&
       before.some((old) => old.criterion === check.criterion && keeps(old, check) &&
+        old.observed === check.observed &&
         (check.already_met === undefined || old.already_met === check.already_met)))) {
       return [];
     }

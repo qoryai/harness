@@ -218,8 +218,8 @@ Verify then differs so (`skills/workflow-verify-implementation/SKILL.md`):
 
 - With no lock, qory runs no check before the session, so `verify-implementation` and
   `review-verification` need no step results.
-- `matrix --no-criteria` writes the verification, with an empty `matrix` and an empty
-  `not_verified`, and with no `criteria_version`
+- `matrix --no-criteria` writes the verification, with an empty `matrix` and no
+  `criteria_version`
   (`skills/running-a-software-workflow/verbs/matrix.cjs`, `noCriteria`).
 - The walkthrough has `## What was asked` in place of `## Criteria`, with the lines that
   show each part of the description and each `fix` point. The member decides at the gate.
