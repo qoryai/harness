@@ -7394,6 +7394,15 @@ test('command: a session with no wall runs no command', () => {
   assert.equal(base.qoryPath(), base.walled() ? '/qory/qory' : 'qory');
 });
 
+test('qoryOutput: quotes stderr first, with no title line', () => {
+  const { qoryOutput } = require('../modules/core/skills/running-a-workflow/lib/base.cjs');
+  assert.equal(qoryOutput({ stderr: '🐝 qory\n✗ Sign in to qory first.\n', stdout: '' }),
+    '✗ Sign in to qory first.');
+  assert.equal(qoryOutput({ stderr: '🐝 qory\n✗ The push failed.\n  503 unavailable.\n',
+    stdout: 'Pushed nothing.\n' }), '✗ The push failed. 503 unavailable. Pushed nothing.');
+  assert.equal(qoryOutput({ stderr: '🐝 qory\n', stdout: null }), '');
+});
+
 test('command: arguments, names and rows that the verb does not take', () => {
   const plugin = changeModules({ fake: FAKE_ROWS });
   const checkout = changeCheckout();
@@ -11168,9 +11177,11 @@ function started(root, counts) {
 // item of the run runId, or exits 1 when runId is null. artifact pull verdict writes index to
 // the folder store and prints that folder, or exits 1 when index is null. After run verdict,
 // the pull writes after in place of index, when after is set. work-item show prints stage as
-// the stage of the work item, when it is set. By default the run recorded no verdict.
+// the stage of the work item, when it is set. With error set, run verdict prints the title
+// line of qory and error on stderr in place of its line, as a failed qory does. By default the
+// run recorded no verdict.
 function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, after = null,
-  stage = undefined } = {}) {
+  stage = undefined, error = null } = {}) {
   const bin = path.join(tmp, `bin-${++folders}`);
   fs.mkdirSync(bin);
   const args = path.join(bin, 'args');
@@ -11184,10 +11195,11 @@ function stub(status = 0, { runId = 'run_9f4n2', index = { artifacts: [] }, afte
     `echo '${store}/'; exit 0` : 'exit 1';
   const stored = after ? `cp '${path.join(bin, 'after.json')}' '${path.join(bin, 'index.json')}'`
     : ':';
+  const said = error ? `printf '%s\\n' '🐝 qory' '${error}' >&2`
+    : 'echo "Recorded the verdict escalate."';
   fs.writeFileSync(path.join(bin, 'qory'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${args}'\n` +
     `case "$*" in\n'work-item show') ${show};;\n'artifact pull verdict') ${pull};;\n` +
-    `'run verdict'*) ${stored};;\nesac\n` +
-    `echo "Recorded the verdict escalate."\nexit ${status}\n`, { mode: 0o755 });
+    `'run verdict'*) ${stored};;\nesac\n${said}\nexit ${status}\n`, { mode: 0o755 });
   return { bin, args, env: { ...process.env, QORY_RUN_ID: 'run-1',
     PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
 }
@@ -13520,6 +13532,19 @@ test('end: a stop whose escalate fails sends it again at the next end call', () 
   assert.equal(verdicts(failing.args).length, 1);
   passes(failing.run());
   assert.equal(verdicts(failing.args).length, 2);
+});
+
+// A failed qory prints its title line before the error: the line of end quotes the error.
+test('end: a failed escalate quotes the error of qory, not its title line', () => {
+  const reason = 'The run stopped at the push, because its format checks could not start.';
+  const failing = faultRun(reason,
+    { clean: true, qory: stub(1, { error: '✗ Sign in to qory first.' }) });
+  fs.renameSync(failing.outbox, `${failing.outbox}-real`);
+  fs.symlinkSync(`${failing.outbox}-real`, failing.outbox);
+  const result = failing.run();
+  assert.equal(result.status, 0);
+  assert.match(result.lines.at(-1),
+    / run verdict escalate exited with 1: ✗ Sign in to qory first\.$/);
 });
 
 // With a qory.outbox that is not an absolute path, end has no outbox folder: the session ends

@@ -4744,6 +4744,20 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run targeted`, `probe` and the acceptance lock take a test file whose path has `[ ]`,
+  `( )`, a space or `'`, such as `app/[locale]/page.test.tsx`, and put it in the command in
+  quotes. Before, they refused such a path, and a failed test in such a file did not run again
+  alone. A path that starts with `-` is still refused.
+- The Files of a deliverable in the build plan take a folder with `[ ]` or `( )`, such as
+  `app/[locale]/page.tsx` or `app/(shop)/`. Before, the plan check refused such a path.
+- Each targeted row of a `run targeted` has the whole limit of the targeted checks. Before,
+  the rows shared one limit, so a slow row left the rows after it no time to run.
+- When a call of qory fails, the line of `running-a-workflow` quotes the error that qory
+  printed, stderr first. This applies to the push and the pull of the build
+  ledger, `work-item show` at `step begin --notes`, and the escalate of `end`. Before, the
+  line quoted only the first line of the output, which is the title line `🐝 qory`, so it
+  read "exited with 1: 🐝 qory." and left out the error. When qory refuses the push of
+  `lock`, the findings no longer start with that title line.
 - A writer that edits the copy of the newest version rewrites each part whose form breaks a
   rule of `artifact-text` or of its artifact's skill, such as a table of today and after, in
   the form they ask for, with every fact kept. A skill that says to keep every other byte
