@@ -2486,9 +2486,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and `extensions.schema.json` lists every key there. In a run, `run`, `probe`, `scope` and
   `freeze` read the limits from the run's `inputs.json`, whose path they take as `--inputs
   <path>`, and exit 3 for a file with no `qory` or `qory.harness_extensions` member; without
-  it, from `.qory/harness-report.json`. The settings of `software-factory` set
-  `BASH_MAX_TIMEOUT_MS` to 60 minutes, and every command of a call stops 60 seconds before
-  that cap, so the call still writes its record and its red line.
+  it, from `.qory/harness-report.json`. qory sets Claude Code's `BASH_MAX_TIMEOUT_MS` to 60
+  minutes, and every command of a call stops 60 seconds before that cap, so the call still
+  writes its record and its red line.
 - The check runners read the start of the run from `inputs.json`: `scope` and `freeze`
   take the base from `qory.start_commits`, and `run`, `probe`, `scope` and `freeze` read
   the build plan from `qory.start_artifacts`, or from the folder of the new option

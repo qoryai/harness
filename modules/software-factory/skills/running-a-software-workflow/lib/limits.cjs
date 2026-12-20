@@ -1,8 +1,7 @@
 // The time limit of each kind of check, in minutes: command_limits_minutes of the settings
 // that lib/repository-settings.cjs reads, each key optional, else the default. Each limit is
 // at most 60 minutes, because a Bash call of Claude Code stops at BASH_MAX_TIMEOUT_MS, which
-// the settings of software-factory set to 60 minutes. No workflow and no verb sets another
-// limit.
+// qory sets to 60 minutes. No workflow and no verb sets another limit.
 'use strict';
 
 const extensions = require('./repository-settings.cjs');

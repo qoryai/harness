@@ -25,12 +25,12 @@ const { setting } = require('./repository-settings.cjs');
 const secrets = require('./secrets.cjs');
 
 const SUPERVISOR = path.join(__dirname, 'supervise.cjs');
-// The cap of a Bash call of Claude Code, BASH_MAX_TIMEOUT_MS of the settings of
-// software-factory, and the reserve before it: every command of a call stops RESERVE_MS
-// before the cap, so the verb still writes its record and its red line. The wait for the
-// supervisor adds WAIT_MS to the limit of its command, so that the supervisor, which stops
-// the command with SIGTERM and 5 seconds later SIGKILL, stops it first; the wait ends within
-// the reserve, so the reserve covers both.
+// The cap of a Bash call of Claude Code, BASH_MAX_TIMEOUT_MS, which qory sets, and the
+// reserve before it: every command of a call stops RESERVE_MS before the cap, so the verb
+// still writes its record and its red line. The wait for the supervisor adds WAIT_MS to
+// the limit of its command, so that the supervisor, which stops the command with SIGTERM
+// and 5 seconds later SIGKILL, stops it first; the wait ends within the reserve, so the
+// reserve covers both.
 const CAP_MS = 60 * 60 * 1000;
 const RESERVE_MS = 60 * 1000;
 const WAIT_MS = 10 * 1000;

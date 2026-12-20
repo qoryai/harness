@@ -4536,9 +4536,9 @@ test('limits: run reads the harness report at the top of the checkout, and never
   assert.deepEqual([lastRecord(dir).limit_minutes, lastRecord(dir).limit_source], [3, '.qory/harness-report.json']);
 });
 
-test('settings: software-factory sets BASH_MAX_TIMEOUT_MS to 60 minutes', () => {
+test('settings: software-factory leaves BASH_MAX_TIMEOUT_MS to qory, which sets the cap', () => {
   const settings = JSON.parse(fs.readFileSync(path.join(MODULES, 'software-factory/settings/claude/settings.json'), 'utf8'));
-  assert.equal(settings.env.BASH_MAX_TIMEOUT_MS, String(60 * 60 * 1000));
+  assert.equal(settings.env.BASH_MAX_TIMEOUT_MS, undefined);
 });
 
 test('diff: a link planted at a name of a temporary file does not send the write elsewhere', () => {
