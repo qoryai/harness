@@ -598,9 +598,9 @@ module.exports = (lib) => {
     return dir;
   }
 
-  return { readStart, branchBaseOf, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, homeHighlight,
-    runTrack, homeStart, sessionOf, reviewOf, runId, inReview, homeFolders, foldersOf,
-    namedFolder, homeFolder, headsOf, folderTop };
+  return { readStart, branchBaseOf, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack,
+    homeHighlight, runTrack, homeStart, sessionOf, reviewOf, runId, inReview, homeFolders,
+    foldersOf, namedFolder, homeFolder, headsOf, folderTop };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;
