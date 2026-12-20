@@ -2,7 +2,7 @@
 
 This file lists what limits the reads of a run of the `software` stack on Claude Code and
 on Codex. Paths are relative to `modules/software-factory/`. A path that starts with `qory`
-is in the qory repository at commit `68006929`.
+is in the qory repository at commit `9f95c915`.
 
 ## Claude Code
 

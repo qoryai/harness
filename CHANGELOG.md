@@ -3788,6 +3788,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `.github/workflows/check.yml` builds qory at `4f46875f`, in place of `4ffb0529`. It
   lets a variable of a module's `env` name an absolute path, such as `/tmp/pnpm-store` of
   the `pnpm` module, which `4ffb0529` refuses.
+- `.github/workflows/check.yml` builds qory at `9f95c915`, in place of `68006929`: its
+  verification format has no `not_verified`, which `matrix` no longer writes.
 - `.github/workflows/check.yml` builds qory at `4ffb0529`, in place of `688b3fdd`. It
   writes inputs.json with `qory.run_id` in the harness home of every run, a run that a
   person starts too, runs the steps of a workflow before its session, and its questions
