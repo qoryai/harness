@@ -3321,6 +3321,21 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
       ['-c', lib.fill(command, values)], { encoding: 'utf8' });
     assert.deepEqual(ran.stdout.split('\n').slice(0, -1), values, command);
   }
+  // A word in quotes with a space is one word: it repeats whole for each value, so each
+  // value stays inside its quotes, and with no value the whole word goes.
+  const hostile = ['app/(shop)/a.test.tsx', 'app/(shop)/b.test.tsx', 'b;touch X;#.test.js'];
+  assert.equal(lib.fill('node x "--spec {path}" --ci', hostile.slice(0, 2)),
+    'node x "--spec app/(shop)/a.test.tsx" "--spec app/(shop)/b.test.tsx" --ci');
+  assert.equal(lib.fill("node x '--x {path}'", ['a b.js', "it's.js"]),
+    "node x '--x a b.js' '--x it'\\''s.js'");
+  assert.equal(lib.fill('node x "--spec {path}" --ci', []), 'node x --ci');
+  assert.equal(lib.fill('node x a\\ {path}', ['[a]']), "node x a\\ '[a]'");
+  for (const command of ['printf "%s\\n" "--spec {path}"', "printf '%s\\n' '--x {path}'"]) {
+    const ran = require('node:child_process').spawnSync('/bin/sh',
+      ['-c', lib.fill(command, hostile)], { encoding: 'utf8' });
+    assert.deepEqual(ran.stdout.split('\n').slice(0, -1),
+      hostile.map((one) => `${command.includes('spec') ? '--spec' : '--x'} ${one}`), command);
+  }
   // isTestPath takes any relative path but one with a first -, an empty, . or .. part, or a
   // control character.
   for (const good of ['app/[locale]/page.test.tsx', 'app/(shop)/cart.test.tsx', 'a b.test.js',

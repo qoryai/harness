@@ -25,11 +25,12 @@ module.exports = (lib) => {
 
   const FILE = 'build-plan.md';
 
-  // A path of the Files cell: parts of letters, digits and . _ @ + - [ ] ( ), separated by
-  // /, none of them . or .., the first not starting with -, so that a folder such as [id] or
-  // (shop) of a web framework fits. A folder ends with /. Each reader compares the paths as
-  // they are, and git reads them as literal paths (lib/git.cjs).
-  const PART = /^[A-Za-z0-9._@+[\]()][A-Za-z0-9._@+[\]()-]*$/;
+  // A part of a path of the Files cell: letters, digits and . _ @ + - [ ] ( ) $ = { } ! %, so
+  // that a name of a web framework fits, such as [id], (shop), $id.tsx or -components. Parts
+  // are separated by /, none is . or .., and the path does not start with -. A folder ends
+  // with /. Each reader compares the paths as they are, and git reads them as literal paths
+  // (lib/git.cjs).
+  const PART = /^[A-Za-z0-9._@+[\]()$={}!%-]+$/;
 
   // A path of a folder of the run other than the working folder: `<name>: <path>`, the form of
   // qory's file references (docs/run.md, "change_requests"). A name has lower-case letters
@@ -69,7 +70,8 @@ module.exports = (lib) => {
     const found = items.map((item) => inFolder(item, names, further));
     for (const { path: item } of found) {
       const parts = item.replace(/\/$/, '').split('/');
-      if (!item || !parts.every((part) => PART.test(part) && part !== '.' && part !== '..')) {
+      if (!item || item.startsWith('-') ||
+        !parts.every((part) => PART.test(part) && part !== '.' && part !== '..')) {
         return { paths: [], folder: '.', folders: [], problem: `${quote(item)} is no path in ` +
           'the checkout' };
       }
@@ -390,17 +392,18 @@ module.exports = (lib) => {
   const SHELL_WORD = /^[A-Za-z0-9._/@+-]+$/;
 
   // shellValue returns value as shell text that the shell reads as value alone, at a place
-  // inside quoted, the open quote there: null, ' or ". A value of SHELL_WORD stays as it is,
-  // so the command of a plain path does not change.
+  // inside quoted, the open quote there: null, ', " or \ after a \ outside quotes. A value of
+  // SHELL_WORD stays as it is, so the command of a plain path does not change.
   function shellValue(value, quoted) {
     if (SHELL_WORD.test(value)) return value;
+    if (quoted === '\\') return shellValue(value, null);
     if (quoted === '"') return value.replace(/["\\$`]/g, '\\$&');
     const inner = value.replace(/'/g, `'\\''`);
     return quoted === '\'' ? inner : `'${inner}'`;
   }
 
   // quotesOf returns the open quote at each place of command, as the shell reads it: null, '
-  // or ". A \ outside single quotes escapes the next character.
+  // or ". A \ outside single quotes escapes the next character, which outside quotes gets \.
   function quotesOf(command) {
     const out = [];
     let quoted = null;
@@ -408,7 +411,7 @@ module.exports = (lib) => {
       out[at] = quoted;
       const char = command[at];
       if (char === '\\' && quoted !== '\'') {
-        out[at + 1] = quoted;
+        out[at + 1] = quoted || '\\';
         at += 1;
       } else if ((char === '\'' && quoted !== '"') || (char === '"' && quoted !== '\'')) {
         quoted = quoted ? null : char;
@@ -416,6 +419,19 @@ module.exports = (lib) => {
     }
     out[command.length] = quoted;
     return out;
+  }
+
+  // partsOf returns command split at each run of white space that the shell reads as a break
+  // between words, outside quotes and not escaped, as quotes, quotesOf of command, gives it:
+  // the words and the runs in turn, from a word, as split(/(\s+)/) returns them.
+  function partsOf(command, quotes) {
+    const parts = [''];
+    for (let at = 0; at < command.length; at += 1) {
+      const gap = /\s/.test(command[at]) && quotes[at] === null;
+      if (gap !== (parts.length % 2 === 0)) parts.push('');
+      parts[parts.length - 1] += command[at];
+    }
+    return parts;
   }
 
   // valuesOf returns what fills command, the command of a targeted row, for paths: the
@@ -428,7 +444,8 @@ module.exports = (lib) => {
   }
 
   // fill returns command, the command of a targeted row, with values, as valuesOf returns
-  // them: each word of command with {path} or {folder} repeats once per value, with the
+  // them: each word of command with {path} or {folder}, as the shell reads the words
+  // (partsOf), repeats once per value, with the
   // value in place of the placeholder, so `go test ./{folder}/...` with a and b is `go test
   // ./a/... ./b/...`. The value . takes the / before {folder} out with it, so `./{folder}/...`
   // with . is `./...`. With no placeholder the values go at the end. With no value, the word
@@ -446,7 +463,7 @@ module.exports = (lib) => {
       : part.replace(PLACEHOLDER, (found, at) => shellValue(value, quotes[start + at])));
     const out = [];
     let start = 0;
-    for (const part of command.split(/(\s+)/)) {
+    for (const part of partsOf(command, quotes)) {
       if (!placeholders(part).length) out.push(part);
       else if (values.length) {
         out.push(values.map((value) => put(part, start, value)).join(' '));

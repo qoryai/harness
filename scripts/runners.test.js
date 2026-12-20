@@ -5080,10 +5080,16 @@ test('the build plan check refuses a Files cell that is no list of paths', () =>
   for (const cell of ['', '`a b.js`', '../x', '/etc/x', 'a//b', '-x', 'src/*.js']) {
     assert.notEqual(filesCell(cell).problem, null, cell);
   }
-  // A folder of a web framework, such as [locale] or (shop), is a part of a path.
-  const framework = filesCell('`app/[locale]/page.tsx`, `app/(shop)/cart.tsx`, app/[id]/');
-  assert.deepEqual([framework.paths, framework.problem],
-    [['app/[locale]/page.tsx', 'app/(shop)/cart.tsx', 'app/[id]/'], null]);
+  // A name of a web framework, such as [locale], (shop), $id.tsx, [page=fruit] or a folder
+  // that starts with -, is a part of a path.
+  const names = ['app/[locale]/page.tsx', 'app/(shop)/cart.tsx', 'app/[id]/', 'routes/$id.tsx',
+    'src/routes/fruits/[page=fruit]/+page.svelte', 'routes/posts/-components/x.tsx',
+    'src/pages/{Product.name}.js', 'src/routes/index!.tsx', 'app/%5Fprivate/page.tsx'];
+  const framework = filesCell(names.map((one) => `\`${one}\``).join(', '));
+  assert.deepEqual([framework.paths, framework.problem], [names, null]);
+  for (const cell of ['`-x/a.tsx`', '`a:b.ts`', '`a|b.ts`', '`a\\b.ts`', '`a?.ts`']) {
+    assert.notEqual(filesCell(cell).problem, null, cell);
+  }
 });
 
 // ---- the start of the run, --artifacts and --plan ----------------------------------------
