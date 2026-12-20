@@ -39,7 +39,9 @@ notes, review as `checking-specs` lists in "Review of a change from a person's f
 The drafts are `spec.md` and `acceptance-criteria.json` at the top of the artifact folder.
 Read the newest version, the folder `<type>/main/v<N>/` with the largest `<N>`, of `spec`,
 `acceptance-criteria`, `proposal`, `mockup`, `questions` and `review-comments`. Fetch no web
-page.
+page. With the line "Fast track: no spec", the one draft is `acceptance-criteria.json`:
+check it as "The acceptance criteria" of `writing-proposals` lists, against `## Track` of
+`proposal.md` at the top of the artifact folder.
 
 ## Stop conditions
 

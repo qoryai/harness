@@ -103,8 +103,10 @@ Give the line "Working folder: read" at each start of the developer.
      whose last line starts with "Froze nothing" or "Checked": do "A step that fails", and
      run no later call.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
-8. Run `step end <step> done --report <file>`, with the report of the developer and
-   `--attempt <agent>,developer,thinking`.
+8. Run `step end <step> done --report <file>`, with the report of the developer,
+   `--attempt <agent>,developer,thinking` and, when "Pictures" pushed in this step,
+   `--pushed screenshot/pages/<N>`, with the version that the push printed. Verify shows
+   those pictures as the proof of each criterion.
 
 ## A point of feedback
 

@@ -2238,6 +2238,23 @@ function inOrder(text, ...phrases) {
   assert.deepEqual([...at].sort((a, b) => a - b), at, `the order is ${at}`);
 }
 
+test('with no lock, Verify runs matrix --no-lock; the fast track pushes its criteria and its ' +
+  'pictures', () => {
+  inOrder(WORKFLOW, 'has no lock, so qory runs no check before the session',
+    'Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix --no-lock`');
+  inOrder(read('skills', 'workflow-review-verification', 'SKILL.md'),
+    'or with no lock the approved version of `acceptance-criteria` there',
+    'a missing `qory.step_results` is no reason to end in step 2 either');
+  inOrder(read('skills', 'workflow-implement-fast-track', 'SKILL.md'),
+    '`--pushed screenshot/pages/<N>`, with the version that the push printed');
+  inOrder(read('skills', 'workflow-analyze-request', 'SKILL.md'),
+    'and on the fast track `acceptance-criteria.json`', 'start ${qory:agents/spec-review}',
+    'the line "Fast track: no spec"',
+    '<qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json');
+  inOrder(read('skills', 'writing-proposals', 'SKILL.md'), '## The acceptance criteria',
+    'On the fast track, write `acceptance-criteria.json`', 'The check is `Demo: <title>`');
+});
+
 test('the skill has its name, a description, its sections and short lines', () => {
   assert.match(frontOf(WORKFLOW),
     /^name: workflow-verify-implementation\ndescription: "Verify the change /);
@@ -2403,7 +2420,8 @@ test('review-verification: no review session or no step results starts nothing',
   assert.ok(oneLine(steps).includes('The stage has no verification of the commit when ' +
     '`qory.review_session.verification` is missing, or that file\'s `target_version` is not ' +
     '`qory.review_session.commit` or its `criteria_version` is not `criteria.version` of the ' +
-    'newest `acceptance-lock.json` in `qory.start_artifacts`. Go on.'));
+    'newest `acceptance-lock.json` in `qory.start_artifacts`, or with no lock the approved ' +
+    'version of `acceptance-criteria` there. Go on.'));
   assert.ok(!oneLine(steps).includes('which is one blocking finding of the round'));
   assert.ok(oneLine(REVIEW).includes('end with "The run could not load the rules it needs, so ' +
     'the verification was not reviewed."'));
