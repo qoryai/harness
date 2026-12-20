@@ -1186,6 +1186,28 @@ test('a fast-track session locks its checks by the commands of the approved prop
   assert.deepEqual(later.lines, ['No criterion changed since acceptance-lock version 1.']);
 });
 
+// A member's pick of Fast for a proposal written for the standard track: the run has the
+// track fast-track, an approved proposal with no Fast track line and no build plan. The calls
+// before the skill's cases end with no stop, and the run ends passed with nothing pushed.
+test('a fast-track run of a standard proposal reaches "No check to write" and ends passed',
+  () => {
+    const w = work({ fast: true });
+    const standard = FAST.replace(/Fast track: [^\n]*/, 'Standard track.');
+    for (const root of [w.artifacts, w.store]) {
+      fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), standard);
+    }
+    const call = session(w);
+    const resumed = call('resume');
+    assert.equal(resumed.status, 0, resumed.out + resumed.err);
+    const changed = call('changes');
+    assert.equal(changed.status, 0, changed.out + changed.err);
+    assert.equal(changed.lines.at(-1), 'Full run: no acceptance lock counts, so every ' +
+      'criterion is new.');
+    assert.equal(qory(w, call, 'run', 'verdict', 'passed').status, 0);
+    assert.deepEqual(logOf(w).filter((line) => line.startsWith('artifact push')), []);
+    assert.equal(logOf(w).at(-1), 'run verdict passed');
+  });
+
 // offBase gives the run of w the inputs.json of a later round of write-acceptance-checks: the
 // work branch was cut at another commit than the start commit, so the checkout can have
 // Build's commits. qory writes the same bytes to the input file and to the harness home.
