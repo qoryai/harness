@@ -11,4 +11,4 @@ The record has no "Spec version:" line. The session pushes the record only when 
 (`skills/workflow-record-technical-decisions/SKILL.md:30`), so a record that did not
 change gets no new version. A line with the spec version would then force a push for each
 new spec version, or show a version that is out of date. The parts of a record are in
-`skills/writing-decisions/SKILL.md:24-54`.
+`skills/writing-decisions/SKILL.md:25-55`.

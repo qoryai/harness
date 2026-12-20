@@ -3802,6 +3802,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `.github/workflows/check.yml` builds qory at main's commit `b49421da`. Its compose
   stops with exit status 2 on a module that ships `qory-harness-home` under
   `files/<runtime>/`, for every runtime, so no such file gets into the harness home.
+- `.github/workflows/check.yml` builds qory at `9f95c915`, in place of `68006929`: its
+  verification format has no `not_verified`, which `matrix` no longer writes.
 - `.github/workflows/check.yml` builds qory at `4f46875f`, in place of `4ffb0529`. It
   lets a variable of a module's `env` name an absolute path, such as `/tmp/pnpm-store` of
   the `pnpm` module, which `4ffb0529` refuses.
@@ -4795,6 +4797,57 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `checks.cjs files` reads the base and head commits of the pull request from the path of
+  their address, as the pull-request schema has them and qory fills them. It read them as
+  commit ids, so it stopped with "pull-request version <n> has no full base commit." and
+  Verify stored no walkthrough.
+- A build whose acceptance lock no longer counts, such as the only lock of a cancelled run,
+  goes back to its plan with the point "The approved acceptance checks were lost." when the
+  approved criteria have a live Tests criterion. `run locked` then exits with 3 and "Write
+  the acceptance checks again", and `go-back` and the end check of Review implementation
+  read the store too. Before, the build went on with no lock, and Verify stopped before its
+  session.
+- `findings open` prints the problem and the proof of each finding on indented lines
+  `Problem:` and `Proof:` under its line, the problem cut to 500 characters and the proof
+  whole. Implement plan passes them to the developer and the debugger with the finding, and
+  Fast track to its developer. Before, `findings open` printed no problem or proof, so Build
+  did not see what is wrong or why, such as the cause of a criterion that is not met. A
+  finding prints whole or not at all, within 200 lines.
+- `run targeted`, `probe` and the acceptance lock take a test file whose path has `[ ]`,
+  `( )`, a space or `'`, such as `app/[locale]/page.test.tsx`, and put it in the command in
+  quotes. Before, they refused such a path, and a failed test in such a file did not run again
+  alone. A path that starts with `-` is still refused.
+- The Files of a deliverable in the build plan take a folder with `[ ]` or `( )`, such as
+  `app/[locale]/page.tsx` or `app/(shop)/`. Before, the plan check refused such a path.
+- Each targeted row of a `run targeted` has the whole limit of the targeted checks. Before,
+  the rows shared one limit, so a slow row left the rows after it no time to run.
+- A read of Qory Apiary through qory, such as `work-item show` or `artifact pull`, waits out
+  a restart of Qory Apiary or the gateway. qory sends a read again while they are
+  unavailable, for at most 150 s, and the harness stopped it before then: after 5 s for the
+  pull of the criteria at the end check, 20 s for `work-item show`, the pulls of the verdict
+  at `end` and of a return at `fixes`, and the pulls of the end check, and 100 s for the pull
+  of the build ledger and of the lock. Each read now gets 170 s (`QORY_READ_MS` of
+  `running-a-workflow/lib/base.cjs`). A time limit that holds reads adds one read's limit
+  once. The pulls of the tool guard share 170 s in place of 60 s, and its `PreToolUse` hook
+  on Claude Code and Codex ends at 290 s in place of 120 s. The end check ends at 340 s in
+  place of 170 s, and the end hook of each runtime at 350 s in place of 180 s. A push of an
+  artifact, which reads before it sends, gets 270 s in place of 100 s, and a verdict, which
+  qory sends once, keeps 100 s. On Claude Code, a Bash call with no timeout of its own ends
+  at 290 s (`BASH_DEFAULT_TIMEOUT_MS`) in place of 120 s.
+- When a call of qory fails, the line of `running-a-workflow` quotes the error that qory
+  printed, stderr first. This applies to the push and the pull of the build
+  ledger, `work-item show` at `step begin --notes`, and the escalate of `end`. Before, the
+  line quoted only the first line of the output, which is the title line `🐝 qory`, so it
+  read "exited with 1: 🐝 qory." and left out the error. When qory refuses the push of
+  `lock`, the findings no longer start with that title line.
+- A writer that edits the copy of the newest version rewrites each part whose form breaks a
+  rule of `artifact-text` or of its artifact's skill, such as a table of today and after, in
+  the form they ask for, with every fact kept. A skill that says to keep every other byte
+  keeps the form too. The decision writer and the proposal writer do this as well. The spec
+  reviewer's check list has "Each rule is a point of its part, never a row of a table." The
+  check list of `artifact-text` no longer requires such a part as the earlier version has
+  it. Before, a spec revised after the change to the short form kept its tables in every
+  part that no word concerned.
 - `freeze` of a deliverable commits a step that deletes a file that an earlier step of the
   same work branch added. The step's Files count as changed when they differ from the commit
   where the step began, by the build ledger, or from `qory.branch_base`. Before, `freeze`

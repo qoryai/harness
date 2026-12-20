@@ -13,7 +13,7 @@ under `types/`.
 ## The settings that allow the scripts
 
 The Claude Code settings of `core` allow each script with one rule
-(`modules/core/settings/claude/settings.json:56-57`):
+(`modules/core/settings/claude/settings.json:65-66`):
 
 - `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/versions.cjs *)`
 - `Bash($QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs *)`
@@ -46,7 +46,7 @@ but `.notes/` has no guard, so the SHA-256 shows when an agent changed a notes f
 `hooks/end-gate.cjs` gives it.
 
 When `versions.cjs copy` fails, the writer copies the files with Read and Write
-(`modules/core/skills/reading-the-work/SKILL.md:54-56`). Such a copy can differ from the
+(`modules/core/skills/reading-the-work/SKILL.md:57-59`). Such a copy can differ from the
 version in a byte, such as a line end, so the run may then push a version with no change
 that a member sees.
 
@@ -108,5 +108,5 @@ exits 4.
   (`verbs/panel.cjs:301, 312`). With a module prefix such as `harness:`, such a line can be
   longer than the limit of 100 characters for the first line of a finding.
 - Known limit: no check compares the `--reviewers` list of `findings round` with the group
-  `reviewers` (`verbs/findings.cjs:7-9`). Replace it with a check of the list against the
+  `reviewers` (`verbs/findings.cjs:8-10`). Replace it with a check of the list against the
   group in `findings round`.
