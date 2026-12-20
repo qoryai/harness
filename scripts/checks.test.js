@@ -2836,12 +2836,17 @@ test('replies: a long new reply stays as written', () => {
 test('criteria: each id once, and a check of Demo: <title>, Person or Tests', () => {
   fails(push(fixture(setCriterion('ac-4', { id: 'ac-3' })), 'acceptance-criteria'),
     /^Give each criterion of acceptance-criteria\.json a different id\. ac-3 is there twice\.$/);
+  // The schema's pattern refuses another value (qory's contract), and the type check a Demo
+  // title that starts with a space.
   fails(push(fixture(setCriterion('ac-4', { check: 'Later' })), 'acceptance-criteria'),
-    /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>", "Person" or "Tests"/);
+    /^Write \/criteria\/3\/check of acceptance-criteria\.json so that it matches its pattern\./);
+  fails(push(fixture(setCriterion('ac-4', { check: 'Demo:  The header' })),
+    'acceptance-criteria'),
+  /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>", "Person" or "Tests"/);
   passes(push(fixture(setCriterion('ac-4', { check: 'Person' })), 'acceptance-criteria'));
   // Catches: a check that only starts with Person, such as a note after it.
   fails(push(fixture(setCriterion('ac-4', { check: 'Person: Sam' })), 'acceptance-criteria'),
-    /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>", "Person" or /);
+    /^Write \/criteria\/3\/check of acceptance-criteria\.json so that it matches its pattern\./);
 });
 
 test('criteria: a file that breaks a rule of the type check gets the fix line of that rule', () => {
@@ -2853,9 +2858,12 @@ test('criteria: a file that breaks a rule of the type check gets the fix line of
   };
   const at = (id) => (data) => data.criteria.find((one) => one.id === id);
   refused((data) => { at('ac-2')(data).check = 'Later'; },
+    'Write /criteria/1/check of acceptance-criteria.json so that it matches its pattern.',
+    'The pattern is ^(Tests|Person|Demo: [^\\r\\n]+)$. It is "Later".');
+  refused((data) => { at('ac-2')(data).check = 'Demo:  Later'; },
     'Set the check of ac-2 in acceptance-criteria.json to "Demo: <title>", "Person" or ' +
       '"Tests".',
-    'The check is "Later".');
+    'The check is "Demo:  Later".');
   refused((data) => { at('ac-1')(data).id = 'ac-01'; },
     'Write /criteria/0/id of acceptance-criteria.json so that it matches its pattern.',
     'A criterion\'s id: ac- and a number from 1 to 9999 with no leading zero, such as ac-3. ' +
@@ -7664,14 +7672,14 @@ test('scenarios: one scenario per title, and a Shows: line with at least one id'
 test('criteria: only the member removed marks a criterion removed', () => {
   // A text that starts with "Removed" is a live criterion, checked as one.
   const kept = fixture(setCriterion('ac-4',
-    { text: 'Removed items stay in the list.', check: 'Later' }));
+    { text: 'Removed items stay in the list.', check: 'Demo:  Later' }));
   fails(push(kept, 'acceptance-criteria'),
     /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>", "Person" or /);
   // A removed criterion keeps its text and its check as they were, and neither is checked.
   passes(push(fixture(setCriterion('ac-4', { removed: { reason: 'It ended.' } })),
     'acceptance-criteria'));
   const long = fixture(setCriterion('ac-4',
-    { text: `One. ${many(30)}.`, check: 'Later', removed: { reason: 'It ended.' } }));
+    { text: `One. ${many(30)}.`, check: 'Demo:  Later', removed: { reason: 'It ended.' } }));
   const result = push(long, 'acceptance-criteria');
   passes(result);
   assert.match(result.lines.at(-1), /; 3 criteria that are not removed; 0 findings\.$/);
@@ -11964,6 +11972,20 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
   assert.deepEqual(lines(end(fast(), trackStub({ verdict: 'passed', track: FAST_TRACK }))), []);
   fails(end(fast(), trackStub({ verdict: 'passed', track: { ...FAST_TRACK, reason: 'Small.' } })),
     /^Record the verdict again with --track fast-track and --track-reason "<text after Reason:>"\. The verdict has another reason than the line "Reason: " of ## Track\.$/);
+  // A fast-track proposal carries its criteria (1333): with no stored version of them, the
+  // run cannot end Explore. A standard one needs none.
+  const criteria = /^Push acceptance-criteria: /;
+  const pushed = (result) => result.findings.filter((line) => criteria.test(line));
+  assert.deepEqual(pushed(end(fast(), trackStub({ verdict: 'passed', track: FAST_TRACK }))), []);
+  const bare = fast();
+  fs.rmSync(path.join(bare, 'acceptance-criteria'), { recursive: true, force: true });
+  const refused = end(bare, trackStub({ verdict: 'passed', track: FAST_TRACK }));
+  assert.deepEqual(pushed(refused), ['Push acceptance-criteria: a fast-track proposal carries ' +
+    'its criteria. The artifact folder has no version of acceptance-criteria.']);
+  assert.match(refused.out, /^Fix the 1 finding of the proposal draft/m);
+  const plain = standard();
+  fs.rmSync(path.join(plain, 'acceptance-criteria'), { recursive: true, force: true });
+  assert.deepEqual(pushed(end(plain, trackStub({ verdict: 'passed', track: STANDARD }))), []);
 });
 
 // Shape writes the proposal of a work item from a change request, and its gate has no tracks.
