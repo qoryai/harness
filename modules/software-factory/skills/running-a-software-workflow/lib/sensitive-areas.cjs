@@ -1,7 +1,9 @@
 // The sensitive areas that the change of a run touches, on every track: each file that differs
 // between the tree of the base of a folder of the run and its HEAD, both paths of a rename,
 // matched by areaOf against the areas of trackLists, those of short-path.json with the changes
-// of qory.yaml (lib/short-path.cjs). The folders are the working folder and each folder of
+// of qory.yaml (lib/short-path.cjs). Those changes are qory.harness_extensions of inputs.json:
+// qory reads them from the target's qory.yaml before the switch to the work branch, so the
+// branch cannot change its own areas. The folders are the working folder and each folder of
 // qory.change_requests, whose files are named "<name>: <path>", as verbs/files.cjs names them.
 // The base of a folder is the tree of its qory.branch_base: where the work branch was cut from
 // the target's history, or the base's head after a merge of the base with no conflict. After a
@@ -79,13 +81,25 @@ module.exports = (lib) => {
       .map((one) => ({ area: one.name, files: found.get(one.name) }));
   }
 
+  // codeSpan returns the Markdown code span of a file name on one line: each control, format
+  // or line separator character becomes U+FFFD, and the span has one backtick more than the
+  // longest run of backticks in the name, with a space inside each end when the name starts or
+  // ends with a backtick, so that no name ends the span or the line.
+  function codeSpan(file) {
+    const name = file.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, '\uFFFD');
+    const longest = Math.max(0, ...(name.match(/`+/g) || []).map((run) => run.length));
+    const fence = '`'.repeat(longest + 1);
+    const pad = /^`|`$/.test(name) ? ' ' : '';
+    return `${fence}${pad}${name}${pad}${fence}`;
+  }
+
   // areasText returns the part of the text of a pull request for touched, as touchedAreas
-  // returns it: the heading, then under each area's name its files, at most MOST_LISTED, and
-  // "and <N> more" for the rest. With no area it returns ''.
+  // returns it: the heading, then under each area's name its files as code spans, at most
+  // MOST_LISTED, and "and <N> more" for the rest. With no area it returns ''.
   function areasText(touched) {
     if (!touched || !touched.length) return '';
     const parts = touched.map(({ area, files }) => [`### ${area}`, '',
-      ...files.slice(0, MOST_LISTED).map((file) => `- \`${file}\``),
+      ...files.slice(0, MOST_LISTED).map((file) => `- ${codeSpan(file)}`),
       ...(files.length > MOST_LISTED ? [`- and ${files.length - MOST_LISTED} more`] : [])]
       .join('\n'));
     return ['## Sensitive areas', ...parts].join('\n\n');

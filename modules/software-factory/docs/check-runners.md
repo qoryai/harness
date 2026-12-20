@@ -484,15 +484,19 @@ report of the fast track that went to a member has only `## Not run` and `## Lef
 compared: the check runs no proof of the kind
 (`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-147`).
 
-The text of `pull-request.json` is the text of `submission.md`, then the part of the
-sensitive areas that the change touches, as `matrix` finds them: "## Sensitive areas", then
-under each area's name as a heading its files, at most 50, and "- and <N> more" for the
-rest. It has no such part when no area is touched, or with no `qory.branch_base`, where
-`matrix` of Verify stops the run. A checkout that lacks its base exits 3, as in `matrix`.
-The schema of the type judges the whole text, so a text
+The text of `pull-request.json` is the part of the sensitive areas that the change touches,
+as `matrix` finds them, then the text of `submission.md`: the part comes first, so that no
+unclosed comment of the writer's text hides it. The part is "## Sensitive areas", then under
+each area's name as a heading its files, at most 50, and "- and <N> more" for the rest. Each
+file is a code span with more backticks than any run of backticks in its name, and each
+control or format character of the name becomes U+FFFD, so that no name ends its span or
+its line. The bases come from `inputs.json` of the harness home, as in `matrix`, never from
+the file of `--inputs`. The text has no such part when no area is touched, outside a run,
+or with no `qory.branch_base`, where `matrix` of Verify stops the run. A checkout that lacks
+its base exits 3, as in `matrix`. The schema of the type judges the whole text, so a text
 over 20000 characters is a finding for the submission writer
-(`skills/running-a-software-workflow/verbs/report-build.cjs:389-397`,
-`skills/running-a-software-workflow/lib/sensitive-areas.cjs:82-92`).
+(`skills/running-a-software-workflow/verbs/report-build.cjs:389-399`,
+`skills/running-a-software-workflow/lib/sensitive-areas.cjs:84-106`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
@@ -516,7 +520,7 @@ is red there too for the same variables, `report-build --variables <names>`, wit
 `--fast`, writes `points.json` with one `run_again` point, such as `{"text": "SITE_URL is not
 set.", "action": "run_again", "variables": ["SITE_URL"]}`, and removes an earlier output file.
 It writes no build report and checks no name: `--variables` with no value writes a point with no
-name (`skills/running-a-software-workflow/verbs/report-build.cjs:432-446`, `:458-472`). `check
+name (`skills/running-a-software-workflow/verbs/report-build.cjs:434-448`, `:460-474`). `check
 points`, and so the end check, accepts `variables` only with `run_again`: 1 to 32 different
 names, each of the pattern `VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, as qory's verdict
 schema states (`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`).
@@ -613,7 +617,7 @@ unknown: `matrix` writes nothing and exits 3 with "End the run: the sensitive ar
 change are unknown." and the cause on the next line. It is a fault of the run: the session
 stops the run with "The run could not list the sensitive areas of the change."
 (`skills/workflow-verify-implementation/SKILL.md`, step 6,
-`skills/running-a-software-workflow/lib/sensitive-areas.cjs:30-80`,
+`skills/running-a-software-workflow/lib/sensitive-areas.cjs:32-82`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:236-245`). `check verification` refuses
 `sensitive_areas` other than the record's, so that no area or file is left out or added. The
 push has neither the record nor the checkout, so it checks only the schema

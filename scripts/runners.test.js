@@ -10083,16 +10083,22 @@ test('report-build: a change and two fixes write an output that lists the three 
   assert.equal(fs.readFileSync(outboxPath(dir), 'utf8'), raw);
 });
 
+// areaHome returns the env of a call whose harness home is a run with the members of qory in its
+// inputs.json, as runHome of scripts/composed-home.js writes it.
+function areaHome(qory) {
+  const home = path.join(tmp, `areas-${++homes}`);
+  composed.runHome(home, qory);
+  return { QORY_HARNESS_HOME: home };
+}
+
 test('report-build: the text lists the files of each sensitive area since qory.branch_base, ' +
-  'at most 50 an area', () => {
+  'at most 50 an area, before the writer\'s text', () => {
   const { dir, start } = buildRepo();
-  const inputs = path.join(dir, '.qory/in/inputs.json');
-  const based = (extensions = {}) => write(path.dirname(inputs), 'inputs.json',
-    JSON.stringify({ qory: { harness_extensions: extensions,
-      branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } } }));
+  const cut = { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) };
+  const based = (extensions = {}) => ({ env: areaHome({ harness_extensions: extensions,
+    branch_base: cut }) });
   // The commits since the base change no file of an area: the text has no such part.
-  based();
-  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.equal(bcall(dir, ['report-build'], based()).status, 0);
   const plain = TEXT.split('\n').slice(2).join('\n').trim();
   assert.equal(outboxOf(dir).text, plain);
   // 52 migrations and package.json: 50 files of the first area, then the count of the rest.
@@ -10101,32 +10107,52 @@ test('report-build: the text lists the files of each sensitive area since qory.b
     `db/migrations/${String(at).padStart(4, '0')}_orders.sql`);
   commitFiles(dir, 'migrations', Object.fromEntries(names.map((name) => [name, 'select 1;\n'])));
   commitFiles(dir, 'dependencies', { 'package.json': '{}\n' });
-  based();
-  const got = bcall(dir, ['report-build']);
+  const got = bcall(dir, ['report-build'], based());
   assert.equal(got.status, 0, got.out + got.err);
-  assert.equal(outboxOf(dir).text, [plain, '## Sensitive areas',
+  // The part comes first: no unclosed comment of the writer's text hides it.
+  assert.equal(outboxOf(dir).text, ['## Sensitive areas',
     ['### migrations and data models', '', ...names.slice(0, 50).map((name) => `- \`${name}\``),
       '- and 2 more'].join('\n'),
-    '### dependencies\n\n- `package.json`'].join('\n\n'));
+    '### dependencies\n\n- `package.json`', plain].join('\n\n'));
   // The areas of the repository: qory.yaml removes migrations and data models.
   // Catches: the areas of short-path.json alone, with no change of the repository.
-  based({ 'software-factory': { remove_sensitive_areas: ['migrations and data models'] } });
-  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.equal(bcall(dir, ['report-build'], based({ 'software-factory': {
+    remove_sensitive_areas: ['migrations and data models'] } })).status, 0);
   assert.equal(outboxOf(dir).text,
-    `${plain}\n\n## Sensitive areas\n\n### dependencies\n\n- \`package.json\``);
-  // With no qory.branch_base, the text has no such part: matrix of Verify stops the run.
-  write(path.dirname(inputs), 'inputs.json', JSON.stringify({ qory: {} }));
+    `## Sensitive areas\n\n### dependencies\n\n- \`package.json\`\n\n${plain}`);
+  // The bases come from inputs.json of the harness home, never from the file of --inputs:
+  // with no qory.branch_base there, the text has no such part, whatever --inputs has.
+  // Catches: a base that a session writes into the file it gives --inputs.
+  write(dir, '.qory/in/inputs.json', JSON.stringify({ qory: { harness_extensions: {},
+    branch_base: cut } }));
+  assert.equal(bcall(dir, ['report-build'], { env: areaHome({}) }).status, 0);
+  assert.equal(outboxOf(dir).text, plain);
   assert.equal(bcall(dir, ['report-build']).status, 0);
   assert.equal(outboxOf(dir).text, plain);
   // A checkout that lacks the tree of qory.branch_base is a fault, which writes no file.
-  write(path.dirname(inputs), 'inputs.json', JSON.stringify({ qory: { harness_extensions: {},
-    branch_base: { commit: start, tree: 'e'.repeat(40) } } }));
-  const lacking = bcall(dir, ['report-build']);
+  const lacking = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {},
+    branch_base: { commit: start, tree: 'e'.repeat(40) } }) });
   assert.equal(lacking.status, 3);
   assert.deepEqual((lacking.out + lacking.err).split('\n').slice(0, 2), ['End the run: the ' +
     'sensitive areas of the change are unknown.', '  The checkout lacks eeeeeeeeeeee, where ' +
     'the work branch was cut.']);
   assert.equal(fs.existsSync(outboxPath(dir)), false);
+});
+
+test('report-build: a file name of a sensitive area stays in its code span on its line', () => {
+  const { dir, start } = buildRepo();
+  // A line feed and a comment, and backticks: each name stays one item of the list.
+  // Catches: a name that ends the code span or the line, or opens a comment that hides the text.
+  commitFiles(dir, 'names', { '.env\n<!--': 'A=1\n', 'secrets/a``b.txt': 'x\n',
+    'secrets/`c`': 'x\n' });
+  const got = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {},
+    branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } }) });
+  assert.equal(got.status, 0, got.out + got.err);
+  const text = outboxOf(dir).text;
+  assert.ok(text.includes('- `.env\uFFFD<!--`\n'), text);
+  assert.ok(text.includes('- ```secrets/a``b.txt```'), text);
+  assert.ok(text.includes('- `` secrets/`c` ``'), text);
+  assert.ok(text.endsWith(TEXT.split('\n').slice(2).join('\n').trim()), text);
 });
 
 test('report-build: after a merge of the base with conflicts, the base\'s files are no change ' +
@@ -10142,15 +10168,13 @@ test('report-build: after a merge of the base with conflicts, the base\'s files 
     '-m', 'merge', tip);
   const merged = sh(dir, 'rev-parse', 'HEAD');
   commitFiles(dir, 'dependencies', { 'package.json': '{}\n' });
-  const inputs = path.join(dir, '.qory/in/inputs.json');
-  write(path.dirname(inputs), 'inputs.json', JSON.stringify({ qory: { harness_extensions: {},
+  const got = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {},
     branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) },
-    merge_start: merged } }));
-  const got = bcall(dir, ['report-build']);
+    merge_start: merged }) });
   assert.equal(got.status, 0, got.out + got.err);
   // Catches: the base's migration listed as a change of the branch.
-  assert.equal(outboxOf(dir).text, `${TEXT.split('\n').slice(2).join('\n').trim()}\n\n` +
-    '## Sensitive areas\n\n### dependencies\n\n- `package.json`');
+  assert.equal(outboxOf(dir).text, '## Sensitive areas\n\n### dependencies\n\n' +
+    `- \`package.json\`\n\n${TEXT.split('\n').slice(2).join('\n').trim()}`);
 });
 
 test('report-build: Left out reads none when no row has an item', () => {

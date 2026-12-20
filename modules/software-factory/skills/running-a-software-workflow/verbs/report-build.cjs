@@ -66,7 +66,6 @@ const path = require('node:path');
 
 const git = require('../lib/git.cjs');
 const { takeInputs, takeValue } = require('../lib/limits.cjs');
-const { readQory } = require('../lib/repository-settings.cjs');
 const { SCHEMAS, sizeLimit } = require('../lib/template.cjs');
 const { INPUTS_USAGE } = require('./run.cjs');
 
@@ -110,8 +109,9 @@ module.exports = (lib) => {
       return { findings: [`Start ${TEXT} with the line # <title>.\nIts first line is not one.`] };
     }
     const written = (at === -1 ? '' : all.slice(at + 1)).replace(/^\n+/, '').replace(/\s+$/, '');
+    // The part comes first, so that no unclosed comment of the writer's text hides it.
     const value = { title: first.slice(2).trim(),
-      text: [written, part].filter(Boolean).join('\n\n') };
+      text: [part, written].filter(Boolean).join('\n\n') };
     // The finding for a character of the title that qory drops names its code point, so it
     // replaces the pattern finding of the schema for the title.
     const dropped = lib.titleFindings(value.title, `the title of ${TEXT}`);
@@ -387,14 +387,16 @@ module.exports = (lib) => {
       return alone(io, inputs, rendered(), 'the work item is a change request');
     }
     // The findings on the text are for the submission writer, so the call exits 0, and still
-    // removes an earlier output file. With no qory.branch_base, the text has no part of the
-    // sensitive areas: matrix of Verify then stops the run.
+    // removes an earlier output file. The bases of the areas come from inputs.json of the
+    // harness home, which no session can write, as matrix reads them. Outside a run, or with
+    // no qory.branch_base there, the text has no part of the sensitive areas: matrix of Verify
+    // then stops the run.
     // shortcut: the part of the areas counts toward the 20000 characters of the text, so many
     // areas of long paths leave a finding that the writer cannot fix by shortening its text;
     // replace it when a change that large is seen.
-    const file = path.resolve(io.cwd, inputs);
-    const got = readText(root, io.env, areasText(touchedAreas(io, { inputs: file,
-      qory: readQory(io.cwd, file, io.env).qory || {}, root, top, head: git.head(top, io.env) })));
+    const qory = starts.homeQory(io, 'report-build');
+    const got = readText(root, io.env, qory ? areasText(touchedAreas(io, { qory, root, top,
+      inputs: starts.homeInputs(io, 'report-build').file, head: git.head(top, io.env) })) : '');
     if (got.findings) {
       dropOutput(io, inputs, true);
       io.print(got.findings, `Wrote no file: ${plural(got.findings.length, 'finding')} ` +
