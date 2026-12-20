@@ -113,8 +113,8 @@ module.exports = (lib) => {
   // run. review is review_session when qory has that object, the mark of a review session, as
   // reviewOf returns it, else null. All three are null without inputs. track is the member
   // track when it is a text, else null, and workflow the name of qory.workflow, or null.
-  // branchBase is { commit, tree } of qory.branch_base, null without the member, and merge is { start, unfinished } of
-  // qory.merge_start and qory.unfinished_merge_commits, null without the first. Both are those
+  // branchBase is { commit, tree } of qory.branch_base, null without the member, and merge is
+  // { start, unfinished } of qory.merge_start and qory.unfinished_merge_commits, null without the first. Both are those
   // of folder, as membersOf reads them. source is true when folder is the one of the change
   // request that the work item was taken in from, and named when folder, other than '.', is the
   // one of a change request with why named, which only this run lists, and of none with why
