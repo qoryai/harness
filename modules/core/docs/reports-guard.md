@@ -7,7 +7,7 @@ file. Paths are relative to `modules/core/`.
 ## How Claude Code reads the deny rules
 
 The Claude Code settings deny Edit of the report files under three folders
-(`settings/claude/settings.json:60-65`). A rule that starts with `/` is relative to its
+(`settings/claude/settings.json:69-74`). A rule that starts with `/` is relative to its
 settings source: for the project's `.claude/settings.json`, and for the settings that qory
 passes inline in a run, that is the folder where the session started. A rule that starts
 with `./` is relative to the current folder

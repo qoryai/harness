@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  CONTROL_ALL, Missing, NAME, REFUSED_ALL, artifactFolder, cut, isObject, plainLine, plural,
-  qoryPath, workItemShow,
+  CONTROL_ALL, Missing, NAME, QORY_READ_MS, REFUSED_ALL, artifactFolder, cut, isObject,
+  plainLine, plural, qoryPath, workItemShow,
 } = require('../lib/base.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
 const { POINT_TEXT } = require('../types/points.cjs');
@@ -19,8 +19,6 @@ const FIX_FIRST = 'Fix first: ';
 const WENT_BACK = 'Went back: ';
 // The actions of the points that a round fixes first, in the order of their lines.
 const RETURN_ACTIONS = ['go_back', 'run_again'];
-// The most milliseconds of the pull of the verdict of a return.
-const PULL_MS = 20000;
 
 // linesOf returns the line of each point of points with the action action.
 const linesOf = (points, action) => (Array.isArray(points) ? points : [])
@@ -122,7 +120,7 @@ function returned(io, qory, all, stage) {
       // so fixes pulls this version, and reads it in the directory that the pull prints.
       const pull = (io.spawn || childProcess.spawnSync)(qory,
         ['artifact', 'pull', 'verdict', '--version', String(version.number)],
-        { env: io.env, encoding: 'utf8', timeout: PULL_MS });
+        { env: io.env, encoding: 'utf8', timeout: QORY_READ_MS });
       const store = pull && !pull.error && pull.status === 0
         ? (pull.stdout || '').trim().split('\n').at(-1).trim() : '';
       if (!path.isAbsolute(store)) {
