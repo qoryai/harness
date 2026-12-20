@@ -2117,16 +2117,56 @@ test('matrix: the sensitive areas of the change from qory.branch_base, with thei
   assert.deepEqual(verification(changed).sensitive_areas, [
     { area: 'migrations and data models', files: ['db/migrations/0042_orders.sql'] },
     { area: 'guides', files: ['docs/guide.md'] }]);
-  // With no qory.branch_base the changed files are unknown: matrix writes nothing.
+  // With no qory.branch_base, or a checkout that lacks its tree, the changed files are
+  // unknown: matrix writes nothing, and the session stops the run with the first line.
   // Catches: a verification with no areas because the base was missing.
-  const unknown = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
-    files, start: { branch_base: undefined } });
-  const got = matrix(unknown);
+  const faultOfAreas = (wk) => {
+    const got = matrix(wk);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+    const lines = (got.out + got.err).split('\n');
+    assert.equal(lines[0], 'End the run: the sensitive areas of the change are unknown.');
+    return lines[1];
+  };
+  assert.equal(faultOfAreas(work({ records: [{ checks: [check('ac-4', 'green')] }],
+    evidence: DEMO_1, files, start: { branch_base: undefined } })),
+  '  qory wrote no qory.branch_base.');
+  const lacking = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    files });
+  baseAt(lacking, 'e'.repeat(40));
+  assert.equal(faultOfAreas(lacking), '  The checkout lacks eeeeeeeeeeee, where the work ' +
+    'branch was cut.');
+});
+
+test('matrix: the files of a folder of qory.change_requests are named <name>: <path>', () => {
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  const folder = '.qory/change-requests/web';
+  const dir = path.join(wk.dir, folder);
+  fs.mkdirSync(dir, { recursive: true });
+  const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args],
+    { encoding: 'utf8' }).trim();
+  git('init', '-q');
+  write(path.join(dir, 'package.json'), '{}\n');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'web');
+  const file = path.join(wk.home, 'inputs.json');
+  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const entry = { why: 'named', name: 'web', folder, branch_base: { commit: git('rev-parse',
+    'HEAD'), tree: treeOf(dir, { 'README.md': '# Web\n' }) } };
+  inputs.qory.change_requests = [entry];
+  write(file, inputs);
+  assert.equal(matrix(wk).status, 0);
+  // Catches: the areas of the working folder alone.
+  assert.deepEqual(verification(wk).sensitive_areas, [{ area: 'dependencies',
+    files: ['web: package.json'] }]);
+  // A folder with no branch_base of its own is a fault too.
+  delete entry.branch_base;
+  write(file, inputs);
+  const got = matrix(wk);
   assert.equal(got.status, 3);
-  assert.deepEqual((got.out + got.err).split('\n').slice(0, 2), ['Run Verify again, so that ' +
-    'qory writes qory.branch_base.', '  inputs.json has no qory.branch_base, so the sensitive ' +
-    'areas of the change are unknown.']);
-  assert.ok(!fs.existsSync(path.join(unknown.store, 'verification.json')));
+  assert.deepEqual((got.out + got.err).split('\n').slice(0, 2), ['End the run: the sensitive ' +
+    'areas of the change are unknown.', `  qory wrote no branch_base for ${folder} in ` +
+    'qory.change_requests.']);
 });
 
 test('matrix: a work item with no criteria gets a verification with empty lists', () => {
@@ -2145,6 +2185,16 @@ test('matrix: a work item with no criteria gets a verification with empty lists'
   // The draft passes the check in the session.
   const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
   assert.equal(checked.status, 0, checked.out + checked.err);
+});
+
+test('matrix: with no criteria, the verification has the sensitive areas too', () => {
+  const wk = work({ ...noSteps, served: takenIn(), files: { 'package.json': '{}\n' } });
+  baseAt(wk, treeOf(wk.dir, { 'a.txt': 'a\n' }));
+  assert.equal(call(wk, ['resume']).status, 0);
+  assert.equal(bare(wk).status, 0);
+  const areas = [{ area: 'dependencies', files: ['package.json'] }];
+  assert.deepEqual(verification(wk).sensitive_areas, areas);
+  assert.deepEqual(recordOf(wk).sensitive_areas, areas);
 });
 
 test('matrix: with no criteria, a failed demo is still in failed_scenarios', () => {

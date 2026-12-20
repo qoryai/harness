@@ -39,10 +39,11 @@
 // absolute path; without one the verb writes no file and exits 3. title and text come from
 // .reports/submission.md of the artifact folder, which the agent submission-writer writes:
 // the first line is `# <title>`, and the rest is text, whose parts are not checked. After it,
-// the text has the part of the sensitive areas that the change from qory.branch_base to HEAD
+// the text has the part of the sensitive areas that the change of each folder of the run
 // touches: "## Sensitive areas", then each area's name as a heading with its files, at most
 // 50, and "and <N> more" for the rest (lib/sensitive-areas.cjs); with no area, or no
-// qory.branch_base, it has no such part. The schema of the type judges the whole text. steps
+// qory.branch_base, it has no such part. A checkout that lacks its base exits 3 with the
+// fault of the areas. The schema of the type judges the whole text. steps
 // lists { commit, step } for each commit of a done row, the commits of base..commit of the
 // row, within <base of the first row>..HEAD, oldest first; a commit in two rows goes to the
 // later row. Each folder of the run with a row has its own list, from its
@@ -392,9 +393,8 @@ module.exports = (lib) => {
     // areas of long paths leave a finding that the writer cannot fix by shortening its text;
     // replace it when a change that large is seen.
     const file = path.resolve(io.cwd, inputs);
-    const { qory } = readQory(io.cwd, file, io.env);
     const got = readText(root, io.env, areasText(touchedAreas(io, { inputs: file,
-      branchBase: starts.branchBaseOf(qory), root, top, head: git.head(top, io.env) })));
+      qory: readQory(io.cwd, file, io.env).qory || {}, root, top, head: git.head(top, io.env) })));
     if (got.findings) {
       dropOutput(io, inputs, true);
       io.print(got.findings, `Wrote no file: ${plural(got.findings.length, 'finding')} ` +

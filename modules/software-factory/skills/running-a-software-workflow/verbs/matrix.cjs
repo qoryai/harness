@@ -42,9 +42,11 @@
 // model: line of their agent files, else the model of the settings.json in the plugin folder
 // or beside it, else unknown; on Codex, the model of their agents/<agent>.toml, else of
 // config.toml; as lib/models.cjs reads them. Both files have sensitive_areas, each sensitive
-// area that the change from qory.branch_base of the harness home to HEAD touches, with its
-// files, and no such member when it touches none (lib/sensitive-areas.cjs). With no
-// branch_base, matrix writes nothing and exits 3.
+// area that the change of each folder of the run touches, from its base in inputs.json of the
+// harness home, with its files, and no such member when it touches none
+// (lib/sensitive-areas.cjs). With no base, or a checkout that lacks it,
+// matrix writes nothing and exits 3 with the first line "End the run: the sensitive areas of
+// the change are unknown.", a fault of the run.
 // matrix --no-criteria writes both for a work item with no acceptance criteria
 // (changeDescription of lib/build.cjs), which has no lock: matrix is empty.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
@@ -231,17 +233,14 @@ module.exports = (lib) => {
     return { runId, root, top, commit, pulled };
   }
 
-  // sensitive returns { sensitive_areas } of the change from qory.branch_base of the harness
-  // home to commit, or {} when it touches no sensitive area (lib/sensitive-areas.cjs). With no
-  // branch_base it exits 3: the changed files are unknown, and no area may be left out.
+  // sensitive returns { sensitive_areas } of the change of each folder of the run, from its
+  // base in inputs.json of the harness home, the working folder to commit, or {} when it
+  // touches no sensitive area (lib/sensitive-areas.cjs). A base that is not there exits 3 with
+  // the fault of the areas: no area may be left out.
   function sensitive(io, { root, top, commit }) {
-    const { inputs, start } = starts.homeStart(io, undefined, undefined, 'matrix');
-    const touched = touchedAreas(io, { inputs, branchBase: start.branchBase, root, top,
-      head: commit });
-    if (!touched) {
-      throw new Missing('Run Verify again, so that qory writes qory.branch_base.\ninputs.json ' +
-        'has no qory.branch_base, so the sensitive areas of the change are unknown.');
-    }
+    const { inputs } = starts.homeStart(io, undefined, undefined, 'matrix');
+    const touched = touchedAreas(io, { inputs, qory: starts.homeQory(io, 'matrix'), root, top,
+      head: commit, need: true });
     return touched.length ? { sensitive_areas: touched } : {};
   }
 
