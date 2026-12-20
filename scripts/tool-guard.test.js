@@ -1035,7 +1035,8 @@ test('the guard reads the approved version of the criteria, not a newer one', ()
   }
 });
 
-test('a pull gets the time up to the shared deadline, at most QORY_READ_MS, and none after it', () => {
+test('a pull gets the time up to the shared deadline, at most QORY_READ_MS, and none after it',
+  () => {
   const run = (options, call, take = 0) => {
     const one = liftCase(options);
     const timed = fakeTime(one, { take });
