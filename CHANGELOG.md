@@ -4744,6 +4744,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `findings open` prints the problem and the proof of each finding on indented lines
+  `Problem:` and `Proof:` under its line, each cut to 500 characters. Implement plan passes
+  them to the developer and the debugger with the finding. Before, `findings open` printed
+  only the point, so Build did not see what is wrong or why, such as the cause of a criterion
+  that is not met. A finding prints whole or not at all, within 200 lines.
 - `run targeted`, `probe` and the acceptance lock take a test file whose path has `[ ]`,
   `( )`, a space or `'`, such as `app/[locale]/page.test.tsx`, and put it in the command in
   quotes. Before, they refused such a path, and a failed test in such a file did not run again

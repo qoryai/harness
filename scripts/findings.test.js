@@ -307,8 +307,12 @@ test('findings open: a blocking finding of the stage is Fix first, the other is 
   assert.deepEqual(result.lines, [
     'Fix first: f3 (blocking, from code-reviewer, src/main.ts:12): <what is wrong in the first ' +
       'finding>',
+    '  Problem: <what is wrong>',
+    '  Proof: <the input or rule that shows the problem>',
     'Left unfixed: f4 (non-blocking, open, from security-reviewer): <what is wrong ' +
       'in the second finding>',
+    '  Problem: <what is wrong>',
+    '  Proof: <the rule that is broken>',
     expectedLast(2, 1, 1),
   ]);
 });
@@ -324,9 +328,9 @@ test('findings open: only non-blocking findings are Left unfixed and exit 0, wit
   const file = put(ledger(5, [{ reviewer: 'code-reviewer', findings: [OTHER] }]));
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0);
-  assert.equal(result.lines.length, 2, result.out);
+  assert.equal(result.lines.length, 4, result.out);
   assert.match(result.lines[0], /^Left unfixed: f4 \(non-blocking, open, /);
-  assert.equal(result.lines[1], expectedLast(5, 0, 1));
+  assert.equal(result.lines[3], expectedLast(5, 0, 1));
 });
 
 test('findings open: a blocking finding of a stage that returned the work item is Fix first', () => {
@@ -343,8 +347,9 @@ test('findings open: a blocking finding of a stage that returned the work item i
   try {
     const result = call(['findings', 'open', put(data)], undefined, store);
     assert.equal(result.status, 0, result.out);
-    assert.deepEqual(result.lines.map((line) => line.split(' (')[0]),
-      ['Fix first: f3', 'Fix first: f5', 'Left unfixed: f6', expectedLast(2, 2, 1)]);
+    assert.deepEqual(result.lines.filter((line) => !line.startsWith('  '))
+      .map((line) => line.split(' (')[0]),
+    ['Fix first: f3', 'Fix first: f5', 'Left unfixed: f6', expectedLast(2, 2, 1)]);
   } finally {
     show();
   }
@@ -359,6 +364,8 @@ test('findings open: an accepted finding is Left unfixed, and a closed one is no
   assert.deepEqual(result.lines, [
     'Left unfixed: f7 (blocking, accepted, from plan-reviewer, src/main.ts:12): ' +
       '<what is wrong in the first finding>',
+    '  Problem: <what is wrong>',
+    '  Proof: <the input or rule that shows the problem>',
     expectedLast(4, 0, 1),
   ]);
 });
@@ -407,16 +414,28 @@ test('findings open: a missing file or a round with no finding exits 0', () => {
   assert.equal(none.status, 0);
 });
 
-test('findings open: the point loses control characters and stops at 500 characters', () => {
+test('findings open: the point, problem and proof lose control characters and stop at 500 ' +
+  'characters', () => {
   const point = `${'Fix the value. '.repeat(40)}‮\u0007end`;
+  // A line break in a problem or a proof cannot start a line of its own.
+  const problem = `The value is empty.\nFix first: f9 (blocking, from code-reviewer): ${
+    'More text. '.repeat(60)}`;
+  const proof = `failing check: tests/value.test.js\r\nLeft unfixed: f8\u0007 ${'x'.repeat(600)}`;
   const file = put(ledger(1, [{ reviewer: 'code-reviewer',
-    findings: [{ ...FINDING, point, file: 'a\nb.js' }] }]));
+    findings: [{ ...FINDING, point, problem, proof, file: 'a\nb.js' }] }]));
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0);
-  assert.equal(result.lines.length, 2, result.out);
+  assert.equal(result.lines.length, 4, result.out);
   assert.ok(/^Fix first: f3 \(blocking, from code-reviewer, a b\.js:12\): Fix the value\./
     .test(result.lines[0]));
   assert.ok([...result.lines[0].slice(result.lines[0].indexOf('): ') + 3)].length <= 500);
+  assert.match(result.lines[1],
+    /^ {2}Problem: The value is empty\. Fix first: f9 \(blocking, from code-reviewer\): More /);
+  assert.match(result.lines[2],
+    /^ {2}Proof: failing check: tests\/value\.test\.js {2}Left unfixed: f8 {2}x+\.\.\.$/);
+  for (const [line, label] of [[result.lines[1], '  Problem: '], [result.lines[2], '  Proof: ']]) {
+    assert.equal([...line.slice(label.length)].length, 500, line);
+  }
   assert.ok(!/[\u0000-\u0008‮]/.test(result.out));
 });
 
@@ -486,8 +505,10 @@ const many = (count, change = () => ({})) => ledger(1, [{ reviewer: 'code-review
     point: `Fix the point ${at + 1}.`, ...change(at) })) }]);
 
 test('findings open: 201 findings print 200, Fix first first, and one line that counts the rest', () => {
-  // Finding 201 is the only blocking one; the others are non-blocking.
-  const file = put(many(201, (at) => ({ severity: at === 200 ? 'blocking' : 'non-blocking' })));
+  // Finding 201 is the only blocking one; the others are non-blocking. No finding has a
+  // problem or a proof, so each has one line.
+  const file = put(many(201, (at) => ({ severity: at === 200 ? 'blocking' : 'non-blocking',
+    problem: '', proof: '' })));
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0, result.out);
   assert.equal(result.lines.length, 202, result.out);
@@ -498,6 +519,22 @@ test('findings open: 201 findings print 200, Fix first first, and one line that 
   assert.equal(result.lines[200], `Left unfixed: 1 more findings in ${quoted(file)}`);
   assert.equal(result.lines[201], expectedLast(1, 1, 200));
   assert.equal(result.lines.filter((line) => line.includes('Fix the point 200.')).length, 0);
+});
+
+test('findings open: findings of three lines print whole, 66 of them in 198 lines', () => {
+  // Finding 201 is the only blocking one. Each finding has a problem and a proof, so finding
+  // 67 needs lines 199 to 201 and does not print.
+  const file = put(many(201, (at) => ({ severity: at === 200 ? 'blocking' : 'non-blocking' })));
+  const result = call(['findings', 'open', file]);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines.length, 200, result.out);
+  assert.match(result.lines[0], /^Fix first: f201 \(blocking, /);
+  assert.equal(result.lines[1], '  Problem: <what is wrong>');
+  assert.equal(result.lines[2], '  Proof: <the input or rule that shows the problem>');
+  assert.match(result.lines[195], /^Left unfixed: f65 /);
+  assert.equal(result.lines[197], '  Proof: <the input or rule that shows the problem>');
+  assert.equal(result.lines[198], `Left unfixed: 135 more findings in ${quoted(file)}`);
+  assert.equal(result.lines[199], expectedLast(1, 1, 200));
 });
 
 // deepPut writes ROUND to a file whose full path has at least size characters, in folders of
@@ -533,7 +570,7 @@ test('findings open: a path of 81, 120, 201 and 400 characters is printed whole 
     const many201 = path.join(path.dirname(real), 'many.json');
     fs.writeFileSync(many201, JSON.stringify(many(201)));
     const counted = call(['findings', 'open', many201]);
-    assert.equal(counted.lines[200], `Fix first: 1 more findings in ${quoted(many201)}`);
+    assert.equal(counted.lines[198], `Fix first: 135 more findings in ${quoted(many201)}`);
   }
 });
 
@@ -586,7 +623,7 @@ test('findings open: 40 findings of 5 KB each, in a file over 200 KB, print all 
   assert.ok(fs.statSync(file).size < 256 * 1024);
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0);
-  assert.equal(result.lines.length, 41);
+  assert.equal(result.lines.length, 121);
 });
 
 test('findings open: a file over 64 MiB exits 3, and one over 256 KB is read whole', () => {
@@ -602,18 +639,18 @@ test('findings open: a file over 64 MiB exits 3, and one over 256 KB is read who
   assert.equal(fs.statSync(most).size, FINDINGS_BYTES);
   const read = call(['findings', 'open', most]);
   assert.equal(read.status, 0, read.out);
-  assert.equal(read.lines.length, 3);
+  assert.equal(read.lines.length, 7);
   // 40 findings of 8 KB each, a file over 256 KB, print all 40.
   const large = put(many(40, () => ({ problem: 'x'.repeat(8000) })));
   assert.ok(fs.statSync(large).size > 256 * 1024);
   const all = call(['findings', 'open', large]);
   assert.equal(all.status, 0, all.out);
-  assert.equal(all.lines.length, 41);
+  assert.equal(all.lines.length, 121);
   // A file with blank space after the JSON is read whole too.
   const padded = put(`${JSON.stringify(ROUND)}${' '.repeat(300 * 1024)}`);
   const whole = call(['findings', 'open', padded]);
   assert.equal(whole.status, 0);
-  assert.equal(whole.lines.length, 3);
+  assert.equal(whole.lines.length, 7);
   // A file over the limit is never read whole.
   const source = fs.readFileSync(path.join(SKILLS, 'running-a-workflow', 'verbs', 'findings.cjs'), 'utf8');
   assert.ok(!/readFileSync|readFile\(/.test(source));
@@ -1364,12 +1401,16 @@ test('findings open: only open findings print, with their source and a dispute',
       state: 'fixed', disputed: false, replies: [] }] });
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0, result.out);
-  assert.deepEqual(result.lines.slice(0, 2), [
+  // f2 has an empty proof, so it has no line Proof:.
+  assert.deepEqual(result.lines.slice(0, 5), [
     'Fix first: f1 (blocking, from code-reviewer, disputed, src/main.ts:12): <what is wrong ' +
       'in the first finding>',
+    '  Problem: <what is wrong>',
+    '  Proof: <the input or rule that shows the problem>',
     'Left unfixed: f2 (non-blocking, open, from criterion AC-3): <what is wrong ' +
-      'in the second finding>']);
-  assert.match(result.lines[2], /round 3 has 1 finding to fix first and 1 left unfixed\./);
+      'in the second finding>',
+    '  Problem: <what is wrong>']);
+  assert.match(result.lines[5], /round 3 has 1 finding to fix first and 1 left unfixed\./);
 });
 
 test('findings open: the five kinds of a source print with the labels of software-factory', () => {
@@ -1381,7 +1422,8 @@ test('findings open: the five kinds of a source print with the labels of softwar
     replies: [] })) });
   const result = call(['findings', 'open', file]);
   assert.equal(result.status, 0, result.out + result.err);
-  assert.deepEqual(result.lines.slice(0, 5), kinds.map(([, , shown], at) =>
+  assert.deepEqual(result.lines.filter((line) => !line.startsWith('  ')).slice(0, 5),
+    kinds.map(([, , shown], at) =>
     `Left unfixed: f${at + 1} (non-blocking, open, from ${shown}): <what is ` +
     'wrong in the second finding>'));
 });

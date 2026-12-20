@@ -2,7 +2,8 @@
 // writes the open and accepted findings of every stage to open-findings.json in the inputs
 // folder of the session. open prints a line Fix first: for each open blocking finding of the
 // work item's stage or of a stage that returned it, and a line Left unfixed: for each other
-// one, and exits 0. It reads the file and the work item, and writes nothing.
+// one, each with its problem and its proof on the next lines, and exits 0. It reads the file
+// and the work item, and writes nothing.
 //
 // findings round <reports> --reviewers <names> [--suite <file>] [--previous <file>]: the
 // findings that are open after the round of a review session. It reads <reports>/<name>.json
@@ -25,11 +26,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  MAX_BYTES, MAX_FINDING_LINES, Missing, STARTED, fullQuote, isObject, parseJson, plain,
+  MAX_BYTES, MAX_FINDING_LINES, Missing, STARTED, cut, fullQuote, isObject, parseJson, plain,
   plainLine, plural, short,
 } = require('../lib/base.cjs');
 const {
-  FINDINGS_BYTES, FINDINGS_FIX, readOpen, reportProblem,
+  FINDINGS_BYTES, FINDINGS_FIX, POINT_TEXT, readOpen, reportProblem,
 } = require('../lib/findings.cjs');
 const { lookup } = require('./fixes.cjs');
 
@@ -64,10 +65,11 @@ function readLimited(full, name, size, most = MAX_BYTES, raw = false) {
   }
 }
 
-// open returns { lines, last, absent } for the open-findings.json at file: the line of each
+// open returns { lines, last, absent } for the open-findings.json at file: the lines of each
 // finding, those to fix first and then those left unfixed, each in the order of the file, at
 // most MAX_FINDING_LINES of them with a line that counts the rest of each, and one line on what
-// it checked. Only an open blocking finding needs the stages of the work item, so only then
+// it checked. A finding has its line, then a line Problem: and a line Proof:, indented, each
+// when the finding has one and cut to POINT_TEXT characters, and prints whole or not at all. Only an open blocking finding needs the stages of the work item, so only then
 // does open look them up. A file that does not exist has no finding, and absent is its path. A
 // link or a folder exits 3: qory writes a regular file, and so does a file over FINDINGS_BYTES.
 function open(io, file) {
@@ -105,19 +107,27 @@ function open(io, file) {
   const left = findings.filter((one) => !first.includes(one));
   const tail = (one) => `${one.disputed ? ', disputed' : ''}` +
     `${one.file ? `, ${one.file}${one.line ? `:${one.line}` : ''}` : ''}): ${one.point}`;
-  const shown = Math.min(first.length, MAX_FINDING_LINES);
-  const lines = [
-    ...first.slice(0, shown).map((one) =>
-      `${FIX_FIRST}${one.id} (${one.severity}, from ${one.from}${tail(one)}`),
-    ...left.slice(0, MAX_FINDING_LINES - shown).map((one) => `${LEFT}${one.id} ` +
-      `(${one.severity}, ${one.state}, from ${one.from}${tail(one)}`),
+  const details = (one) => [['Problem', one.problem], ['Proof', one.proof]]
+    .filter(([, text]) => text).map(([label, text]) => `  ${label}: ${cut(text, POINT_TEXT)}`);
+  const each = [
+    ...first.map((one) =>
+      [`${FIX_FIRST}${one.id} (${one.severity}, from ${one.from}${tail(one)}`, ...details(one)]),
+    ...left.map((one) => [`${LEFT}${one.id} ` +
+      `(${one.severity}, ${one.state}, from ${one.from}${tail(one)}`, ...details(one)]),
   ];
-  if (first.length > shown) {
-    lines.push(`${FIX_FIRST}${first.length - shown} more findings in ${fullQuote(full)}`);
+  let shown = 0;
+  let used = 0;
+  while (shown < each.length && used + each[shown].length <= MAX_FINDING_LINES) {
+    used += each[shown].length;
+    shown += 1;
   }
-  if (left.length > MAX_FINDING_LINES - shown) {
-    lines.push(`${LEFT}${left.length - MAX_FINDING_LINES + shown} more findings in ` +
-      fullQuote(full));
+  const lines = each.slice(0, shown).flat();
+  const firstShown = Math.min(shown, first.length);
+  if (first.length > firstShown) {
+    lines.push(`${FIX_FIRST}${first.length - firstShown} more findings in ${fullQuote(full)}`);
+  }
+  if (left.length > shown - firstShown) {
+    lines.push(`${LEFT}${left.length - shown + firstShown} more findings in ${fullQuote(full)}`);
   }
   return { lines, last: `Checked ${name}: round ${round} has ` +
     `${plural(first.length, 'finding')} to fix first and ${left.length} left unfixed.` };
