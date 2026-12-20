@@ -4288,7 +4288,7 @@ test('run: a pattern in .git/info/exclude is red, and a bad path shows no key', 
   assert.equal(got.status, 1, got.out);
   assert.equal(got.lines[0], EXCLUDED);
   assert.deepEqual([lastRecord(dir).state, lastRecord(dir).clean], ['red', false]);
-  const bad = call(dir, ['run', 'targeted', `${TOKEN} x.js`]);
+  const bad = call(dir, ['run', 'targeted', `-${TOKEN}.js`]);
   assert.equal(bad.status, 2);
   assert.ok(!bad.out.includes(TOKEN) && !bad.err.includes(TOKEN), bad.err);
   const masked = call(dir, ['run', 'targeted', `tests/${TOKEN}.js`]);
