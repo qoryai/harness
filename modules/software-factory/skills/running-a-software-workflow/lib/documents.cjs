@@ -10,9 +10,9 @@ module.exports = (lib) => {
 
   // paths checks a text for `.qory/repositories`, the folder of the copied destinations
   // and a path of the machine the run is on:
-  // writing-proposals (SKILL.md:69, 189-193: "Never write a path of the machine").
+  // writing-proposals (SKILL.md:70, 190-194: "Never write a path of the machine").
   // For the spec and the decision record,
-  // writing-specs (SKILL.md:34-35: "a file of a further repository the folder's path") and
+  // writing-specs (SKILL.md:33-34: "a file of a further repository the folder's path") and
   // writing-decisions (SKILL.md:52-53: "A file of a further repository is the folder's path")
   // state only the form of a file of a further repository, and only
   // checking-specs (SKILL.md:40: "each path of the machine the run is on") and
@@ -42,7 +42,7 @@ module.exports = (lib) => {
   // idHistory checks that each id is there once, and against the newest version: an id stays, a
   // removed id stays removed, unless previous.back, when it has one, returns true for it, and
   // a new id takes a number above the highest:
-  // writing-specs (SKILL.md:52-53: "kept in every later version") and
+  // writing-specs (SKILL.md:51-52: "kept in every later version") and
   // writing-demo-scenarios (SKILL.md:48-51: "An id is `scenario-` and a number"). kind is the
   // word for one item, such as "criterion".
   function idHistory(run, file, kind, current, previous) {

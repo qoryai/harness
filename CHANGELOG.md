@@ -4744,14 +4744,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- A writer that edits the copy of a newest version rewrites each part whose form
-  `artifact-text` and its artifact's skill no longer ask for, such as a table of today and
-  after, in the form they ask for, with every fact kept. The spec writer writes each rule of
-  the copy that is in a table as a point, and the spec reviewer's check list has "Each rule
-  is a point of its part, never a row of a table." The check list of `artifact-text` no
-  longer requires such a part as the earlier version has it. Before, a spec revised after
-  the change to the short form kept its tables in every part that no word concerned. A skill
-  that says to keep every other byte keeps the form too.
+- A writer that edits the copy of the newest version rewrites each part whose form breaks a
+  rule of `artifact-text` or of its artifact's skill, such as a table of today and after, in
+  the form they ask for, with every fact kept. A skill that says to keep every other byte
+  keeps the form too. The decision writer and the proposal writer do this as well. The spec
+  reviewer's check list has "Each rule is a point of its part, never a row of a table." The
+  check list of `artifact-text` no longer requires such a part as the earlier version has
+  it. Before, a spec revised after the change to the short form kept its tables in every
+  part that no word concerned.
 - `freeze` of a deliverable commits a step that deletes a file that an earlier step of the
   same work branch added. The step's Files count as changed when they differ from the commit
   where the step began, by the build ledger, or from `qory.branch_base`. Before, `freeze`
