@@ -13069,21 +13069,23 @@ test('end: the third failed check runs the verdict escalate, whatever qory.workf
 
 // faultRun makes a run whose spec draft breaks a rule and whose reviewers returned no reports,
 // the findings that follow when a step stops early, or with clean a run with no finding, and
-// an inputs.json with qory.outbox. With reason, the session wrote fault.json with it and module
-// SESSION_MODULE to the artifact folder. It returns the folder, the outbox, the inputs file, the calls of the stub
-// qory, by default one that recorded no verdict, and run, which runs end with that inputs.json.
+// an inputs.json with qory.outbox, and qory.workflow when workflow is given. With reason, the
+// session wrote fault.json with it and module SESSION_MODULE to the artifact folder. It returns
+// the folder, the outbox, the inputs file, the calls of the stub qory, by default one that
+// recorded no verdict, and run, which runs end with that inputs.json.
 // SESSION_MODULE is the module that a session writes to fault.json: qory.workflow.module of its
 // inputs.json.
 const SESSION_MODULE = 'software-factory';
 
-function faultRun(reason, { clean = false, qory = stub() } = {}) {
+function faultRun(reason, { clean = false, qory = stub(), workflow } = {}) {
   const root = clean ? fixture() : fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, clean ? {}
     : { 'write-requirements-1-spec-reviewer': 1, 'write-requirements-1-questions-reviewer': 1 });
   const inputs = path.join(tmp, `inputs-${++folders}`, 'inputs.json');
   const outbox = path.join(path.dirname(inputs), '.qory', 'outbox');
   fs.mkdirSync(outbox, { recursive: true });
-  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox } });
+  composed.writeInputs(inputs, { qory: { run_id: 'run-1', harness_extensions: {}, outbox,
+    ...(workflow ? { workflow } : {}) } });
   if (reason !== undefined) write(root, 'fault.json', { reason, module: SESSION_MODULE });
   const { args, env } = qory;
   const run = () => call({ cwd: tmp, plugin: RUN_PLUGIN, env }, ['end', root, '--inputs', inputs]);
@@ -13092,8 +13094,9 @@ function faultRun(reason, { clean = false, qory = stub() } = {}) {
 
 // stopsOnFault checks that end, with the fault.json of reason in the artifact folder, checks no
 // draft or report, runs no verdict, writes no points.json and writes fault.json with that reason
-// and the session's module to the outbox. end runs twice: as the session runs it after it writes fault.json, also on a
-// runtime with no end hook, and as the end hook runs it later, which changes nothing.
+// and the session's module to the outbox. end runs twice: as the session runs it after it writes
+// fault.json, also on a runtime with no end hook, and as the end hook runs it later, which
+// changes nothing.
 function stopsOnFault(reason) {
   const { root, outbox, args, run } = faultRun(reason);
   const result = run();
@@ -13162,8 +13165,9 @@ test('end: a script puts the reason of fault.json on one line, or writes the fix
   const unread = 'The run stopped at the end check, because the fault.json that the session ' +
     'wrote breaks its form, so the reason of the stop is lost.';
   const long = `${'x'.repeat(249)}...${'x'.repeat(248)}`;
-  // The module of the session's file stays; with no module of 1 to 64 characters, or no
-  // reason, end writes core, the module of its code.
+  // The module of the session's file stays, also with no reason. With no module of 1 to 64
+  // characters, end writes qory.workflow.module of the inputs file, and core, the module of its
+  // code, when the inputs file has none, as here.
   const module = SESSION_MODULE;
   for (const [text, reason, written = 'core'] of [
     [JSON.stringify({ reason: 'The run stopped at the push,\nbecause the store failed.', module }),
@@ -13171,7 +13175,7 @@ test('end: a script puts the reason of fault.json on one line, or writes the fix
     [JSON.stringify({ reason: 'x'.repeat(501), module }), long, module],
     [JSON.stringify({ reason: 'The run stopped.', module: 'm'.repeat(64) }), 'The run stopped.',
       'm'.repeat(64)],
-    [JSON.stringify({ reason: '', module }), unread],
+    [JSON.stringify({ reason: '', module }), unread, module],
     [JSON.stringify({ reason: 'The run stopped.', step: 'push' }), 'The run stopped.'],
     [JSON.stringify({ reason: 'The run stopped.', module: '' }), 'The run stopped.'],
     [JSON.stringify({ reason: 'The run stopped.', module: 'm'.repeat(65) }), 'The run stopped.'],
@@ -13189,6 +13193,22 @@ test('end: a script puts the reason of fault.json on one line, or writes the fix
       { reason, module: written }, text);
     assert.deepEqual(verdicts(args), []);
     assert.equal(fs.existsSync(path.join(root, 'points.json')), false);
+  }
+});
+
+test('end: a fault.json in the older form gets the module of the workflow in the inputs', () => {
+  // A session that wrote {"reason"} alone: end writes qory.workflow.module of the inputs file.
+  for (const [text, reason] of [
+    [JSON.stringify({ reason: 'The run stopped.' }), 'The run stopped.'],
+    ['not json', 'The run stopped at the end check, because the fault.json that the session ' +
+      'wrote breaks its form, so the reason of the stop is lost.'],
+  ]) {
+    const { root, outbox, run } = faultRun(undefined,
+      { workflow: { name: 'write-requirements', module: 'requirements' } });
+    fs.writeFileSync(path.join(root, 'fault.json'), text);
+    passes(run());
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
+      { reason, module: 'requirements' }, text);
   }
 });
 
@@ -13331,8 +13351,8 @@ test('Failures: a stop of the checks script writes fault.json in place of points
     'utf8').replace(/\s+/g, ' ');
   assert.ok(text.includes('To stop the run with a line: when `qory.outbox` of the input file ' +
     'is an absolute path, write the line to `<folder>/fault.json` as `{"reason": "<the line>", ' +
-    '"module": "<module>"}`, in place of any file there, and run `<skill folder>/checks.cjs end ' +
-    '<folder> --inputs <input file>`. `<module>` is `qory.workflow.module` of the input file.'));
+    '"module": "<qory.workflow.module of the input file>"}`, in place of any file there, and ' +
+    'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`.'));
   // A checks script that cannot run cannot run end either, nor can the end hook: the line goes
   // to the outbox folder, where qory reads it.
   assert.ok(text.includes('When the checks script cannot run, write that JSON to `fault.json` ' +

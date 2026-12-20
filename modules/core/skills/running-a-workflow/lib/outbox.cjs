@@ -81,15 +81,15 @@ function readInputs(inputs) {
   return isObject(data) ? { data } : { setup: `It is ${jsonKind(data)}, not an object.` };
 }
 
-// workflowIn returns { name, judges } of qory.workflow of the inputs file at inputs, a path or
-// null. name is null when the file has none or cannot be read. judges is false only when the
-// file has judges: false.
+// workflowIn returns { name, judges, module } of qory.workflow of the inputs file at inputs, a
+// path or null. name is null when the file has none or cannot be read. module is the module of
+// the workflow, as moduleName reads it. judges is false only when the file has judges: false.
 function workflowIn(inputs) {
   const { data } = inputs ? readInputs(inputs) : {};
   const workflow = isObject(data) && isObject(data.qory) && isObject(data.qory.workflow)
     ? data.qory.workflow : {};
   return { name: typeof workflow.name === 'string' ? workflow.name : null,
-    judges: workflow.judges !== false };
+    judges: workflow.judges !== false, module: moduleName(workflow.module) };
 }
 
 // outboxCause returns why value, qory.outbox of the inputs file, is no outbox folder, or null.
@@ -343,6 +343,12 @@ const FAULT = 'fault.json';
 const FAULT_MAX = 500;
 // The most characters of module in fault.json.
 const MODULE_MAX = 64;
+
+// moduleName returns value when it is a module name of 1 to MODULE_MAX characters, else null.
+function moduleName(value) {
+  const length = typeof value === 'string' ? [...value].length : 0;
+  return length && length <= MODULE_MAX ? value : null;
+}
 // The module of the code of core, which writes the faults of end and of the end gate.
 const CORE = 'core';
 
@@ -364,8 +370,7 @@ const oneLine = (reason) => short(reason.replace(/\s+/g, ' ').trim(), FAULT_MAX)
 
 // readFault returns null when file does not exist, else { reason, module }: the reason of the
 // file on one line, as oneLine fixes it, or null when the file has no reason with a character
-// other than white space, and its module, or null when that is no name of 1 to MODULE_MAX
-// characters. Other members are left out.
+// other than white space, and its module, as moduleName reads it. Other members are left out.
 function readFault(file) {
   try {
     fs.lstatSync(file);
@@ -377,8 +382,7 @@ function readFault(file) {
   if (missing) return null;
   const object = !setup && isObject(data);
   const reason = object && typeof data.reason === 'string' ? oneLine(data.reason) : '';
-  const length = object && typeof data.module === 'string' ? [...data.module].length : 0;
-  return { reason: reason || null, module: length && length <= MODULE_MAX ? data.module : null };
+  return { reason: reason || null, module: object ? moduleName(data.module) : null };
 }
 
 // writeFault writes reason, cut to one line of at most FAULT_MAX characters, and name, the

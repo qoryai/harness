@@ -508,11 +508,12 @@ function end(io, folder) {
   // fault.json in the artifact folder, which the session writes when the platform failed it,
   // such as a checks script that cannot run, ends the run: end checks only that file, writes
   // it to the outbox folder for qory and runs no verdict, with its reason on one line of at
-  // most 500 characters, or FAULT_UNREAD when it has none. It writes the module of the file,
-  // or core, the module of end, when the file has no module or no reason. With no qory.outbox,
-  // or one that is not an absolute path, end has no outbox folder and checks the run as it
-  // does without the file. When the outbox folder takes no file, such as a link, the run ends
-  // through points.json, with the reason as its one point.
+  // most 500 characters, or FAULT_UNREAD when it has none. It writes the module of the file;
+  // for a file with none, such as one in the older form, qory.workflow.module of the file of
+  // --inputs, else core, the module of end. With no qory.outbox, or one that is not an
+  // absolute path, end has no outbox folder and checks the run as it does without the file.
+  // When the outbox folder takes no file, such as a link, the run ends through points.json,
+  // with the reason as its one point.
   const stop = fault && readFault(path.join(root, FAULT));
   if (stop) {
     // A run with points.json and a stored verdict other than passed has ended through
@@ -526,7 +527,7 @@ function end(io, folder) {
     // A fault.json whose reason a script cannot read gets the fixed reason FAULT_UNREAD.
     const reason = stop.reason || FAULT_UNREAD;
     const checked = 'Checked fault.json';
-    if (writeFault(fault, reason, (stop.reason && stop.module) || CORE)) {
+    if (writeFault(fault, reason, stop.module || workflowIn(io.inputs).module || CORE)) {
       return { status: 0, findings: [], last: `${checked}, so the run stops: wrote it to the ` +
         'outbox, and the session ends with no verdict.' };
     }

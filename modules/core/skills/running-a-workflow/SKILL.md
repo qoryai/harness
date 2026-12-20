@@ -132,14 +132,14 @@ words, such as "the check of the proposal before its review". The cause is one o
 - exit 3: "its format checks could not read <what, in plain words>".
 
 To stop the run with a line: when `qory.outbox` of the input file is an absolute path, write
-the line to `<folder>/fault.json` as `{"reason": "<the line>", "module": "<module>"}`, in
-place of any file there, and run `<skill folder>/checks.cjs end <folder> --inputs <input
-file>`. `<module>` is `qory.workflow.module` of the input file. When the checks script
-cannot run, write that JSON to `fault.json` in the folder `qory.outbox` of the input file
-instead, and run no `end`. Then, also when `end` is refused or fails, write no
-`points.json`, run no verdict command, and end the session with the line of the stop, also
-under a higher workflow. When `qory.outbox` is no absolute path, end as "Points" lists, with
-the line of the stop and no more calls.
+the line to `<folder>/fault.json` as `{"reason": "<the line>", "module":
+"<qory.workflow.module of the input file>"}`, in place of any file there, and run `<skill
+folder>/checks.cjs end <folder> --inputs <input file>`. When the checks script cannot run,
+write that JSON to `fault.json` in the folder `qory.outbox` of the input file instead, and
+run no `end`. Then, also when `end` is refused or fails, write no `points.json`, run no
+verdict command, and end the session with the line of the stop, also under a higher
+workflow. When `qory.outbox` is no absolute path, end as "Points" lists, with the line of
+the stop and no more calls.
 
 Before the first push, push nothing and use one of these lines:
 
