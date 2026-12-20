@@ -105,8 +105,10 @@ Give the line "Working folder: read" at each start of the developer.
      and run no later call. When the report of the developer quotes such lines of lint or
      build, do that section in place of that `run`.
    - Any other call that exits with 1, a `run` whose last line says red, a `run locked`
-     whose last line counts 1 red or more, or a red `freeze`, whose last line starts with
-     "Froze nothing" or "Checked": do "A step that fails", and run no later call.
+     whose record has the `state` `red`, or a red `freeze`, whose last line starts with
+     "Froze nothing" or "Checked": do "A step that fails", and run no later call. The line
+     "The output and the record are in .reports/runs/, as <id>." of `run locked` names its
+     record, `<folder>/.reports/runs/<id>.json`.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
 8. Run `step end <step> done --report <file>`, with the report of the developer,
    `--attempt <agent>,developer,thinking` and, when "Pictures" pushed in this step,

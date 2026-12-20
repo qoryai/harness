@@ -121,7 +121,7 @@ test('the session reads the approved proposal, starts the developer once and com
   // A point is its own step, so the step small-change no longer replays past a point.
   assert.doesNotMatch(oneLine(step), /the review of the round finds that the change does not/);
   contains(step, 'Any other call that exits with 1, a `run` whose last line says red, a `run ' +
-    'locked` whose last line counts 1 red or more, or a red `freeze`, whose last line starts ' +
+    'locked` whose record has the `state` `red`, or a red `freeze`, whose last line starts ' +
     'with "Froze nothing" or "Checked": do "A step that fails", and run no later call.');
   // A session with no commit since its start commit is no failed proof of a change: the first
   // line of prove decides it, not whether step 6 made a commit. The change that an earlier run
@@ -165,7 +165,11 @@ test('with locked checks, the developer gets their paths and the step runs them 
     'version with no `cancelled` set to `true`.');
   inOrder(step, '`run build --inputs <inputs>`', 'with locked checks `run locked --inputs ' +
     '<inputs>`', '`freeze <step> --inputs <inputs>`');
-  contains(step, 'a `run locked` whose last line counts 1 red or more');
+  // The record's state decides, not the words of the last line: a locked file changed during
+  // a check leaves 0 red on that line, and the record red.
+  contains(step, 'a `run locked` whose record has the `state` `red`');
+  contains(step, 'The line "The output and the record are in .reports/runs/, as <id>." of `run ' +
+    'locked` names its record, `<folder>/.reports/runs/<id>.json`.');
   contains(section(WORKFLOW, 'A step that fails'),
     '- a red `run locked`: "its acceptance checks failed";');
 });

@@ -1359,6 +1359,16 @@ test('run locked: on the fast track, it runs the checks of a lock with no build 
   const red = call(dir, ['run', 'locked', '--inputs', inputs]);
   assert.equal(red.status, 0, red.out);
   assert.match(red.lines.at(-1), /: 0 green, 1 red\.$/);
+  assert.equal(lastRecord(dir).state, 'red');
+  // A locked file that the code under test changes during the check leaves 0 red on the last
+  // line, and the record red: implement-fast-track fails the step on the record's state.
+  write(dir, 'src/a.js', "require('fs').appendFileSync('tests/ac1.test.js', '// x\\n');\n" +
+    'exports.add = (a, b) => a + b;\n');
+  const swapped = call(dir, ['run', 'locked', '--inputs', inputs]);
+  assert.equal(swapped.status, 1, swapped.out);
+  assert.match(swapped.lines.at(-1),
+    /: 1 green, 0 red, and 1 finding on the files of acceptance-lock version 1\.$/);
+  assert.equal(lastRecord(dir).state, 'red');
 });
 
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
