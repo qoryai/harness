@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  Missing, Run, isObject, parseJson, plural, qoryPath, readFile, sha256, short, workItemShow,
-  writeJson,
+  Missing, Run, isObject, parseJson, plural, qoryOutput, qoryPath, readFile, sha256, short,
+  workItemShow, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { allowed, checkFiles } = require('../lib/drafts.cjs');
@@ -356,9 +356,8 @@ function verdict(io, points) {
     ['run', 'verdict', 'escalate', '--points', points],
     { env: io.env, encoding: 'utf8', timeout: 100000 });
   if (ran.error) return `${qory} run verdict escalate could not run: ${ran.error.message}.`;
-  const first = `${ran.stdout || ''}\n${ran.stderr || ''}`.split('\n').find((line) => line.trim());
-  return `${qory} run verdict escalate exited with ${ran.status}` +
-    (first ? `: ${first.trim()}` : '.');
+  const said = qoryOutput(ran);
+  return `${qory} run verdict escalate exited with ${ran.status}${said ? `: ${said}` : '.'}`;
 }
 
 // endPoints checks file, the points.json of the session, as check does, with root as the

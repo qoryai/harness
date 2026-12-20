@@ -45,8 +45,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  MAX_FINDING_LINES, Missing, artifactFolder, folderOf, inside, isObject, parseJson, plural,
-  qoryPath, quote, readFile, short, writeJson,
+  MAX_FINDING_LINES, Missing, QORY_TITLE, artifactFolder, folderOf, inside, isObject, parseJson,
+  plural, qoryPath, quote, readFile, short, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { checkFiles } = require('../lib/drafts.cjs');
@@ -280,7 +280,8 @@ function qory(io, args) {
 const outputLines = (ran) => `${ran.stdout || ''}\n${ran.stderr || ''}`.split('\n')
   .map((line) => line.trim()).filter(Boolean);
 
-// refusalFindings returns the findings of what a failed call of qory printed, stdout first.
+// refusalFindings returns the findings of what a failed call of qory printed, stdout first,
+// with no title line of qory.
 // qory prints an error on stderr as a line that starts with "✗ ", and each line after it
 // indented by two spaces. Without those two spaces, a line at column 0 starts a finding, and
 // an indented line is a cause of the finding before it, which io.print indents.
@@ -289,7 +290,7 @@ function refusalFindings(ran) {
   let error = false;
   for (const raw of `${ran.stdout || ''}\n${ran.stderr || ''}`.split('\n')) {
     const line = error && raw.startsWith('  ') ? raw.slice(2) : raw;
-    if (!line.trim()) continue;
+    if (!line.trim() || QORY_TITLE.test(line.trim())) continue;
     if (/^\s/.test(line) && findings.length) findings[findings.length - 1] += `\n${line.trim()}`;
     else findings.push(line.trim());
     if (raw.startsWith('✗ ')) error = true;
