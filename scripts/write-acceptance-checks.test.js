@@ -1186,6 +1186,36 @@ test('a fast-track session locks its checks by the commands of the approved prop
   assert.deepEqual(later.lines, ['No criterion changed since acceptance-lock version 1.']);
 });
 
+// The commits of a fast track's checks become the run's start, which implement-fast-track's
+// proof never reads: the push takes only new regular files outside the sensitive areas.
+test('the push of a fast track\'s checks refuses a changed test, a link and a sensitive path',
+  () => {
+    const w = work({ fast: true });
+    const call = session(w);
+    const put = (name, text) => {
+      fs.mkdirSync(path.dirname(path.join(w.repo, name)), { recursive: true });
+      fs.writeFileSync(path.join(w.repo, name), text);
+    };
+    put('tests/orders.check.cjs', 'one\n');
+    put('tests/helpers/orders.cjs', 'changed\n');
+    put('tests/auth/sign-in.check.cjs', 'two\n');
+    fs.symlinkSync('../src/orders.cjs', path.join(w.repo, 'tests/linked.check.cjs'));
+    git(w.repo, w.env, 'add', '-A');
+    git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Checks');
+    const pushed = call('scope', '--plan', '--inputs', w.inputs, '--base', w.start);
+    assert.equal(pushed.status, 1, pushed.out + pushed.err);
+    const text = pushed.out;
+    for (const line of ['"tests/helpers/orders.cjs" is at the base: each check of the fast ' +
+      'track is a new file.', '"tests/linked.check.cjs" is no regular file: each check of the ' +
+      'fast track is one.', '"tests/auth/sign-in.check.cjs" is in the sensitive area "sign-in ' +
+      'and permissions" ("**/auth/**").']) {
+      assert.ok(text.includes(line), text);
+    }
+    assert.ok(!text.includes('"tests/orders.check.cjs"'), text);
+    assert.equal(pushed.lines.at(-1), 'Checked 4 changed paths against the paths that a ' +
+      'targeted row of the proposal matches: 3 outside.');
+  });
+
 // A member's pick of Fast for a proposal written for the standard track: the run has the
 // track fast-track, an approved proposal with no Fast track line and no build plan. The calls
 // before the skill's cases end with no stop, and the run ends passed with nothing pushed.

@@ -653,7 +653,8 @@ test('prove: a locked check that the change adds with its bytes is no change of 
   assert.equal(found.length, 3);
 });
 
-test('prove: in a later round, a check of the approved lock since branch_base is no change of the kind', () => {
+test('prove: in a later round, a check of the approved lock since branch_base is no change of ' +
+  'the kind', () => {
   const CHECK = 'exports.check = 1;\n';
   const got = pushedRun({ 'tests/hours.check.js': CHECK, 'docs/hours.md': 'Open from 9 to 20.\n' },
     { lock: [['tests/hours.check.js', CHECK]] })();

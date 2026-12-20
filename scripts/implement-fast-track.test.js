@@ -155,7 +155,8 @@ test('the session reads the approved proposal, starts the developer once and com
   contains(section(WORKFLOW, 'A step that fails'), 'Start no agent again');
 });
 
-test('with locked checks, the developer gets their paths and the step runs them before freeze', () => {
+test('with locked checks, the developer gets their paths and the step runs them ' +
+  'before freeze', () => {
   // write-acceptance-checks locked a check of each Tests criterion before the change (1333).
   const step = section(WORKFLOW, 'The step');
   contains(step, 'With locked checks, also pass the line `Locked checks: <path>, <path>. ' +

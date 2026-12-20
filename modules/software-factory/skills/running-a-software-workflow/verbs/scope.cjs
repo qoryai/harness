@@ -70,6 +70,8 @@ const MOST_COMMITS = 500;
 const MAX_BLOB = 16 * 1024 * 1024;
 // The mode of a gitlink, the entry of a repository inside the checkout.
 const GITLINK = '160000';
+// The modes of a regular file in git.
+const REGULAR = new Set(['100644', '100755']);
 
 // The lines after a committed path outside the scope: the path must leave the commits, and
 // git restore brings the path back as it was before it came in, or removes it when it was
@@ -243,9 +245,10 @@ module.exports = (lib) => {
   // it in. In the folder of a named change request, which no build plan has rows in, --plan
   // (step null), the check of a fix of resolve-conflicts or fix-failed-checks, allows the same
   // files, and the conflicts of merge, the merge of the base (conflicts of lib/git.cjs).
-  function alsoOf(io, planned, work, start, base, plan, step, name, merge) {
+  function alsoOf(io, planned, work, start, base, plan, step, name, merge, why) {
     if (fastChecks(plan, step, start)) {
-      return (file) => Boolean(lib.checkRow(plan, { criterion: 'it', path: file }).command);
+      return (file) => Boolean(lib.checkRow(plan, { criterion: 'it', path: file }).command) &&
+        !why(file);
     }
     const named = start.named && step === null;
     if (!start.source && !named) return () => false;
@@ -266,6 +269,56 @@ module.exports = (lib) => {
   // approved proposal matches, and it freezes as with a plan.
   const fastChecks = (plan, step, start) => Boolean(plan.fast) &&
     (step === 'checks' || step === null) && start.workflow === 'write-acceptance-checks';
+
+  // contextOf returns the Context of the artifact folder of planned, as planIo returns it, for
+  // the call of given: the check of the fast track reads the proposal and the lists there.
+  function contextOf(io, given, planned) {
+    const folder = planned.artifacts[0];
+    const context = new lib.Context(folder, 'check', io.home, folder);
+    context.plugin = io.plugin;
+    context.inputs = given.inputs === undefined ? null : path.resolve(io.cwd, given.inputs);
+    context.workingFolder = git.top(Missing, io.cwd, io.env);
+    return context;
+  }
+
+  // newChecks returns why(file): the line of a path that fastChecks may not take, though a
+  // targeted row matches it, or null. Each check of the fast track is a new regular file outside
+  // the sensitive areas of the track (trackLists), as implement-fast-track's proof reads them:
+  // the commits of write-acceptance-checks become the run's start, which that proof never
+  // reads. A path at from, the base, is no new file, a deleted one included. A path in now, the
+  // paths changed now, is read on disk, any other in the tree of HEAD. Each line follows a
+  // finding, indented by two spaces, so it has at most 98 characters.
+  function newChecks(io, given, planned, work, from, paths, now) {
+    const values = secrets.secretValues(io.env);
+    const modes = (commit) => new Map((commit && paths.length ? git.names(git.ok(Missing,
+      work.top, ['ls-tree', '-r', '-z', '--full-tree', commit, '--', ...paths],
+      'Run scope again', { env: io.env, raw: true })) : []).filter((one) => one.text)
+      .map((one) => [one.text.slice(one.text.indexOf('\t') + 1), one.text.split(' ')[0]]));
+    const before = modes(from);
+    const head = modes(work.commit);
+    const areas = lib.trackLists(contextOf(io, given, planned)).areas;
+    const regular = (file) => {
+      if (!now.has(file)) return REGULAR.has(head.get(file));
+      try {
+        return fs.lstatSync(path.join(work.top, file)).isFile();
+      } catch {
+        return false;
+      }
+    };
+    return (file) => {
+      const line = (text) => fitted(secrets.shown(file, values), text, 98);
+      if (before.has(file)) {
+        return line((name) => `${name} is at the base: each check of the fast track is a new ` +
+          'file.');
+      }
+      if (!regular(file)) {
+        return line((name) => `${name} is no regular file: each check of the fast track is one.`);
+      }
+      const area = lib.areaOf(file, areas);
+      return area ? line((name) => `${name} is in the sensitive area ${quote(area.name)} ` +
+        `(${quote(area.pattern)}).`) : null;
+    };
+  }
 
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
   // base, merge, request, name, step, changedNow, narrow, revert, branchBase, checks } for the
@@ -299,14 +352,6 @@ module.exports = (lib) => {
     }
     const base = starts.baseOf(io, verb, work, given.base, start);
     const merge = git.baseMerge(work.top, io.env, start.merge);
-    const also = alsoOf(io, planned, work, start, base, plan, given.step, place.name, merge);
-    // request is true when the files of the change request are all the scope: with no build
-    // plan in the folder of the source, and for --plan in the folder of a named one.
-    const request = (plan.none && start.source) || (start.named && given.step === null);
-    const scope = { ...files, also,
-      ...(request ? { words: 'the files of the change request' } : {}),
-      ...(fastChecks(plan, given.step, start)
-        ? { words: 'the paths that a targeted row of the proposal matches' } : {}) };
     // With no build plan too, an uncommitted path under .qory counts as none: qory keeps
     // further repositories under .qory/repositories (qory docs/run.md, "Changes left by run").
     // While qory's merge of the base is in progress, the base's files differ from HEAD too: for
@@ -316,6 +361,17 @@ module.exports = (lib) => {
     const committed = base
       ? git.changedSince(Missing, work.top, io.env, base, work.commit, undefined, merge) : [];
     const counted = [...new Set([...changed, ...committed])];
+    // A path that is also uncommitted is judged by the scope of the step, as it is changed again.
+    const now = new Set(changed);
+    const checks = fastChecks(plan, given.step, start);
+    const why = checks ? newChecks(io, given, planned, work, base, counted, now) : () => null;
+    const also = alsoOf(io, planned, work, start, base, plan, given.step, place.name, merge, why);
+    // request is true when the files of the change request are all the scope: with no build
+    // plan in the folder of the source, and for --plan in the folder of a named one.
+    const request = (plan.none && start.source) || (start.named && given.step === null);
+    const scope = { ...files, also, why,
+      ...(request ? { words: 'the files of the change request' } : {}),
+      ...(checks ? { words: 'the paths that a targeted row of the proposal matches' } : {}) };
     // With the base from --inputs, a commit since the base may freeze an earlier step, so the
     // Files of the deliverables before the step judge a committed path too. Without --inputs,
     // the step judges every changed path, committed or not. A fix has the Files of every
@@ -324,8 +380,6 @@ module.exports = (lib) => {
       lib.STEP.exec(given.step)[1]);
     const committedScope = narrow
       ? { ...lib.writeScope(plan, given.step, true, verb, place.name), also } : scope;
-    // A path that is also uncommitted is judged by the scope of the step, as it is changed again.
-    const now = new Set(changed);
     // The tree of the revert is read only where a revert counts: with no build plan, on a
     // track other than the fast track.
     const tree = plan.none && base && start.track !== lib.TRACK_LISTS.track
@@ -335,7 +389,7 @@ module.exports = (lib) => {
       !within(now.has(file) ? scope : committedScope, file));
     const committedOutside = new Set(outside.filter((file) => !now.has(file)));
     return { work, plan, scope, committedScope, counted, outside, committedOutside, base, merge,
-      request, name: place.name, checks: fastChecks(plan, given.step, start),
+      request, name: place.name, checks,
       step: given.step, changedNow: now, narrow, revert, branchBase: start.branchBase };
   }
 
@@ -383,6 +437,10 @@ module.exports = (lib) => {
       }
       return fitted(shown, (name) => `Undo the change to ${name}` +
         `${found.step ? ', or end the step as failed' : ''}: it is outside the scope.`);
+    }).map((line, at) => {
+      // A path that a targeted row matches is outside for the cause of why (newChecks).
+      const cause = found.checks && found.scope.why(paths[at]);
+      return cause ? `${line}\n${cause}` : line;
     });
     const explained = found.committedScope.words === found.scope.words
       ? explain(found.scope, paths)
@@ -445,12 +503,7 @@ module.exports = (lib) => {
     const start = starts.readStart(io.cwd, given.inputs, io.env);
     const planned = starts.planIo(io, given.artifacts, start);
     if (!planned.pinned) return null;
-    const folder = planned.artifacts[0];
-    const context = new lib.Context(folder, 'check', io.home, folder);
-    context.plugin = io.plugin;
-    context.inputs = given.inputs === undefined ? null : path.resolve(io.cwd, given.inputs);
-    context.workingFolder = git.top(Missing, io.cwd, io.env);
-    const track = lib.proposalTrack(context, start.track);
+    const track = lib.proposalTrack(contextOf(io, given, planned), start.track);
     return track && track.fast ? track : null;
   }
 
