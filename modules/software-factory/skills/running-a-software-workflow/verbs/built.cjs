@@ -57,6 +57,15 @@
 // no qory.review_session: the rows of the session before it are the facts, whatever commit the
 // review has.
 //
+// causes --inputs <inputs>: in the review session of Verify, one point run_again for each
+// criterion that .reports/matrix-record.json of the artifact folder has with a cause, as matrix
+// wrote it: the text "<AC-N> is not met: <evidence>" and the cause as its fix, the check, its
+// reasons and the files that Build reads (workflow-implement-plan, "Findings of Verify"). The
+// points come from the record alone. It writes them to .reports/verify-causes.json, runs
+// `<qory> run verdict changes-requested --points` with that file, and prints each point and a
+// last line that starts "Go on". With no such criterion it records nothing. It exits 0, and 2
+// for wrong arguments.
+//
 // A member reads the text of a point go_back when the stage went back as often as its limit
 // allows, so each text says in plain words what the plan must change. The words after the
 // colon are text of an agent, cut and with no control character, as the reason of built.
@@ -74,6 +83,7 @@ const INPUTS_FIX = 'Give built --inputs the inputs.json that qory wrote for the 
 const LEDGER = path.join('.reports', 'build-ledger.json');
 const POINTS = path.join('.reports', 'nothing-built.json');
 const GO_BACK_POINTS = path.join('.reports', 'go-back.json');
+const CAUSE_POINTS = path.join('.reports', 'verify-causes.json');
 const WORKFLOW = 'implement-plan';
 // The lines of a developer or the debugger whose step needs a change that only the plan
 // makes, as the agents software-developer and software-debugger report them, and the line of
@@ -114,7 +124,8 @@ const REASON_WORDS = 40;
 
 const make = (lib) => {
   const {
-    CONTROL_ALL, Context, Missing, POINT_TEXT, Run, artifactFolder, isObject, plural,
+    CONTROL_ALL, Context, MATRIX_RECORD, Missing, POINT_TEXT, Run, artifactFolder, cut, isObject,
+    plural,
     pointCheck, qoryPath, readPlan, sentenceParts, storedFeedback, wordsOf, writeJson,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
@@ -620,6 +631,41 @@ const make = (lib) => {
     return record(io, root, GO_BACK_POINTS, points);
   }
 
+  // causes is the verb causes. A fix that fails the check of a point leaves the point
+  // without one, so the text still reaches Build.
+  function causes(io) {
+    const root = artifactFolder(io);
+    let record = null;
+    try {
+      record = JSON.parse(fs.readFileSync(path.join(root, MATRIX_RECORD), 'utf8'));
+    } catch {
+      // A record that cannot be read has no cause.
+    }
+    const rows = isObject(record) && Array.isArray(record.matrix) ? record.matrix.filter((row) =>
+      isObject(row) && row.state === 'not_met' && typeof row.criterion === 'string' &&
+      Array.isArray(row.cause) && row.cause.length) : [];
+    const values = secrets.secretValues(io.env);
+    const points = rows.slice(0, MAX_POINTS).map((row) => {
+      const one = { text: cut(`${row.criterion.toUpperCase()} is not met: ${row.evidence}`,
+        POINT_TEXT), action: 'run_again' };
+      const fix = cut(row.cause.join(' ').replace(CONTROL_ALL, ' ').replace(/`|\*\*|__/g, ''),
+        POINT_TEXT);
+      const full = { ...one, fix };
+      return secrets.scanLine(fix, values) || findingOf(full) ? one : full;
+    });
+    if (!points.length) {
+      io.out.write('Go on: the record of matrix has no cause for Build.\n');
+      return 0;
+    }
+    const file = path.join(root, CAUSE_POINTS);
+    writeJson(file, points);
+    const { sent } = verdict(io, file, points.length);
+    io.out.write(`${points.map((point) => point.text).join('\n')}\n${sent
+      ? 'Go on: the run recorded changes-requested with the causes for Build.'
+      : 'Go on: the run recorded no verdict with the causes.'}\n`);
+    return 0;
+  }
+
   const GO_BACK_USAGE = 'Give go-back --inputs <path of inputs.json>, and --screens <file> ' +
     'for the list of screens.';
   const plainArg = (value) => typeof value === 'string' && value && !value.startsWith('-');
@@ -631,6 +677,12 @@ const make = (lib) => {
         (rest.length === 1 || (rest.length === 3 && rest[1] === '--screens' && plainArg(rest[2])))
         ? null : GO_BACK_USAGE),
       run: (io, what, rest) => goBack(io, rest[0], rest.length === 3 ? rest[2] : null),
+    },
+    causes: {
+      usage: ['causes --inputs <path>'],
+      args: (io, what, rest) => (what === '--inputs' && rest.length === 1 && plainArg(rest[0])
+        ? null : 'Give causes --inputs <path of inputs.json>.'),
+      run: (io) => causes(io),
     },
     built: {
       usage: ['built --inputs <path>'],

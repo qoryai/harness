@@ -93,14 +93,16 @@ module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
 
   // The evidence of a criterion with the check Tests that is not met, for the member.
-  const TEXT = { app: 'The app did not start, so its tests did not run.',
+  const TEXT = { app: 'The app did not start.',
     time: 'Its tests ran out of time.', failed: 'Its tests failed.',
     other: 'Other changed files alter its test result.' };
 
   // byChecks returns, for entries, the results of the checks of one criterion in one run,
   // { reason } when one did not run for a cause of the run, { state, text, causes } when one
   // shows the criterion not met, or null when each is green. causes names each check and file
-  // for Build, in the session's output alone. second is true for the second run.
+  // for Build: matrix prints it and writes it to its record, which the review of Verify sends
+  // to Build as points (causes of verbs/built.cjs); the row never has it. second is true for
+  // the second run.
   function byChecks(entries, second = false) {
     const run = second ? 'the second run of' : 'the';
     const Run = second ? 'The second run of' : 'The';
@@ -225,9 +227,9 @@ module.exports = (lib) => {
 
   // writeDraft writes verification.json for commit, with the failed scenarios of the evidence
   // of demos, and its record, for the lock version lock. With no number, the file has no
-  // criteria_version.
+  // criteria_version. causes maps a criterion that is not met to the lines of its cause.
   function writeDraft(io, { root, commit, pulled }, draft) {
-    const { lock, number, matrix, demos } = draft;
+    const { lock, number, matrix, demos, causes = new Map() } = draft;
     const failed = failedScenarios(demos, commit);
     writeJson(path.join(root, FILE), { target_version: commit,
       ...(number === undefined ? {} : { criteria_version: number }),
@@ -235,7 +237,8 @@ module.exports = (lib) => {
       model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
       matrix: matrix.map(({ criterion, state, evidence, proof }) => ({ criterion, state,
-        ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}) })),
+        ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}),
+        ...(causes.has(criterion) ? { cause: causes.get(criterion) } : {}) })),
       failed_scenarios: failed.map((one) => one.scenario) });
   }
 
@@ -318,7 +321,7 @@ module.exports = (lib) => {
     const lockData = lockDoc(locks, number);
     const locked = lockData && Array.isArray(lockData.checks) ? lockData.checks : [];
     const matrix = [];
-    const causes = [];
+    const causes = new Map();
     for (const criterion of live) {
       const demo = /^Demo: (.+)$/.exec(criterion.check || '');
       let got;
@@ -339,16 +342,17 @@ module.exports = (lib) => {
         throw new Missing(`Report to a member: the run could not prove ${criterion.id}.\n` +
           got.reason);
       }
-      if (got.causes) {
-        causes.push([`Fix ${criterion.id} in Build: ${got.text}`, ...got.causes].join('\n'));
-      }
+      if (got.causes) causes.set(criterion.id, got.causes);
       matrix.push({ criterion: criterion.id, state: got.state,
         ...(got.text ? { evidence: got.text } : {}),
         ...(got.proof && got.proof.length ? { proof: got.proof } : {}) });
     }
-    writeDraft(io, call, { lock: number, number: judged.number, matrix, demos: evidence() });
+    writeDraft(io, call, { lock: number, number: judged.number, matrix, demos: evidence(),
+      causes });
     const met = matrix.filter((row) => row.state === 'met').length;
-    io.print(causes, `${met} met, ${matrix.length - met} not met at ${commit.slice(0, 8)}.`);
+    io.print(matrix.filter((row) => causes.has(row.criterion)).map((row) =>
+      [`Fix ${row.criterion} in Build: ${row.evidence}`, ...causes.get(row.criterion)].join('\n')),
+    `${met} met, ${matrix.length - met} not met at ${commit.slice(0, 8)}.`);
     return 0;
   }
 
