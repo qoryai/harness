@@ -172,26 +172,26 @@ const VERDICT_UNREAD = 'The run cannot read the verdict that it recorded.';
 // returns. With no such function, file or verdict, or the verdict escalate, it returns none.
 // verdict throws Missing with the fix when the lookup of the verdict fails: verdictFindings
 // throws it on. workflow is the name of the workflow of the session, or null when it is
-// unknown, and store the folder of the versions: def.verdict gets both last.
-function verdictFindings(root, def, names, verdict, workflow, store = root) {
+// unknown: def.verdict gets it last.
+function verdictFindings(root, def, names, verdict, workflow) {
   if (!verdict || !def.verdict || !names.includes(def.main)) return [];
   const file = path.join(root, def.main);
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.size > MAX_BYTES) return [];
   const body = verdict();
   if (!isObject(body) || body.verdict === 'escalate') return [];
-  return def.verdict(fs.readFileSync(file, 'utf8'), body, workflow, store);
+  return def.verdict(fs.readFileSync(file, 'utf8'), body, workflow);
 }
 
 // compareDraft returns the results of found, the findings of the check of the draft of def
 // with the files names, plus the fixes of verdictFindings, as endDrafts lists them: the line
 // before the findings, which counts both kinds; then the findings of the check; then the fixes
 // of the verdict; then the line of a failed lookup of the verdict.
-function compareDraft(root, def, names, found, verdict, workflow, store = root) {
+function compareDraft(root, def, names, found, verdict, workflow) {
   let unread = [];
   let compared = [];
   try {
-    compared = verdictFindings(root, def, names, verdict, workflow, store);
+    compared = verdictFindings(root, def, names, verdict, workflow);
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     unread = [{ line: error.message, point: VERDICT_UNREAD }];
@@ -274,7 +274,7 @@ function endDrafts(root, home, types, {
         else if (found.length) found = [[error.message, ...(error.more || [])].join('\n')];
       }
     }
-    drafts.push(...compareDraft(root, def, names, found, verdict, workflow, store));
+    drafts.push(...compareDraft(root, def, names, found, verdict, workflow));
   }
   return drafts;
 }

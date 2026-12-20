@@ -11964,20 +11964,6 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
   assert.deepEqual(lines(end(fast(), trackStub({ verdict: 'passed', track: FAST_TRACK }))), []);
   fails(end(fast(), trackStub({ verdict: 'passed', track: { ...FAST_TRACK, reason: 'Small.' } })),
     /^Record the verdict again with --track fast-track and --track-reason "<text after Reason:>"\. The verdict has another reason than the line "Reason: " of ## Track\.$/);
-  // A fast-track proposal carries its criteria (1333): with no stored version of them, the
-  // run cannot end Explore. A standard one needs none.
-  const criteria = /^Push acceptance-criteria: /;
-  const pushed = (result) => result.findings.filter((line) => criteria.test(line));
-  assert.deepEqual(pushed(end(fast(), trackStub({ verdict: 'passed', track: FAST_TRACK }))), []);
-  const bare = fast();
-  fs.rmSync(path.join(bare, 'acceptance-criteria'), { recursive: true, force: true });
-  const refused = end(bare, trackStub({ verdict: 'passed', track: FAST_TRACK }));
-  assert.deepEqual(pushed(refused), ['Push acceptance-criteria: a fast-track proposal carries ' +
-    'its criteria. The artifact folder has no version of acceptance-criteria.']);
-  assert.match(refused.out, /^Fix the 1 finding of the proposal draft/m);
-  const plain = standard();
-  fs.rmSync(path.join(plain, 'acceptance-criteria'), { recursive: true, force: true });
-  assert.deepEqual(pushed(end(plain, trackStub({ verdict: 'passed', track: STANDARD }))), []);
 });
 
 // Shape writes the proposal of a work item from a change request, and its gate has no tracks.
