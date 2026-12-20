@@ -120,9 +120,9 @@ test('the session reads the approved proposal, starts the developer once and com
     'of feedback".');
   // A point is its own step, so the step small-change no longer replays past a point.
   assert.doesNotMatch(oneLine(step), /the review of the round finds that the change does not/);
-  contains(step, 'Any other call that exits with 1, a `run` whose last line says red, or a ' +
-    'red `freeze`, whose last line starts with "Froze nothing" or "Checked": do "A step that ' +
-    'fails", and run no later call.');
+  contains(step, 'Any other call that exits with 1, a `run` whose last line says red, a `run ' +
+    'locked` whose last line counts 1 red or more, or a red `freeze`, whose last line starts ' +
+    'with "Froze nothing" or "Checked": do "A step that fails", and run no later call.');
   // A session with no commit since its start commit is no failed proof of a change: the first
   // line of prove decides it, not whether step 6 made a commit. The change that an earlier run
   // committed counts as done only in step small-change with no open finding.
@@ -145,8 +145,11 @@ test('the session reads the approved proposal, starts the developer once and com
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {
     if (call !== '`prove`') assert.match(call, /--inputs <inputs>/, call);
   }
-  // The workflow runs lint and build only: it calls no run types, run targeted or run locked.
-  assert.doesNotMatch(WORKFLOW, /run types|run targeted|run locked/);
+  // The workflow runs lint and build, and run locked only with locked checks: it calls no run
+  // types or run targeted.
+  assert.doesNotMatch(WORKFLOW, /run types|run targeted/);
+  contains(step, '`run build --inputs <inputs>`, with locked checks `run locked --inputs ' +
+    '<inputs>`, and `freeze <step> --inputs <inputs>`');
   // One start of the developer, and no debugger.
   assert.doesNotMatch(WORKFLOW, /debugger/);
   contains(section(WORKFLOW, 'A step that fails'), 'Start no agent again');
