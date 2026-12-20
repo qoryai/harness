@@ -1066,7 +1066,8 @@ test('qory-module.yaml has a push check per type, with the types that each check
     'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
-    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, demo-scenarios',
+    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, demo-scenarios,\n' +
+      '      build-ledger, screenshot',
     walkthrough: null,
     feedback: 'acceptance-criteria, questions',
   };
@@ -5884,9 +5885,11 @@ test('build-plan and verification: no criteria version in index.json', () => {
     });
     return folder;
   };
+  // A verification reads such a work item as one with no criteria at all, as a fast-track
+  // item from before Explore wrote criteria (criterialess of lib/build.cjs).
   for (const keep of [false, true]) {
     for (const mode of [check, push]) {
-      for (const [type, file, what] of READERS) {
+      for (const [type, file, what] of READERS.filter(([one]) => one !== 'verification')) {
         exactly(mode(none(keep)(), type, file), unapprovedLine(what));
       }
       exactly(mode(none(keep)(), 'acceptance-lock', lockFile(LOCK_DOC)), UNAPPROVED);

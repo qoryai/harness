@@ -966,16 +966,17 @@ module.exports = (lib) => {
   // would run. It reads index.json alone, which also a push store has whole, whatever types a
   // push check reads.
   function changeDescription(context) {
-    return criterialess(context) ? takenIn(context) : null;
+    return !context.index || criterialess(context) ? takenIn(context) : null;
   }
 
   // criterialess reports whether the work item has no acceptance criteria that count, as
   // changeDescription reads them, whatever its origin. Verify reads it: there a work item with
   // none is one from a change request, or one of the fast track that Explore gave no criteria,
-  // before 1333. Build keeps changeDescription, so the pictures of the fast track stay.
+  // before 1333. Build keeps changeDescription, so the pictures of the fast track stay. With
+  // no index.json, nothing is known: false, so that the read of the criteria stops.
   function criterialess(context) {
-    const artifacts = context.index ? context.index.artifacts : [];
-    return !artifacts.some((one) => one.type === 'acceptance-criteria' &&
+    if (!context.index) return false;
+    return !context.index.artifacts.some((one) => one.type === 'acceptance-criteria' &&
       one.versions.some((version) => version.cancelled !== true || gateApproved(version)));
   }
 
