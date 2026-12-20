@@ -35,12 +35,14 @@ The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`, at most 7 deliv
   one reviewer reads. Never join unrelated changes to stay within 7.
 - **Criteria:** `AC-<N>, "<the criterion's first sentence>"` without its full stop,
   with `; ` between two criteria, and never write an id alone, such as `AC-1` or `ac-1`.
-  Each criterion that is not removed is in a row; one planned as `Person` is in none.
+  Each criterion that is not removed is in a row; one planned as `Person` is in the row
+  that builds it.
 - **Files:** the paths that the change may write, joined by commas, in one folder of the
   run; a folder ends in `/`.
 - **Check:** one value, so a row has criteria of one check: for `Tests` criteria, their test
   file; for `Demo: <title>` criteria, the id of the scenario with that title in the newest
-  `demo-scenarios`; else `n/a`.
+  `demo-scenarios`; else `n/a`. A `Person` criterion gets no check, so it joins a row of any
+  check.
 
 ## Other folders of the run
 

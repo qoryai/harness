@@ -24,14 +24,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   its evidence is "No picture or film shows it." The last line of `matrix` counts these
   rows: "3 met, 0 not met, 1 for a person to judge at <commit>." A scenario may list a
   `Person` criterion on its `Shows:` line, and a changed or removed one changes that
-  scenario. The build plan lists it in no deliverable, and the acceptance lock has no
-  check of it. Once the criteria are locked, no run moves a check to or from `Person`, not
-  even for a ticked or answered criterion, and a fix point of a comment adds no `Person`
-  criterion. The check of a verification refuses another state for it, and the state
-  `person` for any other criterion. The push check of a verification reads `demo-scenarios` too, and judges the
-  proof of a `Person` row again. The reviews of Shape flag `Person` on a criterion that a
-  test or a film can decide. The Verify stage and the README say a criterion is Met, Not met,
-  or yours to judge.
+  scenario. The deliverable of the build plan that builds it lists it, in a row of any
+  check, and it gets no check: the acceptance lock has none of it. Once the criteria are
+  locked, no run moves a check to or from `Person`, not even for a ticked or answered
+  criterion, and a fix point of a comment adds no `Person` criterion. The check of a
+  verification refuses another state for it, and the state `person` for any other criterion.
+  The push check of a verification reads `demo-scenarios` too, and judges the proof of a
+  `Person` row again. The reviews of Shape flag `Person` on a criterion that a test or a
+  film can decide. The Verify stage and the README say a criterion is Met, Not met, or yours
+  to judge.
 - Each check of the acceptance lock has `observed`: one sentence, written when the check is
   locked, of what the passing check shows, such as "An order export has one row per
   order." `lock` locks nothing for a check with none, and a changed line needs the check

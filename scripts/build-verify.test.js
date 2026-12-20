@@ -2625,14 +2625,18 @@ test('build-plan: at most 7 deliverables, each with a different id d-<N>', () =>
     /^Write the id of deliverable 2 in build-plan.md as d-<N>\. The id is "2"\.$/);
 });
 
-test('build-plan: a criterion planned as Person is in no row', () => {
+test('build-plan: a criterion planned as Person is in a row of any check', () => {
   const root = fixture();
   version(root, 'acceptance-criteria', 'main', 1, 'acceptance-criteria.json',
     criteriaDoc((list) => { criterionOf(list, 'ac-3').check = 'Person'; }));
-  passes(push(root, 'build-plan', planFile(PLAN.replace(`${D3}\n`, ''))), 'build-plan');
-  // Catches: a step for a criterion that only a member judges.
-  exactly(push(root, 'build-plan', planFile(PLAN)), 'Remove AC-3 from d-3 of build-plan.md.\n' +
-    'It is planned as Person: a member judges it, so no deliverable lists it.');
+  passes(push(root, 'build-plan', planFile(PLAN)), 'build-plan');
+  passes(push(root, 'build-plan', planFile(PLAN.replace('| scenario-2 |', '| n/a |'))),
+    'build-plan');
+  passes(push(root, 'build-plan', planFile(PLAN.replace(`${D3}\n`, '')
+    .replace(`| ${CR4} |`, `| ${CR4}; ${CR3} |`))), 'build-plan');
+  // Catches: a criterion that only a member judges, which Build never builds.
+  fails(push(root, 'build-plan', planFile(PLAN.replace(`${D3}\n`, ''))),
+    /^Add AC-3 to the Criteria of a deliverable of build-plan.md\. No row lists AC-3\.$/);
 });
 
 test('build-plan: each criterion is one of the approved criteria, and each is in a row', () => {
