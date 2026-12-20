@@ -6766,7 +6766,8 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
   }
   assert.equal(reads.length, 1);
   assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null, review: null,
-    track: null, branched: true, branchBase: null, merge: null, source: false, named: false });
+    track: null, branched: true, branchBase: null, merge: null, source: false, named: false,
+    workflow: null });
 });
 
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
