@@ -141,8 +141,10 @@ test('the skill starts the writer, then the reviewer', () => {
   // and no fast-track proposal: the run ends passed, not with "Run Plan implementation", which
   // the fast track never runs, so the run would go round until its limit.
   const order = oneLine(section(WORKFLOW, 'The order of the run'));
+  // Its end line says only that no check was written: it is no case of a criterion.
   const picked = order.indexOf('With no version of `build-plan`, `track` of `inputs.json` ' +
-    '`fast-track`, and an approved proposal with no such line, do "No check to write".');
+    '`fast-track`, and an approved proposal with no such line, do "No check to write", and ' +
+    'end with "The run wrote no acceptance checks." in place of its line.');
   assert.ok(picked > order.indexOf('"Fast track: the plan is the approved proposal."'), order);
   assert.ok(picked < order.indexOf('With no version of `build-plan` otherwise'), order);
   // The check reviewer's starts count by the pass of the step, so the next round, which runs a
