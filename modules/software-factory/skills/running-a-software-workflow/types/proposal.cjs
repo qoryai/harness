@@ -20,12 +20,13 @@ module.exports = (lib) => {
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
   } = lib;
 
-  // The kind of ## Commands: serve, the command that starts the app for the pictures of the
-  // changed pages, may have a row.
+  // The kinds of ## Commands: targeted, the command of the locked checks of the criteria
+  // planned as Tests, and serve, the command that starts the app for the pictures of the
+  // changed pages, may have rows, which the check of a build plan's table checks.
   // The title of the commands of a folder of the run other than the working folder, after
   // ## Commands, as a build plan has it: the form of a name of lib/plan.cjs (filesCell).
   const FOLDER_TITLE = /^Commands in ([a-z0-9]+(?:-[a-z0-9]+)*)$/;
-  const COMMAND_KINDS = ['serve'];
+  const COMMAND_KINDS = ['targeted', 'serve'];
 
   // The one workflow whose verdict proposes the track: no other stage has a gate with tracks.
   const PROPOSES_TRACK = 'analyze-request';
