@@ -934,12 +934,10 @@ skill_names() {
 # API, and an agent with a deny rule was denied. scripts/demo-scripts.test.js checks that the
 # composed settings of each stack with roles allow each agent that a role names in
 # roles.json. No skill here has the key, and the list stays complete.
-# qory passes these rules only to Claude Code. At qory 0e02282, a Codex home has no allow
-# list and gets every composed skill (internal/render/codex/codex.go and
-# internal/render/address.go). For Codex, the check is that
-# harness compose --dry-run --runtime codex for the software stack lists every skill and
-# agent of core, software-factory and browser-screens (ENTRY, VISUALS_ENTRY, SOFTWARE_ENTRY,
-# CORE_ENTRIES and SOFTWARE_ENTRIES), and no entry of AUTHORING_ENTRIES.
+# `allowed_skills` replaces these Skill rules in the core and software stacks. For Codex,
+# the check is that harness compose --dry-run --runtime codex for the software stack lists
+# every skill and agent of core, software-factory and browser-screens (ENTRY, VISUALS_ENTRY,
+# SOFTWARE_ENTRY, CORE_ENTRIES and SOFTWARE_ENTRIES), and no entry of AUTHORING_ENTRIES.
 rule_allow() {
 	OUT=
 	dir=$1
@@ -1223,7 +1221,7 @@ rule_allowed_skills() {
 		[ "$names" = '*' ] && continue
 		file=${stack#"$1"/}
 		printf '%s\n' "$names" | grep -Fxq '*' &&
-			add "Remove \"*\" or the names from allowed_skills of $file: \"*\" allows every skill, so it stands alone."
+			add "Remove \"*\" or the names from allowed_skills of $file: a list with \"*\" has no other entry."
 		shipped=$(awk "$MODULE_NAMES_AWK" "$stack" | while IFS= read -r module; do
 			printf '%s\n' "$dirs" | while IFS= read -r dir; do
 				[ "${dir##*/}" = "$module" ] || continue
