@@ -197,6 +197,10 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   // qory raises the finding of each criterion that is not met, with its cause as the proof,
   // and findings open prints it: a row of the verification is no second finding.
   assert.doesNotMatch(oneLine(facts), /`not_met`/);
+  // The fix of such a finding reads its source, which findings open prints, not its text.
+  contains(WORKFLOW, 'A fix of a finding from `criterion <ac-N>`, as `findings open` prints ' +
+    'its source: first `run locked <ac-N> --inputs <inputs>`');
+  assert.doesNotMatch(oneLine(WORKFLOW), /is not met/);
   contains(facts, 'Number them `f<N>` on from the highest id in `open-findings.json`. Each ' +
     'counts as `blocking`.');
   // The lock that counts is the newest that no cancelled run wrote, as run locked reads it.

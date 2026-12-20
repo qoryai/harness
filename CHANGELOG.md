@@ -2887,8 +2887,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   second run are judged alike. The evidence names no check, path, exit code or test count:
   "Locked check `<path>` passed: exit 0, 3 tests." is gone. `matrix` prints the check, the
   cause and the files of each criterion that is not met, and writes them to its record.
-  Build runs the locked checks of such a criterion first. A met demo row has its film or
-  picture as proof, in place of "Demo video: scenario 1".
+  Build runs the locked checks of a finding from `criterion <ac-N>` first, by the source
+  that `findings open` prints, not by the text of the finding. A met demo row has its film
+  or picture as proof, in place of "Demo video: scenario 1".
 - A criterion that Verify cannot prove is no longer "not verified": it is a fault of the
   run, such as a missing or stale record, a check that did not run for a cause of the run,
   or dependencies that did not install. `matrix` writes nothing and exits 3 with "Report to
