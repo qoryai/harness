@@ -2912,6 +2912,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- On the fast track, Verify runs `verify-implementation` and `review-verification`, and
+  needs the verification, as on the standard track. Explore's outputs list
+  `acceptance-criteria`, not required. The hint of the fast track reads "Colour, spacing and
+  the like, keeping what the product does. Skips Shape, with one short review.", and the
+  last sentence of Verify's description "On the Fast track, no demos are recorded." The
+  Build report of the fast track no longer lists Verify's run under "Not run".
 - The evidence of a criterion with the check `Tests` is the `observed` line of its checks,
   "Its tests failed.", "Its tests ran out of time.", "The app did not start.", or, for a
   finding of the second run, "Other changed files alter its test result." The first and the
