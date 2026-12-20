@@ -571,7 +571,7 @@ module.exports = (lib) => {
       '## Not run', '',
       `- Shape: a member picked the Fast track in Explore, for a change that is ${kind}.`,
       '- The build plan and the acceptance checks: the checks of the kind replace them.',
-      "- Verify's run: a member checks the change and approves it.", '',
+      '',
       '## Left out', '',
       ...(left.length ? left : [NOTHING_LEFT]), '',
       ...(escalated ? ['## Escalation', '', escalated.text,
