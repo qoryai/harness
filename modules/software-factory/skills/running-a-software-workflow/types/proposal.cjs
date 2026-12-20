@@ -550,25 +550,54 @@ module.exports = (lib) => {
   // does a workflow other than PROPOSES_TRACK, such as `write-specification`; null is an
   // unknown one. With store, the folder of the versions, a fast-track proposal also needs a
   // stored version of acceptance-criteria: it carries its criteria (1333), and no condition of
-  // process.yaml can require them on the first stage.
+  // process.yaml can require them on the first stage. When the newest version has a live
+  // criterion with the check Tests, ## Commands needs a targeted row with a command: Build
+  // locks that criterion's check with it.
   function verdictTrack(text, verdict, workflow = null, store = null) {
     const found = trackLine(text);
     if (!found || (workflow !== null && workflow !== PROPOSES_TRACK)) return [];
     const fixes = trackFixes(found, verdict);
-    if (found.id !== TRACK_LISTS.track || !store || storedCriteria(store)) return fixes;
-    return [...fixes, 'Push acceptance-criteria: a fast-track proposal carries its criteria.\n' +
-      'The artifact folder has no version of acceptance-criteria.'];
+    if (found.id !== TRACK_LISTS.track || !store) return fixes;
+    const criteria = storedCriteria(store);
+    if (!criteria) {
+      return [...fixes, 'Push acceptance-criteria: a fast-track proposal carries its ' +
+        'criteria.\nThe artifact folder has no version of acceptance-criteria.'];
+    }
+    const tested = criteria.find((one) => one.check === 'Tests' && one.removed === undefined);
+    if (!tested || targetedCommand(text)) return fixes;
+    return [...fixes, 'Add a targeted row with a command to ## Commands of proposal.md.\n' +
+      `${brief(String(tested.id), 20)} has the check Tests, and Build runs its check with ` +
+      'that command.'];
   }
 
-  // storedCriteria reports whether store has a version folder of acceptance-criteria, as a
-  // push writes it.
+  // storedCriteria returns the criteria of the newest version of acceptance-criteria in
+  // store, as a push writes it, [] when that file cannot be read, or null with no version.
   function storedCriteria(store) {
-    const top = path.join(store, 'acceptance-criteria');
+    const top = path.join(store, 'acceptance-criteria', 'main');
+    let numbers;
     try {
-      return fs.readdirSync(top).some((name) => fs.readdirSync(path.join(top, name))
-        .some((entry) => /^v[1-9][0-9]*$/.test(entry)));
+      numbers = fs.readdirSync(top).map((entry) => /^v([1-9][0-9]*)$/.exec(entry))
+        .filter(Boolean).map((match) => Number(match[1]));
     } catch {
-      return false;
+      return null;
+    }
+    if (!numbers.length) return null;
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(top, `v${Math.max(...numbers)}`,
+        'acceptance-criteria.json'), 'utf8'));
+      return Array.isArray(data.criteria) ? data.criteria.filter(isObject) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  // targetedCommand reports whether ## Commands of text has a targeted row with a command.
+  function targetedCommand(text) {
+    try {
+      return (lib.commandsOf(text).targeted || []).some((row) => row.command);
+    } catch (error) {
+      if (error instanceof lib.Missing) return false;
+      throw error;
     }
   }
 
