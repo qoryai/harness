@@ -10297,7 +10297,7 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
     '| No changed file is in a sensitive area | passed |', '',
     '## Not run', '',
     '- Shape: a member picked the Fast track in Explore, for a change that is a document.',
-    '- The build plan and the acceptance checks: the checks of the kind replace them.',
+    '- The build plan: the checks of the kind replace it.',
     '',
     '## Left out', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));
   // The output file is the one of the standard track, with the row's commit as its step.
