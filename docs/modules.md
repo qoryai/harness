@@ -97,7 +97,8 @@ skill and what it contains, then the skill's instructions.
 skill names, or `["*"]` alone for every skill. A pattern such as `review-*` is no skill
 name. `core` and `software` list each skill that a `Skill(harness:<name>)` rule of their
 Claude settings allows; `authoring` lists none. Rule 16 of `scripts/check.sh` fails on a
-name that no module of the stack ships.
+name that no module of the stack ships, and on a skill that the list leaves out and a
+module ships after the stack's `only` and `exclude` blocks.
 
 ### Role notes
 

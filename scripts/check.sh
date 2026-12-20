@@ -44,8 +44,9 @@
 # 14. No agent reaches a skill running-a-* or workflow-*: rule_agent_reach.
 # 15. The front matter of each text file is strict YAML: rule_front_matter, with PLAIN_AWK,
 #     whose comment lists the first characters, the block headers and the lines it reads.
-# 16. Each name in allowed_skills of a stack is a skill of a module of the stack, or the
-#     list is "*" alone: rule_allowed_skills, with LIST_AWK and MODULE_NAMES_AWK.
+# 16. allowed_skills of a stack is "*" alone, or each skill that the stack's modules ship
+#     after its only and exclude blocks, and no other name: rule_allowed_skills, with
+#     LIST_AWK and MODULES_AWK.
 # A module is each folder that module_dirs prints: each folder right under modules/, and each
 # deeper folder with a qory-module.yaml, such as the plugins of the software factory under
 # modules/software-factory/plugins/. Every rule reads the files of a module inside another
@@ -1200,17 +1201,52 @@ END {
 }
 '
 
-# Reads a stack, and prints the name of each entry of its modules key.
-MODULE_NAMES_AWK='
-{ sub(/\r$/, ""); sub(/(^|[ \t])#.*$/, "") }
+# Reads a stack, and prints the name of each entry of its modules key, then a line
+# "<name> only <skill>" or "<name> exclude <skill>" for each skill that the entry's only or
+# exclude block names, and "<name> only" for an only block. A skills list is a flow list
+# [a, b] or a block list of - lines.
+MODULES_AWK='
+function names(text,    count, items, i) {
+	gsub(/[][,"\047]/, " ", text)
+	count = split(text, items, /[ \t]+/)
+	for (i = 1; i <= count; i++) if (items[i] != "") print module, block, items[i]
+}
+{ sub(/\r$/, ""); sub(/(^|[ \t])#.*$/, ""); match($0, /^[ \t]*/); indent = RLENGTH }
 on && /^[^ \t-]/ { on = 0 }
 /^["\047]?modules["\047]?[ \t]*:/ { on = 1; next }
-on && /^[ \t]*-[ \t]*name[ \t]*:/ { sub(/^[^:]*:/, ""); gsub(/["\047 \t]/, ""); print }
+!on || /^[ \t]*$/ { next }
+/^[ \t]*-[ \t]*name[ \t]*:/ {
+	module = $0
+	sub(/^[^:]*:/, "", module)
+	gsub(/["\047 \t]/, "", module)
+	print module
+	block = ""
+	list = 0
+	next
+}
+list && indent > list_indent && /^[ \t]*-/ { item = $0; sub(/^[ \t]*-/, "", item); names(item); next }
+{ list = 0 }
+block != "" && indent <= block_indent { block = "" }
+/^[ \t]*(only|exclude)[ \t]*:/ {
+	block = $0
+	sub(/^[ \t]*/, "", block)
+	sub(/[ \t]*:.*$/, "", block)
+	block_indent = indent
+	if (block == "only") print module, block
+}
+block != "" && /skills[ \t]*:/ {
+	rest = $0
+	sub(/^.*skills[ \t]*:[ \t]*/, "", rest)
+	if (rest ~ /^\[/) { sub(/\].*$/, "", rest); names(rest) }
+	else if (rest == "") { list = 1; list_indent = indent }
+}
 '
 
-# rule_allowed_skills DIR: rule 16, each name in allowed_skills of a stack is a skill that a
-# module of the stack ships in its skills folder, or the list is "*" alone, which allows
-# every skill. A pattern such as review-* is no skill name.
+# rule_allowed_skills DIR: rule 16, allowed_skills of a stack is "*" alone, which allows
+# every skill, or the skills of the stack's modules. Each name is a skill that a module of
+# the stack ships in its skills folder; a pattern such as review-* is no skill name. Each
+# skill that a module ships, after the only and exclude blocks of the stack, is a name of
+# the list.
 rule_allowed_skills() {
 	OUT=
 	dirs=$(module_dirs "$1") || return 1
@@ -1222,22 +1258,42 @@ rule_allowed_skills() {
 		file=${stack#"$1"/}
 		printf '%s\n' "$names" | grep -Fxq '*' &&
 			add "Remove \"*\" or the names from allowed_skills of $file: a list with \"*\" has no other entry."
-		shipped=$(awk "$MODULE_NAMES_AWK" "$stack" | while IFS= read -r module; do
+		modules=$(awk "$MODULES_AWK" "$stack")
+		# Each line is "<skill> <kept>": kept is 1 for a skill that the only and exclude
+		# blocks keep, and 0 for one that they drop.
+		shipped=$(printf '%s\n' "$modules" | awk 'NF == 1' | while IFS= read -r module; do
+			only=$(printf '%s\n' "$modules" | awk -v m="$module" '$1 == m && $2 == "only"')
 			printf '%s\n' "$dirs" | while IFS= read -r dir; do
 				[ "${dir##*/}" = "$module" ] || continue
 				printf '%s\n' "$skills" | while IFS= read -r skill; do
 					case $skill in
-					("./$dir/skills/"*) basename "$(dirname "$skill")" ;;
+					("./$dir/skills/"*) ;;
+					(*) continue ;;
 					esac
+					name=$(basename "$(dirname "$skill")")
+					kept=1
+					[ -n "$only" ] && ! printf '%s\n' "$only" | grep -Fxq "$module only $name" &&
+						kept=0
+					printf '%s\n' "$modules" | grep -Fxq "$module exclude $name" && kept=0
+					printf '%s %s\n' "$name" "$kept"
 				done
 			done
 		done)
 		while IFS= read -r name; do
 			[ -n "$name" ] && [ "$name" != '*' ] || continue
-			printf '%s\n' "$shipped" | grep -Fxq -- "$name" ||
+			printf '%s\n' "$shipped" | grep -Fxq -e "$name 0" -e "$name 1" ||
 				add "Remove $name from allowed_skills of $file: no module of the stack ships a skill $name."
 		done <<EOF
 $names
+EOF
+		missing=$(printf '%s\n' "$shipped" | awk '$2 == 1 { print $1 }' | while IFS= read -r name; do
+			printf '%s\n' "$names" | grep -Fxq -- "$name" || printf '%s\n' "$name"
+		done)
+		while IFS= read -r name; do
+			[ -n "$name" ] || continue
+			add "Add $name to allowed_skills of $file: a module of the stack ships a skill $name."
+		done <<EOF
+$missing
 EOF
 	done
 	[ -z "$OUT" ]
@@ -3256,7 +3312,22 @@ stack_with 'modules:\n  - name: sample\nallowed_skills:\n  - sample-skill # the 
 workflow_skill sample-skill sample-skill
 expect_passes "rule 16 passes on a skill of a module of the stack" rule_allowed_skills "$FIX"
 stack_with 'modules:\n  - name: sample\nallowed_skills: ["*"]'
-expect_passes "rule 16 passes on \"*\" alone" rule_allowed_skills "$FIX"
+expect_passes "rule 16 passes on \"*\" alone, which leaves no shipped skill out" \
+	rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\nallowed_skills: []'
+expect_broken "rule 16 fails on a shipped skill that the list leaves out" \
+	"Add sample-skill to allowed_skills of stacks/sample/qory-stack.yaml: a module of the stack ships a skill sample-skill." \
+	rule_allowed_skills "$FIX"
+workflow_skill other-skill other-skill
+stack_with 'modules:\n  - name: sample\n    only:\n      skills: [sample-skill]\nallowed_skills: [sample-skill]'
+expect_passes "rule 16 passes on a skill that the only block drops" rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\n    exclude:\n      skills:\n        - other-skill\nallowed_skills: [sample-skill]'
+expect_passes "rule 16 passes on a skill that the exclude block drops" rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\n    exclude:\n      skills: [other-skill]\nallowed_skills: []'
+expect_broken "rule 16 fails on a skill that the exclude block keeps" \
+	"Add sample-skill to allowed_skills" rule_allowed_skills "$FIX"
+fixture
+workflow_skill sample-skill sample-skill
 stack_with 'modules:\n  - name: sample\nallowed_skills: [sample-skill, other-skill]'
 expect_broken "rule 16 fails on a name that no module ships" \
 	"Remove other-skill from allowed_skills" rule_allowed_skills "$FIX"
@@ -3269,8 +3340,8 @@ expect_broken "rule 16 fails on \"*\" with a name" 'Remove "*" or the names' \
 stack_with 'modules:\n  - name: core\nallowed_skills: [sample-skill]'
 expect_broken "rule 16 fails on a skill of a module outside the stack" \
 	"Remove sample-skill from allowed_skills" rule_allowed_skills "$FIX"
-rule_allowed_skills "$ROOT" || fail "rule 16: each allowed skill of a stack is a skill of its modules"
-pass "rule 16: each allowed skill of a stack is a skill of its modules"
+rule_allowed_skills "$ROOT" || fail "rule 16: allowed_skills of each stack is the skills of its modules"
+pass "rule 16: allowed_skills of each stack is the skills of its modules"
 rule_background "$ROOT" || fail "rule 6: the settings of software-factory set the variable for the foreground"
 pass "rule 6: the settings of software-factory set the variable for the foreground"
 rule_allow "$ROOT" || fail "rule 6: the settings of software-factory allow each skill and agent"
