@@ -3302,6 +3302,37 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.equal(lib.fill('go test {folder}/...', ['.']), 'go test ./...');
   assert.equal(lib.fill('tool --dir={folder}', ['.']), 'tool --dir=.');
   assert.equal(lib.fill('tool src/{folder}/x', ['.']), 'tool src/x');
+  // A value with another character is quoted as the quotes around its place need, so the shell
+  // reads it as one word and expands no glob in it. A plain value stays as it is.
+  assert.equal(lib.fill('npx vitest run', ['app/[locale]/page.test.tsx', 'app/(shop)/a b.tsx']),
+    "npx vitest run 'app/[locale]/page.test.tsx' 'app/(shop)/a b.tsx'");
+  assert.equal(lib.fill('jest {path} --ci', ["it's.test.js", 'a.test.js']),
+    "jest 'it'\\''s.test.js' a.test.js --ci");
+  assert.equal(lib.fill('go test ./{folder}/...', ['pkg/[id]']), "go test ./'pkg/[id]'/...");
+  assert.equal(lib.fill('tool --file="{path}"', ['a $b"`c\\.js']),
+    'tool --file="a \\$b\\"\\`c\\\\.js"');
+  assert.equal(lib.fill("tool --file='{path}'", ["it's.js"]), "tool --file='it'\\''s.js'");
+  assert.equal(lib.fill("echo \\' {path}", ['[a]']), "echo \\' '[a]'");
+  // The shell reads each filled value back as it was.
+  const values = ['app/[locale]/x.test.tsx', 'app/(shop)/a b.ts', "it's", 'a $b"`c\\.js'];
+  for (const command of ['printf "%s\\n"', 'printf "%s\\n" {path}', 'printf "%s\\n" "{path}"',
+    "printf '%s\\n' '{path}'"]) {
+    const ran = require('node:child_process').spawnSync('/bin/sh',
+      ['-c', lib.fill(command, values)], { encoding: 'utf8' });
+    assert.deepEqual(ran.stdout.split('\n').slice(0, -1), values, command);
+  }
+  // isTestPath takes any relative path but one with a first -, an empty, . or .. part, or a
+  // control character.
+  for (const good of ['app/[locale]/page.test.tsx', 'app/(shop)/cart.test.tsx', 'a b.test.js',
+    "it's.test.js", 'a;b.test.js', '..a/b.js']) {
+    assert.equal(lib.isTestPath(good), true, good);
+  }
+  for (const bad of ['', '-x.test.js', '/abs/a.js', '../a.js', 'a/../b.js', 'a/./b.js', 'a//b.js',
+    'a/', 'a\nb.js', 'a\u0000b.js', 'a\tb.js', null]) {
+    assert.equal(lib.isTestPath(bad), false, JSON.stringify(bad));
+  }
+  // A path with [ ] matches a row whose Test files have **.
+  assert.deepEqual(picked('app/[locale]/a.test.ts'), [[1, ['app/[locale]/a.test.ts']]]);
   // A row with the Command none and Test files matches as any row, with the command null.
   const idle = lib.rowsFor({ version: 4, commands: lib.commandsOf(targetedRows(
     '| targeted | none | `docs/**` | none | none | none | The tool runs no folder. |')) },

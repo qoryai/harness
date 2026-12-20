@@ -2965,26 +2965,26 @@ test('with a clone, the push check fails a locked file that differs or is missin
 });
 
 test('a path run targeted does not take is named first, in the push and the lock', () => {
-  const odd = 'checks/[id]/reply.check.ts';
+  // A first - that the tool would read as an option.
+  const odd = '-checks/reply.check.ts';
   const doc = clone(LOCK);
   doc.checks[0].path = odd;
   doc.checks[0].command = `npm test -- ${odd}`;
   const result = pushed(doc);
   exitsWith(result, 1);
-  const rename = ['Rename the check of ac-4 to a path of letters, digits and . _ / @ + -, then ' +
-    'lock again.', `  The lock puts the path in a shell command, and ${odd} has another ` +
-    'character.'];
+  const rename = ['Rename the check of ac-4 to a path that does not start with -, then lock ' +
+    'again.', `  The test tool reads ${odd} as an option.`];
   assert.deepEqual(result.lines.slice(0, 2), rename);
-  // A ; that would end the command, and a first - that the tool would read as an option.
-  for (const [path_, cause] of [['checks/a;id', 'has another character'],
-    ['-checks/reply.check.ts', 'starts with -']]) {
+  // A path with [ ] or ; is fine: the command has it in quotes.
+  for (const path_ of ['checks/[id]/reply.check.ts', 'checks/a;id']) {
     const other = clone(LOCK);
     other.checks[0].path = path_;
     other.checks[0].command = `npm test -- ${path_}`;
     const found = pushed(other);
     exitsWith(found, 1);
-    assert.deepEqual(found.lines.slice(0, 2), [rename[0], `  The lock puts the path in a ` +
-      `shell command, and ${path_} ${cause}.`]);
+    assert.equal(found.lines[0], 'Set the command of the check of ac-4 to the command on the ' +
+      'next line, then lock again.');
+    assert.ok(found.lines[1].includes(`npm test -- '${path_}'`), found.out);
   }
   // lock exits 1 on such a path with the same finding, and leaves the draft as it is.
   const root = artifacts();

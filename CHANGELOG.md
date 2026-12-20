@@ -4744,6 +4744,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run targeted`, `probe` and the acceptance lock take a test file whose path has `[ ]`,
+  `( )`, a space or `'`, such as `app/[locale]/page.test.tsx`, and put it in the command in
+  quotes. Before, they refused such a path, and a failed test in such a file did not run again
+  alone. A path that starts with `-` is still refused.
+- Each targeted row of a `run targeted` has the whole limit of the targeted checks. Before,
+  the rows shared one limit, so a slow row left the rows after it no time to run.
 - `freeze` of a deliverable commits a step that deletes a file that an earlier step of the
   same work branch added. The step's Files count as changed when they differ from the commit
   where the step began, by the build ledger, or from `qory.branch_base`. Before, `freeze`

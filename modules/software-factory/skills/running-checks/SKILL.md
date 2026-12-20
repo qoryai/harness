@@ -222,7 +222,8 @@ that `qory.yaml` does not set runs nothing and exits 0.
 it. With no path, each `targeted` row runs once with no path. A path that no row matches, or
 that two rows match, exits 3. Give the paths of test files, not folders. The script puts the
 paths in place of `{path}`, their folders in place of `{folder}`, or else at the end of the
-command.
+command, in quotes when a path has a character such as `[`, `(`, a space or `'`. Each row
+has the whole limit of the targeted checks.
 
 Run one `run targeted` at a time in a checkout. Each run writes its record and the output of
 its command to `.reports/runs/` of the artifact folder. Read the output there when a check

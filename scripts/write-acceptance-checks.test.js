@@ -3202,12 +3202,12 @@ test('a helper is no locked file: lock --verify and run locked pass a changed on
 
 test('the writer gives each check a path that matches the Test files of a targeted row', () => {
   // run targeted, probe and lock stop on a check path that no targeted row matches, that two
-  // rows match, or with another character; checks of two criteria share no folder of a
+  // rows match, or with a first -; checks of two criteria share no folder of a
   // {folder} row.
   const command = section(skill('writing-acceptance-checks'), 'The command');
   says(command, 'Give each check a path that matches the Test files of exactly one targeted ' +
-    'row of the build plan, of letters, digits and `. _ / @ + -`: `run targeted`, `probe` and ' +
-    '`lock` stop on another path.');
+    'row of the build plan, with no `-` first: `run targeted`, `probe` and `lock` stop on ' +
+    'another path.');
   says(command, 'Put checks of two criteria that share a folder under a `{folder}` row in one ' +
     'test file, or in separate folders.');
 });

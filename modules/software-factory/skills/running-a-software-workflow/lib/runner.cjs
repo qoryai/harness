@@ -345,15 +345,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       mismatch: null };
   }
 
-  // relative returns file as a path below cwd, or null when it is none.
+  // relative returns file as a path below cwd that lib.isTestPath takes, or null when it is
+  // none.
   function relative(cwd, file) {
     if (typeof file !== 'string' || !file) return null;
     const shown = path.isAbsolute(file) ? path.relative(cwd, file) : path.normalize(file);
-    if (!shown || shown.startsWith('..') || path.isAbsolute(shown) ||
-      !/^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/.test(shown)) {
-      return null;
-    }
-    return shown;
+    return lib.isTestPath(shown) ? shown : null;
   }
 
   // targeted runs command, the command of one targeted row, once, filled with values as fill of

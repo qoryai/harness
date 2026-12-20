@@ -38,7 +38,7 @@ const { setting } = require('../lib/repository-settings.cjs');
 const runLists = require('../lib/run-lists.cjs');
 const secrets = require('../lib/secrets.cjs');
 const { ARTIFACTS_USAGE, FOLDER_NAME } = require('../lib/start.cjs');
-const { INPUTS_USAGE, isPath } = require('./run.cjs');
+const { INPUTS_USAGE } = require('./run.cjs');
 
 // The most bytes of a patch.
 const MAX_PATCH = 256 * 1024;
@@ -55,7 +55,8 @@ module.exports = (lib) => {
   const branches = require('../lib/branch-commits.cjs')(lib);
 
   function args(io, patch, rest) {
-    if (!patch || rest.length !== 2 || rest[0] !== 'targeted' || !isPath(rest[1])) {
+    if (!patch || rest.length !== 2 || rest[0] !== 'targeted' ||
+      !lib.isTestPath(rest[1])) {
       return 'Give probe <patch> targeted <path>.\n<patch> is the patch file in the artifact ' +
         'folder, and <path> the path of one test file below the top of the checkout.';
     }
