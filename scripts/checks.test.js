@@ -11989,23 +11989,6 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
   const plain = standard();
   fs.rmSync(path.join(plain, 'acceptance-criteria'), { recursive: true, force: true });
   assert.deepEqual(pushed(end(plain, trackStub({ verdict: 'passed', track: STANDARD }))), []);
-  // A live Tests criterion needs a targeted row with a command in ## Commands.
-  const row = /^Add a targeted row with a command to ## Commands of proposal\.md\./;
-  const rows = (result) => result.findings.filter((line) => row.test(line));
-  const tests = fast();
-  const file = path.join(tests, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
-  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  data.criteria = data.criteria.map((one) => ({ ...one, check: 'Person' }));
-  fs.writeFileSync(file, JSON.stringify(data));
-  assert.deepEqual(rows(end(tests, trackStub({ verdict: 'passed', track: FAST_TRACK }))), []);
-  data.criteria[0].check = 'Tests';
-  fs.writeFileSync(file, JSON.stringify(data));
-  const lacking = fast();
-  fs.writeFileSync(path.join(lacking, 'acceptance-criteria', 'main', 'v1',
-    'acceptance-criteria.json'), JSON.stringify(data));
-  assert.deepEqual(rows(end(lacking, trackStub({ verdict: 'passed', track: FAST_TRACK }))),
-    [`Add a targeted row with a command to ## Commands of proposal.md. ${data.criteria[0].id} ` +
-      'has the check Tests, and Build runs its check with that command.']);
 });
 
 // Shape writes the proposal of a work item from a change request, and its gate has no tracks.
@@ -15987,13 +15970,6 @@ function offlineFast(file) {
     edits: [trackLines(...fastLines(change)),
     ['proposal.md', 'No public page and no file.', `- ${file}`]] });
   write(run.artifacts, 'sources.json', { sources: [{ kind: 'file', ref: file, why: 'Has the text.' }] });
-  // With no targeted row in ## Commands, the criteria of a fast-track proposal have no Tests.
-  const criteria = path.join(run.store, 'acceptance-criteria', 'main', 'v1',
-    'acceptance-criteria.json');
-  const data = JSON.parse(fs.readFileSync(criteria, 'utf8'));
-  data.criteria = data.criteria.map((one) => (one.check === 'Tests'
-    ? { ...one, check: 'Person' } : one));
-  fs.writeFileSync(criteria, JSON.stringify(data));
   return run;
 }
 
