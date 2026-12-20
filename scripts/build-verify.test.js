@@ -3336,6 +3336,18 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
     assert.deepEqual(ran.stdout.split('\n').slice(0, -1),
       hostile.map((one) => `${command.includes('spec') ? '--spec' : '--x'} ${one}`), command);
   }
+  // \{path} is no placeholder, as the shell reads it as text: the values go at the end, in
+  // quotes, and a hostile value runs nothing.
+  assert.deepEqual(lib.placeholders('tool \\{path} "\\{folder}" {path}'), ['{path}']);
+  assert.equal(lib.fill('tool \\{path}', ['x;id;#']), "tool \\{path} 'x;id;#'");
+  assert.equal(lib.fill('tool "\\{path}"', ['$(id)']), "tool \"\\{path}\" '$(id)'");
+  for (const [command, text] of [['printf "%s\\n" \\{path}', '{path}'],
+    ['printf "%s\\n" "\\{path}"', '\\{path}']]) {
+    const ran = require('node:child_process').spawnSync('/bin/sh',
+      ['-c', lib.fill(command, ['x;echo RAN;#', '$(echo RAN)'])], { encoding: 'utf8' });
+    assert.deepEqual(ran.stdout.split('\n').slice(0, -1),
+      [text, 'x;echo RAN;#', '$(echo RAN)'], command);
+  }
   // isTestPath takes any relative path but one with a first -, an empty, . or .. part, or a
   // control character.
   for (const good of ['app/[locale]/page.test.tsx', 'app/(shop)/cart.test.tsx', 'a b.test.js',
@@ -3377,7 +3389,7 @@ test('the schema of check-commands.json and the table read one placeholder rule'
   // Each pattern of the schema accepts a command exactly when the count of placeholders fits.
   const [once, never] = rules.map((one) => new RegExp(one.then.properties.command.pattern, 'u'));
   for (const command of ['tool', 'tool {path}', 'tool {folder} {path}', 'tool ${path}',
-    'tool $${path} {folder}', 'tool {path}{path}']) {
+    'tool $${path} {folder}', 'tool {path}{path}', 'tool \\{path}', 'tool "\\{path}" {folder}']) {
     const count = lib.placeholders(command).length;
     assert.equal(once.test(command), count <= 1, command);
     assert.equal(never.test(command), count === 0, command);

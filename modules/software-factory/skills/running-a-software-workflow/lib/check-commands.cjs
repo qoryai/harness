@@ -35,9 +35,10 @@ const LINE = 100;
 // The kinds that take the row of each module, each for the files of its tests. Another kind
 // takes the row of one module.
 const BY_TESTS = new Set(['targeted']);
-// A placeholder of a command: {path} or {folder} with no $ directly before it. The schema of
-// check-commands.json has the same pattern, and the code that fills a command reads it here.
-const PLACEHOLDER = /(?<!\$)\{(?:path|folder)\}/g;
+// A placeholder of a command: {path} or {folder} with no $ or \ directly before it. The schema
+// of check-commands.json has the same pattern, and the code that fills a command reads it here.
+// The shell reads \{path} as text, so a value there would be outside the quotes of fill.
+const PLACEHOLDER = /(?<![$\\])\{(?:path|folder)\}/g;
 // The fields of a failed test that a rerun template of a targeted row takes, in the order of
 // their positional parameters, and a placeholder of one, by the rule of PLACEHOLDER.
 const RERUN_FIELDS = Object.freeze(['file', 'classname', 'name']);

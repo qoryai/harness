@@ -392,11 +392,10 @@ module.exports = (lib) => {
   const SHELL_WORD = /^[A-Za-z0-9._/@+-]+$/;
 
   // shellValue returns value as shell text that the shell reads as value alone, at a place
-  // inside quoted, the open quote there: null, ', " or \ after a \ outside quotes. A value of
-  // SHELL_WORD stays as it is, so the command of a plain path does not change.
+  // inside quoted, the open quote there: null, ' or ". A value of SHELL_WORD stays as it is,
+  // so the command of a plain path does not change.
   function shellValue(value, quoted) {
     if (SHELL_WORD.test(value)) return value;
-    if (quoted === '\\') return shellValue(value, null);
     if (quoted === '"') return value.replace(/["\\$`]/g, '\\$&');
     const inner = value.replace(/'/g, `'\\''`);
     return quoted === '\'' ? inner : `'${inner}'`;
@@ -479,7 +478,7 @@ module.exports = (lib) => {
   // around it need: "$1" outside quotes, ${1} inside double quotes and '"$1"' inside single
   // quotes. fields lists the fields that template names. The run passes the values of a failed
   // test as those parameters, so the shell never reads a value as shell text. A placeholder
-  // with a $ directly before it stays, as in fill.
+  // with a $ or \ directly before it stays, as in fill.
   function rerunCommand(template) {
     let command = '';
     let quoted = null;
