@@ -126,7 +126,8 @@ Write `acceptance-lock.json` at the top of the artifact folder:
       "criterion": "ac-4",
       "path": "tests/corrected-reply.test.ts",
       "command": "npm test -- tests/corrected-reply.test.ts",
-      "failed_with": 1
+      "failed_with": 1,
+      "observed": "A customer with the old hours gets a corrected reply."
     }
   ]
 }
@@ -139,6 +140,9 @@ Write `acceptance-lock.json` at the top of the artifact folder:
   the criteria. `failed_with` is the `exit` of the record of the last run of that check, or
   the entry has `"not_run": "branch-commits"` or `"already_met": true` in its place. Where a
   check has `not_run`, no check gets `already_met`.
+- `observed`: one sentence of what the passing check shows, for the member who reads the
+  verification, such as "An order export has one row per order." Use the member's words:
+  no test name, path, command, count or tool.
 - Write no `sha256`, `criterion_sha256`, `/criteria/sha256`, `build_plan` or
   `step_manifest`: `lock` fills them.
 - For a check whose Check cell is `<name>: <path>`, a check of another folder of the run,
@@ -152,7 +156,8 @@ start the draft from the newest lock in
 `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
 
 - Set `criteria.version`, `start_commit` and `commit` as above.
-- Copy the `checks` entry of each other criterion as it is. Run none of these checks again.
+- Copy the `checks` entry of each other criterion as it is, and add `observed` to an entry
+  that has none. Run none of these checks again.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each other criterion of "Checks to write:", write the check and add its entry. A
   helper that another check imports keeps its path and content.

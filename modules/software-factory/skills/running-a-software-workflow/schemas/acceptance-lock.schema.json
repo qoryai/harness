@@ -146,6 +146,12 @@
         },
         "already_met": {
           "const": true
+        },
+        "observed": {
+          "description": "What the passing check shows, in one sentence for the person who reads the verification, such as \"An order export has one row per order.\"",
+          "$ref": "#/$defs/line",
+          "minLength": 1,
+          "maxLength": 300
         }
       }
     },

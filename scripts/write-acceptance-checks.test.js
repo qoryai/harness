@@ -765,7 +765,7 @@ function writeChecks(w, call, { checks = [['ac-1', 'tests/lines.check.cjs', CHEC
     const record = recordOf(w, ran);
     assert.equal(record.state, 'red');
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
-      failed_with: record.exit });
+      failed_with: record.exit, observed: 'The reply shows the new hours.' });
     items.push(`- ${criterion}: ${file}; command: node check-runner.cjs ${file}; failed with ` +
       `${record.exit}; record ${record.id}; "${ran.lines[0]}"`);
   }
@@ -1168,7 +1168,7 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
       `${w.start.slice(0, 12)}, and the commit where the work branch was cut is bbbbbbbbbbbb: ` +
       'the checkout can have Build\'s commits.']);
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
-      not_run: 'branch-commits' });
+      not_run: 'branch-commits', observed: 'The reply shows the new hours.' });
     items.push(`- ${criterion}: ${file}; command: node check-runner.cjs ${file}; not run: ` +
       'Build\'s commits possible');
   }
@@ -1753,7 +1753,7 @@ test('a claim that the start commit meets a criterion needs a review before the 
   const file = path.join(w.artifacts, 'acceptance-lock.json');
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
-    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1 });
+    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1, observed: 'The reply shows the new hours.' });
   fs.writeFileSync(file, JSON.stringify(draft));
   assert.equal(lockChecks(w, call).locked.status, 0);
   // The review of the draft is clean, and the step could end.
@@ -1816,7 +1816,7 @@ function greenLock(w, call) {
   const file = path.join(w.artifacts, 'acceptance-lock.json');
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
-    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1 });
+    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1, observed: 'The reply shows the new hours.' });
   fs.writeFileSync(file, JSON.stringify(draft));
   assert.equal(lockChecks(w, call).locked.status, 0);
   return file;
@@ -1859,7 +1859,7 @@ function metDraft(w, call, text = GREEN_CHECK(1)) {
   const file = path.join(w.artifacts, 'acceptance-lock.json');
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
-    command: 'node check-runner.cjs tests/header.check.cjs', already_met: true });
+    command: 'node check-runner.cjs tests/header.check.cjs', already_met: true, observed: 'The reply shows the new hours.' });
   fs.writeFileSync(file, JSON.stringify(draft));
   scoped(call('scope', 'checks', '--inputs', w.inputs), false);
   const frozen = call('freeze', 'checks', '--inputs', w.inputs);
@@ -3055,7 +3055,7 @@ test('a check judged wrong 2 times goes back to the writer, and a met criterion 
   const file = path.join(w.artifacts, 'acceptance-lock.json');
   const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
   draft.checks.push({ criterion: 'ac-2', path: 'tests/header.check.cjs',
-    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1 });
+    command: 'node check-runner.cjs tests/header.check.cjs', failed_with: 1, observed: 'The reply shows the new hours.' });
   fs.writeFileSync(file, JSON.stringify(draft));
   assert.equal(lockChecks(w, call).locked.status, 0);
   const first = call('run', 'locked', '--inputs', w.inputs);
@@ -3995,7 +3995,7 @@ test('a check in the folder of a change request locks, runs there and passes loc
     const draft = JSON.parse(fs.readFileSync(file, 'utf8'));
     draft.checks.push({ criterion: 'ac-2', repository: NAME, path: 'tests/header.check.cjs',
       command: 'node ./check-runner.cjs tests/header.check.cjs',
-      failed_with: recordOf(w, ran).exit });
+      failed_with: recordOf(w, ran).exit, observed: 'The reply shows the new hours.' });
     fs.writeFileSync(file, JSON.stringify(draft, null, 2));
     // Steps 5 and 7 of the skill in the folder: scope and freeze with --folder.
     const scoped = call('scope', 'checks', '--inputs', w.inputs, '--folder', NAME);

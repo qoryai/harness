@@ -920,11 +920,24 @@ module.exports = (lib) => {
     return found;
   }
 
+  // unobserved returns a finding for each check of data with no observed line, which the
+  // verification shows the member as what the passing check shows (verbs/matrix.cjs).
+  function unobserved(data) {
+    const found = [];
+    (Array.isArray(data.checks) ? data.checks : []).forEach((check, place) => {
+      if (!isObject(check) || check.observed !== undefined) return;
+      found.push([`Add "observed" to check ${place + 1} of ${FILE}, then lock again.`,
+        `It is one sentence of what the passing check of ${check.criterion} shows, such as ` +
+        '"An order export has one row per order."']);
+    });
+    return found;
+  }
+
   // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
   // and the command of each check (fillCommands), both from folder, the artifact folder of
   // the draft, and then the result of each kept check whose command changed (rerunKept). It
-  // returns the findings of fillCommands, or else of unreviewed, or else
-  // of rerunKept, or else of rewritten: with any, lock prints them and records no step
+  // returns the findings of fillCommands, or else of unobserved, or else of unreviewed, or
+  // else of rerunKept, or else of rewritten: with any, lock prints them and records no step
   // manifest. It records
   // the criterion of each line of rerunKept for the writer as a cause of the run under the key
   // lock (lib/rewrites.cjs), so that the writer may write that check again.
@@ -932,6 +945,8 @@ module.exports = (lib) => {
     fillCriteria(data, folder);
     const found = fillCommands(data, io, folder);
     if (found.length) return found;
+    const missing = unobserved(data);
+    if (missing.length) return missing;
     const review = unreviewed(data, folder, io);
     if (review.length) return review;
     const kept = rerunKept(data, folder, io);

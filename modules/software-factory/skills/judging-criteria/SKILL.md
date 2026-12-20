@@ -21,9 +21,9 @@ Load `reviewing-changes` first and `judging-findings` next.
   criteria and `newest_version` of the entry for the lock; `<name>` is the entry's `name`,
   or `main`. Read `<start>/<type>/<name>/v<N>/<file>`, where `<file>` is
   `acceptance-criteria.json` or `acceptance-lock.json`.
-- For each row whose `evidence` starts with `Demo video: ` or `Pictures: `, the newest
-  `demo-evidence` of the scenario that it names, such as `scenario 2`, found as above with
-  `<name>` `scenario-2`, at `<start>/demo-evidence/<name>/v<N>/<name>.json`.
+- For each row with `proof`, the newest `demo-evidence` of the scenario of its file, such as
+  `scenario-2` for `scenario-2.mp4` or `scenario-2-step-3.png`, found as above with that
+  `<name>`, at `<start>/demo-evidence/<name>/v<N>/<name>.json`.
 - The file at `qory.review_session.diff`, and the read-only folder at
   `qory.review_session.commit_folder`, as the working folder is empty. When
   `qory.review_session.repositories` exists, also the `diff` and the `commit_folder` of each
@@ -56,9 +56,11 @@ Quote a criterion as its id in capitals and its first sentence:
 
 1. For each row with the state `met` of a criterion with no `removed` member, read the
    criterion and its `evidence`.
-2. When the evidence names a locked check, trace one input that the criterion describes
-   through its file in the copy: the check must assert the criterion's outcome.
-3. When the evidence names a scenario, its `demo-evidence` has the `verdict` `passed` and
+2. When the criterion's `check` is `Tests`, take each check of the lock whose `criterion`
+   is its id, and trace one input that the criterion describes through the check's file in
+   the copy: the check must assert the criterion's outcome, and `evidence` must state no
+   more than the check shows.
+3. When the row has `proof`, its scenario's `demo-evidence` has the `verdict` `passed` and
    each step passed, and its steps show the criterion's words.
 4. With each row shown, write an empty `findings` list.
 

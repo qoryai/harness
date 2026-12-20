@@ -2,23 +2,27 @@
 // state, and .reports/matrix-record.json, which check verification reads. matrix --version
 // <N> takes the newest record of `run locked` for lock version N on the commit of HEAD,
 // whatever its criteria, and uses it only when it is a full, clean run with results; a
-// criterion with a locked check is met when each of its checks is green, not met when one is
-// red, and not verified when the record has no result for it. The newest record of the
-// second run of that record, `run locked --second-run`, changes the state: a check whose
-// result differs between the two runs, or a binary file beside it, makes its criterion not
-// met, and a met criterion with no such record, or with no result of the second run, is not
-// verified (lib/second-run.cjs). A finding of any record of the second run of that first
-// record makes its criterion not met, so a later green record hides no red one. A met
-// criterion is verified only when matrix computes the bases of the newest record again, from
+// criterion with a locked check is met when each of its checks is green, with the observed
+// line of each check of lock version N as its evidence, and not met when one is red or its
+// dependencies did not install. The newest record of the second run of that record, `run
+// locked --second-run`, changes the state: a check whose result differs between the two
+// runs, or a binary file beside it, makes its criterion not met (lib/second-run.cjs). A
+// criterion that the records cannot prove, such as a met one with no second run or no result
+// of it, is a fault of the run: matrix writes nothing and exits 3 with the lines "Report to
+// a member: the run could not prove <ac-N>." and the cause. A finding of any record of the
+// second run of that first record makes its criterion not met, so a later green record hides
+// no red one. A met
+// criterion is proved only when matrix computes the bases of the newest record again, from
 // the lock and $QORY_HARNESS_HOME/inputs.json, and they are the same (readOf of
 // lib/second-run.cjs). A record counts only when each result that it judged is in the step
 // results of qory.step_results, with the SHA-256 that it records (unproven), so a record that
 // the session wrote before the results counts for nothing; a check with no result in the step
-// results is not verified. A record of a second run is never a first record. A criterion with a
+// results cannot be proved. A record of a second run is never a first record. A criterion with a
 // demo check reads the newest demo-evidence of the scenario with that title, which counts only when
 // a Record demos session pushed it and, for a film or pictures, its media version
-// (lib/demo-evidence.cjs). failed_scenarios has each scenario whose newest demo-evidence that
-// counts on that commit did not pass, with the cause, also one that no criterion rests on. The rows
+// (lib/demo-evidence.cjs); its proof is that film, or the picture of the last reached step.
+// failed_scenarios has each scenario whose newest demo-evidence that counts on that commit did
+// not pass, with the cause, also one that no criterion rests on. The rows
 // are judged against the version of the acceptance criteria that the lock that qory ran locks,
 // which must be the approved version of the run's launch snapshot, with its text from that
 // snapshot, and criteria_version is its number: the version that qory compares (launchCriteria of
@@ -34,7 +38,7 @@
 // or beside it, else unknown; on Codex, the model of their agents/<agent>.toml, else of
 // config.toml; as lib/models.cjs reads them.
 // matrix --no-criteria writes both for a work item with no acceptance criteria
-// (changeDescription of lib/build.cjs), which has no lock: matrix and not_verified are empty.
+// (changeDescription of lib/build.cjs), which has no lock: matrix is empty.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
@@ -64,7 +68,7 @@ function familyOf(id) {
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
   const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, byDemo,
-    cut, criteriaVersion, failedScenarios, isObject, liveLocks, lockDoc, parseJson, plural,
+    cut, criteriaVersion, failedScenarios, isObject, liveLocks, lockDoc, parseJson,
     writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
@@ -86,17 +90,15 @@ module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
 
   // withSecond returns got, the state of a criterion by byTests, as the second runs change
-  // it: not met with each finding of any record of linked first in its evidence; else a met
-  // criterion is not verified when second, the newest record that counts, has no result of
-  // one of its checks, or when read() returns the reason that second read another start of
-  // the run. A criterion that the first run shows as not met stays not met. With no second
-  // run that counts, a met criterion is not verified, for reason.
+  // it: not met when any record of linked has a finding of it; else a met criterion cannot be
+  // proved when second, the newest record that counts, has no result of one of its checks, or
+  // when read() returns the reason that second read another start of the run. A criterion
+  // that the first run shows as not met stays not met. With no second run that counts, a met
+  // criterion cannot be proved, for reason.
   function withSecond(got, { second, linked, read }, checks, id, reason) {
     if (!got.state) return got;
-    const findings = [...new Set(linked.flatMap((one) =>
-      secondRuns.againOf(one, checks, id).findings || []))];
-    if (findings.length) {
-      return { state: 'not_met', text: cut([...findings, got.text].join(' '), 2000) };
+    if (linked.some((one) => (secondRuns.againOf(one, checks, id).findings || []).length)) {
+      return { state: 'not_met', text: 'Changed files beside its tests change their result.' };
     }
     if (got.state !== 'met') return got;
     if (!second) return { reason };
@@ -107,34 +109,29 @@ module.exports = (lib) => {
   }
 
   // byTests returns { state, text } of a criterion with a locked check from the checks of the
-  // record for id, or { reason } when none has a result, the install of one failed, one did
-  // not run, or one has no result in the step results.
-  function byTests(checks, id) {
+  // record for id, or { reason } when none has a result, one did not run, or one has no result
+  // in the step results. The text is for the member: the observed line of each check of
+  // locked, the checks of the lock, when all passed; it names no check, path or count.
+  function byTests(checks, id, locked) {
     const own = checks.filter((check) => isObject(check) && check.criterion === id);
     if (!own.length) return { reason: 'The locked checks have no check of this criterion.' };
     if (own.some((check) => check.state === 'red' && check.install_failed === true)) {
-      return { reason: `The dependencies did not install, so the check of ${id} did not run: ` +
-        'read its install log.' };
+      return { state: 'not_met', text: 'Its tests did not run, because the dependencies did ' +
+        'not install.' };
     }
     const unrun = own.find((check) => check.state === 'red' && (check.no_result === true ||
       (Array.isArray(check.reasons) && String(check.reasons[0]).startsWith('not run:'))));
     if (unrun) {
       return { reason: `The locked check \`${unrun.path}\` did not run, so it shows nothing.` };
     }
-    const sentence = (check) => {
-      if (check.state === 'green') {
-        return `Locked check \`${check.path}\` passed: exit ${check.exit}, ` +
-          `${plural(check.counts ? check.counts.tests : 0, 'test')}.`;
-      }
-      const counts = check.counts ? `, ${check.counts.failed} of ` +
-        `${plural(check.counts.tests, 'test')} failed` : '';
-      if (check.timed_out) {
-        return `Locked check \`${check.path}\` timed out after ${check.seconds} s.`;
-      }
-      return `Locked check \`${check.path}\` failed: exit ${check.exit}${counts}.`;
-    };
-    return { state: own.every((check) => check.state === 'green') ? 'met' : 'not_met',
-      text: cut(own.map(sentence).join(' '), 2000) };
+    if (own.some((check) => check.state !== 'green')) {
+      return { state: 'not_met', text: own.some((check) => check.timed_out)
+        ? 'Its tests ran out of time.' : 'Its tests failed.' };
+    }
+    const lines = locked.filter((check) => isObject(check) && check.criterion === id &&
+      typeof check.observed === 'string').map((check) => check.observed);
+    return { state: 'met',
+      text: lines.length ? cut([...new Set(lines)].join(' '), 2000) : 'Its tests pass.' };
   }
 
   // stepResults returns { folder } of qory.step_results in $QORY_HARNESS_HOME/inputs.json, the
@@ -203,23 +200,22 @@ module.exports = (lib) => {
   // of demos, and its record, for the lock version lock. With no number, the file has no
   // criteria_version.
   function writeDraft(io, { root, commit, pulled }, draft) {
-    const { lock, number, matrix, notVerified, demos } = draft;
+    const { lock, number, matrix, demos } = draft;
     const failed = failedScenarios(demos, commit);
     writeJson(path.join(root, FILE), { target_version: commit,
       ...(number === undefined ? {} : { criteria_version: number }),
-      matrix, not_verified: notVerified, failed_scenarios: failed,
+      matrix, failed_scenarios: failed,
       model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
-      matrix: matrix.map(({ criterion, state }) => ({ criterion, state })),
-      not_verified: notVerified.map((one) => one.criterion),
+      matrix: matrix.map(({ criterion, state, proof }) => ({ criterion, state,
+        ...(proof ? { proof } : {}) })),
       failed_scenarios: failed.map((one) => one.scenario) });
   }
 
   // noCriteria is matrix --no-criteria.
   function noCriteria(io) {
     const call = begin(io);
-    writeDraft(io, call, { lock: null, matrix: [], notVerified: [],
-      demos: call.pulled('demo-evidence', true) });
+    writeDraft(io, call, { lock: null, matrix: [], demos: call.pulled('demo-evidence', true) });
     io.print([], `No acceptance criteria at ${call.commit.slice(0, 8)}.`);
     return 0;
   }
@@ -289,28 +285,34 @@ module.exports = (lib) => {
     } };
     const noSecond = secondWhy || `No clean record of run locked --second-run of version ` +
       `${number} on ${commit.slice(0, 12)} compares the newest first run.`;
+    const lockData = lockDoc(locks, number);
+    const locked = lockData && Array.isArray(lockData.checks) ? lockData.checks : [];
     const matrix = [];
-    const notVerified = [];
     for (const criterion of live) {
       const demo = /^Demo: (.+)$/.exec(criterion.check || '');
       let got;
       if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
       else if (record) {
-        got = withSecond(byTests(record.checks, criterion.id), runs, record.checks,
+        got = withSecond(byTests(record.checks, criterion.id, locked), runs, record.checks,
           criterion.id, noSecond);
       }
       else {
         got = { reason: firstWhy || `The newest record of run locked of version ${number} on ` +
           `${commit.slice(0, 12)} is no clean run of every check.` };
       }
-      if (got.state) matrix.push({ criterion: criterion.id, state: got.state, evidence: got.text });
-      else notVerified.push({ criterion: criterion.id, reason: got.reason });
+      // A criterion that the run cannot prove is a fault of the run, which no Build round
+      // fixes: the session stops the run with this line (workflow-verify-implementation).
+      if (!got.state) {
+        throw new Missing(`Report to a member: the run could not prove ${criterion.id}.\n` +
+          got.reason);
+      }
+      matrix.push({ criterion: criterion.id, state: got.state,
+        ...(got.text ? { evidence: got.text } : {}),
+        ...(got.proof && got.proof.length ? { proof: got.proof } : {}) });
     }
-    writeDraft(io, call, { lock: number, number: judged.number, matrix, notVerified,
-      demos: evidence() });
+    writeDraft(io, call, { lock: number, number: judged.number, matrix, demos: evidence() });
     const met = matrix.filter((row) => row.state === 'met').length;
-    io.print([], `${met} met, ${matrix.length - met} not met, ${notVerified.length} not verified ` +
-      `at ${commit.slice(0, 8)}.`);
+    io.print([], `${met} met, ${matrix.length - met} not met at ${commit.slice(0, 8)}.`);
     return 0;
   }
 

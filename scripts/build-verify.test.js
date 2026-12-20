@@ -203,19 +203,23 @@ const OPENING = '# Build report: Fast track\n\nThe change is a document, made on
 const CHECKS = 'Checks that the change is a document';
 const REPORT_SHORT = [OPENING, ...[CHECKS, 'Not run', 'Left out'].map(section)].join('\n');
 
-// VERIFICATION is a verification of C2: ac-3 is not verified, each other criterion is met.
+// FILM_1 is the proof of a criterion that the film of scenario-1 shows.
+const FILM_1 = [{ type: 'demo-video', file: 'scenario-1.mp4' }];
+
+// VERIFICATION is a verification of C2: ac-3 is not met, each other criterion is met.
 const VERIFICATION = {
   target_version: C2,
   criteria_version: 1,
   matrix: [
-    { criterion: 'ac-1', state: 'met', evidence: 'Demo video: scenario 1' },
-    { criterion: 'ac-2', state: 'met', evidence: 'Demo video: scenario 1' },
+    { criterion: 'ac-1', state: 'met', proof: FILM_1 },
+    { criterion: 'ac-2', state: 'met', proof: FILM_1 },
+    { criterion: 'ac-3', state: 'not_met', evidence: 'The demo of scenario-2 failed in step 2: ' +
+      'The page is empty.' },
     { criterion: 'ac-4', state: 'met',
-      evidence: 'Locked check `tests/corrected-reply.test.ts` passed: exit 0, 4 tests.' },
+      evidence: 'Each customer with the old hours gets a corrected reply.' },
   ],
-  not_verified: [{ criterion: 'ac-3', reason: 'The run could not record the demo video of ' +
-    '"Read the closed day": the app\'s setup failed.' }],
-  failed_scenarios: [],
+  failed_scenarios: [{ scenario: 'scenario-2', cause: 'The demo of scenario-2 failed in step ' +
+    '2: The page is empty.' }],
   model_families: ['claude', 'deepseek'],
 };
 
@@ -285,12 +289,11 @@ const MORE_SAMPLES = {
   },
   verification: {
     valid: [
-      { why: 'a criterion not verified', doc: VERIFICATION },
-      { why: 'a full id of 64 digits, a criterion not met and none unverified',
+      { why: 'a criterion not met, and rows with proof or evidence', doc: VERIFICATION },
+      { why: 'a full id of 64 digits, and a row with proof and evidence',
         doc: verified((doc) => {
           doc.target_version = H;
-          doc.matrix[0].state = 'not_met';
-          doc.not_verified = [];
+          doc.matrix[2].proof = [{ type: 'screenshot', file: 'scenario-2-step-2.png' }];
         }) },
       { why: 'a version that is no commit fits the grammar of any target',
         doc: verified((doc) => { doc.target_version = 'release/2026.11'; }) },
@@ -314,7 +317,16 @@ const MORE_SAMPLES = {
         doc: verified((doc) => { doc.criteria_version = '1'; }) },
       { why: 'a target_version with a space',
         doc: verified((doc) => { doc.target_version = 'main branch'; }) },
-      { why: 'an empty reason', doc: verified((doc) => { doc.not_verified[0].reason = ''; }) },
+      { why: 'a not_verified list', doc: verified((doc) => { doc.not_verified = []; }) },
+      { why: 'a row with neither evidence nor proof',
+        doc: verified((doc) => { delete doc.matrix[3].evidence; }) },
+      { why: 'an empty proof list', doc: verified((doc) => { doc.matrix[0].proof = []; }) },
+      { why: 'a proof type in upper case',
+        doc: verified((doc) => { doc.matrix[0].proof[0].type = 'Demo-video'; }) },
+      { why: 'a proof file on two lines',
+        doc: verified((doc) => { doc.matrix[0].proof[0].file = 'scenario-1\n.mp4'; }) },
+      { why: 'a proof with no file',
+        doc: verified((doc) => { delete doc.matrix[0].proof[0].file; }) },
     ],
   },
 };
@@ -652,11 +664,13 @@ function check(root, type, ...files) {
       ? JSON.parse(String(given[1])) : given[1];
     fs.mkdirSync(path.dirname(record), { recursive: true });
     write(root, '.reports/matrix-record.json', { commit: doc.target_version, lock: 1,
-      // A criterion in two rows takes its best state, so that the record is never below the file.
-      matrix: [...(doc.matrix || []).reduce((best, { criterion, state }) => best.set(criterion,
-        best.get(criterion) === 'met' ? 'met' : state), new Map())]
-        .map(([criterion, state]) => ({ criterion, state })),
-      not_verified: (doc.not_verified || []).map((one) => one.criterion) });
+      // A criterion in two rows takes its best state, so that the record is never below the
+      // file, with the proof of that row.
+      matrix: [...(doc.matrix || []).reduce((best, row) => (best.has(row.criterion) &&
+        best.get(row.criterion).state === 'met' ? best : best.set(row.criterion, row)),
+      new Map()).values()].map(({ criterion, state, proof }) => ({ criterion, state,
+        ...(proof ? { proof } : {}) })),
+      failed_scenarios: (doc.failed_scenarios || []).map((one) => one.scenario) });
   }
   return checkBare(root, type, ...files);
 }
@@ -3451,7 +3465,7 @@ test('build-plan, verification and demo-script read the approved version', () =>
     return folder;
   };
   const add = 'Add AC-5 to the Criteria of a deliverable of build-plan.md.\nNo row lists AC-5.';
-  const row = 'Add ac-5 to matrix or to not_verified of verification.json.\nIt is in neither.';
+  const row = 'Add ac-5 to matrix of verification.json.\nIt is not there.';
   for (const mode of [check, push]) {
     exactly(mode(root(true), 'build-plan', planFile(PLAN)), add);
     exactly(mode(root(true), 'verification', verificationFile(VERIFICATION)), row);
@@ -5058,12 +5072,7 @@ test('verification: the matrix of the approved criteria passes check and push', 
   passes(push(fixture(), 'verification', verificationFile(VERIFICATION)), 'verification');
   passes(check(fixture(), 'verification', verificationFile(VERIFICATION)), 'verification');
   // Each criterion in matrix, one of them not met, and a full id of 64 digits.
-  const all = verified((doc) => {
-    doc.target_version = H;
-    doc.matrix.splice(2, 0, { criterion: 'ac-3', state: 'not_met',
-      evidence: 'The demo of scenario-2 failed, so the criterion is not shown.' });
-    doc.not_verified = [];
-  });
+  const all = verified((doc) => { doc.target_version = H; });
   // The demo evidence of the push store is of that commit.
   const atH = () => {
     const root = fixture();
@@ -5092,7 +5101,7 @@ function taken(root, criteria = false) {
 
 // EMPTY is the verification of such a work item, as matrix --no-criteria writes it.
 const EMPTY = verified((doc) => {
-  Object.assign(doc, { matrix: [], not_verified: [] });
+  Object.assign(doc, { matrix: [], failed_scenarios: [] });
   delete doc.criteria_version;
 });
 
@@ -5115,7 +5124,7 @@ test('verification: a work item with no criteria has empty lists, and no other d
   const root = taken(fixture());
   fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
   write(root, '.reports/matrix-record.json', { commit: C2, lock: null, matrix: [],
-    not_verified: [], failed_scenarios: ['scenario-1'] });
+    failed_scenarios: ['scenario-1'] });
   fails(check(root, 'verification', verificationFile(EMPTY)), /scenario-1/);
   // With no record, the check names the form of matrix that writes it.
   fails(checkBare(taken(fixture()), 'verification', verificationFile(EMPTY)),
@@ -5130,21 +5139,22 @@ test('verification: the members and values of its schema', () => {
   };
   // criteria_version is optional in the schema, for a work item with no acceptance criteria;
   // the check asks for it where the work item has criteria.
-  for (const member of ['target_version', 'matrix', 'not_verified',
-    'failed_scenarios', 'model_families']) {
+  for (const member of ['target_version', 'matrix', 'failed_scenarios', 'model_families']) {
     schemaLine((doc) => { delete doc[member]; }, `Add the member ${member} to verification.json.`);
   }
   schemaLine((doc) => { delete doc.criteria_version; }, 'Set criteria_version of ' +
     'verification.json to 1, or run matrix again.\nThe work item has acceptance criteria.');
   schemaLine((doc) => { doc.matrix[0].state = 'Met'; }, 'Set /matrix/0/state of ' +
-    'verification.json to a value that the schema lists.\nThe schema lists met, not_met. It is ' +
-    '"Met".');
+    'verification.json to a value that the schema lists.\nThe schema lists met, not_met, ' +
+    'person. It is "Met".');
   schemaLine((doc) => { doc.model_families.push('claude'); }, 'Give /model_families of ' +
     'verification.json each entry once.\n"claude" is there twice.');
   schemaLine((doc) => { doc.model_families = []; }, 'Give /model_families of ' +
     'verification.json at least 1 entry.\nIt has 0.');
-  schemaLine((doc) => { doc.not_verified[0].reason = ''; }, 'Write /not_verified/0/reason of ' +
+  schemaLine((doc) => { doc.matrix[3].evidence = ''; }, 'Write /matrix/3/evidence of ' +
     'verification.json as text of at least 1 character.\nIt has 0.');
+  schemaLine((doc) => { doc.not_verified = []; }, 'Remove the member "not_verified" from ' +
+    'verification.json.\nThe schema has no such member.');
   // A list of model families nested 10,000 levels deep is refused before uniqueItems compares
   // its entries, with no stack overflow.
   const deep = Buffer.from(JSON.stringify(verified(() => {}), null, 2).replace(
@@ -5162,24 +5172,16 @@ test('verification: the members and values of its schema', () => {
   }
 });
 
-test('verification: each live criterion once, in matrix or in not_verified', () => {
-  const twice = 'Keep ac-1 once in matrix or in not_verified of verification.json.\n';
+test('verification: each live criterion once in matrix', () => {
+  const twice = 'Keep ac-1 once in matrix of verification.json.\n';
   const cases = [
-    [(doc) => doc.not_verified.push({ criterion: 'ac-1', reason: 'The film has no sound.' }),
-      `${twice}It is in matrix and in not_verified.`],
-    [(doc) => doc.matrix.push({ criterion: 'ac-1', state: 'not_met', evidence: 'Step 1 failed.' }),
-      `${twice}It is 2 times in matrix.`],
-    [(doc) => doc.not_verified.push({ criterion: 'ac-3', reason: 'The app did not start.' }),
-      'Keep ac-3 once in matrix or in not_verified of verification.json.\nIt is 2 times in ' +
-      'not_verified.'],
+    [(doc) => doc.matrix.push({ criterion: 'ac-1', state: 'not_met', evidence: 'Step 1 failed.',
+      proof: FILM_1 }), `${twice}It is there 2 times.`],
     [(doc) => doc.matrix.splice(1, 1),
-      'Add ac-2 to matrix or to not_verified of verification.json.\nIt is in neither.'],
+      'Add ac-2 to matrix of verification.json.\nIt is not there.'],
     [(doc) => { doc.matrix[1].criterion = 'ac-9'; }, 'Remove ac-9 from matrix of ' +
       'verification.json.\nThe acceptance criteria have no such criterion that is not removed.',
-    'Add ac-2 to matrix or to not_verified of verification.json.\nIt is in neither.'],
-    [(doc) => doc.not_verified.push({ criterion: 'ac-9', reason: 'No such criterion.' }),
-      'Remove ac-9 from not_verified of verification.json.\nThe acceptance criteria have no ' +
-      'such criterion that is not removed.'],
+    'Add ac-2 to matrix of verification.json.\nIt is not there.'],
   ];
   for (const mode of [push, check]) {
     for (const [change, ...lines] of cases) {
@@ -5189,10 +5191,10 @@ test('verification: each live criterion once, in matrix or in not_verified', () 
     }
     // Version 2 of the criteria removes ac-3: the verification has no line of it.
     passes(mode(withoutAc3(), 'verification', verificationFile(verified((doc) => {
-      doc.not_verified = [];
+      doc.matrix.splice(2, 1);
     }))), 'verification');
     exactly(mode(withoutAc3(), 'verification', verificationFile(VERIFICATION)), 'Remove ac-3 ' +
-      'from not_verified of verification.json.\nThe acceptance criteria have no such ' +
+      'from matrix of verification.json.\nThe acceptance criteria have no such ' +
       'criterion that is not removed.');
   }
 });
@@ -5219,7 +5221,7 @@ test('verification: criteria_version is the version of the criteria that the run
     'acceptance criteria.');
   // A person stored version 2, the target, and the file states the older version 1. The file
   // is text, so that atNewest keeps its version.
-  const older = JSON.stringify(verified((one) => { one.not_verified = []; }));
+  const older = JSON.stringify(verified((one) => { one.matrix.splice(2, 1); }));
   exactly(check(withoutAc3(), 'verification', verificationFile(older)), 'Run matrix again, or ' +
     'set criteria_version of verification.json to 2.\nIt is 1, and the run reads version 2 of ' +
     'the acceptance criteria.');
@@ -5230,11 +5232,11 @@ test('verification: criteria_version is the version of the criteria that the run
 });
 
 // recorded writes the record of matrix at the place that check verification reads, for the
-// criteria of VERIFICATION: ac-1, ac-2 and ac-4 as in record, ac-3 not verified.
+// criteria of VERIFICATION: each row as in record, with its proof.
 function recorded(folder, change = () => {}) {
-  const record = { commit: C2, lock: 1, matrix: [{ criterion: 'ac-1', state: 'met' },
-    { criterion: 'ac-2', state: 'met' }, { criterion: 'ac-4', state: 'met' }],
-  not_verified: ['ac-3'] };
+  const record = { commit: C2, lock: 1, matrix: VERIFICATION.matrix.map(({ criterion, state,
+    proof }) => ({ criterion, state, ...(proof ? { proof } : {}) })),
+  failed_scenarios: ['scenario-2'] };
   change(record);
   fs.mkdirSync(path.join(folder, '.reports'), { recursive: true });
   write(folder, '.reports/matrix-record.json', record);
@@ -5244,58 +5246,59 @@ function recorded(folder, change = () => {}) {
 test('verification: in a check, no state is above the record of matrix', () => {
   const file = verificationFile(VERIFICATION);
   passes(check(recorded(fixture()), 'verification', file), 'verification');
-  // A state below the record passes: met becomes not met, and not met becomes not verified.
+  // A state below the record passes: met becomes not met.
   passes(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
-    doc.matrix[2].state = 'not_met';
-    doc.not_verified.push({ criterion: 'ac-1', reason: 'The film did not record.' });
-    doc.matrix.splice(0, 1);
+    doc.matrix[3].state = 'not_met';
   }))), 'verification');
-  // Met above not met, and a row above not verified, are refused.
-  exactly(check(recorded(fixture(), (record) => { record.matrix[2].state = 'not_met'; }),
+  // Met or person above not met is refused.
+  exactly(check(recorded(fixture(), (record) => { record.matrix[3].state = 'not_met'; }),
     'verification', file),
   'Set the state of ac-4 in verification.json to not_met, or run matrix again.\n' +
   'The record of matrix has ac-4 as not_met.');
-  exactly(check(recorded(fixture(), (record) => {
-    record.matrix.pop();
-    record.not_verified.push('ac-4');
-  }), 'verification', file),
-  'Put ac-4 in not_verified of verification.json, or run matrix again.\n' +
-  'The record of matrix has no result for ac-4.');
-  // A criterion that the record lacks counts as not verified.
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.matrix[2].state = 'person';
+  }))), 'Set the state of ac-3 in verification.json to not_met, or run matrix again.\n' +
+  'The record of matrix has ac-3 as not_met.');
+  // A criterion that the record lacks has no result.
   exactly(check(recorded(fixture(), (record) => { record.matrix.pop(); }), 'verification', file),
-    'Put ac-4 in not_verified of verification.json, or run matrix again.\n' +
-    'The record of matrix has no result for ac-4.');
+    'Run matrix again.\nThe record of matrix has no result for ac-4.');
+  // Proof other than the record's, or proof that the record lacks, is refused.
+  // Catches: a picture or a film of another scenario put in by hand.
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.matrix[0].proof = [{ type: 'demo-video', file: 'scenario-2.mp4' }];
+  }))), 'Set the proof of ac-1 in verification.json to the record\'s, or run matrix again.\n' +
+    'The record of matrix has other proof for ac-1.');
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.matrix[3].proof = FILM_1;
+  }))), 'Set the proof of ac-4 in verification.json to the record\'s, or run matrix again.\n' +
+    'The record of matrix has other proof for ac-4.');
   // A failed scenario of the record stays in failed_scenarios: one that the file lacks is a
   // finding, and one that the file has passes.
-  const failing = (record) => { record.failed_scenarios = ['scenario-2']; };
-  exactly(check(recorded(fixture(), failing), 'verification', file),
-    'Put "scenario-2" back in failed_scenarios of verification.json, or run matrix again.\n' +
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.failed_scenarios = [];
+  }))),
+  'Put "scenario-2" back in failed_scenarios of verification.json, or run matrix again.\n' +
     'The record of matrix has "scenario-2" as a failed scenario.');
-  passes(check(recorded(fixture(), failing), 'verification', verificationFile(verified((doc) => {
-    doc.failed_scenarios = [{ scenario: 'scenario-2', cause: 'The demo failed in step 2.' }];
-  }))), 'verification');
   // A record of another commit gives no ceiling.
   exactly(check(recorded(fixture(), (record) => { record.commit = C1; }), 'verification', file),
     'Run matrix again, or set target_version of verification.json to the commit of its record.' +
     `\nThe record of matrix is of "${C1}".`);
   // A push has no record to read.
-  passes(push(recorded(fixture(), (record) => { record.matrix[2].state = 'not_met'; }),
+  passes(push(recorded(fixture(), (record) => { record.matrix[3].state = 'not_met'; }),
     'verification', file), 'verification');
   passes(push(fixture(), 'verification', file), 'verification');
 });
 
-// oneDemo returns VERIFICATION with ac-1 the one met row of a demo, ac-2 not verified, after
+// oneDemo returns VERIFICATION with ac-1 the one met row of a demo, ac-2 not met, after
 // change.
 const oneDemo = (change = () => {}) => verified((doc) => {
-  doc.matrix.splice(1, 1);
-  doc.not_verified.push({ criterion: 'ac-2',
-    reason: 'The run has no demo evidence of its scenario.' });
+  doc.matrix[1] = { criterion: 'ac-2', state: 'not_met', evidence: 'The demo of scenario-1 ' +
+    'failed in step 2: The hours are missing.' };
   change(doc);
 });
 
 test('verification: a push judges each met demo row again from the demo evidence', () => {
-  const refused = (cause) => 'Put ac-1 in not_verified of verification.json, or run matrix ' +
-    `again.\n${cause}`;
+  const refused = (cause) => `Run matrix again.\n${cause}`;
   // byVerify is a fixture whose demo evidence a Verify session pushed, and bare one with none.
   const byVerify = () => {
     const root = fixture();
@@ -5338,13 +5341,15 @@ test('verification: a push judges each met demo row again from the demo evidence
   exactly(push(bare(), 'verification', verificationFile(JSON.stringify(oneDemo((doc) => {
     doc.criteria_version = 2;
   })))), refused('The run has no demo evidence of its scenario.'));
-  // A demo row that is not met, or not verified, needs no evidence.
+  // A met row needs the proof of its demo.
+  // Catches: a film of another scenario put in by hand.
+  exactly(push(fixture(), 'verification', verificationFile(oneDemo((doc) => {
+    doc.matrix[0].proof = [{ type: 'demo-video', file: 'scenario-2.mp4' }];
+  }))), refused('The proof of ac-1 in verification.json is not the film or picture of its ' +
+    'demo.'));
+  // A demo row that is not met needs no evidence of the push store.
   passes(push(bare(), 'verification', verificationFile(oneDemo((doc) => {
-    doc.matrix[0].state = 'not_met';
-  }))), 'verification');
-  passes(push(bare(), 'verification', verificationFile(verified((doc) => {
-    doc.not_verified.push(...doc.matrix.splice(0, 2).map(({ criterion }) =>
-      ({ criterion, reason: 'The run has no demo evidence of its scenario.' })));
+    doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The film did not record.' };
   }))), 'verification');
   // The check in the session compares the record of matrix, and reads no evidence.
   passes(check(bare(), 'verification', file), 'verification');
@@ -5505,7 +5510,7 @@ test('verification: end --offline compares no criteria_version', () => {
   // It checks the rows when the file has the version of the store: ac-5 has no row.
   const second = offline(root, [verificationFile({ ...doc, criteria_version: 2 })]);
   assert.equal(second.status, 1, second.out);
-  assert.ok(hasLine(second, /^Add ac-5 to matrix or to not_verified of verification\.json\./),
+  assert.ok(hasLine(second, /^Add ac-5 to matrix of verification\.json\./),
     second.out);
   // The check in the session compares it.
   fails(checkBare(root, 'verification', verificationFile(doc)), SET);
@@ -5962,7 +5967,7 @@ test('every finding line of the types of Build and Verify but a quote has at mos
     verified((one) => {
       one.matrix[1].evidence = `AC-2, "${LONG}": ${LONG}`;
       one.matrix.push({ criterion: 'ac-9999', state: 'met', evidence: LONG });
-      one.not_verified.push({ criterion: 'ac-1', reason: `AC-1, "${LONG}" ${LONG}` });
+      one.matrix[2].evidence = `AC-3, "${LONG}" ${LONG}`;
     })]) {
     run(fixture, 'verification', verificationFile(doc));
   }

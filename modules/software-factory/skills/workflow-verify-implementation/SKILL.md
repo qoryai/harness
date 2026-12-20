@@ -75,12 +75,14 @@ end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs m
    from the working folder. With 0 or 1, go on; with 2, 3 or 4, end as "Failures" lists for
    the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <V>` once. It writes
-   `<folder>/verification.json` and prints one last line, "<m> met, <n> not met, <k> not
-   verified at <commit>." With 1, end the session with "The run stopped at the matrix of
-   the verification, because its format checks could not load.", after you write it as
+   `<folder>/verification.json` and prints one last line, "<m> met, <n> not met at
+   <commit>." With 1, end the session with "The run stopped at the matrix of the
+   verification, because its format checks could not load.", after you write it as
    `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
-   when that is an absolute path. With another status, end as "Failures" lists for the
-   checks script.
+   when that is an absolute path. With 3 and the first line "Report to a member: the run
+   could not prove <ac-N>.", stop the run as "Failures" of `running-a-workflow` lists, with
+   "The run could not prove <ac-N>: <the second line>". With another status, end as
+   "Failures" lists for the checks script.
 7. Run `<skill folder>/checks.cjs check verification --inputs <inputs>
    <folder>/verification.json`. With findings and a first line that starts with "Pull
    version", run `<qory> artifact pull acceptance-criteria` and the check once more. With
@@ -144,4 +146,4 @@ findings.
 
 Run no verdict command. End with one line, and a second line when "The walkthrough" kept a
 reason: "The walkthrough was not stored: <reason>." The first line is the line of `matrix`,
-such as "3 met, 1 not met, 0 not verified at 4e1c9b0a."
+such as "3 met, 1 not met at 4e1c9b0a."

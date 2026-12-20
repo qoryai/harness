@@ -759,12 +759,12 @@ module.exports = (lib) => {
   }
 
   // readOf returns null when the record second, as secondRun returns it, read the bases of the
-  // start of the run, else the reason that it is not verified. matrix computes them again: the
+  // start of the run, else the reason that it proves nothing. matrix computes them again: the
   // base of the run's repository is the commit of the lock version number, as lock --verify
   // reads it; the base of a further repository is its single entry of qory.start_commits in
   // $QORY_HARNESS_HOME/inputs.json, by the real path of its folder below top, or, in a
   // session with step results, its commit in put_back.base of the lock. A lock or an
-  // inputs.json that cannot be read, and a record with no bases, are not verified. A record
+  // inputs.json that cannot be read, and a record with no bases, prove nothing. A record
   // with no bases gets the reason that it was written before records had them, by an older
   // harness.
   function readOf(io, second, number, top) {
