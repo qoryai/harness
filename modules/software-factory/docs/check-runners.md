@@ -86,7 +86,7 @@ that stand after a revert reads each folder's rows with the head of that folder:
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:142-196`,
 `skills/running-a-software-workflow/verbs/feedback.cjs:179`,
-`skills/running-a-software-workflow/lib/start.cjs:549-567`). A row with no `folder` is of
+`skills/running-a-software-workflow/lib/start.cjs:558-576`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
 (`skills/running-a-software-workflow/lib/ledger.cjs:664-670`). After a failed step in
@@ -143,13 +143,13 @@ has no fix.
 In a run, the build plan comes from `qory.start_artifacts`, so most verbs that read it call
 `startOnly` and exit 3 without `--inputs`, such as `run targeted`, `scope` without
 `--plan`, `freeze` and `prove`
-(`skills/running-a-software-workflow/lib/start.cjs:208-230`). `probe` does not call
+(`skills/running-a-software-workflow/lib/start.cjs:217-239`). `probe` does not call
 `startOnly`: without `--inputs`, it reads the build plan from `--artifacts` or from the
 artifact folder of the session
 (`skills/running-a-software-workflow/verbs/probe.cjs:205-220`). The session that writes a
 build plan probes it before qory pulls it. With `--inputs`, `probe` reads the folder of
 `qory.start_artifacts`, and an `--artifacts` with another real path exits 3
-(`skills/running-a-software-workflow/lib/start.cjs:233-245`).
+(`skills/running-a-software-workflow/lib/start.cjs:242-254`).
 
 ## Git and the user of the checkout
 
@@ -299,7 +299,7 @@ The finding and the point:
 
 With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 when it has
 no full commit id and tree id, also with `--due`
-(`skills/running-a-software-workflow/lib/start.cjs:165-171`). Off the fast track, it exits
+(`skills/running-a-software-workflow/lib/start.cjs:199-203`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
 (`skills/running-a-software-workflow/lib/report-build.cjs:83-93`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
@@ -455,7 +455,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:417-486`):
   (`skills/running-a-software-workflow/lib/report-build.cjs:400-415`, `:431-461`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
-  (`skills/running-a-software-workflow/verbs/report-build.cjs:140-167`). qory maps each
+  (`skills/running-a-software-workflow/verbs/report-build.cjs:147-174`). qory maps each
   commit to its step and reads no other member of an entry, so it needs no change for
   `folder`. A run with one folder reads as before.
 - `## Checks`: a table with one row for each locked check. `Start` is its result on the
@@ -484,9 +484,18 @@ report of the fast track that went to a member has only `## Not run` and `## Lef
 compared: the check runs no proof of the kind
 (`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-147`).
 
+The text of `pull-request.json` is the text of `submission.md`, then the part of the
+sensitive areas that the change touches, as `matrix` finds them: "## Sensitive areas", then
+under each area's name as a heading its files, at most 50, and "- and <N> more" for the
+rest. It has no such part when no area is touched, or with no `qory.branch_base`, where
+`matrix` of Verify stops the run. The schema of the type judges the whole text, so a text
+over 20000 characters is a finding for the submission writer
+(`skills/running-a-software-workflow/verbs/report-build.cjs:388-394`,
+`skills/running-a-software-workflow/lib/sensitive-areas.cjs:42-53`).
+
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
-(`skills/running-a-software-workflow/verbs/report-build.cjs:201-218`,
+(`skills/running-a-software-workflow/verbs/report-build.cjs:208-225`,
 `modules/core/skills/running-a-workflow/lib/outbox.cjs:160-171`).
 
 ## A check on the start commit
@@ -506,7 +515,7 @@ is red there too for the same variables, `report-build --variables <names>`, wit
 `--fast`, writes `points.json` with one `run_again` point, such as `{"text": "SITE_URL is not
 set.", "action": "run_again", "variables": ["SITE_URL"]}`, and removes an earlier output file.
 It writes no build report and checks no name: `--variables` with no value writes a point with no
-name (`skills/running-a-software-workflow/verbs/report-build.cjs:418-432`, `:444-458`). `check
+name (`skills/running-a-software-workflow/verbs/report-build.cjs:429-443`, `:455-469`). `check
 points`, and so the end check, accepts `variables` only with `run_again`: 1 to 32 different
 names, each of the pattern `VARIABLE_NAME`, `^[A-Za-z_][A-Za-z0-9_]{0,127}$`, as qory's verdict
 schema states (`modules/core/skills/running-a-workflow/types/points.cjs:26-30`, `:108-130`).
@@ -524,13 +533,13 @@ and the change of the stopped pass is in no step.
 
 `files` lists the change of the working folder, then the change of each other folder of
 `qory.change_requests`, `.qory/change-requests/<name>`, once per folder
-(`skills/running-a-software-workflow/lib/start.cjs:485-508`). Such a folder's change runs
+(`skills/running-a-software-workflow/lib/start.cjs:494-517`). Such a folder's change runs
 from the `branch_base` of its entry to its HEAD, and each of its paths is `<name>: <path>`;
 the record then has `folders`, one `{ name, folder, base, head }` each
 (`skills/running-a-software-workflow/verbs/files.cjs:51-68`, `:186-210`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
-(`skills/running-a-software-workflow/lib/start.cjs:573-582`). `scope`, `freeze`,
+(`skills/running-a-software-workflow/lib/start.cjs:582-591`). `scope`, `freeze`,
 `revert-attempt` and `probe` take `--folder <name>` with `--inputs`, and read
 `qory.branch_base` of that folder's entry
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
@@ -543,7 +552,7 @@ commit passes while another folder that `## Track` names has one
 (`skills/running-a-software-workflow/verbs/scope.cjs:448-456`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
-folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:510-531`).
+folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:519-540`).
 qory's scope check of a folder other than `.` gives the verb `--folder <name>` (qory
 `docs/run.md:4001-4003` at `a3104571`). `probe --folder` takes the targeted row of
 `## Commands in <name>` of the build plan, and the time limit of the
@@ -575,26 +584,38 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 `source.json`. That version must be the approved version of the snapshot, whose file it
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
-(`skills/running-a-software-workflow/verbs/matrix.cjs:277-278`, `:363-364`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:298-299`, `:384-385`,
 `skills/running-a-software-workflow/lib/build.cjs:1135-1226`, `:1228-1252`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence and
 proof of each matrix row, the cause of each criterion with the check `Tests` that is not
 met, and the failed scenarios
-(`skills/running-a-software-workflow/verbs/matrix.cjs:240-244`).
+(`skills/running-a-software-workflow/verbs/matrix.cjs:261-265`).
 `check verification` reads that record: the commit must equal `target_version`, each row
 must be in the record, no state may be above the state in the record, and each evidence and
 proof must be the record's
-(`skills/running-a-software-workflow/types/verification.cjs:65-112`). In the file, and in
+(`skills/running-a-software-workflow/types/verification.cjs:66-117`). In the file, and in
 the record, a criterion has the state `person` exactly when its check is `Person`
-(`skills/running-a-software-workflow/types/verification.cjs:167-181`). Until its own work
-lands, `check verification` and the push refuse `sensitive_areas`, which `matrix` does not
-write (`skills/running-a-software-workflow/types/verification.cjs:201-206`).
+(`skills/running-a-software-workflow/types/verification.cjs:172-186`).
+On every track, `matrix` writes `sensitive_areas` to the verification and its record: each
+sensitive area that the change touches, with its files. It matches each file that differs
+between the tree of `qory.branch_base` and HEAD, both paths of a rename, against the areas
+of `short-path.json` with `add_sensitive_areas` and `remove_sensitive_areas` of `qory.yaml`
+(`trackLists` and `areaOf` of `skills/running-a-software-workflow/lib/short-path.cjs`). The
+areas keep the order of that list, and the files the order of git. A change that touches no
+area has no `sensitive_areas`. With no `qory.branch_base`, the changed files are unknown:
+`matrix` writes nothing and exits 3 with "Run Verify again, so that qory writes
+qory.branch_base."
+(`skills/running-a-software-workflow/lib/sensitive-areas.cjs:20-40`,
+`skills/running-a-software-workflow/verbs/matrix.cjs:233-245`). `check verification` refuses
+`sensitive_areas` other than the record's, so that no area or file is left out or added. The
+push has neither the record nor the checkout, so it checks only the schema
+(`skills/running-a-software-workflow/types/verification.cjs:96-99`).
 It also finds a missing `criteria_version`, which qory's schema leaves optional for a work
 item with no acceptance criteria, and one other than that version, which qory refuses. A
 push and `end --offline` compare none, as their containers have no launch snapshot, and
 check the criteria of the rows only when `criteria_version` is the version that their store
-has (`skills/running-a-software-workflow/types/verification.cjs:213-238`). Both judge the
-state `person` in each case (`skills/running-a-software-workflow/types/verification.cjs:239-240`).
+has (`skills/running-a-software-workflow/types/verification.cjs:212-237`). Both judge the
+state `person` in each case (`skills/running-a-software-workflow/types/verification.cjs:238-239`).
 A row has `evidence`, `proof`, or both, for the member who reads the verification. For a
 criterion with the check `Tests`, `evidence` is the `observed` line of each of its checks in
 the lock, which the check writer wrote when it locked the check, or "Its tests pass." when
@@ -605,8 +626,8 @@ the second run "Other changed files alter its test result." The evidence names n
 path, exit code or test count. `matrix` prints, before its last line, a line "Fix <ac-N> in
 Build: <evidence>" for each such criterion, with its cause below it: the check and its
 reasons, the files of the second run's findings, or the cause of the app. It writes the same
-cause to its record (`skills/running-a-software-workflow/verbs/matrix.cjs:99-166`, `:358`,
-`:367-369`). For a criterion with a demo check, `proof` is the film of its scenario,
+cause to its record (`skills/running-a-software-workflow/verbs/matrix.cjs:103-170`, `:379`,
+`:388-390`). For a criterion with a demo check, `proof` is the film of its scenario,
 `{"type": "demo-video", "file": "scenario-<N>.mp4"}`, or for pictures the last reached
 picture: that of the first step that did not pass, else of the last step, by the name that
 `film` gives it in the media version, `scenario-<N>-step-<M>.png`
@@ -621,14 +642,14 @@ Only demo scenarios that a member approved count: `matrix` pulls their approved 
 from the run for such a criterion. Its last line counts these rows, as "<m> met, <n> not
 met, <p> for a person to judge at <commit>.", with no person part when there are none
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:141-169`,
-`skills/running-a-software-workflow/verbs/matrix.cjs:290-305`, `:338-341`, `:365-369`).
+`skills/running-a-software-workflow/verbs/matrix.cjs:311-326`, `:359-362`, `:386-390`).
 A criterion that the records cannot prove is a fault of the run, which no Build round fixes:
 one with no clean record or no second run, a check that did not run for a cause of the run,
 dependencies that did not install, or no demo evidence from Record demos. `matrix` writes no
 file and exits 3 with "Report to a member: the run could not prove <ac-N>." and the cause on
 the next line. The session stops the run with `fault.json` and the reason "The run could not
 prove <AC-N>."; the cause stays in its output
-(`skills/running-a-software-workflow/verbs/matrix.cjs:354-357`,
+(`skills/running-a-software-workflow/verbs/matrix.cjs:375-378`,
 `skills/workflow-verify-implementation/SKILL.md`, step 6).
 A criterion with the check `Demo: <title>` reads the newest `demo-evidence` version of the
 scenario with that title. It counts only when a Record demos session pushed it, as
@@ -642,12 +663,12 @@ the session. It refuses `proof` on a row whose criterion has neither a demo chec
 check `Person`, and on a row that is not met unless it is the proof of the failed demo. It
 reads the demo scenarios too, and refuses a row of a criterion with the check `Person`
 whose proof or evidence differs from what `matrix` writes for it
-(`skills/running-a-software-workflow/types/verification.cjs:114-165`).
+(`skills/running-a-software-workflow/types/verification.cjs:119-170`).
 
 `matrix --no-criteria` is for a work item with no acceptance criteria
 (`changeDescription` of `skills/running-a-software-workflow/lib/build.cjs`), which has no
 lock. It writes the verification with an empty `matrix`, the failed scenarios, and no
 `criteria_version`, and the record with the lock `null`
-(`skills/running-a-software-workflow/verbs/matrix.cjs:247-253`). `check verification` of
+(`skills/running-a-software-workflow/verbs/matrix.cjs:268-274`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
-(`skills/running-a-software-workflow/types/verification.cjs:185-211`).
+(`skills/running-a-software-workflow/types/verification.cjs:190-210`).

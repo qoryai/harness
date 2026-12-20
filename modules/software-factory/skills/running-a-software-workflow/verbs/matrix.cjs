@@ -41,7 +41,10 @@
 // model families are those of the models in Build's ledger, and of the Verify reviewers: the
 // model: line of their agent files, else the model of the settings.json in the plugin folder
 // or beside it, else unknown; on Codex, the model of their agents/<agent>.toml, else of
-// config.toml; as lib/models.cjs reads them.
+// config.toml; as lib/models.cjs reads them. Both files have sensitive_areas, each sensitive
+// area that the change from qory.branch_base of the harness home to HEAD touches, with its
+// files, and no such member when it touches none (lib/sensitive-areas.cjs). With no
+// branch_base, matrix writes nothing and exits 3.
 // matrix --no-criteria writes both for a work item with no acceptance criteria
 // (changeDescription of lib/build.cjs), which has no lock: matrix is empty.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
@@ -94,6 +97,7 @@ module.exports = (lib) => {
 
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
+  const { touchedAreas } = require('../lib/sensitive-areas.cjs')(lib);
 
   // The evidence of a criterion with the check Tests that is not met, for the member.
   const TEXT = { app: 'The app did not start.',
@@ -227,21 +231,38 @@ module.exports = (lib) => {
     return { runId, root, top, commit, pulled };
   }
 
+  // sensitive returns { sensitive_areas } of the change from qory.branch_base of the harness
+  // home to commit, or {} when it touches no sensitive area (lib/sensitive-areas.cjs). With no
+  // branch_base it exits 3: the changed files are unknown, and no area may be left out.
+  function sensitive(io, { root, top, commit }) {
+    const { inputs, start } = starts.homeStart(io, undefined, undefined, 'matrix');
+    const touched = touchedAreas(io, { inputs, branchBase: start.branchBase, root, top,
+      head: commit });
+    if (!touched) {
+      throw new Missing('Run Verify again, so that qory writes qory.branch_base.\ninputs.json ' +
+        'has no qory.branch_base, so the sensitive areas of the change are unknown.');
+    }
+    return touched.length ? { sensitive_areas: touched } : {};
+  }
+
   // writeDraft writes verification.json for commit, with the failed scenarios of the evidence
-  // of demos, and its record, for the lock version lock. With no number, the file has no
-  // criteria_version. causes maps a criterion that is not met to the lines of its cause.
-  function writeDraft(io, { root, commit, pulled }, draft) {
+  // of demos and the sensitive areas of the change, and its record, for the lock version lock.
+  // With no number, the file has no criteria_version. causes maps a criterion that is not met to
+  // the lines of its cause.
+  function writeDraft(io, call, draft) {
+    const { root, commit, pulled } = call;
     const { lock, number, matrix, demos, causes = new Map() } = draft;
     const failed = failedScenarios(demos, commit);
+    const areas = sensitive(io, call);
     writeJson(path.join(root, FILE), { target_version: commit,
       ...(number === undefined ? {} : { criteria_version: number }),
       matrix, failed_scenarios: failed,
-      model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
+      model_families: families(pulled('build-ledger', false), io.plugin, io.env), ...areas });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
       matrix: matrix.map(({ criterion, state, evidence, proof }) => ({ criterion, state,
         ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}),
         ...(causes.has(criterion) ? { cause: causes.get(criterion) } : {}) })),
-      failed_scenarios: failed.map((one) => one.scenario) });
+      failed_scenarios: failed.map((one) => one.scenario), ...areas });
   }
 
   // noCriteria is matrix --no-criteria.

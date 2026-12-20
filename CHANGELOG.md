@@ -13,10 +13,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   type on the verified commit. A row has `proof`, `evidence`, or both. For a criterion with
   a demo check, the proof is the film of its scenario, or for pictures the last reached
   picture. The verification schema is qory's, with the states `met`, `not_met` and `person`
-  and the optional `sensitive_areas`; `matrix` writes no `sensitive_areas`, and the check of
-  a verification refuses it. A push refuses `proof` on a row whose criterion has neither a
-  demo check nor the check `Person`, and on a row that is not met unless it is the proof of
-  its failed demo.
+  and the optional `sensitive_areas`. A push refuses `proof` on a row whose criterion has
+  neither a demo check nor the check `Person`, and on a row that is not met unless it is the
+  proof of its failed demo.
+- The verification lists the sensitive areas that the change touches, on every track.
+  `matrix` matches each file that differs between the tree of `qory.branch_base` and the
+  verified commit, both paths of a rename, against the sensitive areas of `short-path.json`
+  with `add_sensitive_areas` and `remove_sensitive_areas` of `qory.yaml`. It writes
+  `sensitive_areas`, a list of `{area, files}`, to the verification and its record, and none
+  when no area is touched. With no `qory.branch_base` it writes nothing and exits 3. The
+  check of a verification refuses `sensitive_areas` other than the record's. The pull
+  request's description that `report-build` writes ends with "## Sensitive areas", then each
+  area's name with its files, at most 50, and "and N more" for the rest; it has no such part
+  when no area is touched.
 - A criterion may have the check `Person`: one that no test or film can decide, which a
   member judges at the gate. `matrix` writes it with the state `person`, which blocks
   nothing and sends nothing back to Build. Its proof is the film, else each reached picture,

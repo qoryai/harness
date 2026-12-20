@@ -10083,6 +10083,33 @@ test('report-build: a change and two fixes write an output that lists the three 
   assert.equal(fs.readFileSync(outboxPath(dir), 'utf8'), raw);
 });
 
+test('report-build: the text lists the files of each sensitive area since qory.branch_base, ' +
+  'at most 50 an area', () => {
+  const { dir, start } = buildRepo();
+  const inputs = path.join(dir, '.qory/in/inputs.json');
+  const based = () => write(path.dirname(inputs), 'inputs.json', JSON.stringify({ qory: {
+    harness_extensions: {},
+    branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } } }));
+  // The commits since the base change no file of an area: the text has no such part.
+  based();
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  const plain = TEXT.split('\n').slice(2).join('\n').trim();
+  assert.equal(outboxOf(dir).text, plain);
+  // 52 migrations and package.json: 50 files of the first area, then the count of the rest.
+  // Catches: a list of every file of a huge change, or of the files of the last commit alone.
+  const names = Array.from({ length: 52 }, (_, at) =>
+    `db/migrations/${String(at).padStart(4, '0')}_orders.sql`);
+  commitFiles(dir, 'migrations', Object.fromEntries(names.map((name) => [name, 'select 1;\n'])));
+  commitFiles(dir, 'dependencies', { 'package.json': '{}\n' });
+  based();
+  const got = bcall(dir, ['report-build']);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(outboxOf(dir).text, [plain, '## Sensitive areas',
+    ['### migrations and data models', '', ...names.slice(0, 50).map((name) => `- \`${name}\``),
+      '- and 2 more'].join('\n'),
+    '### dependencies\n\n- `package.json`'].join('\n\n'));
+});
+
 test('report-build: Left out reads none when no row has an item', () => {
   const { dir } = buildRepo('Built it.\n\nLeft out: none\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);

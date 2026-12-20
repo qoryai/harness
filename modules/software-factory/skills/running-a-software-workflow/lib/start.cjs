@@ -162,14 +162,9 @@ module.exports = (lib) => {
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
     const review = extensions.isMap(qory.review_session) ? 'review_session' : null;
     const branched = qory.start_commits.length > 0;
-    const { branch_base: cut, merge_start: mergeStart,
+    const { merge_start: mergeStart,
       unfinished_merge_commits: unfinished = [] } = membersOf(qory, folder);
-    if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every((id) =>
-      typeof id === 'string' && FULL.test(id)))) {
-      throw fail('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
-        'lower-case hexadecimal digits');
-    }
-    const branchBase = cut === undefined ? null : { commit: cut.commit, tree: cut.tree };
+    const branchBase = branchBaseOf(qory, fail, folder);
     const isId = (id) => typeof id === 'string' && FULL.test(id);
     if (mergeStart !== undefined && !isId(mergeStart)) {
       throw fail('qory.merge_start in inputs.json is no commit of 40 or 64 lower-case ' +
@@ -193,6 +188,20 @@ module.exports = (lib) => {
     }
     return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase,
       merge, source, named };
+  }
+
+  // branchBaseOf returns { commit, tree } of qory.branch_base of folder, as membersOf reads it
+  // from qory, the member qory of an inputs.json, or null without the member. A bad one throws
+  // the Missing that fail returns for its cause.
+  function branchBaseOf(qory, fail = fault, folder = '.') {
+    const { branch_base: cut } = membersOf(qory, folder);
+    if (cut === undefined) return null;
+    if (!(extensions.isMap(cut) && [cut.commit, cut.tree].every((id) =>
+      typeof id === 'string' && FULL.test(id)))) {
+      throw fail('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
+        'lower-case hexadecimal digits');
+    }
+    return { commit: cut.commit, tree: cut.tree };
   }
 
   // membersOf returns the object that has branch_base, merge_start and
@@ -589,7 +598,7 @@ module.exports = (lib) => {
     return dir;
   }
 
-  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, homeHighlight,
+  return { readStart, branchBaseOf, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, homeHighlight,
     runTrack, homeStart, sessionOf, reviewOf, runId, inReview, homeFolders, foldersOf,
     namedFolder, homeFolder, headsOf, folderTop };
 };
