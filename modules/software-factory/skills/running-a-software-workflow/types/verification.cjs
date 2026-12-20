@@ -204,6 +204,7 @@ module.exports = (lib) => {
       run.find(`Remove sensitive_areas from ${FILE}.\nmatrix writes none.`);
     }
     if (described) {
+      persons(run, data.matrix, []);
       aboveRecord(run, data, '--no-criteria');
       return;
     }

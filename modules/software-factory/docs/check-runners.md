@@ -593,7 +593,7 @@ It also finds a missing `criteria_version`, which qory's schema leaves optional 
 item with no acceptance criteria, and one other than that version, which qory refuses. A
 push and `end --offline` compare none, as their containers have no launch snapshot, and
 check the criteria of the rows only when `criteria_version` is the version that their store
-has (`skills/running-a-software-workflow/types/verification.cjs:211-237`).
+has (`skills/running-a-software-workflow/types/verification.cjs:212-238`).
 A row has `evidence`, `proof`, or both, for the member who reads the verification. For a
 criterion with the check `Tests`, `evidence` is the `observed` line of each of its checks in
 the lock, which the check writer wrote when it locked the check, or "Its tests pass." when
@@ -647,4 +647,4 @@ lock. It writes the verification with an empty `matrix`, the failed scenarios, a
 `criteria_version`, and the record with the lock `null`
 (`skills/running-a-software-workflow/verbs/matrix.cjs:247-253`). `check verification` of
 such a work item reads no criteria, and compares the record of `matrix --no-criteria`
-(`skills/running-a-software-workflow/types/verification.cjs:184-209`).
+(`skills/running-a-software-workflow/types/verification.cjs:184-210`).

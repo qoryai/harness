@@ -20,8 +20,9 @@ Read the newest `spec`, `acceptance-criteria`, `decision-record`, `mockup` and
    no part changes, is a finding for `draw-mockups`. Read only the lines of a mockup page
    that a search finds.
 3. Each choice of how to build that the spec leaves open has a decision.
-4. A check "Tests" for a criterion that a person can see, or "Demo" for one that no one can
-   see, is a finding for `write-requirements`. A ticket that changes what people
+4. A check "Tests" for a criterion that a person can see, "Demo" for one that no one can
+   see, or "Person" for one that a test or a film can decide, is a finding for
+   `write-requirements`. A ticket that changes what people
    see on a screen with no check "Demo", or a ticket that changes nothing people see on a
    screen with one, is a finding for `write-requirements`.
 5. A page that differs from a criterion its screen lists, with no visible line that the

@@ -921,6 +921,19 @@ test('matrix: a criterion with the check Person has the state person, with the f
   assert.equal(matrix(none).status, 0);
   assert.deepEqual(rows(verification(none))[2], ['ac-3', 'person',
     'No picture or film shows it.']);
+  // A work item with no demo scenarios at all, as when no criterion is planned as a demo.
+  // Catches: a fault of the run for demo scenarios that do not exist.
+  const bare = work({ records, evidence: DEMO_1, served: (store) => {
+    asPerson()(store);
+    fs.rmSync(path.join(store, 'demo-scenarios'), { recursive: true });
+    const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+    index.artifacts = index.artifacts.filter((one) => one.type !== 'demo-scenarios');
+    write(path.join(store, 'index.json'), index);
+  } });
+  const plain = matrix(bare);
+  assert.equal(plain.status, 0, plain.out + plain.err);
+  assert.deepEqual(rows(verification(bare))[2], ['ac-3', 'person',
+    'No picture or film shows it.']);
   // A Shows: line forged in the local store counts for nothing: matrix reads the run's.
   const forged = work({ records, evidence: DEMO_1, served: asPerson(), forge: (store) => {
     write(path.join(store, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md'),

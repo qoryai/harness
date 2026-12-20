@@ -25,7 +25,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   plan lists it in no deliverable, and the acceptance lock has no check of it. The check of
   a verification refuses another state for it, and the state `person` for any other
   criterion. The push check of a verification reads `demo-scenarios` too, and judges the
-  proof of a `Person` row again.
+  proof of a `Person` row again. The reviews of Shape flag `Person` on a criterion that a
+  test or a film can decide.
 - Each check of the acceptance lock has `observed`: one sentence, written when the check is
   locked, of what the passing check shows, such as "An order export has one row per
   order." `lock` locks nothing for a check with none, and a changed line needs the check

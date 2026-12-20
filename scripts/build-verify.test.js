@@ -5131,6 +5131,10 @@ test('verification: a work item with no criteria has empty lists, and no other d
     // A work item with criteria needs criteria_version, which the schema leaves optional.
     exactly(mode(fixture(), 'verification', verificationFile(EMPTY)), 'Set criteria_version ' +
       'of verification.json to 1, or run matrix again.\nThe work item has acceptance criteria.');
+    // A row of state person has no criterion that a member judges.
+    fails(mode(taken(fixture()), 'verification', verificationFile({ ...EMPTY,
+      matrix: [{ criterion: 'ac-1', state: 'person', evidence: 'No picture or film shows it.' }],
+    })), /^Set the state of ac-1 in verification\.json to met or not_met, or run matrix again\.$/);
     // Criteria that nobody approved are no work item with none.
     fails(mode(taken(fixture(), true), 'verification', verificationFile(EMPTY)),
       /^Write the verification after a person approves the acceptance criteria\./);
@@ -5359,6 +5363,16 @@ test('verification: a criterion with the check Person has the state person, with
   exactly(push(withPerson(), 'verification', unshown), wrong);
   passes(push(withPerson(false), 'verification', unshown), 'verification');
   exactly(push(withPerson(false), 'verification', filmed), wrong);
+  // With no demo scenarios at all, the line is the proof.
+  const scenarioless = () => {
+    const root = withPerson(false);
+    fs.rmSync(path.join(root, 'demo-scenarios'), { recursive: true });
+    indexed(root, (index) => {
+      index.artifacts = index.artifacts.filter((one) => one.type !== 'demo-scenarios');
+    });
+    return root;
+  };
+  passes(push(scenarioless(), 'verification', unshown), 'verification');
   // Another state of that criterion is refused: a member judges it, so it never blocks.
   // Catches: a person row lowered to not_met, which would send the item back to Build.
   for (const state of ['met', 'not_met']) {
