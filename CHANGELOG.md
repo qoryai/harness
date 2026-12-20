@@ -9,9 +9,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Each stack lists in `allowed_skills` of `qory-stack.yaml` the skills that its runs may
-  load: the skills that its Claude settings allow, and none for `authoring`.
-  `scripts/check.sh` fails on a name that no module of the stack ships, and on a shipped
-  skill that the list leaves out.
+  load: for `core` and `software` the skills that their Claude settings allow, and for
+  `authoring` the skills that it ships. `scripts/check.sh` fails on a name that no module
+  of the stack ships, and on a shipped skill that the list leaves out.
+- Runs of the `authoring` stack can load each skill that the stack ships:
+  `simple-communication`, `writing-agents` and `writing-skills`.
 - `software-factory` sets `read_denied_commands` in `qory-module.yaml`: the commands that
   a read run may not run, such as `rm`, `git push`, `git -C`, `curl` and `npm`. qory denies
   them in the settings of a walled read run on Codex and on Claude Code.
