@@ -20,11 +20,14 @@
 //   parser plugin of its extension in that mode (lib/proof-parsers.cjs); a file that no plugin
 //   reads, or a parser that the machine lacks, is a finding that says to propose the standard
 //   track;
-// - a change that only adds or removes whitespace is no change of any kind.
+// - a change that only adds or removes whitespace is no change of any kind;
+// - a file that the change adds with the path and the bytes of a check of the stored
+//   acceptance lock is a locked check, proved against the sensitive areas only.
 // A finding has its fix on the first line, at most 100 characters, and the cause on the
 // lines after it, as the findings of lib/repository-settings.cjs have them.
 'use strict';
 
+const crypto = require('node:crypto');
 const git = require('./git.cjs');
 const { readQory } = require('./repository-settings.cjs');
 const secrets = require('./secrets.cjs');
@@ -64,11 +67,48 @@ module.exports = (lib) => {
   // proposalTrack returns what the track of the run and the approved proposal that context has
   // say about the fast track, as lib.approvedTrack returns it: null when the store has no
   // approved proposal, { fast: false, ... } for the standard track, else { fast: true, kind,
-  // change, text, lists }. track is the member track of inputs.json, or null without one.
+  // change, text, lists, locked }, with locked as lockedChecks returns it. track is the member
+  // track of inputs.json, or null without one.
   function proposalTrack(context, track) {
     // lib/plan.cjs joins lib after this file, so the call reads it from lib.
     const found = lib.approvedTrack(context, track);
-    return found && found.fast ? { ...found, lists: trackLists(context) } : found;
+    return found && found.fast
+      ? { ...found, lists: trackLists(context), locked: lockedChecks(context) } : found;
+  }
+
+  // lockedChecks returns { path, sha256 } of each check of the run's repository in the newest
+  // acceptance lock of context, or none: the checks that write-acceptance-checks committed
+  // before the change, which the proof leaves out when the change adds them with those bytes
+  // (lockedAdds).
+  function lockedChecks(context) {
+    let data = null;
+    try {
+      const got = context.newest('acceptance-lock', 'acceptance-lock.json');
+      data = got && JSON.parse(got.text);
+    } catch (error) {
+      if (error instanceof Missing || error instanceof SyntaxError) return [];
+      throw error;
+    }
+    return data && Array.isArray(data.checks) ? data.checks.filter((one) => one &&
+      one.repository === undefined && typeof one.path === 'string' &&
+      typeof one.sha256 === 'string').map((one) => ({ path: one.path, sha256: one.sha256 }))
+      : [];
+  }
+
+  // lockedAdds returns the set of the files that the change of ctx adds, absent at the base,
+  // with the bytes that locked, as lockedChecks returns it, gives their path: a locked check is
+  // no change of the kind. A changed file that was there at the base stays in the proof.
+  function lockedAdds(ctx, locked) {
+    const wanted = new Map(locked.map((one) => [one.path, one.sha256]));
+    const added = new Set();
+    if (!wanted.size) return added;
+    for (const change of fileChanges(ctx, ctx.base, ctx.head)) {
+      if (!ZERO.test(change.oldBlob) || !wanted.has(change.file)) continue;
+      const bytes = blob(ctx, change.blob);
+      if (bytes && crypto.createHash('sha256').update(bytes).digest('hex') ===
+        wanted.get(change.file)) added.add(change.file);
+    }
+    return added;
   }
 
   // The context of a proof: the checkout, the two commits and the changes between them.
@@ -391,7 +431,7 @@ module.exports = (lib) => {
   // folder of the run whose branch_base counts, as readStart of lib/start.cjs takes it: '.', the
   // working folder, by default.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
-    limits: bound = {}, folder = '.', branch = true }) {
+    limits: bound = {}, folder = '.', branch = true, locked = [] }) {
     if ((inputs === undefined || inputs === null) && !given) {
       throw new Missing('Give --inputs, or --base, to say where the commits of the run start.',
         ['The proof reads the start commit from qory.start_commits of inputs.json, or from ' +
@@ -423,7 +463,7 @@ module.exports = (lib) => {
     try {
       objects.verifyHistory({ top, env, base, head, merge, deadline });
       return proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
-        deadline, cut });
+        deadline, cut, locked });
     } catch (error) {
       if (error instanceof Missing && /ETIMEDOUT/.test(error.message)) {
         found.push(finding('Propose the standard track: the proof ran out of time.',
@@ -451,7 +491,7 @@ module.exports = (lib) => {
   // ids; it throws Forged for a blob that does not. With no commit since base, it proves the
   // change from the tree of cut, the branch_base of prove, when given.
   function proveRange({ top, env, base, merge, head, kind, lists, where, found, limits,
-    deadline, cut }) {
+    deadline, cut, locked = [] }) {
     const left = () => Math.max(1000, deadline - Date.now());
     const since = git.changedSince(Missing, top, env, base, head, left(), merge);
     const commits = merge ? git.commitsSince(Missing, top, env, base, head, merge, left()) : [];
@@ -469,32 +509,36 @@ module.exports = (lib) => {
       spent: false, areas: [], stopped: [],
       parsers: { dir: where.dir || parsers.PARSERS, leave: Boolean(where.leave) },
       programs: new Map() };
+    // A locked check that the change adds counts only for the sensitive areas.
+    const checks = lockedAdds(ctx, locked);
+    const own = paths.filter((file) => !checks.has(file));
     // A resolution may change nothing from the merge that qory started.
-    if (!paths.length && !merged) {
+    if (!own.length && !merged) {
       found.push(finding('Commit the change of the fast track: the commits since the base ' +
         'change no file.', `HEAD is ${head.slice(0, 12)}, the start commit is ` +
         `${base.slice(0, 12)}, and no commit lies between them.`));
       return { findings: found, count: 0, left: [], empty: true };
     }
-    if (paths.length > limits.files) {
+    if (own.length > limits.files) {
       found.push(finding('Propose the standard track: the change has too many files.',
-        `The change touches ${paths.length} files, and the fast track proves at most ` +
+        `The change touches ${own.length} files, and the fast track proves at most ` +
         `${limits.files}.`));
-      return { findings: found, count: paths.length, left: [], ...mark,
-        stopped: [`the change has ${paths.length} files, and the check reads at most ` +
+      return { findings: found, count: own.length, left: [], ...mark,
+        stopped: [`the change has ${own.length} files, and the check reads at most ` +
           `${limits.files}`] };
     }
     sensitive(ctx, found);
+    ctx.paths = own;
     if (!lists.kinds.includes(kind)) {
       found.push(finding('Propose the standard track: the fast track has no such kind.',
         `The kind ${quote(kind)} is none of the kinds that short-path.json and qory.yaml ` +
         'leave to the fast track.'));
-      return { findings: found, count: paths.length, left: [], areas: ctx.areas,
+      return { findings: found, count: own.length, left: [], areas: ctx.areas,
         stopped: ctx.stopped, ...mark };
     }
-    ctx.net = netChanges(ctx);
+    ctx.net = netChanges(ctx).filter((one) => !checks.has(one.file));
     PROOFS[kind](ctx, found);
-    return { findings: found, count: paths.length, left: [...ctx.left], areas: ctx.areas,
+    return { findings: found, count: own.length, left: [...ctx.left], areas: ctx.areas,
       stopped: ctx.stopped, ...mark };
   }
 
@@ -511,7 +555,7 @@ module.exports = (lib) => {
     const got = inputs ? readQory(cwd, inputs, env) : { problem: true };
     const lasting = got.problem ? null : lib.lastingFolders(got.qory);
     const names = lasting ? lib.trackFolders(track.change, lasting) : [];
-    const all = [{ name: '.', done: prove({ ...given, cwd, base }) },
+    const all = [{ name: '.', done: prove({ ...given, cwd, base, locked: track.locked || [] }) },
       ...names.map((name) => {
         const place = starts.namedFolder({ cwd, env }, inputs, name, 'the proof');
         return { name, done: prove({ ...given, cwd: place.cwd, folder: place.folder }) };

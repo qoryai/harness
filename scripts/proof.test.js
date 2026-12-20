@@ -6,6 +6,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -613,6 +614,48 @@ test('freeze: on the fast track it proves the commits, needs no build plan and c
   const refused = freeze(standard, '--plan');
   assert.equal(refused.status, 1, refused.out);
   assert.match(refused.out, NO_PLAN);
+});
+
+// storeLock writes version 1 of the acceptance lock, by a run of write-acceptance-checks, into
+// the pulled folder of run, with a check of each [path, bytes] of checks.
+function storeLock(run, checks) {
+  const folder = path.join(run.artifacts, 'acceptance-lock', 'main', 'v1');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'acceptance-lock.json'), JSON.stringify({
+    criteria: { version: 1 }, start_commit: run.base, commit: run.base,
+    checks: checks.map(([file, bytes], at) => ({ criterion: `ac-${at + 1}`, path: file,
+      sha256: crypto.createHash('sha256').update(bytes).digest('hex') })) }));
+  const index = JSON.parse(fs.readFileSync(path.join(run.artifacts, 'index.json'), 'utf8'));
+  index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'ver_l1', number: 1,
+      writer: { kind: 'run', run_id: 'run_0', workflow: 'write-acceptance-checks' }, files: [] }] });
+  fs.writeFileSync(path.join(run.artifacts, 'index.json'), JSON.stringify(index));
+}
+
+test('prove: a locked check that the change adds with its bytes is no change of the kind', () => {
+  const CHECK = 'exports.check = 1;\n';
+  const run = scene(BASE);
+  storeLock(run, [['tests/hours.check.js', CHECK], ['src/app.js', 'exports.a = 2;\n']]);
+  commit(run.dir, { 'tests/hours.check.js': CHECK }, 'checks');
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const got = prove(run);
+  passes(got);
+  assert.match(got.lines.at(-1), /^Passed: 1 changed path prove "a document"\.$/);
+  // A test file that no check of the lock has, a locked path with other bytes, and a locked
+  // path that the base has stay in the proof.
+  commit(run.dir, { 'tests/other.test.js': CHECK, 'tests/hours.check.js': 'exports.check = 2;\n',
+    'src/app.js': 'exports.a = 2;\n' });
+  const found = fails(prove(run), /^Take "tests\/other\.test\.js" out of the commits since the base/,
+    /^Take "tests\/hours\.check\.js" out of the commits since the base/, NOT_DOCUMENT);
+  assert.equal(found.length, 3);
+});
+
+test('freeze checks: on the fast track, outside write-acceptance-checks, it proves the commits', () => {
+  const run = scene(BASE, DOCUMENT, fastTrack(DOCUMENT) + COMMANDS);
+  commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
+  const head = sh(run.dir, 'rev-parse', 'HEAD');
+  fails(freeze(run, 'checks'), NOT_DOCUMENT);
+  assert.equal(sh(run.dir, 'rev-parse', 'HEAD'), head);
 });
 
 test('scope <step>: on the fast track it proves the commits, and an uncommitted change is a finding', () => {
