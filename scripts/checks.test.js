@@ -2833,11 +2833,15 @@ test('replies: a long new reply stays as written', () => {
 
 // ---- Ids ----------------------------------------------------------------------------------
 
-test('criteria: each id once, and a check of Demo: <title> or Tests', () => {
+test('criteria: each id once, and a check of Demo: <title>, Person or Tests', () => {
   fails(push(fixture(setCriterion('ac-4', { id: 'ac-3' })), 'acceptance-criteria'),
     /^Give each criterion of acceptance-criteria\.json a different id\. ac-3 is there twice\.$/);
   fails(push(fixture(setCriterion('ac-4', { check: 'Later' })), 'acceptance-criteria'),
-    /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>" or "Tests"\. The /);
+    /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>", "Person" or "Tests"/);
+  passes(push(fixture(setCriterion('ac-4', { check: 'Person' })), 'acceptance-criteria'));
+  // Catches: a check that only starts with Person, such as a note after it.
+  fails(push(fixture(setCriterion('ac-4', { check: 'Person: Sam' })), 'acceptance-criteria'),
+    /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>", "Person" or /);
 });
 
 test('criteria: a file that breaks a rule of the type check gets the fix line of that rule', () => {
@@ -2849,7 +2853,8 @@ test('criteria: a file that breaks a rule of the type check gets the fix line of
   };
   const at = (id) => (data) => data.criteria.find((one) => one.id === id);
   refused((data) => { at('ac-2')(data).check = 'Later'; },
-    'Set the check of ac-2 in acceptance-criteria.json to "Demo: <title>" or "Tests".',
+    'Set the check of ac-2 in acceptance-criteria.json to "Demo: <title>", "Person" or ' +
+      '"Tests".',
     'The check is "Later".');
   refused((data) => { at('ac-1')(data).id = 'ac-01'; },
     'Write /criteria/0/id of acceptance-criteria.json so that it matches its pattern.',
@@ -3831,6 +3836,9 @@ test('scenarios: planned demos and Shows: lines match both ways', () => {
     /^Add ac-2 to the Shows: line of scenario-1/);
   fails(push(fixture(['demo-scenarios.md', 'Shows: ac-3', 'Shows: ac-3, ac-4']), 'demo-scenarios'),
     /^Remove ac-4 from the Shows: line of scenario-2/);
+  // Any scenario may show a criterion that a member judges.
+  passes(push(fixture(['demo-scenarios.md', 'Shows: ac-3', 'Shows: ac-3, ac-4'],
+    setCriterion('ac-4', { check: 'Person' })), 'demo-scenarios'));
 });
 
 // ---- Proposal sources ---------------------------------------------------------------------
@@ -7658,7 +7666,7 @@ test('criteria: only the member removed marks a criterion removed', () => {
   const kept = fixture(setCriterion('ac-4',
     { text: 'Removed items stay in the list.', check: 'Later' }));
   fails(push(kept, 'acceptance-criteria'),
-    /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>" or "Tests"/);
+    /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>", "Person" or /);
   // A removed criterion keeps its text and its check as they were, and neither is checked.
   passes(push(fixture(setCriterion('ac-4', { removed: { reason: 'It ended.' } })),
     'acceptance-criteria'));

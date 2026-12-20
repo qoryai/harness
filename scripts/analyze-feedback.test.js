@@ -615,6 +615,14 @@ test('a comment that changes the words of a criterion that tests check is a fix 
     types: { 'acceptance-criteria': [{ data: JSON.stringify(removed) }] } });
   fails(gone, 'Set the sort of point p1 to question.');
   assert.ok(gone.lines.includes('  ac-4 is removed, so a member decides whether it comes back.'));
+  // A criterion that a member judges stays a question too.
+  const judged = JSON.parse(CRITERIA);
+  judged.criteria[3].check = 'Person';
+  const person = check(fix(), { notes,
+    types: { 'acceptance-criteria': [{ data: JSON.stringify(judged) }] } });
+  fails(person, 'Set the sort of point p1 to question.');
+  assert.ok(person.lines.includes('  A member judges ac-4, so a member decides the change of ' +
+    'its words.'), person.out);
   // A criterion whose change by a run a member undid: no record opens it again, so a member
   // decides the next change of its words. A record that the member kept changes nothing.
   const undid = check(fix(), { notes, types: undoTypes() });

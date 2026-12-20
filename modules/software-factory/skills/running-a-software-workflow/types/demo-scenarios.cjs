@@ -247,9 +247,9 @@ module.exports = (lib) => {
   // plannedDemos checks open, the scenarios that are not removed, against the criteria.
   function plannedDemos(run, open) {
     // writing-demo-scenarios (SKILL.md:38-39, 42: "with the title of the criteria's") and
-    // writing-specs (SKILL.md:49-50: "The demo scenario with that title shows the criterion"):
+    // writing-specs (SKILL.md:50-51: "The demo scenario with that title shows the criterion"):
     // each Demo: <title> is on the Shows: line of the one scenario with that title, and each ac-N
-    // on a Shows: line is planned so. Only
+    // on a Shows: line is planned so, or as Person, which any scenario may show. Only
     // checking-demo-scenarios (SKILL.md:35: "line of the scenario with that title")
     // states the match both ways.
     run.did('planned demos');
@@ -277,9 +277,11 @@ module.exports = (lib) => {
     for (const scenario of open) {
       for (const id of scenario.shows) {
         const criterion = byId.get(id);
-        if (!criterion || criterion.removed || criterion.check !== `Demo: ${scenario.title}`) {
+        if (!criterion || criterion.removed || (criterion.check !== `Demo: ${scenario.title}` &&
+          criterion.check !== 'Person')) {
           run.find(`Remove ${idOf(id)} from the Shows: line of ${idOf(scenario.id)}.\nThe ` +
-            `criteria do not plan ${id} as "Demo: ${scenario.title}".${whole(scenario.id)}`);
+            `criteria do not plan ${id} as "Demo: ${scenario.title}" or as Person.` +
+            whole(scenario.id));
         }
       }
     }

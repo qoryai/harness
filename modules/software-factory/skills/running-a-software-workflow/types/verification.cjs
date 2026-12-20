@@ -4,10 +4,11 @@
 // present and is the version of the acceptance criteria that the lock that qory ran locks,
 // each live criterion of that version is in matrix once (criteriaVersion of lib/build.cjs),
 // and, in a check, no state is above the record that the verb matrix wrote, each evidence and
-// proof is the record's, and each failed scenario of that record is in failed_scenarios. The
-// state person and sensitive_areas, which matrix does not write yet, are refused. In a push, a met
-// criterion with a demo check needs demo evidence that shows it met, with that proof, as
-// matrix judges it. For a
+// proof is the record's, and each failed scenario of that record is in failed_scenarios. A
+// criterion has the state person exactly when its check is Person. sensitive_areas, which
+// matrix does not write yet, is refused. In a push, a met criterion with a demo check needs
+// demo evidence that shows it met, with that proof, and a criterion with the check Person the
+// proof and evidence that the demo evidence gives it, as matrix judges them. For a
 // work item with no acceptance criteria (changeDescription of lib/build.cjs), no criteria are
 // read, and only the record of matrix --no-criteria is compared.
 'use strict';
@@ -18,12 +19,13 @@ const { isDeepStrictEqual } = require('node:util');
 
 module.exports = (lib) => {
   const { COMMIT, MATRIX_RECORD, byDemo, changeDescription, characters, criteriaVersion,
-    isObject, jsonFile, paths, short } = lib;
+    forPerson, isObject, jsonFile, paths, short } = lib;
 
   const FILE = 'verification.json';
 
 
-  // A state, from the highest: the record of matrix is the ceiling of the file.
+  // A state, from the highest: the record of matrix is the ceiling of the file. person has no
+  // rank: the state of a criterion with the check Person is person, and no other is.
   const RANK = { met: 2, not_met: 1 };
 
   // criteriaOnce checks that each live criterion is in matrix exactly once, and that each
@@ -95,7 +97,8 @@ module.exports = (lib) => {
       const got = rows.get(row.criterion);
       if (!got) {
         run.find(`Run matrix again.\nThe record of matrix has no result for ${row.criterion}.`);
-      } else if (RANK[row.state] > RANK[got.state]) {
+      } else if (RANK[row.state] > RANK[got.state] ||
+        (row.state !== got.state && [row.state, got.state].includes('person'))) {
         run.find(`Set the state of ${row.criterion} in ${FILE} to ${got.state}, or run matrix ` +
           `again.\nThe record of matrix has ${row.criterion} as ${got.state}.`);
       } else if (row.evidence !== got.evidence) {
@@ -111,8 +114,9 @@ module.exports = (lib) => {
   // demoRows finds, in a push, each met row of a criterion of live with the check
   // `Demo: <title>` whose demo evidence in the push store does not show it met on
   // target_version with the row's proof, as byDemo of lib/demo-evidence.cjs judges it for
-  // matrix; a not met row of such a criterion with proof other than its failed demo's; and
-  // proof on a row of a criterion of live with no demo check. The record of matrix is in the
+  // matrix; a not met row of such a criterion with proof other than its failed demo's; a row
+  // of a criterion with the check Person with other proof or evidence than forPerson gives;
+  // and proof on a row of a criterion of live with no such check. The record of matrix is in the
   // session, so the push judges the evidence again. It runs whatever criteria_version is: a
   // row of a criterion that live lacks is not judged here. A target_version that is no commit
   // id is a finding already, so it judges nothing then.
@@ -122,8 +126,17 @@ module.exports = (lib) => {
     const demos = new Map(live.map((one) => [one.id, /^Demo: (.+)$/.exec(one.check || '')]));
     const wrong = (row) => `Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not ` +
       'the film or picture of its demo.';
+    const people = new Set(live.filter((one) => one.check === 'Person').map((one) => one.id));
     for (const row of data.matrix) {
       const demo = demos.get(row.criterion);
+      if (people.has(row.criterion)) {
+        const got = forPerson(run.context, row.criterion, data.target_version);
+        if (row.evidence !== got.text || !sameProof(row, got.proof)) {
+          run.find(`Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not the ` +
+            'film or pictures of the scenarios that show it.');
+        }
+        continue;
+      }
       if (!demo) {
         if (demos.has(row.criterion) && row.proof) {
           run.find(`Remove the proof of ${row.criterion} from ${FILE}, or run matrix again.\n` +
@@ -150,6 +163,22 @@ module.exports = (lib) => {
     }
   }
 
+  // persons finds each row of matrix whose state is person and whose criterion's check in live
+  // is not Person, and each row of a criterion with the check Person whose state is another:
+  // a member judges that criterion, and only that one.
+  function persons(run, matrix, live) {
+    const people = new Set(live.filter((one) => one.check === 'Person').map((one) => one.id));
+    for (const row of matrix) {
+      if (people.has(row.criterion) && row.state !== 'person') {
+        run.find(`Set the state of ${row.criterion} in ${FILE} to person, or run matrix ` +
+          `again.\nIts check is Person, so a member judges it.`);
+      } else if (!people.has(row.criterion) && row.state === 'person') {
+        run.find(`Set the state of ${row.criterion} in ${FILE} to met or not_met, or run matrix ` +
+          'again.\nOnly a criterion with the check Person has the state person.');
+      }
+    }
+  }
+
   // verification reads the criteria first: a finding of that read is the one finding, so that
   // the line for a member comes before any finding of the format.
   function verification(run, files) {
@@ -168,15 +197,11 @@ module.exports = (lib) => {
         `${short(data.target_version, 80)}, and a full id is 40 or 64 lower-case hexadecimal ` +
         'digits.');
     }
-    // shortcut: a row for a person and sensitive_areas come with their own pieces of work;
-    // until then only matrix's members pass.
+    // shortcut: sensitive_areas comes with its own piece of work; until then only matrix's
+    // members pass.
     run.did('members of matrix');
     if (data.sensitive_areas !== undefined) {
       run.find(`Remove sensitive_areas from ${FILE}.\nmatrix writes none.`);
-    }
-    for (const row of data.matrix.filter((one) => one.state === 'person')) {
-      run.find(`Set the state of ${row.criterion} in ${FILE} to met or not_met, or run matrix ` +
-        'again.\nmatrix writes no state person.');
     }
     if (described) {
       aboveRecord(run, data, '--no-criteria');
@@ -208,6 +233,7 @@ module.exports = (lib) => {
     }
     if (!snapshotless || data.criteria_version === judged.number) {
       criteriaOnce(run, data.matrix, live);
+      persons(run, data.matrix, live);
     }
     aboveRecord(run, data);
     demoRows(run, data, live);

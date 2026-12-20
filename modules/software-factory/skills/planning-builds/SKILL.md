@@ -35,7 +35,7 @@ The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`, at most 7 deliv
   one reviewer reads. Never join unrelated changes to stay within 7.
 - **Criteria:** `AC-<N>, "<the criterion's first sentence>"` without its full stop,
   with `; ` between two criteria, and never write an id alone, such as `AC-1` or `ac-1`.
-  Each criterion that is not removed is in a row.
+  Each criterion that is not removed is in a row; one planned as `Person` is in none.
 - **Files:** the paths that the change may write, joined by commas, in one folder of the
   run; a folder ends in `/`.
 - **Check:** one value, so a row has criteria of one check: for `Tests` criteria, their test

@@ -165,6 +165,9 @@ module.exports = (lib) => {
           const value = /^[a-z]+-[0-9]+$/.test(entry.id) ? entry.id.toUpperCase() : entry.id;
           run.find(`Remove ${shown(value, 40)} from ${name} of ${FILE}.\nThe acceptance ` +
             `criteria have no such criterion that is not removed.${full(value, 40)}${more}`);
+        } else if (criterion.check === 'Person') {
+          run.find(`Remove ${idOf(criterion.id.toUpperCase())} from ${name} of ${FILE}.\nIt is ` +
+            `planned as Person: a member judges it, so no deliverable lists it.${more}`);
         } else if (entry.form) {
           const wrong = wrongWords(entry.quoted, criterion, `${name} of ${FILE}`);
           if (wrong) run.find(wrong + more);
@@ -172,7 +175,8 @@ module.exports = (lib) => {
       }
       // The kinds of check of the criteria of the row, each with its first criterion.
       const kinds = new Map();
-      for (const criterion of row.criteria.map((entry) => byId.get(entry.id)).filter(Boolean)) {
+      for (const criterion of row.criteria.map((entry) => byId.get(entry.id))
+        .filter((one) => one && one.check !== 'Person')) {
         if (!kinds.has(checkKind(criterion))) kinds.set(checkKind(criterion), criterion);
       }
       if (kinds.size > 1) {
@@ -182,7 +186,7 @@ module.exports = (lib) => {
           `${planned.at(-1)}.${more}`);
       }
     });
-    for (const criterion of live) {
+    for (const criterion of live.filter((one) => one.check !== 'Person')) {
       const id = criterion.id.toUpperCase();
       const listed = rows.filter((row) => row.criteria.some((entry) => entry.id === criterion.id));
       if (!listed.length) {

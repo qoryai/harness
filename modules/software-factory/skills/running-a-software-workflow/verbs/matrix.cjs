@@ -22,7 +22,10 @@
 // results cannot be proved. A record of a second run is never a first record. A criterion with a
 // demo check reads the newest demo-evidence of the scenario with that title, which counts only when
 // a Record demos session pushed it and, for a film or pictures, its media version
-// (lib/demo-evidence.cjs); its proof is that film, or the last reached picture.
+// (lib/demo-evidence.cjs); its proof is that film, or the last reached picture. A criterion
+// with the check Person has the state person, which a member judges: its proof is the film, else
+// each reached picture, of each scenario of the approved demo scenarios that shows it, and with
+// none the line "No picture or film shows it." (forPerson of lib/demo-evidence.cjs).
 // failed_scenarios has each scenario whose newest demo-evidence that counts on that commit did
 // not pass, with the cause, also one that no criterion rests on. The rows
 // are judged against the version of the acceptance criteria that the lock that qory ran locks,
@@ -71,7 +74,7 @@ function familyOf(id) {
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
   const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, byDemo,
-    cut, criteriaVersion, failedScenarios, isObject, liveLocks, lockDoc, parseJson,
+    cut, criteriaVersion, failedScenarios, forPerson, isObject, liveLocks, lockDoc, parseJson,
     writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
@@ -285,10 +288,16 @@ module.exports = (lib) => {
           : `Version ${approved} is the approved one, not ${number}.`]);
     }
     // The demo evidence is pulled once, for a criterion with a demo check and for the failed
-    // scenarios, before matrix writes a file.
+    // scenarios, before matrix writes a file; with a criterion with the check Person, the demo
+    // scenarios first, whose Shows: lines name the scenarios that show it.
     let demos;
     const evidence = () => {
-      if (demos === undefined) demos = pulled('demo-evidence', true);
+      if (demos === undefined) {
+        if (live.some((one) => one.check === 'Person')) {
+          pull(io, 'demo-scenarios', null, 'matrix');
+        }
+        demos = pulled('demo-evidence', true);
+      }
       return demos;
     };
     // Each record counts only with its results in the step results of the run. An app that
@@ -323,9 +332,11 @@ module.exports = (lib) => {
     const causes = new Map();
     for (const criterion of live) {
       const demo = /^Demo: (.+)$/.exec(criterion.check || '');
+      const person = criterion.check === 'Person';
       let got;
-      const first = demo ? null : down('first');
-      if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
+      const first = demo || person ? null : down('first');
+      if (person) got = forPerson(evidence(), criterion.id, commit);
+      else if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
       else if (first) got = { state: 'not_met', text: TEXT.app, causes: [first] };
       else if (record) {
         got = withSecond(byTests(record.checks, criterion.id, locked), runs, record.checks,
@@ -348,10 +359,10 @@ module.exports = (lib) => {
     }
     writeDraft(io, call, { lock: number, number: judged.number, matrix, demos: evidence(),
       causes });
-    const met = matrix.filter((row) => row.state === 'met').length;
+    const count = (state) => matrix.filter((row) => row.state === state).length;
     io.print(matrix.filter((row) => causes.has(row.criterion)).map((row) =>
       [`Fix ${row.criterion} in Build: ${row.evidence}`, ...causes.get(row.criterion)].join('\n')),
-    `${met} met, ${matrix.length - met} not met at ${commit.slice(0, 8)}.`);
+    `${count('met')} met, ${count('not_met')} not met at ${commit.slice(0, 8)}.`);
     return 0;
   }
 

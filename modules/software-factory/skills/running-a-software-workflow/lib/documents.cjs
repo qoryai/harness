@@ -42,7 +42,7 @@ module.exports = (lib) => {
   // idHistory checks that each id is there once, and against the newest version: an id stays, a
   // removed id stays removed, unless previous.back, when it has one, returns true for it, and
   // a new id takes a number above the highest:
-  // writing-specs (SKILL.md:51-52: "kept in every later version") and
+  // writing-specs (SKILL.md:52-53: "kept in every later version") and
   // writing-demo-scenarios (SKILL.md:48-51: "An id is `scenario-` and a number"). kind is the
   // word for one item, such as "criterion".
   function idHistory(run, file, kind, current, previous) {

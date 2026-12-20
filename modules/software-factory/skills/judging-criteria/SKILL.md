@@ -45,7 +45,8 @@ verification, `qory.start_artifacts`, one of the two files of `<start>`, or the
 ## Lowering a state
 
 You lower a state and never raise one. A row with `met` whose evidence does not show the
-criterion is one finding. A row with `not_met` stays as it is. The finding is `blocking`.
+criterion is one finding. A row with `not_met` or `person` stays as it is: a member judges
+a row with `person` at the gate. The finding is `blocking`.
 
 ## How a criterion is quoted
 

@@ -1,5 +1,6 @@
-// The demo evidence that judges a criterion with the check `Demo: <title>`: matrix in the
-// session, and the push check of verification outside it, judge alike. Only the newest
+// The demo evidence that judges a criterion with the check `Demo: <title>`, and that shows one
+// with the check Person: matrix in the session, and the push check of verification outside
+// it, judge alike. Only the newest
 // demo-evidence version of a scenario counts, and only when a Record demos session pushed it;
 // matrix never falls back to an older version. A film or pictures count only when the
 // evidence's media version is in index.json, counts (neither withdrawn nor cancelled), and a
@@ -137,5 +138,33 @@ module.exports = (lib) => {
     return { state: 'met', proof };
   }
 
-  return { MEDIA, RECORD_DEMOS, byDemo, failedScenarios };
+  // The evidence of a criterion with the check Person that no film or picture shows.
+  const UNSHOWN = 'No picture or film shows it.';
+
+  // picturesOf returns the proof of each step of one, an entry of demosOf, whose picture film
+  // took when the step was reached, in the order of the steps.
+  const picturesOf = ({ scenario, data }) => data.steps.filter(isObject).flatMap((step) => {
+    const file = `${scenario}-step-${step.step}.png`;
+    const reached = Array.isArray(step.frames) && step.frames.some((one) => isObject(one) &&
+      one.at === 'reached' && one.file === file);
+    return reached ? [{ type: MEDIA.pictures, file }] : [];
+  });
+
+  // forPerson returns { state: 'person', proof } of the criterion id, which has the check
+  // Person: the film, else each reached picture, of each scenario of the approved demo
+  // scenarios with id on its Shows: line, from its newest demo-evidence that a Record demos
+  // session pushed on commit and whose media shows, passed or not. With none, it returns the
+  // text UNSHOWN and no proof. A member judges the criterion, so no evidence makes it a fault.
+  function forPerson(context, id, commit) {
+    const version = lib.approved(context, 'demo-scenarios', 'demo-scenarios.md');
+    const shown = new Set((version ? lib.scenarios(version.text) : [])
+      .filter((one) => one.id && !one.removed && one.shows.includes(id)).map((one) => one.id));
+    const proof = demosOf(context).filter((one) => shown.has(one.scenario) &&
+      recorded(one.version) && one.data.commit === commit && MEDIA[one.data.evidence] &&
+      shows(context, one))
+      .flatMap((one) => (one.data.evidence === 'film' ? proofOf(one) : picturesOf(one)));
+    return proof.length ? { state: 'person', proof } : { state: 'person', text: UNSHOWN };
+  }
+
+  return { MEDIA, RECORD_DEMOS, byDemo, failedScenarios, forPerson };
 };

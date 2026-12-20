@@ -46,7 +46,8 @@ applies, `removed`.
   or CI, also when the ticket asks for it. Write a criterion only on what the product does
   for its users, and mark a stored criterion on internal work removed, as Ids lists.
 - **Check:** `Demo: <title>` for each criterion that a person can see on a screen, at least
-  one when the ticket changes a screen, else `Tests`. The demo scenario with that title
+  one when the ticket changes a screen; `Person` for one that no test or film can decide,
+  such as whether a text reads clearly; else `Tests`. The demo scenario with that title
   shows the criterion, and criteria that one scenario shows share a title.
 - **Ids:** `ac-` and a number from 1 to 9999 with no leading zero, kept in every later
   version. A new criterion takes the number after the highest. A criterion that no longer
