@@ -554,7 +554,7 @@ is `{track: fast-track}`.
 A run can write in more than one folder. A folder is the checkout of a change request that
 `qory.change_requests` of `inputs.json` lists: the working folder, `.`, or
 `.qory/change-requests/<name>`, where `<name>` is the `name` of its entry
-(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:489-508`). A run with one
+(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:495-514`). A run with one
 folder works as if this section did not exist. This section cites qory at commit `a3104571`.
 
 ### Lasting and named folders, files and commands

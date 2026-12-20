@@ -5341,9 +5341,8 @@ test('verification: in a check, no state is above the record of matrix', () => {
     doc.matrix[3].evidence = 'An order export is fast.';
   }))), 'Set the evidence of ac-4 in verification.json to the record\'s, or run matrix ' +
     'again.\nThe record of matrix has other evidence for ac-4.');
-  // The state person of a criterion with a demo check, and sensitive_areas, which matrix
-  // does not write, are refused, in a push too. In a check, the record of matrix has ac-3 as
-  // not_met too.
+  // The state person of a criterion with a demo check is refused, in a push too. In a check,
+  // the record of matrix has ac-3 as not_met too.
   const notPerson = 'Set the state of ac-3 in verification.json to met or not_met, or run ' +
     'matrix again.\nOnly a criterion with the check Person has the state person.';
   const asPerson = verificationFile(verified((doc) => { doc.matrix[2].state = 'person'; }));
@@ -5352,11 +5351,29 @@ test('verification: in a check, no state is above the record of matrix', () => {
   assert.deepEqual(both.lines.slice(0, -1), [notPerson, 'Set the state of ac-3 in ' +
     'verification.json to not_met, or run matrix again.\nThe record of matrix has ac-3 as ' +
     'not_met.'].flatMap(printed), both.out);
-  for (const mode of [check, push]) {
-    exactly(mode(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
-      doc.sensitive_areas = [];
-    }))), 'Remove sensitive_areas from verification.json.\nmatrix writes none.');
-  }
+  // sensitive_areas is the record's: an empty list is none, and an area or a file that is
+  // left out or added is refused.
+  // Catches: a session that drops an area of the record, or adds one that matrix did not find.
+  const areas = [{ area: 'dependencies', files: ['package.json', 'package-lock.json'] }];
+  const withAreas = (record) => { record.sensitive_areas = clone(areas); };
+  passes(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.sensitive_areas = [];
+  }))), 'verification');
+  passes(check(recorded(fixture(), withAreas), 'verification', verificationFile(verified(
+    (doc) => { doc.sensitive_areas = clone(areas); }))), 'verification');
+  const otherAreas = 'Set sensitive_areas of verification.json to the record\'s, or run matrix ' +
+    'again.\nThe record of matrix has other sensitive areas or files.';
+  exactly(check(recorded(fixture(), withAreas), 'verification', file), otherAreas);
+  exactly(check(recorded(fixture(), withAreas), 'verification', verificationFile(verified(
+    (doc) => { doc.sensitive_areas = [{ area: 'dependencies', files: ['package.json'] }]; }))),
+  otherAreas);
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.sensitive_areas = clone(areas);
+  }))), otherAreas);
+  // A push has no record: the field passes its schema.
+  passes(push(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.sensitive_areas = clone(areas);
+  }))), 'verification');
   // A criterion that the record lacks has no result.
   exactly(check(recorded(fixture(), (record) => { record.matrix.pop(); }), 'verification', file),
     'Run matrix again.\nThe record of matrix has no result for ac-4.');

@@ -13,10 +13,25 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   type on the verified commit. A row has `proof`, `evidence`, or both. For a criterion with
   a demo check, the proof is the film of its scenario, or for pictures the last reached
   picture. The verification schema is qory's, with the states `met`, `not_met` and `person`
-  and the optional `sensitive_areas`; `matrix` writes no `sensitive_areas`, and the check of
-  a verification refuses it. A push refuses `proof` on a row whose criterion has neither a
-  demo check nor the check `Person`, and on a row that is not met unless it is the proof of
-  its failed demo.
+  and the optional `sensitive_areas`. A push refuses `proof` on a row whose criterion has
+  neither a demo check nor the check `Person`, and on a row that is not met unless it is the
+  proof of its failed demo.
+- The verification lists the sensitive areas that the change touches, on every track.
+  `matrix` matches each file that differs between the tree of `qory.branch_base` and HEAD,
+  in the working folder and in each folder of `qory.change_requests` as `<name>: <path>`,
+  both paths of a rename, against the sensitive areas of `short-path.json` with
+  `add_sensitive_areas` and `remove_sensitive_areas` of `qory.yaml`. After a merge of the
+  base with conflicts, the base is the head of the merged base. It writes
+  `sensitive_areas`, a list of `{area, files}`, to the verification and its record, and none
+  when no area is touched. With no `qory.branch_base`, or a checkout that lacks the base, it
+  writes nothing, and the session stops the run with "The run could not list the sensitive
+  areas of the change." The check of a verification refuses `sensitive_areas` other than
+  the record's. The pull request's description that `report-build` writes starts with "##
+  Sensitive areas", then each area's name with its files as code spans, at most 50, and
+  "and N more" for the rest, before the writer's text. Each area lists the same number of
+  files, fewer when needed, so that the part has at most 4000 characters; it has no such
+  part when no area is touched. It reads the bases from `inputs.json` of the harness home,
+  as `matrix` does.
 - A criterion may have the check `Person`: one that no test or film can decide, which a
   member judges at the gate. `matrix` writes it with the state `person`, which blocks
   nothing and sends nothing back to Build. Its proof is the film, else each reached picture,
