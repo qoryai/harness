@@ -1875,8 +1875,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   planned change of the build plan that the build ledger does not list as done, in the order
   of the plan, then fixes each open finding: the findings of `open-findings.json` in the
   inputs folder, which qory writes from the last round of review, the `blocking` ones first,
-  and, after Verify returned the work item, each `not_met` row of the verification and each
-  point of the verdict that `work-item show` lists in `inputs` with `"from": "return"`,
+  and, after Verify returned the work item, each point of the verdict that `work-item show`
+  lists in `inputs` with `"from": "return"`,
   numbered `f<N>` after the highest id of the review. Each is one step of the build ledger,
   `deliverable:d-<N>` or `fix:f<N>`. A step starts `software-developer` at most twice and
   `software-debugger` once; after each start, the session runs `scope`, `run lint`,
@@ -2488,7 +2488,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   <path>`, and exit 3 for a file with no `qory` or `qory.harness_extensions` member; without
   it, from `.qory/harness-report.json`. qory sets Claude Code's `BASH_MAX_TIMEOUT_MS` to 60
   minutes, and every command of a call stops 60 seconds before that cap, so the call still
-  writes its record and its red line.
+  writes its record and its red line. This needs a qory that sets `BASH_MAX_TIMEOUT_MS`.
 - The check runners read the start of the run from `inputs.json`: `scope` and `freeze`
   take the base from `qory.start_commits`, and `run`, `probe`, `scope` and `freeze` read
   the build plan from `qory.start_artifacts`, or from the folder of the new option
@@ -2898,6 +2898,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   at <commit>." The check of a verification compares each evidence and proof with the
   record of `matrix`, and a push compares the proof of each met demo row with the demo
   evidence.
+- The schema of `acceptance-criteria.json` takes only `Tests`, `Person` or `Demo: <title>`
+  as the `check` of a criterion, as qory's contract does.
 - `fault.json` has a required `module` beside `reason`: the name of the module whose code
   wrote the fault, so the log of a stopped run shows where the defect is. The end check and
   the end gate write `core`, the app check of `software-factory` writes `software-factory`,
@@ -4757,10 +4759,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `not_verified` of the verification: `matrix` no longer writes it, and the schema has no
   such member.
-- The finding that `implement-plan` made of each row of the verification that is not met.
-  qory raises that finding, with the cause as its proof, and `findings open` prints it, so
-  Build no longer gets each criterion twice. A fix of the finding "Acceptance criterion
-  <ac-N> is not met." still runs `run locked <ac-N>` first.
 
 - The setting `install_command` of `harness.extensions.software-factory`: `commands.install`
   of `qory.yaml` takes its place. The module rows of the kinds `lint`, `types`, `build`,
