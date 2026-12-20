@@ -12,7 +12,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   factory may have `proof`, a list of `{type, file}`: a file of a version of that artifact
   type on the verified commit. A row has `proof`, `evidence`, or both. For a criterion with
   a demo check, the proof is the film of its scenario, or for pictures the picture of the
-  last step that the demo reached. The verification schema is qory's, with the states
+  last step that passed. The verification schema is qory's, with the states
   `met`, `not_met` and `person` and the optional `sensitive_areas`; `matrix` writes neither
   `person` nor `sensitive_areas` yet.
 - Each check of the acceptance lock has `observed`: one sentence, written when the check is

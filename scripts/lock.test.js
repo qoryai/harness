@@ -4418,6 +4418,22 @@ function twoRoot(edit = () => {}, change = (doc) => doc, plan = true) {
     (doc) => { TWO(doc); edit(doc); });
 }
 
+test('a new lock adds observed to a kept check of a lock that has none', () => {
+  // Catches: a gate that counts a check that gains observed as a new check, so that a lock
+  // written before observed must run its kept checks again.
+  const bare = (doc) => {
+    doc.checks.forEach((check) => { delete check.observed; });
+    return doc;
+  };
+  const changed = twoLock(2, REWORDED);
+  changed.checks[0].sha256 = sha('the new check');
+  changed.checks[0].path = 'checks/corrected-reply-2.check.ts';
+  changed.checks[0].command = 'npm test -- checks/corrected-reply-2.check.ts';
+  for (const result of both(() => twoRoot(REWORDED, bare), changed)) {
+    assert.equal(result.status, 0, result.out);
+  }
+});
+
 test('a new lock keeps the check of each criterion that did not change', () => {
   // ac-4 changes, so its check and its hash change; the check of ac-2 stays as it is.
   const changed = twoLock(2, REWORDED);

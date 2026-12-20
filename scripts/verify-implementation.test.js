@@ -772,7 +772,7 @@ test('matrix: a green locked check is met with its observed line, and a demo wit
       ...(proof ? { proof } : {}) })), failed_scenarios: [] });
 });
 
-test('matrix: a lock with no observed line gives a plain line, and the last reached picture is the proof', () => {
+test('matrix: a lock with no observed line gives a plain line, and the last passed picture is the proof', () => {
   const lock = { checks: [{ criterion: 'ac-4', path: 'tests/ac-4.test.js', sha256: LOCKED_SHA,
     command: 'node t.js', failed_with: 1 }] };
   const evidence = { ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], steps: [
@@ -841,8 +841,9 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
   // The row has the step, the class and the finding that Build reads, with no hidden character.
   assert.equal(doc.matrix[2].evidence,
     'The demo of scenario-2 failed in step 2 (setup): The app did not start.');
-  // The failed scenario's media shows: its proof is the picture of its last reached step.
-  assert.deepEqual(doc.matrix[2].proof, [{ type: 'screenshot', file: 'scenario-2-step-2.png' }]);
+  // The failed scenario's media shows: its proof is the picture of its last passed step, as
+  // a demo that fails in a step keeps no picture of it.
+  assert.deepEqual(doc.matrix[2].proof, [{ type: 'screenshot', file: 'scenario-2-step-1.png' }]);
   // The evidence of a failed check names no check, path, exit code or count.
   assert.equal(doc.matrix[3].evidence, 'Its tests failed.');
   assert.equal('proof' in doc.matrix[3], false);
@@ -2062,7 +2063,7 @@ test('the skill starts no reviewer and records no verdict: the review session ru
   // A criterion that the run cannot prove stops the run as a fault, with the cause.
   assert.ok(oneLine(WORKFLOW).includes('With 3 and the first line "Report to a member: the run ' +
     'could not prove <ac-N>.", stop the run as "Failures" of `running-a-workflow` lists, with ' +
-    '"The run could not prove <ac-N>: <the second line>".'));
+    '"The run could not prove <ac-N>: <the second line>", cut to 500 characters.'));
   assert.doesNotMatch(oneLine(WORKFLOW), /qory writes the findings/);
   // The limit of the verdict is in modules/core/hooks/tool-guard.cjs: a skill has none.
   assert.doesNotMatch(WORKFLOW, /shortcut:/);

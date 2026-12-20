@@ -90,10 +90,11 @@ module.exports = (lib) => {
   }
 
   // proofOf returns the proof of one, an entry of demosOf whose media shows, as the verification
-  // row has it: its film, or for pictures the picture of its last reached step.
+  // row has it: its film, or for pictures the picture of its last passed step. A demo that
+  // fails in a step keeps only the pictures before it (verbs/film.cjs).
   function proofOf({ scenario, data }) {
     if (data.evidence === 'film') return [{ type: MEDIA.film, file: `${scenario}.mp4` }];
-    const reached = data.steps.filter((one) => isObject(one) && one.verdict !== 'not-reached')
+    const reached = data.steps.filter((one) => isObject(one) && one.verdict === 'passed')
       .flatMap((one) => (Array.isArray(one.frames) ? one.frames : []))
       .filter((frame) => isObject(frame) && frame.at === 'reached' && frame.file);
     return reached.length ? [{ type: MEDIA.pictures, file: reached[reached.length - 1].file }]
