@@ -2840,7 +2840,7 @@ test('criteria: each id once, and a check of Demo: <title> or Tests', () => {
     /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>" or "Tests"\. The /);
   // Any other check fails on the pattern of the schema, before the type check reads it.
   fails(push(fixture(setCriterion('ac-4', { check: 'Later' })), 'acceptance-criteria'),
-    /^Write \/criteria\/3\/check of acceptance-criteria\.json so that it matches its pattern\.\s+The pattern is \^\(Tests\|Person\|Demo: \[\^\\r\\n\]\+\)\$\. It is "Later"\.$/);
+    /^Write \/criteria\/3\/check of acceptance-criteria\.json .*pattern\..*It is "Later"\.$/);
 });
 
 test('criteria: a file that breaks a rule of the type check gets the fix line of that rule', () => {

@@ -1876,36 +1876,35 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   of the plan, then fixes each open finding: the findings of `open-findings.json` in the
   inputs folder, which qory writes from the last round of review, the `blocking` ones first,
   and, after Verify returned the work item, each point of the verdict that `work-item show`
-  lists in `inputs` with `"from": "return"`,
-  numbered `f<N>` after the highest id of the review. Each is one step of the build ledger,
-  `deliverable:d-<N>` or `fix:f<N>`. A step starts `software-developer` at most twice and
-  `software-debugger` once; after each start, the session runs `scope`, `run lint`,
-  `run types`, `run build` and the targeted checks of the step, and with every check green,
-  `freeze` commits the step and `step end done` records it. After a third red attempt,
-  `step end failed` records the step with its 3 attempts, so it stays open in the build
-  ledger and the build report, and the session ends with no point and starts no later step.
-  When the session ran no `step end done`, the run has no commit, and the session ends with
-  one `run_again` point, "The run stopped, because the checks still fail after 3 changes to
-  <the step>.", and `changes-requested`, so the next round builds the step again. A writer's
-  line `Blocked: needs a change to the build plan: <the change>` makes the session change
-  the build plan, and `checks.cjs report` accepts that line. A screen change with no demo
-  and a criterion that the writer cannot meet send Build back to its plan, as the entry on
-  the go-back above lists.
-  Any other `blocked` report ends the run as "Failures" of `running-a-workflow` lists.
-  Before the steps, the session withdraws the demo script of each demo scenario that a
-  rework of Shape removed, approved ones too, with
+  lists in `inputs` with `"from": "return"`, numbered `f<N>` after the highest id of the
+  review. Each is one step of the build ledger, `deliverable:d-<N>` or `fix:f<N>`. A step
+  starts `software-developer` at most twice and `software-debugger` once; after each start,
+  the session runs `scope`, `run lint`, `run types`, `run build` and the targeted checks of
+  the step, and with every check green, `freeze` commits the step and `step end done`
+  records it. After a third red attempt, `step end failed` records the step with its 3
+  attempts, so it stays open in the build ledger and the build report, and the session ends
+  with no point and starts no later step. When the session ran no `step end done`, the run
+  has no commit, and the session ends with one `run_again` point, "The run stopped, because
+  the checks still fail after 3 changes to <the step>.", and `changes-requested`, so the
+  next round builds the step again. A writer's line
+  `Blocked: needs a change to the build plan: <the change>` makes the session change the
+  build plan, and `checks.cjs report` accepts that line. A screen change with no demo and a
+  criterion that the writer cannot meet send Build back to its plan, as the entry on the
+  go-back above lists. Any other `blocked` report ends the run as "Failures" of
+  `running-a-workflow` lists. Before the steps, the session withdraws the demo script of
+  each demo scenario that a rework of Shape removed, approved ones too, with
   `qory artifact push demo-script --name <scenario> --withdraw`. It skips a name with no
-  version outside cancelled runs, one already withdrawn and one that a member
-  uploaded, and writes "<scenario>: removed by Shape, still on the gate" for each such
-  upload and each withdrawal that exits with 4. After the last step, and after a step that
-  fails, the session starts `submission-writer` and runs `checks.cjs report-build`, which
-  writes `build-report.md` and the outbox file `pull-request.json`, which qory pushes, then
-  runs `check build-report` and pushes `build-report`, as `review-implementation` does. A
-  stop on the build plan runs none of these, and neither does a session that ran no
-  `step end done`, because qory opens a pull request only from the commits of the run.
-  `submission-writer` describes what the round built, also after a step that fails. When the
-  end check fails three times, the session records `escalate`, as every workflow does. The
-  session starts no reviewer.
+  version outside cancelled runs, one already withdrawn and one that a member uploaded, and
+  writes "<scenario>: removed by Shape, still on the gate" for each such upload and each
+  withdrawal that exits with 4. After the last step, and after a step that fails, the
+  session starts `submission-writer` and runs `checks.cjs report-build`, which writes
+  `build-report.md` and the outbox file `pull-request.json`, which qory pushes, then runs
+  `check build-report` and pushes `build-report`, as `review-implementation` does. A stop on
+  the build plan runs none of these, and neither does a session that ran no `step end done`,
+  because qory opens a pull request only from the commits of the run. `submission-writer`
+  describes what the round built, also after a step that fails. When the end check fails
+  three times, the session records `escalate`, as every workflow does. The session starts no
+  reviewer.
 - The agents `software-developer` and `software-debugger`, which fill the roles `developer`
   and `debugger` of `software-factory`, and the skills `changing-code`,
   `debugging-failures` and `making-small-changes`. `making-small-changes` has nine rules for
