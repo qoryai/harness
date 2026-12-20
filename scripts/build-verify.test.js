@@ -1014,11 +1014,11 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
     'Agents record each demo scenario as a demo video or pictures, run the acceptance',
-    'checks from Build, and mark each acceptance criterion Met or Not met. When',
-    'Verify finds a failure, the work item returns to Build, at most 2 times for the',
-    'same failure. The stage changes no code. It ends with the verification and the',
-    'recorded demos. On the Fast track, no agent runs here: you check and approve the',
-    'change.']
+    'checks from Build, and mark each acceptance criterion Met, Not met, or yours to',
+    'judge. When Verify finds a failure, the work item returns to Build, at most 2',
+    'times for the same failure. The stage changes no code. It ends with the',
+    'verification and the recorded demos. On the Fast track, no agent runs here: you',
+    'check and approve the change.']
     .map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
@@ -5326,8 +5326,9 @@ test('verification: in a check, no state is above the record of matrix', () => {
 });
 
 // withPerson returns a fixture in which a person stored version 2 of the criteria, which
-// plans ac-3 as Person, and index.json approves it. With shown, the Shows: line of scenario-1,
-// whose film counts, lists ac-3 too; scenario-2, which lists it always, has no demo evidence.
+// plans ac-3 as Person, and index.json approves it and demo scenarios version 1. With shown,
+// the Shows: line of scenario-1, whose film counts, lists ac-3 too; scenario-2, which lists it
+// always, has no demo evidence.
 function withPerson(shown = true) {
   const folder = fixture();
   listed(folder, 'acceptance-criteria', 2, 'av_ac2', { writer: PERSON, at: LATER });
@@ -5337,6 +5338,7 @@ function withPerson(shown = true) {
     index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
       'av_ac2';
   });
+  approveScenarios(folder);
   if (shown) {
     const file = path.join(folder, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md');
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
@@ -5382,6 +5384,16 @@ test('verification: a criterion with the check Person has the state person, with
         'check is Person, so a member judges it.');
     }
   }
+  // A push whose criteria_version is not the one of its store judges the state person too.
+  // Catches: met on a Person row, or person on a Tests row, in a push of an older version.
+  const older = (change) => verificationFile(JSON.stringify(verified(change)));
+  fails(push(withPerson(), 'verification', older((doc) => {
+    doc.matrix[2] = { criterion: 'ac-3', state: 'met', proof: FILM_1 };
+  })), /^Set the state of ac-3 in verification\.json to person, or run matrix again\.$/);
+  fails(push(withPerson(), 'verification', older((doc) => {
+    doc.matrix[2] = { criterion: 'ac-3', state: 'person', proof: FILM_1 };
+    doc.matrix[3].state = 'person';
+  })), /^Set the state of ac-4 in verification\.json to met or not_met, or run matrix again\.$/);
   // In a check, the record of matrix has the criterion as person, and the file must too.
   const recordedPerson = (record) => { record.matrix[2] = { criterion: 'ac-3', state: 'person',
     proof: FILM_1 }; };
@@ -6878,6 +6890,11 @@ test('a record of a changed criterion after the approval opens that criterion', 
   // A member who picked the change keeps it open.
   storeRecord(root, answered(RECORD_WHAT));
   accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  // A record never moves a criterion out of the lock: Tests to Person stays closed.
+  // Catches: a Tests criterion that a record turns into one that no check proves.
+  const judged = reworded(['ac-4']);
+  criterionOf(judged.criteria, 'ac-4').check = 'Person';
+  fails(pushCriteria(root, judged, BY_PLAN), UNTICKED('ac-4'));
 });
 
 test('a record opens a criterion only for plan-implementation, and never its removal', () => {

@@ -1486,6 +1486,20 @@ test('feedback points prints the scenarios of a linked criteria version that cha
   const [gone] = groupsOf(criteria({ data: cut, decision: 'gd_1' }));
   assert.deepEqual(gone.points, [{ id: 'ac-2', quote: { before: ripple.quote.before,
     after: null }, item: 'scenario-1' }]);
+  // A criterion that a member judges, which a Shows: line lists, changes that scenario when
+  // its check becomes Tests; with no Shows: line that lists it, no scenario changes.
+  // Catches: a Tests criterion left on a Shows: line, which the next push of the scenarios
+  // refuses.
+  const judged = edit(CRITERIA, [`${AC4}, "check": "Tests"`, `${AC4}, "check": "Person"`]);
+  const tested = edit(judged, [`${AC4}, "check": "Person"`, `${AC4_NEW}, "check": "Tests"`]);
+  const shows = [edit(SCENARIOS, ['Shows: ac-3', 'Shows: ac-3, ac-4'])];
+  const personOf = (texts) => sourcesIn(points(scenarioStore({ feedback: [{ data: ON_AC4 }],
+    'acceptance-criteria': [{ data: judged }, { data: tested, decision: 'gd_1' }] }, texts)));
+  const [moved] = personOf(shows);
+  assert.deepEqual(moved.points, [{ id: 'ac-4', quote: {
+    before: { text: JSON.parse(`{${AC4}}`).text, check: 'Person' },
+    after: { text: JSON.parse(`{${AC4_NEW}}`).text, check: 'Tests' } }, item: 'scenario-2' }]);
+  assert.deepEqual(personOf([SCENARIOS]), []);
 });
 
 test('a note with points on the scenarios too has one group with both kinds of points', () => {

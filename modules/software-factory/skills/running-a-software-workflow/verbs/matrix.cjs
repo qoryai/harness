@@ -288,13 +288,16 @@ module.exports = (lib) => {
           : `Version ${approved} is the approved one, not ${number}.`]);
     }
     // The demo evidence is pulled once, for a criterion with a demo check and for the failed
-    // scenarios, before matrix writes a file; with a criterion with the check Person, the demo
-    // scenarios first, whose Shows: lines name the scenarios that show it.
+    // scenarios, before matrix writes a file; with a criterion with the check Person, the
+    // approved demo scenarios first, whose Shows: lines list the scenarios that show it.
     let demos;
     const evidence = () => {
       if (demos === undefined) {
         if (live.some((one) => one.check === 'Person')) {
-          pull(io, 'demo-scenarios', null, 'matrix');
+          const store = pull(io, 'demo-scenarios', null, 'matrix');
+          const accepted = approvedNumber(new Context(store, 'check', io.home),
+            'demo-scenarios');
+          if (accepted !== null) pull(io, 'demo-scenarios', accepted, 'matrix');
         }
         demos = pulled('demo-evidence', true);
       }
@@ -360,9 +363,10 @@ module.exports = (lib) => {
     writeDraft(io, call, { lock: number, number: judged.number, matrix, demos: evidence(),
       causes });
     const count = (state) => matrix.filter((row) => row.state === state).length;
+    const people = count('person') ? `, ${count('person')} for a person to judge` : '';
     io.print(matrix.filter((row) => causes.has(row.criterion)).map((row) =>
       [`Fix ${row.criterion} in Build: ${row.evidence}`, ...causes.get(row.criterion)].join('\n')),
-    `${count('met')} met, ${count('not_met')} not met at ${commit.slice(0, 8)}.`);
+    `${count('met')} met, ${count('not_met')} not met${people} at ${commit.slice(0, 8)}.`);
     return 0;
   }
 

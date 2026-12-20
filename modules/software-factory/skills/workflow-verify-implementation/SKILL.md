@@ -75,8 +75,9 @@ end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs m
    from the working folder. With 0 or 1, go on; with 2, 3 or 4, end as "Failures" lists for
    the checks script.
 6. Run `<skill folder>/checks.cjs matrix --version <V>` once. It writes
-   `<folder>/verification.json` and prints one last line, "<m> met, <n> not met at
-   <commit>.", after the cause of each criterion that is not met. With 1, end the session
+   `<folder>/verification.json` and prints one last line, "<m> met, <n> not met, <p> for a
+   person to judge at <commit>.", with no ", <p> for a person to judge" when `<p>` is 0,
+   after the cause of each criterion that is not met. With 1, end the session
    with "The run stopped at the matrix of the verification, because its format checks could
    not load.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the
    folder `qory.outbox` of the input file when that is an absolute path. With 3 and the

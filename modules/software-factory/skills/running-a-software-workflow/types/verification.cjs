@@ -8,7 +8,7 @@
 // criterion has the state person exactly when its check is Person. sensitive_areas, which
 // matrix does not write yet, is refused. In a push, a met criterion with a demo check needs
 // demo evidence that shows it met, with that proof, and a criterion with the check Person the
-// proof and evidence that the demo evidence gives it, as matrix judges them. For a
+// proof and evidence that matrix computes from the demo evidence. For a
 // work item with no acceptance criteria (changeDescription of lib/build.cjs), no criteria are
 // read, and only the record of matrix --no-criteria is compared.
 'use strict';
@@ -115,7 +115,7 @@ module.exports = (lib) => {
   // `Demo: <title>` whose demo evidence in the push store does not show it met on
   // target_version with the row's proof, as byDemo of lib/demo-evidence.cjs judges it for
   // matrix; a not met row of such a criterion with proof other than its failed demo's; a row
-  // of a criterion with the check Person with other proof or evidence than forPerson gives;
+  // of a criterion with the check Person with other proof or evidence than forPerson returns;
   // and proof on a row of a criterion of live with no such check. The record of matrix is in the
   // session, so the push judges the evidence again. It runs whatever criteria_version is: a
   // row of a criterion that live lacks is not judged here. A target_version that is no commit
@@ -130,6 +130,7 @@ module.exports = (lib) => {
     for (const row of data.matrix) {
       const demo = demos.get(row.criterion);
       if (people.has(row.criterion)) {
+        if (row.state !== 'person') continue;
         const got = forPerson(run.context, row.criterion, data.target_version);
         if (row.evidence !== got.text || !sameProof(row, got.proof)) {
           run.find(`Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not the ` +
@@ -171,7 +172,7 @@ module.exports = (lib) => {
     for (const row of matrix) {
       if (people.has(row.criterion) && row.state !== 'person') {
         run.find(`Set the state of ${row.criterion} in ${FILE} to person, or run matrix ` +
-          `again.\nIts check is Person, so a member judges it.`);
+          'again.\nIts check is Person, so a member judges it.');
       } else if (!people.has(row.criterion) && row.state === 'person') {
         run.find(`Set the state of ${row.criterion} in ${FILE} to met or not_met, or run matrix ` +
           'again.\nOnly a criterion with the check Person has the state person.');
@@ -234,8 +235,9 @@ module.exports = (lib) => {
     }
     if (!snapshotless || data.criteria_version === judged.number) {
       criteriaOnce(run, data.matrix, live);
-      persons(run, data.matrix, live);
     }
+    // The state person is judged whatever criteria_version is, as the proof of demoRows is.
+    persons(run, data.matrix, live);
     aboveRecord(run, data);
     demoRows(run, data, live);
     data.matrix.forEach((row, place) => {

@@ -151,12 +151,14 @@ module.exports = (lib) => {
   });
 
   // forPerson returns { state: 'person', proof } of the criterion id, which has the check
-  // Person: the film, else each reached picture, of each scenario of the approved demo
-  // scenarios with id on its Shows: line, from its newest demo-evidence that a Record demos
-  // session pushed on commit and whose media shows, passed or not. With none, it returns the
-  // text UNSHOWN and no proof. A member judges the criterion, so no evidence makes it a fault.
+  // Person: the film, else each reached picture, of each scenario with id on its Shows: line
+  // in the version of the demo scenarios that a member approved, from its newest demo-evidence
+  // that a Record demos session pushed on commit and whose media shows, passed or not. With
+  // none, it returns the text UNSHOWN and no proof. A member judges the criterion, so no
+  // evidence makes it a fault.
   function forPerson(context, id, commit) {
-    const version = lib.approved(context, 'demo-scenarios', 'demo-scenarios.md');
+    const version = lib.approved(context, 'demo-scenarios', 'demo-scenarios.md',
+      { accepted: true });
     const shown = new Set((version ? lib.scenarios(version.text) : [])
       .filter((one) => one.id && !one.removed && one.shows.includes(id)).map((one) => one.id));
     const proof = demosOf(context).filter((one) => shown.has(one.scenario) &&

@@ -309,13 +309,15 @@ module.exports = (lib) => {
   }
 
   // demos returns the check of each criterion of text, an acceptance-criteria.json, whose
-  // check is a demo, by its id, or none when text is no such document.
-  function demos(text) {
+  // check is a demo, or with person the check Person, by its id, or none when text is no such
+  // document.
+  function demos(text, person = false) {
     try {
       const data = JSON.parse(text);
       return new Map((Array.isArray(data.criteria) ? data.criteria : [])
         .filter((one) => lib.isObject(one) && typeof one.check === 'string' &&
-          one.check.startsWith(DEMO)).map((one) => [one.id, one.check]));
+          (person ? one.check === 'Person' : one.check.startsWith(DEMO)))
+        .map((one) => [one.id, one.check]));
     } catch {
       return new Map();
     }
@@ -483,8 +485,12 @@ module.exports = (lib) => {
     const scenes = recorded.shown.size ? scenarioOf(context) : new Map();
     const tied = (id) => [...(recorded.shown.get(scenes.get(now.get(id))) || [])]
       .some((run) => recorded.ids.get(id).has(run));
-    const follows = (id) => (!was.has(id) && !now.has(id)) ||
-      (was.get(id) === now.get(id) && tied(id));
+    // A criterion that a member judges keeps the check Person, and no other gets it: a record
+    // never moves a criterion into or out of the lock.
+    const [wasPerson, nowPerson] = [demos(newest.text, true), demos(text, true)];
+    const follows = (id) => (wasPerson.has(id) || nowPerson.has(id)
+      ? wasPerson.has(id) && nowPerson.has(id)
+      : (!was.has(id) && !now.has(id)) || (was.get(id) === now.get(id) && tied(id)));
     // The record of a criterion that a point added is later than the version that added
     // it, so it opens no change of its words: a second record does. A record that is later
     // than a comment that removes the criterion is the record of that removal, and opens
@@ -518,7 +524,8 @@ module.exports = (lib) => {
       'also change the words of a criterion, once the questions have the record of that ' +
       'change, but never a criterion whose change a member undid.\nFor a criterion that a ' +
       'demo checks, the questions also need the record of the change of its demo scenario, ' +
-      `and its check stays as it is.\n${RECORDED_BY} removes a criterion only with the ` +
+      'and its check stays as it is.\nA record never changes a check to or from Person.\n' +
+      `${RECORDED_BY} removes a criterion only with the ` +
       'record of the removal and a fix point of a person\'s comment that removes it.\n' +
       `This version changes ${listed(open, true)}.`);
   }
