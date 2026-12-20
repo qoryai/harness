@@ -261,10 +261,11 @@ module.exports = (lib) => {
   }
 
   // fastChecks reports whether step is the step checks of write-acceptance-checks on the fast
-  // track, by the workflow of the run's inputs.json, which no agent writes: its scope is each
-  // path that a targeted row of the approved proposal matches, and it freezes as with a plan.
-  const fastChecks = (plan, step, start) => Boolean(plan.fast) && step === 'checks' &&
-    start.workflow === 'write-acceptance-checks';
+  // track, or null, the --plan of qory's push of that run, by the workflow of the run's
+  // inputs.json, which no agent writes: its scope is each path that a targeted row of the
+  // approved proposal matches, and it freezes as with a plan.
+  const fastChecks = (plan, step, start) => Boolean(plan.fast) &&
+    (step === 'checks' || step === null) && start.workflow === 'write-acceptance-checks';
 
   // inScope returns { work, plan, scope, committedScope, counted, outside, committedOutside,
   // base, merge, request, name, step, changedNow, narrow, revert, branchBase, checks } for the
@@ -495,7 +496,10 @@ module.exports = (lib) => {
     // scope --plan runs in the push of plan-implementation, before the run has a build plan.
     if (!given.plan) starts.startOnly(io, given.inputs, 'scope');
     const fast = given.plan ? fastTrack(io, given) : null;
-    if (fast) return scopeFast(io, given, fast);
+    // The push of write-acceptance-checks is judged by the targeted rows (fastChecks): its
+    // launch snapshot has no lock yet, so the proof would refuse the new checks.
+    if (fast && starts.readStart(io.cwd, given.inputs, io.env).workflow !==
+      'write-acceptance-checks') return scopeFast(io, given, fast);
     const found = inScope(io, 'scope', given);
     if (found.plan.fast && !found.checks) return stepFast(io, given, found, 'scope');
     // Without a base no commit is scanned, but a bad file of key shapes still stops scope.

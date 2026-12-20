@@ -46,7 +46,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   row, checked as a build plan's is. `write-acceptance-checks` writes each check at a new
   path that a `targeted` row matches, and the lock records no build plan: its step manifest
   comes from the proposal's commands, and the push check of the lock reads the proposal.
-  `scope checks` and `freeze checks` take those paths only in a run of
+  `scope checks`, `freeze checks` and `scope --plan` take those paths only in a run of
   `write-acceptance-checks`, and `changes` keeps the lock in a later round. `run targeted`
   runs a path with the proposal's `targeted` row, and with no path the `test` command of
   `qory.yaml` as before. The proof of the fast track leaves out each file that the change

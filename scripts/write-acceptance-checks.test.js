@@ -1131,6 +1131,9 @@ test('a fast-track session locks its checks by the commands of the approved prop
   const call = session(w);
   // qory gives the push check the run's inputs.json, with its member track.
   fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+  // qory's push of the run checks the commits against the launch snapshot, which has no lock.
+  const snapshot = fresh('snapshot');
+  fs.cpSync(w.artifacts, snapshot, { recursive: true });
   const first = call('changes');
   assert.equal(first.status, 0, first.out + first.err);
   assert.equal(first.lines.at(-1), 'Full run: no acceptance lock counts, so every criterion is ' +
@@ -1161,6 +1164,14 @@ test('a fast-track session locks its checks by the commands of the approved prop
   assert.equal(lock.build_plan, undefined);
   const verified = call('lock', '--verify');
   assert.equal(verified.status, 0, verified.out + verified.err);
+  const data = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+  data.qory.start_artifacts = snapshot;
+  const atLaunch = path.join(fresh('launch'), 'inputs.json');
+  fs.writeFileSync(atLaunch, JSON.stringify(data));
+  const pushed = call('scope', '--plan', '--inputs', atLaunch, '--base', w.start);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
+  assert.equal(pushed.lines.at(-1), 'Passed: 2 changed paths in the paths that a targeted row ' +
+    'of the proposal matches, 1 commit with no key.');
   // With no build plan, the approved proposal keeps the lock: a later round writes no check.
   const later = call('changes');
   assert.equal(later.status, 0, later.out + later.err);
