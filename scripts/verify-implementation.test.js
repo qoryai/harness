@@ -2105,8 +2105,9 @@ const noLock = (wk) => call(wk, ['matrix', '--no-lock']);
 // whose ac-1 to ac-3 are Demo criteria with no demo recorded. Its store and the run API have
 // version 1 of the pictures of pages and a build ledger with a done step of
 // implement-fast-track on the work's commit that lists that version under pushed. Each member
-// of pages changes one fact: commit, run, workflow (of the version's writer), files, and
-// listed false for a step that lists no pictures.
+// of pages changes one fact: commit, run, workflow (of the version's writer), files,
+// listed false for a step that lists no pictures, and later for a later done step on that
+// commit that lists none.
 function fastWork(pages = {}) {
   const wk = work({ ...noSteps, served: unlocked });
   const file = path.join(wk.home, 'inputs.json');
@@ -2123,11 +2124,23 @@ function fastWork(pages = {}) {
       id: 'small-change', pass: 1, workflow: 'implement-fast-track', run: 'run_b',
       state: 'done', commit: pages.commit || wk.commit, attempts: [],
       pushed: pages.listed === false ? [] : [{ type: 'screenshot', name: 'pages', version: 1 }],
-    }] });
+    }, ...(pages.later ? [{ id: 'fix:p1', pass: 1, workflow: 'implement-fast-track',
+      run: 'run_c', state: 'done', commit: wk.commit, attempts: [], pushed: [] }] : [])] });
   }
   return wk;
 }
 const PAGES = ['pages-1-390.png', 'pages-1-1280.png'].map((file) => ({ type: 'screenshot', file }));
+
+test('matrix --no-lock: criteria with a check Tests have a lock, so it asks for its version',
+  () => {
+  // With and without the step results of the lock that qory ran.
+  for (const options of [{}, noSteps]) {
+    const got = noLock(work(options));
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.deepEqual(got.lines.slice(0, 2), ['Pass --version the approved acceptance-lock ' +
+      'version.', '  ac-4 has the check Tests, so the criteria have a lock.']);
+  }
+});
 
 test('matrix --no-lock: criteria with no check Tests get their state with no lock', () => {
   const wk = work({ ...noSteps, served: unlocked, evidence: DEMO_1 });
@@ -2154,7 +2167,7 @@ test('matrix --no-lock: criteria with no check Tests get their state with no loc
   }, evidence: DEMO_1 });
   const refused = noLock(tests);
   assert.equal(refused.status, 3);
-  assert.match(refused.out + refused.err, /inputs\.json has no qory\.step_results/);
+  assert.match(refused.out + refused.err, /^Pass --version the approved acceptance-lock/);
   assert.ok(!fs.existsSync(path.join(tests.store, 'verification.json')));
 });
 
@@ -2169,6 +2182,11 @@ test('matrix: on the fast track, a Demo criterion is met with the pictures of th
     ['ac-4', 'person', undefined, PAGES]]);
   const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
   assert.equal(checked.status, 0, checked.out + checked.err);
+  // A later step on the commit that took no pictures, such as a session with no commit, keeps
+  // the pictures of the step before it.
+  const later = fastWork({ later: true });
+  assert.equal(noLock(later).status, 0);
+  assert.deepEqual(rows(verification(later))[0], ['ac-1', 'met', undefined, PAGES]);
   // Pictures of another commit, of another run, from another workflow, that no step lists, or
   // none: a Demo criterion is not met, and goes back to Build.
   for (const pages of [{ commit: OTHER }, { run: 'run_x' }, { workflow: 'record-demos' },
@@ -2196,6 +2214,28 @@ test('verification push: the pictures of the pages of a met row are judged again
   const refused = push();
   assert.equal(refused.status, 1, refused.out + refused.err);
   assert.match(refused.out, /The proof of ac-1 in verification\.json is not the film or picture/);
+  // A Person row with no proof, while Build took pictures of the pages, is refused.
+  const unproven = verification(wk);
+  unproven.matrix[3] = { criterion: 'ac-4', state: 'person',
+    evidence: 'No picture or film shows it.' };
+  write(file, unproven);
+  const unshown = push();
+  assert.equal(unshown.status, 1, unshown.out + unshown.err);
+  assert.match(unshown.out, /The proof of ac-4 in verification\.json is not the film or pictures/);
+  // The run API's build ledger has the step on another commit, or of another run: the
+  // pictures are no proof of the verified commit.
+  for (const step of [{ commit: OTHER }, { run: 'run_x' }]) {
+    const other = fastWork();
+    assert.equal(noLock(other).status, 0);
+    const ledger = path.join(other.server, 'build-ledger', 'main', 'v1', 'build-ledger.json');
+    const data = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+    Object.assign(data.steps[0], step);
+    write(ledger, data);
+    const got = call({ ...other, dir: other.server }, ['push', 'verification',
+      path.join(other.store, 'verification.json')]);
+    assert.equal(got.status, 1, `${JSON.stringify(step)} ${got.out}${got.err}`);
+    assert.match(got.out, /ac-1/, JSON.stringify(step));
+  }
 });
 
 // Explore writes the criteria of the fast track with no spec: their check and push read none.
@@ -2241,8 +2281,12 @@ test('a fast-track work item with no criteria, from before Explore wrote them, g
     if (workflow === 'implement-fast-track') {
       for (const one of [got, checked, pushed]) assert.equal(one.status, 0, one.out + one.err);
     } else {
-      assert.notEqual(checked.status, 0, checked.out);
+      // matrix --no-criteria writes the empty verification as asked; its check and push
+      // refuse it.
+      assert.equal(got.status, 0, got.out + got.err);
+      assert.equal(checked.status, 3, checked.out + checked.err);
       assert.match(checked.out, /no approved acceptance criteria/);
+      assert.equal(pushed.status, 1, pushed.out + pushed.err);
     }
   }
 });
@@ -2269,8 +2313,8 @@ function inOrder(text, ...phrases) {
   assert.deepEqual([...at].sort((a, b) => a - b), at, `the order is ${at}`);
 }
 
-test('with no lock, Verify runs matrix --no-lock; the fast track pushes its criteria and its ' +
-  'pictures', () => {
+test('with no lock, Verify runs matrix --no-lock; the fast track writes its criteria and ' +
+  'pushes its pictures', () => {
   inOrder(WORKFLOW, 'has no lock, so qory runs no check before the session',
     'Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix --no-lock`');
   inOrder(read('skills', 'workflow-review-verification', 'SKILL.md'),
@@ -2280,10 +2324,16 @@ test('with no lock, Verify runs matrix --no-lock; the fast track pushes its crit
     '`--pushed screenshot/pages/<N>`, with the version that the push printed');
   inOrder(read('skills', 'workflow-analyze-request', 'SKILL.md'),
     'and on the fast track `acceptance-criteria.json`', 'start ${qory:agents/spec-review}',
-    'the line "Fast track: no spec"',
-    '<qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json');
-  inOrder(read('skills', 'writing-proposals', 'SKILL.md'), '## The acceptance criteria',
-    'On the fast track, write `acceptance-criteria.json`', 'The check is `Demo: <title>`');
+    'the line "Fast track: no spec"');
+  inOrder(read('skills', 'writing-proposals', 'SKILL.md'), 'App address: ',
+    '## The acceptance criteria', 'On the fast track, write `acceptance-criteria.json`',
+    'The check is `Demo: <title>`', 'when the `serve` row has a command and the line ' +
+    '`App address:`; else `Person`.');
+  // Each agent loads the skill of the other's half only on the fast track.
+  inOrder(read('agents', 'proposal-writer.md'), '${qory:skills/writing-specs}, only on the ' +
+    'fast track');
+  inOrder(read('agents', 'spec-reviewer.md'), '${qory:skills/writing-proposals}, only on the ' +
+    'fast track', 'There no rule of `checking-specs` on a spec applies');
 });
 
 test('the skill has its name, a description, its sections and short lines', () => {

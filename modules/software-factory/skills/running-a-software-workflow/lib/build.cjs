@@ -1202,8 +1202,9 @@ module.exports = (lib) => {
   // live criterion with the check Tests, which needs a lock (1333). It returns null outside
   // a run, with no inputs.json in the home, and for a run with no launch snapshot, whose
   // qory.start_artifacts is "" or missing. Anything else that it cannot read, or two versions
-  // that differ, throws Missing for verb.
-  function launchCriteria(io, verb) {
+  // that differ, throws Missing for verb. With noLock, as for matrix --no-lock, it reads no
+  // lock, and a live criterion with the check Tests asks for the lock's version.
+  function launchCriteria(io, verb, noLock = false) {
     const starts = require('./start.cjs')(lib);
     const qory = starts.homeQory(io, verb);
     const folder = qory === null ? '' : qory.start_artifacts;
@@ -1214,7 +1215,8 @@ module.exports = (lib) => {
       throw unknown('qory.start_artifacts in inputs.json is not an absolute path');
     }
     const session = starts.sessionOf(io, verb);
-    const number = session && session.folder ? lockedVersion(folder, session.folder) : null;
+    const number = !noLock && session && session.folder ? lockedVersion(folder, session.folder)
+      : null;
     const file = path.join(folder, 'index.json');
     if (!fs.existsSync(file)) throw unknown('The launch snapshot has no index.json');
     const index = parseJson(readFile(file, 'index.json of the launch snapshot'), file,
@@ -1258,7 +1260,12 @@ module.exports = (lib) => {
     }
     const read = readFile(text, `acceptance-criteria version ${version.number} of the launch ` +
       'snapshot').replace(/\r\n?/g, '\n');
-    if (number === null && liveIn(read).some((criterion) => criterion.check === 'Tests')) {
+    const tested = liveIn(read).find((criterion) => criterion.check === 'Tests');
+    if (number === null && tested && noLock) {
+      throw new Missing('Pass --version the approved acceptance-lock version.',
+        [`${tested.id} has the check Tests, so the criteria have a lock.`]);
+    }
+    if (number === null && tested) {
       throw unknown('inputs.json has no qory.step_results, the results of the lock that qory ran');
     }
     return { number: version.number, text: read };
@@ -1272,11 +1279,12 @@ module.exports = (lib) => {
   // criteriaTarget is above the snapshot's version when the approved version of index.json
   // moved after the launch. It is below it when the one artifact of the criteria has a name
   // other than main, or a cancelled run wrote the approved version: qory takes both, and
-  // approvedNumber takes neither. The rows and criteria_version follow the snapshot.
-  function criteriaVersion(run, what, io, verb, need = false) {
+  // approvedNumber takes neither. The rows and criteria_version follow the snapshot. noLock is
+  // that of launchCriteria.
+  function criteriaVersion(run, what, io, verb, need = false, noLock = false) {
     const { context } = run;
     const launched = context.mode === 'check' && !context.offline
-      ? launchCriteria(io, verb) : null;
+      ? launchCriteria(io, verb, noLock) : null;
     if (launched === null && need) {
       throw new Missing(`Run ${verb} in a run that Qory Apiary started from the work item.`,
         ['inputs.json of the harness home names no launch snapshot, so the version of the ' +

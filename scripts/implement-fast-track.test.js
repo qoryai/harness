@@ -239,6 +239,8 @@ test('a change that shows on a screen never stops the run, and the session takes
   contains(text, 'No exit of a call of this section ends the run or fails the step.');
   inOrder(text, 'At the first step of this session, remove `<folder>/.film/pages/`.',
     '`git -c core.quotePath=false diff --name-only --no-renames <base>`',
+    // The pictures show the whole change, so a later step that changes no page keeps them.
+    '`<base>` is the `base` of the first row of `steps`',
     'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
     '<folder>/.notes/step-files.txt`.',
     'With a last line that ends with "with no demo criterion.", go on with step 2.',
@@ -1670,7 +1672,7 @@ fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: tr
 const PICTURES = { runner: PAGES_RUNNER, browsers: [process.execPath] };
 
 // pictures does "Pictures" of the skill for the line Pages: of the developer's report: it
-// writes the paths that the step changed since the base of its row, runs screens on them, and
+// writes the paths that the change changed since the base of the first row, runs screens, and
 // with a screen file and a page, runs film pages and pushes the pictures. It returns the result
 // of each call that ran.
 function pictures(w, call, pages) {
@@ -1678,7 +1680,7 @@ function pictures(w, call, pages) {
   const ledger = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'));
   const quoted = ['-c', 'core.quotePath=false'];
   const listed = [git(w.repo, w.env, ...quoted, 'diff', '--name-only', '--no-renames',
-    ledger.steps.at(-1).base),
+    ledger.steps[0].base),
     git(w.repo, w.env, ...quoted, 'ls-files', '--others', '--exclude-standard')]
     .filter(Boolean).join('\n');
   const file = path.join(w.artifacts, '.notes', 'step-files.txt');

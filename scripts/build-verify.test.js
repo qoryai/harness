@@ -1066,8 +1066,8 @@ test('qory-module.yaml has a push check per type, with the types that each check
     'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
-    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, demo-scenarios,\n' +
-      '      build-ledger, screenshot',
+    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, ' +
+      'demo-scenarios,\n      build-ledger, screenshot',
     walkthrough: null,
     feedback: 'acceptance-criteria, questions',
   };

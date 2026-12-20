@@ -122,10 +122,10 @@ Give the line "Working folder: read" at each start of the developer.
 No exit of a call of this section ends the run or fails the step.
 
 1. At the first step of this session, remove `<folder>/.film/pages/`. Write the paths that
-   the step changed to `<folder>/.notes/step-files.txt`, one per line: the lines that
-   `git -c core.quotePath=false diff --name-only --no-renames <base>` and
+   the whole change changed to `<folder>/.notes/step-files.txt`, one per line: the lines
+   that `git -c core.quotePath=false diff --name-only --no-renames <base>` and
    `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of
-   the checkout, where `<base>` is the `base` of the last row of `steps` in
+   the checkout, where `<base>` is the `base` of the first row of `steps` in
    `<folder>/.reports/build-ledger.json`. Run `<skill folder>/checks.cjs screens --inputs
    <inputs> --files <folder>/.notes/step-files.txt`.
    - With a last line that ends with "with no demo criterion.", go on with step 2.

@@ -177,18 +177,20 @@ module.exports = (lib) => {
 
   // byPages returns { state, proof } of a criterion with the check `Demo: <title>` on the fast
   // track, which records no demo: met with each picture of the version of screenshot pages that
-  // the newest done step of implement-fast-track with commit lists under pushed in ledger, the
-  // build ledger as Context, when that version is the newest of pages that counts and that
-  // step's run pushed it. Else not_met with NO_PICTURE: a change with no picture goes back to
-  // Build. context has index.json, which lists the files of each version.
+  // the newest done step of implement-fast-track with commit that lists pages under pushed in
+  // ledger, the build ledger as Context, names, when that version is the newest of pages that
+  // counts and that step's run pushed it. A later step of commit with no pictures, such as a
+  // session with no commit, keeps them. Else not_met with NO_PICTURE: a change with no
+  // picture goes back to Build. context has index.json, which lists the files of each version.
   function byPages(context, ledger, commit) {
     const newest = ledger ? ledger.newest('build-ledger', 'build-ledger.json') : null;
     const data = newest ? parseJson(newest.text, `build-ledger version ${newest.number}`) : null;
     const steps = isObject(data) && Array.isArray(data.steps) ? data.steps.filter(isObject) : [];
+    const pages = (one) => (Array.isArray(one.pushed) ? one.pushed.filter((entry) =>
+      isObject(entry) && entry.type === 'screenshot' && entry.name === 'pages').pop() : null);
     const step = steps.filter((one) => one.workflow === FAST_BUILD && one.state === 'done' &&
-      one.commit === commit).pop();
-    const listed = step && Array.isArray(step.pushed) ? step.pushed.filter((one) =>
-      isObject(one) && one.type === 'screenshot' && one.name === 'pages').pop() : null;
+      one.commit === commit && pages(one)).pop();
+    const listed = step ? pages(step) : null;
     const version = counted(context, 'screenshot', 'pages');
     const writer = version && isObject(version.writer) ? version.writer : {};
     const files = version && Array.isArray(version.files) ? version.files

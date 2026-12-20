@@ -286,7 +286,8 @@ module.exports = (lib) => {
     const context = pulled('acceptance-criteria', true);
     const finds = [];
     const probe = { context, did() {}, find: (line) => finds.push(line) };
-    const judged = criteriaVersion(probe, 'the verification', io, 'matrix', true);
+    const judged = criteriaVersion(probe, 'the verification', io, 'matrix', true,
+      version === null);
     if (!judged) throw new Missing(finds[0]);
     const { live } = judged;
     const number = Number(version);

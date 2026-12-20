@@ -139,7 +139,9 @@ module.exports = (lib) => {
       const demo = demos.get(row.criterion);
       if (people.has(row.criterion)) {
         if (row.state !== 'person') continue;
-        const got = pages(row) ? personPages(run.context, run.context, data.target_version)
+        // On the fast track, the pictures of the pages are the proof whenever Build took them.
+        const shown = personPages(run.context, run.context, data.target_version);
+        const got = pages(row) || shown.proof ? shown
           : forPerson(run.context, row.criterion, data.target_version);
         if (row.evidence !== got.text || !sameProof(row, got.proof)) {
           run.find(`Run matrix again.\nThe proof of ${row.criterion} in ${FILE} is not the ` +
