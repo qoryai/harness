@@ -69,9 +69,10 @@ function readLimited(full, name, size, most = MAX_BYTES, raw = false) {
 // finding, those to fix first and then those left unfixed, each in the order of the file, at
 // most MAX_FINDING_LINES of them with a line that counts the rest of each, and one line on what
 // it checked. A finding has its line, then a line Problem: and a line Proof:, indented, each
-// when the finding has one and cut to POINT_TEXT characters, and prints whole or not at all. Only an open blocking finding needs the stages of the work item, so only then
-// does open look them up. A file that does not exist has no finding, and absent is its path. A
-// link or a folder exits 3: qory writes a regular file, and so does a file over FINDINGS_BYTES.
+// when the finding has one and cut to POINT_TEXT characters, and prints whole or not at all.
+// Only an open blocking finding needs the stages of the work item, so only then does open look
+// them up. A file that does not exist has no finding, and absent is its path. A link or a
+// folder exits 3: qory writes a regular file, and so does a file over FINDINGS_BYTES.
 function open(io, file) {
   const full = path.resolve(io.cwd, file);
   const name = short(plain(path.basename(full)), 40);

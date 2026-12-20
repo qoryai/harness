@@ -537,6 +537,19 @@ test('findings open: findings of three lines print whole, 66 of them in 198 line
   assert.equal(result.lines[199], expectedLast(1, 1, 200));
 });
 
+test('findings open: when Fix first fills the lines, both lists count the rest', () => {
+  // 67 blocking findings and 1 non-blocking one, each of three lines: 66 print in 198 lines.
+  const file = put(many(68, (at) => ({ severity: at === 67 ? 'non-blocking' : 'blocking' })));
+  const result = call(['findings', 'open', file]);
+  assert.equal(result.status, 0, result.out);
+  assert.equal(result.lines.length, 201, result.out);
+  assert.match(result.lines[195], /^Fix first: f66 \(blocking, /);
+  assert.equal(result.lines.filter((line) => line.startsWith('Left unfixed: f')).length, 0);
+  assert.equal(result.lines[198], `Fix first: 1 more findings in ${quoted(file)}`);
+  assert.equal(result.lines[199], `Left unfixed: 1 more findings in ${quoted(file)}`);
+  assert.equal(result.lines[200], expectedLast(1, 67, 1));
+});
+
 // deepPut writes ROUND to a file whose full path has at least size characters, in folders of
 // at most 200 characters each, and returns the path.
 function deepPut(size) {
