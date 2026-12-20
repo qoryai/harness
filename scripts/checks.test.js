@@ -2836,7 +2836,7 @@ test('replies: a long new reply stays as written', () => {
 test('criteria: each id once, and a check of Demo: <title> or Tests', () => {
   fails(push(fixture(setCriterion('ac-4', { id: 'ac-3' })), 'acceptance-criteria'),
     /^Give each criterion of acceptance-criteria\.json a different id\. ac-3 is there twice\.$/);
-  fails(push(fixture(setCriterion('ac-4', { check: 'Later' })), 'acceptance-criteria'),
+  fails(push(fixture(setCriterion('ac-4', { check: 'Person' })), 'acceptance-criteria'),
     /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>" or "Tests"\. The /);
 });
 
@@ -2848,9 +2848,9 @@ test('criteria: a file that breaks a rule of the type check gets the fix line of
     exactly(push(root, 'acceptance-criteria'), lines.join('\n  '));
   };
   const at = (id) => (data) => data.criteria.find((one) => one.id === id);
-  refused((data) => { at('ac-2')(data).check = 'Later'; },
+  refused((data) => { at('ac-2')(data).check = 'Person'; },
     'Set the check of ac-2 in acceptance-criteria.json to "Demo: <title>" or "Tests".',
-    'The check is "Later".');
+    'The check is "Person".');
   refused((data) => { at('ac-1')(data).id = 'ac-01'; },
     'Write /criteria/0/id of acceptance-criteria.json so that it matches its pattern.',
     'A criterion\'s id: ac- and a number from 1 to 9999 with no leading zero, such as ac-3. ' +
@@ -7690,14 +7690,14 @@ test('scenarios: one scenario per title, and a Shows: line with at least one id'
 test('criteria: only the member removed marks a criterion removed', () => {
   // A text that starts with "Removed" is a live criterion, checked as one.
   const kept = fixture(setCriterion('ac-4',
-    { text: 'Removed items stay in the list.', check: 'Later' }));
+    { text: 'Removed items stay in the list.', check: 'Person' }));
   fails(push(kept, 'acceptance-criteria'),
     /^Set the check of ac-4 in acceptance-criteria\.json to "Demo: <title>" or "Tests"/);
   // A removed criterion keeps its text and its check as they were, and neither is checked.
   passes(push(fixture(setCriterion('ac-4', { removed: { reason: 'It ended.' } })),
     'acceptance-criteria'));
   const long = fixture(setCriterion('ac-4',
-    { text: `One. ${many(30)}.`, check: 'Later', removed: { reason: 'It ended.' } }));
+    { text: `One. ${many(30)}.`, check: 'Person', removed: { reason: 'It ended.' } }));
   const result = push(long, 'acceptance-criteria');
   passes(result);
   assert.match(result.lines.at(-1), /; 3 criteria that are not removed; 0 findings\.$/);
@@ -11189,7 +11189,7 @@ test('a missing member is "missing", and a criterion with no id is named by its 
   fails(questions, /^Write the explanation of option 1 of q7 as text of 1 to 2000 characters\. The explanation of option 1 of q7 is a number\.$/);
   const empty = fixture();
   write(empty, CRITERIA, withCriteria((data) => {
-    data.criteria.push(row('', 'The reply states the hours.', 'Later'));
+    data.criteria.push(row('', 'The reply states the hours.', 'Tests'));
   }));
   fails(push(empty, 'acceptance-criteria'),
     /^Write \/criteria\/4\/id of acceptance-criteria\.json so that it matches its .* It is ""\.$/);
