@@ -45,8 +45,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  MAX_FINDING_LINES, Missing, artifactFolder, folderOf, inside, isObject, parseJson, plural,
-  qoryPath, quote, readFile, short, writeJson,
+  MAX_FINDING_LINES, Missing, QORY_PUSH_MS, QORY_READ_MS, QORY_TITLE, artifactFolder, folderOf,
+  inside, isObject, parseJson, plural, qoryPath, quote, readFile, short, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { checkFiles } = require('../lib/drafts.cjs');
@@ -62,9 +62,6 @@ const CHUNK = 1024 * 1024;
 
 // The most bytes of a main file of a version that readPinned reads.
 const MAX_PINNED = 16 * 1024 * 1024;
-
-// The milliseconds that one call of qory may take, as end allows its verdict.
-const QORY_TIME = 100000;
 
 // lockType returns the one type of the registry with a lock.
 function lockType(io) {
@@ -263,14 +260,13 @@ function hashes(root, files, lines) {
 }
 
 // qory runs `<qory> <args>` with the environment of io and returns what spawnSync returns. It
-// runs the call for at most QORY_TIME ms, and when io.until, a time in ms, is set, only for the
+// runs the call for at most `most` ms, and when io.until, a time in ms, is set, only for the
 // time up to it, as the tool guard sets it so that all calls of one hook share one budget. With no
 // time left it starts nothing and returns { late: true }. io.now and io.spawn replace Date.now
 // and spawnSync, for a caller that sets the clock and the process starter.
-function qory(io, args) {
+function qory(io, args, most) {
   const now = io.now || Date.now;
-  const left = typeof io.until === 'number' ? Math.min(QORY_TIME, io.until - now())
-    : QORY_TIME;
+  const left = typeof io.until === 'number' ? Math.min(most, io.until - now()) : most;
   if (left <= 0) return { late: true, status: null, stdout: '', stderr: '' };
   return (io.spawn || childProcess.spawnSync)(qoryPath(), args,
     { env: io.env, encoding: 'utf8', timeout: left });
@@ -280,7 +276,8 @@ function qory(io, args) {
 const outputLines = (ran) => `${ran.stdout || ''}\n${ran.stderr || ''}`.split('\n')
   .map((line) => line.trim()).filter(Boolean);
 
-// refusalFindings returns the findings of what a failed call of qory printed, stdout first.
+// refusalFindings returns the findings of what a failed call of qory printed, stdout first,
+// with no title line of qory.
 // qory prints an error on stderr as a line that starts with "✗ ", and each line after it
 // indented by two spaces. Without those two spaces, a line at column 0 starts a finding, and
 // an indented line is a cause of the finding before it, which io.print indents.
@@ -289,7 +286,7 @@ function refusalFindings(ran) {
   let error = false;
   for (const raw of `${ran.stdout || ''}\n${ran.stderr || ''}`.split('\n')) {
     const line = error && raw.startsWith('  ') ? raw.slice(2) : raw;
-    if (!line.trim()) continue;
+    if (!line.trim() || QORY_TITLE.test(line.trim())) continue;
     if (/^\s/.test(line) && findings.length) findings[findings.length - 1] += `\n${line.trim()}`;
     else findings.push(line.trim());
     if (raw.startsWith('✗ ')) error = true;
@@ -302,7 +299,7 @@ function refusalFindings(ran) {
 // again.
 function pull(io, type, number, verb = 'verify') {
   const args = ['artifact', 'pull', type, ...(number === null ? [] : ['--version', `${number}`])];
-  const ran = qory(io, args);
+  const ran = qory(io, args, QORY_READ_MS);
   let why = `exited with ${ran.status}`;
   if (ran.late) why = 'had no time left, because the calls of one hook share a budget';
   else if (ran.error) {
@@ -385,7 +382,7 @@ function lockFile(io, def, draft) {
   // The push makes a newer lock: the cache goes before it, so that no read during the push
   // keeps the old lock, and after it, so that the next read pulls the new one.
   forget(io, 'lock');
-  const ran = qory(io, ['artifact', 'push', def.type, draft]);
+  const ran = qory(io, ['artifact', 'push', def.type, draft], QORY_PUSH_MS);
   forget(io, 'lock');
   // A refused push prints the lines of qory, which the session acts on; a qory that could not
   // start gave no result.

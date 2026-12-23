@@ -33,6 +33,11 @@ const path = require('node:path');
 
 const RUN_FOLDER = '/tmp/qory-artifacts';
 
+// The most time, in ms, of the end check: QORY_READ_MS of lib/base.cjs, 170 s, added once, as a
+// budget adds one read's limit once, and 170 s for the rest, the verdict of 100 s included.
+// The end hook of each runtime ends at 350 s.
+const CHECK_MS = 340000;
+
 // readInput returns the JSON object that the runtime wrote to stdin, or {}.
 function readInput() {
   try {
@@ -164,13 +169,13 @@ function faultCause(ran) {
   return null;
 }
 
-// writeFault writes {"reason": "The run stopped at the end check, because <cause>."} to
-// fault.json in the outbox folder of qory.outbox of inputs.json, as qoryInputs reads it, so
-// that qory ends the run as a fault of the harness. It returns true when it wrote the file. It
-// writes nothing when qory.outbox is no absolute path, when the outbox folder or the folder
-// above it is a link, or when fault.json exists: an end check before this one wrote it, with
-// its cause. It repeats the rules of writeFault of lib/outbox.cjs and requires no file of the
-// checks script, because a crash of those files can be the cause that it writes.
+// writeFault writes {"reason": "The run stopped at the end check, because <cause>.", "module":
+// "core"} to fault.json in the outbox folder of qory.outbox of inputs.json, as qoryInputs
+// reads it, so that qory ends the run as a fault of the harness. It returns true when it wrote
+// the file. It writes nothing when qory.outbox is no absolute path, when the outbox folder or
+// the folder above it is a link, or when fault.json exists: an end check before this one wrote
+// it, with its cause. It repeats the rules of writeFault of lib/outbox.cjs and requires no file
+// of the checks script, because a crash of those files can be the cause that it writes.
 function writeFault(env, cause) {
   const qory = qoryInputs(env);
   const outbox = qory && qory.outbox;
@@ -194,7 +199,7 @@ function writeFault(env, cause) {
     const fd = fs.openSync(path.join(folder, 'fault.json'),
       O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644);
     try {
-      fs.writeSync(fd, `${JSON.stringify({ reason }, null, 2)}\n`);
+      fs.writeSync(fd, `${JSON.stringify({ reason, module: 'core' }, null, 2)}\n`);
     } finally {
       fs.closeSync(fd);
     }
@@ -273,7 +278,7 @@ function check({ cwd, script = process.argv[1], env = process.env } = {}) {
   const root = folder(work, env);
   const ran = childProcess.spawnSync(process.execPath,
     ['-e', RUNNER, checks, root, ...(inputs ? [inputs] : [])],
-    { cwd: work, env, encoding: 'utf8', timeout: 170000 });
+    { cwd: work, env, encoding: 'utf8', timeout: CHECK_MS });
   // On a crash the fix comes first, before any text that checks.cjs printed.
   const parts = ran.status === CRASHED ? [ran.stderr, ran.stdout] : [ran.stdout, ran.stderr];
   let text = parts.map((part) => part || '').join('').trim();
@@ -316,4 +321,4 @@ function clearCache(root, script = process.argv[1]) {
 }
 
 module.exports = { readInput, base, folder, inputsFile, qoryInputs, HOOK_SESSION, hookSession,
-  check, rootOf, clearCache };
+  check, rootOf, clearCache, CHECK_MS };

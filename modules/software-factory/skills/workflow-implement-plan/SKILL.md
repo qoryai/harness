@@ -11,8 +11,9 @@ Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workfl
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `implement-plan`, and
 `<output>` is the code change; in the lines of "Failures", `<output>` stands for "change".
 Without one, start nothing and end the session with "The run could not load the rules it
-needs, so it changed no code.", after you write it as `{"reason": "<the line>"}` to
-`fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
+needs, so it changed no code.", after you write it as `{"reason": "<the line>", "module":
+"<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox` of
+the input file when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file, and `<in>` its folder. `<start>` is the folder in
@@ -61,8 +62,9 @@ the planner and the plan reviewer.
 - **Check paths:** a Check cell is a check path when it is a relative path with no space and
   no `.` or `..` part, whose file name has an extension.
 - **Open findings:** run `findings open <in>/open-findings.json`. Each line `Fix first:
-  <id>` or `Left unfixed: <id>` is one finding. With more than 200, read the rest from the
-  file.
+  <id>` or `Left unfixed: <id>` is one finding, and the indented lines `Problem:` and
+  `Proof:` after it are its problem and the proof of it. After a line `<n> more findings in
+  <file>`, read the rest from the file.
 - **Feedback points:** run `<skill folder>/checks.cjs feedback points`. Each line `Fix
   first: p<N>: <change>` is one feedback point, with the id `p<N>` and the change to make.
   Take no other line. With 2 or 3, end as "Failures" lists for the checks script. The file
@@ -71,10 +73,8 @@ the planner and the plan reviewer.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took whose version does not
   have the `stage_id` of `stage.id`, read `<folder>/<type>/<name>/v<number>/<type>.json`.
   Each point of `points` in the verdict is one finding: its `text`, and its `fix` when it
-  has one. Each row of `matrix` in the verification whose `state` is `not_met` is one
-  finding: "<criterion> is not met: <evidence>", with the `criterion` in upper case, such as
-  `AC-3`. Number them `f<N>` on from the highest id in `open-findings.json`, points first.
-  Each counts as `blocking`.
+  has one. Number them `f<N>` on from the highest id in `open-findings.json`. Each counts as
+  `blocking`.
 
 ## Removed demo scenarios
 
@@ -106,8 +106,8 @@ the planner and the plan reviewer.
    `demo check` names, and follow it for the scenarios that `demo check` names. When it
    cannot be loaded or read, end the session with "The run could not load the rules for a
    demo script, so it wrote no demo script.", after you write it as
-   `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
-   when that is an absolute path.
+   `{"reason": "<the line>", "module": "<qory.workflow.module of the input file>"}` to
+   `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
 3. When the skill ends the run, end as it lists, and skip "The submission". Otherwise go on.
 
 ## The folder of a step
@@ -161,10 +161,10 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
    2. Start `<agent>` with the input file's path, the artifact folder, the line "Working
       folder: read", the path of the build plan, the run's number, the notes, the line
       "Further repositories: yes" or "no", the step's id, and the row of the deliverable, or
-      the finding quoted: its `Fix first:` or `Left unfixed:` line or text, the `replies`
-      and `disputed` of an open finding, the path of its file, and the line of "The files of
-      a change request". Pass the notes unchanged: never tell the agent to follow a
-      criterion or the build plan over a note.
+      the finding quoted: its `Fix first:` or `Left unfixed:` line with its `Problem:` and
+      `Proof:` lines, or its text, the `replies` and `disputed` of an open finding, the
+      path of its file, and the line of "The files of a change request". Pass the notes
+      unchanged: never tell the agent to follow a criterion or the build plan over a note.
       From the second attempt on, also pass the lines of each red call before, quoted, and
       the last report of each earlier attempt.
    3. Check its report, `<folder>/.reports/<agent>-<n>.md`. The line `Blocked: needs a
@@ -212,8 +212,8 @@ The targeted checks of a step:
 - A fix: one `run targeted '<path>'... --inputs <inputs>`, with each check path of the build
   plan in its folder that is not the path of a locked check, and one `run locked --inputs
   <inputs>`, when such checks exist.
-- A fix of a finding of Verify "<AC-N> is not met": first `run locked <ac-N> --inputs
-  <inputs>`, with that criterion, to see what fails.
+- A fix of a finding from `criterion <ac-N>`, as `findings open` prints its source: first
+  `run locked <ac-N> --inputs <inputs>`, with that criterion, to see what fails.
 
 ## A step that fails
 

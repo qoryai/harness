@@ -12,8 +12,9 @@ Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workfl
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `verify-implementation`,
 and in "Failures", `<output>` stands for "verification". Without one, start nothing and end
 the session with "The run could not load the rules it needs, so the change was not
-verified.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
-`qory.outbox` of the input file when that is an absolute path.
+verified.", after you write it as `{"reason": "<the line>", "module": "<qory.workflow.module
+of the input file>"}` to `fault.json` in the folder `qory.outbox` of the input file when
+that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file. `<start>` is the folder in `qory.start_artifacts`, or
@@ -84,11 +85,14 @@ end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/check
    person to judge at <commit>.", with no ", <p> for a person to judge" when `<p>` is 0,
    after the cause of each criterion that is not met. With 1, end the session
    with "The run stopped at the matrix of the verification, because its format checks could
-   not load.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the
-   folder `qory.outbox` of the input file when that is an absolute path. With 3 and the
-   first line "Report to a member: the run could not prove <ac-N>.", stop the run as
-   "Failures" of `running-a-workflow` lists, with "The run could not prove <AC-N>.", such as
-   "The run could not prove AC-3.". With another status, end as "Failures" lists for the
+   not load.", after you write it as `{"reason": "<the line>", "module":
+   "<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox`
+   of the input file when that is an absolute path. With 3 and the first line "Report to a
+   member: the run could not prove <ac-N>.", stop the run as "Failures" of
+   `running-a-workflow` lists, with "The run could not prove <AC-N>.", such as "The run
+   could not prove AC-3.". With 3 and the first line "End the run: the sensitive areas of
+   the change are unknown.", stop the run the same way, with "The run could not list the
+   sensitive areas of the change.". With another status, end as "Failures" lists for the
    checks script.
 7. Run `<skill folder>/checks.cjs check verification --inputs <inputs>
    <folder>/verification.json`. With findings and a first line that starts with "Pull

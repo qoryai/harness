@@ -199,11 +199,12 @@ function findingKinds(added = []) {
 }
 
 // readOpen reads the parsed findings file called name, which qory wrote, and returns its round
-// and each finding, { id, stage, source, from, severity, state, point, proof, file, line,
-// disputed, replies, person }, or throws Missing with the fix when the file is in another
+// and each finding, { id, stage, source, from, severity, state, point, problem, proof, file,
+// line, disputed, replies, person }, or throws Missing with the fix when the file is in another
 // form. kinds is the map of findingKinds: a source of another kind is a fault. from is the
 // source as a line shows it: the label of its kind and its name, or the name alone, such as
-// suite. Texts are plain, the point cut to POINT_TEXT, and proof is null when it is empty.
+// suite. Texts are plain, the point cut to POINT_TEXT, and problem and proof are null when
+// they are empty.
 // person is true for a finding that a person closed: closed_by is person, or the state is
 // accepted, which only a person sets. fix is the first line of the fault.
 function readOpen(data, name, kinds,
@@ -262,7 +263,8 @@ function readOpen(data, name, kinds,
       source: { kind: source.kind, name: plain(source.name) },
       from: label ? `${label} ${plain(source.name)}` : plain(source.name),
       severity: finding.severity, state: finding.state,
-      point: cut(plain(finding.point), POINT_TEXT), proof: plain(finding.proof) || null,
+      point: cut(plain(finding.point), POINT_TEXT), problem: plain(finding.problem) || null,
+      proof: plain(finding.proof) || null,
       file: finding.file === undefined ? null : plain(finding.file),
       line: finding.line === undefined ? null : finding.line, disputed: finding.disputed,
       replies: finding.replies.map((one) => ({ kind: one.kind, reason: plain(one.reason),

@@ -53,10 +53,6 @@ const LINE = /^Blocked: needs a change to criterion `?(ac-[1-9][0-9]*)`?: \S/m;
 const ANSWER = /^Blocked: needs a change to the answer of `?([a-z0-9-]{1,32})`?: \S/m;
 // The kinds of a record of a change of this module, for an end check with no registry.
 const OWN_KINDS = require('../change-kinds.json');
-// The most milliseconds of all pulls of the stored locks, the verification and the build
-// ledger in one end check: the end hook counts them in its time too. A pull with no time
-// left is a line of the end check, as any version that cannot be read.
-const READ_MS = 20000;
 
 module.exports = (lib) => {
   const { isObject } = lib;
@@ -273,7 +269,9 @@ module.exports = (lib) => {
 
   // review returns a result for a session of review-implementation that did not send the stage
   // back to its plan although the facts ask for it: a failed row of the last implement-plan
-  // session with a line that go-back reads, or a line of screens in .notes/screen-files.txt.
+  // session with a line that go-back reads, acceptance checks lost in the store (lost of
+  // lib/stored-locks.cjs, read within the time of io), or a line of screens in
+  // .notes/screen-files.txt. A store that cannot be read is a result with its line and no point.
   // The session went back when it recorded changes-requested, with a go_back point or after
   // go-back wrote its points and qory refused them. A verdict that cannot be looked up counts
   // as none. The list of screens and the points of go-back count only with the mark of this
@@ -293,7 +291,6 @@ module.exports = (lib) => {
         screens = [list];
       }
     }
-    if (!stopped && !screens.length) return [];
     let body = null;
     try {
       body = typeof io.verdict === 'function' ? io.verdict() : null;
@@ -304,17 +301,25 @@ module.exports = (lib) => {
       ((Array.isArray(body.points) && body.points.some((point) => isObject(point) &&
         point.action === 'go_back')) || facts.mine(io, path.join(io.root, GO_BACK_POINTS)));
     if (sent) return [];
-    return stopped ? [{
-      line: 'Run checks.cjs go-back --inputs <inputs>, as step 3 of ' +
-        'workflow-review-implementation lists.\nA step of the last implement-plan session ' +
-        'stopped on a change that only the plan makes, and this session recorded no go_back point.',
-      point: 'The build needs a change to its plan.',
-    }] : [{
+    const back = 'Run checks.cjs go-back --inputs <inputs>, as step 3 of ' +
+      'workflow-review-implementation lists.\n';
+    const point = 'The build needs a change to its plan.';
+    if (stopped) {
+      return [{ line: `${back}A step of the last implement-plan session stopped on a change ` +
+        'that only the plan makes, and this session recorded no go_back point.', point }];
+    }
+    const lost = faulted(() => (locks.lost(io, 'end') ? [{ lost: true }] : []));
+    if (lost.length) {
+      return [lost[0].fault ? { line: lost[0].fault, point: null } : { line: `${back}The ` +
+        'acceptance checks were lost in the store, and this session recorded no go_back point.',
+      point }];
+    }
+    return screens.length ? [{
       line: 'Run checks.cjs go-back with --screens, as "The reviewers" of ' +
         `workflow-review-implementation lists.\n${SCREEN_LIST} has a screen file that needs a ` +
         'demo criterion, and this session recorded no go_back point.',
       point: 'A changed screen has no demo in the acceptance criteria.',
-    }];
+    }] : [];
   }
 
   // end returns a result of the check at the end for each change that no record of a change
@@ -333,7 +338,10 @@ module.exports = (lib) => {
   // the session of a record.
   function end(io) {
     const home = homeOf(io.plugin);
-    const timed = { ...io, until: (io.now || Date.now)() + READ_MS };
+    // All pulls of the stored locks, the verification and the build ledger share QORY_READ_MS
+    // of core, so that a pull can wait out a restart of Qory Apiary or the gateway. A pull with
+    // no time left is a line of the end check, as any version that cannot be read.
+    const timed = { ...io, until: (io.now || Date.now)() + lib.QORY_READ_MS };
     const read = [...relocked(timed), ...claims(timed)];
     const faults = [...new Set(read.filter((one) => one.fault).map((one) => one.fault))]
       .map((line) => ({ line, point: null }));
@@ -347,7 +355,7 @@ module.exports = (lib) => {
         seen.add(`${change.id} ${change.kind}`))
       .map((change) => ({ line: missing(change), point: null }))
       .concat(faults);
-    missed.push(...review(io, home));
+    missed.push(...review(timed, home));
     if (fs.existsSync(io.points)) return missed;
     const result = (point) => ([item, name]) => ({
       line: `Add an answer point for ${item}.\n${name} has a Blocked: line for it, and the ` +

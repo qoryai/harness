@@ -84,10 +84,11 @@
 // end takes the artifact folder as its argument, and does nothing outside a run, when the
 // harness home has no inputs.json, or when the folder does not exist. When the folder has
 // fault.json and qory.outbox of the file of --inputs is an absolute path, the session stopped
-// on a fault of the platform: end reads only that file, writes its reason to the outbox
-// folder of qory.outbox as {"reason": "<one line of 1 to 500 characters>"}, or a fixed reason
-// when the file has no reason, runs no verdict and exits 0. Beside points.json and a stored
-// verdict of the session other than passed, the run has ended, and end writes no fault.json.
+// on a fault of the platform: end reads only that file, writes it to the outbox folder of
+// qory.outbox as {"reason": "<one line of 1 to 500 characters>", "module": "<name>"}, with a
+// fixed reason when the file has no reason, runs no verdict and exits 0. Beside points.json
+// and a stored verdict of the session other than passed, the run has ended, and end writes no
+// fault.json.
 // When outputs.json beside the file of --inputs is missing, cannot be read or is not a list
 // of outputs, and qory.outbox is a folder that end can write to, end writes fault.json
 // there, runs no verdict and exits 0.

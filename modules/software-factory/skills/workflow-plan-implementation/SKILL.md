@@ -12,8 +12,8 @@ ${qory:skills/running-a-software-workflow}. There, `<output>` is `build-plan`, `
 is `plan-implementation`, and what changed is the `d-N` ids; in "Failures" and "The end",
 `<output>` stands for "build plan". Without one, push nothing and end the session with "The
 run could not load the rules it needs, so it pushed no build plan.", after you write it as
-`{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
-when that is an absolute path.
+`{"reason": "<the line>", "module": "<qory.workflow.module of the input file>"}` to
+`fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill.

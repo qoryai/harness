@@ -11,8 +11,9 @@ Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workfl
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `implement-fast-track`,
 and `<output>` is `build-report`, in plain words "build report". Without one, start nothing
 and end the session with "The run could not load the rules it needs, so it changed no
-code.", after you write it as `{"reason": "<the line>"}` to `fault.json` in the folder
-`qory.outbox` of the input file when that is an absolute path.
+code.", after you write it as `{"reason": "<the line>", "module": "<qory.workflow.module of
+the input file>"}` to `fault.json` in the folder `qory.outbox` of the input file when that
+is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file, and `<in>` its folder. `<start>` is the folder in
@@ -71,7 +72,8 @@ Give the line "Working folder: read" at each start of the developer.
    folder: read", the path of the proposal, the run's number, the notes file, the line
    "Further repositories: yes" or "no", the step's id, and the first line of `## Track` with
    its "Reason:" line, quoted. For each open finding, also pass its `Fix first:` or
-   `Left unfixed:` line, its `replies` and `disputed`, and the path of `open-findings.json`.
+   `Left unfixed:` line with its `Problem:` and `Proof:` lines, its `replies` and
+   `disputed`, and the path of `open-findings.json`.
 4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. A
    `Blocked:` line that starts with `Blocked: the note asks for more than the Fast track:`
    ends the step as "A step that fails" lists. One that starts with `Blocked: needs a
