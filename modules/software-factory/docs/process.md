@@ -268,7 +268,7 @@ stopped, escalated or gave no verdict handles nothing. In a stage with `shared_r
 each session counts from its start.
 
 `analyze-feedback` records `changes-requested` when `checks.cjs feedback build` prints
-"Build: needed", and `passed` otherwise (`skills/workflow-analyze-feedback/SKILL.md:39-42`,
+"Build: needed", and `passed` otherwise (`skills/workflow-analyze-feedback/SKILL.md:40-43`,
 `:80-83`). Build has work when a fix has no done row in the build ledger, a criterion change
 has no version, or a version that a criterion change made has no `passed` of
 `review-implementation` after it (`skills/running-a-software-workflow/verbs/feedback.cjs`,
@@ -276,7 +276,7 @@ has no version, or a version that a criterion change made has no `passed` of
 `then` moves Deliver back to Build on `changes-requested`. The stage has no loop, so a run
 with no verdict escalates. Feedback that only a member can clear up, and a draft of the run
 that still fails its check, end with `escalate` and points for a member
-(`skills/workflow-analyze-feedback/SKILL.md:15-16`, "Feedback that cannot be sorted").
+(`skills/workflow-analyze-feedback/SKILL.md:16-17`, "Feedback that cannot be sorted").
 
 In every workflow, a third failed end check whose findings have no point for a member sends
 no verdict, and in a loop the next round runs. The end check escalates there with one point,
@@ -412,6 +412,12 @@ A run goes back only for work that the plan must do again:
   the failed step has that line, or the line `Blocked: needs the acceptance checks written
   again` of a developer or the debugger. The point reads "The approved acceptance checks
   were lost."
+- No lock counts, and the approved criteria have a live Tests criterion: for example, the
+  only lock is of a cancelled run, or no lock was pushed. Verify runs only a lock of the
+  approved criteria. `run locked` exits with 3 and "Write the acceptance checks again", and
+  `go-back` and the end check of `review-implementation` read the store too, since a step
+  with no locked check runs no `run locked`. The point is the one above
+  (`skills/running-a-software-workflow/lib/stored-locks.cjs`, `lost`).
 
 A build plan that the checks cannot read is no such cause: a `run` exits with 3 and the
 first line "Push a build plan that passes its check.", a developer or the debugger reports
@@ -483,7 +489,7 @@ the work item has `demo-scenarios`, then `verify-implementation`, then `review-v
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:179`, `:183`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `record-demos` ends so after a setup fault
-(`skills/workflow-record-demos/SKILL.md:108`). Qory Apiary counts the returns of each
+(`skills/workflow-record-demos/SKILL.md:109`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -499,11 +505,11 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:46-51`, `:118-125`). With the change built
+(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:119-126`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
-request under `## Left out` (`:52-55`).
+request under `## Left out` (`:53-56`).
 
 ## The fast track
 
@@ -533,7 +539,7 @@ is `{track: fast-track}`.
 - When `## Track` of the approved proposal has no Fast track change, such as "Standard
   track.", `implement-fast-track` starts no agent and ends with `escalate` and one point,
   which `report-build --fast --escalate` writes: "The approved proposal has no Fast track
-  change." (`skills/workflow-implement-fast-track/SKILL.md:38-42`).
+  change." (`skills/workflow-implement-fast-track/SKILL.md:39-43`).
 - A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
   lists.
 - The loop of `plan-implementation` has `unless` (`process.yaml:104-108`): a fast-track Build
@@ -543,7 +549,7 @@ is `{track: fast-track}`.
   checks. `implement-fast-track` keeps them: its proof leaves out each locked check that the
   change adds with the bytes of the lock
   (`skills/running-a-software-workflow/lib/proof.cjs`, `lockedAdds`), and it runs them with
-  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:91-97`).
+  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:92-98`).
   Analyze feedback has no track condition: on the fast track, it sorts a member's note into
   points before `implement-fast-track` reads them.
 - When no run stored a required output of Build, Qory Apiary runs another round of the last
@@ -560,14 +566,14 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:31-41`, `:137`).
+  (`skills/workflow-record-demos/SKILL.md:31-42`, `:138`).
 
 ## Folders of a run
 
 A run can write in more than one folder. A folder is the checkout of a change request that
 `qory.change_requests` of `inputs.json` lists: the working folder, `.`, or
 `.qory/change-requests/<name>`, where `<name>` is the `name` of its entry
-(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:490-518`). A run with one
+(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:496-524`). A run with one
 folder works as if this section did not exist. This section cites qory at commit `a3104571`.
 
 ### Lasting and named folders, files and commands
@@ -583,7 +589,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:135-147`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:138-150`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -627,7 +633,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:108-133`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:113-136`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder
@@ -638,7 +644,7 @@ holds them.
   the pictures of the first folder with a screen file, with `film pages --folder`. `prove`,
   `report-build --fast` and the check of `pull-request` prove each folder, and a folder with
   no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:35-37`, `:88-97`, `:150-151`,
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:89-98`, `:151-152`,
   `skills/running-a-software-workflow/lib/proof.cjs:545-574`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough

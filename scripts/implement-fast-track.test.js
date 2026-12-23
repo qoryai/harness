@@ -89,6 +89,10 @@ test('the session reads the approved proposal, starts the developer once and com
     '`<skill folder>/checks.cjs feedback points`', 'do "The step".',
     'Do "A point of feedback" for each open point of step 4',
     'Do "The submission", then "The end".');
+  // The developer gets each open finding with its problem and its proof.
+  contains(section(WORKFLOW, 'The step'), 'For each open finding, also pass its `Fix first:` ' +
+    'or `Left unfixed:` line with its `Problem:` and `Proof:` lines, its `replies` and ' +
+    '`disputed`, and the path of `open-findings.json`.');
   // The points are those that analyze-feedback sorted, as feedback points prints them: only a
   // point with no done row fix:p<N> after the newest done revert, as implement-plan builds a
   // point.

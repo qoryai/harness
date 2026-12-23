@@ -2,7 +2,7 @@
 
 This file lists what limits the reads of a run of the `software` stack on Claude Code and
 on Codex. Paths are relative to `modules/software-factory/`. A path that starts with `qory`
-is in the qory repository at commit `68006929`.
+is in the qory repository at commit `a0c4022d`.
 
 ## Claude Code
 
@@ -16,7 +16,7 @@ is in the qory repository at commit `68006929`.
   `permissions.additionalDirectories`. It allows Read and Edit in the artifact folder, and
   Read in the folder of destination clones (`qory cmd/settings_inline.go:203-216`,
   `qory internal/render/claude/read.go:50-57`).
-- `modules/core/settings/claude/settings.json:67-69` adds the plugin folder,
+- `modules/core/settings/claude/settings.json:76-78` adds the plugin folder,
   `$QORY_HARNESS_HOME/claude/plugin`, to `permissions.additionalDirectories`, so that a
   walled run reads `change-records.json` and `change-kinds.json` there, which the home holds
   as copies (`skills/running-a-software-workflow/SKILL.md:271-273`). No rule allows Edit
@@ -34,7 +34,7 @@ is in the qory repository at commit `68006929`.
 Codex has no rule like `blockReadsOutsideWorkingDirectories`. In a run without a wall, only
 the sandbox of Codex limits what a run reads. In a walled headless run, qory starts
 `codex exec` with `--sandbox danger-full-access`, so no sandbox of Codex limits the run,
-and the wall is the limit (`qory internal/render/codex/start.go:149-156`).
+and the wall is the limit (`qory internal/render/codex/start.go:146-153`).
 
 ## Commands a read run may not run
 

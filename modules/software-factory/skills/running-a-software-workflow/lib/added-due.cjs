@@ -31,9 +31,6 @@ const OWN_KINDS = require('../change-kinds.json');
 // RECORDED_BY of lib/criteria-limit.cjs.
 const TYPE = 'acceptance-criteria';
 const WORKFLOW = 'plan-implementation';
-// The most milliseconds of the pull of the criteria: the end hook counts it in its time
-// (verbs/end.cjs of core), as that of the questions in lib/blocked-criterion.cjs.
-const PULL_MS = 5000;
 
 module.exports = (lib) => {
   // due returns the ids of the criteria of context whose record is due, in the order of
@@ -70,11 +67,12 @@ module.exports = (lib) => {
 
   // stored returns the ids of the live criteria that Qory Apiary has, by a fresh `qory
   // artifact pull acceptance-criteria`, or null when the pull fails, takes more than
-  // PULL_MS, or its folder cannot be read.
+  // QORY_READ_MS of core, or its folder cannot be read. The end hook counts the pull in its
+  // time (verbs/end.cjs of core).
   function stored(io) {
     const ran = (io.spawn || childProcess.spawnSync)(lib.qoryPath(),
       ['artifact', 'pull', TYPE], { env: io.env || process.env, encoding: 'utf8',
-        timeout: PULL_MS });
+        timeout: lib.QORY_READ_MS });
     if (!ran || ran.error || ran.status !== 0) return null;
     const dir = (ran.stdout || '').trim().split('\n').at(-1).trim();
     if (!path.isAbsolute(dir)) return null;

@@ -127,12 +127,12 @@ module.exports = (lib) => {
   }
 
   // trackForm checks the form of ## Track that
-  // writing-proposals (SKILL.md:130: "a full stop right after it") lists, and returns
+  // writing-proposals (SKILL.md:131: "a full stop right after it") lists, and returns
   // the fast track as { kind, change, lines, lists }, or null for another track, a missing
   // section or a form it refuses. lists is what trackLists returns for the check: the track
   // id, the kinds of the fast track and the sensitive areas of short-path.json in this
   // skill's folder, as
-  // writing-proposals (SKILL.md:96: "whole change is of one of the kinds")
+  // writing-proposals (SKILL.md:97: "whole change is of one of the kinds")
   // and checking-proposals list them, each area with the patterns of its files, as the
   // repository changes them. The form: the line "<Name> track." alone for a track that takes
   // no kind, or, for the track of short-path.json, the line "<Name>: <kind>. <exact
@@ -246,7 +246,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:252: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:253: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -304,7 +304,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:254: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:255: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.

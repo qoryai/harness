@@ -2117,30 +2117,32 @@ test('lock refuses a locked check that a session before the run changed at the s
 
 test('lock exits 0 with the findings of qory when the push check refuses the lock', () => {
   // qory prints its title, the line of the error, and each line after it indented by two
-  // spaces: the findings of the push check, each with its cause indented by two more.
-  const frame = ['🐝 qory',
-    '✗ Fix each finding below and push again. The check for acceptance-lock failed:'];
+  // spaces: the findings of the push check, each with its cause indented by two more. The
+  // title is no finding.
+  const title = '🐝 qory';
+  const frame =
+    ['✗ Fix each finding below and push again. The check for acceptance-lock failed:'];
   const ask = 'Ask a member to store the criteria they accept as a new version.';
   const last = 'Locked nothing: qory artifact push acceptance-lock exited with 6.';
   const plain = lock(artifacts(), working(), DRAFT,
-    fakeQory({ pushStatus: 6, refusal: [...frame, `  ${ask}`] }));
+    fakeQory({ pushStatus: 6, refusal: [title, ...frame, `  ${ask}`] }));
   assert.equal(plain.status, 0, plain.out);
   assert.deepEqual(plain.lines, [...frame, ask, last]);
   const restore = (n) => [`  Restore "checks/c${n}.check.ts".`,
     `    The bytes of "checks/c${n}.check.ts" differ from acceptance-lock version 1.`];
   const caused = lock(artifacts(), working(), DRAFT,
-    fakeQory({ pushStatus: 6, refusal: [...frame, `  ${ask}`, ...restore(1)] }));
+    fakeQory({ pushStatus: 6, refusal: [title, ...frame, `  ${ask}`, ...restore(1)] }));
   assert.equal(caused.status, 0, caused.out);
   assert.deepEqual(caused.lines, [...frame, ask, 'Restore "checks/c1.check.ts".',
     '  The bytes of "checks/c1.check.ts" differ from acceptance-lock version 1.', last]);
-  // 110 findings of 2 lines and the 2 lines of the frame are 112 findings: the count after
-  // the first 200 lines counts findings, not lines.
+  // 110 findings of 2 lines and the line of the frame are 111 findings: the count after the
+  // first 200 lines counts findings, not lines.
   const many = lock(artifacts(), working(), DRAFT, fakeQory({ pushStatus: 6,
-    refusal: [...frame, ...Array.from({ length: 110 }, (_, n) => restore(n + 1)).flat()] }));
+    refusal: [title, ...frame, ...Array.from({ length: 110 }, (_, n) => restore(n + 1)).flat()] }));
   assert.equal(many.status, 0, many.out);
-  assert.equal(many.lines.filter((line) => line.startsWith('  ')).length, 98);
+  assert.equal(many.lines.filter((line) => line.startsWith('  ')).length, 99);
   assert.deepEqual(many.lines.slice(-2), [
-    'Fix the findings above and run the check again: 12 more are not shown.', last]);
+    'Fix the findings above and run the check again: 11 more are not shown.', last]);
   // Catches: a qory that could not start, which gave no result, read as a refusal with exit 0.
   const lost = fakeQory();
   const bare = next('bin');
@@ -2969,26 +2971,26 @@ test('with a clone, the push check fails a locked file that differs or is missin
 });
 
 test('a path run targeted does not take is named first, in the push and the lock', () => {
-  const odd = 'checks/[id]/reply.check.ts';
+  // A first - that the tool would read as an option.
+  const odd = '-checks/reply.check.ts';
   const doc = clone(LOCK);
   doc.checks[0].path = odd;
   doc.checks[0].command = `npm test -- ${odd}`;
   const result = pushed(doc);
   exitsWith(result, 1);
-  const rename = ['Rename the check of ac-4 to a path of letters, digits and . _ / @ + -, then ' +
-    'lock again.', `  The lock puts the path in a shell command, and ${odd} has another ` +
-    'character.'];
+  const rename = ['Rename the check of ac-4 to a path that does not start with -, then lock ' +
+    'again.', `  The test tool reads ${odd} as an option.`];
   assert.deepEqual(result.lines.slice(0, 2), rename);
-  // A ; that would end the command, and a first - that the tool would read as an option.
-  for (const [path_, cause] of [['checks/a;id', 'has another character'],
-    ['-checks/reply.check.ts', 'starts with -']]) {
+  // A path with [ ] or ; is fine: the command has it in quotes.
+  for (const path_ of ['checks/[id]/reply.check.ts', 'checks/a;id']) {
     const other = clone(LOCK);
     other.checks[0].path = path_;
     other.checks[0].command = `npm test -- ${path_}`;
     const found = pushed(other);
     exitsWith(found, 1);
-    assert.deepEqual(found.lines.slice(0, 2), [rename[0], `  The lock puts the path in a ` +
-      `shell command, and ${path_} ${cause}.`]);
+    assert.equal(found.lines[0], 'Set the command of the check of ac-4 to the command on the ' +
+      'next line, then lock again.');
+    assert.ok(found.lines[1].includes(`npm test -- '${path_}'`), found.out);
   }
   // lock exits 1 on such a path with the same finding, and leaves the draft as it is.
   const root = artifacts();

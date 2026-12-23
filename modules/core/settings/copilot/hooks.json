@@ -12,7 +12,7 @@
       {
         "type": "command",
         "bash": "/usr/bin/env -i \"$QORY_NODE\" \"$QORY_HARNESS_HOME/hooks/end-gate-copilot.cjs\"",
-        "timeoutSec": 180
+        "timeoutSec": 350
       }
     ]
   }

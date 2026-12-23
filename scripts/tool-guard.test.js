@@ -18,7 +18,9 @@ const lockCache = require(path.join(MODULES, 'core', 'skills', 'running-a-workfl
   'lock-cache.cjs'));
 const TESTDATA = path.join(MODULES, 'software-factory/testdata');
 const guardModule = require(path.join(HOOKS, 'tool-guard.cjs'));
-const { clearCache } = require(path.join(HOOKS, 'end-gate.cjs'));
+const { CHECK_MS, clearCache } = require(path.join(HOOKS, 'end-gate.cjs'));
+const { QORY_READ_MS } = require(path.join(MODULES, 'core', 'skills', 'running-a-workflow',
+  'lib', 'base.cjs'));
 // The start of the deny of reports-guard.cjs for a shell command that writes into .reports/,
 // and the end of the one for a program whose writes the guard cannot read, before and after
 // the name of the program.
@@ -1033,7 +1035,8 @@ test('the guard reads the approved version of the criteria, not a newer one', ()
   }
 });
 
-test('a pull gets the time up to the shared deadline, at most 100 s, and none after it', () => {
+test('a pull gets the time up to the shared deadline, at most QORY_READ_MS, and none after it',
+  () => {
   const run = (options, call, take = 0) => {
     const one = liftCase(options);
     const timed = fakeTime(one, { take });
@@ -1045,10 +1048,10 @@ test('a pull gets the time up to the shared deadline, at most 100 s, and none af
   const near = run({}, (now) => ({ deadline: now + 200, wait: 300 }), 100);
   assert.equal(near.reason, null);
   assert.deepEqual(near.pulls.map((one) => one.timeout), [500, 400, 300, 200]);
-  // With a deadline far away, a pull gets 100 s, not more.
-  const far = run({}, (now) => ({ deadline: now + 500000, wait: 0 }));
+  // With a deadline far away, a pull gets QORY_READ_MS, not more.
+  const far = run({}, (now) => ({ deadline: now + 2 * QORY_READ_MS, wait: 0 }));
   assert.equal(far.reason, null);
-  assert.deepEqual(far.pulls.map((one) => one.timeout), [100000, 100000, 100000, 100000]);
+  assert.deepEqual(far.pulls.map((one) => one.timeout), Array(4).fill(QORY_READ_MS));
   // The third pull starts with 100 ms left, and the fourth with none: it starts nothing, and
   // the write is denied with the cause.
   const spent = run({}, (now) => ({ deadline: now + 200, wait: 300 }), 200);
@@ -1060,8 +1063,8 @@ test('a pull gets the time up to the shared deadline, at most 100 s, and none af
   assert.deepEqual(zero.pulls.map((one) => one.timeout), [500, 250]);
   assert.match(zero.reason, /had no time left/);
   // With no deadline in the call, the deadline is 20 s after the clock that the call got, and the
-  // pulls may take 60 s more: the first pull gets 80 s. A real clock 100 years before the fake
-  // one would give a deadline that is already past.
+  // pulls may take QORY_READ_MS more: the first pull gets QORY_READ_MS. A real clock 100 years
+  // before the fake one would give a deadline that is already past.
   const derived = (() => {
     const one = liftCase();
     const timed = fakeTime(one);
@@ -1071,11 +1074,41 @@ test('a pull gets the time up to the shared deadline, at most 100 s, and none af
     return { reason, pulls: timed.pulls };
   })();
   assert.equal(derived.reason, null);
-  assert.equal(derived.pulls[0].timeout, 80000);
+  assert.equal(derived.pulls[0].timeout, QORY_READ_MS);
   // With the budget spent before the first pull, no pull starts.
   const none = run({}, (now) => ({ deadline: now + 1000, wait: -3000 }));
   assert.deepEqual(none.pulls, []);
   assert.match(none.reason, /had no time left/);
+});
+
+// tool-guard.cjs copies QORY_READ_MS of lib/base.cjs as WAIT_LIMIT; end-gate.cjs sizes CHECK_MS
+// from it. Catches: a hook that the runtime ends before a read of qory had all its time.
+test('each hook gives a read of qory all of QORY_READ_MS before the runtime ends it', () => {
+  const settings = path.join(MODULES, 'core', 'settings');
+  const read = (file) => fs.readFileSync(path.join(settings, file), 'utf8');
+  const { env, hooks: claude } = JSON.parse(read('claude/settings.json'));
+  const codex = Object.fromEntries([...read('codex/config.toml')
+    .matchAll(/^\[\[hooks\.(\w+)\]\]$[\s\S]*?^timeout = (\d+)$/gm)]
+    .map(([, event, seconds]) => [event, Number(seconds) * 1000]));
+  const json = (file) => JSON.parse(read(file)).hooks;
+  // The guard's pulls share WAIT_LIMIT, and end TIME_LIMIT + WAIT_LIMIT after the call started.
+  assert.equal(guardModule.WAIT_LIMIT, QORY_READ_MS);
+  const guard = guardModule.TIME_LIMIT + guardModule.WAIT_LIMIT;
+  for (const ms of [claude.PreToolUse[0].hooks[0].timeout * 1000, codex.PreToolUse]) {
+    assert.ok(ms > guard, `a PreToolUse hook ends at ${ms} ms, before the pulls at ${guard} ms`);
+  }
+  // A budget adds one read's limit once. The end check has the verdict of 100 s and the
+  // pattern checks of 10 s besides.
+  assert.ok(CHECK_MS >= QORY_READ_MS + 110000);
+  const stops = [claude.Stop[0].hooks[0].timeout * 1000, codex.Stop,
+    json('cursor/hooks.json').stop[0].timeout * 1000,
+    json('copilot/hooks.json').agentStop[0].timeoutSec * 1000,
+    json('gemini/settings.json').AfterAgent[0].hooks[0].timeout];
+  for (const ms of stops) {
+    assert.ok(ms > CHECK_MS, `an end hook ends at ${ms} ms, before the check at ${CHECK_MS} ms`);
+  }
+  // A Bash call of Claude Code with no timeout of its own: one read and the 120 s default.
+  assert.equal(Number(env.BASH_DEFAULT_TIMEOUT_MS), QORY_READ_MS + 120000);
 });
 
 test('a pull that does not return ends in a refusal of the write, never in an allow', () => {

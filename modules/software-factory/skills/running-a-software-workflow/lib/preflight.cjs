@@ -454,10 +454,11 @@ module.exports = (lib) => {
       ...unique.map((one) => one.text)])]);
   }
 
-  // saveFault writes reason to fault.json of root, in place of any file there, and adds it to
-  // the list of writtenFile, so that a later call that passes removes that file.
+  // saveFault writes reason to fault.json of root, with module software-factory, the module of
+  // this code, in place of any file there, and adds it to the list of writtenFile, so that a
+  // later call that passes removes that file.
   function saveFault(root, reason) {
-    writeJson(path.join(root, FAULT), { reason });
+    writeJson(path.join(root, FAULT), { reason, module: 'software-factory' });
     let before = [];
     try {
       before = JSON.parse(fs.readFileSync(writtenFile(root), 'utf8'));

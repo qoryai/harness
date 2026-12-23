@@ -103,7 +103,7 @@ another folder of the run is the head of that folder when the checks were locked
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
   temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:635`),
   and a step container of qory in Verify. Each check runs once, with no rerun
-  (`skills/running-a-software-workflow/lib/runner.cjs:516-521`), and a check whose state
+  (`skills/running-a-software-workflow/lib/runner.cjs:513-518`), and a check whose state
   differs from the first run is a finding
   (`skills/running-a-software-workflow/verbs/run.cjs:1226-1237`).
 - The files that the second run keeps come from the Files of the build plan that the lock
