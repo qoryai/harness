@@ -105,8 +105,10 @@ Give the line "Working folder: read" at each start of the developer.
      whose last line starts with "Froze nothing" or "Checked": do "A step that fails", and
      run no later call.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
-8. Run `step end <step> done --report <file>`, with the report of the developer and
-   `--attempt <agent>,developer,thinking`.
+8. Run `step end <step> done --report <file>`, with the report of the developer,
+   `--attempt <agent>,developer,thinking` and, when "Pictures" pushed in this step,
+   `--pushed screenshot/pages/<N>`, with the version that the push printed. Verify shows
+   those pictures as the proof of each criterion.
 
 ## A point of feedback
 
@@ -122,10 +124,10 @@ Give the line "Working folder: read" at each start of the developer.
 No exit of a call of this section ends the run or fails the step.
 
 1. At the first step of this session, remove `<folder>/.film/pages/`. Write the paths that
-   the step changed to `<folder>/.notes/step-files.txt`, one per line: the lines that
-   `git -c core.quotePath=false diff --name-only --no-renames <base>` and
+   the whole change changed to `<folder>/.notes/step-files.txt`, one per line: the lines
+   that `git -c core.quotePath=false diff --name-only --no-renames <base>` and
    `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of
-   the checkout, where `<base>` is the `base` of the last row of `steps` in
+   the checkout, where `<base>` is the `base` of the first row of `steps` in
    `<folder>/.reports/build-ledger.json`. Run `<skill folder>/checks.cjs screens --inputs
    <inputs> --files <folder>/.notes/step-files.txt`.
    - With a last line that ends with "with no demo criterion.", go on with step 2.
@@ -135,11 +137,13 @@ No exit of a call of this section ends the run or fails the step.
    - Otherwise write "The run took no picture of the changed pages: " and the last line of
      `screens` with 0, or its first line, in your output, and skip the rest of this
      section.
-2. With `Pages: none` in the report of the developer, or with no such line, write "The run
-   took no picture of the changed pages: the developer listed none." in your output, and
-   skip the rest of this section.
+2. Take the pages of the whole change: the paths of the line `Pages:` in the report of the
+   developer, then in the `report` of each done row of `steps` in
+   `<folder>/.reports/build-ledger.json`, newest first, each path once, leaving out `none`.
+   With no path, write "The run took no picture of the changed pages: the developer listed
+   none." in your output, and skip the rest of this section.
 3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder
-   <name>` for a folder of the change, with the first 3 address paths of that line, such as
+   <name>` for a folder of the change, with the first 3 address paths of step 2, such as
    `film pages /orders /settings --inputs <inputs>`, and a tool timeout of at least 600 s.
    With an exit other than 0, write "The run took no picture of the changed pages: " and
    the first line of `film pages` in your output, and skip the rest of this section.

@@ -48,7 +48,12 @@
 // matrix writes nothing and exits 3 with the first line "End the run: the sensitive areas of
 // the change are unknown.", a fault of the run.
 // matrix --no-criteria writes both for a work item with no acceptance criteria
-// (changeDescription of lib/build.cjs), which has no lock: matrix is empty.
+// (criterialess of lib/build.cjs), which has no lock: matrix is empty. matrix --no-lock
+// writes both for criteria with no check Tests, which need no lock, so qory ran none
+// (launchCriteria of lib/build.cjs): a Demo and a Person criterion get their state as above.
+// On the fast track, which records no demo, the proof of a Demo or Person criterion is the
+// pictures of the changed pages that Build took for the verified commit (byPages and
+// personPages of lib/demo-evidence.cjs).
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
@@ -78,9 +83,9 @@ function familyOf(id) {
 
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
-  const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, byDemo,
-    cut, criteriaVersion, failedScenarios, forPerson, isObject, liveLocks, lockDoc, parseJson,
-    writeJson } = lib;
+  const { Context, MATRIX_RECORD, Missing, TRACK_LISTS, agentModel, approvedNumber,
+    artifactFolder, byDemo, byPages, cut, criteriaVersion, failedScenarios, forPerson, isObject,
+    liveLocks, lockDoc, parseJson, personPages, writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
   // version of build-ledger of context, and of the agents of Verify, once each. With no
@@ -251,12 +256,13 @@ module.exports = (lib) => {
   function writeDraft(io, call, draft) {
     const { root, commit, pulled } = call;
     const { lock, number, matrix, demos, causes = new Map() } = draft;
+    const ledger = draft.ledger === undefined ? pulled('build-ledger', false) : draft.ledger;
     const failed = failedScenarios(demos, commit);
     const areas = sensitive(io, call);
     writeJson(path.join(root, FILE), { target_version: commit,
       ...(number === undefined ? {} : { criteria_version: number }),
       matrix, failed_scenarios: failed,
-      model_families: families(pulled('build-ledger', false), io.plugin, io.env), ...areas });
+      model_families: families(ledger, io.plugin, io.env), ...areas });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
       matrix: matrix.map(({ criterion, state, evidence, proof }) => ({ criterion, state,
         ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}),
@@ -272,19 +278,25 @@ module.exports = (lib) => {
     return 0;
   }
 
-  function run(io, version) {
-    const call = begin(io);
-    const { runId, root, top, commit, pulled } = call;
-    // relocked reads the locks, so they are pulled; a pull of the lock that fails exits 3. A
-    // plain pull fetches one version of the lock (the approved one, or the newest), so each
-    // other live lock of index.json that the store lacks is pulled by its number.
-    // shortcut: it pulls every live lock, one call each, and the questions, which the target
-    // of the criteria read before it became the approved version alone; replace it when
-    // relocked lists the versions that it reads.
+  // pullLocks pulls the locks, which relocked reads; a pull of the lock that fails exits 3. A
+  // plain pull fetches one version of the lock (the approved one, or the newest), so each
+  // other live lock of index.json that the store lacks is pulled by its number.
+  // shortcut: it pulls every live lock, one call each, and the questions, which the target
+  // of the criteria read before it became the approved version alone; replace it when
+  // relocked lists the versions that it reads.
+  function pullLocks(io) {
     const locks = new Context(pull(io, 'acceptance-lock', null, 'matrix'), 'check', io.home);
     for (const one of liveLocks(locks)) {
       if (lockDoc(locks, one.number) === null) pull(io, 'acceptance-lock', one.number, 'matrix');
     }
+    return locks;
+  }
+
+  // run is matrix --version <version>, or matrix --no-lock with version null.
+  function run(io, version) {
+    const call = begin(io);
+    const { runId, root, top, commit, pulled } = call;
+    const locks = version === null ? null : pullLocks(io);
     try {
       pull(io, 'questions', null, 'matrix');
     } catch (error) {
@@ -294,15 +306,16 @@ module.exports = (lib) => {
     const context = pulled('acceptance-criteria', true);
     const finds = [];
     const probe = { context, did() {}, find: (line) => finds.push(line) };
-    const judged = criteriaVersion(probe, 'the verification', io, 'matrix', true);
+    const judged = criteriaVersion(probe, 'the verification', io, 'matrix', true,
+      version === null);
     if (!judged) throw new Missing(finds[0]);
     const { live } = judged;
     const number = Number(version);
     // The lock that Verify checks is the approved one, or a newer lock of its criteria version
     // that the run made again by itself, as lock --verify checks (relocks of the type
     // acceptance-lock).
-    const approved = approvedNumber(context, 'acceptance-lock');
-    if (approved !== number && !relocked(io, locks, approved, number)) {
+    const approved = locks && approvedNumber(context, 'acceptance-lock');
+    if (locks && approved !== number && !relocked(io, locks, approved, number)) {
       throw new Missing('Pass --version the approved acceptance-lock version.',
         [approved === null ? 'acceptance-lock has no approved version.'
           : `Version ${approved} is the approved one, not ${number}.`]);
@@ -326,11 +339,11 @@ module.exports = (lib) => {
     // Each record counts only with its results in the step results of the run. An app that
     // did not start for a pass, as the step results show, makes each criterion with the check
     // Tests that it reaches not met, with the cause for Build.
-    const steps = stepResults(io, number);
+    const steps = locks ? stepResults(io, number) : { reason: 'The work item has no lock.' };
     const down = (pass) => (steps.folder ? appStart(steps.folder, pass) : null);
     const unproven = (one, pass) => steps.reason ||
       secondRuns.unproven(steps.folder, one, pass);
-    const newest = secondRuns.firstRun(root, number, commit, runId);
+    const newest = locks && secondRuns.firstRun(root, number, commit, runId);
     const firstWhy = newest && unproven(newest, 'first');
     const record = firstWhy ? null : newest;
     const latest = record &&
@@ -349,16 +362,21 @@ module.exports = (lib) => {
     } };
     const noSecond = secondWhy || `No clean record of run locked --second-run of version ` +
       `${number} on ${commit.slice(0, 12)} compares the newest first run.`;
-    const lockData = lockDoc(locks, number);
+    const lockData = locks && lockDoc(locks, number);
     const locked = lockData && Array.isArray(lockData.checks) ? lockData.checks : [];
     const matrix = [];
     const causes = new Map();
+    // On the fast track, the ledger of Build, whose steps name the pictures they pushed.
+    const ledger = starts.runTrack(io, 'matrix') === TRACK_LISTS.track
+      ? pulled('build-ledger', true) : undefined;
     for (const criterion of live) {
       const demo = /^Demo: (.+)$/.exec(criterion.check || '');
       const person = criterion.check === 'Person';
       let got;
       const first = demo || person ? null : down('first');
-      if (person) got = forPerson(evidence(), criterion.id, commit);
+      if (person && ledger) got = personPages(evidence(), ledger, commit);
+      else if (person) got = forPerson(evidence(), criterion.id, commit);
+      else if (demo && ledger) got = byPages(evidence(), ledger, commit);
       else if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
       else if (first) got = { state: 'not_met', text: TEXT.app, causes: [first] };
       else if (record) {
@@ -380,8 +398,8 @@ module.exports = (lib) => {
         ...(got.text ? { evidence: got.text } : {}),
         ...(got.proof && got.proof.length ? { proof: got.proof } : {}) });
     }
-    writeDraft(io, call, { lock: number, number: judged.number, matrix, demos: evidence(),
-      causes });
+    writeDraft(io, call, { lock: locks ? number : null, number: judged.number, matrix,
+      demos: evidence(), causes, ledger });
     const count = (state) => matrix.filter((row) => row.state === state).length;
     const people = count('person') ? `, ${count('person')} for a person to judge` : '';
     io.print(matrix.filter((row) => causes.has(row.criterion)).map((row) =>
@@ -392,11 +410,15 @@ module.exports = (lib) => {
 
   return {
     matrix: {
-      usage: ['matrix --version <N>', 'matrix --no-criteria'],
+      usage: ['matrix --version <N>', 'matrix --no-lock', 'matrix --no-criteria'],
       args: (io, flag, rest) => ((flag === '--version' && rest.length === 1 &&
-        VERSION.test(rest[0])) || (flag === '--no-criteria' && !rest.length) ? null
-        : 'Give matrix --version with the approved acceptance-lock version, or --no-criteria.'),
-      run: (io, flag, rest) => (flag === '--no-criteria' ? noCriteria(io) : run(io, rest[0])),
+        VERSION.test(rest[0])) || (['--no-criteria', '--no-lock'].includes(flag) &&
+        !rest.length) ? null : 'Give matrix --version with the approved acceptance-lock ' +
+        'version, --no-lock or --no-criteria.'),
+      run: (io, flag, rest) => {
+        if (flag === '--no-criteria') return noCriteria(io);
+        return run(io, flag === '--no-lock' ? null : rest[0]);
+      },
     },
   };
 };

@@ -389,7 +389,9 @@ A work item taken in from a change request may start at Build or Verify with a
 a `change-description` of `writer.kind` `apiary`, not cancelled or withdrawn, and no
 `acceptance-criteria` that counts: one not cancelled, or approved at a gate. Then
 `checks.cjs changes` ends with "Full run: the work item has no acceptance criteria"; any
-other work item with no criteria stops on the criteria.
+other work item with no criteria stops on the criteria. At Verify, a work item on the fast
+track with no criteria that count, from before Explore wrote them, is one too: there
+`<description>` is the first line of `## Track` of the approved proposal.
 
 `<description>` is the `change-description.md` of the newest such version; pull it when it
 is missing. `<points>` is the newest `feedback.json` not cancelled: each of its `fix` points

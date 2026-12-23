@@ -48,6 +48,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `Person` row again. The reviews of Shape flag `Person` on a criterion that a test or a
   film can decide. The Verify stage and the README say a criterion is Met, Not met, or yours
   to judge.
+- A fast-track proposal comes with its acceptance criteria. Explore writes
+  `acceptance-criteria.json` beside the proposal, with the check `Demo: <page>` when the
+  app has a `serve` command and an address, else `Person`, and has the spec review check
+  it. Verify judges them: the pictures of the changed pages that Build took, of the whole
+  change, are the proof of a Demo criterion, and a Person criterion shows them too. They
+  count only as the version that the newest done Build step of the verified commit that
+  took pictures lists as pushed; with none, a Demo criterion is not met, "No picture shows
+  it.", and goes back to Build. The push check refuses a Person row without them.
+- Verify works with no acceptance lock when no criterion has the check `Tests`:
+  `matrix --no-lock` reads the approved criteria of the launch snapshot, and Verify and its
+  review need no step results. With a `Tests` criterion, `matrix --no-lock` asks for the
+  lock's version. A fast-track work item with no criteria, from before Explore wrote them,
+  gets the empty verification of a work item with no criteria.
 - Each check of the acceptance lock has `observed`: one sentence, written when the check is
   locked, of what the passing check shows, such as "An order export has one row per
   order." `lock` locks nothing for a check with none, and a changed line needs the check
@@ -2913,6 +2926,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- On the fast track, Verify runs `verify-implementation` and `review-verification`, and
+  needs the verification, as on the standard track. Explore's outputs list
+  `acceptance-criteria`, not required. The hint of the fast track reads "Colour, spacing and
+  the like, keeping what the product does. Skips Shape, with one short review.", and the
+  last sentence of Verify's description "On the Fast track, no demos are recorded." The
+  Build report of the fast track no longer lists Verify's run under "Not run". Explore
+  pushes the criteria of a fast-track proposal, so a member approves both at its gate, and
+  its end check refuses a fast-track proposal with no stored version of them: "Push
+  acceptance-criteria: a fast-track proposal carries its criteria." The verdict check of a
+  type gets the folder of the versions as its fourth argument.
 - The evidence of a criterion with the check `Tests` is the `observed` line of its checks,
   "Its tests failed.", "Its tests ran out of time.", "The app did not start.", or, for a
   finding of the second run, "Other changed files alter its test result." The first and the

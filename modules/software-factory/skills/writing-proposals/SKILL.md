@@ -181,6 +181,16 @@ app's address in backticks, from the code explorer's report, a file, or the line
 address: with `url`, an `http` or `https` address; with `pattern`, an address that the
 pattern matches; with `none`, no line.
 
+## The acceptance criteria
+
+On the fast track, write `acceptance-criteria.json` at the top of the artifact folder, as
+"The acceptance criteria" of `writing-specs` lists, and list it under `Files:` in your
+report. A member approves them with the proposal. Each criterion rests on the exact change
+of `## Track`, as the fast track has no spec. The check is `Demo: <title>` for a change that
+a person sees on a page, with the page as the title, when the `serve` row has a command and
+the line `App address:`; else `Person`. On the standard track, write no criteria: Shape
+writes them.
+
 ## The sources
 
 - List every public page and every file of the target that you used, one item per line,
@@ -253,7 +263,8 @@ A proposal is no spec: details such as each screen state, field or edge case bel
 spec of the Shape stage. An edge case or a field that the ticket or an answer settles, or
 that a decision rests on, stays in the proposal, except in a move to newer versions, as the
 section "A move to newer versions" lists. The proposal has no plan, acceptance criteria,
-deliverables, proposed label or stage, or questions.
+deliverables, proposed label or stage, or questions: the fast track's criteria are a file of
+their own.
 
 ## A move to newer versions
 

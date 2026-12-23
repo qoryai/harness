@@ -966,10 +966,24 @@ module.exports = (lib) => {
   // would run. It reads index.json alone, which also a push store has whole, whatever types a
   // push check reads.
   function changeDescription(context) {
-    const artifacts = context.index ? context.index.artifacts : [];
-    const criteria = artifacts.some((one) => one.type === 'acceptance-criteria' &&
+    return !context.index || criterialess(context) ? takenIn(context) : null;
+  }
+
+  // fastBuilt reports whether a version of the build ledger by implement-fast-track counts:
+  // the work item is on the fast track, also where no inputs.json names the track, as in a push.
+  const fastBuilt = (context) => context.counts('build-ledger').some(({ writer }) =>
+    isObject(writer) && writer.workflow === 'implement-fast-track');
+
+  // criterialess reports whether the work item has no acceptance criteria that count, as
+  // changeDescription reads them, and is one from a change request or one of the fast track,
+  // which fastBuilt shows: Explore gave it no criteria, before 1333. Verify reads it. Build
+  // keeps changeDescription, so the pictures of the fast track stay. With no index.json,
+  // nothing is known: false, so that the read of the criteria stops.
+  function criterialess(context) {
+    if (!context.index) return false;
+    const criteria = context.index.artifacts.some((one) => one.type === 'acceptance-criteria' &&
       one.versions.some((version) => version.cancelled !== true || gateApproved(version)));
-    return criteria ? null : takenIn(context);
+    return !criteria && (takenIn(context) !== null || fastBuilt(context));
   }
 
   // criteriaStop returns the target of criteriaTarget, or null after one finding. With no
@@ -1150,36 +1164,11 @@ module.exports = (lib) => {
     return found ? liveIn(found.text) : null;
   }
 
-  // launchCriteria returns { number, text } of the acceptance criteria that qory compares
-  // criteria_version of a verification with: the version that the lock qory ran before the
-  // session locks, criteria.version of that lock, which qory's pinnedLock holds equal to the
-  // approved version of the launch snapshot of session 1 (beforeSessionVersion of qory's
-  // cmd/beforesession.go), and the text of that version from the launch snapshot. It reads
-  // only the inputs.json of the harness home, which no agent can write: the lock is the
-  // version that source.json of qory.step_results names, read from the folder of
-  // qory.start_artifacts with the SHA-256 of source.json. In index.json of that folder, of the
-  // artifacts of acceptance-criteria that are not withdrawn and that have an
-  // approved_version, it takes the one named main, or else the only one, and its version whose
-  // id is that approved_version and that is no withdrawal, as qory does; a cancelled run's
-  // version counts. That version must be the one that the lock locks. It returns null outside
-  // a run, with no inputs.json in the home, and for a run with no launch snapshot, whose
-  // qory.start_artifacts is "" or missing. Anything else that it cannot read, or two versions
-  // that differ, throws Missing for verb.
-  function launchCriteria(io, verb) {
-    const starts = require('./start.cjs')(lib);
-    const qory = starts.homeQory(io, verb);
-    const folder = qory === null ? '' : qory.start_artifacts;
-    if (folder === undefined || folder === '') return null;
-    const unknown = (why) => new Missing('Start the run again from the work item.',
-      [`${why}, so the version of the acceptance criteria that the run reads is unknown.`]);
-    if (typeof folder !== 'string' || !path.isAbsolute(folder)) {
-      throw unknown('qory.start_artifacts in inputs.json is not an absolute path');
-    }
-    const session = starts.sessionOf(io, verb);
-    if (!session || !session.folder) {
-      throw unknown('inputs.json has no qory.step_results, the results of the lock that qory ran');
-    }
-    const source = require('./second-run.cjs')(lib).sourceOf(session.folder, 'acceptance-lock',
+  // lockedVersion returns criteria.version of the lock that qory ran, the version that
+  // source.json of steps, the folder of qory.step_results, names, read from folder, the launch
+  // snapshot, with the SHA-256 of source.json.
+  function lockedVersion(folder, steps) {
+    const source = require('./second-run.cjs')(lib).sourceOf(steps, 'acceptance-lock',
       'acceptance-lock.json');
     const ran = `acceptance-lock version ${source.version}`;
     const lockFile = path.join(folder, 'acceptance-lock', 'main', `v${source.version}`,
@@ -1196,7 +1185,40 @@ module.exports = (lib) => {
       throw new Missing(`Write the acceptance-lock again: the stored ${ran} counts as no lock.`,
         [`The stored ${ran} does not pass the schema of its type.`]);
     }
-    const number = lock.criteria.version;
+    return lock.criteria.version;
+  }
+
+  // launchCriteria returns { number, text } of the acceptance criteria that qory compares
+  // criteria_version of a verification with: the version that the lock qory ran before the
+  // session locks, criteria.version of that lock, which qory's pinnedLock holds equal to the
+  // approved version of the launch snapshot of session 1 (beforeSessionVersion of qory's
+  // cmd/beforesession.go), and the text of that version from the launch snapshot. It reads
+  // only the inputs.json of the harness home, which no agent can write: the lock is the
+  // version that source.json of qory.step_results names, read from the folder of
+  // qory.start_artifacts with the SHA-256 of source.json. In index.json of that folder, of the
+  // artifacts of acceptance-criteria that are not withdrawn and that have an
+  // approved_version, it takes the one named main, or else the only one, and its version whose
+  // id is that approved_version and that is no withdrawal, as qory does; a cancelled run's
+  // version counts. That version must be the one that the lock locks. With no
+  // qory.step_results, qory ran no lock: then the approved version counts alone when it has no
+  // live criterion with the check Tests, which needs a lock (1333). It returns null outside
+  // a run, with no inputs.json in the home, and for a run with no launch snapshot, whose
+  // qory.start_artifacts is "" or missing. Anything else that it cannot read, or two versions
+  // that differ, throws Missing for verb. With noLock, as for matrix --no-lock, it reads no
+  // lock, and a live criterion with the check Tests asks for the lock's version.
+  function launchCriteria(io, verb, noLock = false) {
+    const starts = require('./start.cjs')(lib);
+    const qory = starts.homeQory(io, verb);
+    const folder = qory === null ? '' : qory.start_artifacts;
+    if (folder === undefined || folder === '') return null;
+    const unknown = (why) => new Missing('Start the run again from the work item.',
+      [`${why}, so the version of the acceptance criteria that the run reads is unknown.`]);
+    if (typeof folder !== 'string' || !path.isAbsolute(folder)) {
+      throw unknown('qory.start_artifacts in inputs.json is not an absolute path');
+    }
+    const session = starts.sessionOf(io, verb);
+    const number = !noLock && session && session.folder ? lockedVersion(folder, session.folder)
+      : null;
     const file = path.join(folder, 'index.json');
     if (!fs.existsSync(file)) throw unknown('The launch snapshot has no index.json');
     const index = parseJson(readFile(file, 'index.json of the launch snapshot'), file,
@@ -1226,7 +1248,7 @@ module.exports = (lib) => {
       path.basename(name) !== name || name === '..') {
       throw unknown('The launch snapshot has no approved version of the acceptance criteria');
     }
-    if (version.number !== number) {
+    if (number !== null && version.number !== number) {
       throw new Missing('Report to a member: the lock that qory ran is of other acceptance ' +
         'criteria than the approved ones.', [`It locks version ${number}, and the launch ` +
         `snapshot approves version ${version.number}, so the version that the verification ` +
@@ -1238,9 +1260,17 @@ module.exports = (lib) => {
       throw unknown(`The launch snapshot has no file of acceptance criteria version ` +
         `${version.number}`);
     }
-    return { number: version.number, text: readFile(text,
-      `acceptance-criteria version ${version.number} of the launch snapshot`)
-      .replace(/\r\n?/g, '\n') };
+    const read = readFile(text, `acceptance-criteria version ${version.number} of the launch ` +
+      'snapshot').replace(/\r\n?/g, '\n');
+    const tested = liveIn(read).find((criterion) => criterion.check === 'Tests');
+    if (number === null && tested && noLock) {
+      throw new Missing('Pass --version the approved acceptance-lock version.',
+        [`${tested.id} has the check Tests, so the criteria have a lock.`]);
+    }
+    if (number === null && tested) {
+      throw unknown('inputs.json has no qory.step_results, the results of the lock that qory ran');
+    }
+    return { number: version.number, text: read };
   }
 
   // criteriaVersion returns { number, live } of the criteria that a verification is judged
@@ -1251,11 +1281,12 @@ module.exports = (lib) => {
   // criteriaTarget is above the snapshot's version when the approved version of index.json
   // moved after the launch. It is below it when the one artifact of the criteria has a name
   // other than main, or a cancelled run wrote the approved version: qory takes both, and
-  // approvedNumber takes neither. The rows and criteria_version follow the snapshot.
-  function criteriaVersion(run, what, io, verb, need = false) {
+  // approvedNumber takes neither. The rows and criteria_version follow the snapshot. noLock is
+  // that of launchCriteria.
+  function criteriaVersion(run, what, io, verb, need = false, noLock = false) {
     const { context } = run;
     const launched = context.mode === 'check' && !context.offline
-      ? launchCriteria(io, verb) : null;
+      ? launchCriteria(io, verb, noLock) : null;
     if (launched === null && need) {
       throw new Missing(`Run ${verb} in a run that Qory Apiary started from the work item.`,
         ['inputs.json of the harness home names no launch snapshot, so the version of the ' +
@@ -1280,6 +1311,7 @@ module.exports = (lib) => {
     pullAgain, criteriaTarget, criteriaFile,
     noCriteria, linkProblem, lockDoc, lockCounts,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
-    liveCriteria, changeDescription, takenIn, shapeProposal, criteriaVersion, launchCriteria,
+    liveCriteria, changeDescription, criterialess, fastBuilt, takenIn, shapeProposal,
+    criteriaVersion, launchCriteria,
   };
 };

@@ -245,7 +245,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:239-240: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:249-250: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -303,7 +303,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:241-242: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:251-252: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.
@@ -547,10 +547,32 @@ module.exports = (lib) => {
   // text after "Reason: " as the reason, compared exactly. A proposal with no ## Track, or one
   // whose first line starts with no track, gives none: the check of the draft reports it. So
   // does a workflow other than PROPOSES_TRACK, such as `write-specification`; null is an
-  // unknown one.
-  function verdictTrack(text, verdict, workflow = null) {
+  // unknown one. With store, the folder of the versions, a fast-track proposal also needs a
+  // stored version of acceptance-criteria: it carries its criteria (1333), and no condition of
+  // process.yaml can require them on the first stage.
+  function verdictTrack(text, verdict, workflow = null, store = null) {
     const found = trackLine(text);
     if (!found || (workflow !== null && workflow !== PROPOSES_TRACK)) return [];
+    const fixes = trackFixes(found, verdict);
+    if (found.id !== TRACK_LISTS.track || !store || storedCriteria(store)) return fixes;
+    return [...fixes, 'Push acceptance-criteria: a fast-track proposal carries its criteria.\n' +
+      'The artifact folder has no version of acceptance-criteria.'];
+  }
+
+  // storedCriteria reports whether store has a version folder of acceptance-criteria, as a
+  // push writes it.
+  function storedCriteria(store) {
+    const top = path.join(store, 'acceptance-criteria');
+    try {
+      return fs.readdirSync(top).some((name) => fs.readdirSync(path.join(top, name))
+        .some((entry) => /^v[1-9][0-9]*$/.test(entry)));
+    } catch {
+      return false;
+    }
+  }
+
+  // trackFixes returns the fixes of verdictTrack for found, the trackLine of proposal.md.
+  function trackFixes(found, verdict) {
     const { id, body } = found;
     const reason = id === TRACK_LISTS.track && /^Reason: (\S.*)$/.exec(body[1] || '');
     // The id of a track is one word of ## Track; a long one goes on the line of the cause.

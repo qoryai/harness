@@ -90,7 +90,7 @@ file: this report file is the one exception."
    of "Folders of the run" and, after the first `check proposal` of the run, its
    `Extensions:` line. At its first start, tell it that no check has run. It drafts
    `proposal.md`, `sources.json`, any wireframe and, when the input file has `destinations`,
-   `targets.json`.
+   `targets.json`, and on the fast track `acceptance-criteria.json`.
 4. After each start of the proposal writer: when its lists "What only a person can settle"
    and "Decided" differ from the lists that the questions writer last got (`none` before the
    first start), start ${qory:agents/questions-writer} with the input file's path, the
@@ -104,6 +104,9 @@ file: this report file is the one exception."
    the code explorer's report, unchanged, the `Extensions:` line that the section "Checks"
    lists, the lines of "Folders of the run", and the path of `declines.md`, when the
    writer's report lists that file. Run `notes` before the start of the proposal reviewer.
+   When the proposal writer's newest report lists `acceptance-criteria.json`, also start
+   ${qory:agents/spec-review} with the same paths and number and the line "Fast track: no
+   spec", and treat its findings as findings on the proposal.
 6. Decide on each finding, as the section "Findings" lists.
 7. Push the proposal, with every wireframe that the writer's report lists, only when one of
    those files changed, as "Copy and compare the proposal" lists. Never push `declines.md`:
@@ -114,7 +117,15 @@ file: this report file is the one exception."
    ```
 
    Leave out `<folder>/targets.json` when the proposal writer's newest report does not list
-   it under `Files:`. Take the time, as "Times" lists. When the questions changed, start
+   it under `Files:`. When that report lists `acceptance-criteria.json`, push the criteria
+   right after, when they changed, as "Copy and compare the proposal" lists for the type
+   `acceptance-criteria`:
+
+   ```
+   <qory> artifact push acceptance-criteria <folder>/acceptance-criteria.json
+   ```
+
+   Take the time, as "Times" lists. When the questions changed, start
    ${qory:agents/questions-writer} with the artifact folder, the time and the lists of its
    newest report, then push them:
 
@@ -308,7 +319,8 @@ When `<qory> work-item show` gives the run no number:
 this skill. Run `versions.cjs` as "The versions script" of `running-a-workflow` lists, with
 `proposal` as `<type>` and the `newest_version` of `proposal` in `index.json` as `<N>`. When
 a proposal version exists, run `copy` once, before the proposal writer's first start. When
-it fails, tell the proposal writer at each start that the copy failed.
+it fails, tell the proposal writer at each start that the copy failed. Do the same for
+`acceptance-criteria`, with its `newest_version`, when it has one.
 
 Before you push the proposal, run `compare` with each file that the push would send. Push
 the proposal unless it printed the one line "Same as proposal version <N>.". After that
@@ -340,7 +352,11 @@ Run `checks.cjs` in the forms that "Checks" of `running-a-workflow` lists, and
   ```
 
   Leave out `<folder>/targets.json` when the proposal writer's newest report does not list
-  it under `Files:`. With no input file, leave out `--inputs <input file>`. `check proposal`
+  it under `Files:`. With no input file, leave out `--inputs <input file>`. When that report
+  lists `acceptance-criteria.json`, also run
+  `<script folder>/checks.cjs check acceptance-criteria --inputs <input file>
+  <folder>/acceptance-criteria.json`, and give its findings to the proposal writer as those
+  of the proposal. `check proposal`
   prints one line on stderr, `Extensions:` and an object, or `Extensions: none`: give each
   start of either the line of the newest `check proposal`, unchanged.
 - Before each push, check as "Check before each push" of `running-a-workflow` lists, and end
