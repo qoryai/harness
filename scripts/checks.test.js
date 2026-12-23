@@ -342,7 +342,7 @@ const LINT = '| lint | `npm run lint` | none | none | none | none | repository: 
 const BUILD = '| build | `npm run build` | none | none | none | none | found: `package.json:13` |';
 const FULL = '| full | `npm test` | none | none | none | none | found: `package.json:14` |';
 
-test('proposal: ## Commands has at most a serve row, each with a Source', () => {
+test('proposal: ## Commands has targeted and serve rows, each with a Source', () => {
   const SERVE = '| serve | `npm run dev` | none | none | none | none | found: `package.json:6` |';
   const address = ['', 'App address: `http://localhost:3000/`'];
   passes(push(withCommands(), 'proposal'));
@@ -352,9 +352,12 @@ test('proposal: ## Commands has at most a serve row, each with a Source', () => 
     'proposal'));
   fails(push(withCommands('| serve | none | none | none | none | none | |'), 'proposal'),
     /^Write in Source why serve has no command in proposal\.md\.$/);
-  // The kinds of a build plan beyond serve are no kinds of a proposal.
-  fails(push(withCommands('| targeted | `npm test` | `**` | none | none | none | repository: x |'), 'proposal'),
-    /^Set the kind "targeted" in ## Commands of proposal\.md to serve\. The table has no other kind\.$/);
+  // A targeted row runs the locked checks, as in a build plan; no other kind is a kind of a
+  // proposal.
+  passes(push(withCommands('| targeted | `node --test {path}` | `tests/**` | `out/junit.xml` | junit | none | found: `package.json:7` |'),
+    'proposal'));
+  fails(push(withCommands('| style | `npm run style` | none | none | none | none | repository: x |'), 'proposal'),
+    /^Set the kind "style" in ## Commands of proposal\.md to one of the 2 kinds\. The kinds are targeted, serve\.$/);
   fails(push(withCommands('| serve | `npm run dev` | none | none | none | none | the manual |', ...address), 'proposal'),
     /^Write the Source of serve in proposal\.md in one of its three forms\. The forms are "repository: <file>", "module: <name>" and "found: <file>:<line>"\. The Source is "the manual"\.$/);
   const noTable = fastSource(fixture(['proposal.md', '## Track\n\nStandard track.\n',
@@ -572,11 +575,11 @@ test('proposal: a fast-track file of another folder names a folder of the run', 
   fails(checked(run, plain), new RegExp(`^Add ## Commands in ${name} to proposal\\.md\\. ` +
     '## Track changes files in that folder, and the run checks each folder with the commands ' +
     'of its section\\.$'));
-  const targeted = checked(run, section(`${COMMANDS}\n| targeted | \`npm test\` | \`**\` | ` +
+  const style = checked(run, section(`${COMMANDS}\n| style | \`npm test\` | \`**\` | ` +
     'none | none | none | repository: x |'));
-  assert.equal(targeted.status, 0, targeted.out);
-  assert.ok(targeted.findings.some((line) => line.includes('targeted') &&
-    line.includes(`## Commands in ${name} of proposal.md`)), targeted.out);
+  assert.equal(style.status, 0, style.out);
+  assert.ok(style.findings.some((line) => line.includes('style') &&
+    line.includes(`## Commands in ${name} of proposal.md`)), style.out);
   // The path of a further repository, where qory clones it under .qory/repositories, is no
   // folder of the run, and passes; a name that is only part of such a path is no repository.
   const further = (clone) => {
@@ -12061,6 +12064,23 @@ test('end: the track of the stored verdict is that of proposal.md', () => {
   const plain = standard();
   fs.rmSync(path.join(plain, 'acceptance-criteria'), { recursive: true, force: true });
   assert.deepEqual(pushed(end(plain, trackStub({ verdict: 'passed', track: STANDARD }))), []);
+  // A live Tests criterion needs a targeted row with a command in ## Commands.
+  const row = /^Add a targeted row with a command to ## Commands of proposal\.md\./;
+  const rows = (result) => result.findings.filter((line) => row.test(line));
+  const tests = fast();
+  const file = path.join(tests, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.criteria = data.criteria.map((one) => ({ ...one, check: 'Person' }));
+  fs.writeFileSync(file, JSON.stringify(data));
+  assert.deepEqual(rows(end(tests, trackStub({ verdict: 'passed', track: FAST_TRACK }))), []);
+  data.criteria[0].check = 'Tests';
+  fs.writeFileSync(file, JSON.stringify(data));
+  const lacking = fast();
+  fs.writeFileSync(path.join(lacking, 'acceptance-criteria', 'main', 'v1',
+    'acceptance-criteria.json'), JSON.stringify(data));
+  assert.deepEqual(rows(end(lacking, trackStub({ verdict: 'passed', track: FAST_TRACK }))),
+    [`Add a targeted row with a command to ## Commands of proposal.md. ${data.criteria[0].id} ` +
+      'has the check Tests, and Build runs its check with that command.']);
 });
 
 // Shape writes the proposal of a work item from a change request, and its gate has no tracks.
@@ -16093,6 +16113,13 @@ function offlineFast(file) {
     edits: [trackLines(...fastLines(change)),
     ['proposal.md', 'No public page and no file.', `- ${file}`]] });
   write(run.artifacts, 'sources.json', { sources: [{ kind: 'file', ref: file, why: 'Has the text.' }] });
+  // With no targeted row in ## Commands, the criteria of a fast-track proposal have no Tests.
+  const criteria = path.join(run.store, 'acceptance-criteria', 'main', 'v1',
+    'acceptance-criteria.json');
+  const data = JSON.parse(fs.readFileSync(criteria, 'utf8'));
+  data.criteria = data.criteria.map((one) => (one.check === 'Tests'
+    ? { ...one, check: 'Person' } : one));
+  fs.writeFileSync(criteria, JSON.stringify(data));
   return run;
 }
 

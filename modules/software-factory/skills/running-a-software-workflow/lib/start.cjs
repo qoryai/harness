@@ -102,7 +102,7 @@ module.exports = (lib) => {
     [`${why}, so the start of the run is unknown.`]);
 
   // readStart returns { commits, artifacts, review, track, branched, branchBase, merge, source,
-  // named } of the file inputs, the path of --inputs from the folder cwd, or of none when
+  // named, workflow } of the file inputs, the path of --inputs from the folder cwd, or of none when
   // inputs is undefined.
   // commits is the list start_commits, each { path, commit }, without the entries of read
   // targets, read_only
@@ -111,22 +111,22 @@ module.exports = (lib) => {
   // read targets only is no run with no work branch (baseOf).
   // artifacts is start_artifacts, null when it is "": the run has no store, as in a person's
   // run. review is review_session when qory has that object, the mark of a review session, as
-  // reviewOf returns it, else null. All three are null without inputs. track
-  // is the member track when it is a text, else null. branchBase is { commit, tree } of
-  // qory.branch_base, null without the member, and merge is { start, unfinished } of
-  // qory.merge_start and qory.unfinished_merge_commits, null without the first. Both are those
-  // of folder, as membersOf reads them. source is true when folder is the one of the change
-  // request that the work item was taken in from, and named when folder, other than '.', is the
-  // one of a change request with why named, which only this run lists, and of none with why
-  // source: a folder that every run lists keeps the scope of the source. A file without a
-  // member of qory or with a bad one, such as a read_only that is not true or false, throws
-  // Missing. No line shows a secret value of env. With bytes, the bytes of inputs that the
-  // caller read, it reads no file. fail returns the Missing of a cause: fault, or homeFault
-  // for the file of the home.
+  // reviewOf returns it, else null. All three are null without inputs. track is the member
+  // track when it is a text, else null, and workflow the name of qory.workflow, or null.
+  // branchBase is { commit, tree } of qory.branch_base, null without the member, and merge is
+  // { start, unfinished } of qory.merge_start and qory.unfinished_merge_commits, null without
+  // the first. Both are those of folder, as membersOf reads them. source is true when folder
+  // is the one of the change request that the work item was taken in from, and named when
+  // folder, other than '.', is the one of a change request with why named, which only this
+  // run lists, and of none with why source: a folder that every run lists keeps the scope of
+  // the source. A file without a member of qory or with a bad one, such as a read_only that is
+  // not true or false, throws Missing. No line shows a secret value of env. With bytes, the
+  // bytes of inputs that the caller read, it reads no file. fail returns the Missing of a
+  // cause: fault, or homeFault for the file of the home.
   function readStart(cwd, inputs, env, bytes, fail = fault, folder = '.') {
     if (inputs === undefined) {
       return { commits: null, artifacts: null, review: null, track: null, branchBase: null,
-        merge: null, source: false, named: false };
+        merge: null, source: false, named: false, workflow: null };
     }
     const got = bytes ? extensions.parseQory(bytes, inputs, env)
       : extensions.readQory(cwd, inputs, env);
@@ -167,15 +167,17 @@ module.exports = (lib) => {
       (one) => extensions.isMap(one) && one.why === kind && one.folder === folder);
     const source = why('source');
     const named = folder !== '.' && !source && why('named');
+    const workflow = extensions.isMap(qory.workflow) && typeof qory.workflow.name === 'string'
+      ? qory.workflow.name : null;
     if (qory.start_artifacts === '') {
       return { commits, artifacts: null, review, track, branched, branchBase, merge, source,
-        named };
+        named, workflow };
     }
     if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
       throw fail('qory.start_artifacts in inputs.json is not an absolute path');
     }
     return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase,
-      merge, source, named };
+      merge, source, named, workflow };
   }
 
   // baseMembers returns { branchBase, merge } of folder, as membersOf reads them from qory, the

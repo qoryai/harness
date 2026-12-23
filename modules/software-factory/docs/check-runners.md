@@ -86,7 +86,7 @@ that stand after a revert reads each folder's rows with the head of that folder:
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:142-196`,
 `skills/running-a-software-workflow/verbs/feedback.cjs:179`,
-`skills/running-a-software-workflow/lib/start.cjs:555-573`). A row with no `folder` is of
+`skills/running-a-software-workflow/lib/start.cjs:565-583`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
 (`skills/running-a-software-workflow/lib/ledger.cjs:664-670`). After a failed step in
@@ -107,7 +107,7 @@ refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:238-249`,
 `skills/running-a-software-workflow/lib/feedback.cjs:145-172`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
-track (`skills/running-a-software-workflow/verbs/scope.cjs:200-216`, `:312-316`). So
+track (`skills/running-a-software-workflow/verbs/scope.cjs:207-223`, `:383-387`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
 `small-change` and `fix:p<N>` of `implement-fast-track` have no folder: `step begin` records
 the head of each other folder of the run in their member `folder_bases`, a list of `folder`
@@ -131,7 +131,7 @@ has no fix.
 - `scope`, and `freeze` on the fast track:
   `Scanned <N> commits since <commit> for keys: <M> findings.`, with
   `on no remote branch` in place of `since <commit>` when there is no base
-  (`skills/running-a-software-workflow/verbs/scope.cjs:413`, `:459`, `:491`, `:659-669`).
+  (`skills/running-a-software-workflow/verbs/scope.cjs:488`, `:535-536`, `:570-571`, `:739-749`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
   (`skills/running-a-software-workflow/lib/records.cjs:28`). `probe` prints it as its last
@@ -143,13 +143,13 @@ has no fix.
 In a run, the build plan comes from `qory.start_artifacts`, so most verbs that read it call
 `startOnly` and exit 3 without `--inputs`, such as `run targeted`, `scope` without
 `--plan`, `freeze` and `prove`
-(`skills/running-a-software-workflow/lib/start.cjs:214-236`). `probe` does not call
+(`skills/running-a-software-workflow/lib/start.cjs:216-239`). `probe` does not call
 `startOnly`: without `--inputs`, it reads the build plan from `--artifacts` or from the
 artifact folder of the session
 (`skills/running-a-software-workflow/verbs/probe.cjs:205-220`). The session that writes a
 build plan probes it before qory pulls it. With `--inputs`, `probe` reads the folder of
 `qory.start_artifacts`, and an `--artifacts` with another real path exits 3
-(`skills/running-a-software-workflow/lib/start.cjs:239-251`).
+(`skills/running-a-software-workflow/lib/start.cjs:241-253`).
 
 ## Git and the user of the checkout
 
@@ -238,7 +238,7 @@ The sessions it checks:
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
 - The second case is the Build sessions of `plan-implementation`, `write-acceptance-checks`
-  and `implement-plan` on the standard track (`process.yaml:104-123`). A session of
+  and `implement-plan` on the standard track (`process.yaml:104-122`). A session of
   `analyze-feedback` is in the stage of Analyze feedback, which has no `pull-request`. Not
   checked: which other fast-track sessions match, since that depends on the members that
   qory writes.
@@ -299,7 +299,7 @@ The finding and the point:
 
 With `--inputs`, `revert-attempt` first reads `qory.branch_base`, and exits 3 when it has
 no full commit id and tree id, also with `--due`
-(`skills/running-a-software-workflow/lib/start.cjs:188-191`). Off the fast track, it exits
+(`skills/running-a-software-workflow/lib/start.cjs:190-193`). Off the fast track, it exits
 3 when `.reports/build-ledger.json` breaks its schema
 (`skills/running-a-software-workflow/lib/report-build.cjs:83-93`). When the checkout lacks
 the commit of `qory.branch_base`, it exits 3 with "Report to a member: the checkout lacks
@@ -329,8 +329,8 @@ and `run targeted` its `test` command, which covers any path
 ## The proof of the fast track
 
 - The proof checks the hash of each object first, then `git diff` reads the trees again
-  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:86-118`,
-  `:424-426`). An object that a session swaps between the two reads is not caught.
+  to list the changed paths (`skills/running-a-software-workflow/lib/proof.cjs:126-158`,
+  `:464-466`). An object that a session swaps between the two reads is not caught.
 - Bash keeps a comment inside a backquote command substitution, such as
   ``x=`echo a # c1` ``, in the parse that the proof compares, so a change of that comment
   fails the proof. A comment in `$( )` can change
@@ -396,7 +396,7 @@ whole frame changes at every frame, such as random full-frame motion.
 
 With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
 manifest, after the steps of the checks and outside `put_back.steps`
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1550-1551`, `:1968-1971`).
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1568-1569`, `:1986-1991`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
 `/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
 run variables that the demo scripts list in `variables`. A type action of the variable
@@ -421,7 +421,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:153-172`, `types/acceptance-lock.cjs:1545-1560`). With no colour, or
+form (`verbs/film.cjs:153-172`, `types/acceptance-lock.cjs:1563-1578`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -509,9 +509,10 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:410-455`). The start commit is the `base`
-of the attempt's first row in the build ledger on the fast track (`attemptBase`), and the
-`base` of the folder's first row on another track; with none, the verb exits 3. HEAD descends
+(`skills/running-a-software-workflow/verbs/run.cjs:278-292`, `:521-543`). The start commit
+is the `base` of the attempt's first row in the build ledger on the fast track
+(`attemptBase`), and the `base` of the folder's first row on another track; with none, the
+verb exits 3. HEAD descends
 from it. The copy has each entry that git ignores in the checkout, such as installed
 packages, but none under `.qory`, and no other untracked file. The verb takes `--folder <name>`
 as `run` does. The last line reads `Ran build on the start commit <commit>: red.`, or green.
@@ -539,26 +540,30 @@ and the change of the stopped pass is in no step.
 
 `files` lists the change of the working folder, then the change of each other folder of
 `qory.change_requests`, `.qory/change-requests/<name>`, once per folder
-(`skills/running-a-software-workflow/lib/start.cjs:491-514`). Such a folder's change runs
+(`skills/running-a-software-workflow/lib/start.cjs:496-524`). Such a folder's change runs
 from the `branch_base` of its entry to its HEAD, and each of its paths is `<name>: <path>`;
 the record then has `folders`, one `{ name, folder, base, head }` each
 (`skills/running-a-software-workflow/verbs/files.cjs:51-68`, `:187-211`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
-(`skills/running-a-software-workflow/lib/start.cjs:579-588`). `scope`, `freeze`,
+(`skills/running-a-software-workflow/lib/start.cjs:585-598`). `scope`, `freeze`,
 `revert-attempt` and `probe` take `--folder <name>` with `--inputs`, and read
 `qory.branch_base` of that folder's entry
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then
 judge that folder's changes and commits by the Files of its rows of the build plan;
 `revert-attempt` restores the commit where the attempt began in that folder
-(`skills/running-a-software-workflow/verbs/scope.cjs:272-278`, `:308-309`, `:439-450`,
+(`skills/running-a-software-workflow/verbs/scope.cjs:163-165`, `:339-346`, `:381-382`,
 `skills/running-a-software-workflow/verbs/revert-attempt.cjs:109-128`). On the fast track,
 `scope` and `freeze` prove that folder's commits against the kind, and a folder with no
 commit passes while another folder that `## Track` names has one
-(`skills/running-a-software-workflow/verbs/scope.cjs:448-456`). In a session the verb runs
+(`skills/running-a-software-workflow/verbs/scope.cjs:524-532`). In a run of
+`write-acceptance-checks` on the fast track, they take only each new regular file outside
+the sensitive areas that a `targeted` row of the proposal matches: its commits become the
+run's start, which that proof never reads
+(`skills/running-a-software-workflow/verbs/scope.cjs:284-321`). In a session the verb runs
 in the folder's checkout, which `qory.start_commits` lists below the working folder, and
 exits 3 when that checkout is gone; in qory's scope check, which runs in a clone of the
-folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:516-537`).
+folder, it runs in that clone (`skills/running-a-software-workflow/lib/start.cjs:526-547`).
 qory's scope check of a folder other than `.` gives the verb `--folder <name>` (qory
 `docs/run.md:4001-4003` at `a3104571`). `probe --folder` takes the targeted row of
 `## Commands in <name>` of the build plan, and the time limit of the
@@ -568,8 +573,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:247-267`, `:283-285`, `:299`,
-`:1193-1203`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:321-344`, `:360-362`, `:376`,
+`:1289-1299`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

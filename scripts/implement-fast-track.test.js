@@ -13,6 +13,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -123,9 +124,9 @@ test('the session reads the approved proposal, starts the developer once and com
     'of feedback".');
   // A point is its own step, so the step small-change no longer replays past a point.
   assert.doesNotMatch(oneLine(step), /the review of the round finds that the change does not/);
-  contains(step, 'Any other call that exits with 1, a `run` whose last line says red, or a ' +
-    'red `freeze`, whose last line starts with "Froze nothing" or "Checked": do "A step that ' +
-    'fails", and run no later call.');
+  contains(step, 'Any other call that exits with 1, a `run` whose last line says red, a `run ' +
+    'locked` whose record has the `state` `red`, or a red `freeze`, whose last line starts ' +
+    'with "Froze nothing" or "Checked": do "A step that fails", and run no later call.');
   // A session with no commit since its start commit is no failed proof of a change: the first
   // line of prove decides it, not whether step 6 made a commit. The change that an earlier run
   // committed counts as done only in step small-change with no open finding.
@@ -148,11 +149,33 @@ test('the session reads the approved proposal, starts the developer once and com
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {
     if (call !== '`prove`') assert.match(call, /--inputs <inputs>/, call);
   }
-  // The workflow runs lint and build only: it calls no run types, run targeted or run locked.
-  assert.doesNotMatch(WORKFLOW, /run types|run targeted|run locked/);
+  // The workflow runs lint and build, and run locked only with locked checks: it calls no run
+  // types or run targeted.
+  assert.doesNotMatch(WORKFLOW, /run types|run targeted/);
+  contains(step, '`run build --inputs <inputs>`, with locked checks `run locked --inputs ' +
+    '<inputs>`, and `freeze <step> --inputs <inputs>`');
   // One start of the developer, and no debugger.
   assert.doesNotMatch(WORKFLOW, /debugger/);
   contains(section(WORKFLOW, 'A step that fails'), 'Start no agent again');
+});
+
+test('with locked checks, the developer gets their paths and the step runs them ' +
+  'before freeze', () => {
+  // write-acceptance-checks locked a check of each Tests criterion before the change (1333).
+  const step = section(WORKFLOW, 'The step');
+  contains(step, 'With locked checks, also pass the line `Locked checks: <path>, <path>. ' +
+    'Change no locked check.`, with the `path` of each entry of `checks` in ' +
+    '`<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, where `<L>` is the newest ' +
+    'version with no `cancelled` set to `true`.');
+  inOrder(step, '`run build --inputs <inputs>`', 'with locked checks `run locked --inputs ' +
+    '<inputs>`', '`freeze <step> --inputs <inputs>`');
+  // The record's state decides, not the words of the last line: a locked file changed during
+  // a check leaves 0 red on that line, and the record red.
+  contains(step, 'a `run locked` whose record has the `state` `red`');
+  contains(step, 'The line "The output and the record are in .reports/runs/, as <id>." of `run ' +
+    'locked` names its record, `<folder>/.reports/runs/<id>.json`.');
+  contains(section(WORKFLOW, 'A step that fails'),
+    '- a red `run locked`: "its acceptance checks failed";');
 });
 
 test('the session starts only the developer and the submission writer, and records no verdict', () => {
@@ -810,6 +833,33 @@ test('a change to a translation file passes with the short report and the text o
 // it in the inputs of w as a folder that every run of the work item has, whose qory.yaml sets
 // that lint tool and no build. The proposal gets ## Commands in <name>. It returns the path of
 // the folder.
+test('a locked check that write-acceptance-checks committed is no change of the kind', () => {
+  // The checks session committed a check of a Tests criterion before the change, and qory
+  // pulled its lock at the start: prove, freeze and the push's scope leave it out.
+  const w = work();
+  const CHECK = "require('node:assert').equal(require('../locales/en.json')['checkout.go'], 'OK');\n";
+  writeFile(w, 'tests/label.check.cjs', CHECK);
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'checks');
+  const folder = path.join(w.start, 'acceptance-lock/main/v1');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'acceptance-lock.json'), JSON.stringify({
+    criteria: { version: 1 }, start_commit: w.startCommit, commit: w.startCommit,
+    checks: [{ criterion: 'ac-1', path: 'tests/label.check.cjs',
+      sha256: crypto.createHash('sha256').update(CHECK).digest('hex') }] }));
+  const index = JSON.parse(read(w.start, 'index.json'));
+  index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'av_l1', number: 1,
+      writer: { kind: 'run', run_id: 'run_0', workflow: 'write-acceptance-checks' }, at: T,
+      files: [] }] });
+  fs.writeFileSync(path.join(w.start, 'index.json'), JSON.stringify(index));
+  const { call } = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
+    ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
+  const pushed = call('scope', '--plan', ...I(w), '--base', w.startCommit);
+  assert.equal(pushed.lines.at(-1), `Passed: 2 changed paths prove "${TEXT_KIND}", 2 commits ` +
+    'with no key.', pushed.out);
+});
+
 function inFolder(w, name) {
   const folder = path.join(w.repo, '.qory/change-requests', name);
   fs.mkdirSync(path.join(folder, 'locales'), { recursive: true });

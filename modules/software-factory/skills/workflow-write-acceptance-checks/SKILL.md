@@ -47,13 +47,22 @@ reviewer and the questions writer.
    are the ids of its line "Checks to write:", and the stops below apply to those only.
 
    Then decide, in this order, and go no further when a case ends the run:
-   - With no version of `build-plan`, start no agent, push nothing, and end as "Points"
-     lists, with one `run_again` point. Its text is "The work item has no build plan, so
+   - With no version of `build-plan` and an approved proposal whose `## Track` has a line
+     "Fast track: ", the run is on the fast track: read the `## Commands` of that
+     `proposal.md` as the plan's, which has no deliverable, and tell the writer and the
+     reviewer at each start "Fast track: the plan is the approved proposal."
+   - With no version of `build-plan`, `track` of `inputs.json` `fast-track`, and an approved
+     proposal with no such line, do "No check to write", and end with "The run wrote no
+     acceptance checks." in place of its line.
+   - With no version of `build-plan` otherwise, start no agent, push nothing, and end as
+     "Points" lists, with one `run_again` point. Its text is "The work item has no build plan, so
      the run wrote no acceptance checks." and its `fix` is "Run Plan implementation, so that
      a run pushes the build plan."
    - With no version of `acceptance-criteria`, end the same way. Its text is "The work item
      has no acceptance criteria, so the run wrote no acceptance checks." and its `fix` is
      "Move the work item back to Shape, so that a run there writes the acceptance criteria."
+     On the fast track, which the first case of this list finds, the `fix` is "Move the
+     work item back to Explore, so that a run there writes the acceptance criteria."
    - With no live Tests criterion, do "No check to write".
    - With no deliverable, skip the next case, and tell the writer and the reviewer at each
      start that each Tests check is at a new path that one targeted row matches.
@@ -66,8 +75,8 @@ reviewer and the questions writer.
      quotes, such as `AC-4, "Each customer gets a corrected reply"`. While the text or the
      `fix` has more than 500 characters, cut the quote to its first 8 words and "...".
 3. Run `step begin checks write-acceptance-checks` with the `acceptance-criteria.json` and
-   the build plan of step 2 as its files. With "Replay checks", start no agent, push
-   nothing, and go to "The end".
+   the build plan of step 2, or on the fast track the `proposal.md`, as its files. With
+   "Replay checks", start no agent, push nothing, and go to "The end".
 4. Write the check paths of step 2, then its other Files, to
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
    `--files <that file> --ranked`.

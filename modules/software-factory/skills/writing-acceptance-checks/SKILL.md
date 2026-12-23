@@ -17,7 +17,9 @@ the newest approved acceptance criteria. A check path is a relative path with no
 no `.` or `..` part, whose file name has an extension, such as `tests/export.test.ts`;
 `n/a`, `none`, `-`, `TBD` and a scenario id are none. Each row of `## Deliverables` whose
 Check is a check path has one check there, for the criteria of its Criteria cell; a
-`Person` criterion there gets none.
+`Person` criterion there gets none. With "Fast track: the plan is the approved proposal.",
+read the `## Commands` of the approved `proposal.md` as the build plan's: each Tests check
+is at a new path that one targeted row matches.
 Where the spec and a newer criterion differ, the criterion applies.
 
 The check scope of a row is as step 2 of `checking-acceptance-checks` lists.

@@ -54,7 +54,8 @@ module.exports = (lib) => {
     const given = options([what, ...rest].filter((one) => one !== undefined));
     starts.startOnly(io, given.inputs, 'prove');
     const start = starts.readStart(io.cwd, given.inputs, io.env);
-    const folder = starts.planIo(io, given.artifacts, start).artifacts[0];
+    const planned = starts.planIo(io, given.artifacts, start);
+    const folder = planned.artifacts[0];
     const context = new Context(folder, 'check', io.home, folder);
     context.plugin = io.plugin;
     context.inputs = given.inputs === undefined ? null : path.resolve(io.cwd, given.inputs);
@@ -73,8 +74,10 @@ module.exports = (lib) => {
         : 'Proved nothing: the run is on the standard track.');
       return 0;
     }
+    // Only the locks of the folder that qory pulled leave a check out: an agent can write
+    // another folder.
     const done = lib.proveTrack({ cwd: io.cwd, env: io.env, inputs: context.inputs,
-      base: given.base, track });
+      base: given.base, track: planned.pinned ? track : { ...track, locked: [] } });
     const first = done.already ? ['The branch already has the change.'] : [];
     if (!done.findings.length) {
       io.print(first, `Passed: ${plural(done.count, 'changed path')} prove ${quote(track.kind)}.`);
