@@ -828,7 +828,9 @@ module.exports = (lib) => {
 
   // keptFiles finds each check of data, a new lock, that does not keep what the newest lock
   // has for the same criterion hash: a criterion that did not change keeps its checks, as a
-  // whole list (keeps), unless the run's cause names it (lib/rewrites.cjs). The lock pushed
+  // whole list (keeps), unless the run's cause names it (lib/rewrites.cjs). A newest lock whose
+  // commit HEAD does not descend from counts as none, as for the verb changes and the guard
+  // (writable): every criterion is new, so no check is kept. The lock pushed
   // again is the newest lock, and a push whose store lacks
   // the newest lock gets a finding: the check fails closed.
   // A push does not hold kept checks: it has no record of the run's cause, so it lets a
@@ -845,8 +847,11 @@ module.exports = (lib) => {
         'The check cannot compare the checks that did not change, so the lock is refused.');
       return;
     }
-    const before = Array.isArray(last.checks) ? last.checks.filter(isObject) : [];
     const { context } = run;
+    const top = context.workingFolder || process.cwd();
+    if (context.mode !== 'push' &&
+      !git.descends(top, context.env, last.commit, git.head(top, context.env))) return;
+    const before = Array.isArray(last.checks) ? last.checks.filter(isObject) : [];
     const cause = context.mode === 'push' ? null : rewrites.causes(context.root, context.env);
     for (const criterion of new Set(data.checks.map((check) => check.criterion))) {
       const now = data.checks.filter((check) => check.criterion === criterion);
