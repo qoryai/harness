@@ -6,6 +6,7 @@ modules:
     only:
       skills: [simple-communication]
   - name: harness-authoring
+allowed_skills: [simple-communication, writing-agents, writing-skills]
 extending:
   kinds: [skills, agents, commands, output-styles]
   instructions: true
