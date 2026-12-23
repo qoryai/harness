@@ -3560,7 +3560,7 @@ for (const check of checks) console.log(`${check.type}:${check.module}:${(check.
 CORE_CHECKS='questions:core:
 review-comments:core:questions'
 SOFTWARE_CHECKS='acceptance-criteria:software-factory:questions,feedback,demo-scenarios
-acceptance-lock:software-factory:acceptance-criteria,build-plan,questions
+acceptance-lock:software-factory:acceptance-criteria,build-plan,proposal,questions
 build-ledger:software-factory:
 build-plan:software-factory:acceptance-criteria,acceptance-lock,questions,build-ledger
 build-report:software-factory:
@@ -3576,7 +3576,7 @@ questions:core:
 review-comments:core:questions
 screenshot:software-factory:demo-script
 spec:software-factory:
-verification:software-factory:acceptance-criteria,acceptance-lock,questions,demo-evidence
+verification:software-factory:acceptance-criteria,acceptance-lock,questions,demo-evidence,demo-scenarios,build-ledger,screenshot
 walkthrough:software-factory:'
 # The composes of the core stack, earlier, and of the software stack wrote push-checks.json.
 [ "$(push_types "$TMP/consumer/.qory/harness/push-checks.json")" = "$CORE_CHECKS" ] ||

@@ -77,12 +77,6 @@ const PROBE_MS = 5000;
 // A criterion as the lock has it.
 const { CRITERION_ID: CRITERION } = require('../lib/criterion.cjs');
 
-// A path that run targeted passes to the command: below the top of the checkout, with no
-// part . or .., and never read as an option.
-const PATH = /^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/;
-const isPath = (text) => PATH.test(text) &&
-  text.split('/').every((part) => part && part !== '.' && part !== '..');
-
 // takeFlag returns { set, rest }: set is true for flag in args, null when it is there twice,
 // else false, and rest the other arguments.
 function takeFlag(args, flag) {
@@ -127,6 +121,7 @@ module.exports = (lib) => {
   const branches = require('../lib/branch-commits.cjs')(lib);
   const rewrites = require('../lib/rewrites.cjs')(lib);
   const preflights = require('../lib/preflight.cjs')(lib);
+  const locks = require('../lib/stored-locks.cjs')(lib);
 
   // hasDaemon reports whether the session of env has a Docker daemon: whether its socket, the
   // unix:// path of DOCKER_HOST or DOCKER_SOCKET, takes a connection within PROBE_MS. Only a
@@ -268,9 +263,9 @@ module.exports = (lib) => {
     if (kind !== 'targeted' && paths.length) {
       return `Give run ${kind} no path: only run targeted takes the paths of test files.`;
     }
-    const bad = paths.find((one) => !isPath(one));
+    const bad = paths.find((one) => !lib.isTestPath(one));
     if (bad !== undefined) {
-      return 'Give run targeted paths of letters, digits and . _ / @ + -, with no part . or ..\n' +
+      return 'Give run targeted relative paths with no part . or .. and no - first.\n' +
         `${quote(secrets.shown(bad, secrets.secretValues(io.env)))} is not such a path.`;
     }
     return null;
@@ -335,8 +330,11 @@ module.exports = (lib) => {
       lib.runId) : here;
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
-    // targeted takes the test command of qory.yaml, which covers each path.
-    const full = kind === 'targeted' && plan.none;
+    // targeted takes the test command of qory.yaml, which covers each path; on the fast track
+    // the paths of the checks of its criteria run with the targeted rows of the approved
+    // proposal's ## Commands.
+    const full = kind === 'targeted' && plan.none &&
+      !(plan.fast && paths.length && (plan.commands.targeted || []).length);
     if (full && paths.length && plan.fast) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
         [`${section} of the approved proposal has no targeted row.`]);
@@ -416,10 +414,13 @@ module.exports = (lib) => {
       const files = groups.map((one) => one.row.resultFile &&
         runner.relative(work.top, one.row.resultFile));
       if (!files.every(Boolean)) {
-        return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
-          'checkout, then push it.', 'Without it no test counts, so the check is red.']],
-        `Ran no targeted command ${where}.`, extra, true);
+        return done('red', [[`Set the Result file of targeted in ${plan.fast ? 'the proposal'
+          : 'the build plan'} to a path in the checkout, then push it.`, 'Without it no test ' +
+          'counts, so the check is red.']], `Ran no targeted command ${where}.`, extra, true);
       }
+      // On the fast track the rows are those of the approved proposal.
+      const words = plan.fast ? runner.planWords('targeted', { file: 'proposal.md' })
+        : undefined;
       // A failed test runs alone only from a path of the run, or with no path, from a file
       // that git tracks.
       const tracked = paths.length ? null : new Set(git.ok(Missing, work.top, ['ls-files', '-z'],
@@ -427,26 +428,26 @@ module.exports = (lib) => {
       const allowed = (file) => (tracked ? tracked.has(file) : paths.some((one) =>
         file === one || file.startsWith(one.endsWith('/') ? one : `${one}/`)));
       const inStep = paths.length === 1 && onStart(start, work) && checksRunning(io);
-      // The rows share the limit of the call. A row with a Result file and no Result format,
-      // which the check of a plan finds, gets the finding of a format with no reader.
+      // Each row has the whole limit, so a slow row takes no time from the rows after it. A row
+      // with a Result file and no Result format, which the check of a plan finds, gets the
+      // finding of a format with no reader.
       // With a serve row, the app runs for the checks, and its start counts against no limit
       // of a check. Also with --folder, it is the app of ## Commands, at the top of the run's
       // checkout, as the lock writes it for Verify.
       const app = appOf(io, lib.readPlan(pinned, { none: true }));
       const top = app && (toStart && folder === undefined ? work.top
         : git.top(Missing, io.cwd, io.env));
-      const ran = withApp(io, app, top, minutes, `run ${kind}`, (env) => {
-        const deadline = Date.now() + minutes * (io.minuteMs || 60000);
-        return groups.map((one, at) => runner.targeted({ cwd: work.top,
+      const ran = withApp(io, app, top, minutes, `run ${kind}`, (env) =>
+        groups.map((one, at) => runner.targeted({ cwd: work.top,
           command: one.row.command, values: one.values, resultFile: files[at],
-          format: one.row.format || 'none', rerun: one.row.rerun, minutes, deadline,
+          format: one.row.format || 'none', rerun: one.row.rerun, minutes,
           logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
-          allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep,
-          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin }));
-      }, work.top, limit.minutes[FULL]);
+          allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, words,
+          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin })),
+      work.top, limit.minutes[FULL]);
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
-        groups[0].command);
+        groups[0].values);
       mustFail = inStep && result.state === 'green';
       if (several) extra.groups = groups.map((one, at) => group(one, ran[at]));
     } else {
@@ -584,23 +585,24 @@ module.exports = (lib) => {
   }
 
   // failedRight reports whether one, the result of a red run targeted of check, a path from
-  // top, the top of the checkout, with command, the command as filled, as runner.targeted
-  // returns it, is the red run that a new check needs on the start commit: the row ran its
-  // command within the limit and wrote its Result file, with 1 test or more, none skipped, 1
-  // failed or more, and no failed test in a file that the Result file names and that is not
-  // check. Many runners name no file of a test: a failed test with no file counts only when a
-  // word of command is check, so that the command ran that file alone. A failed file that the
-  // Result file names ran again alone, and a green rerun made the run green.
+  // top, the top of the checkout, as runner.targeted returns it, with values, what filled the
+  // command (lib.valuesOf), is the red run that a new check needs on the start commit: the
+  // row ran its command within the limit and wrote its Result file, with 1 test or more, none
+  // skipped, 1 failed or more, and no failed test in a file that the Result file names and
+  // that is not check. Many runners name no file of a test: a failed test with no file counts
+  // only when check is a value of the command, so that the command ran that file alone. A
+  // failed file that the Result file names ran again alone, and a green rerun made the run
+  // green.
   // Only the log shows whether a test failed because the outcome is missing or from an error
   // of the check: an error element of JUnit can be either, and other formats have none.
-  function failedRight(one, check, top, command) {
+  function failedRight(one, check, top, values) {
     if (one.state !== 'red' || !one.counts || one.counts.mismatch || one.counts.tests === 0 ||
       one.counts.failed === 0 || one.counts.skipped > 0 || one.timedOut) return false;
     const own = path.normalize(check);
     const named = one.counts.failures.filter((test) => test.file !== null);
     if (named.some((test) => runner.relative(top, test.file) !== own)) return false;
-    return named.length === one.counts.failures.length || (command || '').split(/\s+/)
-      .some((word) => path.normalize(word.replace(/^[^=]*=/, '')) === own);
+    return named.length === one.counts.failures.length ||
+      values.some((value) => path.normalize(value) === own);
   }
 
   // together returns the result of a run of two targeted rows or more from ran, the result of
@@ -686,10 +688,14 @@ module.exports = (lib) => {
       { pinned: true, fresh: true });
     if (!lock.version) {
       // A stored lock that the schema of the type refuses is in the store: a pull changes
-      // nothing, and the next lock is a first lock.
+      // nothing, and the next lock is a first lock. In Build, approved checks whose lock no
+      // longer counts, such as one of a cancelled run, are lost, as for the writer: Build
+      // writes the checks again.
+      const lost = !lock.unfit && !steps && !again && locks.lost(io, 'run locked');
       throw new Missing(lock.unfit ? `Write the ${def.type} again: the stored one counts as ` +
-        'no lock.' : 'Pull the artifacts, then run locked again.\nindex.json lists no ' +
-        `${def.type} version that counts.`);
+        'no lock.' : lost ? `Write the acceptance checks again: index.json lists no ${def.type} ` +
+        'version that counts.' : 'Pull the artifacts, then run locked again.\nindex.json lists ' +
+        `no ${def.type} version that counts.`);
     }
     // In Build, a lock whose commit HEAD does not descend from counts as none, as for the
     // writer (verb changes): its files count for nothing, and Build writes the checks again.
@@ -1134,7 +1140,7 @@ module.exports = (lib) => {
     const runId = starts.runId(io, 'run locked --second-run');
     const first = secondRuns.firstRun(lib.artifactFolder(io), lock.number, work.commit, runId);
     const extra = { ...ran.limited, ...(first ? { first: first.id } : {}) };
-    // stop ends the call with no check run: each Tests criterion is not verified, for reason.
+    // stop ends the call with no check run: no Tests criterion can be proved, for reason.
     // A call with no result exits 1: a stop, a check with no state, a file of binaryLines,
     // which the copy cannot have as on its base, or a changed locked file.
     const stop = (finding, last) => done('red', [finding], last,
@@ -1318,5 +1324,4 @@ module.exports = (lib) => {
   };
 };
 
-module.exports.isPath = isPath;
 module.exports.INPUTS_USAGE = INPUTS_USAGE;

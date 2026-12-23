@@ -524,19 +524,52 @@ test('run targeted: a red first row does not stop the second row', () => {
   assert.deepEqual([record.state, record.counts], ['red', { tests: 2, failed: 1, skipped: 0 }]);
 });
 
-test('run targeted: the rows share one limit, so a slow first row leaves the second row less time', () => {
+test('run targeted: each row has the whole limit, so a slow row takes no time from the next', () => {
   // A minute lasts 700 ms here, so the limit of 5 minutes lasts 3500 ms. Each test file waits
-  // 2100 ms: the second row gets about 1400 ms, the rest of the limit, and runs past it.
+  // 2100 ms: both rows together take more than the limit, and each row alone less.
   const wait = 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100);\n';
   const dir = tools([UNIT, E2E], { 'tests/slow.test.js': wait, 'e2e/slow.spec.js': wait });
   const got = call(dir, ['run', 'targeted', 'tests/slow.test.js', 'e2e/slow.spec.js'],
     { minuteMs: 700 });
-  assert.equal(got.status, 1, got.out);
-  assert.equal(got.lines[0], 'Make the targeted command faster, or raise ' +
-    'command_limits_minutes.targeted_checks in qory.yaml.');
+  assert.equal(got.status, 0, got.out);
   const record = lastRecord(dir);
-  assert.deepEqual(record.groups.map((one) => one.state), ['green', 'red']);
-  assert.equal(record.timed_out, true);
+  assert.deepEqual(record.groups.map((one) => one.state), ['green', 'green']);
+  assert.equal(record.timed_out, false);
+  // A row that runs past the limit is still red.
+  const slow = 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4200);\n';
+  write(dir, 'e2e/slower.spec.js', slow);
+  const red = call(dir, ['run', 'targeted', 'tests/slow.test.js', 'e2e/slower.spec.js'],
+    { minuteMs: 700 });
+  assert.equal(red.status, 1, red.out);
+  assert.equal(red.lines[0], 'Make the targeted command faster, or raise ' +
+    'command_limits_minutes.targeted_checks in qory.yaml.');
+  assert.deepEqual(lastRecord(dir).groups.map((one) => one.state), ['green', 'red']);
+});
+
+test('run targeted: a path with [ ], ( ), a space or a \' reaches the tool as it is', () => {
+  // Unquoted, the shell would expand tests/[locale]/a.test.js to the decoy tests/l/a.test.js,
+  // which throws, and would stop on ( or '.
+  const odd = ['tests/[locale]/a.test.js', 'tests/(shop)/cart.test.js', 'tests/my cart.test.js',
+    "tests/it's.test.js"];
+  const dir = tools([UNIT], { ...Object.fromEntries(odd.map((one) => [one, '\n'])),
+    'tests/l/a.test.js': "throw new Error('decoy');\n" });
+  const got = call(dir, ['run', 'targeted', ...odd]);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /: green, 4 tests\.$/);
+  assert.deepEqual(calls(dir, 'unit'), [odd]);
+  assert.equal(lastRecord(dir).command, "node tool/args.js unit 'tests/[locale]/a.test.js' " +
+    "'tests/(shop)/cart.test.js' 'tests/my cart.test.js' 'tests/it'\\''s.test.js'");
+  // A failed test of such a file runs again alone, in a checkout whose tool has not run.
+  const again = tools([UNIT], { [odd[0]]: '\n', [odd[1]]: '\n' });
+  const flaky = call(again, ['run', 'targeted', odd[0], odd[1]], { env: { FAKE_FLAKY: odd[0] } });
+  assert.equal(flaky.status, 0, flaky.out);
+  assert.deepEqual(calls(again, 'unit'), [[odd[0], odd[1]], [odd[0]]]);
+  assert.deepEqual(lastRecord(again).reruns, [{ file: odd[0], state: 'green' }]);
+  // A first - stays refused: the tool would read the path as an option.
+  const dash = call(dir, ['run', 'targeted', '-x.test.js']);
+  assert.equal(dash.status, 2, dash.out);
+  assert.equal(`${dash.out}${dash.err}`.split('\n').slice(0, 2).join('\n'), 'Give run targeted ' +
+    'relative paths with no part . or .. and no - first.\n  "-x.test.js" is not such a path.');
 });
 
 test('run targeted: with no placeholder, the paths go at the end of the command', () => {
@@ -998,7 +1031,7 @@ test('run: lint by its exit status, a kind with no command, and wrong arguments'
   assert.equal(call(dir, ['run', 'locked']).status, 3);
   assert.equal(call(dir, ['run', 'locked', 'ac-x']).status, 2);
   assert.equal(call(dir, ['run', 'lint', 'a.js']).status, 2);
-  for (const bad of ['../a.js', '-x', '/etc/passwd', 'a b.js', 'a/./b.js']) {
+  for (const bad of ['../a.js', '-x', '/etc/passwd', 'a\nb.js', 'a/./b.js', 'a//b.js']) {
     assert.equal(call(dir, ['run', 'targeted', bad]).status, 2, bad);
   }
 });
@@ -1313,6 +1346,64 @@ test('run: with no build plan, targeted runs the test command of qory.yaml, and 
     { env: { FAKE_LINT: '1' } }).status, 0);
 });
 
+// On the fast track, a targeted row of the proposal runs the locked checks by their paths, and
+// with no path the test command of qory.yaml still runs (1333).
+test('run targeted: on the fast track, a path runs with the targeted row of the proposal', () => {
+  const dir = checkout(null);
+  const row = (result) => '| targeted | `node tool/lint.js {path}` | `tests/**` | ' +
+    `${result} | junit | none | repository: package.json:13 |`;
+  const inputs = proposed(dir, proposalText(FAST_TRACK, [...COMMAND_ROWS,
+    row('`out/junit.xml`')]), { commands: TEST });
+  const whole = call(dir, ['run', 'targeted', '--inputs', inputs]);
+  assert.equal(whole.status, 0, whole.out);
+  assert.equal(lastRecord(dir).command, 'node tool/lint.js');
+  // The tool writes no Result file, so the check is red, and its finding names the proposal,
+  // where the row is.
+  const one = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs]);
+  assert.equal(one.status, 1, one.out);
+  assert.deepEqual([lastRecord(dir).command, lastRecord(dir).paths],
+    ['node tool/lint.js tests/a.test.js', ['tests/a.test.js']]);
+  assert.equal(one.lines[0], 'Make the targeted command write its results to its Result ' +
+    'file, as proposal.md states.');
+  const bare = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', proposed(dir,
+    proposalText(FAST_TRACK, [...COMMAND_ROWS, row('none')]), { commands: TEST })]);
+  assert.equal(bare.lines[0], 'Set the Result file of targeted in the proposal to a path in ' +
+    'the checkout, then push it.');
+});
+
+// implement-fast-track runs the checks that write-acceptance-checks locked by the targeted
+// row of the proposal: the lock has no build plan.
+test('run locked: on the fast track, it runs the checks of a lock with no build plan', () => {
+  const dir = checkout(null);
+  commitFiles(dir, 'checks', { 'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) " +
+    "!== 4) throw new Error('ac-1');\n" });
+  lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
+    command: 'node tool/runner.js tests/ac1.test.js' }] }]);
+  const row = '| targeted | `node tool/runner.js {path}` | `tests/**` | `out/junit.xml` | ' +
+    'junit | none | repository: package.json:13 |';
+  const inputs = proposed(dir, proposalText(FAST_TRACK, [...COMMAND_ROWS, row]),
+    { commands: TEST });
+  const got = call(dir, ['run', 'locked', '--inputs', inputs]);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1),
+    /^Ran 1 locked check of acceptance-lock version 1 on [0-9a-f]{12}: 1 green, 0 red\.$/);
+  // A change that breaks the criterion makes the check red.
+  commitFiles(dir, 'change', { 'src/a.js': 'exports.add = (a, b) => a - b;\n' });
+  const red = call(dir, ['run', 'locked', '--inputs', inputs]);
+  assert.equal(red.status, 0, red.out);
+  assert.match(red.lines.at(-1), /: 0 green, 1 red\.$/);
+  assert.equal(lastRecord(dir).state, 'red');
+  // A locked file that the code under test changes during the check leaves 0 red on the last
+  // line, and the record red: implement-fast-track fails the step on the record's state.
+  write(dir, 'src/a.js', "require('fs').appendFileSync('tests/ac1.test.js', '// x\\n');\n" +
+    'exports.add = (a, b) => a + b;\n');
+  const swapped = call(dir, ['run', 'locked', '--inputs', inputs]);
+  assert.equal(swapped.status, 1, swapped.out);
+  assert.match(swapped.lines.at(-1),
+    /: 1 green, 0 red, and 1 finding on the files of acceptance-lock version 1\.$/);
+  assert.equal(lastRecord(dir).state, 'red');
+});
+
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
   const dir = checkout(null);
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
@@ -1596,6 +1687,26 @@ test('scope: a change outside the deliverable\'s scope fails, one inside passes'
     '  The scope is the files of d-1, which build plan version 1 lists as src/a.js, lib/.',
     'Checked 3 changed paths against the files of d-1: 1 outside.',
   ]);
+});
+
+test('scope: a Files path with [ ] matches only that path, not the paths of the glob', () => {
+  const plan = PLAN().replace('`src/a.js`, `lib/`', '`app/[locale]/page.tsx`, `app/(shop)/`');
+  const dir = checkout(plan);
+  write(dir, 'app/[locale]/page.tsx', 'export default 1;\n');
+  write(dir, 'app/(shop)/cart.tsx', 'export default 2;\n');
+  assert.equal(call(dir, ['scope', 'deliverable:d-1']).status, 0);
+  // app/l/page.tsx matches the glob app/[locale]/page.tsx, and is outside the scope.
+  write(dir, 'app/l/page.tsx', 'export default 3;\n');
+  const got = call(dir, ['scope', 'deliverable:d-1']);
+  answered(got);
+  assert.deepEqual(got.lines.slice(0, 1), ['Undo the change to "app/l/page.tsx", or end the ' +
+    'step as failed: it is outside the scope.']);
+  // freeze commits the paths of the Files, and git reads them as they are.
+  fs.rmSync(path.join(dir, 'app/l'), { recursive: true });
+  const frozen = call(dir, ['freeze', 'deliverable:d-1']);
+  assert.equal(frozen.status, 0, frozen.out);
+  assert.equal(sh(dir, 'show', '--name-only', '--format=', 'HEAD'),
+    'app/(shop)/cart.tsx\napp/[locale]/page.tsx');
 });
 
 test('scope: harness files count as any path, and .qory and an untracked result file as none', () => {
@@ -3899,19 +4010,19 @@ test('run locked: names a path run targeted does not take, and where commands di
     `| targeted | \`${long}\` | \`**\` | \`out/junit.xml\` | junit | none | repository: \`package.json\` |` }));
   const body = (sum, error) => `if (require('../src/a.js').add(${sum}) !== ${error[1]}) ` +
     `throw new Error('${error[0]}');\n`;
-  write(dir, 'tests/[id].test.js', body('2, 2', ['x', 4]));
+  write(dir, '-tests/id.test.js', body('2, 2', ['x', 4]));
   write(dir, 'tests/ac2.test.js', body('0, 1', ['y', 1]));
   sh(dir, 'add', '-A');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'checks');
   lockOf(dir, [{ checks: [
-    { criterion: 'ac-1', path: 'tests/[id].test.js', command: 'node tool/runner.js x' },
+    { criterion: 'ac-1', path: '-tests/id.test.js', command: 'node tool/runner.js x' },
     { criterion: 'ac-2', path: 'tests/ac2.test.js', command: `${long} tests/ac2.test.js --x` },
   ] }]);
   const got = call(dir, ['run', 'locked']);
   assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), ['Rename the check of ac-1 to a path of letters, ' +
-    'digits and . _ / @ + -, then lock again.', '  The lock puts the path in a shell command, ' +
-    'and tests/[id].test.js has another character, so the check did not run.']);
+  assert.deepEqual(got.lines.slice(0, 2), ['Rename the check of ac-1 to a path that does not ' +
+    'start with -, then lock again.', '  The test tool reads -tests/id.test.js as an option, so ' +
+    'the check did not run.']);
   const built = `${long} tests/ac2.test.js`;
   const from = built.length - 20;
   assert.ok(got.lines.includes(`  The lock has "...${built.slice(from)} --x", not ` +
@@ -4255,7 +4366,7 @@ test('run: a pattern in .git/info/exclude is red, and a bad path shows no key', 
   assert.equal(got.status, 1, got.out);
   assert.equal(got.lines[0], EXCLUDED);
   assert.deepEqual([lastRecord(dir).state, lastRecord(dir).clean], ['red', false]);
-  const bad = call(dir, ['run', 'targeted', `${TOKEN} x.js`]);
+  const bad = call(dir, ['run', 'targeted', `-${TOKEN}.js`]);
   assert.equal(bad.status, 2);
   assert.ok(!bad.out.includes(TOKEN) && !bad.err.includes(TOKEN), bad.err);
   const masked = call(dir, ['run', 'targeted', `tests/${TOKEN}.js`]);
@@ -4483,9 +4594,9 @@ test('limits: run reads the harness report at the top of the checkout, and never
   assert.deepEqual([lastRecord(dir).limit_minutes, lastRecord(dir).limit_source], [3, '.qory/harness-report.json']);
 });
 
-test('settings: software-factory sets BASH_MAX_TIMEOUT_MS to 60 minutes', () => {
+test('settings: software-factory leaves BASH_MAX_TIMEOUT_MS to qory, which sets the cap', () => {
   const settings = JSON.parse(fs.readFileSync(path.join(MODULES, 'software-factory/settings/claude/settings.json'), 'utf8'));
-  assert.equal(settings.env.BASH_MAX_TIMEOUT_MS, String(60 * 60 * 1000));
+  assert.equal(settings.env.BASH_MAX_TIMEOUT_MS, undefined);
 });
 
 test('diff: a link planted at a name of a temporary file does not send the write elsewhere', () => {
@@ -5025,6 +5136,16 @@ test('the build plan check refuses a Files cell that is no list of paths', () =>
   const { paths, problem } = filesCell('`src/a.js`, lib/, `qory.yaml`');
   assert.deepEqual({ paths, problem }, { paths: ['src/a.js', 'lib/', 'qory.yaml'], problem: null });
   for (const cell of ['', '`a b.js`', '../x', '/etc/x', 'a//b', '-x', 'src/*.js']) {
+    assert.notEqual(filesCell(cell).problem, null, cell);
+  }
+  // A name of a web framework, such as [locale], (shop), $id.tsx, [page=fruit] or a folder
+  // that starts with -, is a part of a path.
+  const names = ['app/[locale]/page.tsx', 'app/(shop)/cart.tsx', 'app/[id]/', 'routes/$id.tsx',
+    'src/routes/fruits/[page=fruit]/+page.svelte', 'routes/posts/-components/x.tsx',
+    'src/pages/{Product.name}.js', 'src/routes/index!.tsx', 'app/%5Fprivate/page.tsx'];
+  const framework = filesCell(names.map((one) => `\`${one}\``).join(', '));
+  assert.deepEqual([framework.paths, framework.problem], [names, null]);
+  for (const cell of ['`-x/a.tsx`', '`a:b.ts`', '`a|b.ts`', '`a\\b.ts`', '`a?.ts`']) {
     assert.notEqual(filesCell(cell).problem, null, cell);
   }
 });
@@ -6766,7 +6887,8 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
   }
   assert.equal(reads.length, 1);
   assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null, review: null,
-    track: null, branched: true, branchBase: null, merge: null, source: false, named: false });
+    track: null, branched: true, branchBase: null, merge: null, source: false, named: false,
+    workflow: null });
 });
 
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
@@ -10083,6 +10205,127 @@ test('report-build: a change and two fixes write an output that lists the three 
   assert.equal(fs.readFileSync(outboxPath(dir), 'utf8'), raw);
 });
 
+// areaHome returns the env of a call whose harness home is a run with the members of qory in its
+// inputs.json, as runHome of scripts/composed-home.js writes it.
+function areaHome(qory) {
+  const home = path.join(tmp, `areas-${++homes}`);
+  composed.runHome(home, qory);
+  return { QORY_HARNESS_HOME: home };
+}
+
+test('report-build: the text lists the files of each sensitive area since qory.branch_base, ' +
+  'at most 50 an area, before the writer\'s text', () => {
+  const { dir, start } = buildRepo();
+  const cut = { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) };
+  const based = (extensions = {}) => ({ env: areaHome({ harness_extensions: extensions,
+    branch_base: cut }) });
+  // The commits since the base change no file of an area: the text has no such part.
+  assert.equal(bcall(dir, ['report-build'], based()).status, 0);
+  const plain = TEXT.split('\n').slice(2).join('\n').trim();
+  assert.equal(outboxOf(dir).text, plain);
+  // 52 migrations and package.json: 50 files of the first area, then the count of the rest.
+  // Catches: a list of every file of a huge change, or of the files of the last commit alone.
+  const names = Array.from({ length: 52 }, (_, at) =>
+    `db/migrations/${String(at).padStart(4, '0')}_orders.sql`);
+  commitFiles(dir, 'migrations', Object.fromEntries(names.map((name) => [name, 'select 1;\n'])));
+  commitFiles(dir, 'dependencies', { 'package.json': '{}\n' });
+  const got = bcall(dir, ['report-build'], based());
+  assert.equal(got.status, 0, got.out + got.err);
+  // The part comes first: no unclosed comment of the writer's text hides it.
+  assert.equal(outboxOf(dir).text, ['## Sensitive areas',
+    ['### migrations and data models', '', ...names.slice(0, 50).map((name) => `- \`${name}\``),
+      '- and 2 more'].join('\n'),
+    '### dependencies\n\n- `package.json`', plain].join('\n\n'));
+  // The areas of the repository: qory.yaml removes migrations and data models.
+  // Catches: the areas of short-path.json alone, with no change of the repository.
+  assert.equal(bcall(dir, ['report-build'], based({ 'software-factory': {
+    remove_sensitive_areas: ['migrations and data models'] } })).status, 0);
+  assert.equal(outboxOf(dir).text,
+    `## Sensitive areas\n\n### dependencies\n\n- \`package.json\`\n\n${plain}`);
+  // The bases come from inputs.json of the harness home, never from the file of --inputs:
+  // with no qory.branch_base there, the text has no such part, whatever --inputs has.
+  // Catches: a base that a session writes into the file it gives --inputs.
+  write(dir, '.qory/in/inputs.json', JSON.stringify({ qory: { harness_extensions: {},
+    branch_base: cut } }));
+  assert.equal(bcall(dir, ['report-build'], { env: areaHome({}) }).status, 0);
+  assert.equal(outboxOf(dir).text, plain);
+  assert.equal(bcall(dir, ['report-build']).status, 0);
+  assert.equal(outboxOf(dir).text, plain);
+  // A checkout that lacks the tree of qory.branch_base is a fault, which writes no file.
+  const lacking = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {},
+    branch_base: { commit: start, tree: 'e'.repeat(40) } }) });
+  assert.equal(lacking.status, 3);
+  assert.deepEqual((lacking.out + lacking.err).split('\n').slice(0, 2), ['End the run: the ' +
+    'sensitive areas of the change are unknown.', '  The checkout lacks eeeeeeeeeeee, where ' +
+    'the work branch was cut.']);
+  assert.equal(fs.existsSync(outboxPath(dir)), false);
+});
+
+test('report-build: the part of the sensitive areas has at most 4000 characters, with every ' +
+  'area, and the same fewer files in each', () => {
+  const { dir, start } = buildRepo();
+  // 8 areas of 50 files with long paths: about 8 × 50 × 80 characters in full.
+  // Catches: a part over qory's limit with the writer's text, or an area left out to fit it.
+  const areas = Array.from({ length: 8 }, (_, at) => ({ name: `area ${at + 1}`,
+    patterns: [`a${at + 1}/**`] }));
+  const long = 'x'.repeat(60);
+  commitFiles(dir, 'areas', Object.fromEntries(areas.flatMap((_, at) =>
+    Array.from({ length: 50 }, (__, n) => [`a${at + 1}/${long}/${String(n).padStart(2, '0')}.txt`,
+      'x\n']))));
+  const got = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {
+    'software-factory': { add_sensitive_areas: areas } },
+  branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } }) });
+  assert.equal(got.status, 0, got.out + got.err);
+  const plain = TEXT.split('\n').slice(2).join('\n').trim();
+  const { text } = outboxOf(dir);
+  assert.ok(text.endsWith(`\n\n${plain}`), text);
+  const part = text.slice(0, -(plain.length + 2));
+  assert.ok(part.length <= 4000, `${part.length} characters`);
+  const listed = part.split('\n### ').slice(1).map((one) => one.trimEnd().split('\n'));
+  assert.deepEqual(listed.map((lines) => lines[0]), areas.map((one) => one.name));
+  const counts = listed.map((lines) => lines.filter((line) => line.startsWith('- `')).length);
+  assert.ok(counts[0] > 0 && counts[0] < 50 && counts.every((one) => one === counts[0]), counts);
+  for (const lines of listed) assert.equal(lines.at(-1), `- and ${50 - counts[0]} more`);
+});
+
+test('report-build: a file name of a sensitive area stays in its code span on its line', () => {
+  const { dir, start } = buildRepo();
+  // A line feed and a comment, and backticks: each name stays one item of the list.
+  // Catches: a name that ends the code span or the line, or opens a comment that hides the text.
+  commitFiles(dir, 'names', { '.env\n<!--': 'A=1\n', 'secrets/a``b.txt': 'x\n',
+    'secrets/`c`': 'x\n' });
+  const got = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {},
+    branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } }) });
+  assert.equal(got.status, 0, got.out + got.err);
+  const text = outboxOf(dir).text;
+  assert.ok(text.includes('- `.env\uFFFD<!--`\n'), text);
+  assert.ok(text.includes('- ```secrets/a``b.txt```'), text);
+  assert.ok(text.includes('- `` secrets/`c` ``'), text);
+  assert.ok(text.endsWith(TEXT.split('\n').slice(2).join('\n').trim()), text);
+});
+
+test('report-build: after a merge of the base with conflicts, the base\'s files are no change ' +
+  'of the branch', () => {
+  const { dir, start } = buildRepo();
+  const work = sh(dir, 'rev-parse', '--abbrev-ref', 'HEAD');
+  // The base gets a migration after the branch was cut; qory merges it into the branch, and
+  // qory.branch_base stays at the cut, as after a merge with conflicts.
+  sh(dir, 'checkout', '-q', '-b', 'base', start);
+  const tip = commitFiles(dir, 'base', { 'db/migrations/0042_orders.sql': 'select 1;\n' });
+  sh(dir, 'checkout', '-q', work);
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'merge', '-q', '--no-ff',
+    '-m', 'merge', tip);
+  const merged = sh(dir, 'rev-parse', 'HEAD');
+  commitFiles(dir, 'dependencies', { 'package.json': '{}\n' });
+  const got = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {},
+    branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) },
+    merge_start: merged }) });
+  assert.equal(got.status, 0, got.out + got.err);
+  // Catches: the base's migration listed as a change of the branch.
+  assert.equal(outboxOf(dir).text, '## Sensitive areas\n\n### dependencies\n\n' +
+    `- \`package.json\`\n\n${TEXT.split('\n').slice(2).join('\n').trim()}`);
+});
+
 test('report-build: Left out reads none when no row has an item', () => {
   const { dir } = buildRepo('Built it.\n\nLeft out: none\n');
   assert.equal(bcall(dir, ['report-build']).status, 0);
@@ -10271,8 +10514,8 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
     '| No changed file is in a sensitive area | passed |', '',
     '## Not run', '',
     '- Shape: a member picked the Fast track in Explore, for a change that is a document.',
-    '- The build plan and the acceptance checks: the checks of the kind replace them.',
-    "- Verify's run: a member checks the change and approves it.", '',
+    '- The build plan: the checks of the kind replace it.',
+    '',
     '## Left out', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));
   // The output file is the one of the standard track, with the row's commit as its step.
   assert.deepEqual(outboxOf(dir).steps, [{ commit, step: 'small-change' }]);

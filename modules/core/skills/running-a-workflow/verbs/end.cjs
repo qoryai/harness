@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  Missing, Run, isObject, parseJson, plural, qoryPath, readFile, sha256, short, workItemShow,
-  writeJson,
+  Missing, QORY_READ_MS, Run, isObject, parseJson, plural, qoryOutput, qoryPath, readFile, sha256,
+  short, workItemShow, writeJson,
 } = require('../lib/base.cjs');
 const { Context } = require('../lib/context.cjs');
 const { allowed, checkFiles } = require('../lib/drafts.cjs');
@@ -17,7 +17,7 @@ const {
 } = require('../lib/end.cjs');
 const { offline, offlineArgs } = require('../lib/offline.cjs');
 const {
-  FAULT, faultFile, outboxDrafts, readFault, readInputs, workflowIn, writeFault,
+  CORE, FAULT, faultFile, outboxDrafts, readFault, readInputs, workflowIn, writeFault,
 } = require('../lib/outbox.cjs');
 const { agentNames, pluginHome } = require('../lib/plugin.cjs');
 const { reviewPoints, runId } = require('../lib/run-id.cjs');
@@ -280,7 +280,7 @@ function newerThan(root, file, types) {
 // of lib/lock-cache.cjs, which a process of an agent can write.
 function storedVerdict(io, qory, hidden, known = null) {
   const run = (args) => (io.spawn || childProcess.spawnSync)(qory, args,
-    { env: io.env, encoding: 'utf8', timeout: 20000 });
+    { env: io.env, encoding: 'utf8', timeout: QORY_READ_MS });
   const exited = (args, ran) => `qory ${args} ` +
     (ran.error ? `could not run: ${ran.error.message}` : `exited ${ran.status}`);
   let id = known;
@@ -356,9 +356,8 @@ function verdict(io, points) {
     ['run', 'verdict', 'escalate', '--points', points],
     { env: io.env, encoding: 'utf8', timeout: 100000 });
   if (ran.error) return `${qory} run verdict escalate could not run: ${ran.error.message}.`;
-  const first = `${ran.stdout || ''}\n${ran.stderr || ''}`.split('\n').find((line) => line.trim());
-  return `${qory} run verdict escalate exited with ${ran.status}` +
-    (first ? `: ${first.trim()}` : '.');
+  const said = qoryOutput(ran);
+  return `${qory} run verdict escalate exited with ${ran.status}${said ? `: ${said}` : '.'}`;
 }
 
 // endPoints checks file, the points.json of the session, as check does, with root as the
@@ -487,10 +486,11 @@ function end(io, folder) {
   // workflow whose stack entry sets judges: false, which records no other verdict: end cannot
   // tell whether the run goes round, so a member decides. With QORY_SESSION, end pulls the verdict
   // again after it, with the run's id of the first lookup, and saves end.json with failed, so
-  // that seen has that version too. So one end call runs at most one work-item show and two
-  // pulls of 20 s each, besides the verdict, and the checks at the end at most one pull of 5 s
-  // for each rule of a module that runs one, such as a pull of the questions, within the
-  // time of the end hook. When the first lookup found no id, end pulls nothing after the verdict.
+  // that seen has that version too. So one end call runs at most one work-item show and four
+  // pulls of the verdict, two in each lookup, besides the verdict of 100 s, and the checks at
+  // the end at most one read for each rule of a module that runs one, such as a pull of the
+  // questions. Each read takes at most QORY_READ_MS, which end-gate.cjs adds once to the time of
+  // the end check. When the first lookup found no id, end pulls nothing after the verdict.
   const sent = (failed) => {
     const line = verdict(io, points);
     if (session !== null) {
@@ -508,10 +508,12 @@ function end(io, folder) {
   // fault.json in the artifact folder, which the session writes when the platform failed it,
   // such as a checks script that cannot run, ends the run: end checks only that file, writes
   // it to the outbox folder for qory and runs no verdict, with its reason on one line of at
-  // most 500 characters, or FAULT_UNREAD when it has none. With no qory.outbox, or one that
-  // is not an absolute path, end has no outbox folder and checks the run as it does without
-  // the file. When the outbox folder takes no file, such as a link, the run ends through
-  // points.json, with the reason as its one point.
+  // most 500 characters, or FAULT_UNREAD when it has none. It writes the module of the file;
+  // for a file with none, such as one in the older form, qory.workflow.module of the file of
+  // --inputs, else core, the module of end. With no qory.outbox, or one that is not an
+  // absolute path, end has no outbox folder and checks the run as it does without the file.
+  // When the outbox folder takes no file, such as a link, the run ends through points.json,
+  // with the reason as its one point.
   const stop = fault && readFault(path.join(root, FAULT));
   if (stop) {
     // A run with points.json and a stored verdict other than passed has ended through
@@ -525,7 +527,7 @@ function end(io, folder) {
     // A fault.json whose reason a script cannot read gets the fixed reason FAULT_UNREAD.
     const reason = stop.reason || FAULT_UNREAD;
     const checked = 'Checked fault.json';
-    if (writeFault(fault, reason)) {
+    if (writeFault(fault, reason, stop.module || workflowIn(io.inputs).module || CORE)) {
       return { status: 0, findings: [], last: `${checked}, so the run stops: wrote it to the ` +
         'outbox, and the session ends with no verdict.' };
     }
@@ -588,7 +590,7 @@ function end(io, folder) {
     // fault.json, when the inputs file gives an outbox folder to write it to.
     const outboxResults = outboxDrafts(io);
     const setup = outboxResults.find((one) => one.point === OUTBOX_SETUP);
-    if (setup && setup.cause && fault && writeFault(fault, FAULT_SETUP(setup.cause))) {
+    if (setup && setup.cause && fault && writeFault(fault, FAULT_SETUP(setup.cause), CORE)) {
       return { status: 0, findings: [setup.line], last: 'Checked the outputs at the end: the ' +
         'setup of the run is broken, so the run stops: wrote fault.json in the outbox, and the ' +
         'session ends with no verdict.' };
@@ -667,7 +669,8 @@ function end(io, folder) {
   // not those of a points.json beside a verdict passed, or left from one.
   const { kept, mine, list, left: out } = endList(own ? keptPoints(root, points, io) : [], found);
   const line = list.length ? null : lastLine();
-  if (stops(Boolean(list.length || line)) && writeFault(fault, FAULT_UNFIXED(findings[0]))) {
+  if (stops(Boolean(list.length || line)) &&
+    writeFault(fault, FAULT_UNFIXED(findings[0]), CORE)) {
     return { status: 0, findings, last: `${what}; check ${Math.min(failed, END_TRIES)} of ` +
       `${END_TRIES}, so the run stops: wrote fault.json in the outbox, and the session ends ` +
       'with no verdict.' };

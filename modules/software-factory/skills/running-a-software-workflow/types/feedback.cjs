@@ -147,7 +147,8 @@ module.exports = (lib) => {
   // id, and its change of a criterion is a criterion-change, which this run writes. The
   // criterion is live and planned as Tests: for a criterion that a demo checks, a record
   // opens it only with the record of its demo scenario (lib/criteria-limit.cjs), which this
-  // route does not write, so a member decides that change in a question. On the Fast
+  // route does not write, so a member decides that change in a question, as for one that a
+  // member judges. On the Fast
   // track, a change of a criterion is outside. With no criteria to read, the check of the
   // item in points finds a wrong id.
   function wordsFix(run, point, which, source, fast, others) {
@@ -203,8 +204,9 @@ module.exports = (lib) => {
     if (!stored) return;
     const criterion = lib.liveIn(stored.text).find((one) => one.id === point.item);
     if (criterion && criterion.check !== 'Tests') {
-      run.find(`Set the sort of ${which} to question.\nA demo checks ${point.item}, so a ` +
-        'member decides the change of its words.');
+      run.find(`Set the sort of ${which} to question.\n${criterion.check === 'Person'
+        ? `A member judges ${point.item}` : `A demo checks ${point.item}`}, so a member ` +
+        'decides the change of its words.');
     } else if (!criterion && lib.criteria(stored.text).some((one) => one.id === point.item)) {
       run.find(`Set the sort of ${which} to question.\n${point.item} is removed, so a member ` +
         'decides whether it comes back.');

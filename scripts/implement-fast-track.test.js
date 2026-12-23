@@ -13,6 +13,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -88,6 +89,10 @@ test('the session reads the approved proposal, starts the developer once and com
     '`<skill folder>/checks.cjs feedback points`', 'do "The step".',
     'Do "A point of feedback" for each open point of step 4',
     'Do "The submission", then "The end".');
+  // The developer gets each open finding with its problem and its proof.
+  contains(section(WORKFLOW, 'The step'), 'For each open finding, also pass its `Fix first:` ' +
+    'or `Left unfixed:` line with its `Problem:` and `Proof:` lines, its `replies` and ' +
+    '`disputed`, and the path of `open-findings.json`.');
   // The points are those that analyze-feedback sorted, as feedback points prints them: only a
   // point with no done row fix:p<N> after the newest done revert, as implement-plan builds a
   // point.
@@ -119,9 +124,9 @@ test('the session reads the approved proposal, starts the developer once and com
     'of feedback".');
   // A point is its own step, so the step small-change no longer replays past a point.
   assert.doesNotMatch(oneLine(step), /the review of the round finds that the change does not/);
-  contains(step, 'Any other call that exits with 1, a `run` whose last line says red, or a ' +
-    'red `freeze`, whose last line starts with "Froze nothing" or "Checked": do "A step that ' +
-    'fails", and run no later call.');
+  contains(step, 'Any other call that exits with 1, a `run` whose last line says red, a `run ' +
+    'locked` whose record has the `state` `red`, or a red `freeze`, whose last line starts ' +
+    'with "Froze nothing" or "Checked": do "A step that fails", and run no later call.');
   // A session with no commit since its start commit is no failed proof of a change: the first
   // line of prove decides it, not whether step 6 made a commit. The change that an earlier run
   // committed counts as done only in step small-change with no open finding.
@@ -144,11 +149,33 @@ test('the session reads the approved proposal, starts the developer once and com
   for (const call of step.match(/`(?:<skill folder>\/checks\.cjs )?(?:prove|run lint|run build|freeze small-change|step begin small-change)[^`]*`/g)) {
     if (call !== '`prove`') assert.match(call, /--inputs <inputs>/, call);
   }
-  // The workflow runs lint and build only: it calls no run types, run targeted or run locked.
-  assert.doesNotMatch(WORKFLOW, /run types|run targeted|run locked/);
+  // The workflow runs lint and build, and run locked only with locked checks: it calls no run
+  // types or run targeted.
+  assert.doesNotMatch(WORKFLOW, /run types|run targeted/);
+  contains(step, '`run build --inputs <inputs>`, with locked checks `run locked --inputs ' +
+    '<inputs>`, and `freeze <step> --inputs <inputs>`');
   // One start of the developer, and no debugger.
   assert.doesNotMatch(WORKFLOW, /debugger/);
   contains(section(WORKFLOW, 'A step that fails'), 'Start no agent again');
+});
+
+test('with locked checks, the developer gets their paths and the step runs them ' +
+  'before freeze', () => {
+  // write-acceptance-checks locked a check of each Tests criterion before the change (1333).
+  const step = section(WORKFLOW, 'The step');
+  contains(step, 'With locked checks, also pass the line `Locked checks: <path>, <path>. ' +
+    'Change no locked check.`, with the `path` of each entry of `checks` in ' +
+    '`<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, where `<L>` is the newest ' +
+    'version with no `cancelled` set to `true`.');
+  inOrder(step, '`run build --inputs <inputs>`', 'with locked checks `run locked --inputs ' +
+    '<inputs>`', '`freeze <step> --inputs <inputs>`');
+  // The record's state decides, not the words of the last line: a locked file changed during
+  // a check leaves 0 red on that line, and the record red.
+  contains(step, 'a `run locked` whose record has the `state` `red`');
+  contains(step, 'The line "The output and the record are in .reports/runs/, as <id>." of `run ' +
+    'locked` names its record, `<folder>/.reports/runs/<id>.json`.');
+  contains(section(WORKFLOW, 'A step that fails'),
+    '- a red `run locked`: "its acceptance checks failed";');
 });
 
 test('the session starts only the developer and the submission writer, and records no verdict', () => {
@@ -239,16 +266,22 @@ test('a change that shows on a screen never stops the run, and the session takes
   contains(text, 'No exit of a call of this section ends the run or fails the step.');
   inOrder(text, 'At the first step of this session, remove `<folder>/.film/pages/`.',
     '`git -c core.quotePath=false diff --name-only --no-renames <base>`',
+    // The pictures show the whole change, so a later step that changes no page keeps them.
+    '`<base>` is the `base` of the first row of `steps`',
     'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
     '<folder>/.notes/step-files.txt`.',
     'With a last line that ends with "with no demo criterion.", go on with step 2.',
     'With another last line, exit 0 and a folder of the change not read yet,',
     // screens reads a path with no name as one of the working folder.
     'each path with `<name>: ` before it,',
-    'With `Pages: none` in the report of the developer',
+    // A later step that lists no page keeps the pages of the steps before it.
+    // This step's pages come first, so the page it just changed is filmed.
+    'Take the pages of the whole change: the paths of the line `Pages:` in the report of the ' +
+    'developer, then in the `report` of each done row of `steps`', 'newest first, each path ' +
+    'once, leaving out `none`.',
     'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder ' +
     `<name>\` for a folder of the change, with the first ${MOST_PAGES} address ` +
-    'paths of that line', 'and a tool timeout of at least 600 s.',
+    'paths of step 2', 'and a tool timeout of at least 600 s.',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
     'With 4, push no more; with another failure, push again, at most twice more. After a push ' +
     'that exits with 4, or a third push that fails, remove `<folder>/.film/pages/`');
@@ -800,6 +833,33 @@ test('a change to a translation file passes with the short report and the text o
 // it in the inputs of w as a folder that every run of the work item has, whose qory.yaml sets
 // that lint tool and no build. The proposal gets ## Commands in <name>. It returns the path of
 // the folder.
+test('a locked check that write-acceptance-checks committed is no change of the kind', () => {
+  // The checks session committed a check of a Tests criterion before the change, and qory
+  // pulled its lock at the start: prove, freeze and the push's scope leave it out.
+  const w = work();
+  const CHECK = "require('node:assert').equal(require('../locales/en.json')['checkout.go'], 'OK');\n";
+  writeFile(w, 'tests/label.check.cjs', CHECK);
+  git(w.repo, w.env, 'add', '-A');
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'checks');
+  const folder = path.join(w.start, 'acceptance-lock/main/v1');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'acceptance-lock.json'), JSON.stringify({
+    criteria: { version: 1 }, start_commit: w.startCommit, commit: w.startCommit,
+    checks: [{ criterion: 'ac-1', path: 'tests/label.check.cjs',
+      sha256: crypto.createHash('sha256').update(CHECK).digest('hex') }] }));
+  const index = JSON.parse(read(w.start, 'index.json'));
+  index.artifacts.push({ type: 'acceptance-lock', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'av_l1', number: 1,
+      writer: { kind: 'run', run_id: 'run_0', workflow: 'write-acceptance-checks' }, at: T,
+      files: [] }] });
+  fs.writeFileSync(path.join(w.start, 'index.json'), JSON.stringify(index));
+  const { call } = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
+    ['locales/de.json', DE('OK')]], 'Change the label "Go" to "OK"');
+  const pushed = call('scope', '--plan', ...I(w), '--base', w.startCommit);
+  assert.equal(pushed.lines.at(-1), `Passed: 2 changed paths prove "${TEXT_KIND}", 2 commits ` +
+    'with no key.', pushed.out);
+});
+
 function inFolder(w, name) {
   const folder = path.join(w.repo, '.qory/change-requests', name);
   fs.mkdirSync(path.join(folder, 'locales'), { recursive: true });
@@ -1670,15 +1730,15 @@ fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: tr
 const PICTURES = { runner: PAGES_RUNNER, browsers: [process.execPath] };
 
 // pictures does "Pictures" of the skill for the line Pages: of the developer's report: it
-// writes the paths that the step changed since the base of its row, runs screens on them, and
-// with a screen file and a page, runs film pages and pushes the pictures. It returns the result
-// of each call that ran.
+// writes the paths that the change changed since the base of the first row, runs screens, and
+// with a screen file and a page of the whole change, from the reports of the ledger's rows and
+// pages, runs film pages and pushes the pictures. It returns the result of each call that ran.
 function pictures(w, call, pages) {
   fs.rmSync(path.join(w.artifacts, '.film', 'pages'), { recursive: true, force: true });
   const ledger = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'));
   const quoted = ['-c', 'core.quotePath=false'];
   const listed = [git(w.repo, w.env, ...quoted, 'diff', '--name-only', '--no-renames',
-    ledger.steps.at(-1).base),
+    ledger.steps[0].base),
     git(w.repo, w.env, ...quoted, 'ls-files', '--others', '--exclude-standard')]
     .filter(Boolean).join('\n');
   const file = path.join(w.artifacts, '.notes', 'step-files.txt');
@@ -1686,8 +1746,12 @@ function pictures(w, call, pages) {
   fs.writeFileSync(file, `${listed}\n`);
   const got = { screens: call('screens', ...I(w), '--files', file) };
   const uncovered = / with no demo criterion\.$/.test(got.screens.lines.at(-1) || '');
-  if (!uncovered || pages === 'none') return got;
-  got.film = call('film', 'pages', ...pages.split(', ').slice(0, MOST_PAGES), ...I(w));
+  const whole = [[0, pages], ...ledger.steps.filter((one) => one.state === 'done').reverse()
+    .map((one) => /^Pages: (.*)$/m.exec(one.report || ''))]
+    .filter(Boolean).flatMap((line) => line[1].split(', '))
+    .filter((one, at, all) => one !== 'none' && all.indexOf(one) === at);
+  if (!uncovered || whole.length === 0) return got;
+  got.film = call('film', 'pages', ...whole.slice(0, MOST_PAGES), ...I(w));
   if (got.film.status !== 0) return got;
   const folder = path.join(w.artifacts, '.film', 'pages');
   const shots = fs.readdirSync(folder).filter((one) => /^pages-.*\.png$/.test(one)).sort()
@@ -1776,6 +1840,34 @@ test('a fast-track change with a screen file: the session takes pictures of its 
     'step 1.']);
   assert.equal(fs.existsSync(path.join(w.repo, 'dev.log')), false);
   assert.equal(read(w.repo, 'README.md'), 'The shop.\n');
+});
+
+// A later step on a new commit whose developer lists no page still takes the pictures of the
+// pages of the whole change, which Verify reads as the proof of a Demo criterion at its commit.
+test('a later step with Pages: none takes the pictures of the pages of the earlier steps', () => {
+  const w = work({ serve: ADDRESS });
+  w.plugin = screenPlugin(true);
+  w.preflight = PICTURES;
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  const written = changed(w, call, LABELS, '/orders');
+  assert.equal(pictures(w, call, '/orders').push.status, 0);
+  finish(w, call, written);
+  // The next step changes a file that is no screen file, on a new commit.
+  writeFile(w, 'README.md', 'The shop, with labels.\n');
+  const commit = commitChange(w, 'Describe the labels');
+  const got = pictures(w, call, 'none');
+  assert.equal(got.film.status, 0, got.film.out + got.film.err);
+  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
+    { paths: ['/orders'] });
+  assert.equal(got.push.status, 0, got.push.out + got.push.err);
+  assert.match(got.push.out, /^Pushed screenshot pages version /);
+  // The pages of this step come first, then those of the done steps, newest first.
+  assert.equal(pictures(w, call, '/settings').film.status, 0);
+  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
+    { paths: ['/settings', '/orders'] });
+  assert.notEqual(commit, JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'))
+    .steps[0].commit);
 });
 
 test('a session that takes no picture lists none, also with pictures that an earlier ' +

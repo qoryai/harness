@@ -12,7 +12,7 @@ const { same } = require('./markdown.cjs');
 const { MAX_POINTS } = require('../types/points.cjs');
 
 // The points that end writes, which a member reads: each one sentence that keeps the rule of
-// running-a-workflow (SKILL.md:170: "says nothing about what another round does").
+// running-a-workflow (SKILL.md:171: "says nothing about what another round does").
 // There is one point per kind of problem: a point names each agent or type of that kind in
 // plain words, such as "the questions writer" or "the build report", because a point contains
 // no hyphenated agent name, and endList gives it the list of those agents or types.
@@ -33,7 +33,7 @@ const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 // The point that end writes last when the points would pass MAX_POINTS, with left, the count
 // of the points left out, as the session writes it:
-// running-a-workflow (SKILL.md:205: "The run left out <m> more points").
+// running-a-workflow (SKILL.md:206: "The run left out <m> more points").
 const END_POINT = (left) => `The run left out ${plural(left, 'more point')}.`;
 
 // The point of end on the agents that started and returned no report.
@@ -83,7 +83,7 @@ const DRAFT_BROKEN = (draft, count) => `The draft of the ${draft} breaks ` +
 
 // The point of points.json with points that break the rules for points: left of them, or
 // null when the file is no list, as the session writes it:
-// running-a-workflow (SKILL.md:208: "that broke the rules for points").
+// running-a-workflow (SKILL.md:209: "that broke the rules for points").
 const POINTS_BROKEN = (left) => (left
   ? `The run left out ${plural(left, 'point')} that broke the rules for points.`
   : 'The list of what the run needs from you breaks the rules for points.');
@@ -172,26 +172,26 @@ const VERDICT_UNREAD = 'The run cannot read the verdict that it recorded.';
 // returns. With no such function, file or verdict, or the verdict escalate, it returns none.
 // verdict throws Missing with the fix when the lookup of the verdict fails: verdictFindings
 // throws it on. workflow is the name of the workflow of the session, or null when it is
-// unknown: def.verdict gets it last.
-function verdictFindings(root, def, names, verdict, workflow) {
+// unknown, and store the folder of the versions: def.verdict gets both last.
+function verdictFindings(root, def, names, verdict, workflow, store = root) {
   if (!verdict || !def.verdict || !names.includes(def.main)) return [];
   const file = path.join(root, def.main);
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.size > MAX_BYTES) return [];
   const body = verdict();
   if (!isObject(body) || body.verdict === 'escalate') return [];
-  return def.verdict(fs.readFileSync(file, 'utf8'), body, workflow);
+  return def.verdict(fs.readFileSync(file, 'utf8'), body, workflow, store);
 }
 
 // compareDraft returns the results of found, the findings of the check of the draft of def
 // with the files names, plus the fixes of verdictFindings, as endDrafts lists them: the line
 // before the findings, which counts both kinds; then the findings of the check; then the fixes
 // of the verdict; then the line of a failed lookup of the verdict.
-function compareDraft(root, def, names, found, verdict, workflow) {
+function compareDraft(root, def, names, found, verdict, workflow, store = root) {
   let unread = [];
   let compared = [];
   try {
-    compared = verdictFindings(root, def, names, verdict, workflow);
+    compared = verdictFindings(root, def, names, verdict, workflow, store);
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
     unread = [{ line: error.message, point: VERDICT_UNREAD }];
@@ -274,7 +274,7 @@ function endDrafts(root, home, types, {
         else if (found.length) found = [[error.message, ...(error.more || [])].join('\n')];
       }
     }
-    drafts.push(...compareDraft(root, def, names, found, verdict, workflow));
+    drafts.push(...compareDraft(root, def, names, found, verdict, workflow, store));
   }
   return drafts;
 }

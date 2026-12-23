@@ -102,7 +102,7 @@ module.exports = (lib) => {
     [`${why}, so the start of the run is unknown.`]);
 
   // readStart returns { commits, artifacts, review, track, branched, branchBase, merge, source,
-  // named } of the file inputs, the path of --inputs from the folder cwd, or of none when
+  // named, workflow } of the file inputs, the path of --inputs from the folder cwd, or of none when
   // inputs is undefined.
   // commits is the list start_commits, each { path, commit }, without the entries of read
   // targets, read_only
@@ -111,22 +111,22 @@ module.exports = (lib) => {
   // read targets only is no run with no work branch (baseOf).
   // artifacts is start_artifacts, null when it is "": the run has no store, as in a person's
   // run. review is review_session when qory has that object, the mark of a review session, as
-  // reviewOf returns it, else null. All three are null without inputs. track
-  // is the member track when it is a text, else null. branchBase is { commit, tree } of
-  // qory.branch_base, null without the member, and merge is { start, unfinished } of
-  // qory.merge_start and qory.unfinished_merge_commits, null without the first. Both are those
-  // of folder, as membersOf reads them. source is true when folder is the one of the change
-  // request that the work item was taken in from, and named when folder, other than '.', is the
-  // one of a change request with why named, which only this run lists, and of none with why
-  // source: a folder that every run lists keeps the scope of the source. A file without a
-  // member of qory or with a bad one, such as a read_only that is not true or false, throws
-  // Missing. No line shows a secret value of env. With bytes, the bytes of inputs that the
-  // caller read, it reads no file. fail returns the Missing of a cause: fault, or homeFault
-  // for the file of the home.
+  // reviewOf returns it, else null. All three are null without inputs. track is the member
+  // track when it is a text, else null, and workflow the name of qory.workflow, or null.
+  // branchBase is { commit, tree } of qory.branch_base, null without the member, and merge is
+  // { start, unfinished } of qory.merge_start and qory.unfinished_merge_commits, null without
+  // the first. Both are those of folder, as membersOf reads them. source is true when folder
+  // is the one of the change request that the work item was taken in from, and named when
+  // folder, other than '.', is the one of a change request with why named, which only this
+  // run lists, and of none with why source: a folder that every run lists keeps the scope of
+  // the source. A file without a member of qory or with a bad one, such as a read_only that is
+  // not true or false, throws Missing. No line shows a secret value of env. With bytes, the
+  // bytes of inputs that the caller read, it reads no file. fail returns the Missing of a
+  // cause: fault, or homeFault for the file of the home.
   function readStart(cwd, inputs, env, bytes, fail = fault, folder = '.') {
     if (inputs === undefined) {
       return { commits: null, artifacts: null, review: null, track: null, branchBase: null,
-        merge: null, source: false, named: false };
+        merge: null, source: false, named: false, workflow: null };
     }
     const got = bytes ? extensions.parseQory(bytes, inputs, env)
       : extensions.readQory(cwd, inputs, env);
@@ -162,15 +162,35 @@ module.exports = (lib) => {
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
     const review = extensions.isMap(qory.review_session) ? 'review_session' : null;
     const branched = qory.start_commits.length > 0;
+    const { branchBase, merge } = baseMembers(qory, fail, folder);
+    const why = (kind) => Array.isArray(qory.change_requests) && qory.change_requests.some(
+      (one) => extensions.isMap(one) && one.why === kind && one.folder === folder);
+    const source = why('source');
+    const named = folder !== '.' && !source && why('named');
+    const workflow = extensions.isMap(qory.workflow) && typeof qory.workflow.name === 'string'
+      ? qory.workflow.name : null;
+    if (qory.start_artifacts === '') {
+      return { commits, artifacts: null, review, track, branched, branchBase, merge, source,
+        named, workflow };
+    }
+    if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
+      throw fail('qory.start_artifacts in inputs.json is not an absolute path');
+    }
+    return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase,
+      merge, source, named, workflow };
+  }
+
+  // baseMembers returns { branchBase, merge } of folder, as membersOf reads them from qory, the
+  // member qory of an inputs.json, and readStart returns them. A bad member throws the Missing
+  // that fail returns for its cause.
+  function baseMembers(qory, fail = fault, folder = '.') {
     const { branch_base: cut, merge_start: mergeStart,
       unfinished_merge_commits: unfinished = [] } = membersOf(qory, folder);
-    if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every((id) =>
-      typeof id === 'string' && FULL.test(id)))) {
+    const isId = (id) => typeof id === 'string' && FULL.test(id);
+    if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every(isId))) {
       throw fail('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
         'lower-case hexadecimal digits');
     }
-    const branchBase = cut === undefined ? null : { commit: cut.commit, tree: cut.tree };
-    const isId = (id) => typeof id === 'string' && FULL.test(id);
     if (mergeStart !== undefined && !isId(mergeStart)) {
       throw fail('qory.merge_start in inputs.json is no commit of 40 or 64 lower-case ' +
         'hexadecimal digits');
@@ -179,20 +199,8 @@ module.exports = (lib) => {
       throw fail('qory.unfinished_merge_commits in inputs.json is no list of commits of 40 or ' +
         '64 lower-case hexadecimal digits');
     }
-    const merge = mergeStart === undefined ? null : { start: mergeStart, unfinished };
-    const why = (kind) => Array.isArray(qory.change_requests) && qory.change_requests.some(
-      (one) => extensions.isMap(one) && one.why === kind && one.folder === folder);
-    const source = why('source');
-    const named = folder !== '.' && !source && why('named');
-    if (qory.start_artifacts === '') {
-      return { commits, artifacts: null, review, track, branched, branchBase, merge, source,
-        named };
-    }
-    if (typeof qory.start_artifacts !== 'string' || !path.isAbsolute(qory.start_artifacts)) {
-      throw fail('qory.start_artifacts in inputs.json is not an absolute path');
-    }
-    return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase,
-      merge, source, named };
+    return { branchBase: cut === undefined ? null : { commit: cut.commit, tree: cut.tree },
+      merge: mergeStart === undefined ? null : { start: mergeStart, unfinished } };
   }
 
   // membersOf returns the object that has branch_base, merge_start and
@@ -589,9 +597,9 @@ module.exports = (lib) => {
     return dir;
   }
 
-  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, homeHighlight,
-    runTrack, homeStart, sessionOf, reviewOf, runId, inReview, homeFolders, foldersOf,
-    namedFolder, homeFolder, headsOf, folderTop };
+  return { readStart, baseMembers, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack,
+    homeHighlight, runTrack, homeStart, sessionOf, reviewOf, runId, inReview, homeFolders,
+    foldersOf, namedFolder, homeFolder, headsOf, folderTop };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

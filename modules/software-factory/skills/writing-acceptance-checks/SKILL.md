@@ -16,7 +16,10 @@ Read the newest build plan, `build-plan/main/v<N>/build-plan.md` with the larges
 the newest approved acceptance criteria. A check path is a relative path with no space and
 no `.` or `..` part, whose file name has an extension, such as `tests/export.test.ts`;
 `n/a`, `none`, `-`, `TBD` and a scenario id are none. Each row of `## Deliverables` whose
-Check is a check path has one check there, for the criteria of its Criteria cell.
+Check is a check path has one check there, for the criteria of its Criteria cell; a
+`Person` criterion there gets none. With "Fast track: the plan is the approved proposal.",
+read the `## Commands` of the approved `proposal.md` as the build plan's: each Tests check
+is at a new path that one targeted row matches.
 Where the spec and a newer criterion differ, the criterion applies.
 
 The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
@@ -51,10 +54,10 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 The command of a check is the command of the targeted row whose Test files match the Check
 path, filled with the path as `running-checks` lists.
 Give each check a path that matches the Test files of exactly one targeted row of the build
-plan, of letters, digits and `. _ / @ + -`: `run targeted`, `probe` and `lock` stop on
-another path. Add no flag, no variable and no other path. A row with two criteria has two
-entries under `checks`, each with the same path and command. Put checks of two criteria that
-share a folder under a `{folder}` row in one test file, or in separate folders.
+plan, with no `-` first: `run targeted`, `probe` and `lock` stop on another path. Add no
+flag, no variable and no other path. A row with two criteria has two entries under
+`checks`, each with the same path and command. Put checks of two criteria that share a
+folder under a `{folder}` row in one test file, or in separate folders.
 
 ## The time of a check
 
@@ -126,7 +129,8 @@ Write `acceptance-lock.json` at the top of the artifact folder:
       "criterion": "ac-4",
       "path": "tests/corrected-reply.test.ts",
       "command": "npm test -- tests/corrected-reply.test.ts",
-      "failed_with": 1
+      "failed_with": 1,
+      "observed": "A customer with the old hours gets a corrected reply."
     }
   ]
 }
@@ -139,6 +143,9 @@ Write `acceptance-lock.json` at the top of the artifact folder:
   the criteria. `failed_with` is the `exit` of the record of the last run of that check, or
   the entry has `"not_run": "branch-commits"` or `"already_met": true` in its place. Where a
   check has `not_run`, no check gets `already_met`.
+- `observed`: one sentence of what the passing check shows, for the member who reads the
+  verification, such as "An order export has one row per order." Use the member's words:
+  no test name, path, command, count or tool.
 - Write no `sha256`, `criterion_sha256`, `/criteria/sha256`, `build_plan` or
   `step_manifest`: `lock` fills them.
 - For a check whose Check cell is `<name>: <path>`, a check of another folder of the run,
@@ -152,7 +159,8 @@ start the draft from the newest lock in
 `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json`:
 
 - Set `criteria.version`, `start_commit` and `commit` as above.
-- Copy the `checks` entry of each other criterion as it is. Run none of these checks again.
+- Copy the `checks` entry of each other criterion as it is, and add `observed` to an entry
+  that has none. Run none of these checks again.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each other criterion of "Checks to write:", write the check and add its entry. A
   helper that another check imports keeps its path and content.

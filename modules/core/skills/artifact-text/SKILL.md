@@ -95,7 +95,9 @@ For the writer before it reports, and for a reviewer:
 - Every count and length is within its bounds, and no text contains an assumption.
 - No text breaks a rule of § Rules, or rule 21 of `simple-communication`.
 - You started from a copy of the newest version, and each line that no answer, review
-  comment, note or finding concerns is as that version has it.
+  comment, note or finding concerns is as that version has it, unless its form breaks a rule
+  of this skill or of the artifact's skill: then it has the form they ask for, with the same
+  facts.
 - Each Markdown text that members read follows "Markdown that members read", a Markdown
   document follows "Markdown documents", and each text that members read follows § Sentence
   rules.

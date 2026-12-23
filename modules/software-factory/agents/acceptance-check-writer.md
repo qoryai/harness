@@ -14,11 +14,12 @@ Tool exception: Edit, because you change a check that a finding or a line is abo
 ## Guardrails
 
 You write only these files: the file of each check, at the path in the Check cell of its row
-of the build plan, or at `<folder>/<path>` for a Check cell `<name>: <path>`, with the
-`<folder>` of that name in your line "Folders:"; its scope and its Files are paths of that
-folder too; a new helper or fixture of a check, below a folder of the check scope of
-that row, which is its Check path, and each folder of its Files that is the first folder of
-the Check path or lies below it, as `writing-acceptance-checks` lists; and
+of the build plan, at a new path that one targeted row matches on the fast track, or at
+`<folder>/<path>` for a Check cell `<name>: <path>`, with the `<folder>` of that name in
+your line "Folders:"; its scope and its Files are paths of that folder too; a new helper or
+fixture of a check, below a folder of the check scope of that row, which is its Check path,
+and each folder of its Files that is the first folder of the Check path or lies below it, as
+`writing-acceptance-checks` lists; and
 `acceptance-lock.json`, only at the top of the artifact folder. You change no other file.
 A check keeps its build copies and temporary files in the system's temporary folder.
 
@@ -81,9 +82,9 @@ are about, and repeat your newest report's lists, updated.
 - If a skill cannot be loaded, report `blocked` with its name and the files you wrote. If
   the input file cannot be read or is not a JSON object, report `blocked` as
   `reading-the-work` lists.
-- If the work item has no acceptance criteria or no build plan, or `index.json` lists no
-  approved version of the criteria, write no file, and report the "Blocked:" line of that
-  case.
+- If the work item has no acceptance criteria, or no build plan and you got no line "Fast
+  track: the plan is the approved proposal.", or `index.json` lists no approved version of
+  the criteria, write no file, and report the "Blocked:" line of that case.
 - If a test cannot check a criterion as it is written, check what it asks another way, and
   list the change under "Changed:". Only when no way exists, report the "Blocked:" line of a
   change to the criterion.

@@ -4,7 +4,7 @@
 // of the command that still runs after the stop, no result file, a result file that the run did not
 // write, zero tests, a skipped test, or a mismatch in the file that the reader of its format finds.
 // A failed test of the targeted checks runs once more alone before it counts as failed, while the
-// limit of the call has time left: the first run and the reruns share one limit. With no rerun
+// limit of the row has time left: the first run and the reruns share one limit. With no rerun
 // template, it runs by its file: when the result file has its file, that file is one that the
 // caller allows and at most 10 files fail, with the command of the same row filled with that file,
 // or with its folder for a row with {folder}. With a rerun template, each failed test runs alone,
@@ -25,12 +25,12 @@ const { setting } = require('./repository-settings.cjs');
 const secrets = require('./secrets.cjs');
 
 const SUPERVISOR = path.join(__dirname, 'supervise.cjs');
-// The cap of a Bash call of Claude Code, BASH_MAX_TIMEOUT_MS of the settings of
-// software-factory, and the reserve before it: every command of a call stops RESERVE_MS
-// before the cap, so the verb still writes its record and its red line. The wait for the
-// supervisor adds WAIT_MS to the limit of its command, so that the supervisor, which stops
-// the command with SIGTERM and 5 seconds later SIGKILL, stops it first; the wait ends within
-// the reserve, so the reserve covers both.
+// The cap of a Bash call of Claude Code, BASH_MAX_TIMEOUT_MS, which qory sets, and the
+// reserve before it: every command of a call stops RESERVE_MS before the cap, so the verb
+// still writes its record and its red line. The wait for the supervisor adds WAIT_MS to
+// the limit of its command, so that the supervisor, which stops the command with SIGTERM
+// and 5 seconds later SIGKILL, stops it first; the wait ends within the reserve, so the
+// reserve covers both.
 const CAP_MS = 60 * 60 * 1000;
 const RESERVE_MS = 60 * 1000;
 const WAIT_MS = 10 * 1000;
@@ -136,7 +136,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   }
 
   // The finding of each fault of a run, each a list of the entries of a record with its fix
-  // first: planWords for the command of a kind, with key the key of its limit, and
+  // first: planWords for the command of a kind, with key the key of its limit and file the
+  // file of its row on the fast track, proposal.md, or null for the build plan, and
   // lockedWords for the command of a locked check, which the session cannot change. An entry
   // may have more lines: the fix on the first line, and the cause on the lines after it.
   // A limit of MOST minutes cannot be raised, so the first line for it is another step.
@@ -149,7 +150,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     'command still ran after SIGKILL, so the check is red.';
   const ranPast = (minutes) => `It ran past its limit of ${minutes} minutes and was stopped` +
     `${minutes >= MOST ? ', the most that qory.yaml allows' : ''}.`;
-  const planWords = (name, { key = KEYS(name) } = {}) => ({
+  const planWords = (name, { key = KEYS(name), file: planFile = null } = {}) => ({
     timeout: (minutes) => [minutes < MOST
       ? `Make the ${name} command faster, or raise ${raise(key)}.`
       : `${name === 'targeted' ? 'Give run targeted fewer paths, or make' : 'Split'} the ` +
@@ -161,15 +162,15 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     error: (why) => ['Start the session again, and report a fault of the harness if it repeats.',
       `The ${name} command could not start (${why}).`],
     missing: (exit) => [`Install the tool that the ${name} command needs` +
-      `${name === 'targeted' ? ', or fix it in the build plan' : ''}.`,
+      `${name === 'targeted' ? `, or fix it in ${planFile || 'the build plan'}` : ''}.`,
     `The shell exited ${exit}, so the program does not exist or cannot run.`],
     signal: (signal) => [`Find what stopped the ${name} command, then run it again.\nIt ` +
       `ended on the signal ${signal}.`],
-    noFile: (file) => [`Make the ${name} command write its results to its Result file, as the ` +
-      'build plan states.', `The Result file is ${file}. This run wrote no such file, so no ` +
-      'test counts.'],
+    noFile: (file) => [`Make the ${name} command write its results to its Result file, as ` +
+      `${planFile || 'the build plan'} states.`, `The Result file is ${file}. This run wrote ` +
+      'no such file, so no test counts.'],
     noReader: (format, formats) => readers.noReader(`Set the Result format of ${name} in ` +
-      'build-plan.md to', quote(format), formats).split(/\n(.*)/s).slice(0, 2),
+      `${planFile || 'build-plan.md'} to`, quote(format), formats).split(/\n(.*)/s).slice(0, 2),
     noSuite: (file, reader) => [`Make the ${name} command write ${reader.name} to its Result ` +
       'file.', `The Result file ${file} ${reader.empty}, so no test counts.`],
     mismatch: (file, why, reader) => [`Fix the ${reader.name} that the ${name} command writes ` +
@@ -345,15 +346,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       mismatch: null };
   }
 
-  // relative returns file as a path below cwd, or null when it is none.
+  // relative returns file as a path below cwd that lib.isTestPath takes, or null when it is
+  // none.
   function relative(cwd, file) {
     if (typeof file !== 'string' || !file) return null;
     const shown = path.isAbsolute(file) ? path.relative(cwd, file) : path.normalize(file);
-    if (!shown || shown.startsWith('..') || path.isAbsolute(shown) ||
-      !/^[A-Za-z0-9._@+][A-Za-z0-9._/@+-]*$/.test(shown)) {
-      return null;
-    }
-    return shown;
+    return lib.isTestPath(shown) ? shown : null;
   }
 
   // targeted runs command, the command of one targeted row, once, filled with values as fill of
@@ -367,12 +365,13 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // them: timedOut is true when a run ran past the deadline, or the deadline came before the
   // reruns. With only, a test file below cwd, each run is judged by the testcases of that file
   // alone, as judge does with only. minuteMs is the milliseconds of a minute, and proc the process
-  // table: only a test sets them. plugin is the plugin folder, as judge takes it.
+  // table: only a test sets them. plugin is the plugin folder, and words the findings, as judge
+  // takes them.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
     repeat = true, minuteMs = 60000, rerun = null,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
-    plugin,
+    plugin, words = planWords('targeted'),
   }) {
     const inFile = only === null ? null : (one) => relative(cwd, one) === only;
     const capped = cap < limitEnd;
@@ -387,7 +386,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       const limitMs = Math.max(deadline - Date.now(), 1);
       const result = execute({ cwd, command: text, paths: [], args, limitMs, log, env, proc });
       return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
-        minutes, capped, only: inFile, secretsOf: () => values, plugin }) };
+        minutes, capped, only: inFile, secretsOf: () => values, plugin, words }) };
     };
     const first = once(lib.fill(command, given), 0);
     const out = { ...first, reruns: [], logs: [first.log],

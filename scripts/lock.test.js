@@ -75,7 +75,7 @@ const DRAFT = {
   start_commit: C1,
   commit: C2,
   checks: [{ criterion: 'ac-4', path: CHECK_PATH, command: `npm test -- ${CHECK_PATH}`,
-    format: 'junit', failed_with: 1 }],
+    format: 'junit', failed_with: 1, observed: 'The reply shows the new hours.' }],
 };
 
 // criterionHash is the hash that a lock lists for the check of a criterion: the SHA-256 of the
@@ -542,7 +542,8 @@ test('lock writes the step manifest of checks in two repositories, with the base
     `${WEB_FOLDER}/checks/web-data.json`, `${WEB_FOLDER}/src/web.ts`]);
   const draft = clone(DRAFT);
   draft.checks.push({ criterion: 'ac-4', repository: WEB, path: WEB_CHECK,
-    command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1 });
+    command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1,
+      observed: 'The reply shows the new hours.' });
   const result = lock(root, work, draft, furtherRun(root, work, { [WEB]: base }));
   exitsWith(result, 0);
   // Each step keeps every locked file read-only, the check of the further repository with
@@ -628,7 +629,8 @@ test('lock cuts the line of a further repository with no single start commit to 
   const root = plansUpTo(artifacts({ plan: false }), 1);
   const draft = clone(DRAFT);
   draft.checks.push({ criterion: 'ac-4', repository: long, path: WEB_CHECK,
-    command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1 });
+    command: `npm test -- ${WEB_CHECK}`, format: 'junit', failed_with: 1,
+      observed: 'The reply shows the new hours.' });
   const qory = furtherRun(root, work, {});
   qory.env.QORY_RUN_REPOSITORIES = `example-org/shop,${long}`;
   const lacking = lock(root, work, draft, qory);
@@ -779,7 +781,7 @@ test('a folder cell of a further repository keeps its check folders, and never i
     const draft = clone(DRAFT);
     draft.checks = [WEB_CHECK, 'web.check.ts'].map((file) => ({ criterion: 'ac-4',
       repository: WEB, path: file, command: `npm test -- ${file}`, format: 'junit',
-      failed_with: 1 }));
+      failed_with: 1, observed: 'The reply shows the new hours.' }));
     const root = plansUpTo(artifacts({ plan: false }), 1, [`${WEB_FOLDER}/`, data, CHECK_PATH]);
     const whole = lock(root, work, draft, furtherRun(root, work, { [WEB]: base }));
     exitsWith(whole, 0);
@@ -853,7 +855,8 @@ test('lock fills each check from the targeted row of its path, with the Result f
     const draft = clone(DRAFT);
     draft.checks[0].command = 'written by the session';
     delete draft.checks[0].format;
-    draft.checks.push({ criterion: 'ac-4', path: E2E_CHECK, command: 'x', failed_with: 1 });
+    draft.checks.push({ criterion: 'ac-4', path: E2E_CHECK, command: 'x', failed_with: 1,
+      observed: 'The reply shows the new hours.' });
     const result = lock(root, work, draft);
     exitsWith(result, 0);
     const written = readJson(result.file);
@@ -909,7 +912,7 @@ test('the checks of two criteria in one folder of a {folder} row stop the lock a
     writeJson(path.join(work, 'checks/hours.check.ts'), 'the second check');
     const draft = clone(DRAFT);
     draft.checks.push({ criterion: 'ac-2', path: 'checks/hours.check.ts', command: 'x',
-      failed_with: 1 });
+      failed_with: 1, observed: 'The reply shows the new hours.' });
     const clash = new RegExp(`^ {2}"${CHECK_PATH.replace(/\./g, '\\.')}" of ac-4 and ` +
       '"checks/hours\\.check\\.ts" of ac-2 are both in "checks", and the command of their ' +
       'targeted row runs every test in it\\.$');
@@ -984,7 +987,8 @@ test('run locked in Verify reads the step manifest that lock writes', () => {
   const draft = clone(DRAFT);
   draft.commit = base;
   draft.checks.push({ criterion: 'ac-4', path: 'checks/second.check.ts',
-    command: 'npm test -- checks/second.check.ts', format: 'junit', failed_with: 1 });
+    command: 'npm test -- checks/second.check.ts', format: 'junit', failed_with: 1,
+      observed: 'The reply shows the new hours.' });
   // The lock runs in a run whose settings give the targeted checks 12 minutes.
   const locking = homeRun(root);
   writeJson(path.join(locking.env.QORY_HARNESS_HOME, 'inputs.json'), { qory: { run_id: 'run-1',
@@ -2113,30 +2117,32 @@ test('lock refuses a locked check that a session before the run changed at the s
 
 test('lock exits 0 with the findings of qory when the push check refuses the lock', () => {
   // qory prints its title, the line of the error, and each line after it indented by two
-  // spaces: the findings of the push check, each with its cause indented by two more.
-  const frame = ['🐝 qory',
-    '✗ Fix each finding below and push again. The check for acceptance-lock failed:'];
+  // spaces: the findings of the push check, each with its cause indented by two more. The
+  // title is no finding.
+  const title = '🐝 qory';
+  const frame =
+    ['✗ Fix each finding below and push again. The check for acceptance-lock failed:'];
   const ask = 'Ask a member to store the criteria they accept as a new version.';
   const last = 'Locked nothing: qory artifact push acceptance-lock exited with 6.';
   const plain = lock(artifacts(), working(), DRAFT,
-    fakeQory({ pushStatus: 6, refusal: [...frame, `  ${ask}`] }));
+    fakeQory({ pushStatus: 6, refusal: [title, ...frame, `  ${ask}`] }));
   assert.equal(plain.status, 0, plain.out);
   assert.deepEqual(plain.lines, [...frame, ask, last]);
   const restore = (n) => [`  Restore "checks/c${n}.check.ts".`,
     `    The bytes of "checks/c${n}.check.ts" differ from acceptance-lock version 1.`];
   const caused = lock(artifacts(), working(), DRAFT,
-    fakeQory({ pushStatus: 6, refusal: [...frame, `  ${ask}`, ...restore(1)] }));
+    fakeQory({ pushStatus: 6, refusal: [title, ...frame, `  ${ask}`, ...restore(1)] }));
   assert.equal(caused.status, 0, caused.out);
   assert.deepEqual(caused.lines, [...frame, ask, 'Restore "checks/c1.check.ts".',
     '  The bytes of "checks/c1.check.ts" differ from acceptance-lock version 1.', last]);
-  // 110 findings of 2 lines and the 2 lines of the frame are 112 findings: the count after
-  // the first 200 lines counts findings, not lines.
+  // 110 findings of 2 lines and the line of the frame are 111 findings: the count after the
+  // first 200 lines counts findings, not lines.
   const many = lock(artifacts(), working(), DRAFT, fakeQory({ pushStatus: 6,
-    refusal: [...frame, ...Array.from({ length: 110 }, (_, n) => restore(n + 1)).flat()] }));
+    refusal: [title, ...frame, ...Array.from({ length: 110 }, (_, n) => restore(n + 1)).flat()] }));
   assert.equal(many.status, 0, many.out);
-  assert.equal(many.lines.filter((line) => line.startsWith('  ')).length, 98);
+  assert.equal(many.lines.filter((line) => line.startsWith('  ')).length, 99);
   assert.deepEqual(many.lines.slice(-2), [
-    'Fix the findings above and run the check again: 12 more are not shown.', last]);
+    'Fix the findings above and run the check again: 11 more are not shown.', last]);
   // Catches: a qory that could not start, which gave no result, read as a refusal with exit 0.
   const lost = fakeQory();
   const bare = next('bin');
@@ -2965,26 +2971,26 @@ test('with a clone, the push check fails a locked file that differs or is missin
 });
 
 test('a path run targeted does not take is named first, in the push and the lock', () => {
-  const odd = 'checks/[id]/reply.check.ts';
+  // A first - that the tool would read as an option.
+  const odd = '-checks/reply.check.ts';
   const doc = clone(LOCK);
   doc.checks[0].path = odd;
   doc.checks[0].command = `npm test -- ${odd}`;
   const result = pushed(doc);
   exitsWith(result, 1);
-  const rename = ['Rename the check of ac-4 to a path of letters, digits and . _ / @ + -, then ' +
-    'lock again.', `  The lock puts the path in a shell command, and ${odd} has another ` +
-    'character.'];
+  const rename = ['Rename the check of ac-4 to a path that does not start with -, then lock ' +
+    'again.', `  The test tool reads ${odd} as an option.`];
   assert.deepEqual(result.lines.slice(0, 2), rename);
-  // A ; that would end the command, and a first - that the tool would read as an option.
-  for (const [path_, cause] of [['checks/a;id', 'has another character'],
-    ['-checks/reply.check.ts', 'starts with -']]) {
+  // A path with [ ] or ; is fine: the command has it in quotes.
+  for (const path_ of ['checks/[id]/reply.check.ts', 'checks/a;id']) {
     const other = clone(LOCK);
     other.checks[0].path = path_;
     other.checks[0].command = `npm test -- ${path_}`;
     const found = pushed(other);
     exitsWith(found, 1);
-    assert.deepEqual(found.lines.slice(0, 2), [rename[0], `  The lock puts the path in a ` +
-      `shell command, and ${path_} ${cause}.`]);
+    assert.equal(found.lines[0], 'Set the command of the check of ac-4 to the command on the ' +
+      'next line, then lock again.');
+    assert.ok(found.lines[1].includes(`npm test -- '${path_}'`), found.out);
   }
   // lock exits 1 on such a path with the same finding, and leaves the draft as it is.
   const root = artifacts();
@@ -3168,6 +3174,13 @@ test('lock writes each command from the build plan; a lock new only in commands 
   // A lock new only in commands keeps each check, so it needs no check review.
   const result = lock(root, work, clone(LOCK), fakeQory(), false);
   exitsWith(result, 0);
+  // A kept check with another observed line needs it: the line is what the member reads.
+  // Catches: an observed line changed with no review.
+  const reworded = clone(LOCK);
+  reworded.checks[0].observed = 'The reply shows the old hours.';
+  const unreviewed = lock(planAs(stored(artifacts(), 1, LOCK), vitest), work, reworded,
+    fakeQory(), false);
+  assert.equal(unreviewed.lines[0], REVIEW);
   assert.deepEqual(records(root).map((one) => [one.kind, one.paths, one.state, one.exit]),
     [['targeted', [CHECK_PATH], 'red', 1]]);
   // With a new command that passes, the check proves nothing, and lock writes nothing.
@@ -4400,7 +4413,8 @@ function twoLock(number, ...edits) {
   doc.checks[0].criterion_sha256 = hash('ac-4');
   doc.checks.push({ criterion: 'ac-2', path: 'checks/hours.check.ts',
     sha256: sha('the second check'), command: 'npm test -- checks/hours.check.ts',
-    format: 'junit', failed_with: 1, criterion_sha256: hash('ac-2') });
+    format: 'junit', failed_with: 1,
+      observed: 'The reply shows the new hours.', criterion_sha256: hash('ac-2') });
   return doc;
 }
 
@@ -4417,6 +4431,22 @@ function twoRoot(edit = () => {}, change = (doc) => doc, plan = true) {
   return criteriaVersion(root, 2, { at: LATER, decision: 'gd_1', decision_at: LATEST },
     (doc) => { TWO(doc); edit(doc); });
 }
+
+test('a new lock adds observed to a kept check of a lock that has none', () => {
+  // Catches: a gate that counts a check that gains observed as a new check, so that a lock
+  // written before observed must run its kept checks again.
+  const bare = (doc) => {
+    doc.checks.forEach((check) => { delete check.observed; });
+    return doc;
+  };
+  const changed = twoLock(2, REWORDED);
+  changed.checks[0].sha256 = sha('the new check');
+  changed.checks[0].path = 'checks/corrected-reply-2.check.ts';
+  changed.checks[0].command = 'npm test -- checks/corrected-reply-2.check.ts';
+  for (const result of both(() => twoRoot(REWORDED, bare), changed)) {
+    assert.equal(result.status, 0, result.out);
+  }
+});
 
 test('a new lock keeps the check of each criterion that did not change', () => {
   // ac-4 changes, so its check and its hash change; the check of ac-2 stays as it is.
@@ -4645,6 +4675,20 @@ test('a newest lock that the push store lacks fails the kept-check rule closed',
     'the lock is refused.');
 });
 
+test('lock: a check with no observed line locks nothing, and the line is in the lock', () => {
+  // Catches: a lock whose check has no line for the member, so the verification shows none.
+  const draft = clone(DRAFT);
+  delete draft.checks[0].observed;
+  const refused = lock(artifacts(), working(), draft);
+  exitsWith(refused, 0);
+  assert.deepEqual(refused.lines, ['Add "observed" to check 1 of acceptance-lock.json, then ' +
+    'lock again.', '  It is one sentence of what the passing check of ac-4 shows, such as "An ' +
+    'order export has one row per order."', 'Locked nothing: 1 finding on the draft.']);
+  const locked = lock(artifacts(), working(), DRAFT);
+  exitsWith(locked, 0);
+  assert.equal(readJson(locked.file).checks[0].observed, DRAFT.checks[0].observed);
+});
+
 test('lock writes criterion_sha256 of each check from the criteria version of the draft', () => {
   const root = artifacts();
   const file = path.join(root, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
@@ -4656,6 +4700,7 @@ test('lock writes criterion_sha256 of each check from the criteria version of th
   const draft = clone(DRAFT);
   draft.checks.push({ criterion: 'ac-2', path: 'checks/hours.check.ts',
     command: 'npm test -- checks/hours.check.ts', format: 'junit', failed_with: 1,
+      observed: 'The reply shows the new hours.',
     // A hash that the session wrote is replaced.
     criterion_sha256: 'f'.repeat(64) });
   const result = lock(root, work, draft);
@@ -5256,7 +5301,8 @@ test('lock gives a further repository no install, and lock --verify computes it 
   const root = installRoot();
   const draft = { ...clone(DRAFT), commit };
   draft.checks.push({ criterion: 'ac-4', repository: WEB, path: WEB_CHECK,
-    command: `npm test -- ${WEB_CHECK}`, failed_with: 1 });
+    command: `npm test -- ${WEB_CHECK}`, failed_with: 1,
+      observed: 'The reply shows the new hours.' });
   const set = { commands: { install: 'npm ci' }, commits: { [WEB]: base } };
   const result = lock(root, work, draft, installRun(root, work, set));
   exitsWith(result, 0);
@@ -5536,7 +5582,8 @@ function folderRun(root, work, start, { requests = [{ name: NAME, why: 'source' 
 // FOLDER_DRAFT is DRAFT with a second check of ac-4 in FOLDER, whose command lock fills.
 const FOLDER_DRAFT = clone(DRAFT);
 FOLDER_DRAFT.checks.push({ criterion: 'ac-4', repository: NAME, path: FOLDER_CHECK,
-  command: `npm test -- ${FOLDER_CHECK}`, format: 'junit', failed_with: 1 });
+  command: `npm test -- ${FOLDER_CHECK}`, format: 'junit', failed_with: 1,
+    observed: 'The reply shows the new hours.' });
 
 test('lock locks a check in the folder of a change request, with that folder\'s head as base',
   () => {

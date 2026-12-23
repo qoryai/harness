@@ -366,7 +366,8 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
     assert.doesNotMatch(text, /demo surface|surface line|surface module/, name);
   }
   assert.ok(read('writing-specs').includes('**Check:** `Demo: <title>` for each criterion that ' +
-    'a person can see on a screen, at least one when the ticket changes a screen, else ' +
+    'a person can see on a screen, at least one when the ticket changes a screen; `Person` ' +
+    'for one that no test or film can decide, such as whether a text reads clearly; else ' +
     '`Tests`.'));
   // The two reviews of Shape flag a check that breaks the rule.
   assert.ok(read('checking-specs').includes('A ticket that changes what people see on a ' +

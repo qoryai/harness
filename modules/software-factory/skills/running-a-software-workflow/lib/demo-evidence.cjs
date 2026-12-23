@@ -1,5 +1,7 @@
-// The demo evidence that judges a criterion with the check `Demo: <title>`: matrix in the
-// session, and the push check of verification outside it, judge alike. Only the newest
+// The demo evidence that judges a criterion with the check `Demo: <title>`, and that shows one
+// with the check Person, and on the fast track the pictures of the changed pages (byPages):
+// matrix in the session, and the push check of verification outside it, judge alike. Only the
+// newest
 // demo-evidence version of a scenario counts, and only when a Record demos session pushed it;
 // matrix never falls back to an older version. A film or pictures count only when the
 // evidence's media version is in index.json, counts (neither withdrawn nor cancelled), and a
@@ -89,8 +91,24 @@ module.exports = (lib) => {
     return Boolean(version) && recorded(version);
   }
 
-  // byDemo returns { state, text } of a criterion with the check `Demo: <title>` from the
-  // demo-evidence of the scenario with that title on commit, or { reason }.
+  // proofOf returns the proof of one, an entry of demosOf whose media shows, as the verification
+  // row has it: its film, or for pictures the last reached picture: the picture of the first
+  // step that did not pass, else of the last step. Each file has the name that film gives it
+  // in the media version of the scenario, which shows checks (verbs/film.cjs).
+  function proofOf({ scenario, data }) {
+    if (data.evidence === 'film') return [{ type: MEDIA.film, file: `${scenario}.mp4` }];
+    const steps = data.steps.filter(isObject);
+    const step = steps.find((one) => one.verdict !== 'passed') || steps[steps.length - 1];
+    const file = step && `${scenario}-step-${step.step}.png`;
+    const reached = step && Array.isArray(step.frames) && step.frames.some((one) =>
+      isObject(one) && one.at === 'reached' && one.file === file);
+    return reached ? [{ type: MEDIA.pictures, file }] : [];
+  }
+
+  // byDemo returns { state, text, proof } of a criterion with the check `Demo: <title>` from
+  // the demo-evidence of the scenario with that title on commit, or { reason } when that
+  // evidence cannot prove it: a fault of the run, which no Build round fixes. A met state has
+  // proof and no text; a scenario that failed has proof when its media shows.
   function byDemo(context, title, commit) {
     const found = demosOf(context).filter((one) => one.data.title === title);
     if (!found.length) return { reason: 'The run has no demo evidence of its scenario.' };
@@ -105,21 +123,92 @@ module.exports = (lib) => {
     }
     const failed = found.find((one) => one.data.verdict !== 'passed');
     if (failed) {
-      return { state: 'not_met', text: failedText(failed) };
+      const proof = MEDIA[failed.data.evidence] && shows(context, failed) ? proofOf(failed) : [];
+      return { state: 'not_met', text: failedText(failed), proof };
     }
     const shown = found.find((one) => MEDIA[one.data.evidence]);
     if (!shown) {
       return { reason: `The demo of ${found[0].scenario} passed with no film and no pictures.` };
     }
     const film = shown.data.evidence === 'film';
-    if (!shows(context, shown)) {
+    const proof = shows(context, shown) ? proofOf(shown) : [];
+    if (!proof.length) {
       return { reason: `The demo of ${shown.scenario} has no ${film ? 'film' : 'pictures'} ` +
         'from Record demos.' };
     }
-    // Qory Apiary links "scenario <N>", with a space, to the evidence of scenario-<N>.
-    return { state: 'met', text: `${film ? 'Demo video' : 'Pictures'}: ` +
-      `${shown.scenario.replace(/^scenario-/, 'scenario ')}` };
+    return { state: 'met', proof };
   }
 
-  return { MEDIA, RECORD_DEMOS, byDemo, failedScenarios };
+  // The evidence of a criterion with the check Person that no film or picture shows.
+  const UNSHOWN = 'No picture or film shows it.';
+
+  // picturesOf returns the proof of each step of one, an entry of demosOf, whose picture film
+  // took when the step was reached, in the order of the steps.
+  const picturesOf = ({ scenario, data }) => data.steps.filter(isObject).flatMap((step) => {
+    const file = `${scenario}-step-${step.step}.png`;
+    const reached = Array.isArray(step.frames) && step.frames.some((one) => isObject(one) &&
+      one.at === 'reached' && one.file === file);
+    return reached ? [{ type: MEDIA.pictures, file }] : [];
+  });
+
+  // forPerson returns { state: 'person', proof } of the criterion id, which has the check
+  // Person: the film, else each reached picture, of each scenario with id on its Shows: line
+  // in the version of the demo scenarios that a member approved, from its newest demo-evidence
+  // that a Record demos session pushed on commit and whose media shows, passed or not. With
+  // none, it returns the text UNSHOWN and no proof. A member judges the criterion, so no
+  // evidence makes it a fault.
+  function forPerson(context, id, commit) {
+    const version = lib.approved(context, 'demo-scenarios', 'demo-scenarios.md',
+      { accepted: true });
+    const shown = new Set((version ? lib.scenarios(version.text) : [])
+      .filter((one) => one.id && !one.removed && one.shows.includes(id)).map((one) => one.id));
+    const proof = demosOf(context).filter((one) => shown.has(one.scenario) &&
+      recorded(one.version) && one.data.commit === commit && MEDIA[one.data.evidence] &&
+      shows(context, one))
+      .flatMap((one) => (one.data.evidence === 'film' ? proofOf(one) : picturesOf(one)));
+    return proof.length ? { state: 'person', proof } : { state: 'person', text: UNSHOWN };
+  }
+
+  // The Build workflow of the fast track, whose steps take the pictures of the changed pages,
+  // a picture of them as screenshot pages names it, and the evidence with no such picture.
+  const FAST_BUILD = 'implement-fast-track';
+  const PAGE = /^pages-[1-9][0-9]?-[1-9][0-9]{1,3}\.png$/;
+  const NO_PICTURE = 'No picture shows it.';
+
+  // byPages returns { state, proof } of a criterion with the check `Demo: <title>` on the fast
+  // track, which records no demo: met with each picture of the version of screenshot pages that
+  // the newest done step of implement-fast-track with commit that lists pages under pushed in
+  // ledger, the build ledger as Context, names, when that version is the newest of pages that
+  // counts and that step's run pushed it. A later step of commit with no pictures, such as a
+  // session with no commit, keeps them. Else not_met with NO_PICTURE: a change with no
+  // picture goes back to Build. context has index.json, which lists the files of each version.
+  function byPages(context, ledger, commit) {
+    const newest = ledger ? ledger.newest('build-ledger', 'build-ledger.json') : null;
+    const data = newest ? parseJson(newest.text, `build-ledger version ${newest.number}`) : null;
+    const steps = isObject(data) && Array.isArray(data.steps) ? data.steps.filter(isObject) : [];
+    const pages = (one) => (Array.isArray(one.pushed) ? one.pushed.filter((entry) =>
+      isObject(entry) && entry.type === 'screenshot' && entry.name === 'pages').pop() : null);
+    const step = steps.filter((one) => one.workflow === FAST_BUILD && one.state === 'done' &&
+      one.commit === commit && pages(one)).pop();
+    const listed = step ? pages(step) : null;
+    const version = counted(context, 'screenshot', 'pages');
+    const writer = version && isObject(version.writer) ? version.writer : {};
+    const files = version && Array.isArray(version.files) ? version.files
+      .filter((one) => isObject(one) && PAGE.test(one.filename)).map((one) => one.filename) : [];
+    const shows = listed && version && listed.version === version.number &&
+      writer.kind === 'run' && writer.workflow === FAST_BUILD && writer.run_id === step.run &&
+      files.length > 0;
+    return shows ? { state: 'met', proof: files.map((file) => ({ type: MEDIA.pictures, file })) }
+      : { state: 'not_met', text: NO_PICTURE, proof: [] };
+  }
+
+  // personPages returns { state: 'person', ... } of a criterion with the check Person on the
+  // fast track: the pictures of byPages as its proof, or with none the text UNSHOWN.
+  function personPages(context, ledger, commit) {
+    const got = byPages(context, ledger, commit);
+    return got.state === 'met' ? { state: 'person', proof: got.proof }
+      : { state: 'person', text: UNSHOWN };
+  }
+
+  return { MEDIA, RECORD_DEMOS, byDemo, byPages, failedScenarios, forPerson, personPages };
 };

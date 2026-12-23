@@ -22,8 +22,9 @@ before your first start. Edit them in place, as `reading-the-work` lists:
 
 - Keep its background and sources, unless an answer, a review comment or what you read shows
   that a part of them is wrong.
-- Edit only what each answer and review comment you apply concerns, and change its sections
-  to those of this skill.
+- Edit only what each answer and review comment you apply concerns, and each part whose form
+  breaks a rule of this skill, as `reading-the-work` lists, and change its sections to those
+  of this skill.
 - Then check that each outcome the ticket or an answer settles is still stated, such as
   each package that a person asks to move. When two points state one fact, keep the one that
   matches the answer.
@@ -150,12 +151,15 @@ round. When a finding on the track stays open, write "Standard track.", with no
 
 On the fast track, write `## Commands` after `## Track`: one table with the columns `Kind`,
 `Command`, `Test files`, `Result file`, `Result format`, `Rerun` and `Source`, with a row
-`serve` when a report, a file or a module line shows the command that starts the app, else no
-row. Lint, build and the full suite run the commands of the repository's `qory.yaml`: write
-no row, part or point on them, and no change to those commands, also when the ticket or an
-answer asks for it.
+`targeted` when a criterion has the check `Tests`, and a row `serve` when a report, a file or a
+module line shows the command that starts the app. Lint, build and the full suite run the
+commands of the repository's `qory.yaml`: write no row, part or point on them, and no change to
+those commands, also when the ticket or an answer asks for it.
 
-- **Test files, Result file, Result format, Rerun:** `none`.
+- **targeted:** the command of the test tool, with `{path}` where the paths of the test files
+  go. Test files are globs in backticks, the Result file is the file the tool writes, and the
+  Result format its format, such as `junit`. Rerun is `none`.
+- **serve:** `none` in Test files, Result file, Result format and Rerun.
 - **Command:** one that the code explorer's report, a file or a module line shows.
 - **Source:** `repository: <file>`, `module: <name>` or `found: <file>:<line>`: the file
   that declares the command, the module line that offers it, or the file and line that state
@@ -163,8 +167,8 @@ answer asks for it.
 
 The session may give you module lines, of the form
 `<kind> | <command> | <test files> | <result file> | <format> | <rerun> | module: <name>`. A
-command of the repository wins when it meets the rules above. Else copy the `serve` module line into
-the row.
+command of the repository wins when it meets the rules above. Else copy the module line of the
+kind into the row.
 
 The session may also give you module points: the module pick for a kind of check in
 `qory.yaml` is missing or wrong, with its fix first. Only a person can settle a module
@@ -179,6 +183,17 @@ app's address in backticks, from the code explorer's report, a file, or the line
 `App address: <address>` after the `serve` module line. `demo surface` prints the kind of
 address: with `url`, an `http` or `https` address; with `pattern`, an address that the
 pattern matches; with `none`, no line.
+
+## The acceptance criteria
+
+On the fast track, write `acceptance-criteria.json` at the top of the artifact folder, as
+"The acceptance criteria" of `writing-specs` lists, and list it under `Files:` in your
+report. A member approves them with the proposal. Each criterion rests on the exact change
+of `## Track`, as the fast track has no spec. The check is `Demo: <title>` for a change that
+a person sees on a page, with the page as the title, when the `serve` row has a command and
+the line `App address:`; `Tests` for a change that a test of the repository's test tool can
+show, with a `targeted` row; else `Person`. On the standard track, write no criteria: Shape
+writes them.
 
 ## The sources
 
@@ -252,7 +267,8 @@ A proposal is no spec: details such as each screen state, field or edge case bel
 spec of the Shape stage. An edge case or a field that the ticket or an answer settles, or
 that a decision rests on, stays in the proposal, except in a move to newer versions, as the
 section "A move to newer versions" lists. The proposal has no plan, acceptance criteria,
-deliverables, proposed label or stage, or questions.
+deliverables, proposed label or stage, or questions: the fast track's criteria are a file of
+their own.
 
 ## A move to newer versions
 

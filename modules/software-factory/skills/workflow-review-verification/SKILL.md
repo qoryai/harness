@@ -37,10 +37,13 @@ file. Start no agent but the two reviewers.
 The stage has no verification of the commit when `qory.review_session.verification` is
 missing, or that file's `target_version` is not `qory.review_session.commit` or its
 `criteria_version` is not `criteria.version` of the newest `acceptance-lock.json` in
-`qory.start_artifacts`. Go on.
+`qory.start_artifacts`, or with no lock the approved version of `acceptance-criteria` there.
+Go on.
 
 For a work item with no acceptance criteria, a missing `qory.step_results` is no reason to
-end in step 2, and no `criteria_version` is compared: the work item has no lock.
+end in step 2, and no `criteria_version` is compared: the work item has no lock. For one
+whose approved criteria have no criterion with the check `Tests`, a missing
+`qory.step_results` is no reason to end in step 2 either.
 
 ## The reviewers
 

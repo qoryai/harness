@@ -203,19 +203,23 @@ const OPENING = '# Build report: Fast track\n\nThe change is a document, made on
 const CHECKS = 'Checks that the change is a document';
 const REPORT_SHORT = [OPENING, ...[CHECKS, 'Not run', 'Left out'].map(section)].join('\n');
 
-// VERIFICATION is a verification of C2: ac-3 is not verified, each other criterion is met.
+// FILM_1 is the proof of a criterion that the film of scenario-1 shows.
+const FILM_1 = [{ type: 'demo-video', file: 'scenario-1.mp4' }];
+
+// VERIFICATION is a verification of C2: ac-3 is not met, each other criterion is met.
 const VERIFICATION = {
   target_version: C2,
   criteria_version: 1,
   matrix: [
-    { criterion: 'ac-1', state: 'met', evidence: 'Demo video: scenario 1' },
-    { criterion: 'ac-2', state: 'met', evidence: 'Demo video: scenario 1' },
+    { criterion: 'ac-1', state: 'met', proof: FILM_1 },
+    { criterion: 'ac-2', state: 'met', proof: FILM_1 },
+    { criterion: 'ac-3', state: 'not_met', evidence: 'The demo of scenario-2 failed in step 2: ' +
+      'The page is empty.' },
     { criterion: 'ac-4', state: 'met',
-      evidence: 'Locked check `tests/corrected-reply.test.ts` passed: exit 0, 4 tests.' },
+      evidence: 'Each customer with the old hours gets a corrected reply.' },
   ],
-  not_verified: [{ criterion: 'ac-3', reason: 'The run could not record the demo video of ' +
-    '"Read the closed day": the app\'s setup failed.' }],
-  failed_scenarios: [],
+  failed_scenarios: [{ scenario: 'scenario-2', cause: 'The demo of scenario-2 failed in step ' +
+    '2: The page is empty.' }],
   model_families: ['claude', 'deepseek'],
 };
 
@@ -285,12 +289,11 @@ const MORE_SAMPLES = {
   },
   verification: {
     valid: [
-      { why: 'a criterion not verified', doc: VERIFICATION },
-      { why: 'a full id of 64 digits, a criterion not met and none unverified',
+      { why: 'a criterion not met, and rows with proof or evidence', doc: VERIFICATION },
+      { why: 'a full id of 64 digits, and a row with proof and evidence',
         doc: verified((doc) => {
           doc.target_version = H;
-          doc.matrix[0].state = 'not_met';
-          doc.not_verified = [];
+          doc.matrix[2].proof = [{ type: 'screenshot', file: 'scenario-2-step-2.png' }];
         }) },
       { why: 'a version that is no commit fits the grammar of any target',
         doc: verified((doc) => { doc.target_version = 'release/2026.11'; }) },
@@ -314,7 +317,16 @@ const MORE_SAMPLES = {
         doc: verified((doc) => { doc.criteria_version = '1'; }) },
       { why: 'a target_version with a space',
         doc: verified((doc) => { doc.target_version = 'main branch'; }) },
-      { why: 'an empty reason', doc: verified((doc) => { doc.not_verified[0].reason = ''; }) },
+      { why: 'a not_verified list', doc: verified((doc) => { doc.not_verified = []; }) },
+      { why: 'a row with neither evidence nor proof',
+        doc: verified((doc) => { delete doc.matrix[3].evidence; }) },
+      { why: 'an empty proof list', doc: verified((doc) => { doc.matrix[0].proof = []; }) },
+      { why: 'a proof type in upper case',
+        doc: verified((doc) => { doc.matrix[0].proof[0].type = 'Demo-video'; }) },
+      { why: 'a proof file on two lines',
+        doc: verified((doc) => { doc.matrix[0].proof[0].file = 'scenario-1\n.mp4'; }) },
+      { why: 'a proof with no file',
+        doc: verified((doc) => { delete doc.matrix[0].proof[0].file; }) },
     ],
   },
 };
@@ -652,11 +664,13 @@ function check(root, type, ...files) {
       ? JSON.parse(String(given[1])) : given[1];
     fs.mkdirSync(path.dirname(record), { recursive: true });
     write(root, '.reports/matrix-record.json', { commit: doc.target_version, lock: 1,
-      // A criterion in two rows takes its best state, so that the record is never below the file.
-      matrix: [...(doc.matrix || []).reduce((best, { criterion, state }) => best.set(criterion,
-        best.get(criterion) === 'met' ? 'met' : state), new Map())]
-        .map(([criterion, state]) => ({ criterion, state })),
-      not_verified: (doc.not_verified || []).map((one) => one.criterion) });
+      // A criterion in two rows takes its best state, so that the record is never below the
+      // file, with the evidence and proof of that row.
+      matrix: [...(doc.matrix || []).reduce((best, row) => (best.has(row.criterion) &&
+        best.get(row.criterion).state === 'met' ? best : best.set(row.criterion, row)),
+      new Map()).values()].map(({ criterion, state, evidence, proof }) => ({ criterion, state,
+        ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}) })),
+      failed_scenarios: (doc.failed_scenarios || []).map((one) => one.scenario) });
   }
   return checkBare(root, type, ...files);
 }
@@ -781,8 +795,8 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
   assert.equal(declared[1].replace(/\s+/g, ' ').trim(),
     '- id: standard name: Standard description: Spec, plan, build, tests and review. ' +
     '- id: fast-track name: Fast track description: A small change to a text or the look. ' +
-    'hint: Colour, spacing and the like, keeping what the product does. Skips Shape and ' +
-    'Verify\'s run, with one short review.');
+    'hint: Colour, spacing and the like, keeping what the product does. Skips Shape, with ' +
+    'one short review.');
   const gates = yaml.split('\n').filter((line) => /^ {10}gate: /.test(line));
   // Build's gate has kind none: Qory Apiary records its approval with no member. So do the
   // one stages of Resolve conflicts, Analyze feedback, Fix failed checks and Update from base,
@@ -992,19 +1006,19 @@ function stagesOf(yaml) {
 // Deliver, as process.yaml writes it, is 4 spaces deeper than a stage of a v1 document.
 const deeper = (text) => text.replace(/^(?=.)/gm, '    ');
 
-// On the fast track, Verify runs nothing: record-demos has no demo scenarios to read, and
-// verify-implementation has the condition. Its required output has the same condition, so the stage
-// fails no check and waits at its gate for a member. The spec and the criteria, which Shape
-// did not make, have it too, so the stage does not wait for them.
+// On the fast track, record-demos has no demo scenarios to read, and Verify judges the criteria
+// of the proposal with verify-implementation and its review, which push the required
+// verification (1333). The spec and the criteria, which Shape did not make, have the
+// condition, so the stage does not wait for them: a fast-track item from before Explore wrote
+// criteria has none.
 test('Verify runs its three workflows in one run, on outputs of the stages before it', () => {
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
     'Agents record each demo scenario as a demo video or pictures, run the acceptance',
-    'checks from Build, and mark each acceptance criterion Met or Not met. When',
-    'Verify finds a failure, the work item returns to Build, at most 2 times for the',
-    'same failure. The stage changes no code. It ends with the verification and the',
-    'recorded demos. On the Fast track, no agent runs here: you check and approve the',
-    'change.']
+    'checks from Build, and mark each acceptance criterion Met, Not met, or yours to',
+    'judge. When Verify finds a failure, the work item returns to Build, at most 2',
+    'times for the same failure. The stage changes no code. It ends with the',
+    'verification and the recorded demos. On the Fast track, no demos are recorded.']
     .map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
@@ -1014,16 +1028,15 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
   const inputs = [item(true)('pull-request'), ...['spec', 'acceptance-criteria'].map(standard),
     ...['acceptance-lock', 'build-ledger', 'build-plan', 'demo-scenarios', 'demo-script']
       .map(item(false))].join('');
-  const outputs = [standard('verification'), ...['demo-evidence', 'demo-video', 'screenshot',
+  const outputs = [item(true)('verification'), ...['demo-evidence', 'demo-video', 'screenshot',
     'walkthrough'].map(item(false))].join('');
   assert.equal(Verify, deeper('    - id: st_m1mqbeywdg\n      name: Verify\n' +
     `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
     '        - workflow: record-demos\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     '          when: {input: demo-scenarios}\n' +
-    `        - workflow: verify-implementation\n${UNLESS}` +
+    '        - workflow: verify-implementation\n' +
     '        - workflow: review-verification\n' +
     '          return: {stage: st_6ns22c4pav, limit: 2}\n' +
-    `${UNLESS}` +
     `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`));
   // Each input is an output of an earlier stage, and the return is to an earlier stage.
   const earlier = [Explore, Shape, Build].flatMap((stage) =>
@@ -1049,10 +1062,12 @@ test('qory-module.yaml has a push check per type, with the types that each check
     'pull-request': null,
     'build-plan': 'acceptance-criteria, acceptance-lock, questions, build-ledger',
     'build-report': null,
-    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
+    // The lock of the fast track follows the approved proposal (1333).
+    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, proposal, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
-    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence',
+    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, ' +
+      'demo-scenarios,\n      build-ledger, screenshot',
     walkthrough: null,
     feedback: 'acceptance-criteria, questions',
   };
@@ -1504,10 +1519,10 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     // none. The new checks fail by design, so no full suite runs after write-acceptance-checks.
     ...['plan-implementation', 'write-acceptance-checks'].flatMap((workflow) => ['        - loop:',
       '            rounds: 2', '            body:', `              - workflow: ${workflow}`,
-      ...(workflow === 'plan-implementation' ? []
+      // The checks run on both tracks.
+      ...(workflow === 'plan-implementation' ? ['          unless: {track: fast-track}']
         : ['                return: {stage: st_6ns22c4pav, limit: 2}',
-          '                full_suite: false']),
-      '          unless: {track: fast-track}']),
+          '                full_suite: false'])]),
     '        - loop:',
     '            rounds: 2',
     '            body:',
@@ -1564,10 +1579,13 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   assert.doesNotMatch(tracks, /\d rounds/);
   const readme = fs.readFileSync(path.join(MODULES, 'software-factory/README.md'), 'utf8');
   assert.doesNotMatch(readme, /\d\s+rounds/);
-  assert.deepEqual(stageOf('Build').sequence.slice(0, 2), [{ workflow: 'plan-implementation' },
-    { workflow: 'write-acceptance-checks', return: { stage: 'st_6ns22c4pav', limit: 2 },
-      full_suite: false }]
-    .map((entry) => ({ loop: { rounds: 2, body: [entry] }, unless: { track: 'fast-track' } })));
+  // The checks run on both tracks: on the fast track they lock the Tests criteria by the
+  // commands of the approved proposal.
+  assert.deepEqual(stageOf('Build').sequence.slice(0, 2), [
+    { loop: { rounds: 2, body: [{ workflow: 'plan-implementation' }] },
+      unless: { track: 'fast-track' } },
+    { loop: { rounds: 2, body: [{ workflow: 'write-acceptance-checks',
+      return: { stage: 'st_6ns22c4pav', limit: 2 }, full_suite: false }] } }]);
   assert.deepEqual(stageOf('Build').sequence.slice(2).map((entry) => [Object.keys(entry),
     Object.keys(entry.loop), entry.unless || entry.when]), [
     [['loop', 'unless'], ['rounds', 'body'], { track: 'fast-track' }],
@@ -1696,7 +1714,7 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
   const CHECKS = { ...BACK, full_suite: false };
   assert.deepEqual(build.sequence.slice(0, 2), PLANNED.map((workflow, at) =>
     ({ loop: { rounds: 2, body: [{ workflow, ...(at === 1 ? CHECKS : {}) }] },
-      unless: { track: 'fast-track' } })));
+      ...(at === 0 ? { unless: { track: 'fast-track' } } : {}) })));
   assert.deepEqual(build.sequence[2].loop.body, [{ workflow: 'implement-plan', ...BACK },
     { workflow: 'review-implementation', ...BACK }]);
   assert.deepEqual(Object.keys(build.sequence[2]), ['loop', 'unless']);
@@ -1811,12 +1829,12 @@ test('Analyze feedback on a qory stub: its stage runs analyze-feedback, and Buil
   assert.ok(skill.includes('`<qory> run verdict changes-requested` for its line "Build: ' +
     'needed", which sends the work item back to Build, else `<qory> run verdict passed`.'));
   assert.doesNotMatch(skill, /stage\.round|earlier round|goes round|first step of a Build/);
-  // On the fast track, Build runs the loop of the small change alone, which reads the points
-  // that Analyze feedback sorted.
+  // On the fast track, Build runs the checks and the loop of the small change, which reads
+  // the points that Analyze feedback sorted.
   const small = fast();
   note(small);
   const quick = runStage(build, small, buildStub());
-  assert.deepEqual([runsOf(quick), quick.end], [SMALL(1), 'approved']);
+  assert.deepEqual([runsOf(quick), quick.end], [[CHECKED, ...SMALL(1)], 'approved']);
   // A required output that no run stores runs the standard loop again: the last loop that ran.
   const gap = shaped();
   note(gap);
@@ -2000,24 +2018,28 @@ test('Build on a qory stub: the gate is none, and the outputs are as declared', 
 // proposal alone.
 const fast = (types = { proposal: 1 }) => workItem(types, 'fast-track');
 const SMALL = (n) => [`implement-fast-track ${n}`, `review-fast-track ${n}`];
+// CHECKED is the run of write-acceptance-checks before the loop of the small change: it locks
+// the checks of the Tests criteria on both tracks.
+const CHECKED = 'write-acceptance-checks 1';
 
-test('Build on a qory stub: on the fast track only the loop of the small change runs, at most 2 rounds', () => {
+test('Build on a qory stub: on the fast track the checks and the loop of the small change run, at most 2 rounds', () => {
   const build = stageOf('Build');
-  // Build does not wait for the spec and the criteria, and the plan and the checks are passed
-  // over by their unless on the track.
+  // Build does not wait for the spec and the criteria, and the plan is passed over by its
+  // unless on the track.
   const clean = runStage(build, fast(), buildStub());
-  assert.deepEqual(runsOf(clean), SMALL(1));
+  assert.deepEqual(runsOf(clean), [CHECKED, ...SMALL(1)]);
   assert.deepEqual([clean.end, clean.automatic], ['approved', true]);
   const second = runStage(build, fast(), buildStub(['changes-requested']));
-  assert.deepEqual([runsOf(second), second.end], [[...SMALL(1), ...SMALL(2)], 'approved']);
+  assert.deepEqual([runsOf(second), second.end], [[CHECKED, ...SMALL(1), ...SMALL(2)],
+    'approved']);
   // Two reviews that request changes end at the limit of 2 rounds, for a member.
   const over = runStage(build, fast(), buildStub(Array(2).fill('changes-requested')));
-  assert.deepEqual(runsOf(over), [...SMALL(1), ...SMALL(2)]);
+  assert.deepEqual(runsOf(over), [CHECKED, ...SMALL(1), ...SMALL(2)]);
   assert.deepEqual([over.end, over.cause], ['escalated', 'round_limit']);
   // A required output that no run stores runs the loop of the small change again, not the
   // standard loop, which the track passed over.
   const gap = runStage(build, fast(), buildStub([], ['build-report']));
-  assert.deepEqual(runsOf(gap), [...SMALL(1), ...SMALL(2)]);
+  assert.deepEqual(runsOf(gap), [CHECKED, ...SMALL(1), ...SMALL(2)]);
   assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit', ['build-report']]);
   // The proposal is required on both tracks.
   assert.deepEqual(runStage(build, fast({}), buildStub()), { runs: [], end: 'waiting_inputs' });
@@ -2042,38 +2064,41 @@ test('Build on a qory stub: the standard track and a work item with no track run
     assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit',
       ['build-report']], track);
   }
-  // A work item on the fast track runs neither the plan nor the checks, also when it has
-  // criteria: the track holds both entries back, whatever the work item has.
+  // A work item on the fast track runs no plan, also when it has a spec: the track holds the
+  // plan back, whatever the work item has.
   const moved = fast({ proposal: 1, spec: 1, 'acceptance-criteria': 1 });
-  assert.deepEqual(runsOf(runStage(build, moved, buildStub())), SMALL(1));
+  assert.deepEqual(runsOf(runStage(build, moved, buildStub())), [CHECKED, ...SMALL(1)]);
 });
 
-test('Verify on a qory stub: the fast track runs no verification and waits at its gate', () => {
+test('Verify on a qory stub: the fast track verifies its criteria as the standard track does',
+  () => {
   const verify = stageOf('Verify');
   assert.deepEqual(verify.sequence, [
     { workflow: 'record-demos', return: { stage: 'st_6ns22c4pav', limit: 2 },
       when: { input: 'demo-scenarios' } },
-    { workflow: 'verify-implementation', unless: { track: 'fast-track' } },
-    { workflow: 'review-verification', return: { stage: 'st_6ns22c4pav', limit: 2 },
-      unless: { track: 'fast-track' } }]);
+    { workflow: 'verify-implementation' },
+    { workflow: 'review-verification', return: { stage: 'st_6ns22c4pav', limit: 2 } }]);
   assert.deepEqual(verify.inputs.filter((one) => one.required), [
     { type: 'pull-request', required: true },
     { type: 'spec', required: true, unless: { track: 'fast-track' } },
     { type: 'acceptance-criteria', required: true, unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.outputs.filter((one) => one.required),
-    [{ type: 'verification', required: true, unless: { track: 'fast-track' } }]);
-  // On the fast track the review, the entry after verify-implementation with the return key, is
-  // passed over before any verdict of it could return the work item. record-demos has the
-  // same return key.
+    [{ type: 'verification', required: true }]);
+  // The review, the entry after verify-implementation, has the return key, as record-demos has.
   assert.equal(verify.sequence[1].return, undefined);
   const back = verify.sequence[2].return;
   const stage = verify;
   // verify-implementation stores the verification and records no verdict, as with judges: false.
   const stub = (push) => (workflow) => (workflow === 'verify-implementation'
     ? { verdict: null, push } : { verdict: 'passed', push: [] });
-  // After Build on the fast track: the proposal and the pull request, no spec and no criteria.
-  const item = fast({ proposal: 1, 'pull-request': 1 });
-  assert.deepEqual(runStage(stage, item, stub(['verification'])), { runs: [], end: 'at_gate' });
+  // After Build on the fast track: the proposal, its criteria and the pull request, and no
+  // spec. A work item from before Explore wrote criteria has none, and runs the same.
+  for (const item of [fast({ proposal: 1, 'acceptance-criteria': 1, 'pull-request': 1 }),
+    fast({ proposal: 1, 'pull-request': 1 })]) {
+    const ran = runStage(stage, item, stub(['verification']));
+    assert.deepEqual([runsOf(ran), ran.end],
+      [['verify-implementation', 'review-verification'], 'at_gate']);
+  }
   assert.deepEqual(runStage(stage, fast(), stub([])), { runs: [], end: 'waiting_inputs' });
   // On the standard track the stage waits for the spec and the criteria, runs verify-implementation
   // and then review-verification, and fails its check when no run stored the verification.
@@ -2092,8 +2117,10 @@ test('Verify on a qory stub: the fast track runs no verification and waits at it
   const demos = runStage(stage, workItem({ ...types, 'demo-scenarios': 1 }, 'standard'),
     stub(['verification']));
   assert.deepEqual(runsOf(demos), ['record-demos', 'verify-implementation', 'review-verification']);
-  const shown = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }), stub([]));
-  assert.deepEqual([runsOf(shown), shown.end], [['record-demos'], 'at_gate']);
+  const shown = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }),
+    stub(['verification']));
+  assert.deepEqual([runsOf(shown), shown.end],
+    [['record-demos', 'verify-implementation', 'review-verification'], 'at_gate']);
   assert.deepEqual(back, { stage: stageOf('Build').id, limit: 2 });
   // On the standard track a criterion that is not met returns the work item to Build, at
   // most 2 times; the third escalates for a member.
@@ -2160,20 +2187,21 @@ test('Request changes at Verify\'s gate on the fast track runs implement-fast-tr
   const build = stageOf('Build');
   const verify = stageOf('Verify');
   const item = fast();
-  assert.deepEqual(runsOf(runStage(build, item, buildStub())), SMALL(1));
-  assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [CHECKED, ...SMALL(1)]);
+  // verify-implementation stores the verification, and its review passes.
+  const verified = (workflow) => (workflow === 'verify-implementation'
+    ? { verdict: null, push: ['verification'] } : { verdict: 'passed', push: [] });
+  assert.equal(runStage(verify, item, verified).end, 'at_gate');
   // Request changes at the gate returns the work item to Build, the stage of the return keys
-  // of Verify's entries, though the fast track passes review-verification over and the work
-  // item has no demo scenarios for record-demos. Qory Apiary counts no return for it.
+  // of Verify's entries. Qory Apiary counts no return for it.
   assert.equal(requestChanges(verify), build.id);
   assert.deepEqual(item.returns, {});
-  // Build starts at its first entry: the plan and the checks are passed over again by their
-  // unless on the track, and the loop of the small change runs from round 1. Its session
+  // Build starts at its first entry: the plan is passed over again by its unless on the
+  // track, the checks run, and the loop of the small change runs from round 1. Its session
   // reads the member's note in `work-item show` (scripts/implement-fast-track.test.js).
   const again = runStage(build, item, buildStub());
-  assert.deepEqual([runsOf(again), again.end], [SMALL(1), 'approved']);
-  for (const workflow of PLANNED) assert.ok(!runsOf(again).includes(workflow), workflow);
-  assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
+  assert.deepEqual([runsOf(again), again.end], [[CHECKED, ...SMALL(1)], 'approved']);
+  assert.equal(runStage(verify, item, verified).end, 'at_gate');
 });
 
 // A Request changes note at Verify's gate, through Analyze feedback and Build on a qory stub. The
@@ -2609,6 +2637,20 @@ test('build-plan: at most 7 deliverables, each with a different id d-<N>', () =>
     /^Give each deliverable of build-plan.md a different id\. d-1 is there twice\.$/);
   fails(push(fixture(), 'build-plan', planFile(PLAN.replace('| d-2 |', '| 2 |'))),
     /^Write the id of deliverable 2 in build-plan.md as d-<N>\. The id is "2"\.$/);
+});
+
+test('build-plan: a criterion planned as Person is in a row of any check', () => {
+  const root = fixture();
+  version(root, 'acceptance-criteria', 'main', 1, 'acceptance-criteria.json',
+    criteriaDoc((list) => { criterionOf(list, 'ac-3').check = 'Person'; }));
+  passes(push(root, 'build-plan', planFile(PLAN)), 'build-plan');
+  passes(push(root, 'build-plan', planFile(PLAN.replace('| scenario-2 |', '| n/a |'))),
+    'build-plan');
+  passes(push(root, 'build-plan', planFile(PLAN.replace(`${D3}\n`, '')
+    .replace(`| ${CR4} |`, `| ${CR4}; ${CR3} |`))), 'build-plan');
+  // Catches: a criterion that only a member judges, which Build never builds.
+  fails(push(root, 'build-plan', planFile(PLAN.replace(`${D3}\n`, ''))),
+    /^Add AC-3 to the Criteria of a deliverable of build-plan.md\. No row lists AC-3\.$/);
 });
 
 test('build-plan: each criterion is one of the approved criteria, and each is in a row', () => {
@@ -3302,6 +3344,64 @@ test('the plan reader returns the rows of each kind, and rowsFor the rows of the
   assert.equal(lib.fill('go test {folder}/...', ['.']), 'go test ./...');
   assert.equal(lib.fill('tool --dir={folder}', ['.']), 'tool --dir=.');
   assert.equal(lib.fill('tool src/{folder}/x', ['.']), 'tool src/x');
+  // A value with another character is quoted as the quotes around its place need, so the shell
+  // reads it as one word and expands no glob in it. A plain value stays as it is.
+  assert.equal(lib.fill('npx vitest run', ['app/[locale]/page.test.tsx', 'app/(shop)/a b.tsx']),
+    "npx vitest run 'app/[locale]/page.test.tsx' 'app/(shop)/a b.tsx'");
+  assert.equal(lib.fill('jest {path} --ci', ["it's.test.js", 'a.test.js']),
+    "jest 'it'\\''s.test.js' a.test.js --ci");
+  assert.equal(lib.fill('go test ./{folder}/...', ['pkg/[id]']), "go test ./'pkg/[id]'/...");
+  assert.equal(lib.fill('tool --file="{path}"', ['a $b"`c\\.js']),
+    'tool --file="a \\$b\\"\\`c\\\\.js"');
+  assert.equal(lib.fill("tool --file='{path}'", ["it's.js"]), "tool --file='it'\\''s.js'");
+  assert.equal(lib.fill("echo \\' {path}", ['[a]']), "echo \\' '[a]'");
+  // The shell reads each filled value back as it was.
+  const values = ['app/[locale]/x.test.tsx', 'app/(shop)/a b.ts', "it's", 'a $b"`c\\.js'];
+  for (const command of ['printf "%s\\n"', 'printf "%s\\n" {path}', 'printf "%s\\n" "{path}"',
+    "printf '%s\\n' '{path}'"]) {
+    const ran = require('node:child_process').spawnSync('/bin/sh',
+      ['-c', lib.fill(command, values)], { encoding: 'utf8' });
+    assert.deepEqual(ran.stdout.split('\n').slice(0, -1), values, command);
+  }
+  // A word in quotes with a space is one word: it repeats whole for each value, so each
+  // value stays inside its quotes, and with no value the whole word goes.
+  const hostile = ['app/(shop)/a.test.tsx', 'app/(shop)/b.test.tsx', 'b;touch X;#.test.js'];
+  assert.equal(lib.fill('node x "--spec {path}" --ci', hostile.slice(0, 2)),
+    'node x "--spec app/(shop)/a.test.tsx" "--spec app/(shop)/b.test.tsx" --ci');
+  assert.equal(lib.fill("node x '--x {path}'", ['a b.js', "it's.js"]),
+    "node x '--x a b.js' '--x it'\\''s.js'");
+  assert.equal(lib.fill('node x "--spec {path}" --ci', []), 'node x --ci');
+  assert.equal(lib.fill('node x a\\ {path}', ['[a]']), "node x a\\ '[a]'");
+  for (const command of ['printf "%s\\n" "--spec {path}"', "printf '%s\\n' '--x {path}'"]) {
+    const ran = require('node:child_process').spawnSync('/bin/sh',
+      ['-c', lib.fill(command, hostile)], { encoding: 'utf8' });
+    assert.deepEqual(ran.stdout.split('\n').slice(0, -1),
+      hostile.map((one) => `${command.includes('spec') ? '--spec' : '--x'} ${one}`), command);
+  }
+  // \{path} is no placeholder, as the shell reads it as text: the values go at the end, in
+  // quotes, and a hostile value runs nothing.
+  assert.deepEqual(lib.placeholders('tool \\{path} "\\{folder}" {path}'), ['{path}']);
+  assert.equal(lib.fill('tool \\{path}', ['x;id;#']), "tool \\{path} 'x;id;#'");
+  assert.equal(lib.fill('tool "\\{path}"', ['$(id)']), "tool \"\\{path}\" '$(id)'");
+  for (const [command, text] of [['printf "%s\\n" \\{path}', '{path}'],
+    ['printf "%s\\n" "\\{path}"', '\\{path}']]) {
+    const ran = require('node:child_process').spawnSync('/bin/sh',
+      ['-c', lib.fill(command, ['x;echo RAN;#', '$(echo RAN)'])], { encoding: 'utf8' });
+    assert.deepEqual(ran.stdout.split('\n').slice(0, -1),
+      [text, 'x;echo RAN;#', '$(echo RAN)'], command);
+  }
+  // isTestPath takes any relative path but one with a first -, an empty, . or .. part, or a
+  // control character.
+  for (const good of ['app/[locale]/page.test.tsx', 'app/(shop)/cart.test.tsx', 'a b.test.js',
+    "it's.test.js", 'a;b.test.js', '..a/b.js']) {
+    assert.equal(lib.isTestPath(good), true, good);
+  }
+  for (const bad of ['', '-x.test.js', '/abs/a.js', '../a.js', 'a/../b.js', 'a/./b.js', 'a//b.js',
+    'a/', 'a\nb.js', 'a\u0000b.js', 'a\tb.js', null]) {
+    assert.equal(lib.isTestPath(bad), false, JSON.stringify(bad));
+  }
+  // A path with [ ] matches a row whose Test files have **.
+  assert.deepEqual(picked('app/[locale]/a.test.ts'), [[1, ['app/[locale]/a.test.ts']]]);
   // A row with the Command none and Test files matches as any row, with the command null.
   const idle = lib.rowsFor({ version: 4, commands: lib.commandsOf(targetedRows(
     '| targeted | none | `docs/**` | none | none | none | The tool runs no folder. |')) },
@@ -3331,7 +3431,7 @@ test('the schema of check-commands.json and the table read one placeholder rule'
   // Each pattern of the schema accepts a command exactly when the count of placeholders fits.
   const [once, never] = rules.map((one) => new RegExp(one.then.properties.command.pattern, 'u'));
   for (const command of ['tool', 'tool {path}', 'tool {folder} {path}', 'tool ${path}',
-    'tool $${path} {folder}', 'tool {path}{path}']) {
+    'tool $${path} {folder}', 'tool {path}{path}', 'tool \\{path}', 'tool "\\{path}" {folder}']) {
     const count = lib.placeholders(command).length;
     assert.equal(once.test(command), count <= 1, command);
     assert.equal(never.test(command), count === 0, command);
@@ -3451,7 +3551,7 @@ test('build-plan, verification and demo-script read the approved version', () =>
     return folder;
   };
   const add = 'Add AC-5 to the Criteria of a deliverable of build-plan.md.\nNo row lists AC-5.';
-  const row = 'Add ac-5 to matrix or to not_verified of verification.json.\nIt is in neither.';
+  const row = 'Add ac-5 to matrix of verification.json.\nIt is not there.';
   for (const mode of [check, push]) {
     exactly(mode(root(true), 'build-plan', planFile(PLAN)), add);
     exactly(mode(root(true), 'verification', verificationFile(VERIFICATION)), row);
@@ -4769,11 +4869,13 @@ test('acceptance-lock: each check is of a criterion planned as Tests', () => {
 });
 
 test('acceptance-lock: the Tests criteria of the criteria version of the lock', () => {
-  // Version 1 is approved; a person's version 2 adds ac-5 as Tests and plans ac-4 as a Demo.
+  // Version 1 is approved; a person's version 2 adds ac-5 as Tests and ac-6 as Person, and
+  // plans ac-4 as a Demo. ac-6 needs no check, as a member judges it.
   const criteria = criteriaDoc((list) => {
     criterionOf(list, 'ac-4').check = 'Demo: Read the new hours';
     list.push({ id: 'ac-5', text: 'The corrected reply contains the order number.',
-      check: 'Tests' });
+      check: 'Tests' }, { id: 'ac-6', text: 'The corrected reply reads politely.',
+      check: 'Person' });
   });
   const root = () => {
     const folder = fixture();
@@ -4789,9 +4891,12 @@ test('acceptance-lock: the Tests criteria of the criteria version of the lock', 
     .digest('hex');
   doc.criteria.sha256 = hashesOf(criteria);
   both(root, doc, (result) => passes(result, 'acceptance-lock'));
-  doc.checks[0].criterion = 'ac-4';
-  both(root, doc, (result) => fails(result,
-    /^Set the criterion of check 1 of acceptance-lock.json to a criterion planned as Tests\. Criteria version 2 does not plan ac-4 as Tests\.$/));
+  for (const id of ['ac-4', 'ac-6']) {
+    doc.checks[0].criterion = id;
+    both(root, doc, (result) => fails(result, new RegExp('^Set the criterion of check 1 of ' +
+      'acceptance-lock.json to a criterion planned as Tests\\. Criteria version 2 does not ' +
+      `plan ${id} as Tests\\.$`)));
+  }
   // A lock of version 1, where ac-4 is planned as Tests, is below the approved version 2.
   both(root, LOCK_DOC, (result) => exactly(result, 'Set /criteria/version of ' +
     'acceptance-lock.json to 2.\nVersion 2 is the approved version of the acceptance ' +
@@ -5058,12 +5163,7 @@ test('verification: the matrix of the approved criteria passes check and push', 
   passes(push(fixture(), 'verification', verificationFile(VERIFICATION)), 'verification');
   passes(check(fixture(), 'verification', verificationFile(VERIFICATION)), 'verification');
   // Each criterion in matrix, one of them not met, and a full id of 64 digits.
-  const all = verified((doc) => {
-    doc.target_version = H;
-    doc.matrix.splice(2, 0, { criterion: 'ac-3', state: 'not_met',
-      evidence: 'The demo of scenario-2 failed, so the criterion is not shown.' });
-    doc.not_verified = [];
-  });
+  const all = verified((doc) => { doc.target_version = H; });
   // The demo evidence of the push store is of that commit.
   const atH = () => {
     const root = fixture();
@@ -5092,7 +5192,7 @@ function taken(root, criteria = false) {
 
 // EMPTY is the verification of such a work item, as matrix --no-criteria writes it.
 const EMPTY = verified((doc) => {
-  Object.assign(doc, { matrix: [], not_verified: [] });
+  Object.assign(doc, { matrix: [], failed_scenarios: [] });
   delete doc.criteria_version;
 });
 
@@ -5107,6 +5207,10 @@ test('verification: a work item with no criteria has empty lists, and no other d
     // A work item with criteria needs criteria_version, which the schema leaves optional.
     exactly(mode(fixture(), 'verification', verificationFile(EMPTY)), 'Set criteria_version ' +
       'of verification.json to 1, or run matrix again.\nThe work item has acceptance criteria.');
+    // A row of state person has no criterion that a member judges.
+    fails(mode(taken(fixture()), 'verification', verificationFile({ ...EMPTY,
+      matrix: [{ criterion: 'ac-1', state: 'person', evidence: 'No picture or film shows it.' }],
+    })), /^Set the state of ac-1 in verification\.json to met or not_met, or run matrix again\.$/);
     // Criteria that nobody approved are no work item with none.
     fails(mode(taken(fixture(), true), 'verification', verificationFile(EMPTY)),
       /^Write the verification after a person approves the acceptance criteria\./);
@@ -5115,7 +5219,7 @@ test('verification: a work item with no criteria has empty lists, and no other d
   const root = taken(fixture());
   fs.mkdirSync(path.join(root, '.reports'), { recursive: true });
   write(root, '.reports/matrix-record.json', { commit: C2, lock: null, matrix: [],
-    not_verified: [], failed_scenarios: ['scenario-1'] });
+    failed_scenarios: ['scenario-1'] });
   fails(check(root, 'verification', verificationFile(EMPTY)), /scenario-1/);
   // With no record, the check names the form of matrix that writes it.
   fails(checkBare(taken(fixture()), 'verification', verificationFile(EMPTY)),
@@ -5130,21 +5234,22 @@ test('verification: the members and values of its schema', () => {
   };
   // criteria_version is optional in the schema, for a work item with no acceptance criteria;
   // the check asks for it where the work item has criteria.
-  for (const member of ['target_version', 'matrix', 'not_verified',
-    'failed_scenarios', 'model_families']) {
+  for (const member of ['target_version', 'matrix', 'failed_scenarios', 'model_families']) {
     schemaLine((doc) => { delete doc[member]; }, `Add the member ${member} to verification.json.`);
   }
   schemaLine((doc) => { delete doc.criteria_version; }, 'Set criteria_version of ' +
     'verification.json to 1, or run matrix again.\nThe work item has acceptance criteria.');
   schemaLine((doc) => { doc.matrix[0].state = 'Met'; }, 'Set /matrix/0/state of ' +
-    'verification.json to a value that the schema lists.\nThe schema lists met, not_met. It is ' +
-    '"Met".');
+    'verification.json to a value that the schema lists.\nThe schema lists met, not_met, ' +
+    'person. It is "Met".');
   schemaLine((doc) => { doc.model_families.push('claude'); }, 'Give /model_families of ' +
     'verification.json each entry once.\n"claude" is there twice.');
   schemaLine((doc) => { doc.model_families = []; }, 'Give /model_families of ' +
     'verification.json at least 1 entry.\nIt has 0.');
-  schemaLine((doc) => { doc.not_verified[0].reason = ''; }, 'Write /not_verified/0/reason of ' +
+  schemaLine((doc) => { doc.matrix[3].evidence = ''; }, 'Write /matrix/3/evidence of ' +
     'verification.json as text of at least 1 character.\nIt has 0.');
+  schemaLine((doc) => { doc.not_verified = []; }, 'Remove the member "not_verified" from ' +
+    'verification.json.\nThe schema has no such member.');
   // A list of model families nested 10,000 levels deep is refused before uniqueItems compares
   // its entries, with no stack overflow.
   const deep = Buffer.from(JSON.stringify(verified(() => {}), null, 2).replace(
@@ -5162,24 +5267,16 @@ test('verification: the members and values of its schema', () => {
   }
 });
 
-test('verification: each live criterion once, in matrix or in not_verified', () => {
-  const twice = 'Keep ac-1 once in matrix or in not_verified of verification.json.\n';
+test('verification: each live criterion once in matrix', () => {
+  const twice = 'Keep ac-1 once in matrix of verification.json.\n';
   const cases = [
-    [(doc) => doc.not_verified.push({ criterion: 'ac-1', reason: 'The film has no sound.' }),
-      `${twice}It is in matrix and in not_verified.`],
-    [(doc) => doc.matrix.push({ criterion: 'ac-1', state: 'not_met', evidence: 'Step 1 failed.' }),
-      `${twice}It is 2 times in matrix.`],
-    [(doc) => doc.not_verified.push({ criterion: 'ac-3', reason: 'The app did not start.' }),
-      'Keep ac-3 once in matrix or in not_verified of verification.json.\nIt is 2 times in ' +
-      'not_verified.'],
+    [(doc) => doc.matrix.push({ criterion: 'ac-1', state: 'met', proof: FILM_1 }),
+      `${twice}It is there 2 times.`],
     [(doc) => doc.matrix.splice(1, 1),
-      'Add ac-2 to matrix or to not_verified of verification.json.\nIt is in neither.'],
+      'Add ac-2 to matrix of verification.json.\nIt is not there.'],
     [(doc) => { doc.matrix[1].criterion = 'ac-9'; }, 'Remove ac-9 from matrix of ' +
       'verification.json.\nThe acceptance criteria have no such criterion that is not removed.',
-    'Add ac-2 to matrix or to not_verified of verification.json.\nIt is in neither.'],
-    [(doc) => doc.not_verified.push({ criterion: 'ac-9', reason: 'No such criterion.' }),
-      'Remove ac-9 from not_verified of verification.json.\nThe acceptance criteria have no ' +
-      'such criterion that is not removed.'],
+    'Add ac-2 to matrix of verification.json.\nIt is not there.'],
   ];
   for (const mode of [push, check]) {
     for (const [change, ...lines] of cases) {
@@ -5189,10 +5286,10 @@ test('verification: each live criterion once, in matrix or in not_verified', () 
     }
     // Version 2 of the criteria removes ac-3: the verification has no line of it.
     passes(mode(withoutAc3(), 'verification', verificationFile(verified((doc) => {
-      doc.not_verified = [];
+      doc.matrix.splice(2, 1);
     }))), 'verification');
     exactly(mode(withoutAc3(), 'verification', verificationFile(VERIFICATION)), 'Remove ac-3 ' +
-      'from not_verified of verification.json.\nThe acceptance criteria have no such ' +
+      'from matrix of verification.json.\nThe acceptance criteria have no such ' +
       'criterion that is not removed.');
   }
 });
@@ -5219,7 +5316,7 @@ test('verification: criteria_version is the version of the criteria that the run
     'acceptance criteria.');
   // A person stored version 2, the target, and the file states the older version 1. The file
   // is text, so that atNewest keeps its version.
-  const older = JSON.stringify(verified((one) => { one.not_verified = []; }));
+  const older = JSON.stringify(verified((one) => { one.matrix.splice(2, 1); }));
   exactly(check(withoutAc3(), 'verification', verificationFile(older)), 'Run matrix again, or ' +
     'set criteria_version of verification.json to 2.\nIt is 1, and the run reads version 2 of ' +
     'the acceptance criteria.');
@@ -5230,11 +5327,10 @@ test('verification: criteria_version is the version of the criteria that the run
 });
 
 // recorded writes the record of matrix at the place that check verification reads, for the
-// criteria of VERIFICATION: ac-1, ac-2 and ac-4 as in record, ac-3 not verified.
+// criteria of VERIFICATION: each row as in record, with its proof.
 function recorded(folder, change = () => {}) {
-  const record = { commit: C2, lock: 1, matrix: [{ criterion: 'ac-1', state: 'met' },
-    { criterion: 'ac-2', state: 'met' }, { criterion: 'ac-4', state: 'met' }],
-  not_verified: ['ac-3'] };
+  const record = { commit: C2, lock: 1, matrix: clone(VERIFICATION.matrix),
+    failed_scenarios: ['scenario-2'] };
   change(record);
   fs.mkdirSync(path.join(folder, '.reports'), { recursive: true });
   write(folder, '.reports/matrix-record.json', record);
@@ -5244,58 +5340,174 @@ function recorded(folder, change = () => {}) {
 test('verification: in a check, no state is above the record of matrix', () => {
   const file = verificationFile(VERIFICATION);
   passes(check(recorded(fixture()), 'verification', file), 'verification');
-  // A state below the record passes: met becomes not met, and not met becomes not verified.
+  // A state below the record passes: met becomes not met.
   passes(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
-    doc.matrix[2].state = 'not_met';
-    doc.not_verified.push({ criterion: 'ac-1', reason: 'The film did not record.' });
-    doc.matrix.splice(0, 1);
+    doc.matrix[3].state = 'not_met';
   }))), 'verification');
-  // Met above not met, and a row above not verified, are refused.
-  exactly(check(recorded(fixture(), (record) => { record.matrix[2].state = 'not_met'; }),
+  // Met above not met is refused.
+  exactly(check(recorded(fixture(), (record) => { record.matrix[3].state = 'not_met'; }),
     'verification', file),
   'Set the state of ac-4 in verification.json to not_met, or run matrix again.\n' +
   'The record of matrix has ac-4 as not_met.');
-  exactly(check(recorded(fixture(), (record) => {
-    record.matrix.pop();
-    record.not_verified.push('ac-4');
-  }), 'verification', file),
-  'Put ac-4 in not_verified of verification.json, or run matrix again.\n' +
-  'The record of matrix has no result for ac-4.');
-  // A criterion that the record lacks counts as not verified.
+  // Evidence other than the record's is refused.
+  // Catches: a line of evidence typed by hand over the record's.
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.matrix[3].evidence = 'An order export is fast.';
+  }))), 'Set the evidence of ac-4 in verification.json to the record\'s, or run matrix ' +
+    'again.\nThe record of matrix has other evidence for ac-4.');
+  // The state person of a criterion with a demo check is refused, in a push too. In a check,
+  // the record of matrix has ac-3 as not_met too.
+  const notPerson = 'Set the state of ac-3 in verification.json to met or not_met, or run ' +
+    'matrix again.\nOnly a criterion with the check Person has the state person.';
+  const asPerson = verificationFile(verified((doc) => { doc.matrix[2].state = 'person'; }));
+  exactly(push(recorded(fixture()), 'verification', asPerson), notPerson);
+  const both = check(recorded(fixture()), 'verification', asPerson);
+  assert.deepEqual(both.lines.slice(0, -1), [notPerson, 'Set the state of ac-3 in ' +
+    'verification.json to not_met, or run matrix again.\nThe record of matrix has ac-3 as ' +
+    'not_met.'].flatMap(printed), both.out);
+  // sensitive_areas is the record's: an empty list is none, and an area or a file that is
+  // left out or added is refused.
+  // Catches: a session that drops an area of the record, or adds one that matrix did not find.
+  const areas = [{ area: 'dependencies', files: ['package.json', 'package-lock.json'] }];
+  const withAreas = (record) => { record.sensitive_areas = clone(areas); };
+  passes(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.sensitive_areas = [];
+  }))), 'verification');
+  passes(check(recorded(fixture(), withAreas), 'verification', verificationFile(verified(
+    (doc) => { doc.sensitive_areas = clone(areas); }))), 'verification');
+  const otherAreas = 'Set sensitive_areas of verification.json to the record\'s, or run matrix ' +
+    'again.\nThe record of matrix has other sensitive areas or files.';
+  exactly(check(recorded(fixture(), withAreas), 'verification', file), otherAreas);
+  exactly(check(recorded(fixture(), withAreas), 'verification', verificationFile(verified(
+    (doc) => { doc.sensitive_areas = [{ area: 'dependencies', files: ['package.json'] }]; }))),
+  otherAreas);
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.sensitive_areas = clone(areas);
+  }))), otherAreas);
+  // A push has no record: the field passes its schema.
+  passes(push(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.sensitive_areas = clone(areas);
+  }))), 'verification');
+  // A criterion that the record lacks has no result.
   exactly(check(recorded(fixture(), (record) => { record.matrix.pop(); }), 'verification', file),
-    'Put ac-4 in not_verified of verification.json, or run matrix again.\n' +
-    'The record of matrix has no result for ac-4.');
+    'Run matrix again.\nThe record of matrix has no result for ac-4.');
+  // Proof other than the record's, or proof that the record lacks, is refused.
+  // Catches: a picture or a film of another scenario put in by hand.
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.matrix[0].proof = [{ type: 'demo-video', file: 'scenario-2.mp4' }];
+  }))), 'Set the proof of ac-1 in verification.json to the record\'s, or run matrix again.\n' +
+    'The record of matrix has other proof for ac-1.');
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.matrix[3].proof = FILM_1;
+  }))), 'Set the proof of ac-4 in verification.json to the record\'s, or run matrix again.\n' +
+    'The record of matrix has other proof for ac-4.');
   // A failed scenario of the record stays in failed_scenarios: one that the file lacks is a
   // finding, and one that the file has passes.
-  const failing = (record) => { record.failed_scenarios = ['scenario-2']; };
-  exactly(check(recorded(fixture(), failing), 'verification', file),
-    'Put "scenario-2" back in failed_scenarios of verification.json, or run matrix again.\n' +
+  exactly(check(recorded(fixture()), 'verification', verificationFile(verified((doc) => {
+    doc.failed_scenarios = [];
+  }))),
+  'Put "scenario-2" back in failed_scenarios of verification.json, or run matrix again.\n' +
     'The record of matrix has "scenario-2" as a failed scenario.');
-  passes(check(recorded(fixture(), failing), 'verification', verificationFile(verified((doc) => {
-    doc.failed_scenarios = [{ scenario: 'scenario-2', cause: 'The demo failed in step 2.' }];
-  }))), 'verification');
   // A record of another commit gives no ceiling.
   exactly(check(recorded(fixture(), (record) => { record.commit = C1; }), 'verification', file),
     'Run matrix again, or set target_version of verification.json to the commit of its record.' +
     `\nThe record of matrix is of "${C1}".`);
   // A push has no record to read.
-  passes(push(recorded(fixture(), (record) => { record.matrix[2].state = 'not_met'; }),
+  passes(push(recorded(fixture(), (record) => { record.matrix[3].state = 'not_met'; }),
     'verification', file), 'verification');
   passes(push(fixture(), 'verification', file), 'verification');
 });
 
-// oneDemo returns VERIFICATION with ac-1 the one met row of a demo, ac-2 not verified, after
+// withPerson returns a fixture in which a person stored version 2 of the criteria, which
+// plans ac-3 as Person, and index.json approves it and demo scenarios version 1. With shown,
+// the Shows: line of scenario-1, whose film counts, lists ac-3 too; scenario-2, which lists it
+// always, has no demo evidence.
+function withPerson(shown = true) {
+  const folder = fixture();
+  listed(folder, 'acceptance-criteria', 2, 'av_ac2', { writer: PERSON, at: LATER });
+  version(folder, 'acceptance-criteria', 'main', 2, 'acceptance-criteria.json',
+    criteriaDoc((list) => { criterionOf(list, 'ac-3').check = 'Person'; }));
+  indexed(folder, (index) => {
+    index.artifacts.find((one) => one.type === 'acceptance-criteria').approved_version =
+      'av_ac2';
+  });
+  approveScenarios(folder);
+  if (shown) {
+    const file = path.join(folder, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md');
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
+      .replace('Shows: ac-1, ac-2', 'Shows: ac-1, ac-2, ac-3'));
+  }
+  return folder;
+}
+
+test('verification: a criterion with the check Person has the state person, with the proof ' +
+  'of the scenarios that show it', () => {
+  const person = (row) => verificationFile(verified((doc) => {
+    doc.matrix[2] = { criterion: 'ac-3', state: 'person', ...row };
+  }));
+  const filmed = person({ proof: FILM_1 });
+  const unshown = person({ evidence: 'No picture or film shows it.' });
+  const wrong = 'Run matrix again.\nThe proof of ac-3 in verification.json is not the film or ' +
+    'pictures of the scenarios that show it.';
+  for (const mode of [check, push]) {
+    passes(mode(withPerson(), 'verification', filmed), 'verification');
+  }
+  // A push judges the proof again: the film of scenario-1, which shows ac-3, and with no
+  // scenario whose media counts, the line and no proof.
+  // Catches: a person row with a film of a scenario that does not show it, or with none.
+  exactly(push(withPerson(), 'verification', unshown), wrong);
+  passes(push(withPerson(false), 'verification', unshown), 'verification');
+  exactly(push(withPerson(false), 'verification', filmed), wrong);
+  // With no demo scenarios at all, the line is the proof.
+  const scenarioless = () => {
+    const root = withPerson(false);
+    fs.rmSync(path.join(root, 'demo-scenarios'), { recursive: true });
+    indexed(root, (index) => {
+      index.artifacts = index.artifacts.filter((one) => one.type !== 'demo-scenarios');
+    });
+    return root;
+  };
+  passes(push(scenarioless(), 'verification', unshown), 'verification');
+  // Another state of that criterion is refused: a member judges it, so it never blocks.
+  // Catches: a person row lowered to not_met, which would send the item back to Build.
+  for (const state of ['met', 'not_met']) {
+    for (const mode of [check, push]) {
+      exactly(mode(withPerson(), 'verification', person({ state, proof: FILM_1 })),
+        'Set the state of ac-3 in verification.json to person, or run matrix again.\nIts ' +
+        'check is Person, so a member judges it.');
+    }
+  }
+  // A push whose criteria_version is not the one of its store judges the state person too.
+  // Catches: met on a Person row, or person on a Tests row, in a push of an older version.
+  const older = (change) => verificationFile(JSON.stringify(verified(change)));
+  fails(push(withPerson(), 'verification', older((doc) => {
+    doc.matrix[2] = { criterion: 'ac-3', state: 'met', proof: FILM_1 };
+  })), /^Set the state of ac-3 in verification\.json to person, or run matrix again\.$/);
+  fails(push(withPerson(), 'verification', older((doc) => {
+    doc.matrix[2] = { criterion: 'ac-3', state: 'person', proof: FILM_1 };
+    doc.matrix[3].state = 'person';
+  })), /^Set the state of ac-4 in verification\.json to met or not_met, or run matrix again\.$/);
+  // In a check, the record of matrix has the criterion as person, and the file must too.
+  const recordedPerson = (record) => { record.matrix[2] = { criterion: 'ac-3', state: 'person',
+    proof: FILM_1 }; };
+  passes(check(recorded(withPerson(), recordedPerson), 'verification', filmed), 'verification');
+  const lowered = check(recorded(withPerson(), recordedPerson), 'verification',
+    person({ state: 'not_met', proof: FILM_1 }));
+  assert.ok(lowered.out.includes('Set the state of ac-3 in verification.json to person, or ' +
+    'run matrix again.'), lowered.out);
+  assert.match(lowered.lines.at(-1), /; 2 findings\.$/);
+});
+
+// oneDemo returns VERIFICATION with ac-1 the one met row of a demo, ac-2 not met, after
 // change.
 const oneDemo = (change = () => {}) => verified((doc) => {
-  doc.matrix.splice(1, 1);
-  doc.not_verified.push({ criterion: 'ac-2',
-    reason: 'The run has no demo evidence of its scenario.' });
+  doc.matrix[1] = { criterion: 'ac-2', state: 'not_met', evidence: 'The demo of scenario-1 ' +
+    'failed in step 2: The hours are missing.' };
   change(doc);
 });
 
 test('verification: a push judges each met demo row again from the demo evidence', () => {
-  const refused = (cause) => 'Put ac-1 in not_verified of verification.json, or run matrix ' +
-    `again.\n${cause}`;
+  const refused = (cause) => `Run matrix again.\n${cause}`;
   // byVerify is a fixture whose demo evidence a Verify session pushed, and bare one with none.
   const byVerify = () => {
     const root = fixture();
@@ -5338,13 +5550,30 @@ test('verification: a push judges each met demo row again from the demo evidence
   exactly(push(bare(), 'verification', verificationFile(JSON.stringify(oneDemo((doc) => {
     doc.criteria_version = 2;
   })))), refused('The run has no demo evidence of its scenario.'));
-  // A demo row that is not met, or not verified, needs no evidence.
+  // A met row needs the proof of its demo.
+  // Catches: a film of another scenario put in by hand.
+  exactly(push(fixture(), 'verification', verificationFile(oneDemo((doc) => {
+    doc.matrix[0].proof = [{ type: 'demo-video', file: 'scenario-2.mp4' }];
+  }))), refused('The proof of ac-1 in verification.json is not the film or picture of its ' +
+    'demo.'));
+  // Proof on a row of a criterion with no demo check is refused.
+  // Catches: a picture typed by hand on a row of Tests.
+  exactly(push(fixture(), 'verification', verificationFile(oneDemo((doc) => {
+    doc.matrix[3].proof = FILM_1;
+  }))), 'Remove the proof of ac-4 from verification.json, or run matrix again.\nIts ' +
+    'criterion has no demo check.');
+  // A demo row that is not met keeps only the proof of its failed demo.
+  // Catches: a film of another scenario put on a row that is not met.
+  const notMet = (proof) => verificationFile(oneDemo((doc) => {
+    doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The demo of scenario-1 ' +
+      'failed in step 2 (product): The hours are missing.', proof };
+  }));
+  passes(push(failed, 'verification', notMet(FILM_1)), 'verification');
+  exactly(push(failed, 'verification', notMet([{ type: 'demo-video', file: 'scenario-2.mp4' }])),
+    refused('The proof of ac-1 in verification.json is not the film or picture of its demo.'));
+  // A demo row that is not met needs no evidence of the push store.
   passes(push(bare(), 'verification', verificationFile(oneDemo((doc) => {
-    doc.matrix[0].state = 'not_met';
-  }))), 'verification');
-  passes(push(bare(), 'verification', verificationFile(verified((doc) => {
-    doc.not_verified.push(...doc.matrix.splice(0, 2).map(({ criterion }) =>
-      ({ criterion, reason: 'The run has no demo evidence of its scenario.' })));
+    doc.matrix[0] = { criterion: 'ac-1', state: 'not_met', evidence: 'The film did not record.' };
   }))), 'verification');
   // The check in the session compares the record of matrix, and reads no evidence.
   passes(check(bare(), 'verification', file), 'verification');
@@ -5411,8 +5640,7 @@ function exampleFolder() {
   });
   version(folder, 'verification', 'main', 1, 'verification.json', verified((doc) => {
     doc.target_version = EXAMPLE_COMMIT;
-    doc.matrix = [{ criterion: 'ac-1', state: 'met', evidence: 'Demo video: scenario 1' }];
-    doc.not_verified = [];
+    doc.matrix = [{ criterion: 'ac-1', state: 'met', proof: FILM_1 }];
   }));
   fs.mkdirSync(path.join(folder, '.reports'), { recursive: true });
   write(folder, '.reports/changed-files.json', { base: C1, head: EXAMPLE_COMMIT,
@@ -5505,7 +5733,7 @@ test('verification: end --offline compares no criteria_version', () => {
   // It checks the rows when the file has the version of the store: ac-5 has no row.
   const second = offline(root, [verificationFile({ ...doc, criteria_version: 2 })]);
   assert.equal(second.status, 1, second.out);
-  assert.ok(hasLine(second, /^Add ac-5 to matrix or to not_verified of verification\.json\./),
+  assert.ok(hasLine(second, /^Add ac-5 to matrix of verification\.json\./),
     second.out);
   // The check in the session compares it.
   fails(checkBare(root, 'verification', verificationFile(doc)), SET);
@@ -5962,7 +6190,7 @@ test('every finding line of the types of Build and Verify but a quote has at mos
     verified((one) => {
       one.matrix[1].evidence = `AC-2, "${LONG}": ${LONG}`;
       one.matrix.push({ criterion: 'ac-9999', state: 'met', evidence: LONG });
-      one.not_verified.push({ criterion: 'ac-1', reason: `AC-1, "${LONG}" ${LONG}` });
+      one.matrix[2].evidence = `AC-3, "${LONG}" ${LONG}`;
     })]) {
     run(fixture, 'verification', verificationFile(doc));
   }
@@ -6477,6 +6705,11 @@ const UNTICKED = (ids) => new RegExp(`^Leave ${ids} as version \\d+ has (it|them
   'question about each: a member\'s answer lets the run change it\\. In this stage a run may ' +
   'change only');
 
+// MOVED matches the finding of a version that changes the check of ids to or from Person.
+const MOVED = (ids) => new RegExp(`^Keep the checks? of ${ids} as version \\d+ has (it|them)\\. ` +
+  'In this stage a run never changes a check to or from Person, not even for a criterion a ' +
+  `member ticked or answered\\. This version changes ${ids}\\.`);
+
 // AGAIN is the start of a finding of a push that could not read what the limit reads.
 const AGAIN = 'Push again; if it fails again, tell the person who runs Qory\\. ';
 
@@ -6755,6 +6988,19 @@ test('a record of a changed criterion after the approval opens that criterion', 
   // A member who picked the change keeps it open.
   storeRecord(root, answered(RECORD_WHAT));
   accepted(pushCriteria(root, reworded(['ac-4']), BY_PLAN));
+  // No run moves a criterion out of the lock: Tests to Person stays closed, with a record,
+  // and with a member's tick too.
+  // Catches: a Tests criterion that a run turns into one that no check proves.
+  const judged = reworded(['ac-4']);
+  criterionOf(judged.criteria, 'ac-4').check = 'Person';
+  const moved = pushCriteria(root, judged, BY_PLAN);
+  fails(moved, MOVED('ac-4'));
+  assert.doesNotMatch(moved.out, /Leave ac-4/);
+  const ticked = { ...BY_PLAN, notes: [NOTE('gd_a', ['ac-3', 'ac-4'])] };
+  fails(pushCriteria(root, judged, ticked), MOVED('ac-4'));
+  criterionOf(judged.criteria, 'ac-3').check = 'Person';
+  fails(pushCriteria(root, judged, ticked), MOVED('ac-3 and ac-4'));
+  accepted(pushCriteria(root, reworded(['ac-3', 'ac-4']), ticked));
 });
 
 test('a record opens a criterion only for plan-implementation, and never its removal', () => {
@@ -7101,11 +7347,15 @@ test('a fix point that adds a criterion opens the criterion of its item for plan
     fails(limit(withAdded(['ac-5', 'ac-6'])), ADDED('ac-6'));
     const told = limit(withAdded(['ac-6'])).lines;
     assert.ok(told.includes('  plan-implementation also adds the criterion of the item of a fix ' +
-      'point that adds one, with Tests as its check.'), told.join('\n'));
-    // A demo checks no criterion that a point adds.
-    const shown = withAdded(['ac-5']);
-    criterionOf(shown.criteria, 'ac-5').check = 'Demo: Read the hours';
-    fails(limit(shown), ADDED('ac-5'));
+      'point that adds one. Tests is the only check it may give that criterion.'),
+    told.join('\n'));
+    // A demo checks no criterion that a point adds, and no member judges one.
+    // Catches: a run that adds a criterion out of the lock, which no check proves.
+    for (const check of ['Demo: Read the hours', 'Person']) {
+      const shown = withAdded(['ac-5']);
+      criterionOf(shown.criteria, 'ac-5').check = check;
+      fails(limit(shown), ADDED('ac-5'));
+    }
     // A fix point with no `criterion`, one that removes, a point of another sort and one of
     // the demo scenarios add none.
     for (const point of [{ item: 'ac-5' }, { item: 'ac-5', criterion: 'remove' },

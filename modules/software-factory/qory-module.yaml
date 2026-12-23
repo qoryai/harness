@@ -132,7 +132,7 @@ push_checks:
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, build-ledger]
   - type: acceptance-lock
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, acceptance-lock]
-    reads: [acceptance-criteria, build-plan, questions]
+    reads: [acceptance-criteria, build-plan, proposal, questions]
   - type: demo-script
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, demo-script]
     reads: [demo-scenarios, build-ledger]
@@ -147,7 +147,8 @@ push_checks:
     reads: [demo-script]
   - type: verification
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, verification]
-    reads: [acceptance-criteria, acceptance-lock, questions, demo-evidence]
+    reads: [acceptance-criteria, acceptance-lock, questions, demo-evidence, demo-scenarios,
+      build-ledger, screenshot]
   - type: walkthrough
     command: [skills/running-a-software-workflow/workflow-checks.cjs, push, walkthrough]
   - type: feedback

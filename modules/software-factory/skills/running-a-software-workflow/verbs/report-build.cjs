@@ -38,7 +38,13 @@
 // { title, text, steps }. <outbox> is qory.outbox of the inputs.json of --inputs, an
 // absolute path; without one the verb writes no file and exits 3. title and text come from
 // .reports/submission.md of the artifact folder, which the agent submission-writer writes:
-// the first line is `# <title>`, and the rest is text, whose parts are not checked. steps
+// the first line is `# <title>`, and the rest is text, whose parts are not checked. Before
+// it, the text has the part of the sensitive areas that the change of each folder of the run
+// touches: "## Sensitive areas", then each area's name as a heading with its files, at most
+// 50 and fewer when the part would have more than 4000 characters, and "and <N> more" for the
+// rest (lib/sensitive-areas.cjs); outside a run, with no area, or with no qory.branch_base in
+// inputs.json of the harness home, it has no such part. A checkout that lacks its base exits 3
+// with the fault of the areas. The schema of the type judges the whole text. steps
 // lists { commit, step } for each commit of a done row, the commits of base..commit of the
 // row, within <base of the first row>..HEAD, oldest first; a commit in two rows goes to the
 // later row. Each folder of the run with a row has its own list, from its
@@ -79,11 +85,12 @@ module.exports = (lib) => {
     outboxFolder, outboxLinked, plural, schema, short } = lib;
   const SCHEMA = schema.load(SCHEMAS, 'pull-request');
   const starts = require('../lib/start.cjs')(lib);
+  const { areasText, touchedAreas } = require('../lib/sensitive-areas.cjs')(lib);
 
-  // readText returns { title, text } of .reports/submission.md in root, or the findings of a
-  // text that is missing or breaks a rule. env is the environment, whose key shapes the check
-  // of a secret uses.
-  function readText(root, env) {
+  // readText returns { title, text } of .reports/submission.md in root, with part, the part of
+  // the sensitive areas, after the text, or the findings of a text that is missing or breaks a
+  // rule. env is the environment, whose key shapes the check of a secret uses.
+  function readText(root, env, part = '') {
     const file = path.join(root, '.reports', 'submission.md');
     let stat;
     try {
@@ -102,8 +109,10 @@ module.exports = (lib) => {
     if (!first.startsWith('# ')) {
       return { findings: [`Start ${TEXT} with the line # <title>.\nIts first line is not one.`] };
     }
+    const written = (at === -1 ? '' : all.slice(at + 1)).replace(/^\n+/, '').replace(/\s+$/, '');
+    // The part comes first, so that no unclosed comment of the writer's text hides it.
     const value = { title: first.slice(2).trim(),
-      text: (at === -1 ? '' : all.slice(at + 1)).replace(/^\n+/, '').replace(/\s+$/, '') };
+      text: [part, written].filter(Boolean).join('\n\n') };
     // The finding for a character of the title that qory drops names its code point, so it
     // replaces the pattern finding of the schema for the title.
     const dropped = lib.titleFindings(value.title, `the title of ${TEXT}`);
@@ -379,8 +388,13 @@ module.exports = (lib) => {
       return alone(io, inputs, rendered(), 'the work item is a change request');
     }
     // The findings on the text are for the submission writer, so the call exits 0, and still
-    // removes an earlier output file.
-    const got = readText(root, io.env);
+    // removes an earlier output file. The bases of the areas come from inputs.json of the
+    // harness home, which no session can write, as matrix reads them. Outside a run, or with
+    // no qory.branch_base there, the text has no part of the sensitive areas: matrix of Verify
+    // then stops the run.
+    const qory = starts.homeQory(io, 'report-build');
+    const got = readText(root, io.env, qory ? areasText(touchedAreas(io, { qory, root, top,
+      inputs: starts.homeInputs(io, 'report-build').file, head: git.head(top, io.env) })) : '');
     if (got.findings) {
       dropOutput(io, inputs, true);
       io.print(got.findings, `Wrote no file: ${plural(got.findings.length, 'finding')} ` +

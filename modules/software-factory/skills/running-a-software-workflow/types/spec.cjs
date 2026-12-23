@@ -105,17 +105,17 @@ module.exports = (lib) => {
     const all = criteria(files.get(FILE));
     run.did('criteria');
     for (const criterion of all) {
-      // writing-specs (SKILL.md:48-49: "else `Tests`"): the check is Demo: <title> or
-      // Tests. The text is the writer's: its length and sentences are not checked. A removed
-      // criterion keeps its text and its check as they were.
+      // writing-specs (SKILL.md:48-50: "else `Tests`"): the check is Demo: <title>, Person
+      // or Tests. The text is the writer's: its length and sentences are not checked. A
+      // removed criterion keeps its text and its check as they were.
       if (criterion.removed) continue;
       const { id } = criterion;
-      if (criterion.check !== 'Tests' && !/^Demo: \S/.test(criterion.check)) {
-        run.find(`Set the check of ${id} in ${FILE} to "Demo: <title>" or "Tests".\nThe ` +
-          `check is ${quote(brief(criterion.check, 80))}.`);
+      if (!['Tests', 'Person'].includes(criterion.check) && !/^Demo: \S/.test(criterion.check)) {
+        run.find(`Set the check of ${id} in ${FILE} to "Demo: <title>", "Person" or "Tests".\n` +
+          `The check is ${quote(brief(criterion.check, 80))}.`);
       }
     }
-    // writing-specs (SKILL.md:51-52: "kept in every later version"): each id
+    // writing-specs (SKILL.md:52-53: "kept in every later version"): each id
     // once, kept in every later version, and a removed criterion stays removed. Only a
     // member's undo of the record of its removal brings it back (undoneBack of
     // lib/criteria-limit.cjs).
@@ -123,7 +123,7 @@ module.exports = (lib) => {
     const before = previous ? criteria(previous.text) : [];
     idHistory(run, FILE, 'criterion', all, previous && { number: previous.number,
       items: before, back: lib.undoneBack(run.context, files.get(FILE), previous.text) });
-    // writing-specs (SKILL.md:51-52: "kept in every later version"): a criterion that the newest
+    // writing-specs (SKILL.md:52-53: "kept in every later version"): a criterion that the newest
     // version has as removed keeps its text and its check.
     for (const old of before.filter((criterion) => criterion.removed && criterion.id)) {
       const kept = all.find((criterion) => criterion.id === old.id && criterion.removed);
@@ -140,7 +140,7 @@ module.exports = (lib) => {
     // In a stage whose criteria are locked, a push changes only the criteria that a member
     // ticked or answered (lib/criteria-limit.cjs, loaded after this file).
     lib.criteriaLimit(run, files.get(FILE));
-    // writing-specs (SKILL.md:54: "**At most 7 criteria** that are not removed"): the count
+    // writing-specs (SKILL.md:55: "**At most 7 criteria** that are not removed"): the count
     // goes on the last line and is no finding.
     const kept = all.filter((criterion) => !criterion.removed).length;
     run.note = `${plural(kept, 'criterion', 'criteria')} that ${kept === 1 ? 'is' : 'are'} ` +

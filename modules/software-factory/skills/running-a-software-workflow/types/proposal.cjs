@@ -20,12 +20,13 @@ module.exports = (lib) => {
     TRACK_LISTS, trackHead, trackLine, trackLists, trackName,
   } = lib;
 
-  // The kind of ## Commands: serve, the command that starts the app for the pictures of the
-  // changed pages, may have a row.
+  // The kinds of ## Commands: targeted, the command of the locked checks of the criteria
+  // planned as Tests, and serve, the command that starts the app for the pictures of the
+  // changed pages, may have rows, which the check of a build plan's table checks.
   // The title of the commands of a folder of the run other than the working folder, after
   // ## Commands, as a build plan has it: the form of a name of lib/plan.cjs (filesCell).
   const FOLDER_TITLE = /^Commands in ([a-z0-9]+(?:-[a-z0-9]+)*)$/;
-  const COMMAND_KINDS = ['serve'];
+  const COMMAND_KINDS = ['targeted', 'serve'];
 
   // The one workflow whose verdict proposes the track: no other stage has a gate with tracks.
   const PROPOSES_TRACK = 'analyze-request';
@@ -126,12 +127,12 @@ module.exports = (lib) => {
   }
 
   // trackForm checks the form of ## Track that
-  // writing-proposals (SKILL.md:130: "a full stop right after it") lists, and returns
+  // writing-proposals (SKILL.md:131: "a full stop right after it") lists, and returns
   // the fast track as { kind, change, lines, lists }, or null for another track, a missing
   // section or a form it refuses. lists is what trackLists returns for the check: the track
   // id, the kinds of the fast track and the sensitive areas of short-path.json in this
   // skill's folder, as
-  // writing-proposals (SKILL.md:96: "whole change is of one of the kinds")
+  // writing-proposals (SKILL.md:97: "whole change is of one of the kinds")
   // and checking-proposals list them, each area with the patterns of its files, as the
   // repository changes them. The form: the line "<Name> track." alone for a track that takes
   // no kind, or, for the track of short-path.json, the line "<Name>: <kind>. <exact
@@ -245,7 +246,7 @@ module.exports = (lib) => {
 
   // atTop finds, in a check of a session, sources.json and each wireframe of files that is not
   // at the top of the artifact folder, as
-  // writing-proposals (SKILL.md:238-239: "in the artifact folder, next to `proposal.md`")
+  // writing-proposals (SKILL.md:253: "in the artifact folder, next to `proposal.md`")
   // lists. A push has no artifact folder: qory gives it the files of the version.
   function atTop(run, files) {
     if (run.context.mode !== 'check' || !run.context.root) return;
@@ -303,7 +304,7 @@ module.exports = (lib) => {
     // refuses it. The rules of the stored version, such as its sections, its links and the
     // members of sources.json, run in both.
     const written = run.context.mode === 'check';
-    // writing-proposals (SKILL.md:240-241: "Link it from the proposed solution by its file name"):
+    // writing-proposals (SKILL.md:255: "Link it from the proposed solution by its file name"):
     // an image links a wireframe of the same version by its file name.
     // artifact-text (SKILL.md:28-29: "The one exception is a file of the same artifact version")
     // allows that one exception.
@@ -547,10 +548,61 @@ module.exports = (lib) => {
   // text after "Reason: " as the reason, compared exactly. A proposal with no ## Track, or one
   // whose first line starts with no track, gives none: the check of the draft reports it. So
   // does a workflow other than PROPOSES_TRACK, such as `write-specification`; null is an
-  // unknown one.
-  function verdictTrack(text, verdict, workflow = null) {
+  // unknown one. With store, the folder of the versions, a fast-track proposal also needs a
+  // stored version of acceptance-criteria: it carries its criteria (1333), and no condition of
+  // process.yaml can require them on the first stage. When the newest version has a live
+  // criterion with the check Tests, ## Commands needs a targeted row with a command: Build
+  // locks that criterion's check with it.
+  function verdictTrack(text, verdict, workflow = null, store = null) {
     const found = trackLine(text);
     if (!found || (workflow !== null && workflow !== PROPOSES_TRACK)) return [];
+    const fixes = trackFixes(found, verdict);
+    if (found.id !== TRACK_LISTS.track || !store) return fixes;
+    const criteria = storedCriteria(store);
+    if (!criteria) {
+      return [...fixes, 'Push acceptance-criteria: a fast-track proposal carries its ' +
+        'criteria.\nThe artifact folder has no version of acceptance-criteria.'];
+    }
+    const tested = criteria.find((one) => one.check === 'Tests' && one.removed === undefined);
+    if (!tested || targetedCommand(text)) return fixes;
+    return [...fixes, 'Add a targeted row with a command to ## Commands of proposal.md.\n' +
+      `${brief(String(tested.id), 20)} has the check Tests, and Build runs its check with ` +
+      'that command.'];
+  }
+
+  // storedCriteria returns the criteria of the newest version of acceptance-criteria in
+  // store, as a push writes it, [] when that file cannot be read, or null with no version.
+  function storedCriteria(store) {
+    const top = path.join(store, 'acceptance-criteria', 'main');
+    let numbers;
+    try {
+      numbers = fs.readdirSync(top).map((entry) => /^v([1-9][0-9]*)$/.exec(entry))
+        .filter(Boolean).map((match) => Number(match[1]));
+    } catch {
+      return null;
+    }
+    if (!numbers.length) return null;
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(top, `v${Math.max(...numbers)}`,
+        'acceptance-criteria.json'), 'utf8'));
+      return Array.isArray(data.criteria) ? data.criteria.filter(isObject) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  // targetedCommand reports whether ## Commands of text has a targeted row with a command.
+  function targetedCommand(text) {
+    try {
+      return (lib.commandsOf(text).targeted || []).some((row) => row.command);
+    } catch (error) {
+      if (error instanceof lib.Missing) return false;
+      throw error;
+    }
+  }
+
+  // trackFixes returns the fixes of verdictTrack for found, the trackLine of proposal.md.
+  function trackFixes(found, verdict) {
     const { id, body } = found;
     const reason = id === TRACK_LISTS.track && /^Reason: (\S.*)$/.exec(body[1] || '');
     // The id of a track is one word of ## Track; a long one goes on the line of the cause.

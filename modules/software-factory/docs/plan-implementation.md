@@ -14,7 +14,7 @@ answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs
 
 The answer still sets the limit for the next round: the session passes the notes to the
 planner (`skills/workflow-plan-implementation/SKILL.md:56-57`), and the planner and the
-check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:85-87`,
+check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:87-89`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
 The session ends the ledger step `plan` as `failed`
@@ -27,7 +27,7 @@ reason `plan-limit`, but no code writes it
 Each start of the build planner gets the path of the newest `questions.json`, in
 `plan-implementation` and in a change to the build plan by `implement-plan`
 (`skills/workflow-plan-implementation/SKILL.md:60-61`,
-`skills/workflow-implement-plan/SKILL.md:282-285`). The planner follows each answer
+`skills/workflow-implement-plan/SKILL.md:288-292`). The planner follows each answer
 (`agents/build-planner.md:41-42`). The plan reviewer counts the answers among the person's
 words, and a plan that does not follow one is a blocking finding
 (`skills/checking-build-plans/SKILL.md:14-19`).

@@ -334,7 +334,8 @@ causes:
   acceptance checks written again`, or a `run locked` that stops with `Write the acceptance
   checks again`.
 - In `review-implementation`: a line `needs a demo criterion for a screen change: <path>`
-  that `checks.cjs screens` prints.
+  that `checks.cjs screens` prints, or acceptance checks lost in the store, which
+  `checks.cjs go-back` reads.
 
 Before the verdict, record each change under "Changed:" and commit each change of a done
 step: qory pushes only committed work.
@@ -388,7 +389,9 @@ A work item taken in from a change request may start at Build or Verify with a
 a `change-description` of `writer.kind` `apiary`, not cancelled or withdrawn, and no
 `acceptance-criteria` that counts: one not cancelled, or approved at a gate. Then
 `checks.cjs changes` ends with "Full run: the work item has no acceptance criteria"; any
-other work item with no criteria stops on the criteria.
+other work item with no criteria stops on the criteria. At Verify, a work item on the fast
+track with no criteria that count, from before Explore wrote them, is one too: there
+`<description>` is the first line of `## Track` of the approved proposal.
 
 `<description>` is the `change-description.md` of the newest such version; pull it when it
 is missing. `<points>` is the newest `feedback.json` not cancelled: each of its `fix` points
@@ -436,5 +439,5 @@ In `plan-implementation` and `write-acceptance-checks`, right after `checks.cjs 
 
 When `changes` exits with 1, end the session with "The run stopped at the comparison of the
 criteria with the acceptance lock, because its format checks could not load.", after you
-write it as `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the
-input file when that is an absolute path.
+write it as `{"reason": "<the line>", "module": "<qory.workflow.module of the input file>"}`
+to `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
