@@ -267,7 +267,7 @@ stopped, escalated or gave no verdict handles nothing. In a stage with `shared_r
 each session counts from its start.
 
 `analyze-feedback` records `changes-requested` when `checks.cjs feedback build` prints
-"Build: needed", and `passed` otherwise (`skills/workflow-analyze-feedback/SKILL.md:39-42`,
+"Build: needed", and `passed` otherwise (`skills/workflow-analyze-feedback/SKILL.md:40-43`,
 `:80-83`). Build has work when a fix has no done row in the build ledger, a criterion change
 has no version, or a version that a criterion change made has no `passed` of
 `review-implementation` after it (`skills/running-a-software-workflow/verbs/feedback.cjs`,
@@ -275,7 +275,7 @@ has no version, or a version that a criterion change made has no `passed` of
 `then` moves Deliver back to Build on `changes-requested`. The stage has no loop, so a run
 with no verdict escalates. Feedback that only a member can clear up, and a draft of the run
 that still fails its check, end with `escalate` and points for a member
-(`skills/workflow-analyze-feedback/SKILL.md:15-16`, "Feedback that cannot be sorted").
+(`skills/workflow-analyze-feedback/SKILL.md:16-17`, "Feedback that cannot be sorted").
 
 In every workflow, a third failed end check whose findings have no point for a member sends
 no verdict, and in a loop the next round runs. The end check escalates there with one point,
@@ -490,7 +490,7 @@ the work item has `demo-scenarios`, then `verify-implementation`, then `review-v
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:179`, `:184`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `record-demos` ends so after a setup fault
-(`skills/workflow-record-demos/SKILL.md:108`). Qory Apiary counts the returns of each
+(`skills/workflow-record-demos/SKILL.md:109`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -506,7 +506,7 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:45-50`, `:105-113`). With the change built
+(`skills/workflow-implement-fast-track/SKILL.md:46-51`, `:106-114`). With the change built
 and no open point or finding, such as after a note that sorts into no point, the session
 starts no agent. It pushes nothing, unless the newest feedback has a request outside the
 fast track that the newest build report lacks: then it pushes the build report with that
@@ -530,7 +530,7 @@ is `{track: fast-track}`.
 - When `## Track` of the approved proposal has no Fast track change, such as "Standard
   track.", `implement-fast-track` starts no agent and ends with `escalate` and one point,
   which `report-build --fast --escalate` writes: "The approved proposal has no Fast track
-  change." (`skills/workflow-implement-fast-track/SKILL.md:38-42`).
+  change." (`skills/workflow-implement-fast-track/SKILL.md:39-43`).
 - A changed file of `## Track` can be in another folder of the run, as "Folders of a run"
   lists.
 - The loops of `plan-implementation` and `write-acceptance-checks` have `unless`
@@ -549,7 +549,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:31-41`, `:137`).
+  (`skills/workflow-record-demos/SKILL.md:31-42`, `:138`).
 
 ## Folders of a run
 
@@ -572,7 +572,7 @@ holds them.
   (`skills/running-a-software-workflow/lib/plan.cjs:90-101`). A finding of `implement-plan`
   in a named folder goes to a member: the step ends failed with "Build can't fix <file>:
   this run can only read its change request.", and the point's fix is "Fix it in that change
-  request." (`skills/workflow-implement-plan/SKILL.md:136-148`). In such a folder, `scope
+  request." (`skills/workflow-implement-plan/SKILL.md:138-150`). In such a folder, `scope
   --plan --folder <name>`, the check of a fix of `resolve-conflicts` or
   `fix-failed-checks`, allows the files of that change request and the conflicts of the
   merge of its base (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf`;
@@ -616,7 +616,7 @@ holds them.
   line `Folder:`, and the git commands of the step run in that folder. A fix that needs a
   file of another folder stops on the build plan, and the planner gets the folders of the
   run, so that the plan can get a row there
-  (`skills/workflow-implement-plan/SKILL.md:109-134`). The build report lists the commits of
+  (`skills/workflow-implement-plan/SKILL.md:113-136`). The build report lists the commits of
   each folder with a row of the build ledger.
 - `review-implementation` has each reviewer read every folder. `screens` keeps the name of a
   file of another folder, and `built` reads the first row of the build ledger of each folder
@@ -627,7 +627,7 @@ holds them.
   the pictures of the first folder with a screen file, with `film pages --folder`. `prove`,
   `report-build --fast` and the check of `pull-request` prove each folder, and a folder with
   no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:35-37`, `:84-93`, `:127-129`,
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:85-94`, `:128-130`,
   `skills/running-a-software-workflow/lib/proof.cjs:501-530`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough

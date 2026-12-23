@@ -194,10 +194,15 @@ test('the session reads open-findings.json of the inputs folder, Verify\'s input
   contains(section(WORKFLOW, 'The order of the run'), 'With two of one type whose versions ' +
     'have one `stage_id`, end as "Failures" lists.');
   contains(facts, 'Each point of `points` in the verdict is one finding');
-  contains(facts, 'Each row of `matrix` in the verification whose `state` is `not_met` is one ' +
-    'finding');
-  contains(facts, 'Number them `f<N>` on from the highest id in `open-findings.json`, points ' +
-    'first.');
+  // qory raises the finding of each criterion that is not met, with its cause as the proof,
+  // and findings open prints it: a row of the verification is no second finding.
+  assert.doesNotMatch(oneLine(facts), /`not_met`/);
+  // The fix of such a finding reads its source, which findings open prints, not its text.
+  contains(WORKFLOW, 'A fix of a finding from `criterion <ac-N>`, as `findings open` prints ' +
+    'its source: first `run locked <ac-N> --inputs <inputs>`');
+  assert.doesNotMatch(oneLine(WORKFLOW), /is not met/);
+  contains(facts, 'Number them `f<N>` on from the highest id in `open-findings.json`. Each ' +
+    'counts as `blocking`.');
   // The lock that counts is the newest that no cancelled run wrote, as run locked reads it.
   contains(facts, 'where `<L>` is the newest version with no `cancelled` set to `true`');
   // The build plan comes from the start of the run only.
@@ -2861,6 +2866,7 @@ const stops = (w, results, inputs) => {
   assert.equal(fs.existsSync(path.join(w.artifacts, 'points.json')), false);
   const fault = path.join(JSON.parse(read(inputs)).qory.outbox, 'fault.json');
   assert.match(JSON.parse(read(fault)).reason, /^The run stopped at the end check, because /);
+  assert.equal(JSON.parse(read(fault)).module, 'core');
 };
 
 test('an implement-plan session whose end check fails three times stops the run', () => {
