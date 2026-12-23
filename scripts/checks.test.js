@@ -2853,7 +2853,7 @@ test('criteria: a file that breaks a rule of the type check gets the fix line of
     exactly(push(root, 'acceptance-criteria'), lines.join('\n  '));
   };
   const at = (id) => (data) => data.criteria.find((one) => one.id === id);
-  // The schema's pattern lets a space follow "Demo: "; the type check wants a title there.
+  // The schema's pattern lets a space follow "Demo: "; the type check refuses that space.
   refused((data) => { at('ac-2')(data).check = 'Demo:  Read the hours'; },
     'Set the check of ac-2 in acceptance-criteria.json to "Demo: <title>", "Person" or ' +
       '"Tests".',
@@ -7707,7 +7707,8 @@ test('criteria: only the member removed marks a criterion removed', () => {
   passes(push(fixture(setCriterion('ac-4', { removed: { reason: 'It ended.' } })),
     'acceptance-criteria'));
   const long = fixture(setCriterion('ac-4',
-    { text: `One. ${many(30)}.`, check: 'Person', removed: { reason: 'It ended.' } }));
+    { text: `One. ${many(30)}.`, check: 'Demo:  Read the list',
+      removed: { reason: 'It ended.' } }));
   const result = push(long, 'acceptance-criteria');
   passes(result);
   assert.match(result.lines.at(-1), /; 3 criteria that are not removed; 0 findings\.$/);
