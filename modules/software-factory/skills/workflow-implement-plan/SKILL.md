@@ -11,8 +11,9 @@ Before step 1, load ${qory:skills/run-artifacts}, ${qory:skills/running-a-workfl
 ${qory:skills/running-a-software-workflow}. There, `<workflow>` is `implement-plan`, and
 `<output>` is the code change; in the lines of "Failures", `<output>` stands for "change".
 Without one, start nothing and end the session with "The run could not load the rules it
-needs, so it changed no code.", after you write it as `{"reason": "<the line>"}` to
-`fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
+needs, so it changed no code.", after you write it as `{"reason": "<the line>", "module":
+"<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox` of
+the input file when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
 skill. `<inputs>` is the input file, and `<in>` its folder. `<start>` is the folder in
@@ -72,10 +73,8 @@ the planner and the plan reviewer.
 - **Findings of Verify:** for each entry of `inputs` that step 1 took whose version does not
   have the `stage_id` of `stage.id`, read `<folder>/<type>/<name>/v<number>/<type>.json`.
   Each point of `points` in the verdict is one finding: its `text`, and its `fix` when it
-  has one. Each row of `matrix` in the verification whose `state` is `not_met` is one
-  finding: "<criterion> is not met: <evidence>", with the `criterion` in upper case, such as
-  `AC-3`. Number them `f<N>` on from the highest id in `open-findings.json`, points first.
-  Each counts as `blocking`.
+  has one. Number them `f<N>` on from the highest id in `open-findings.json`. Each counts as
+  `blocking`.
 
 ## Removed demo scenarios
 
@@ -107,8 +106,8 @@ the planner and the plan reviewer.
    `demo check` names, and follow it for the scenarios that `demo check` names. When it
    cannot be loaded or read, end the session with "The run could not load the rules for a
    demo script, so it wrote no demo script.", after you write it as
-   `{"reason": "<the line>"}` to `fault.json` in the folder `qory.outbox` of the input file
-   when that is an absolute path.
+   `{"reason": "<the line>", "module": "<qory.workflow.module of the input file>"}` to
+   `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
 3. When the skill ends the run, end as it lists, and skip "The submission". Otherwise go on.
 
 ## The folder of a step
@@ -213,8 +212,8 @@ The targeted checks of a step:
 - A fix: one `run targeted '<path>'... --inputs <inputs>`, with each check path of the build
   plan in its folder that is not the path of a locked check, and one `run locked --inputs
   <inputs>`, when such checks exist.
-- A fix of a finding of Verify "<AC-N> is not met": first `run locked <ac-N> --inputs
-  <inputs>`, with that criterion, to see what fails.
+- A fix of a finding from `criterion <ac-N>`, as `findings open` prints its source: first
+  `run locked <ac-N> --inputs <inputs>`, with that criterion, to see what fails.
 
 ## A step that fails
 

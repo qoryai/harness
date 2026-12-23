@@ -383,7 +383,7 @@ test('preflight: with an outbox folder, a missing part writes fault.json and the
   }
   const reason = `${P01.text} ${P01.fix}`;
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(here.root, 'fault.json'), 'utf8')),
-    { reason });
+    { reason, module: 'software-factory' });
   // The points.json of the member stays as it was: the preflight adds no point.
   assert.deepEqual(points(here.root), [member]);
   // The end check writes the fault to the outbox and runs no verdict, so the run pauses.
@@ -392,7 +392,7 @@ test('preflight: with an outbox folder, a missing part writes fault.json and the
   assert.equal(ended.status, 0, ended.out + ended.err);
   assert.match(ended.err, /Checked fault\.json, so the run stops: wrote it to the outbox/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(outbox, 'fault.json'), 'utf8')),
-    { reason });
+    { reason, module: 'software-factory' });
   assert.equal((fs.existsSync(args) ? fs.readFileSync(args, 'utf8') : '').split('\n')
     .filter((line) => line.startsWith('run verdict')).length, 0);
   // A retry that passes removes the fault.json that the preflight wrote.

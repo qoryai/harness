@@ -1907,37 +1907,36 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   planned change of the build plan that the build ledger does not list as done, in the order
   of the plan, then fixes each open finding: the findings of `open-findings.json` in the
   inputs folder, which qory writes from the last round of review, the `blocking` ones first,
-  and, after Verify returned the work item, each `not_met` row of the verification and each
-  point of the verdict that `work-item show` lists in `inputs` with `"from": "return"`,
-  numbered `f<N>` after the highest id of the review. Each is one step of the build ledger,
-  `deliverable:d-<N>` or `fix:f<N>`. A step starts `software-developer` at most twice and
-  `software-debugger` once; after each start, the session runs `scope`, `run lint`,
-  `run types`, `run build` and the targeted checks of the step, and with every check green,
-  `freeze` commits the step and `step end done` records it. After a third red attempt,
-  `step end failed` records the step with its 3 attempts, so it stays open in the build
-  ledger and the build report, and the session ends with no point and starts no later step.
-  When the session ran no `step end done`, the run has no commit, and the session ends with
-  one `run_again` point, "The run stopped, because the checks still fail after 3 changes to
-  <the step>.", and `changes-requested`, so the next round builds the step again. A writer's
-  line `Blocked: needs a change to the build plan: <the change>` makes the session change
-  the build plan, and `checks.cjs report` accepts that line. A screen change with no demo
-  and a criterion that the writer cannot meet send Build back to its plan, as the entry on
-  the go-back above lists.
-  Any other `blocked` report ends the run as "Failures" of `running-a-workflow` lists.
-  Before the steps, the session withdraws the demo script of each demo scenario that a
-  rework of Shape removed, approved ones too, with
+  and, after Verify returned the work item, each point of the verdict that `work-item show`
+  lists in `inputs` with `"from": "return"`, numbered `f<N>` after the highest id of the
+  review. Each is one step of the build ledger, `deliverable:d-<N>` or `fix:f<N>`. A step
+  starts `software-developer` at most twice and `software-debugger` once; after each start,
+  the session runs `scope`, `run lint`, `run types`, `run build` and the targeted checks of
+  the step, and with every check green, `freeze` commits the step and `step end done`
+  records it. After a third red attempt, `step end failed` records the step with its 3
+  attempts, so it stays open in the build ledger and the build report, and the session ends
+  with no point and starts no later step. When the session ran no `step end done`, the run
+  has no commit, and the session ends with one `run_again` point, "The run stopped, because
+  the checks still fail after 3 changes to <the step>.", and `changes-requested`, so the
+  next round builds the step again. A writer's line
+  `Blocked: needs a change to the build plan: <the change>` makes the session change the
+  build plan, and `checks.cjs report` accepts that line. A screen change with no demo and a
+  criterion that the writer cannot meet send Build back to its plan, as the entry on the
+  go-back above lists. Any other `blocked` report ends the run as "Failures" of
+  `running-a-workflow` lists. Before the steps, the session withdraws the demo script of
+  each demo scenario that a rework of Shape removed, approved ones too, with
   `qory artifact push demo-script --name <scenario> --withdraw`. It skips a name with no
-  version outside cancelled runs, one already withdrawn and one that a member
-  uploaded, and writes "<scenario>: removed by Shape, still on the gate" for each such
-  upload and each withdrawal that exits with 4. After the last step, and after a step that
-  fails, the session starts `submission-writer` and runs `checks.cjs report-build`, which
-  writes `build-report.md` and the outbox file `pull-request.json`, which qory pushes, then
-  runs `check build-report` and pushes `build-report`, as `review-implementation` does. A
-  stop on the build plan runs none of these, and neither does a session that ran no
-  `step end done`, because qory opens a pull request only from the commits of the run.
-  `submission-writer` describes what the round built, also after a step that fails. When the
-  end check fails three times, the session records `escalate`, as every workflow does. The
-  session starts no reviewer.
+  version outside cancelled runs, one already withdrawn and one that a member uploaded, and
+  writes "<scenario>: removed by Shape, still on the gate" for each such upload and each
+  withdrawal that exits with 4. After the last step, and after a step that fails, the
+  session starts `submission-writer` and runs `checks.cjs report-build`, which writes
+  `build-report.md` and the outbox file `pull-request.json`, which qory pushes, then runs
+  `check build-report` and pushes `build-report`, as `review-implementation` does. A stop on
+  the build plan runs none of these, and neither does a session that ran no `step end done`,
+  because qory opens a pull request only from the commits of the run. `submission-writer`
+  describes what the round built, also after a step that fails. When the end check fails
+  three times, the session records `escalate`, as every workflow does. The session starts no
+  reviewer.
 - The agents `software-developer` and `software-debugger`, which fill the roles `developer`
   and `debugger` of `software-factory`, and the skills `changing-code`,
   `debugging-failures` and `making-small-changes`. `making-small-changes` has nine rules for
@@ -2518,9 +2517,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and `extensions.schema.json` lists every key there. In a run, `run`, `probe`, `scope` and
   `freeze` read the limits from the run's `inputs.json`, whose path they take as `--inputs
   <path>`, and exit 3 for a file with no `qory` or `qory.harness_extensions` member; without
-  it, from `.qory/harness-report.json`. The settings of `software-factory` set
-  `BASH_MAX_TIMEOUT_MS` to 60 minutes, and every command of a call stops 60 seconds before
-  that cap, so the call still writes its record and its red line.
+  it, from `.qory/harness-report.json`. qory sets Claude Code's `BASH_MAX_TIMEOUT_MS` to 60
+  minutes, and every command of a call stops 60 seconds before that cap, so the call still
+  writes its record and its red line. This needs a qory that sets `BASH_MAX_TIMEOUT_MS`.
 - The check runners read the start of the run from `inputs.json`: `scope` and `freeze`
   take the base from `qory.start_commits`, and `run`, `probe`, `scope` and `freeze` read
   the build plan from `qory.start_artifacts`, or from the folder of the new option
@@ -2920,8 +2919,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   second run are judged alike. The evidence names no check, path, exit code or test count:
   "Locked check `<path>` passed: exit 0, 3 tests." is gone. `matrix` prints the check, the
   cause and the files of each criterion that is not met, and writes them to its record.
-  Build runs the locked checks of such a criterion first. A met demo row has its film or
-  picture as proof, in place of "Demo video: scenario 1".
+  Build runs the locked checks of a finding from `criterion <ac-N>` first, by the source
+  that `findings open` prints, not by the text of the finding. A met demo row has its film
+  or picture as proof, in place of "Demo video: scenario 1".
 - A criterion that Verify cannot prove is no longer "not verified": it is a fault of the
   run, such as a missing or stale record, a check that did not run for a cause of the run,
   or dependencies that did not install. `matrix` writes nothing and exits 3 with "Report to
@@ -2930,7 +2930,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   at <commit>." The check of a verification compares each evidence and proof with the
   record of `matrix`, and a push compares the proof of each met demo row with the demo
   evidence.
-
+- The schema of `acceptance-criteria.json` takes only `Tests`, `Person` or `Demo: <title>`
+  as the `check` of a criterion, as qory's contract does.
+- `fault.json` has a required `module` beside `reason`: the name of the module whose code
+  wrote the fault, so the log of a stopped run shows where the defect is. The end check and
+  the end gate write `core`, the app check of `software-factory` writes `software-factory`,
+  and a session writes `qory.workflow.module` of `inputs.json`. The end check keeps the
+  module of a `fault.json` that the session wrote. When that file has no module, the end
+  check writes `qory.workflow.module` of `inputs.json`, else `core`. This needs a qory whose
+  fault schema takes `module` and that writes `qory.workflow.module`.
 - Specs and proposals read as short points in place of tables. A spec opens with a summary
   of two or three sentences with the key words in bold, and each part is short points, one
   rule each. A change to something that exists reads in its point as old → new, such as
@@ -3817,6 +3825,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `.github/workflows/check.yml` builds qory at main's commit `b49421da`. Its compose
   stops with exit status 2 on a module that ships `qory-harness-home` under
   `files/<runtime>/`, for every runtime, so no such file gets into the harness home.
+- `.github/workflows/check.yml` builds qory at `a0c4022d`, in place of `9f95c915`. At that
+  commit, qory's fault schema takes `module`, its acceptance criteria schema allows the
+  check `Person`, and qory sets Claude Code's `BASH_MAX_TIMEOUT_MS` to 3600000.
 - `.github/workflows/check.yml` builds qory at `9f95c915`, in place of `68006929`: its
   verification format has no `not_verified`, which `matrix` no longer writes.
 - `.github/workflows/check.yml` builds qory at `4f46875f`, in place of `4ffb0529`. It

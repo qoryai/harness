@@ -2,7 +2,7 @@
 
 This file lists what limits the reads of a run of the `software` stack on Claude Code and
 on Codex. Paths are relative to `modules/software-factory/`. A path that starts with `qory`
-is in the qory repository at commit `9f95c915`.
+is in the qory repository at commit `a0c4022d`.
 
 ## Claude Code
 
@@ -34,7 +34,7 @@ is in the qory repository at commit `9f95c915`.
 Codex has no rule like `blockReadsOutsideWorkingDirectories`. In a run without a wall, only
 the sandbox of Codex limits what a run reads. In a walled headless run, qory starts
 `codex exec` with `--sandbox danger-full-access`, so no sandbox of Codex limits the run,
-and the wall is the limit (`qory internal/render/codex/start.go:149-156`).
+and the wall is the limit (`qory internal/render/codex/start.go:146-153`).
 
 ## Commands a read run may not run
 

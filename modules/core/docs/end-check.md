@@ -7,37 +7,38 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
 
 - When `checks.cjs` crashes in the end check, the runner exits 4 and writes no
   `points.json`. When the check crashes or exits with 2 or 3, and `inputs.json` of the
-  harness home has `qory.outbox`, the gate writes `fault.json` to the outbox folder, so that
-  qory ends the run as a fault of the harness (`hooks/end-gate.cjs`, `writeFault`). It
-  writes none when `.reports/end.json` records a verdict of the session, such as the
-  escalate that end stores at its third failed check (`endedOnVerdict`), and none when the
-  artifact folder has a `points.json` other than the one that `left` of `.reports/end.json`
-  marks as left from an earlier step or session (`endedOnPoints`): the session ended through
-  "Points", also when every end call failed, and the run keeps the verdict that it recorded.
-  Two cases then end with no verdict and no `fault.json`: the session's verdict command
-  failed, or the session ran no end and a `points.json` that an earlier step or session left
-  is not marked yet. Without `qory.outbox`, and when the check cannot start, runs past 340 s
-  or a signal ends it, the session ends with no verdict and no `fault.json` too.
+  harness home has `qory.outbox`, the gate writes `fault.json` with `module` `core` to the
+  outbox folder, so that qory ends the run as a fault of the harness (`hooks/end-gate.cjs`,
+  `writeFault`). It writes none when `.reports/end.json` records a verdict of the session,
+  such as the escalate that end stores at its third failed check (`endedOnVerdict`), and
+  none when the artifact folder has a `points.json` other than the one that `left` of
+  `.reports/end.json` marks as left from an earlier step or session (`endedOnPoints`): the
+  session ended through "Points", also when every end call failed, and the run keeps the
+  verdict that it recorded. Two cases then end with no verdict and no `fault.json`: the
+  session's verdict command failed, or the session ran no end and a `points.json` that an
+  earlier step or session left is not marked yet. Without `qory.outbox`, and when the check
+  cannot start, runs past 340 s or a signal ends it, the session ends with no verdict and no
+  `fault.json` too.
 - In a review session, `points.json` lies in `session/` of `qory.review_session.reports`, the
   one folder that its main agent writes (`skills/running-a-workflow/verbs/end.cjs`, `pointsOf`).
   `endedOnPoints` looks only in the artifact folder. A review session has no `qory.outbox`,
   so the gate writes no `fault.json` there in any case.
 - At its third failed check, after the case of `ends_without_verdict` below, and unless the
   session recorded a verdict other than `passed`, when `qory.outbox` gives an outbox folder
-  that takes the file, the end check writes `fault.json` there with the first finding, so
-  the run stops as a harness fault, and writes no `points.json` and sends no `escalate`
-  (`skills/running-a-workflow/verbs/end.cjs`, `end`, `stops`). qory reads `fault.json` once
-  the session ends, whatever verdict it recorded, so a recorded `passed` does not stop it. A
-  failed check is a problem of the factory, not a decision for a member, so this holds also
-  when findings have points, when the line below applies, and when the session wrote a
-  `points.json`: its points wait until the run is fixed. When no finding has a point, such
-  as a change that no question records, it holds only when the workflow judges: those
-  findings are work of the session alone, and after a workflow that does not judge, a later
-  session of the round does. After a recorded verdict other than `passed` the run has ended
-  through "Points", so then, or with no outbox folder, the end check escalates with the
-  points, and with no point to write it sends no verdict. `end --offline` writes no
-  `points.json` there either, and exits 0 (`skills/running-a-workflow/lib/offline.cjs`,
-  `offline`).
+  that takes the file, the end check writes `fault.json` there with the first finding and
+  `module` `core`, so the run stops as a harness fault, and writes no `points.json` and
+  sends no `escalate` (`skills/running-a-workflow/verbs/end.cjs`, `end`, `stops`). qory
+  reads `fault.json` once the session ends, whatever verdict it recorded, so a recorded
+  `passed` does not stop it. A failed check is a problem of the factory, not a decision for
+  a member, so this holds also when findings have points, when the line below applies, and
+  when the session wrote a `points.json`: its points wait until the run is fixed. When no
+  finding has a point, such as a change that no question records, it holds only when the
+  workflow judges: those findings are work of the session alone, and after a workflow that
+  does not judge, a later session of the round does. After a recorded verdict other than
+  `passed` the run has ended through "Points", so then, or with no outbox folder, the end
+  check escalates with the points, and with no point to write it sends no verdict. `end
+  --offline` writes no `points.json` there either, and exits 0
+  (`skills/running-a-workflow/lib/offline.cjs`, `offline`).
 - With no outbox folder, that end escalates in place of no verdict, with one point, the line
   that the registry has under `unfinished` for the workflow of the session, only when all
   three hold (`lastLine`):
