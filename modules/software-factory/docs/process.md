@@ -554,7 +554,7 @@ is `{track: fast-track}`.
 A run can write in more than one folder. A folder is the checkout of a change request that
 `qory.change_requests` of `inputs.json` lists: the working folder, `.`, or
 `.qory/change-requests/<name>`, where `<name>` is the `name` of its entry
-(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:489-508`). A run with one
+(`skills/running-a-software-workflow/lib/start.cjs:54-58`, `:495-514`). A run with one
 folder works as if this section did not exist. This section cites qory at commit `a3104571`.
 
 ### Lasting and named folders, files and commands
@@ -585,7 +585,7 @@ holds them.
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
-  (`skills/running-a-software-workflow/types/build-plan.cjs:401-429`,
+  (`skills/running-a-software-workflow/types/build-plan.cjs:403-431`,
   `skills/running-a-software-workflow/types/proposal.cjs:104-126`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,

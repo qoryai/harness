@@ -170,9 +170,11 @@ module.exports = (lib) => {
           if (wrong) run.find(wrong + more);
         }
       }
-      // The kinds of check of the criteria of the row, each with its first criterion.
+      // The kinds of check of the criteria of the row, each with its first criterion. A
+      // criterion that a member judges has no check to run, so it joins a row of any kind.
       const kinds = new Map();
-      for (const criterion of row.criteria.map((entry) => byId.get(entry.id)).filter(Boolean)) {
+      for (const criterion of row.criteria.map((entry) => byId.get(entry.id))
+        .filter((one) => one && one.check !== 'Person')) {
         if (!kinds.has(checkKind(criterion))) kinds.set(checkKind(criterion), criterion);
       }
       if (kinds.size > 1) {

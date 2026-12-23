@@ -162,24 +162,7 @@ module.exports = (lib) => {
     }).filter((entry) => !entry.read).map(({ path: where, commit }) => ({ path: where, commit }));
     const review = extensions.isMap(qory.review_session) ? 'review_session' : null;
     const branched = qory.start_commits.length > 0;
-    const { branch_base: cut, merge_start: mergeStart,
-      unfinished_merge_commits: unfinished = [] } = membersOf(qory, folder);
-    if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every((id) =>
-      typeof id === 'string' && FULL.test(id)))) {
-      throw fail('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
-        'lower-case hexadecimal digits');
-    }
-    const branchBase = cut === undefined ? null : { commit: cut.commit, tree: cut.tree };
-    const isId = (id) => typeof id === 'string' && FULL.test(id);
-    if (mergeStart !== undefined && !isId(mergeStart)) {
-      throw fail('qory.merge_start in inputs.json is no commit of 40 or 64 lower-case ' +
-        'hexadecimal digits');
-    }
-    if (!Array.isArray(unfinished) || !unfinished.every(isId)) {
-      throw fail('qory.unfinished_merge_commits in inputs.json is no list of commits of 40 or ' +
-        '64 lower-case hexadecimal digits');
-    }
-    const merge = mergeStart === undefined ? null : { start: mergeStart, unfinished };
+    const { branchBase, merge } = baseMembers(qory, fail, folder);
     const why = (kind) => Array.isArray(qory.change_requests) && qory.change_requests.some(
       (one) => extensions.isMap(one) && one.why === kind && one.folder === folder);
     const source = why('source');
@@ -193,6 +176,29 @@ module.exports = (lib) => {
     }
     return { commits, artifacts: qory.start_artifacts, review, track, branched, branchBase,
       merge, source, named };
+  }
+
+  // baseMembers returns { branchBase, merge } of folder, as membersOf reads them from qory, the
+  // member qory of an inputs.json, and readStart returns them. A bad member throws the Missing
+  // that fail returns for its cause.
+  function baseMembers(qory, fail = fault, folder = '.') {
+    const { branch_base: cut, merge_start: mergeStart,
+      unfinished_merge_commits: unfinished = [] } = membersOf(qory, folder);
+    const isId = (id) => typeof id === 'string' && FULL.test(id);
+    if (cut !== undefined && !(extensions.isMap(cut) && [cut.commit, cut.tree].every(isId))) {
+      throw fail('qory.branch_base in inputs.json has no commit and tree of 40 or 64 ' +
+        'lower-case hexadecimal digits');
+    }
+    if (mergeStart !== undefined && !isId(mergeStart)) {
+      throw fail('qory.merge_start in inputs.json is no commit of 40 or 64 lower-case ' +
+        'hexadecimal digits');
+    }
+    if (!Array.isArray(unfinished) || !unfinished.every(isId)) {
+      throw fail('qory.unfinished_merge_commits in inputs.json is no list of commits of 40 or ' +
+        '64 lower-case hexadecimal digits');
+    }
+    return { branchBase: cut === undefined ? null : { commit: cut.commit, tree: cut.tree },
+      merge: mergeStart === undefined ? null : { start: mergeStart, unfinished } };
   }
 
   // membersOf returns the object that has branch_base, merge_start and
@@ -589,9 +595,9 @@ module.exports = (lib) => {
     return dir;
   }
 
-  return { readStart, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack, homeHighlight,
-    runTrack, homeStart, sessionOf, reviewOf, runId, inReview, homeFolders, foldersOf,
-    namedFolder, homeFolder, headsOf, folderTop };
+  return { readStart, baseMembers, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack,
+    homeHighlight, runTrack, homeStart, sessionOf, reviewOf, runId, inReview, homeFolders,
+    foldersOf, namedFolder, homeFolder, headsOf, folderTop };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

@@ -22,7 +22,10 @@
 // results cannot be proved. A record of a second run is never a first record. A criterion with a
 // demo check reads the newest demo-evidence of the scenario with that title, which counts only when
 // a Record demos session pushed it and, for a film or pictures, its media version
-// (lib/demo-evidence.cjs); its proof is that film, or the last reached picture.
+// (lib/demo-evidence.cjs); its proof is that film, or the last reached picture. A criterion
+// with the check Person has the state person, which a member judges: its proof is the film, else
+// each reached picture, of each scenario of the approved demo scenarios that shows it, and with
+// none the line "No picture or film shows it." (forPerson of lib/demo-evidence.cjs).
 // failed_scenarios has each scenario whose newest demo-evidence that counts on that commit did
 // not pass, with the cause, also one that no criterion rests on. The rows
 // are judged against the version of the acceptance criteria that the lock that qory ran locks,
@@ -38,7 +41,12 @@
 // model families are those of the models in Build's ledger, and of the Verify reviewers: the
 // model: line of their agent files, else the model of the settings.json in the plugin folder
 // or beside it, else unknown; on Codex, the model of their agents/<agent>.toml, else of
-// config.toml; as lib/models.cjs reads them.
+// config.toml; as lib/models.cjs reads them. Both files have sensitive_areas, each sensitive
+// area that the change of each folder of the run touches, from its base in inputs.json of the
+// harness home, with its files, and no such member when it touches none
+// (lib/sensitive-areas.cjs). With no base, or a checkout that lacks it,
+// matrix writes nothing and exits 3 with the first line "End the run: the sensitive areas of
+// the change are unknown.", a fault of the run.
 // matrix --no-criteria writes both for a work item with no acceptance criteria
 // (changeDescription of lib/build.cjs), which has no lock: matrix is empty.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
@@ -71,7 +79,7 @@ function familyOf(id) {
 module.exports = (lib) => {
   const { pull } = lib.lockReader;
   const { Context, MATRIX_RECORD, Missing, agentModel, approvedNumber, artifactFolder, byDemo,
-    cut, criteriaVersion, failedScenarios, isObject, liveLocks, lockDoc, parseJson,
+    cut, criteriaVersion, failedScenarios, forPerson, isObject, liveLocks, lockDoc, parseJson,
     writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
@@ -91,6 +99,7 @@ module.exports = (lib) => {
 
   const secondRuns = require('../lib/second-run.cjs')(lib);
   const starts = require('../lib/start.cjs')(lib);
+  const { touchedAreas } = require('../lib/sensitive-areas.cjs')(lib);
 
   // The evidence of a criterion with the check Tests that is not met, for the member.
   const TEXT = { app: 'The app did not start.',
@@ -224,21 +233,35 @@ module.exports = (lib) => {
     return { runId, root, top, commit, pulled };
   }
 
+  // sensitive returns { sensitive_areas } of the change of each folder of the run, from its
+  // base in inputs.json of the harness home, the working folder to commit, or {} when it
+  // touches no sensitive area (lib/sensitive-areas.cjs). A base that is not there exits 3 with
+  // the fault of the areas: no area may be left out.
+  function sensitive(io, { root, top, commit }) {
+    const { inputs } = starts.homeStart(io, undefined, undefined, 'matrix');
+    const touched = touchedAreas(io, { inputs, qory: starts.homeQory(io, 'matrix'), root, top,
+      head: commit, need: true });
+    return touched.length ? { sensitive_areas: touched } : {};
+  }
+
   // writeDraft writes verification.json for commit, with the failed scenarios of the evidence
-  // of demos, and its record, for the lock version lock. With no number, the file has no
-  // criteria_version. causes maps a criterion that is not met to the lines of its cause.
-  function writeDraft(io, { root, commit, pulled }, draft) {
+  // of demos and the sensitive areas of the change, and its record, for the lock version lock.
+  // With no number, the file has no criteria_version. causes maps a criterion that is not met to
+  // the lines of its cause.
+  function writeDraft(io, call, draft) {
+    const { root, commit, pulled } = call;
     const { lock, number, matrix, demos, causes = new Map() } = draft;
     const failed = failedScenarios(demos, commit);
+    const areas = sensitive(io, call);
     writeJson(path.join(root, FILE), { target_version: commit,
       ...(number === undefined ? {} : { criteria_version: number }),
       matrix, failed_scenarios: failed,
-      model_families: families(pulled('build-ledger', false), io.plugin, io.env) });
+      model_families: families(pulled('build-ledger', false), io.plugin, io.env), ...areas });
     writeJson(path.join(root, MATRIX_RECORD), { commit, lock,
       matrix: matrix.map(({ criterion, state, evidence, proof }) => ({ criterion, state,
         ...(evidence ? { evidence } : {}), ...(proof ? { proof } : {}),
         ...(causes.has(criterion) ? { cause: causes.get(criterion) } : {}) })),
-      failed_scenarios: failed.map((one) => one.scenario) });
+      failed_scenarios: failed.map((one) => one.scenario), ...areas });
   }
 
   // noCriteria is matrix --no-criteria.
@@ -285,10 +308,19 @@ module.exports = (lib) => {
           : `Version ${approved} is the approved one, not ${number}.`]);
     }
     // The demo evidence is pulled once, for a criterion with a demo check and for the failed
-    // scenarios, before matrix writes a file.
+    // scenarios, before matrix writes a file; with a criterion with the check Person, the
+    // approved demo scenarios first, whose Shows: lines list the scenarios that show it.
     let demos;
     const evidence = () => {
-      if (demos === undefined) demos = pulled('demo-evidence', true);
+      if (demos === undefined) {
+        if (live.some((one) => one.check === 'Person')) {
+          const store = pull(io, 'demo-scenarios', null, 'matrix');
+          const accepted = approvedNumber(new Context(store, 'check', io.home),
+            'demo-scenarios');
+          if (accepted !== null) pull(io, 'demo-scenarios', accepted, 'matrix');
+        }
+        demos = pulled('demo-evidence', true);
+      }
       return demos;
     };
     // Each record counts only with its results in the step results of the run. An app that
@@ -323,9 +355,11 @@ module.exports = (lib) => {
     const causes = new Map();
     for (const criterion of live) {
       const demo = /^Demo: (.+)$/.exec(criterion.check || '');
+      const person = criterion.check === 'Person';
       let got;
-      const first = demo ? null : down('first');
-      if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
+      const first = demo || person ? null : down('first');
+      if (person) got = forPerson(evidence(), criterion.id, commit);
+      else if (demo) got = byDemo(evidence(), demo[1].trim(), commit);
       else if (first) got = { state: 'not_met', text: TEXT.app, causes: [first] };
       else if (record) {
         got = withSecond(byTests(record.checks, criterion.id, locked), runs, record.checks,
@@ -348,10 +382,11 @@ module.exports = (lib) => {
     }
     writeDraft(io, call, { lock: number, number: judged.number, matrix, demos: evidence(),
       causes });
-    const met = matrix.filter((row) => row.state === 'met').length;
+    const count = (state) => matrix.filter((row) => row.state === state).length;
+    const people = count('person') ? `, ${count('person')} for a person to judge` : '';
     io.print(matrix.filter((row) => causes.has(row.criterion)).map((row) =>
       [`Fix ${row.criterion} in Build: ${row.evidence}`, ...causes.get(row.criterion)].join('\n')),
-    `${met} met, ${matrix.length - met} not met at ${commit.slice(0, 8)}.`);
+    `${count('met')} met, ${count('not_met')} not met${people} at ${commit.slice(0, 8)}.`);
     return 0;
   }
 

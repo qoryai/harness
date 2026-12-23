@@ -149,11 +149,11 @@ process:
           name: Verify
           description: >-
             Agents record each demo scenario as a demo video or pictures, run the acceptance
-            checks from Build, and mark each acceptance criterion Met or Not met. When
-            Verify finds a failure, the work item returns to Build, at most 2 times for the
-            same failure. The stage changes no code. It ends with the verification and the
-            recorded demos. On the Fast track, no agent runs here: you check and approve the
-            change.
+            checks from Build, and mark each acceptance criterion Met, Not met, or yours to
+            judge. When Verify finds a failure, the work item returns to Build, at most 2
+            times for the same failure. The stage changes no code. It ends with the
+            verification and the recorded demos. On the Fast track, no agent runs here: you
+            check and approve the change.
           shared_run: true
           inputs:
             - type: pull-request

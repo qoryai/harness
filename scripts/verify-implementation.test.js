@@ -291,7 +291,7 @@ test('checking-tampering sorts it.only as blocking, and judging-criteria reads d
 test('judging-criteria lowers a state, never raises one, and states the quote form', () => {
   const text = read('skills', 'judging-criteria', 'SKILL.md');
   assert.match(text, /You lower a state and never raise one\./);
-  assert.match(text, /A row with `not_met` stays as it is/);
+  assert.match(text, /A row with `not_met` or `person` stays as it is/);
   assert.match(text, /The finding is `blocking`/);
   assert.match(text, /`AC-3, "The reply states that\s+support is closed on 25 December"`/);
   // The sections that have no place in the JSON are gone.
@@ -566,8 +566,9 @@ const listing = (type, name, versions) => ({ type, name, stage_id: 'st_6ns22c4pa
 // its scenario, and with a film or pictures names version 1 of its demo-video or screenshot as
 // media; index.json lists both as pushed by a Record demos session (RECORDED). forge changes
 // the local store after the copy, as an agent can, and down lists the types that the fake qory cannot
-// pull. lock changes the fields of the lock, and start the members of qory in inputs.json;
-// home false writes no inputs.json. second is the record of the second run after the
+// pull. lock changes the fields of the lock, and start the members of qory in inputs.json,
+// whose branch_base is the commit; home false writes no inputs.json. files adds to the commit a
+// file of each path, with its text. second is the record of the second run after the
 // records: by default one that ran no check again, for the newest record of this run, lock 1
 // and the commit, with the base and the build plan that it read; an object changes its
 // fields, a list adds one record for each, oldest first, and false leaves it out. The folder of
@@ -577,12 +578,13 @@ const listing = (type, name, versions) => ({ type, name, stage_id: 'st_6ns22c4pa
 // members of source changed, or is missing when source is null.
 function work({ records = [], ledger = null, evidence = {}, plugin = layout(), forge = null,
   down = [], second = {}, lock = {}, start = {}, home = true, served = null, launch = null,
-  lean = false, results = true, source = {} } = {}) {
+  lean = false, results = true, source = {}, files = {} } = {}) {
   const dir = next('work');
   fs.mkdirSync(dir, { recursive: true });
   const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args]);
   git('init', '-q');
   write(path.join(dir, 'a.txt'), 'a\n');
+  for (const [file, text] of Object.entries(files)) write(path.join(dir, file), text);
   git('add', '-A');
   git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'start');
   const commit = COMMIT(dir);
@@ -633,6 +635,7 @@ function work({ records = [], ledger = null, evidence = {}, plugin = layout(), f
   if (home) {
     write(path.join(harness, 'inputs.json'), { qory: { run_id: 'run_1', harness_extensions: {},
       start_commits: [{ path: dir, commit }], start_artifacts: launched, step_results: steps,
+      branch_base: { commit, tree: git('rev-parse', `${commit}^{tree}`).toString().trim() },
       ...start } });
   }
   const server = next('server');
@@ -873,6 +876,104 @@ test('matrix: a failed locked check or a failed demo is not met, and the draft p
     /^Put "scenario-9" back in failed_scenarios of verification\.json, or run matrix again\.$/m);
 });
 
+// asPerson returns a served of work that plans ac-3 as Person in the criteria, and stores the
+// testdata's demo scenarios as version 1, approved, with the line Shows: ac-1, ac-2 of
+// scenario-1 as shows. scenario-2 shows ac-3.
+const asPerson = (shows = 'Shows: ac-1, ac-2') => (store) => {
+  const file = path.join(store, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  doc.criteria.find((one) => one.id === 'ac-3').check = 'Person';
+  write(file, doc);
+  write(path.join(store, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md'), fs.readFileSync(
+    path.join(TESTDATA, 'demo-scenarios.md'), 'utf8').replace('Shows: ac-1, ac-2', shows));
+  const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+  index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version = 'av_demo1';
+  write(path.join(store, 'index.json'), index);
+};
+const PICTURES_2 = [1, 2].map((step) => ({ type: 'screenshot',
+  file: `scenario-2-step-${step}.png` }));
+
+test('matrix: a criterion with the check Person has the state person, with the film or each ' +
+  'picture of the scenarios that show it', () => {
+  const records = [{ checks: [check('ac-4', 'green')] }];
+  const wk = work({ records, evidence: DEMO_1, served: asPerson() });
+  const got = matrix(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  // A person row is neither met nor not met, and has no line for Build.
+  assert.deepEqual(got.lines,
+    [`3 met, 0 not met, 1 for a person to judge at ${wk.commit.slice(0, 8)}.`]);
+  const doc = verification(wk);
+  assert.deepEqual(rows(doc)[2], ['ac-3', 'person', undefined, PICTURES_2]);
+  assert.deepEqual(recordOf(wk).matrix[2], doc.matrix[2]);
+  // matrix pulls the demo scenarios, whose Shows: lines name the scenarios of ac-3.
+  assert.ok(fs.readFileSync(`${wk.bin}.pulls`, 'utf8').includes('demo-scenarios'));
+  const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  assert.match(checked.err, /; 0 findings\./);
+  // Each scenario that shows it gives its proof, in the order of the scenarios; a scenario that
+  // failed gives it too, and the row stays person.
+  // Catches: a person row that a failed demo makes not met, which sends the item back.
+  const failed = { ...DEMO_1, 'scenario-2': { ...DEMO_1['scenario-2'], verdict: 'failed',
+    steps: [{ step: 1, verdict: 'passed', frames: [{ at: 'reached',
+      file: 'scenario-2-step-1.png' }] }, { step: 2, verdict: 'failed', finding: 'No text.' }] } };
+  const two = work({ records, evidence: failed, served: asPerson('Shows: ac-1, ac-2, ac-3') });
+  assert.equal(matrix(two).status, 0);
+  assert.deepEqual(rows(verification(two))[2], ['ac-3', 'person', undefined,
+    [...FILM_1, PICTURES_2[0]]]);
+  assert.deepEqual(verification(two).failed_scenarios.map((one) => one.scenario), ['scenario-2']);
+  // With no film or picture of a scenario that shows it, the row has the line for the member.
+  // Catches: a fault of the run for a criterion that a member judges anyway.
+  const none = work({ records, evidence: { 'scenario-1': DEMO_1['scenario-1'] },
+    served: asPerson() });
+  assert.equal(matrix(none).status, 0);
+  assert.deepEqual(rows(verification(none))[2], ['ac-3', 'person',
+    'No picture or film shows it.']);
+  // Evidence of another commit, evidence that Record demos did not push, and demo scenarios
+  // that no member approved give no proof.
+  // Catches: a picture of an older commit, or one that a Verify session pushed, as the proof.
+  const unproved = (wk) => {
+    assert.equal(matrix(wk).status, 0);
+    assert.deepEqual(rows(verification(wk))[2], ['ac-3', 'person',
+      'No picture or film shows it.']);
+  };
+  unproved(work({ records, served: asPerson(), evidence: { ...DEMO_1,
+    'scenario-2': { ...DEMO_1['scenario-2'], commit: OTHER } } }));
+  unproved(work({ records, evidence: DEMO_1, served: (store) => {
+    asPerson()(store);
+    const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+    index.artifacts.find((one) => one.type === 'demo-evidence' && one.name === 'scenario-2')
+      .versions[0].writer = { ...RECORDED, workflow: 'verify-implementation' };
+    write(path.join(store, 'index.json'), index);
+  } }));
+  unproved(work({ records, evidence: DEMO_1, served: (store) => {
+    asPerson()(store);
+    const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+    index.artifacts.find((one) => one.type === 'demo-scenarios').approved_version = null;
+    write(path.join(store, 'index.json'), index);
+  } }));
+  // A work item with no demo scenarios at all, as when no criterion is planned as a demo.
+  // Catches: a fault of the run for demo scenarios that do not exist.
+  const bare = work({ records, evidence: DEMO_1, served: (store) => {
+    asPerson()(store);
+    fs.rmSync(path.join(store, 'demo-scenarios'), { recursive: true });
+    const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+    index.artifacts = index.artifacts.filter((one) => one.type !== 'demo-scenarios');
+    write(path.join(store, 'index.json'), index);
+  } });
+  const plain = matrix(bare);
+  assert.equal(plain.status, 0, plain.out + plain.err);
+  assert.deepEqual(rows(verification(bare))[2], ['ac-3', 'person',
+    'No picture or film shows it.']);
+  // A Shows: line forged in the local store counts for nothing: matrix reads the run's.
+  const forged = work({ records, evidence: DEMO_1, served: asPerson(), forge: (store) => {
+    write(path.join(store, 'demo-scenarios', 'main', 'v1', 'demo-scenarios.md'),
+      fs.readFileSync(path.join(TESTDATA, 'demo-scenarios.md'), 'utf8')
+        .replace('Shows: ac-1, ac-2', 'Shows: ac-1, ac-2, ac-3'));
+  } });
+  assert.equal(matrix(forged).status, 0);
+  assert.deepEqual(rows(verification(forged))[2], ['ac-3', 'person', undefined, PICTURES_2]);
+});
+
 test('matrix: a locked check that ran out of time is not met', () => {
   // Catches: a timeout of the code under test sent to a member as a fault of the run.
   const wk = work({ records: [{ state: 'red', checks: [check('ac-4', 'red',
@@ -1100,9 +1201,12 @@ test('matrix: a second run whose base differs from the base of the lock is a fau
     const wk = work({ ...green, lock });
     fs.mkdirSync(path.join(wk.dir, further), { recursive: true });
     const { commit } = wk;
+    const { branch_base: cut } = JSON.parse(fs.readFileSync(path.join(wk.home, 'inputs.json'),
+      'utf8')).qory;
     write(path.join(wk.home, 'inputs.json'), { qory: { run_id: 'run_1', harness_extensions: {},
       start_commits: [{ path: wk.dir, commit }, { path: path.join(wk.dir, further),
-        commit: 'c'.repeat(40) }], start_artifacts: wk.launched, step_results: wk.steps } });
+        commit: 'c'.repeat(40) }], start_artifacts: wk.launched, step_results: wk.steps,
+      branch_base: cut } });
     // The record of the second run, the newest, read base for the further repository.
     const runs = path.join(wk.store, '.reports', 'runs');
     const name = fs.readdirSync(runs).sort().pop();
@@ -1964,6 +2068,107 @@ const takenIn = (change = () => {}) => (store) => {
 const noSteps = { source: null, start: { step_results: undefined } };
 const bare = (wk) => call(wk, ['matrix', '--no-criteria']);
 
+// treeOf returns the id of a tree of the checkout dir with a file of each path of files, with its
+// text, made in an index of its own, so that no commit and no file of the checkout changes.
+function treeOf(dir, files) {
+  const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, '.git', 'other-index') };
+  const git = (args, input) => childProcess.execFileSync('git', ['-C', dir, ...args],
+    { env, input, encoding: 'utf8' }).trim();
+  git(['read-tree', '--empty']);
+  for (const [file, text] of Object.entries(files)) {
+    const blob = git(['hash-object', '-w', '--stdin'], text);
+    git(['update-index', '--add', '--cacheinfo', `100644,${blob},${file}`]);
+  }
+  return git(['write-tree']);
+}
+
+// baseAt sets qory.branch_base of the inputs.json of wk to the commit of wk with tree.
+function baseAt(wk, tree) {
+  const file = path.join(wk.home, 'inputs.json');
+  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  inputs.qory.branch_base = { commit: wk.commit, tree };
+  write(file, inputs);
+}
+
+test('matrix: the sensitive areas of the change from qory.branch_base, with their files', () => {
+  // The branch renamed a migration and added package.json and a guide since its base.
+  const files = { 'db/migrations/0042_orders.sql': 'create table orders();\n',
+    'docs/guide.md': '# Guide\n', 'package.json': '{}\n' };
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1, files });
+  baseAt(wk, treeOf(wk.dir, { 'a.txt': 'a\n',
+    'db/migrations/0041_orders.sql': 'create table orders();\n' }));
+  assert.equal(matrix(wk).status, 0);
+  // Both paths of the rename; the guide is in no area. The areas are in the order of the list.
+  const areas = [{ area: 'migrations and data models',
+    files: ['db/migrations/0041_orders.sql', 'db/migrations/0042_orders.sql'] },
+  { area: 'dependencies', files: ['package.json'] }];
+  assert.deepEqual(verification(wk).sensitive_areas, areas);
+  assert.deepEqual(recordOf(wk).sensitive_areas, areas);
+  const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
+  assert.equal(checked.status, 0, checked.out + checked.err);
+  // The areas of the repository: qory.yaml removes dependencies and adds an area of the guide.
+  // Catches: the areas of short-path.json alone, with no change of the repository.
+  const changed = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    files, start: { harness_extensions: { 'software-factory': {
+      remove_sensitive_areas: ['dependencies'],
+      add_sensitive_areas: [{ name: 'guides', patterns: ['docs/**'] }] } } } });
+  baseAt(changed, treeOf(changed.dir, { 'a.txt': 'a\n' }));
+  assert.equal(matrix(changed).status, 0);
+  assert.deepEqual(verification(changed).sensitive_areas, [
+    { area: 'migrations and data models', files: ['db/migrations/0042_orders.sql'] },
+    { area: 'guides', files: ['docs/guide.md'] }]);
+  // With no qory.branch_base, or a checkout that lacks its tree, the changed files are
+  // unknown: matrix writes nothing, and the session stops the run with the first line.
+  // Catches: a verification with no areas because the base was missing.
+  const faultOfAreas = (wk) => {
+    const got = matrix(wk);
+    assert.equal(got.status, 3, got.out + got.err);
+    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+    const lines = (got.out + got.err).split('\n');
+    assert.equal(lines[0], 'End the run: the sensitive areas of the change are unknown.');
+    return lines[1];
+  };
+  assert.equal(faultOfAreas(work({ records: [{ checks: [check('ac-4', 'green')] }],
+    evidence: DEMO_1, files, start: { branch_base: undefined } })),
+  '  qory wrote no qory.branch_base.');
+  const lacking = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    files });
+  baseAt(lacking, 'e'.repeat(40));
+  assert.equal(faultOfAreas(lacking), '  The checkout lacks eeeeeeeeeeee, where the work ' +
+    'branch was cut.');
+});
+
+test('matrix: the files of a folder of qory.change_requests are named <name>: <path>', () => {
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  const folder = '.qory/change-requests/web';
+  const dir = path.join(wk.dir, folder);
+  fs.mkdirSync(dir, { recursive: true });
+  const git = (...args) => childProcess.execFileSync('git', ['-C', dir, ...args],
+    { encoding: 'utf8' }).trim();
+  git('init', '-q');
+  write(path.join(dir, 'package.json'), '{}\n');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'web');
+  const file = path.join(wk.home, 'inputs.json');
+  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const entry = { why: 'named', name: 'web', folder, branch_base: { commit: git('rev-parse',
+    'HEAD'), tree: treeOf(dir, { 'README.md': '# Web\n' }) } };
+  inputs.qory.change_requests = [entry];
+  write(file, inputs);
+  assert.equal(matrix(wk).status, 0);
+  // Catches: the areas of the working folder alone.
+  assert.deepEqual(verification(wk).sensitive_areas, [{ area: 'dependencies',
+    files: ['web: package.json'] }]);
+  // A folder with no branch_base of its own is a fault too.
+  delete entry.branch_base;
+  write(file, inputs);
+  const got = matrix(wk);
+  assert.equal(got.status, 3);
+  assert.deepEqual((got.out + got.err).split('\n').slice(0, 2), ['End the run: the sensitive ' +
+    'areas of the change are unknown.', `  qory wrote no branch_base for ${folder} in ` +
+    'qory.change_requests.']);
+});
+
 test('matrix: a work item with no criteria gets a verification with empty lists', () => {
   // The run has no step results: with no lock, qory runs no check before the session.
   const wk = work({ ...noSteps, served: takenIn() });
@@ -1980,6 +2185,16 @@ test('matrix: a work item with no criteria gets a verification with empty lists'
   // The draft passes the check in the session.
   const checked = call(wk, ['check', 'verification', path.join(wk.store, 'verification.json')]);
   assert.equal(checked.status, 0, checked.out + checked.err);
+});
+
+test('matrix: with no criteria, the verification has the sensitive areas too', () => {
+  const wk = work({ ...noSteps, served: takenIn(), files: { 'package.json': '{}\n' } });
+  baseAt(wk, treeOf(wk.dir, { 'a.txt': 'a\n' }));
+  assert.equal(call(wk, ['resume']).status, 0);
+  assert.equal(bare(wk).status, 0);
+  const areas = [{ area: 'dependencies', files: ['package.json'] }];
+  assert.deepEqual(verification(wk).sensitive_areas, areas);
+  assert.deepEqual(recordOf(wk).sensitive_areas, areas);
 });
 
 test('matrix: with no criteria, a failed demo is still in failed_scenarios', () => {
