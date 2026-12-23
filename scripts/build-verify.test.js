@@ -46,11 +46,29 @@ const CUSTOM_JSON_TYPES = JSON_TYPES.filter((type) => type !== 'verification');
 const AGENT_TYPES = ['build-plan', 'build-ledger', 'acceptance-lock', 'demo-script',
   'demo-evidence'];
 const C1 = '5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e';
-const C2 = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+// C2, the commit of each lock, is the HEAD of LOCK_HEAD.
+const C2 = 'f0dd3d49487e82733743f688c9094f12e56f0eeb';
 const H = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const T = '2026-11-15T10:00:00Z';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'build-verify-test-')));
+// LOCK_HEAD is the working folder of each check of an acceptance lock: a repository whose HEAD
+// is C2, a commit with no files. The check holds the kept checks of a lock only when HEAD
+// descends from the commit of that lock.
+const LOCK_HEAD = (() => {
+  const { execFileSync } = require('node:child_process');
+  const folder = path.join(tmp, 'lock-head');
+  execFileSync('git', ['init', '-q', folder]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL:
+    'sam@example.com', GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com',
+  GIT_AUTHOR_DATE: '2026-11-15T09:00:00Z', GIT_COMMITTER_DATE: '2026-11-15T09:00:00Z' };
+  const made = execFileSync('git', ['-C', folder, '-c', 'commit.gpgSign=false', 'commit-tree',
+    '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'The commit of the lock'],
+  { env, encoding: 'utf8' }).trim();
+  assert.equal(made, C2);
+  execFileSync('git', ['-C', folder, 'update-ref', 'HEAD', C2]);
+  return folder;
+})();
 // HOME_PLUGIN is the plugin folder of a home with the modules core and software-factory, whose
 // readers read the Result formats of a build plan, and browser-screens, the demo surface; no
 // other module adds its files.
@@ -677,7 +695,7 @@ function check(root, type, ...files) {
 
 function checkBare(root, type, ...files) {
   for (const [name, value] of files) write(root, name, value);
-  return { ...call({ cwd: tmp, artifacts: [root] },
+  return { ...call({ cwd: type === 'acceptance-lock' ? LOCK_HEAD : tmp, artifacts: [root] },
     ['check', type, ...files.map(([name]) => path.join(root, name))]), type, root,
   locks: lockedVersion(files) };
 }
