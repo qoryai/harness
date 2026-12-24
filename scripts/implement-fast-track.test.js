@@ -87,11 +87,11 @@ test('the session reads the approved proposal, starts the developer once and com
     'the first line of `## Track`', '`findings open <in>/open-findings.json`',
     'Each line `Fix first: <id>` or `Left unfixed: <id>` is one finding.',
     '`<skill folder>/checks.cjs feedback points`',
-    '`<skill folder>/checks.cjs film pages --due --inputs <inputs>`', 'do "The step".',
+    '`<skill folder>/checks.cjs film pages --way start --inputs <inputs>`', 'Do "The step".',
     'Do "A point of feedback" for each open point of step 4',
-    'When each step of 6 and 7 replayed and a picture was due in step 5, do "The pictures ' +
-    'alone".',
-    'Do "The submission", then "The end".');
+    '`<skill folder>/checks.cjs film pages --way end --inputs <inputs>`. When it prints "Way: ' +
+    'pictures", do "The pictures alone". After that, and after any other line or exit, do ' +
+    '"The submission", then "The end".');
   // The developer gets each open finding with its problem and its proof.
   contains(section(WORKFLOW, 'The step'), 'For each open finding, also pass its `Fix first:` ' +
     'or `Left unfixed:` line with its `Problem:` and `Proof:` lines, its `replies` and ' +
@@ -101,16 +101,13 @@ test('the session reads the approved proposal, starts the developer once and com
   // point.
   contains(order, 'Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: ' +
     'p<N>: <change>` is one open point of feedback');
-  // With the change built and no open point or finding, the session starts nothing.
-  contains(order, 'When `<folder>/.reports/build-ledger.json` has a row `small-change` with ' +
-    'the `state` `done` after its newest done row `revert` that qory pushed, and step 4 found ' +
-    'nothing open:');
-  contains(order, 'With no picture due and no finding in step 3, start no agent and begin no ' +
-    'step. Do steps 2 to 4 of "The submission", then "The end".');
-  // With only a picture missing, the session starts no developer.
-  contains(order, 'With a picture due, and no finding in step 3 but those `from criterion ' +
-    '<ac-N>` with an `<ac-N>` of that first line, and those `from report-<role>` beside one, ' +
-    'do "The pictures alone"');
+  // The script decides the way, so the skill has one line of it per way and no record to weigh.
+  inOrder(order, 'Its one line is the way of this session:', '"Way: build": go on with step 6.',
+    '"Way: pictures": do "The pictures alone", then steps 2 to 4 of "The submission", then ' +
+    '"The end", and none of steps 6 to 8.',
+    '"Way: report": start no agent and begin no step. Do steps 2 to 4 of "The submission", ' +
+    'then "The end", and none of steps 6 to 8.');
+  assert.doesNotMatch(oneLine(order), /build-ledger\.json|picture (?:is |was )?due/i);
   const alone = section(WORKFLOW, 'The pictures alone');
   inOrder(alone, 'Start no agent, change no file', '`step begin small-change ' +
     'implement-fast-track --inputs <inputs> --notes <file>...`', '`<folder>/.reports/ledger.json`',
@@ -278,43 +275,34 @@ test('the session writes the short build report after the step, checks it and pu
 test('a change that shows on a screen never stops the run, and the session takes pictures of a criterion or a screen file', () => {
   const text = section(WORKFLOW, 'Pictures');
   contains(text, 'No exit of a call of this section ends the run or fails the step.');
-  inOrder(text, 'At the first step of this session, remove `<folder>/.film/pages/`.',
-    // A criterion with no picture needs no screen file: the script lists it and its pages.
+  inOrder(text, 'In the first step of this session, remove `<folder>/.film/pages/`.',
+    // The script alone decides what to film.
     'Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`',
     'and, when a developer ran in this step, `--report <file>` for its report.',
-    'With a first line that starts with "Picture due:", go on with step 3.',
-    'With one that starts with "Pictured:", skip the rest of this section.',
-    '`git -c core.quotePath=false diff --name-only --no-renames <base>`',
-    // The pictures show the whole change, so a later step that changes no page keeps them.
-    '`<base>` is the `base` of the first row of `steps`',
-    'Run `<skill folder>/checks.cjs screens --inputs <inputs> --files ' +
-    '<folder>/.notes/step-files.txt`.',
-    'With a last line that ends with "with no demo criterion.", go on with step 3.',
-    'With another last line, exit 0 and a folder of the change not read yet,',
-    // screens reads a path with no name as one of the working folder.
-    'each path with `<name>: ` before it,',
-    'Take the pages of the line `Pages:` that step 1 printed.',
-    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder ' +
-    '<name>` for a folder of the change whose section of the proposal has the `serve` row, ' +
-    'with those pages',
-    'and a tool timeout of at least 600 s.',
+    'With "Pages: none: <reason>", write',
+    'With an exit other than 0, write',
+    'Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of ' +
+    'that last line',
+    'with `--folder <name>` for a folder of the change whose section of the proposal has the ' +
+    '`serve` row, and with a tool timeout of at least 600 s.',
     '<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png',
     'With 4, push no more; with another failure, push again, at most twice more. After a push ' +
     'that exits with 4, or a third push that fails, remove `<folder>/.film/pages/`');
   // Each picture that is not taken has its reason in the output of the session.
-  for (const line of ['"The run took no picture of the changed pages: " and the last line of ' +
-    '`screens` with 0, or its first line, in your output',
-    '"The run took no picture of the changed pages: no criterion and no report has the ' +
-    'address of a page."',
-    '"The run took no picture of the changed pages: " and the first line of ' +
-    '`film pages` in your output', '"The run took pictures of the changed pages and could not ' +
+  for (const line of ['write "Pictures: <reason>" in your output, and end this section', '"The run took no picture of the changed pages: " and its first ' +
+    'line in your output, and end this section', '"The run took pictures of the changed pages and could not ' +
     'push them: "']) {
     contains(text, line);
   }
+  // The section has no way to choose: no step sends the session to another one, and it names
+  // neither screens nor the first line of --due.
+  assert.doesNotMatch(oneLine(text), /\bscreens\b|go on with|skip|step-files|Pictured|Picture due/);
   assert.doesNotMatch(oneLine(WORKFLOW), /takes? no picture yet|has no `serve` row/);
   contains(agent('software-developer'), 'so that the session runs `film pages` for them');
   // The section "Failures" ends the run on an exit 2, 3 or 4 of the checks script, and lists
   // the calls of "Pictures" as the exception.
+  contains(section(WORKFLOW, 'Failures'), 'an exit of the checks script with 2, 3 or 4, but in ' +
+    '"Pictures" and in step 8 of "The order of the run", end the run');
   // No rule of the skill ends the run on a changed screen, and none asks for a demo scenario.
   assert.doesNotMatch(WORKFLOW, /demo scenario|mockup/i);
   assert.doesNotMatch(section(WORKFLOW, 'A step that fails'), /screen|page|picture/i);
@@ -614,8 +602,7 @@ fs.copyFileSync(path.join(SOFTWARE, 'process.yaml'), path.join(PLUGIN, 'process.
 // and qory.run_id to the run, call.run, and writes the same bytes to inputs.json of the home
 // of the plugin: HOME, or the folder above w.plugin, the harness home that screenPlugin makes.
 let runs = 0;
-function session(w) {
-  const run = `run-${++runs}`;
+function session(w, run = `run-${++runs}`) {
   const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: run,
     PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   const outbox = path.join(w.repo, '.qory/outbox', run);
@@ -1755,30 +1742,15 @@ fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: tr
 const PICTURES = { runner: PAGES_RUNNER, browsers: [process.execPath] };
 
 // pictures does "Pictures" of the skill, with written, the developer's report of the step, or
-// none: film pages --due, then with no criterion to show screens on the paths that the change
-// changed since the base of the first row, then film pages of the pages that --due lists and the
-// push. It returns the result of each call that ran, and pushed, the arguments of step end.
+// none: film pages --due, then film pages of the pages that it lists, and the push. It returns
+// the result of each call that ran, and pushed, the arguments of step end.
 function pictures(w, call, written) {
   fs.rmSync(path.join(w.artifacts, '.film', 'pages'), { recursive: true, force: true });
   const got = { pushed: [], due: call('film', 'pages', '--due', ...I(w),
     ...(written ? ['--report', written] : [])) };
   assert.equal(got.due.status, 0, got.due.out + got.due.err);
-  if (got.due.lines[0].startsWith('Pictured:')) return got;
-  if (!got.due.lines[0].startsWith('Picture due:')) {
-    const ledger = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'));
-    const quoted = ['-c', 'core.quotePath=false'];
-    const listed = [git(w.repo, w.env, ...quoted, 'diff', '--name-only', '--no-renames',
-      ledger.steps[0].base),
-      git(w.repo, w.env, ...quoted, 'ls-files', '--others', '--exclude-standard')]
-      .filter(Boolean).join('\n');
-    const file = path.join(w.artifacts, '.notes', 'step-files.txt');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${listed}\n`);
-    got.screens = call('screens', ...I(w), '--files', file);
-    if (!/ with no demo criterion\.$/.test(got.screens.lines.at(-1) || '')) return got;
-  }
   const pages = got.due.lines.at(-1).replace(/^Pages: /, '').split(' ');
-  if (pages[0] === 'none') return got;
+  if (pages[0] === 'none:') return got;
   got.film = call('film', 'pages', ...pages, ...I(w));
   if (got.film.status !== 0) return got;
   const folder = path.join(w.artifacts, '.film', 'pages');
@@ -1814,11 +1786,9 @@ test('a fast-track change with a screen file: the session takes pictures of its 
   assert.equal(begin(w, call).status, 0);
   const written = changed(w, call, LABELS, '/orders, /settings');
   const got = pictures(w, call, written);
-  // The fast track has no build plan, so screens lists each screen file of the change.
-  assert.equal(got.screens.status, 0, got.screens.out + got.screens.err);
-  assert.deepEqual(got.screens.lines.slice(0, 2).sort(), [
-    'needs a demo criterion for a screen change: locales/de.json',
-    'needs a demo criterion for a screen change: locales/en.json']);
+  // No criterion needs a picture, so the screen files of the change decide.
+  assert.deepEqual(got.due.lines, ['Picture due: 2 changed screen files.',
+    'Pages: /orders /settings']);
   // film pages reads the serve row and the App address of the approved proposal.
   assert.equal(got.film.status, 0, got.film.out + got.film.err);
   assert.equal(got.film.lines.at(-1), 'Took 6 pictures of 2 pages in .film/pages/ at 360, ' +
@@ -1915,7 +1885,7 @@ test('a session that takes no picture lists none, also with pictures that an ear
   }
   fs.writeFileSync(path.join(stale, 'pages.json'), JSON.stringify({ paths: ['/orders'] }));
   const written = changed(w, call, LABELS, '/orders');
-  assert.equal(pictures(w, call, written).screens.status, 0);
+  assert.deepEqual(Object.keys(pictures(w, call, written)), ['pushed', 'due']);
   assert.equal(fs.existsSync(stale), false);
   assert.doesNotMatch(finish(w, call, written), PICTURE_LINE);
 });
@@ -1953,9 +1923,9 @@ test('a fast-track change with no screen file takes no pictures', () => {
   assert.equal(begin(w, call).status, 0);
   const written = changed(w, call, LABELS, '/orders');
   const got = pictures(w, call, written);
-  assert.equal(got.screens.status, 0, got.screens.out + got.screens.err);
-  assert.deepEqual(got.screens.lines, ['Passed: no screen file among 2 changed files.']);
-  assert.deepEqual(Object.keys(got), ['pushed', 'due', 'screens']);
+  assert.deepEqual(got.due.lines, ['Pages: none: no criterion needs a picture, and no screen ' +
+    'file among 2 changed files.']);
+  assert.deepEqual(Object.keys(got), ['pushed', 'due']);
   assert.equal(fs.existsSync(path.join(w.artifacts, '.film')), false);
   assert.doesNotMatch(finish(w, call, written), PICTURE_LINE);
 });
@@ -1969,7 +1939,6 @@ test('a picture that cannot be taken ends nothing, and the build report lists no
   assert.equal(begin(w, call).status, 0);
   const written = changed(w, call, LABELS, '/orders');
   const got = pictures(w, call, written);
-  assert.equal(got.screens.status, 0);
   assert.equal(got.film.status, 3, got.film.out + got.film.err);
   assert.equal(`${got.film.out}${got.film.err}`.split('\n')[0], 'Add a serve row with a ' +
     'command to ## Commands of the proposal, then get it approved.');
@@ -2128,12 +2097,13 @@ test('the type screenshot accepts the pictures of pages, and still checks those 
 // laterSession returns a session of w that starts after a push: as qory does before each
 // session, it writes the head, the newest commit that it pushed, as the start commit of the
 // inputs.
-function laterSession(w) {
+// With run, the run of an earlier session, it is a later session of that run.
+function laterSession(w, run) {
   const data = JSON.parse(read(w.inputs));
   const head = git(w.repo, w.env, 'rev-parse', 'HEAD');
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
     start_commits: [{ path: w.repo, commit: head }] } }));
-  return session(w);
+  return session(w, run);
 }
 
 // openFinding writes open-findings.json of the inputs folder of w with one blocking finding of
@@ -2334,6 +2304,16 @@ const due = (w, call, ...more) => {
   assert.equal(got.status, 0, got.out + got.err);
   return got.lines;
 };
+const PICTURED = 'Pages: none: the change has the pictures of ac-1.';
+const NO_ADDRESS = 'Pages: none: no criterion and no report has the address of a page.';
+
+// way returns the line of film pages --way at the start or the end of the session.
+const way = (w, call, moment = 'start') => {
+  const got = call('film', 'pages', '--way', moment, ...I(w));
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.equal(got.lines.length, 1, got.out);
+  return got.lines[0];
+};
 const rowsOf = (w) => newest(w, 'build-ledger', 'build-ledger.json').steps;
 
 // alone does "The pictures alone" of the skill with the given files of step 1 of "The step",
@@ -2357,11 +2337,14 @@ function states(w) {
 }
 
 // built builds the change of w in a first session, whose step ends with no picture, and returns
-// the next session, which has no draft of the report.
-function built(w, pages = '/orders') {
+// the next session, of a later run, which has no draft of the report. With take, the session
+// does "Pictures".
+function built(w, pages = '/orders', take = false) {
   const call = session(w);
   assert.equal(begin(w, call).status, 0);
-  finish(w, call, changed(w, call, LABELS, pages));
+  const written = changed(w, call, LABELS, pages);
+  if (take) assert.equal(pictures(w, call, written).film.lines.at(-1), 'Took no pictures of pages.');
+  finish(w, call, written);
   assert.deepEqual(rowsOf(w).map((row) => row.pushed), [undefined]);
   fs.rmSync(path.join(w.artifacts, 'build-report.md'));
   return laterSession(w);
@@ -2374,7 +2357,6 @@ test('a changed file that no screen rule matches still gets the picture of a cri
   const written = changed(w, call, LABELS, '/orders');
   const got = pictures(w, call, written);
   assert.deepEqual(got.due.lines, ['Picture due: ac-1.', 'Pages: /orders']);
-  assert.equal(got.screens, undefined);
   assert.deepEqual(got.pushed, ['--pushed', 'screenshot/pages/1']);
   finish(w, call, written, got.pushed);
   assert.deepEqual(states(w), ['met']);
@@ -2399,29 +2381,78 @@ test('with the change there and nothing open, a session takes only the missing p
   // With the picture at the head, the next session takes nothing again.
   const next = laterSession(w);
   assert.equal(begin(w, next).status, 0);
-  assert.deepEqual(due(w, next), ['Pictured: ac-1, ac-3.', 'Pages: /orders']);
+  assert.deepEqual(due(w, next), ['Pages: none: the change has the pictures of ac-1, ac-3.']);
   assert.deepEqual(Object.keys(pictures(w, next)), ['pushed', 'due']);
   // A change that no commit has yet needs a new picture.
   writeFile(w, 'locales/en.json', EN('Okay'));
   assert.equal(due(w, next)[0], 'Picture due: ac-1, ac-3.');
 });
 
+// unpictured writes open-findings.json as openFinding does, with the finding that the
+// criterion ac-1 is not met for want of a picture, beside one of a reviewer of the report, and
+// returns its path.
+function unpictured(w) {
+  const open = openFinding(w);
+  const data = JSON.parse(read(open));
+  const [first] = data.findings;
+  delete first.file;
+  delete first.line;
+  data.findings = [{ ...first, source: { kind: 'check', name: 'report-tamper-reviewer' } },
+    { ...first, id: 'f2', source: { kind: 'criterion', name: 'ac-1' },
+      point: 'Acceptance criterion ac-1 is not met.', problem: 'No picture shows it.',
+      proof: 'No picture shows it.' }];
+  fs.writeFileSync(open, JSON.stringify(data));
+  return open;
+}
+
+for (const [name, address, take, corrected] of [
+  ['the only address answers 404, and the developer corrects it', '/gone', true, '/orders'],
+  ['the address is right and "Pictures" was left out, and the developer changes nothing',
+    '/orders', false, 'none'],
+]) {
+  test('after a run that took no due picture, a developer runs and the picture is taken: ' +
+    `${name}`, () => {
+    const w = shop(DEMO);
+    built(w, address, take);
+    const commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
+    const call = laterSession(w);
+    const open = unpictured(w);
+    assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+    assert.equal(call('resume').status, 0);
+    assert.equal(way(w, call), 'Way: build');
+    assert.equal(begin(w, call, [open]).status, 0);
+    const written = report(w, 'software-developer', developerReport(w, ['none'], corrected));
+    assert.equal(call('report', 'software-developer', written).status, 0);
+    const got = pictures(w, call, written);
+    assert.deepEqual(got.pushed, ['--pushed', 'screenshot/pages/1'], JSON.stringify(got));
+    // "A session with no commit": the step ends done, with the picture.
+    assert.equal(call('prove', ...I(w)).lines[0], 'The branch already has the change.');
+    const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+      DEVELOPER, ...got.pushed);
+    assert.equal(ended.status, 0, ended.out + ended.err);
+    assert.equal(way(w, call, 'end'), 'Way: submission');
+    assert.deepEqual([rowsOf(w).at(-1).commit, git(w.repo, w.env, 'rev-parse', 'HEAD')],
+      [commit, commit]);
+    assert.deepEqual(states(w), ['met']);
+    // With the picture there, no later session starts a developer for it.
+    fs.rmSync(open);
+    const next = laterSession(w);
+    assert.equal(qory(w, next, 'artifact', 'pull').status, 0);
+    assert.equal(next('resume').status, 0);
+    assert.equal(way(w, next), 'Way: report');
+  });
+}
+
 test('with the change there and its criterion open for want of a picture, a session takes ' +
   'the picture and starts no developer', () => {
   const w = shop(DEMO);
   built(w);
   assert.deepEqual(states(w), ['not_met']);
-  const call = laterSession(w);
-  const open = openFinding(w);
+  // The session of the change is an earlier one of the same run.
+  const call = laterSession(w, rowsOf(w).at(-1).run);
+  const open = unpictured(w);
   const data = JSON.parse(read(open));
-  const text = 'Acceptance criterion ac-1 is not met.';
   const [first] = data.findings;
-  delete first.file;
-  delete first.line;
-  data.findings = [{ ...first, source: { kind: 'check', name: 'report-tamper-reviewer' } },
-    { ...first, id: 'f2', source: { kind: 'criterion', name: 'ac-1' }, point: text,
-      problem: 'No picture shows it.', proof: 'No picture shows it.' }];
-  fs.writeFileSync(open, JSON.stringify(data));
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
   assert.equal(call('resume').status, 0);
   // The two sources that the skill names are in the lines of findings open.
@@ -2429,11 +2460,90 @@ test('with the change there and its criterion open for want of a picture, a sess
   assert.match(lines[0], /^Fix first: f1 \(blocking, from report-tamper-reviewer\): /);
   assert.match(lines[1], /^Fix first: f2 \(blocking, from criterion ac-1\): /);
   assert.deepEqual(due(w, call), ['Picture due: ac-1.', 'Pages: /orders']);
+  assert.equal(way(w, call), 'Way: pictures');
+  // A further finding, also one that a person accepted, is left to build.
+  const both = read(open);
+  fs.writeFileSync(open, JSON.stringify({ ...data, findings: [...data.findings, { ...first,
+    id: 'f3', source: { kind: 'reviewer', name: 'code-reviewer' }, state: 'accepted' }] }));
+  assert.equal(way(w, call), 'Way: build');
+  // A finding of a reviewer of the report beside no criterion of a picture is no picture.
+  fs.writeFileSync(open, JSON.stringify({ ...data, findings: [data.findings[0]] }));
+  assert.equal(way(w, call), 'Way: build');
+  fs.writeFileSync(open, both);
   assert.equal(alone(w, call, open).push.status, 0);
   assert.equal(call('report-build', '--fast', ...I(w)).lines[0], NO_COMMIT);
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ready.status, 0, ready.out + ready.err);
   assert.deepEqual(states(w), ['met']);
+});
+
+test('film pages --way start: build with no change or an open point, pictures, then report', () => {
+  const w = shop(DEMO);
+  const first = session(w);
+  assert.equal(qory(w, first, 'artifact', 'pull').status, 0);
+  assert.equal(first('resume').status, 0);
+  assert.equal(way(w, first), 'Way: build');
+  const call = built(w);
+  const started = (next) => {
+    assert.equal(qory(w, next, 'artifact', 'pull').status, 0);
+    assert.equal(next('resume').status, 0);
+    return way(w, next);
+  };
+  assert.equal(started(call), 'Way: pictures');
+  alone(w, call);
+  assert.equal(started(laterSession(w)), 'Way: report');
+  // An open point is left to build, also with the picture there.
+  sorted(w, 1, OKAY);
+  assert.equal(started(laterSession(w)), 'Way: build');
+  // With no address of a page, a due picture cannot be taken, so nothing is left to do.
+  const bare = shop(DEMO);
+  const next = built(bare, 'none');
+  assert.equal(qory(bare, next, 'artifact', 'pull').status, 0);
+  assert.equal(next('resume').status, 0);
+  assert.deepEqual(due(bare, next), [NO_ADDRESS]);
+  assert.equal(way(bare, next), 'Way: report');
+});
+
+test('film pages --way end: pictures only when each step replayed and a picture is due', () => {
+  const w = shop(DEMO);
+  const call = built(w);
+  const open = openFinding(w);
+  assert.equal(begin(w, call, [open]).status, 0);
+  const written = report(w, 'software-developer', developerReport(w, ['none']));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  assert.equal(call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER).status, 0);
+  // This session ran the step, so it filmed or could not: it takes no second try.
+  assert.equal(way(w, call, 'end'), 'Way: submission');
+  // The next session has the same files, so the step replays and nothing filmed.
+  const next = laterSession(w);
+  assert.match(begin(w, next, [open]).lines.at(-1), /^Replay small-change from pass 2: /);
+  assert.equal(way(w, next), 'Way: build');
+  assert.equal(way(w, next, 'end'), 'Way: pictures');
+  assert.equal(alone(w, next, open).push.status, 0);
+  assert.equal(way(w, next, 'end'), 'Way: submission');
+  // A replay with the picture there goes to the submission.
+  const last = laterSession(w);
+  assert.equal(begin(w, last, [open]).status, 0);
+  assert.equal(way(w, last, 'end'), 'Way: submission');
+});
+
+test('film pages --due finds a changed screen file in another folder of the run', () => {
+  const name = 'web-12-1a2b3c4d';
+  const w = work({ change: `The label "Go" becomes "OK" in \`${name}: locales/en.json\`.` });
+  inFolder(w, name);
+  w.plugin = screenPlugin(true);
+  const call = session(w);
+  assert.equal(begin(w, call).status, 0);
+  assert.deepEqual(due(w, call), ['Pages: none: no criterion needs a picture, and no screen ' +
+    'file among 0 changed files.']);
+  const written = changed(w, call, [[`.qory/change-requests/${name}/locales/en.json`, EN('OK')]],
+    '/orders');
+  const lines = ['Picture due: 1 changed screen file.', 'Pages: /orders'];
+  assert.deepEqual(due(w, call, '--report', written), lines);
+  // A commit of the change leaves it a change of the run.
+  commitChange(w, 'Change the label', path.join(w.repo, '.qory/change-requests', name));
+  assert.deepEqual(due(w, call, '--report', written), lines);
 });
 
 test('a step that changes nothing records the pictures that it pushed', () => {
@@ -2477,12 +2587,15 @@ test('an open finding on what the pictures show makes a session film again, once
   for (const source of [{ kind: 'reviewer', name: 'code-reviewer' },
     { kind: 'criterion', name: 'ac-7' }]) {
     from(source);
-    assert.deepEqual(due(w, next), ['Pictured: ac-1.', 'Pages: /orders'], source.name);
+    assert.deepEqual(due(w, next), [PICTURED], source.name);
+    assert.equal(way(w, next), 'Way: build', source.name);
   }
   for (const source of [{ kind: 'criterion', name: 'ac-1' },
     { kind: 'reviewer', name: 'verification-reviewer' }]) {
     from(source);
     assert.deepEqual(due(w, next), ['Picture due: ac-1.', 'Pages: /orders'], source.name);
+    // Only the finding on the criterion is one of the picture alone.
+    assert.equal(way(w, next), `Way: ${source.kind === 'criterion' ? 'pictures' : 'build'}`);
   }
   assert.equal(begin(w, next, [open]).status, 0);
   const written = report(w, 'software-developer', developerReport(w, ['none'], '/orders/1'));
@@ -2494,7 +2607,7 @@ test('an open finding on what the pictures show makes a session film again, once
   assert.equal(next('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
     DEVELOPER, ...got.pushed).status, 0);
   // The pictures of this run count until Verify judges them.
-  assert.equal(due(w, next)[0], 'Pictured: ac-1.');
+  assert.equal(due(w, next)[0], PICTURED);
   assert.deepEqual(states(w), ['met']);
 });
 
@@ -2539,23 +2652,30 @@ test('film pages --due with no criterion that a picture shows, and with no addre
   none.preflight = PICTURES;
   const first = built(none, '/orders, /settings');
   assert.equal(begin(none, first).status, 0);
-  assert.deepEqual(due(none, first), ['No criterion with the check Demo or Person.',
-    'Pages: /orders /settings']);
+  assert.deepEqual(due(none, first), ['Pages: none: no criterion needs a picture, and no ' +
+    'screen rule matches 2 changed files.']);
   const tests = shop(['Tests']);
   const second = session(tests);
   assert.equal(begin(tests, second).status, 0);
-  assert.deepEqual(due(tests, second), ['No criterion with the check Demo or Person.',
-    'Pages: none']);
+  assert.deepEqual(due(tests, second), ['Pages: none: no criterion needs a picture, and no ' +
+    'screen file among 0 changed files.']);
   const named = shop(DEMO);
   const third = session(named);
   assert.equal(begin(named, third).status, 0);
-  assert.deepEqual(due(named, third), ['Picture due: ac-1.', 'Pages: none']);
+  assert.deepEqual(due(named, third), [NO_ADDRESS]);
+  // A changed screen file needs an address too.
+  named.plugin = screenPlugin(true);
+  approve(named, ['Tests']);
   assert.equal(third('film', 'pages', '--due').status, 2);
   assert.equal(third('film', 'pages', '--due', '/orders', ...I(named)).status, 2);
+  assert.equal(third('film', 'pages', '--way', ...I(named)).status, 2);
+  assert.equal(third('film', 'pages', '--way', 'later', ...I(named)).status, 2);
   // The standard track films its scenarios.
   const standard = work({ track: 'standard' });
-  const got = session(standard)('film', 'pages', '--due', ...I(standard));
-  assert.equal(got.status, 3, got.out + got.err);
+  for (const flag of [['--due'], ['--way', 'start']]) {
+    const got = session(standard)('film', 'pages', ...flag, ...I(standard));
+    assert.equal(got.status, 3, got.out + got.err);
+  }
 });
 
 // The point that analyze-feedback sorts from the note of Request changes, in its first version.
@@ -2588,14 +2708,6 @@ function fixPoint(w, call, id, number, files, reply) {
   return git(w.repo, w.env, 'rev-parse', 'HEAD');
 }
 
-// builtAll is the case of step 5 of "The order of the run" that ends the session at once: a
-// done row small-change in the build ledger of the session, and no open point.
-function builtAll(w, points) {
-  const rows = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json')).steps;
-  return rows.some((row) => row.id === 'small-change' && row.state === 'done') &&
-    !points.length;
-}
-
 test('after Request changes at Verify\'s gate, the next session builds the point as its step fix:p1', () => {
   const w = work();
   const first = passes(w, TEXT_KIND, [['locales/en.json', EN('OK')],
@@ -2613,7 +2725,7 @@ test('after Request changes at Verify\'s gate, the next session builds the point
   const points = takePoints(w, call);
   assert.deepEqual(points, ['Fix first: p1: The button reads "Okay".',
     'Words of p1: Write \'Okay\' on the button, not \'OK\'']);
-  assert.equal(builtAll(w, points), false);
+  assert.equal(way(w, call), 'Way: build');
   const commit = fixPoint(w, call, 'p1', 1, [['locales/en.json', EN('Okay')],
     ['locales/de.json', DE('Okay')]], 'The button reads "Okay".');
   // The row of the point has its reply, which the build report of the standard track lists.
@@ -2657,7 +2769,7 @@ test('after Request changes at Verify\'s gate, the next session builds the point
   // So the same note again, a move back with no note, and a note that sorts into no point,
   // such as a thanks, end the session at once: the change and the point are built. The
   // session starts no agent, begins no step and pushes nothing, and its end check passes.
-  assert.equal(builtAll(w, []), true);
+  assert.equal(way(w, next), 'Way: report');
   const stepsBefore = newest(w, 'build-ledger', 'build-ledger.json').steps.length;
   const reportsBefore = versions(w, 'build-report');
   const quiet = next('end', w.artifacts, '--inputs', withOutput(w));
@@ -2673,7 +2785,7 @@ test('after Request changes at Verify\'s gate, the next session builds the point
   const open = takePoints(w, next);
   assert.deepEqual(open.map((line) => line.split(': ')[0]), ['Fix first', 'Words of p2']);
   assert.equal(open[0], 'Fix first: p2: The button reads "Okay!".');
-  assert.equal(builtAll(w, open), false);
+  assert.equal(way(w, next), 'Way: build');
   fixPoint(w, next, 'p2', 2, [['locales/en.json', EN('Okay!')],
     ['locales/de.json', DE('Okay!')]], 'The button reads "Okay!".');
   assert.deepEqual(newest(w, 'build-ledger', 'build-ledger.json').steps.map((row) =>
@@ -2749,7 +2861,7 @@ test('a note whose only request is outside the fast track gets its line under Le
   assert.equal(call('resume').status, 0);
   const points = takePoints(w, call);
   assert.deepEqual(points, []);
-  assert.equal(builtAll(w, points), true);
+  assert.equal(way(w, call), 'Way: report');
   // Steps 2 to 4 of "The submission", with no agent: no submission writer writes its text.
   fs.rmSync(path.join(w.artifacts, '.reports', 'submission.md'));
   // An output file of an earlier session is gone: qory sends no change of this session.

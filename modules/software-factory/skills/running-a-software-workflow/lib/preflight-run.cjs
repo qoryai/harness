@@ -2,7 +2,7 @@
 // the replay program of the demo surface browser-screens. The replay program of another
 // surface reads the same spec and writes the same result.
 // It reads { serve, browsers, setups, runs, typed, credentials, startMs, actionMs, signedInMs,
-// limitMs, browserMs, proc, resultFile, hold } as JSON on stdin:
+// openMs, limitMs, browserMs, proc, resultFile, hold } as JSON on stdin:
 // - Without hold, it first looks for the browser: the first of browsers, else of BROWSERS of
 //   lib/browser.cjs, that exists and runs. Its result has part, the words of that check, "the
 //   browser". With none, its result has missing, { part, first, why, text, fix }: the first
@@ -26,7 +26,8 @@
 //   { actions, names }, with signIn of lib/replay.cjs, in a new browser context, with only the
 //   variables of names from its environment. With runs, { setup, steps, names } per script,
 //   it replays each setup as a sign-in, then each step, in place of setups.
-//   browserMs, which only a test sets, is the time for the browser to start, 15 s by default.
+//   Only a test sets browserMs, the time for the browser to start, 15 s by default, and
+//   openMs, the time for a page to open, 120 s by default.
 //   A run with capture, { kind, dir, name, widths }, stores a film, pictures or page pictures
 //   in dir, as lib/capture.cjs lists, and its result has capture.
 // Then it stops the browser, the process group of the command and each process with its
@@ -316,7 +317,7 @@ async function inBrowser(spec, items, act) {
 // signIns replays the setups of spec, and resolves to their results.
 const signIns = (spec) => inBrowser(spec, spec.setups, (page, setup, env) =>
   signIn(page, setup.actions, { base: spec.serve.url, env, actionMs: spec.actionMs,
-    signedInMs: spec.signedInMs }));
+    openMs: spec.openMs, signedInMs: spec.signedInMs }));
 
 // runs replays each script of spec.runs, { setup, steps, names, capture }: its setup as a
 // sign-in, then the actions of each step in order, and resolves to { ok, step, why, outside,
@@ -328,7 +329,7 @@ const signIns = (spec) => inBrowser(spec, spec.setups, (page, setup, env) =>
 // film, the setup is no part of what is stored, and capture of the result is what finish of
 // lib/capture.cjs returns.
 const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
-  const options = { base: spec.serve.url, env, actionMs: spec.actionMs };
+  const options = { base: spec.serve.url, env, actionMs: spec.actionMs, openMs: spec.openMs };
   const first = await signIn(page, one.setup, { ...options, signedInMs: spec.signedInMs,
     until: allowance.until === Infinity ? undefined : allowance.until });
   // A sign-in that fails after the deadline of the start is late: the time ran out.
