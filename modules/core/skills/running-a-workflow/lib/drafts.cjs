@@ -49,6 +49,7 @@ function draftFile(mode, root, file, also = null) {
 // with a null env, is a fault of the harness.
 // place.reports, when set, is the real path of the folder of points.json of a review session,
 // which the check of points takes, as lib/run-id.cjs (reviewPoints) reads it.
+// place.due, when set, is a list of more findings, which follow those of the files.
 // place.spawn, when set, replaces spawnSync for the calls of qory of the check, and
 // place.walled replaces walled of lib/base.cjs, which reports whether the check runs inside
 // the wall of a run.
@@ -107,6 +108,7 @@ function checkFiles(mode, root, def, given, home, plugin = null, store = root, v
   } else {
     def.check(run, files);
   }
+  for (const finding of place.due || []) run.find(finding);
   const names = [...files.keys()].join(', ') || 'no file';
   const note = run.note ? `; ${run.note}` : '';
   // The count of the findings ends the line, and a cut of a long line keeps it: check exits 0

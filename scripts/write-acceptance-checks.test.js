@@ -89,15 +89,15 @@ function says(text, phrase) {
 
 // ---- The skills, the agents and the stack --------------------------------------------------
 
-test('the texts say where the end check reads a changed check and a criterion already met',
+test('the texts say where the checks read a changed check and a criterion already met',
   () => {
     // Catches: a text that still has the end check read the writer's words or a note for
     // these two records, so that the session waits for a list "Changed:" that never comes.
     const change = section(skill('running-a-software-workflow'), 'A change an agent made');
     says(change, '`already_met`: a criterion whose locked checks passed on the start commit');
-    says(change, 'Record a changed check or a criterion already met that the end check finds, ' +
-      'and run `end` again; after a line "Run `qory artifact pull", run that command, then ' +
-      '`end` again.');
+    says(change, 'Record a changed check or a criterion already met that `check questions` or ' +
+      'the end check finds, and run that check again; after a line "Run `qory artifact pull", ' +
+      'run that command first.');
     // No finding on a record starts an agent again for its list "Changed:".
     assert.ok(!change.includes('to change nothing but its list "Changed:"'), change);
     const start = section(WORKFLOW, 'The run on the start commit');
@@ -1830,6 +1830,171 @@ test('changes keeps a comment on ac-2 when a member then changed ac-1 alone', ()
   const ran = call('changes');
   assert.equal(ran.status, 0, ran.out + ran.err);
   assert.ok(ran.lines.includes('Feedback changes: ac-2.'), ran.out);
+});
+
+// ---- A check file that two criteria share --------------------------------------------------
+
+const { sharedText } = require(path.join(SOFTWARE,
+  'skills/running-a-software-workflow/lib/own-tests.cjs'));
+// SHARED is a check file with the tests of ac-1 and ac-2, a helper and a constant.
+const SHARED_HEAD = `'use strict';
+const assert = require('node:assert');
+const { exportOrders } = require('../src/orders.cjs');
+const { orders } = require('./helpers/orders.cjs');
+const HEADER = 'id';
+const tests = [];
+const test = (name, check) => tests.push([name, check]);
+function firstLine(list) {
+  return exportOrders(list).split('\\n')[0];
+}
+`;
+const SHARED_1 = `// Each order has a line.
+test('AC-1: the export has one line per order', () => {
+  assert.equal(exportOrders(orders()).split('\\n').length, 3);
+});
+`;
+const SHARED_2 = `test('AC-2: the export starts with a header line', () => {
+  assert.equal(firstLine([]), HEADER);
+});
+`;
+const SHARED_END = 'module.exports = tests;\n';
+const SHARED = `${SHARED_HEAD}\n${SHARED_1}\n${SHARED_2}\n${SHARED_END}`;
+// The same file after a change of the tests of ac-1 alone, which also adds one.
+const ONE_CHANGED = SHARED.replace('Each order has a line.', 'Each order has one line.')
+  .replace("length, 3);\n});\n", `filter(Boolean).length, 3);
+});
+
+test('AC-1: the export of no order has no line', () => {
+  assert.equal(exportOrders([]).split('\\n').length, 1);
+});
+`);
+
+test('the text of a check file tells whether the tests of one criterion are the same', () => {
+  const same = (before, after, id = 'ac-2') => {
+    const [old, now] = [sharedText(before, id), sharedText(after, id)];
+    return old !== null && old === now;
+  };
+  assert.notEqual(ONE_CHANGED, SHARED);
+  assert.ok(same(SHARED, ONE_CHANGED));
+  assert.ok(!same(SHARED, ONE_CHANGED, 'ac-1'));
+  // The dangerous direction: the title and the test of ac-2 can stay the same while what the
+  // test checks changes. Each change of shared code counts, and so does each doubt.
+  const changed = (from, to) => {
+    assert.ok(ONE_CHANGED.includes(from), from);
+    return ONE_CHANGED.replace(from, to);
+  };
+  for (const [name, after] of Object.entries({
+    'the test itself': changed('firstLine([]), HEADER', 'firstLine([]), "id"'),
+    'its title': changed('starts with a header line', 'has a header line'),
+    'a constant': changed("HEADER = 'id'", "HEADER = ''"),
+    'a helper': changed("return exportOrders(list).split('\\n')[0];", "return 'id';"),
+    'an import': changed('../src/orders.cjs', './helpers/fake-orders.cjs'),
+    'a set-up block': changed('// Each order', 'before(() => {\n  reset();\n});\n// Each order'),
+    'no test of ac-2 left': changed(SHARED_2, ''),
+    'a second test of ac-2': changed(SHARED_2, SHARED_2 + SHARED_2),
+    'a test with no id': changed(SHARED_2, `${SHARED_2}test('more', () => {\n  go();\n});\n`),
+    'only the test of ac-1 runs': changed("test('AC-1: the export of no",
+      "test.only('AC-1: the export of no"),
+    'a test of both criteria': changed('the export of no order has no line',
+      'as AC-2, the export of no order has no line'),
+    'a test of ac-1 on one line': changed(SHARED_2,
+      `${SHARED_2}test('AC-1: one', () => go());\n`),
+    'a value with the id of ac-1': changed("const HEADER = 'id'",
+      "const LIMITS = ['AC-1: 4'];\nconst HEADER = 'id'"),
+  })) assert.ok(!same(SHARED, after), name);
+  // A step of another criterion inside the test of ac-2, or inside a helper, is no test of it.
+  const step = (words) => SHARED.replace('  assert.equal(firstLine([]), HEADER);\n',
+    `  step('AC-1: open', () => {\n    ${words};\n  });\n  assert.equal(firstLine([]), HEADER);\n`);
+  assert.ok(!same(step('open(1)'), step('open(2)')));
+  const inHelper = (words) => SHARED.replace("  return exportOrders(list)",
+    `  step('AC-1: open', () => {\n    ${words};\n  });\n  return exportOrders(list)`);
+  assert.ok(!same(inHelper('open(1)'), inHelper('open(2)')));
+  // A file whose tests have no criterion id in the title tells nothing, even when equal.
+  assert.equal(sharedText(SHARED.replaceAll('AC-', 'case '), 'ac-2'), null);
+  // The rule is on the title alone, so it holds for a tool of another language.
+  const go = (body) => `package shop\n\nfunc TestExport(t *testing.T) {
+\tt.Run("AC-1: one line per order", func(t *testing.T) {\n\t\t${body}\n\t})
+\tt.Run("AC-2: a header line", func(t *testing.T) {\n\t\theader(t)\n\t})\n}\n`;
+  assert.ok(same(go('lines(t, 3)'), go('lines(t, 2)')));
+  assert.ok(!same(go('lines(t, 3)'), go('lines(t, 2)').replace('header(t)', 'any(t)')));
+  const ruby = (body) => `describe "The export" do\n  it "AC-1: one line per order" do
+    ${body}\n  end\n\n  it "AC-2: a header line" do\n    header\n  end\nend\n`;
+  assert.ok(same(ruby('lines 3'), ruby('lines 2')));
+  // A test that its tool names by a function name has no title to go by.
+  const python = (body) => `def test_ac_1_lines():\n    ${body}\n\ndef test_ac_2_header():
+    header()\n`;
+  assert.ok(!same(python('lines(3)'), python('lines(2)')));
+});
+
+test('a change of the tests of ac-1 in a shared file needs no record for ac-2', () => {
+  // Catches: a question that tells a member of a changed check of ac-2 that nobody changed, a
+  // changed check with no record, and a finding that only the end check gives, after the
+  // verdict.
+  const file = 'tests/lines.check.cjs';
+  const plan = PLAN.replaceAll(H, L);
+  const w = work({ plan });
+  const first = session(w);
+  begin(w, first);
+  const both = (text) => [['ac-1', file, text], ['ac-2', file, text]];
+  const kept = report(w, 'acceptance-check-writer-1',
+    writerReport(writeChecks(w, first, { checks: both(SHARED) }), [file]));
+  assert.equal(lockChecks(w, first).locked.status, 0);
+  first('run', 'locked', '--inputs', w.inputs);
+  assert.equal(first('step', 'end', 'checks', 'failed', '--report', kept).status, 0);
+  const base = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  // The checks find the commits of the check writer by the message that freeze writes.
+  assert.equal(git(w.repo, w.env, 'log', '-1', '--format=%s'), 'checks');
+  const stored = fs.readFileSync(path.join(w.store, 'index.json'), 'utf8');
+  // round writes the files of changes over those of lock 1, locks them again after Verify ran
+  // lock 1, and returns the ids that check questions and end ask a record for.
+  const round = (changes, { frozen = {} } = {}) => {
+    git(w.repo, w.env, 'checkout', '-q', '--detach', base);
+    fs.rmSync(path.join(w.store, 'acceptance-lock', 'main', 'v2'),
+      { recursive: true, force: true });
+    fs.writeFileSync(path.join(w.store, 'index.json'), stored);
+    // Build's own commit, between the two locks.
+    const commit = (files, message) => {
+      for (const [name, text] of Object.entries(files)) writeFile(w, name, text);
+      git(w.repo, w.env, 'add', '-A');
+      git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message);
+    };
+    commit({ 'src/orders.cjs': `${ORDERS}// ${Object.keys(changes)}\n` }, 'd-1: Write lines');
+    if (Object.keys(frozen).length) commit(frozen, 'checks');
+    commit(changes, 'checks');
+    const lock = JSON.parse(read(w.store, 'acceptance-lock/main/v1/acceptance-lock.json'));
+    lock.commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
+    for (const check of lock.checks) check.sha256 = sha(read(w.repo, check.path));
+    const text = path.join(fresh('lock'), 'acceptance-lock.json');
+    fs.writeFileSync(text, JSON.stringify(lock));
+    version(w.store, 'acceptance-lock', 2, 'acceptance-lock.json', JSON.stringify(lock));
+    clock(w, '2026-11-18T12:00:00Z');
+    listVersion(path.join(w.store, 'index.json'), 'acceptance-lock', 2, 'run-0', text);
+    verify(w, '2026-11-18T11:00:00Z');
+    const next = { ...w, artifacts: fresh('artifacts') };
+    const call = session(next);
+    assert.equal(qory(next, call, 'artifact', 'pull').status, 0);
+    const draft = path.join(next.artifacts, 'questions.json');
+    fs.writeFileSync(draft, JSON.stringify({ questions: [] }));
+    const idsOf = (result) => [...result.out.matchAll(
+      /^Record the change of the check of (ac-[0-9]+) in the questions\.$/gm)].map((one) => one[1]);
+    const checked = call('check', 'questions', draft);
+    assert.equal(checked.status, 0, checked.out);
+    const ids = idsOf(checked);
+    // The end check gives the same findings, and the last line of check counts them.
+    assert.deepEqual(idsOf(call('end', next.artifacts)), ids);
+    assert.match(checked.err, new RegExp(`; ${ids.length} findings?\\.\\n$`));
+    return ids;
+  };
+  assert.deepEqual(round({ [file]: ONE_CHANGED }), ['ac-1']);
+  // The same change of the file with a change of what its tests share, in the file, in a
+  // helper and in a fixture, which an earlier session of the round may have committed.
+  const all = ['ac-1', 'ac-2'];
+  assert.deepEqual(round({ [file]: ONE_CHANGED.replace("HEADER = 'id'", "HEADER = ''") }), all);
+  assert.deepEqual(round({ [file]: ONE_CHANGED,
+    'tests/helpers/orders.cjs': `${HELPER}// Two orders.\n` }), all);
+  assert.deepEqual(round({ [file]: ONE_CHANGED }, { frozen: { 'data/orders.json': '[]\n' } }), all);
+  // A file whose tests have no title with an id.
+  assert.deepEqual(round({ [file]: ONE_CHANGED.replaceAll('AC-', 'Case ') }), all);
 });
 
 // CLEAN is a report of check-reviewer with no finding, and wrongCheck one with a blocking

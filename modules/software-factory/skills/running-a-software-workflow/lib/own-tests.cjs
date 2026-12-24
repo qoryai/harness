@@ -1,0 +1,164 @@
+// Whether two locks check a criterion with the same tests of its own, although its check file
+// changed: a check file can have the tests of several criteria. A lock has the SHA-256 of a
+// check file and no test names, and a result has the names of tests and no code, so the only
+// link from a criterion to its tests is their title, which starts with its id ("AC-4: each
+// ..."), as writing-acceptance-checks asks. The code is compared as text, for any language and
+// with no parser. Every doubt counts as changed, so that no change of a check goes unrecorded.
+'use strict';
+
+const crypto = require('node:crypto');
+const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
+
+const git = require('./git.cjs');
+const { spelled, KEPT, RESULT } = require('./kept-checks.cjs');
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// The members that two checks of one criterion have to share. The results tell how a run of
+// the whole file ended, and the SHA-256 is of the whole file.
+const SAME = KEPT.filter((key) => key !== 'sha256' && !RESULT.includes(key));
+// The start of a test: one name, such as test, it or t.Run, and a title that starts with a
+// criterion id and a colon.
+const TITLE = /^(\s*@?[\w.$]+\s*\(?\s*)(["'`])(ac-[1-9][0-9]*):/i;
+// A name or an option that makes a test tool skip every other test.
+const ONLY = /\.only\b|\bonly\s*:|\b(?:fit|fdescribe|fcontext)\b|\bfocus/i;
+// The lines that can have a test of a criterion below them: a call with a title, as describe
+// is, a test function and a class. In any other block, such as a helper or a condition, the
+// lines are shared code.
+const AROUND = new RegExp('^\\s*(?:@?[\\w.$]+\\s*\\(?\\s*["\'`]|' +
+  '(?:\\w+\\s+)*(?:func|function|fun|def)\\s+test|(?:\\w+\\s+)*class\\s)', 'i');
+const COMMENT = /^\s*(?:\/\/|#) /;
+const CLOSER = /^\s*(?:[)\]}]|end\b)/;
+const STRINGS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g;
+
+const indentOf = (line) => /^\s*/.exec(line)[0].length;
+const idOf = (line) => (TITLE.exec(line) || [])[3]?.toLowerCase();
+
+// endOf returns the index of the last line of the block that starts at line at: the lines
+// with a deeper indent and the line that closes it. It returns at when no line follows.
+function endOf(lines, at) {
+  const indent = indentOf(lines[at]);
+  let end = at;
+  for (let next = at + 1; next < lines.length; next += 1) {
+    if (!lines[next]) continue;
+    if (indentOf(lines[next]) > indent) {
+      end = next;
+      continue;
+    }
+    return indentOf(lines[next]) === indent && CLOSER.test(lines[next]) ? next : end;
+  }
+  return end;
+}
+
+// whole reports whether lines are one call: the brackets that the first line leaves open close
+// on the last line and not before, or a block of do and end.
+function whole(lines) {
+  if (lines.length < 2) return false;
+  let open = 0;
+  for (const [at, line] of lines.entries()) {
+    const code = line.replace(STRINGS, '');
+    open += (code.match(/[([{]/g) || []).length - (code.match(/[)\]}]/g) || []).length;
+    if (at === 0 && open === 0 && /\bdo(?:\s*\|[^|]*\|)?$/.test(code)) {
+      return /^\s*end$/.test(lines.at(-1));
+    }
+    if (open <= 0) return open === 0 && at === lines.length - 1;
+  }
+  return false;
+}
+
+// sharedText returns text without the tests of the criteria other than id, or null when the
+// text does not tell which tests are those of id. What is left has the tests of id and all
+// code that they share with others: imports, constants, helpers, set-up blocks.
+// shortcut: a value that the test of another criterion leaves behind, such as a module variable
+// it sets, is not seen; replace it when a parser plugin lists the tests of a file.
+function sharedText(text, id) {
+  const lines = text.split('\n').map((line) => line.trimEnd());
+  const own = new RegExp(`\\b${id}\\b`, 'i');
+  const left = [];
+  let found = false;
+  for (let at = 0; at < lines.length; at += 1) {
+    const title = idOf(lines[at]);
+    if (title === undefined) {
+      left.push(lines[at]);
+      continue;
+    }
+    const end = endOf(lines, at);
+    const block = lines.slice(at, end + 1);
+    if (title === id) {
+      // A step that a test of id names by another criterion is part of that test.
+      found = true;
+      left.push(...block);
+      at = end;
+      continue;
+    }
+    let indent = indentOf(lines[at]);
+    for (let above = at - 1; above >= 0 && indent > 0; above -= 1) {
+      if (!lines[above] || indentOf(lines[above]) >= indent) continue;
+      if (!AROUND.test(lines[above])) return null;
+      indent = indentOf(lines[above]);
+    }
+    if (!whole(block) || block.some((line) => own.test(line) ||
+      ONLY.test(line.replace(STRINGS, '')))) return null;
+    while (left.length && COMMENT.test(left.at(-1)) && !own.test(left.at(-1)) &&
+      indentOf(left.at(-1)) === indentOf(lines[at])) left.pop();
+    at = end;
+  }
+  return found ? left.filter(Boolean).join('\n') : null;
+}
+
+// The factory takes the library of the core checks.
+module.exports = (lib) => {
+  // support returns the files, other than file, that can change what the tests of file check
+  // and that differ between the commits old and now: each file in the folder of file, but a
+  // file that keep, the Files cells of the build plan, names, and each file that a freeze of
+  // the step checks committed, wherever it is.
+  function support(io, old, now, file, keep) {
+    const folder = path.posix.dirname(file);
+    const kept = new Set(keep.filter(isObject).map((one) => one.path));
+    const near = git.treeChanges(lib.Missing, io.cwd, io.env, old, now)
+      .filter((one) => (folder === '.' || one.startsWith(`${folder}/`)) && !kept.has(one));
+    const written = git.ok(lib.Missing, io.cwd, ['log', '--format=', '--name-only', '-z',
+      '--no-renames', '--grep=^checks$', `${old}..${now}`], 'Run the check again',
+    { env: io.env }).split('\0').map((one) => one.trim()).filter(Boolean);
+    return [...near, ...written].filter((one) => one !== file);
+  }
+
+  // textOf returns the text of the file of check in the commit of the lock data, or null when
+  // the checkout lacks it or it has other bytes than the lock.
+  function textOf(io, data, check) {
+    const ran = git.git(io.cwd, ['cat-file', 'blob', `${data.commit}:${check.path}`],
+      { env: io.env, raw: true });
+    if (ran.error || ran.status !== 0 ||
+      crypto.createHash('sha256').update(ran.stdout).digest('hex') !== check.sha256) return null;
+    return ran.stdout.toString('utf8');
+  }
+
+  // sameTests reports whether check, of the lock data now, checks its criterion with the
+  // tests of was, a check of the lock data old: only tests of other criteria changed in their
+  // file. A file of a further repository, and a commit that the checkout lacks, tell nothing.
+  function sameTests(io, old, now, was, check) {
+    const [before, after] = [spelled(was), spelled(check)];
+    if (after.repository !== undefined || !git.COMMIT.test(String(old.commit)) ||
+      !git.COMMIT.test(String(now.commit)) ||
+      !SAME.every((key) => isDeepStrictEqual(before[key], after[key]))) return false;
+    const putBack = isObject(now.step_manifest) ? now.step_manifest.put_back : null;
+    const keep = isObject(putBack) && Array.isArray(putBack.keep) ? putBack.keep : [];
+    try {
+      if (support(io, old.commit, now.commit, after.path, keep).length) return false;
+    } catch (error) {
+      if (error instanceof lib.Missing) return false;
+      throw error;
+    }
+    const texts = [textOf(io, old, before), textOf(io, now, after)];
+    if (texts.includes(null)) return false;
+    const id = String(check.criterion).toLowerCase();
+    const [shared, later] = texts.map((text) => sharedText(text, id));
+    return shared !== null && shared === later;
+  }
+
+  return { sameTests };
+};
+
+// For the test of the text rules.
+module.exports.sharedText = sharedText;

@@ -4882,6 +4882,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A criterion needs no record of a changed check when only the tests of other criteria changed
+  in the check file that they share. The end check compared the hash of the file, so the run
+  told a member of a change that nobody had made. It compares the tests whose title starts
+  with the id of the criterion, and the shared code of the file. When it cannot tell, such as
+  after a change of a helper, it still asks for the record.
+- `check questions` finds a changed check and a criterion already met that have no record, so
+  the session records them before the review. Before, only the end check did, after the
+  verdict.
 - `feedback points` and `feedback open`, `changes` and `step begin` pull an older version that
   they compare by its number, as the end check does. A plain pull fetches one version of a
   type, so `feedback points` stopped with "Pull the artifacts again." on the criteria before
