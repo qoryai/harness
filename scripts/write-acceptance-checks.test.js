@@ -1878,6 +1878,12 @@ test('the text of a check file tells whether the tests of one criterion are the 
   assert.notEqual(ONE_CHANGED, SHARED);
   assert.ok(same(SHARED, ONE_CHANGED));
   assert.ok(!same(SHARED, ONE_CHANGED, 'ac-1'));
+  // A plain number after the test of ac-1 is its own time-out.
+  const closed = (end) => SHARED.replace('length, 3);\n});', `length, 3);\n${end}`);
+  for (const end of ['}, 5000);', '}, 20_000)']) assert.ok(same(SHARED, closed(end)), end);
+  for (const end of ['}, limit);', '}, 5000); go();', '}, 5000 + go());']) {
+    assert.ok(!same(SHARED, closed(end)), end);
+  }
   // The dangerous direction: the title and the test of ac-2 can stay the same while what the
   // test checks changes. Each change of shared code counts, and so does each doubt.
   const changed = (from, to) => {

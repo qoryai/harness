@@ -31,8 +31,9 @@ const ONLY = /\.only\b|\bonly\s*:|\b(?:fit|fdescribe|fcontext)\b|\bfocus/i;
 const AROUND = new RegExp('^\\s*(?:@?[\\w.$]+\\s*\\(?\\s*["\'`]|' +
   '(?:\\w+\\s+)*(?:func|function|fun|def)\\s+test|(?:\\w+\\s+)*class\\s)', 'i');
 const CLOSER = /^\s*(?:[)\]}]|end\b)/;
-// The last line of a call with no more code after it.
-const CLOSED = /^[\s)\]};,]*$/;
+// The last line of a call with no more code after it. A plain number as the last argument is the
+// time-out of that test.
+const CLOSED = /^[\s)\]}]*(?:,\s*\d[\d_]*\s*\)[\s)\]};,]*|[;,][\s)\]};,]*)?$/;
 // A mock of a module, which a test tool such as vitest moves to the top of the file.
 const MOCK = /\.mock\s*\(/;
 const STRINGS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g;
