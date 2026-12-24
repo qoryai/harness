@@ -2727,11 +2727,12 @@ function opaque(segment) {
 }
 
 // execEnd returns the index in words, a find command, of the word that ends the -exec at index
-// at: a ;, or a + right after {}, as find reads them, or the length of words with neither.
+// at: a ;, or for -exec and -execdir a + right after {}, or the length of words with neither.
 function execEnd(words, at) {
+  const plus = /^-exec(?:dir)?$/.test(words[at]);
   let end = at + 1;
   while (end < words.length && words[end] !== ';' &&
-    !(words[end] === '+' && words[end - 1] === '{}')) end += 1;
+    !(plus && words[end] === '+' && words[end - 1] === '{}')) end += 1;
   return end;
 }
 

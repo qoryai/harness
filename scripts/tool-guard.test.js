@@ -4497,7 +4497,7 @@ test('a read-only search with a quoted pattern passes, whatever text the quotes 
     `grep -nE "(a|b$)" ${file}`, `grep -n "a$\\|b$" ${file}`, `grep -nE "a$ |b" ${file}`,
     `echo "---"; grep -n "a|b" ${file}; echo '-- x|y'`,
     `find checks -name a.ts -exec sort -t + '{}' ';'`,
-    `find checks -name "a|b" -exec grep -n '+' '{}' ';'`,
+    `find checks -name "a|b" -exec grep -n '+' '{}' ';'`, `find checks -exec grep a {} +`,
     `sed -n '/a|b/p' 3 ${file}`, `sed 'sbab|b;p' ${file}`, `sed 's/a|b\\\\/c/;p' ${file}`, `grep "=> ${reports}/a.json|x" ${reports}/b.log`];
   for (const command of [...searches, ...more]) {
     for (const agent of [undefined, 'implementer']) {
@@ -4554,9 +4554,11 @@ test('a command that can write stays denied beside or inside the quotes of a sea
     `sed -n 's/a|b/c/w ${file}' src`, `sed -e'w ${file}|x' 1p src`,
     `sed -n '/a|b/p;w ${file}' src`, `sed "s/a|b/rm x/e" ${file}`,
     `rg --pre rm "a|b" ${file}`, `rg "--pre=rm" "a|b" ${file}`, `rg '--pre' rm "a|b" ${file}`,
-    // find ends an -exec at a + only after {}.
+    // find ends an -exec at a + only after {}, and an -ok or -okdir at no +.
     `find checks -name a.ts -exec sort -t + -o ${file} '{}' ';'`,
     `find checks -name "a|b" -exec sort -t + -o ${file} '{}' ';'`,
+    `echo y | find src -name b.ts -ok sort '{}' + -o ${file} '{}' ';'`,
+    `echo y | find src -name b.ts -okdir sort '{}' + -o ${file} '{}' ';'`,
     // A redirect of another stream, whose digits are no word of the command.
     `sed -n 3>/dev/null 'w ${file}' src/b.ts`, `sed -n 3</dev/null 'w ${file}' src/b.ts`,
     `sed -n 12>/dev/null 'w ${file}' src/b.ts`,
