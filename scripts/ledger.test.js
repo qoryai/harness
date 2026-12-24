@@ -3393,7 +3393,9 @@ test('ledger: a criterion id in the quoted words of a finding or a point is no c
   // The person's own curly quotes end no straight quote, and the other way round.
   for (const text of ['The change does not meet the feedback "Do \u201cAC-4\u201d as agreed".',
     'The feedback "Do \u201dAC-4\u201c now" is not met.',
-    'The change does not meet \u201cDo "AC-4" now\u201d.']) assert.deepEqual(inFinding(text), [], text);
+    'The change does not meet \u201cDo "AC-4" now\u201d.']) {
+    assert.deepEqual(inFinding(text), [], text);
+  }
   // On the standard track, the words keep an id in a path or an address, and no double quote.
   for (const quote of ['Show "docs/ac-4.md" on the page', 'Open https://host.example/ac-4 "now"',
     '" ac-4/a.md "']) {
