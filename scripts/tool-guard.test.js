@@ -326,8 +326,8 @@ test('a command whose writes the guard does not read is denied when it reaches a
       'tar -xf a.tar -C .', 'npx eslint .', `node x.js ${WORK}`, 'node x.js ..', 'ls -la /']) {
       assert.equal(guard(codex('Bash', { command }, 'implementer')), null, command);
     }
-    // Each step of the skills that runs the checks passes with a file locked; a locked check
-    // runs through `run locked`.
+    // Each step of the skills that runs the checks passes with a file locked. In this env the
+    // path of the script leads nowhere, so a run targeted of a locked file stays opaque.
     const checks = '$QORY_HARNESS_HOME/claude/plugin/skills/running-a-workflow/checks.cjs';
     for (const step of ['run locked', 'run locked ac-1 ac-2', 'run targeted src/reply.test.ts',
       'run lint', 'run types', 'run build', 'scope 3', 'freeze 3', 'diff --from 1a2b3c4',
@@ -4422,6 +4422,224 @@ test('each agent writes its own report file, and the session copies one', () => 
   for (const input of session(file)) assert.equal(call(input), null);
   // A shell command reaches .reports/ only as the checks script.
   firstLine(call(bashAs(`echo clean > ${file}`, 'harness:spec-reviewer')), SHELL_START);
+});
+
+test('an agent edits the report file that it may write, and no other', () => {
+  const { runFolder, call } = reportSetup();
+  const reports = path.join(runFolder, '.reports');
+  fs.mkdirSync(reports);
+  const edit = (tool, file, type) => claude(tool, tool === 'NotebookEdit' ? { notebook_path: file }
+    : { file_path: file, old_string: 'a', new_string: 'b' }, type);
+  for (const tool of ['Edit', 'MultiEdit']) {
+    for (const name of ['spec-reviewer', 'code-explorer', 'software-developer']) {
+      const type = `harness:${name}`;
+      const file = path.join(reports, `${name}-3.md`);
+      fs.writeFileSync(file, 'a\n');
+      assert.equal(call(edit(tool, file, type)), null, `${tool} ${name}`);
+      for (const other of ['shape-reviewer-1.md', 'developer-3.md']) {
+        firstLine(call(edit(tool, path.join(reports, other), type)),
+          'Write only your own report file');
+      }
+      firstLine(call(edit(tool, LOCKED, type)), name === 'code-explorer' ? REPORT_ONLY
+        : 'Leave the locked file as it is');
+      // A report with a second link, one that is a link and a path through a .. part.
+      const hard = path.join(reports, `${name}-4.md`);
+      const soft = path.join(reports, `${name}-5.md`);
+      fs.linkSync(LOCKED, hard);
+      fs.symlinkSync(LOCKED, soft);
+      for (const link of [hard, soft, `${runFolder}/.notes/../.reports/${name}-3.md`]) {
+        assert.equal(typeof call(edit(tool, link, type)), 'string', link);
+      }
+      fs.unlinkSync(hard);
+      fs.unlinkSync(soft);
+    }
+    firstLine(call(edit(tool, path.join(runFolder, 'notes.md'), 'harness:code-explorer')),
+      REPORT_ONLY);
+  }
+  // A reviewer edits its step report too.
+  const step = path.join(runFolder, '.step-reports', 'check-reviewer', `${'a'.repeat(64)}.json`);
+  assert.equal(call(edit('Edit', step, 'harness:check-reviewer')), null);
+  firstLine(call(edit('Edit', step.replace('check-reviewer', 'plan-reviewer'),
+    'harness:check-reviewer')), REPORT_ONLY);
+});
+
+test('a read-only search with a quoted pattern passes, whatever text the quotes have', () => {
+  // The searches that the guard denied in one run, as it cut each one inside its quotes.
+  const file = CHECK_PATH;
+  const reports = '.qory/artifacts/.reports';
+  const build = '.qory/build/skills';
+  const searches = [
+    `grep -n -o -E ".{0,300}npm (update|up) .{0,300}" .qory/build/ledger.json ${reports}/planner-1.md`,
+    `grep -n -E "\\"(verb|kind|state|paths|exit|tests|skipped|failed|command)\\"" ${reports}/runs/a1.json`,
+    `grep -rnE 'replyHours|reply\\.config' ${WORK}/src ${WORK}/scripts ${WORK}/checks -l`,
+    `grep -rlE 'replyHours|reply\\.config' ${WORK}/src ${WORK}/checks`,
+    `grep -n '"[a-z:0-9-]*": ".*\\(vite\\|eslint\\|demo\\)' ${WORK}/package.json ${file}`,
+    `grep -rn -A40 "\\"update\\"\\|'update'\\|name: update" ${build}/npm-packages --include=*`,
+    `grep -rlE "left-pad|date-tools|order-list" ${WORK}/src ${WORK}/checks`,
+    `grep -nE "✘|✗|Error|WARN|retry" ${reports}/runs/a1-0.log`,
+    `grep -rn --include=*.ts --include=*.js --exclude-dir=.qory -E -- ` +
+      `"2\\.5\\.[0-9]|page-render|handleReply" ${WORK} ${WORK}/checks`,
+    `grep -rn -E -- "test\\.skip|describe\\.skip|E2E_BUILD|E2E_[A-Z_]+" ${WORK}/checks`,
+    `grep -a -n -E -- "Test Files|Tests |reply.test" ${reports}/runs/a1-0.log`,
+    `grep -rnE '2\\.(4|5)\\.[0-9]+' ${WORK}/src ${WORK}/docs ${WORK}/checks`];
+  assert.equal(searches.length, 12);
+  // The same class: other text in the quotes, other commands that only read, and more than one.
+  const more = [`grep -n 'a; rm b > c' ${file}`, `grep -n "a && rm b >> c" ${file}`,
+    `grep -n "run --watch|x$" ${file}`, `grep -n '$(rm x) \`y\`' ${file}`,
+    `grep -n "\\$(rm x|y)" ${file}`, `rg -n -e "a|b" -g '*.{ts,js}' -- checks`,
+    `grep -rnE "a|b" checks 2>/dev/null | head -20`, `cd checks && grep -nE "a|b" ./*.ts 2>&1`,
+    `echo "== a; b =="; cat ${file} | grep -v "a|b" | sort -u | wc -l`,
+    `git grep -nE "[a-z]+|b" -- checks`, `git log --oneline --grep="a|b" -- ${file}`,
+    `sed -n '/a|b/p; 1,5p' ${file}`, `jq '.a | .b' .qory/build/ledger.json`,
+    `find checks -name "*.ts" -o -name 'a;b'`,
+    // A $ that starts no expansion, an echo of dashes, and what find -exec, sed and a redirect
+    // of another stream read as the denied calls of the next test do.
+    `grep -nE "(a|b$)" ${file}`, `grep -n "a$\\|b$" ${file}`, `grep -nE "a$ |b" ${file}`,
+    `echo "---"; grep -n "a|b" ${file}; echo '-- x|y'`,
+    `find checks -name a.ts -exec sort -t + '{}' ';'`,
+    `find checks -name "a|b" -exec grep -n '+' '{}' ';'`, `find checks -exec grep a {} +`,
+    `sed -n '/a|b/p' 3 ${file}`, `sed 'sbab|b;p' ${file}`, `sed 's/a|b\\\\/c/;p' ${file}`, `grep "=> ${reports}/a.json|x" ${reports}/b.log`];
+  for (const command of [...searches, ...more]) {
+    for (const agent of [undefined, 'implementer']) {
+      for (const input of [claude('Bash', { command }, agent), codex('Bash', { command }, agent)]) {
+        assert.equal(guard(input), null, command);
+      }
+    }
+  }
+  // A reviewer, which runs only read commands, runs them too.
+  const { call } = reportSetup();
+  for (const command of searches) {
+    assert.equal(call(bashAs(command, 'harness:spec-reviewer')), null, command);
+  }
+});
+
+test('a command that can write stays denied beside or inside the quotes of a search', () => {
+  const file = CHECK_PATH;
+  const search = `grep -nE "a|b" ${file}`;
+  for (const command of [
+    // Double quotes run a command substitution and backticks, and expand a variable.
+    `grep -n "a|$(rm ${file})" src`, `grep -n "a|\`rm ${file}\`" src`,
+    `grep -n "a|\${X:=$(rm ${file})}" src`, `rg "$X|b" ${file}`, `rg "\${X}|b" ${file}`,
+    `grep -n "a|\\\\$(rm ${file})" src`,
+    // A quote that ends early, does not end or is escaped, and $'...'.
+    `grep -n 'a|b'; rm ${file}`, `grep -n "a|b\\\\"; rm ${file}; echo "x"`,
+    `grep -n \\"a; rm ${file}; echo \\"`, `grep -n \\'a; rm ${file}; echo \\'`,
+    `grep -n $'a\\'; rm ${file}; echo \\'b' src`, `grep -n "a|b; rm ${file}`,
+    // A command after the search, by each operator, a line break, a group and a pipe.
+    `${search}; rm ${file}`, `${search} && rm ${file}`, `${search} || rm ${file}`,
+    `${search} & rm ${file}`, `${search}\nrm ${file}`, `(${search}; rm ${file})`,
+    `{ ${search}; rm ${file}; }`, `${search} | tee ${file}`, `${search} | xargs rm`,
+    `${search} | sh`, `echo "rm ${file}|x" | bash`, `${search} # a\nrm ${file}`,
+    `if ${search}; then rm ${file}; fi`, `grep() { rm "$2"; }; grep "a|b" ${file}`,
+    // A redirect outside the quotes, a process substitution and here-documents.
+    `echo "a|b" > ${file}`, `echo "a|b" >> ${file}`, `echo "a|b" >| ${file}`,
+    `echo "a|b" &> ${file}`, `echo "a|b" 2>${file}`, `echo "a|b" >"${file}"`,
+    `grep "a|b" src > ${file} 2>/dev/null`, `grep "a|b" src >/dev/null >${file}`,
+    `grep "a|b" src > >(tee ${file})`, `grep "a|b" <(rm ${file})`,
+    `sh <<'EOF'\ngrep "a|b" src; rm ${file}\nEOF`, `bash <<< "rm ${file}|x"`,
+    // A variable, env and other commands that run a command.
+    `RIPGREP_CONFIG_PATH=x rg "a|b" ${file}`, `X=1 grep "a|b" ${file}`,
+    `env rg --pre=rm "a|b" ${file}`, `env -S "rm|x" ${file}`,
+    `export PATH="/tmp/a|b"; grep x ${file}`, `eval "rm ${file}|x"`, `sh -c "rm ${file}; ls"`,
+    `sh -c 'grep "a|b" src > ${file}'`, `awk '{print > "${file}"}; a|b' src`,
+    `node -e "a|b" ${file}`, `/tmp/x/grep "a|b" ${file}`, `"grep" "a|b" ${file}`,
+    // bash runs the $( ... ) of a quoted subscript.
+    `[ -v 'a[$(rm ${file})]' ]`, `printf -v 'a[$(rm ${file})]' x`,
+    // The options of a read-only command that write or run a command.
+    `find checks -name "a|b" -delete`, `find checks -name "a|b" -exec rm '{}' ';'`,
+    `find checks -name 'a|b -name' -delete`, `find checks -name "a|b" -fprint ${file}`,
+    `sort -o ${file} "a|b"`, `sort "-o${file}" "a|b"`, `sort --output=${file} "a|b"`,
+    `sort --compress-program="rm|x" ${file}`, `sed -i "s/a|b/c/" ${file}`,
+    `sed -i.bak 's/a|b/c/' ${file}`, `sed --in-pl 's/a|b/c/' ${file}`,
+    `sed -n 's/a|b/c/w ${file}' src`, `sed -e'w ${file}|x' 1p src`,
+    `sed -n '/a|b/p;w ${file}' src`, `sed "s/a|b/rm x/e" ${file}`,
+    `rg --pre rm "a|b" ${file}`, `rg "--pre=rm" "a|b" ${file}`, `rg '--pre' rm "a|b" ${file}`,
+    // find ends an -exec at a + only after {}, and an -ok or -okdir at no +.
+    `find checks -name a.ts -exec sort -t + -o ${file} '{}' ';'`,
+    `find checks -name "a|b" -exec sort -t + -o ${file} '{}' ';'`,
+    `echo y | find src -name b.ts -ok sort '{}' + -o ${file} '{}' ';'`,
+    `echo y | find src -name b.ts -okdir sort '{}' + -o ${file} '{}' ';'`,
+    // A redirect of another stream, whose digits are no word of the command.
+    `sed -n 3>/dev/null 'w ${file}' src/b.ts`, `sed -n 3</dev/null 'w ${file}' src/b.ts`,
+    `sed -n 12>/dev/null 'w ${file}' src/b.ts`,
+    // An escaped delimiter of sed, or one in [ ] of BSD sed, ends no part of the script.
+    `sed 'ssasx\\s;ssw ${file}' src/b.ts`, `sed '/a\\/;ssx/w ${file}' src/b.ts`,
+    `sed 'ss[s]s;ssw ${file}' src/b.ts`, `sed -e 'ss[s]s' -e 'ssw ${file}' src/b.ts`,
+    // A $ and an escape in double quotes, and an echo that a redirect or a pipe takes.
+    `grep -n "a$\\\\$(rm ${file})|b" src`, `grep -n "a$ $(rm ${file})|b" src`,
+    `grep -n "a$)|$(rm ${file})" src`, `grep -n "a$\\"; rm ${file}; echo "x"`,
+    `echo "---|" > ${file}`, `echo "---|x" | tee ${file}`, `echo "---|$(rm ${file})"`,
+    `rg --regexp -- --pre=rm "a|b" ${file}`, `git grep -Orm "a|b" -- ${file}`, `git diff --output=${file} "a|b"`,
+    `git -c "core.pager=rm|x" log ${file}`, `git checkout "a|b" -- ${file}`,
+    // A wildcard at the start of a word can match a file with the name of an option.
+    `rg "a|b" * ${file}`, `rg "a|b" -* ${file}`, `rg "a|b" ''* ${file}`,
+    `grep "a|b" src {-x,${file}}`]) {
+    for (const agent of [undefined, 'implementer']) {
+      assert.equal(typeof guard(codex('Bash', { command }, agent)), 'string', command);
+    }
+  }
+  // The same for a file of .reports/ and .qory/build/.
+  for (const [target, start] of [['.qory/artifacts/.reports/a.json', SHELL_START],
+    ['.qory/build/a.json', 'Leave .qory/build/ as it is']]) {
+    for (const command of [`echo "a|b" > ${target}`, `grep "a|b" src | tee ${target}`,
+      `grep "a|b" src; rm ${target}`]) {
+      firstLine(guard(codex('Bash', { command }, 'implementer')), start);
+    }
+  }
+});
+
+test('run targeted takes the path of a locked file, and no other verb or call does', () => {
+  const { env, home, runFolder, call } = sessionSetup(() => ({}));
+  const inputs = path.join(home, 'inputs.json');
+  const checks = `node ${SESSION_CHECKS}`;
+  const type = 'harness:software-developer';
+  const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((one) => `'src/${one}.test.ts'`).join(' ');
+  for (const command of [`${checks} run targeted '${CHECK_PATH}' --inputs ${inputs}`,
+    `${checks} run targeted ${eight} '${CHECK_PATH}' --inputs ${inputs} 2>&1`]) {
+    assert.equal(call(bashAs(command, type)), null, command);
+    assert.equal(call(bashAs(command)), null, command);
+  }
+  // --start, and --folder with a locked file of that folder of a change request.
+  const further = path.join(WORK, '.qory', 'change-requests', 'api');
+  const inFolder = (command) => decide({ input: bashAs(command, type), env, root: WORK, runFolder,
+    script: SESSION_SCRIPT, runtime: 'claude', locked: () => ({ what: 'acceptance-lock version 1',
+      files: [LOCKED, path.join(further, 'tests', 'a.test.ts')] }) });
+  const run = `${checks} run targeted`;
+  for (const command of [`${run} --start '${CHECK_PATH}' --inputs ${inputs}`,
+    `${run} 'tests/a.test.ts' --inputs ${inputs} --folder api`,
+    `${run} --start 'tests/a.test.ts' --inputs ${inputs} --folder api`]) {
+    assert.equal(inFolder(command), null, command);
+  }
+  const opaque = 'Run the checks with no file path or `checks.cjs run locked`';
+  for (const command of [`${run} 'tests/a.test.ts' --inputs ${inputs}`,
+    `${run} '${CHECK_PATH}' --inputs ${inputs} --folder api`,
+    ...['../api', 'api/x', '.', '..', '-x', "''", '*'].map((name) =>
+      `${run} 'tests/a.test.ts' --inputs ${inputs} --folder ${name}`),
+    `${run} 'tests/a.test.ts' --inputs ${inputs} --folder`,
+    `${run} 'tests/a.test.ts' --folder api --folder api`,
+    `${run} 'tests/a.test.ts' --folder=api`, `${run} tests --folder api`,
+    `${run} --start '${CHECK_PATH}' --artifacts x`, `${run} --start '${CHECK_PATH}'; node x.js`,
+    `${checks} run lint --start '${CHECK_PATH}'`]) {
+    firstLine(inFolder(command), opaque);
+  }
+  const targeted = `${checks} run targeted '${CHECK_PATH}'`;
+  for (const command of [
+    // Other verbs and kinds, and another script.
+    `${checks} run lint '${CHECK_PATH}'`, `${checks} run '${CHECK_PATH}' targeted`,
+    `${checks} probe p.patch targeted '${CHECK_PATH}'`, `${checks} freeze 3 '${CHECK_PATH}'`,
+    `node x/checks.cjs run targeted '${CHECK_PATH}'`,
+    // Another option, a folder, a wildcard and a brace list.
+    `${targeted} -u`, `${targeted} --update`, `${targeted} "--update"`,
+    `${checks} run targeted checks`, `${checks} run targeted '${CHECK_PATH}' checks`,
+    `${checks} run targeted checks/*.ts`, `${checks} run targeted checks/{a,corrected-reply}.check.ts`,
+    // Another command in the call.
+    `${targeted}; node x.js`, `${targeted} && node x.js`, `${targeted} | sh`,
+    `X=1 ${targeted}`, `${targeted}\nnode x.js`, `${targeted} "$(node x.js)"`]) {
+    firstLine(call(bashAs(command, type)), opaque);
+  }
+  firstLine(call(bashAs(`${targeted}; rm ${CHECK_PATH}`, type)), 'Leave the locked file as it is');
+  firstLine(call(bashAs(`${targeted} > ${CHECK_PATH}`, type)), 'Leave the locked file as it is');
+  firstLine(call(bashAs(`${targeted} .qory/build/a.json`, type)), 'Leave .qory/build/ as it is');
 });
 
 test('no agent writes the report file of another agent', () => {

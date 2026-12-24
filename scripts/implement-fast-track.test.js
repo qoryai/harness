@@ -2608,7 +2608,7 @@ test('after Request changes at Verify\'s gate, the next session builds the point
   const call = laterSession(w);
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
   assert.equal(call('resume').status, 0);
-  // The session takes the open point, with the words of the member. The change of the
+  // The session takes the open point, with the words of the person. The change of the
   // proposal is built, so it begins no step small-change: the point is the step.
   const points = takePoints(w, call);
   assert.deepEqual(points, ['Fix first: p1: The button reads "Okay".',
@@ -3116,7 +3116,8 @@ test('code-reviewer confirms each changed text value and reports a change of beh
     'number, counts.');
   contains(text, 'Confirm that the change meets each point of feedback that counts. Report a ' +
     'point that the change does not meet as a `blocking` finding whose `point` quotes the ' +
-    'words of the member');
+    'words of the person in double quotes. In each text of the finding, write `\'` for a `"` ' +
+    'in their words.');
   contains(text, 'Confirm that each text value that the change changes in a code file is text ' +
     'that a person reads, and not a key, an address, a selector, a test id or a query.');
   contains(text, 'Report a change that can alter what the product does as a `blocking` finding ' +
@@ -3214,7 +3215,7 @@ test('a review round runs with one reviewer on a work item with no build plan, a
 
 // The review session takes the points of feedback from the newest feedback, also those that a
 // step built, and a point that the change does not meet is one blocking finding of the round,
-// with the words of the member.
+// with the words of the person.
 test('a review round reads the points of feedback, and a point that is not met blocks', () => {
   const w = reviewWork();
   sorted(w, 1, OKAY);

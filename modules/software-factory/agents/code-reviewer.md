@@ -51,7 +51,8 @@ is what the work item asks for: a change that follows a point is no departure fr
 number, counts. Then:
 
 - Confirm that the change meets each point of feedback that counts. Report a point that the
-  change does not meet as a `blocking` finding whose `point` quotes the words of the member.
+  change does not meet as a `blocking` finding whose `point` quotes the words of the person
+  in double quotes. In each text of the finding, write `'` for a `"` in their words.
 - Confirm that each text value that the change changes in a code file is text that a person
   reads, and not a key, an address, a selector, a test id or a query. Grep where code
   uses it.

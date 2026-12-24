@@ -84,8 +84,8 @@ of its folder, else on the head of that folder that `resume` recorded, and a `re
 back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:142-196`,
-`skills/running-a-software-workflow/verbs/feedback.cjs:179`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:146-200`,
+`skills/running-a-software-workflow/verbs/feedback.cjs:190`,
 `skills/running-a-software-workflow/lib/start.cjs:565-583`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
@@ -105,7 +105,7 @@ take back the commits of the change request; a folder where the attempt has no r
 head is still that base, stays as it is, and a base that is no ancestor of the head is
 refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:238-249`,
-`skills/running-a-software-workflow/lib/feedback.cjs:145-172`). The scope check of the
+`skills/running-a-software-workflow/lib/feedback.cjs:149-176`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
 track (`skills/running-a-software-workflow/verbs/scope.cjs:207-223`, `:383-387`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
@@ -237,15 +237,15 @@ The sessions it checks:
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
-- The second case is the Build sessions of `plan-implementation`, `write-acceptance-checks`
-  and `implement-plan` on the standard track (`process.yaml:104-122`). A session of
-  `analyze-feedback` is in the stage of Analyze feedback, which has no `pull-request`. Not
+- The second case is the Build sessions of `analyze-feedback`, `plan-implementation`,
+  `write-acceptance-checks` and `implement-plan` on the standard track
+  (`process.yaml:104-124`). The stage of Analyze feedback has no `pull-request`. Not
   checked: which other fast-track sessions match, since that depends on the members that
   qory writes.
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:253-267`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:255-269`).
 
 The changes that count:
 
@@ -293,7 +293,7 @@ The finding and the point:
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:266-268`), so its line goes out then in any round.
+    registry lists (`:212-214`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
@@ -707,23 +707,24 @@ gives that first line to both reviewers, which then review with no lock and no s
 `skills/running-a-software-workflow/verbs/matrix.cjs:284-295`, `:311-327`, `:429-439`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
-the changed pages that `film pages` took in Build, `pages-<N>-<width>.png` of the
-screenshot `pages`. `film pages --due` lists the Demo and Person criteria with no such
-picture and the pages to film: the addresses in the criteria, then those that the developer
-listed, the newest report first, at most 3 and only pages of the app. It lists them again
-for an open finding of the verification reviewer or on such a criterion, until this run has
-filmed. Each picture shows the whole page, also below the window. A page that answers with a
-status of 400 or more gets no picture, and `film pages` names it and its status. Build films them whether a screen rule matches a changed file or not.
-With no such criterion, it films the changed pages when a screen rule matches. The pictures
-count only as the newest version of `pages`, pushed by the run of the newest done
-`implement-fast-track` step whose commit is the verified commit and that lists `pages`
-under `pushed` in the build ledger. A later step with no pictures keeps them. With no such
-picture, the criterion is not met, with the evidence "No picture shows it.", and goes back
-to Build. A criterion with the check `Person` shows the same pictures, or with none "No
-picture or film shows it." The push check judges a row whose proof is such a picture the
-same way, and refuses a `Person` row without the pictures that Build took. It takes such a
-picture as proof only for a work item with a build ledger by `implement-fast-track`, as
-matrix takes it only on the fast track; it reads the build ledger and the screenshots
+the changed pages that `film pages` took in Build, `pages-<N>-<width>.png` of the screenshot
+`pages`. `film pages --due` lists the Demo and Person criteria with no such picture and the
+pages to film: the addresses in the criteria, then those that the developer listed, the
+newest report first, at most 3 and only pages of the app. It lists them again for an open
+finding of the verification reviewer or on such a criterion, until this run has filmed. Each
+picture shows the whole page, also below the window. A page that answers with a status of
+400 or more gets no picture, and `film pages` names it and its status. Build films them
+whether a screen rule matches a changed file or not. With no such criterion, it films the
+changed pages when a screen rule matches. The pictures count only as the newest version of
+`pages`, pushed by the run of the newest done `implement-fast-track` step whose commit is
+the verified commit and that lists `pages` under `pushed` in the build ledger. A later step
+with no pictures keeps them. With no such picture, the criterion is not met, with the
+evidence "No picture shows it.", and goes back to Build. A criterion with the check `Person`
+shows the same pictures, or with none "No picture or film shows it." The push check judges a
+row whose proof is such a picture the same way, and refuses a `Person` row without the
+pictures that Build took. It takes such a picture as proof only for a work item with a build
+ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads the
+build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:187-264`,
 `skills/running-a-software-workflow/verbs/film.cjs:1224-1275`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:385-395`,
