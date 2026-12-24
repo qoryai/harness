@@ -4748,9 +4748,15 @@ test('a command that can write a step report is denied, and one that only reads 
     // A copy out of the folder, and one whose destination can be empty.
     [[`cp -al ${dir} a`, `cp --link ${report} a`, `cp a ${report} \${X}`, `cp a ${report} "$@"`,
       `cp a ${report} $(true)`, `cp a ${report} \`true\``, `cp a {b,${report}}`,
-      `cp -r a ${dir}`, `ls a | xargs cp a ${report}`],
+      `cp -r a ${dir}`, `ls a | xargs cp a ${report}`, `cp a ${dir}/$SHA.json`,
+      `cp a ${dir}/$(shasum a).json`, `cd ${dir} && cp a $SHA.json`],
     [`cp -r ${steps} a`, `cp -a ${dir}/. a/ 2>&1`, `cp ${report} $TMPDIR/`,
-      `cp ${report} "$TMPDIR"`, `cp ${report} a > log.txt`]],
+      `cp ${report} "$TMPDIR"`, `cp ${report} a > log.txt`, `cp a ${to}/$SHA.json`]],
+    // A command over two lines, and a line of a comment or a here-document that joins none.
+    [[`cp a \\\n  ${report}`, `cp -r ${x}/.step-reports \\\n  ${to}/`,
+      `cp a ${steps.slice(0, -3)}\\\n${steps.slice(-3)}/a.json`, `# note \\\ncp a ${report}`,
+      `cat <<'E'\na\\\nE\ncp a ${report}`],
+    [`cp ${report} \\\n  a`, `cp a.md \\\n  ${to}/`]],
   ]) {
     for (const command of denied) firstLine(call(bashAs(command)), 'Leave .step-reports/ as it is');
     for (const command of passed) assert.equal(call(bashAs(command)), null, command);
@@ -4768,6 +4774,10 @@ test('a redirect or a comment after a copy hides no locked file', () => {
     }
     assert.equal(guard(bashAs(`cp src/b.ts ${folder}/${end}`, 'implementer')), null, end);
   }
+  // A # after an escaped space starts no comment.
+  assert.equal(typeof guard(bashAs(`cp src/n\\ #1.md src/${name} ${folder}/`, 'implementer')),
+    'string');
+  assert.equal(guard(bashAs(`cp src/n\\ #1.md src/b.ts ${folder}/`, 'implementer')), null);
 });
 
 test('no agent writes the report file of another agent', () => {

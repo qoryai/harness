@@ -2384,11 +2384,14 @@ function archives(words) {
     /^-[^-]/.test(word) && [...word.slice(1)].some((one) => archive.includes(one)));
 }
 
+// A text that ends in a backslash that no other backslash escapes.
+const ESCAPES = /(?:^|[^\\])\\(?:\\\\)*$/;
+
 // redirectAt returns the index in word of its first > or < outside quotes, or -1.
 function redirectAt(word) {
   for (const { index } of word.matchAll(/[<>]/g)) {
     const before = word.slice(0, index);
-    if (!quoteAfter(before, null) && !/(?:^|[^\\])\\(?:\\\\)*$/.test(before)) return index;
+    if (!quoteAfter(before, null) && !ESCAPES.test(before)) return index;
   }
   return -1;
 }
@@ -2401,7 +2404,8 @@ function copyWords(segment, from = 0) {
   let quote = null;
   for (let at = from; at < segment.words.length; at += 1) {
     const word = segment.words[at];
-    if (!quote && word.startsWith('#')) break;
+    // The words are cut at an escaped space too, after which a # starts no comment.
+    if (!quote && word.startsWith('#') && !ESCAPES.test(segment.words[at - 1] || '')) break;
     const to = quote ? -1 : redirectAt(word);
     if (to < 0) {
       quote = quoteAfter(word, quote);
@@ -2537,7 +2541,7 @@ function pathHits(segment, full, folder, how) {
     })) return true;
   }
   const reads = how.steps && tool === 'cp' && !fed && dest && copyReads(args, dest);
-  const written = reads ? redirectTargets(segment) : pathWords(segment);
+  const written = reads ? [dest, ...redirectTargets(segment)] : pathWords(segment);
   return written.some((shown) => segment.cwds.some((cwd) => {
     spend(1 + (shown.length >> 8));
     const removes = remover && !(moved && shown === dest);
@@ -3202,7 +3206,12 @@ function readShell(command, { cwd, root, lockOf, nocase, home, steps, spend, tar
   if (hit(path.join(root, BUILD), true) || parts.some((one) => writes(one, BUILD, nocase))) {
     return `${BUILT}The command writes .qory/build/.`;
   }
-  if (stepsHit(all, steps, how)) {
+  // The shell joins a line that ends in a backslash with the next one, but not in a comment or
+  // in a here-document that expands nothing, so a command with one counts as written too.
+  const joinedLines = command.replace(/(?<!\\)((?:\\\\)*)\\\n/g, '$1');
+  const split = joinedLines === command || /#|<</.test(command);
+  if ((split && stepsHit(all, steps, how)) ||
+    (joinedLines !== command && stepsHit(segments(joinedLines, cwd), steps, how))) {
     return `${STEPS}The command can write there. Name each file that you copy or move, ` +
       'with no variable.';
   }
