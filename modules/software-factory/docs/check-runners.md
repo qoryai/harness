@@ -363,7 +363,7 @@ the verb:
 `preflight` reads only the setups, and only when the build plan has a serve command
 (`skills/running-a-software-workflow/lib/preflight.cjs:598-614`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:729-730`, `:1200-1201`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:736-737`, `:1207-1208`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
 `skills/running-a-software-workflow/lib/preflight.cjs:718-720`).
@@ -378,7 +378,7 @@ they have the real values, so only the wall keeps a credential from the app.
 ## The size of a film
 
 Pass 1 caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:193-203`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:198-208`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:154-160` asserts 300 at 535 s and 274 at
@@ -409,8 +409,8 @@ folder, and copies the film, captions and frames of each scenario to
 `QORY_STEP_OUTPUT/<id>/`, and for the evidence `pictures` the pictures too. When
 demo-reviewer finds a step that a picture cannot show, `record-demos` pushes that film. It
 writes the status and output of each scenario to `.qory/film-steps.json`, the step's result
-file (`skills/running-a-software-workflow/verbs/film.cjs:1139-1180`). In `record-demos`,
-`film result <id>` prints that output and exits with that status (`:1189-1222`), and
+file (`skills/running-a-software-workflow/verbs/film.cjs:1146-1187`). In `record-demos`,
+`film result <id>` prints that output and exits with that status (`:1196-1229`), and
 `film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
@@ -421,7 +421,7 @@ starts, so the ring shows also when the click opens another page. The ring has t
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:167-186`, `types/acceptance-lock.cjs:1563-1578`). With no colour, or
+form (`verbs/film.cjs:172-191`, `types/acceptance-lock.cjs:1563-1578`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -430,7 +430,7 @@ and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 
 `screens` reads the surface rules with `readRules`, the code of `surfaces`
 (`modules/core/skills/running-a-workflow/lib/surfaces.cjs:34-39`, `:87-92`,
-`skills/running-a-software-workflow/verbs/screens.cjs:385`). In a session with no harness
+`skills/running-a-software-workflow/verbs/screens.cjs:445`). In a session with no harness
 home, it exits 3 with the line of `surfaces`: "Run surfaces in a session that qory
 launched: this checks.cjs is in no harness home." It exits 2 on wrong arguments, and
 writes no file.
@@ -439,12 +439,12 @@ Every screen file of the change counts when `qory.branch_base.commit` of `inputs
 no full commit id, or when a git call that compares the files with that commit fails. A file
 of another folder is compared with the `branch_base` of its entry in `qory.change_requests`,
 in the checkout of that folder
-(`skills/running-a-software-workflow/verbs/screens.cjs:240-308`).
+(`skills/running-a-software-workflow/verbs/screens.cjs:243-311`).
 
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:417-486`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:418-487`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is done, and the
@@ -452,7 +452,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:417-486`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:400-415`, `:431-461`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:401-416`, `:432-462`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:149-176`). qory maps each
@@ -470,12 +470,12 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:417-486`):
 - A section with nothing to list has one short line, such as `No reply.` or `Nothing.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:420-426`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:421-427`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:216-232`, `:384-397`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:217-233`, `:385-398`).
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the
@@ -708,14 +708,17 @@ gives that first line to both reviewers, which then review with no lock and no s
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
 the changed pages that `film pages` took in Build, `pages-<N>-<width>.png` of the screenshot
-`pages`. `film pages --due` lists the Demo and Person criteria with no such picture and the
-pages to film: the addresses in the criteria, then those that the developer listed, the
-newest report first, at most 3 and only pages of the app. It lists them again for an open
-finding of the verification reviewer or on such a criterion, until this run has filmed. Each
-picture shows the whole page, also below the window. A page that answers with a status of
-400 or more gets no picture, and `film pages` names it and its status. Build films them
-whether a screen rule matches a changed file or not. With no such criterion, it films the
-changed pages when a screen rule matches. The pictures count only as the newest version of
+`pages`. `film pages --due` alone decides what Build films. Its last line lists the pages,
+or it is "Pages: none: <reason>.". The pictures are due when a Demo or Person criterion has
+no such picture, whether a screen rule matches a changed file or not, and again for an open
+finding of the verification reviewer or on such a criterion, until this run has filmed. With
+no such criterion, they are due when the whole change has a screen file: the script lists
+the changed files of each folder of the run since the base of its first row in the build
+ledger, else since its start commit, and reads them with the code of the verb `screens`. The
+pages are the addresses in the criteria, then those that the developer listed, the newest
+report first, at most 3 and only pages of the app. Each picture shows the whole page, also
+below the window. A page that answers with a status of 400 or more gets no picture, and
+`film pages` names it and its status. The pictures count only as the newest version of
 `pages`, pushed by the run of the newest done `implement-fast-track` step whose commit is
 the verified commit and that lists `pages` under `pushed` in the build ledger. A later step
 with no pictures keeps them. With no such picture, the criterion is not met, with the
@@ -726,6 +729,7 @@ pictures that Build took. It takes such a picture as proof only for a work item 
 ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads the
 build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:187-264`,
-`skills/running-a-software-workflow/verbs/film.cjs:1224-1275`,
+`skills/running-a-software-workflow/verbs/film.cjs:1231-1308`,
+`skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:385-395`,
 `skills/running-a-software-workflow/types/verification.cjs:129-142`, `:149-152`).

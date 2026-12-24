@@ -264,5 +264,5 @@ module.exports = (lib) => {
   }
 
   return { MEDIA, RECORD_DEMOS, byDemo, byPages, failedScenarios, forPerson, pagesDue,
-    personPages };
+    personPages, stepsOf };
 };

@@ -50,20 +50,18 @@ Give the line "Working folder: read" at each start of the developer.
    point, the file of the points is `<folder>/feedback/main/v<F>/feedback.json`, where `<F>`
    is the largest `number` of the versions of `feedback` in `<folder>/index.json` with no
    `cancelled` set to `true`.
-5. Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`. With 2 or 3, end as
-   "Failures" lists for the checks script. A picture is due when its first line starts with
-   "Picture due:" and its last line, `Pages:`, lists a page. When
-   `<folder>/.reports/build-ledger.json` has a row `small-change` with the `state` `done`
-   after its newest done row `revert` that qory pushed, and step 4 found nothing open:
-   - With a picture due, and no finding in step 3 but those `from criterion <ac-N>` with an
-     `<ac-N>` of that first line, and those `from report-<role>` beside one, do "The
-     pictures alone", then steps 2 to 4 of "The submission", then "The end".
-   - With no picture due and no finding in step 3, start no agent and begin no step. Do steps
-     2 to 4 of "The submission", then "The end".
-6. Otherwise do "The step".
+5. Run `<skill folder>/checks.cjs film pages --way start --inputs <inputs>`. With 2 or 3,
+   end as "Failures" lists for the checks script. Its one line is the way of this session:
+   - "Way: build": go on with step 6.
+   - "Way: pictures": do "The pictures alone", then steps 2 to 4 of "The submission", then
+     "The end", and none of steps 6 to 8.
+   - "Way: report": start no agent and begin no step. Do steps 2 to 4 of "The submission",
+     then "The end", and none of steps 6 to 8.
+6. Do "The step".
 7. Do "A point of feedback" for each open point of step 4, in order.
-8. When each step of 6 and 7 replayed and a picture was due in step 5, do "The pictures
-   alone". Do "The submission", then "The end".
+8. Run `<skill folder>/checks.cjs film pages --way end --inputs <inputs>`. When it prints
+   "Way: pictures", do "The pictures alone". After that, and after any other line or exit,
+   do "The submission", then "The end".
 
 `<step>` is `small-change` in "The step", and `fix:p<N>` in "A point of feedback".
 
@@ -146,37 +144,20 @@ Start no agent, change no file, and do this section once.
 
 No exit of a call of this section ends the run or fails the step.
 
-1. At the first step of this session, remove `<folder>/.film/pages/`. Run `<skill
-   folder>/checks.cjs film pages --due --inputs <inputs>` and, when a developer ran in this
-   step, `--report <file>` for its report.
-   - With a first line that starts with "Picture due:", go on with step 3.
-   - With one that starts with "Pictured:", skip the rest of this section.
-   - With an exit other than 0, write "The run took no picture of the changed pages: " and
-     the first line in your output, and skip the rest of this section.
-2. Write the paths that the whole change changed to `<folder>/.notes/step-files.txt`, one per
-   line: the lines that `git -c core.quotePath=false diff --name-only --no-renames <base>`
-   and `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of
-   the checkout, where `<base>` is the `base` of the first row of `steps` in
-   `<folder>/.reports/build-ledger.json`. Run `<skill folder>/checks.cjs screens --inputs
-   <inputs> --files <folder>/.notes/step-files.txt`.
-   - With a last line that ends with "with no demo criterion.", go on with step 3.
-   - With another last line, exit 0 and a folder of the change not read yet, write the two
-     lists of that folder's checkout to the same file, each path with `<name>: ` before it,
-     with its commit in `qory.start_commits` as `<base>`, and run `screens` again.
-   - Otherwise write "The run took no picture of the changed pages: " and the last line of
-     `screens` with 0, or its first line, in your output, and skip the rest of this
-     section.
-3. Take the pages of the line `Pages:` that step 1 printed. With `Pages: none`, write "The run
-   took no picture of the changed pages: no criterion and no report has the address of a
-   page." in your output, and skip the rest of this section.
-4. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder
-   <name>` for a folder of the change whose section of the proposal has the `serve` row,
-   with those pages, such as `film pages /orders /settings --inputs <inputs>`, and a tool
-   timeout of at least 600 s. With an exit other than 0, write "The run took no picture of
-   the changed pages: " and the first line of `film pages` in your output, and skip the rest
-   of this section. With 0, write each line on a page that answered with an error in your
-   output.
-5. Push the pictures with
+1. In the first step of this session, remove `<folder>/.film/pages/`.
+2. Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>` and, when a developer
+   ran in this step, `--report <file>` for its report. Its last line starts with "Pages:".
+   With "Pages: none: <reason>", write "The run took no picture of the changed pages:
+   <reason>" in your output, and end this section. With an exit other than 0, write "The run
+   took no picture of the changed pages: " and its first line in your output, and end this
+   section.
+3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of
+   that last line, such as `film pages /orders /settings --inputs <inputs>`, with `--folder
+   <name>` for a folder of the change whose section of the proposal has the `serve` row, and
+   with a tool timeout of at least 600 s. With 0, write each line on a page that answered
+   with an error in your output. With another exit, write "The run took no picture of the
+   changed pages: " and its first line in your output, and end this section.
+4. Push the pictures with
    `<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png`. With 4,
    push no more; with another failure, push again, at most twice more. After a push that
    exits with 4, or a third push that fails, remove `<folder>/.film/pages/`, and write "The
@@ -331,7 +312,8 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 
 ## Failures
 
-A failure of an agent and an exit of the checks script with 2, 3 or 4 end the run as
-"Failures" of `running-a-workflow` lists, with "The change" as the work, and "the build
+A failure of an agent and an exit of the checks script with 2, 3 or 4, but in "Pictures" and
+in step 8 of "The order of the run", end the run as "Failures" of `running-a-workflow` lists,
+with "The change" as the work, and "the build
 report" as the step of `report-build`. After `step begin`
 and before `step end`, run `step end <step> failed` first.

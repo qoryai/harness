@@ -113,8 +113,9 @@ module.exports = (lib) => {
   }
 
   // readRound returns the open findings of every stage that the session started with, from
-  // the open-findings.json beside the inputs.json inputs, { round, reviewers, findings }, or
-  // null when inputs or the file is missing. reviewers are the reviewers of those findings.
+  // the open-findings.json beside the inputs.json inputs, { round, reviewers, findings,
+  // accepted }, or null when inputs or the file is missing. reviewers are the reviewers of those
+  // findings, and accepted the findings that a person accepted.
   // kinds is the map of the finding kinds of the registry.
   function readRound(inputs, kinds) {
     if (!inputs) return null;
@@ -137,7 +138,7 @@ module.exports = (lib) => {
     const { round, findings } = readOpen(data, 'open-findings.json', kinds);
     const open = findings.filter((one) => one.state === 'open');
     return {
-      round, findings: open,
+      round, findings: open, accepted: findings.filter((one) => one.state === 'accepted'),
       reviewers: [...new Set(open.filter((one) => one.source.kind === 'reviewer')
         .map((one) => one.source.name))],
     };

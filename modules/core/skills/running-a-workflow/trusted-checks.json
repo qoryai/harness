@@ -1,11 +1,11 @@
 {
   "about": "The sha256 of each folder of the stack's modules whose code the checks script loads: each skill folder with a workflow-checks.cjs, each result-readers folder, each replay folder, each parsers folder, each text-formats folder, and each module folder whose surface-rules.json has demo_surface. Each hash is of the JSON of the sorted pairs of path and sha256 of each .js, .cjs, .mjs, .json and .node file in the real folder, as treeHash of lib/registry.cjs computes it. The harness's own checks compare the list with the folders under modules/.",
   "sha256": [
+    "07ea6f0a5ccae5ffbbcabd0463fb573b27c47ee60f7cbd6a987b9820703d22a7",
     "316029f46f1083e64ebfd475bcbb1250f22adc89438184d446170f984623cc23",
     "468aca1fcaddc95a5587291c5f089acde3c6729be05a9d89d7a8923ccba8fd90",
     "489ed681e444def4b366a3d026a9cc2fd92f43c44f91c8d32840024ccbb62f7f",
     "6a63306cb32fe54a49d0c7d81e8a7001a1b08a01028265b6085137781d0f1c40",
-    "f4abb11cd4204137e6dff64369dc0b5273ae21b0af2bd8f6b2c0a440f8a54084",
     "f9d6edadde9d8d5c33cc63f91311fbf9c0b5b3828fd1b467baf4b8dfd12c722c"
   ]
 }
