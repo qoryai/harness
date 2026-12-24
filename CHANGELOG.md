@@ -4918,7 +4918,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the step `fix:p<N>`, who may change no locked file, could not end it. When the check still has
   the problem, that developer reports `Blocked: needs the acceptance checks written again`, as
   for a blocking review finding. The check review reports a check that follows a point which
-  takes out or weakens what the criterion asks.
+  weakens what the criterion asks.
 - `run`, `preflight`, `demo run` and `film pages` put back a tracked file that changed during the
   check, such as `AGENTS.md`, to which a dev server adds a block. They print "Leave this file as
   it is: it changed during this check and was put back." and keep the changed content in

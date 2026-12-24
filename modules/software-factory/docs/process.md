@@ -367,8 +367,8 @@ check again, or keep a check of a criterion that is already met, the run records
   writer. No `Blocked:` line and no question reach a member.
 - A cause of the run, such as a finding of Verify that names a criterion, makes its locked
   check a candidate: the writer writes it again, or keeps it when it tests the criterion and
-  the cause is about the code, and `check-reviewer` judges why: `lock` needs its clean
-  report of the session.
+  the cause is about the code or weakens the criterion, and `check-reviewer` judges why:
+  `lock` needs its clean report of the session.
   The finding stays open for Build either way
   (`skills/writing-acceptance-checks/SKILL.md`, "The draft in change mode").
 - Criteria newer than the version that counts: each check, `lock` and `matrix` of Verify

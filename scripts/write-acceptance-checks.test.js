@@ -1493,7 +1493,8 @@ test('with no criterion changed since the lock, the skill ends before any plan s
     'blocking finding or the point stays open: Build\'s developer fixes the code for it, and a ' +
     'kept check closes none.'],
   [skill('checking-acceptance-checks'), 'the why holds when the check tests what the ' +
-    'criterion asks, and its "Fix first:" line is about the code.'],
+    'criterion asks, and its "Fix first:" line is about the code, or weakens what the ' +
+    'criterion asks.'],
   [agent('acceptance-check-writer'), 'A kept check closes no finding and answers no point.']]) {
     says(oneLine(text), line);
   }
@@ -1715,7 +1716,8 @@ test('a comment on a locked check gets a new check in its round, and its step en
   // The comment names no file. The triager takes the path from the newest lock.
   says(oneLine(skill('sorting-feedback')), 'For a request about a test, read the `checks` of ' +
     'the newest `acceptance-lock`. When one of them is that test, `change` has its `path` ' +
-    'outside double quotes, after `<repository>: ` when it has a `repository`.');
+    'outside double quotes, after `<repository>: ` when it has a `repository`. A request that ' +
+    'the test checks less than its criterion asks changes that criterion: sort it as 1 to 3 list.');
   const { path: file } = JSON.parse(fs.readFileSync(draft, 'utf8')).checks
     .find((one) => one.criterion === 'ac-2');
   const change = `The test \`${file}\` no longer contains the version.`;
@@ -2423,7 +2425,8 @@ test('a kept check of a cause needs a review of the session, and its finding sta
     'blocking finding or the point stays open: Build\'s developer fixes the code for it, and a ' +
     'kept check closes none.'],
   [skill('checking-acceptance-checks'), 'the why holds when the check tests what the ' +
-    'criterion asks, and its "Fix first:" line is about the code.'],
+    'criterion asks, and its "Fix first:" line is about the code, or weakens what the ' +
+    'criterion asks.'],
   [skill('checking-acceptance-checks'), 'Each finding below marked `writer`, `no direction` ' +
     'and `break` makes the writer write the check again.'],
   [skill('checking-acceptance-checks'), 'A why that does not hold is such a finding'],
@@ -3856,9 +3859,9 @@ test('a blocking test review of a locked check that reads the clock opens it in 
   says(checking, 'Also `blocking`: a locked check that is a finding of step 5');
   says(checking, 'Its `problem` has the id of each criterion with a check in that file, such ' +
     'as `ac-4`, outside double quotes, and its `fix` is to write the check again');
-  // The writer keeps the check of a cause only when the finding is about the code.
-  says(oneLine(skill('writing-acceptance-checks')), 'When the line is about the code, and the ' +
-    'check tests what its criterion asks, keep it');
+  // The writer keeps the check of a cause only when the finding is about the code or weakens it.
+  says(oneLine(skill('writing-acceptance-checks')), 'When the line is about the code, or ' +
+    'weakens what the criterion asks, and the check tests what its criterion asks, keep it');
 });
 
 test('a second return with the same finding runs the step checks again, and a stop does not', () => {
@@ -4067,9 +4070,8 @@ test('no rule of check-reviewer or of the writer asks to list a helper in the lo
   says(oneLine(section(skill('writing-acceptance-checks'), 'The helpers')), 'The lock holds ' +
     'only the files of the checks, so list no helper in the draft.');
   says(text, '7. A note or a "Fix first:" line that concerns the checks is applied, except ' +
-    'for a kept check whose why holds. A line that takes out or weakens what the criterion ' +
-    'asks is not applied: a check kept for it is right, and a check that follows it is such a ' +
-    'finding.');
+    'for a kept check whose why holds. A check that follows a line which weakens what the ' +
+    'criterion asks is such a finding.');
   says(text, 'A check whose command or files change the setup of the tests, such as a flag or ' +
     'a variable in the command that the targeted row lacks, is such a finding.');
   // A finding marked break fails the push, so the run locks nothing.
