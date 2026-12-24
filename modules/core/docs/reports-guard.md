@@ -36,7 +36,9 @@ with `./` is relative to the current folder
   program whose writes it cannot read, such as `python3 -c` or `sh`, in a call with
   `.reports` in the text of any command, also a `cd` or a read. `checks.cjs` is no such
   program. A redirect is also read as if its command had no quotes, as the guard splits
-  `echo "a; b" > .reports/a.md` at the quoted `;`. Each deny names the program, or the
+  `echo "a; b" > .reports/a.md` at the quoted `;`. A call of only read-only commands, such as
+  `grep -E "a|b" .reports/a.md`, passes whatever its quotes contain, unless the shell expands
+  text in them (`quotedReads`). Each deny names the program, or the
   redirect, so `checks.cjs ... > .reports/a.json` is denied for its redirect.
 - Gemini CLI, Cursor and Copilot CLI run `reports-guard.cjs` without the tool guard, so
   `decide` loads `writesInto` from `hooks/tool-guard.cjs` when the command contains

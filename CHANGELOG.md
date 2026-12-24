@@ -4899,6 +4899,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The tool guard lets a read-only command run whatever text its quotes contain, unless the
+  shell expands it, such as `grep -E "a|b; c" <locked file>`. Before, it cut the command
+  inside the quotes and denied it. It also lets `checks.cjs run targeted` take the path of a
+  locked file, and an agent edit the report file that it may write. In a `find`, only a `+`
+  after `{}` ends an `-exec`, so a `sort -t + -o <locked file>` there is denied.
 - `feedback points` and `feedback open`, `changes` and `step begin` pull an older version that
   they compare by its number, as the end check does. A plain pull fetches one version of a
   type, so `feedback points` stopped with "Pull the artifacts again." on the criteria before
