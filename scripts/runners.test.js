@@ -1415,9 +1415,9 @@ function skipRepo(before, after = {}) {
     ...under(before) });
   commitFiles(dir, 'change', { 'src/b.js': 'exports.b = 1;\n', ...under(after) });
   ledgerAt(dir, start);
-  const run = (paths, { env = {}, ...rest } = {}) => {
+  const run = (paths, { env = {}, inputs, ...rest } = {}) => {
     const file = path.join(fs.mkdtempSync(path.join(tmp, 'ran-')), 'ran');
-    const got = call(dir, ['run', 'targeted', ...paths], { env: { FAKE_RAN: file, ...env }, ...rest });
+    const got = call(dir, ['run', 'targeted', ...paths, ...(inputs ? ['--inputs', inputs] : [])], { env: { FAKE_RAN: file, ...env }, ...rest });
     const ran = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)
       .map((line) => JSON.parse(line)) : [];
     assert.deepEqual(startCopies(), []);
@@ -1511,6 +1511,55 @@ test('run targeted: a skipped test is red when the start commit gives no sure an
   data.steps.push({ ...data.steps[0], id: 'checks', kind: 'checks', state: 'running' });
   fs.writeFileSync(ledger, JSON.stringify(data));
   assert.equal(red(checks).ran.length, 1);
+});
+
+// noLedger removes the build ledger of repo, as in a session with no step, and returns the
+// inputs.json of a session that starts at HEAD, with members added to qory.
+const noLedger = ({ dir }, members) => {
+  fs.rmSync(path.join(dir, '.qory/artifacts/.reports/build-ledger.json'), { force: true });
+  return inputsFile({ qory: { harness_extensions: {}, ...members,
+    start_commits: [{ path: dir, commit: sh(dir, 'rev-parse', 'HEAD') }] } });
+};
+const branchBase = (dir, commit) => ({ commit, tree: sh(dir, 'rev-parse', `${commit}^{tree}`) });
+
+test('run targeted: with no build ledger, the skipped tests compare with where the branch left its base', () => {
+  // Catches: old skips that make each run red in a session with no step, such as
+  // fix-failed-checks, and a skip of an earlier session of the work that counts as old, as the
+  // commit where this session starts has it.
+  const repo = skipRepo({ 'a.js': ['skip one'], 'b.js': ['pass two'] }, { 'b.js': ['skip two'] });
+  const inputs = noLedger(repo, { branch_base: branchBase(repo.dir, repo.start) });
+  const old = repo.run(['tests/a.js'], { inputs });
+  assert.equal(old.status, 0, old.out);
+  assert.match(old.lines.at(-1), /: not run, 1 test skipped on the start commit too\.$/);
+  const both = repo.run(['tests/a.js', 'tests/b.js'], { inputs });
+  assert.deepEqual([both.status, both.lines[0]], [1, 'Remove the skip from the skipped test, or ' +
+    'end the step as failed.'], both.out);
+  // With no branch_base, and with one that the checkout lacks, each skipped test is red.
+  for (const members of [{}, { branch_base: { commit: 'a'.repeat(40), tree: 'a'.repeat(40) } }]) {
+    const none = repo.run(['tests/a.js'], { inputs: noLedger(repo, members) });
+    assert.deepEqual([none.status, none.ran.length], [1, 1], none.out);
+  }
+});
+
+test('run targeted: in a merge of the base, a skip of the base is old, and one of the branch or the merge is not', () => {
+  const repo = skipRepo({ 'a.js': ['pass one'], 'b.js': ['pass two'], 'c.js': ['pass three'],
+    'conflict.txt': ['same'] });
+  const { dir } = repo;
+  const root = sh(dir, 'rev-parse', 'HEAD');
+  const tip = commitFiles(dir, 'base', { 'tests/a.js': 'skip one\n', 'tests/conflict.txt': 'main\n' });
+  const draft = commitOn(dir, [root], root, { 'tests/b.js': 'skip two\n', 'tests/conflict.txt': 'draft\n' });
+  const inputs = noLedger(repo, { branch_base: branchBase(dir, root), merge_start: mergeStart(dir, draft, tip) });
+  // The merge is in progress, as qory leaves it, and the conflict is resolved.
+  assert.equal(childProcess.spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c',
+    'user.email=t@example.com', 'merge', '-q', tip]).status, 1);
+  write(dir, 'tests/conflict.txt', 'both\n');
+  const base = repo.run(['tests/a.js', 'tests/c.js'], { inputs });
+  assert.equal(base.status, 0, base.out);
+  assert.match(base.lines.at(-1), /: green, 2 tests, 1 skipped as before\.$/);
+  assert.equal(lastRecord(dir).start_skips[0].commit, tip);
+  assert.equal(repo.run(['tests/b.js'], { inputs }).status, 1);
+  write(dir, 'tests/c.js', 'skip three\n');
+  assert.equal(repo.run(['tests/c.js'], { inputs }).status, 1);
 });
 
 test('run targeted: with no file in the result file, every path runs on the start commit', () => {

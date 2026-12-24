@@ -166,7 +166,7 @@ Outside a run, the verbs pass each line of `.git/info/exclude` that `exclude_lin
 `.qory/harness-report.json` lists, such as `/.claude/agents` for a link
 (`skills/running-a-software-workflow/lib/git.cjs:297-303`). In a run, they read no such
 list, because the agent can write the report
-(`skills/running-a-software-workflow/lib/git.cjs:545-552`). A walled run and a run from a
+(`skills/running-a-software-workflow/lib/git.cjs:554-561`). A walled run and a run from a
 run code write no link line, so only a person's unwalled `qory run` in a linked checkout
 stops on them.
 
@@ -497,7 +497,7 @@ come from `inputs.json` of the harness home, as in `matrix`, never from the file
 `qory.branch_base`, where `matrix` of Verify stops the run. A checkout that lacks its base
 exits 3, as in `matrix`. The schema of the type judges the whole text
 (`skills/running-a-software-workflow/verbs/report-build.cjs:390-397`,
-`skills/running-a-software-workflow/lib/sensitive-areas.cjs:86-112`).
+`skills/running-a-software-workflow/lib/sensitive-areas.cjs:85-111`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
@@ -509,7 +509,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:293-307`, `:684-706`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:294-308`, `:696-718`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. HEAD descends
@@ -573,8 +573,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:342-365`, `:381-383`, `:397`,
-`:1463-1473`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:343-366`, `:382-384`, `:398`,
+`:1475-1485`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
@@ -623,7 +623,7 @@ unknown: `matrix` writes nothing and exits 3 with "End the run: the sensitive ar
 change are unknown." and the cause on the next line. It is a fault of the run: the session
 stops the run with "The run could not list the sensitive areas of the change."
 (`skills/workflow-verify-implementation/SKILL.md`, step 6,
-`skills/running-a-software-workflow/lib/sensitive-areas.cjs:34-84`,
+`skills/running-a-software-workflow/lib/sensitive-areas.cjs:34-83`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:241-250`). `check verification` refuses
 `sensitive_areas` other than the record's, so that no area or file is left out or added. The
 push has neither the record nor the checkout, so it checks only the schema

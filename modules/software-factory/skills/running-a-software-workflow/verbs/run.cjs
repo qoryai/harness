@@ -28,10 +28,11 @@
 // has the entries of the checkout that git ignores, such as installed dependencies, but none
 // under .qory. The last line says red or green as for the checkout.
 //
-// run targeted compares each skipped test with the start commit: a test that is skipped there too
-// is no red test, and a line names its file (skippedAtStart). A run in which every test is such a
+// run targeted compares each skipped test with the start commit, or in a session with no step
+// with the base of the branch (skipBase): a test that is skipped there too is no red test, and a
+// line names its file (skippedAtStart). A run in which every test is such a
 // test has the state none, which is neither green nor red. Every skipped test stays red with
-// --start, in the step checks, for lock (io.everySkip), and with no start commit.
+// --start, in the step checks, for lock (io.everySkip), and with none of these commits.
 //
 // After the commands of a call, with the install, the fetch and the app, guard of lib/put-back.cjs
 // puts back the tracked files that they changed.
@@ -467,7 +468,7 @@ module.exports = (lib) => {
       const top = app && (toStart && folder === undefined ? work.top
         : git.top(Missing, io.cwd, io.env));
       const base = toStart || io.everySkip || checksRunning(io) ? null
-        : startOrNone(io, read, here, place.name);
+        : skipBase(io, read, here, place, given);
       const ran = guarded(() => {
         const all = withApp(io, app, top, minutes, `run ${kind}`, (env) =>
           groups.map((one, at) => runner.targeted({ cwd: work.top, skipsLater: base !== null,
@@ -576,14 +577,25 @@ module.exports = (lib) => {
       ['The build ledger has no start commit of this checkout that HEAD descends from.']);
   }
 
-  // startOrNone returns startOf, or null when the run has no start commit.
-  function startOrNone(io, read, here, name) {
-    try {
-      return startOf(io, read, here, name);
-    } catch (error) {
-      if (error instanceof Missing) return null;
-      throw error;
-    }
+  // skipBase returns the commit whose skipped tests are none of the work, for the folder place of
+  // the run in the checkout here: startOf, or with none in the build ledger, as in a session
+  // that merges the base, baseCommit of lib/git.cjs by the inputs.json at given. The start of
+  // that session is no such commit: it has the skips of the work before, and lacks those that a
+  // merge brings in. It returns null when the checkout lacks the commit, or with no such commit.
+  function skipBase(io, read, here, place, given) {
+    const known = (find) => {
+      try {
+        return find();
+      } catch (error) {
+        if (error instanceof Missing) return null;
+        throw error;
+      }
+    };
+    return known(() => startOf(io, read, here, place.name)) || known(() => {
+      const start = starts.readStart(io.cwd, given, io.env, undefined, undefined, place.folder);
+      return start.branchBase &&
+        git.resolve(here.top, io.env, git.baseCommit(here.top, io.env, start));
+    });
   }
 
   // skippedAtStart finds which skipped tests of ran, the results of rows, are skipped at commit

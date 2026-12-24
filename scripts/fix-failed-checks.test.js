@@ -150,6 +150,14 @@ test('the newest checks_failed note is open only while its key is the head of th
   assert.notEqual(first, later.event.key);
 });
 
+test('a check whose tests are all skipped is not fixed, and its point does not say that it passed', () => {
+  // Catches: "passed when the run ran it" for a run in which no test ran.
+  inOrder(section('A check'), 'a call whose last line says "not run"', 'do "A check that stays ' +
+    'failing"');
+  inOrder(section('A check that stays failing'), 'or with "not run" in step 5 of "The order of ' +
+    'the run": "<Check> fails, but the run could not run it."');
+});
+
 // A merge of the base in progress is no failed check to fix: it ends at once with a point.
 // With no open note, nothing failed, and the run ends with a point too, never with passed.
 test('a merge in progress and a run with no open note end with a point', () => {
@@ -189,7 +197,8 @@ test('the developer starts once, and the fix stays inside the plan', () => {
     'and of each that a commit of this session fixed, each once.',
   'commit with the two commands of "The end"', 'scope --plan --inputs <inputs>',
   'off the Fast track, `checks.cjs lock --verify`', '`git reset -q <head>`, never with `--hard`',
-  'With `blocked`, a red call, or no change to commit, do "A check that stays failing".');
+  'With `blocked`, a red call, a call whose last line says "not run", or no change to commit, ' +
+    'do "A check that stays failing".');
   assert.doesNotMatch(FLAT, /debugger|attempts?\b|second start/);
   // scope takes the id of no step here, and no build ledger is written.
   assert.doesNotMatch(FLAT, /scope (?:fix|deliverable):|step begin|checks\.cjs freeze/);
@@ -233,8 +242,8 @@ test('each text that a person reads is in the skill, and each point passes its c
 
 test('a check that stays failing gets the point of its case', () => {
   inOrder(section('A check that stays failing'),
-    'With no call, not in the report, or at its time limit: "<Check> fails, but the run ' +
-      'could not run it."',
+    'With no call, not in the report, at its time limit, or with "not run" in step 5 of "The ' +
+      'order of the run": "<Check> fails, but the run could not run it."',
     'Green in step 5 of "The order of the run": "<Check> fails, but passed when the run ran ' +
       'it."',
     'For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later ' +

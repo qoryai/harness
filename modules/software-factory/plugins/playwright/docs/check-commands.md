@@ -11,7 +11,7 @@ modules start at the repository root.
 The verb `run` runs the `targeted` rows of `playwright` and `vitest` at the top of the
 checkout. So Playwright and Vitest read no config in a subfolder, such as
 `apps/web/playwright.config.ts`. A locked check of the acceptance lock runs in the folder of
-its repository. Code, lines 473 and 1273:
+its repository. Code, lines 474 and 1285:
 `modules/software-factory/skills/running-a-software-workflow/verbs/run.cjs`.
 
 ## The targeted rows
