@@ -4968,12 +4968,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   verdict.
 - The fast track takes the picture of each criterion with the check `Demo` or `Person` that
   has none on the current commit, also when no screen rule matches a changed file or when the
-  change is already there. `film pages --due` lists these criteria and their pages. With only
-  a picture missing, Build starts no developer. Build also films again when a review found
-  that a picture does not show its criterion.
+  change is already there. `film pages --due` alone decides what to film, also for a changed
+  screen with no such criterion: its line "Pages:" lists the pages, or says none and why. With
+  only a picture missing, Build starts no developer. Build also films again when a review
+  found that a picture does not show its criterion. `film pages --way start` and `--way end`
+  print the way that the session takes, so that the agent does not weigh the records. When an
+  earlier run took no picture and its criterion is still open, a developer runs again, who
+  can correct the address of the page.
 - `film pages` takes the whole page. Before, a text below the first 720 px was on no picture.
   A page that answers with a status of 400 or more gets no picture, and the line of `film
   pages` names it and its status.
+- A page has 120 s to answer and load in `film pages`, `film`, `demo run` and `preflight`, so
+  that a dev server can build it on its first request. Before, a page that took more than
+  10 s to answer failed the call. A sign-in still shares 120 s with the start of the app.
 - The review of a verification can finish when no criterion has the check `Tests`. `matrix
   --tests` tells the two reviewers so, and they need no lock and no step results.
 - `lock` no longer refuses an `observed` line of `acceptance-lock.json` with more than 300

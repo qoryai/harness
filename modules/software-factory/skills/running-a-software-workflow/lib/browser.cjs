@@ -34,7 +34,9 @@ const STOP_MS = 2000;
 const HALT_MS = 1000;
 const RETRY_MS = 500;
 const POLL_MS = 100;
-const LOAD_MS = 15000;
+// The most time for a page to open: its server answers, and the page loads. A dev server that
+// builds a page on its first request takes a minute and more to answer it.
+const OPEN_MS = 120000;
 // The most time for the browser to start, and for the browser to return the result of one
 // call of the protocol.
 const START_MS = 15000;
@@ -273,7 +275,8 @@ class Browser {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`${method}: the browser returned no result within ${ms / 1000} s`));
+        reject(Object.assign(new Error(`${method}: the browser returned no result within ` +
+          `${ms / 1000} s`), { timedOut: true }));
       }, ms);
       this.pending.set(id, { resolve, reject, method, timer });
       const message = { id, method, params };
@@ -618,18 +621,22 @@ class Page {
       .catch(() => {});
   }
 
-  send(method, params) {
-    return this.browser.send(method, params, this.sessionId);
+  send(method, params, ms) {
+    return this.browser.send(method, params, this.sessionId, ms);
   }
 
   // goto opens url, and resolves once the page has loaded, or rejects after ms.
-  async goto(url, ms = LOAD_MS) {
-    const before = this.loads;
-    const navigation = await this.send('Page.navigate', { url });
-    if (navigation.errorText) throw new Error(`the page did not open: ${navigation.errorText}`);
+  async goto(url, ms = OPEN_MS) {
     const until = Date.now() + ms;
+    const seconds = Math.ceil(ms / 1000);
+    const before = this.loads;
+    // The browser returns the result of Page.navigate once the server answers.
+    const navigation = await this.send('Page.navigate', { url }, ms).catch((error) => {
+      throw error.timedOut ? new Error(`the page did not answer within ${seconds} s`) : error;
+    });
+    if (navigation.errorText) throw new Error(`the page did not open: ${navigation.errorText}`);
     while (this.loads === before) {
-      if (Date.now() > until) throw new Error(`the page did not load within ${ms / 1000} s`);
+      if (Date.now() > until) throw new Error(`the page did not load within ${seconds} s`);
       await sleep(POLL_MS);
     }
   }
@@ -821,4 +828,4 @@ class Page {
 }
 
 module.exports = { BROWSERS, BROWSER_START_MS: START_MS, Browser, FLAGS, HIGHLIGHT, NEW_WINDOW,
-  Page, findBrowser, highlightOf, keyOf, limited, originOf };
+  OPEN_MS, Page, findBrowser, highlightOf, keyOf, limited, originOf };

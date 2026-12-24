@@ -23,7 +23,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { NEW_WINDOW, findBrowser } = require('./browser.cjs');
+const { NEW_WINDOW, OPEN_MS, findBrowser } = require('./browser.cjs');
 const { CALL_MS, RUN_BUDGET_MS, START_MS, STOP_MS } = require('./budget.cjs');
 const git = require('./git.cjs');
 const { ACTION_MS, SIGNED_IN_MS, signInSetups, variablesOf } = require('./replay.cjs');
@@ -33,9 +33,7 @@ const startOf = require('./start.cjs');
 
 const RUNNER = path.join(__dirname, 'preflight-run.cjs');
 
-// The most time that an open action waits for its page, as lib/browser.cjs has it, the time
-// of a press, and the time to start the browser and open a page for a sign-in.
-const OPEN_MS = 15000;
+// The time of a press, and the time to start the browser and a window for a sign-in.
 const PRESS_MS = 1000;
 const PAGE_MS = 15000;
 // The time of the runner besides the start and the sign-ins: the first GET of the address,
@@ -317,8 +315,13 @@ module.exports = (lib) => {
   }
 
   // stopped returns the Missing of a run of script, a demo script, that the limit stopped, for
-  // limitMs, the limit of the runner: the fix, then the cause. The words say film for a film.
+  // limitMs, the limit of the runner: the fix, then the cause. The words say film for a film,
+  // and pictures for the pictures of pages, whose script no session wrote.
   function stopped(script, kind, limitMs) {
+    if (kind === 'pages') {
+      return new Missing('Open fewer pages, then run film pages again.\nThe pictures ran past ' +
+        `their limit of ${Math.ceil(limitMs / 1000)} s.`);
+    }
     const what = kind === 'film' ? 'film' : 'run';
     return new Missing(`Shorten the waits or the steps of ${script.scenario}.json, then ` +
       `${what === 'film' ? 'film it' : 'run it'} again.\nThe ${what} ran past its limit of ` +
@@ -605,8 +608,8 @@ module.exports = (lib) => {
   // replay is null, or the replay program of the demo surface. With no serve, it checks only
   // the tool of the surface, with toolCheck, or with no replay, the browser.
   // io.preflight may set browsers, the paths and names to look for, the times startMs,
-  // actionMs, signedInMs, browserMs and maxMs, the most for the runner, and proc, the folder
-  // of the process table for the runner.
+  // actionMs, signedInMs, openMs, browserMs and maxMs, the most for the runner, and proc, the
+  // folder of the process table for the runner.
   function preflight(io, root, { serve, scripts, replay, inputs }) {
     if (!serve) {
       const none = ', and no app or sign-in: the build plan has no serve command';
@@ -638,8 +641,8 @@ module.exports = (lib) => {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: setups.map(({ actions, names }) => ({ actions, names })),
       typed: typedNames(scripts),
-      startMs, actionMs, signedInMs, limitMs, browserMs: options.browserMs,
-      proc: options.proc,
+      startMs, actionMs, signedInMs, openMs: options.openMs, limitMs,
+      browserMs: options.browserMs, proc: options.proc,
     }, null, replay, { files: serve.files });
     if (result.part) did.push(result.part);
     if (result.missing) found.push(missingOf(result.missing));
@@ -746,8 +749,9 @@ module.exports = (lib) => {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: [],
       runs: [{ setup: script.setup, steps, names, capture }], typed: names,
-      startMs, actionMs, signedInMs, limitMs, browserMs: options.browserMs, proc: options.proc,
-    }, capture && !pages && ((ms) => stopped(script, capture.kind, ms)), replay,
+      startMs, actionMs, signedInMs, openMs: options.openMs, limitMs,
+      browserMs: options.browserMs, proc: options.proc,
+    }, capture && ((ms) => stopped(script, capture.kind, ms)), replay,
     { files: !capture || pages ? serve.files : undefined });
     if (result.missing) return { missing: result.missing };
     const [run] = hidden(result.runs || [], typedValues([{ names, actions }], io.env));
