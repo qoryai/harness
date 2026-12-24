@@ -483,7 +483,8 @@ module.exports = (lib) => {
           appTop: folder === undefined ? null : top,
           rows: groups.map((one, at) => ({ ...one.row, resultFile: files[at] })) });
         extra.start_skips = known.runs;
-        return all.map((one, at) => withSkips(one, known.skipped[at], words));
+        return all.map((one, at) => withSkips(one, known.skipped[at], words,
+          known.unsure[at]));
       });
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
@@ -591,9 +592,10 @@ module.exports = (lib) => {
   // path of the run when the result file does not name a file for each, until the deadline of the
   // row. Only a run that exits 0 with no failed test counts: a test tool also skips tests after a
   // failure, in any file. A run that a record of the session has, with the same commit, folder and
-  // command, does not run again. It returns { skipped, runs }: skipped has for each row the
-  // testId of each test skipped at commit, and runs the entries for the record. app and appTop
-  // start the app as for the checkout, in the copy when appTop is null.
+  // command, does not run again. It returns { skipped, runs, unsure }: skipped has for each row the
+  // testId of each test skipped at commit, runs the entries for the record, and unsure for each
+  // row 'late' when no time was left, 'red' when the run gave no answer, else null. app and
+  // appTop start the app as for the checkout, in the copy when appTop is null.
   // shortcut: a session can edit a record of .reports/runs/, as checksRunning says of the ledger.
   function skippedAtStart(io, { top, commit, name, record, minutes, full, ran, rows, paths,
     allowed, shown, app, appTop }) {
@@ -609,6 +611,7 @@ module.exports = (lib) => {
       return { at, there, values, command: shown(lib.fill(rows[at].command, values)) };
     }).filter(Boolean);
     const skipped = ran.map(() => []);
+    const unsure = ran.map(() => null);
     const known = lib.readRecords(lib.artifactFolder(io)).flatMap((one) =>
       (Array.isArray(one.start_skips) ? one.start_skips.filter(isObject) : []));
     const runs = [];
@@ -616,9 +619,11 @@ module.exports = (lib) => {
       const got = known.find((old) => old.commit === commit && old.name === name &&
         old.command === one.command && Array.isArray(old.skipped));
       if (got) skipped[one.at] = got.skipped;
-      return !got && Date.now() < ran[one.at].deadline;
+      const late = Date.now() >= ran[one.at].deadline;
+      if (!got) unsure[one.at] = late ? 'late' : 'red';
+      return !got && !late;
     });
-    if (!missing.length) return { skipped, runs };
+    if (!missing.length) return { skipped, runs, unsure };
     let copy = null;
     try {
       copy = startCopy(io, top, commit);
@@ -631,9 +636,11 @@ module.exports = (lib) => {
             minuteMs: io.minuteMs, deadline: ran[at].deadline, proc: io.proc, plugin: io.plugin,
             skipsLater: true });
           if (!got.counts || got.counts.mismatch || got.counts.failed || got.result.exit !== 0) {
+            if (got.timedOut) unsure[at] = 'late';
             continue;
           }
           skipped[at] = got.skips.map(testId);
+          unsure[at] = null;
           runs.push({ commit, name, command, skipped: skipped[at] });
         }
       }, copy, full);
@@ -644,7 +651,7 @@ module.exports = (lib) => {
       const left = copy && secondRuns.removeCopy(copy, 'run targeted');
       if (left) io.err.write(`${left}\n`);
     }
-    return { skipped, runs };
+    return { skipped, runs, unsure };
   }
 
   // testId returns the SHA-256 of the file and the key of test, an entry of skips, as a record
@@ -654,8 +661,9 @@ module.exports = (lib) => {
 
   // withSkips returns one, the result of a row, judged with its skipped tests: old lists those
   // that known, the testIds at the start commit, has, each entry of known for one test. Every
-  // other skipped test makes the row red. With every test in old, the state is none.
-  function withSkips(one, known, words) {
+  // other skipped test makes the row red, with the finding of unsure, as skippedAtStart returns
+  // it. With every test in old, the state is none.
+  function withSkips(one, known, words, unsure) {
     const left = [...known];
     const old = one.skips.filter((test) => {
       const at = left.indexOf(testId(test));
@@ -664,7 +672,8 @@ module.exports = (lib) => {
     });
     const fresh = one.skips.length - old.length;
     if (fresh) {
-      const findings = [words.skipped(fresh), ...one.findings];
+      const findings = [unsure ? words.uncompared(fresh, unsure === 'late')
+        : words.skipped(fresh), ...one.findings];
       return { ...one, old, state: 'red', findings, reasons: findings.flat(),
         unknown: one.unknown || one.counts.failed === 0 };
     }

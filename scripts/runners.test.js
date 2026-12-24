@@ -1387,13 +1387,14 @@ test('run --start: the start commit is the base of the first row in the build le
 // MARKS is a test tool that reads the tests of each path from its lines "pass <name>", "skip
 // <name>" and "fail <name>", writes out/junit.xml and adds its folder and its paths to the file
 // FAKE_RAN. With FAKE_NOFILE the result file names no file. A line "stop" skips every test of the
-// run and exits 1, as a tool does whose setup fails.
+// run and exits 1, as a tool does whose setup fails, and a line "wait" makes the run take 10 s.
 const MARKS = `const fs = require('fs');
 const files = process.argv.slice(2);
 fs.appendFileSync(process.env.FAKE_RAN, JSON.stringify([process.cwd(), files]) + '\\n');
 const lines = files.flatMap((file) => fs.readFileSync(file, 'utf8').split('\\n').filter(Boolean)
   .map((line) => [file, ...line.split(' ')]));
 const stop = lines.some((one) => one[1] === 'stop');
+if (lines.some((one) => one[1] === 'wait')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
 const cases = lines.filter((one) => one[2]).map(([file, state, name]) => '<testcase name="' + name + '"' +
   (process.env.FAKE_NOFILE ? '' : ' file="' + file + '"') + '>' + (state === 'skip' || stop ? '<skipped/>'
     : state === 'fail' ? '<failure message="x"/>' : '') + '</testcase>');
@@ -1481,14 +1482,24 @@ test('run targeted: a test that the work skips, adds as skipped or renames stays
 test('run targeted: a skipped test is red when the start commit gives no sure answer', () => {
   const old = { 'a.js': ['pass one', 'skip two'] };
   const first = 'Remove the skip from the skipped test, or end the step as failed.';
-  const red = (repo, options) => {
-    const got = repo.run(['tests/a.js'], options);
-    assert.deepEqual([got.status, got.lines[0]], [1, first], got.out);
+  const red = (repo, fix = first, options = undefined, paths = ['tests/a.js']) => {
+    const got = repo.run(paths, options);
+    assert.deepEqual([got.status, got.lines[0]], [1, fix], got.out);
     return got;
   };
+  // Where the run on the start commit gave no answer, the finding orders no removal of a skip
+  // that may be old.
+  const other = 'Remove each skip that the work added, or end the step as failed.';
   // A tool that stops early skips tests that no one marked, with no failed test.
-  red(skipRepo({ 'a.js': ['pass one', 'pass two', 'stop'] }, old));
-  red(skipRepo({ 'a.js': ['fail one', 'skip two'] }, old));
+  red(skipRepo({ 'a.js': ['pass one', 'pass two', 'stop'] }, old), other);
+  const failed = red(skipRepo({ 'a.js': ['fail one', 'skip two'] }, old), other);
+  assert.equal(failed.lines[1], '  1 skipped test could not be compared with the start commit: the ' +
+    'run there was not green. A skipped test is red.');
+  // The time runs out during the run on the start commit.
+  const slow = skipRepo({ 'a.js': ['skip two', 'wait'], 'b.js': ['pass three'] }, old);
+  const late = '1 skipped test could not be compared with the start commit.';
+  red(slow, `Give run targeted fewer files: ${late}`, { minuteMs: 1000 }, ['tests/a.js', 'tests/b.js']);
+  red(slow, `Make the targeted command faster: ${late}`, { minuteMs: 1000 });
   // With no start commit in the build ledger, no second run starts.
   const lost = skipRepo(old);
   fs.rmSync(path.join(lost.dir, '.qory/artifacts/.reports/build-ledger.json'));

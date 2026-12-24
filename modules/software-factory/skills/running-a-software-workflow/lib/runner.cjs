@@ -191,6 +191,15 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       'tell the tests of the check from the other tests of its folder.'],
     skipped: (count) => [`Remove the skip from ${count === 1 ? 'the skipped test' :
       `the ${count} skipped tests`}, or end the step as failed.\nA skipped test is red.`],
+    // The skipped tests that a run on the start commit could not judge: late when no time was left.
+    uncompared: (count, late) => {
+      const what = `${count === 1 ? '1 skipped test' : `${count} skipped tests`} could not be ` +
+        'compared with the start commit';
+      return [late ? `${alone ? 'Make the targeted command faster' : FEWER}: ${what}.\nNo time ` +
+        'was left for the run there. A skipped test is red.'
+        : 'Remove each skip that the work added, or end the step as failed.\n' +
+        `${what}: the run there was not green. A skipped test is red.`];
+    },
     notRun: (file, count, why) => [`Fix the failure in ${file}, then run ${name} again.\n` +
       `${count === 1 ? 'Its skipped test' : `Its ${count} skipped tests`} did not run after a ` +
       `failure in the file${why ? `: ${why}` : ''}.`],

@@ -4914,7 +4914,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   on the start commit." and the files. A run in which every test is such a test ends with "not
   run, 31 tests skipped on the start commit too." and has the state `none`, not green. A test
   that the work skips, adds as skipped or renames stays red, and so does every skipped test of a
-  locked check, a probe and the step `checks`. Before, each skipped test made the run red.
+  locked check, a probe and the step `checks`. When the start commit gives no answer, the
+  finding says that the skipped tests could not be compared. Before, each skipped test made the
+  run red.
 - `run targeted` that is stopped at its time limit asks for fewer files first: "Give run
   targeted fewer files, or raise command_limits_minutes.targeted_checks in qory.yaml." It
   then lists the files whose tests all passed before the stop, under "Leave out these files:
