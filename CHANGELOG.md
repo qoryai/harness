@@ -4899,6 +4899,33 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run`, `preflight`, `demo run` and `film pages` put back a tracked file that changed during the
+  check, such as `AGENTS.md`, to which a dev server adds a block. They print "Leave this file as
+  it is: it changed during this check and was put back." and keep the changed content in
+  `.reports/runs/<id>-changed/`. A file that was changed before the check, or that is in the
+  Files of the running step, stays, and the line "Look at this file: it changed during this
+  check." names it. Before, the change stayed, and `freeze` refused the step.
+- `run targeted` no longer goes red for a test that was skipped before the work. After a run
+  with skipped tests, it runs their files once more in a copy of the start commit. For each test
+  that is skipped there too, it prints "Name these files in your report: 31 tests are skipped, as
+  on the start commit." and the files. A run in which every test is such a test ends with "not
+  run, 31 tests skipped on the start commit too." and has the state `none`, not green. A test
+  that the work skips, adds as skipped or renames stays red, and so does every skipped test of a
+  locked check, a probe and the step `checks`. Before, each skipped test made the run red.
+- `run targeted` that is stopped at its time limit asks for fewer files first: "Give run
+  targeted fewer files, or raise command_limits_minutes.targeted_checks in qory.yaml." It
+  then lists the files whose tests all passed before the stop, under "Leave out these files:
+  each test passed before the stop." Two new members of a `targeted` row of
+  `check-commands.json` say how a tool shows them. With `unrun_listed`, which `playwright` has,
+  the stop sends `SIGINT` first and waits up to 5 seconds for the result file, which lists the
+  tests that did not run as skipped. With `passed_file`, which `vitest` has, a pattern matches
+  the line that the tool prints for such a file. For a tool with neither, it lists none.
+  Before, the first line said to make the command faster. A run of one file still says so.
+- `run targeted`, `run locked`, `run lint`, `run types` and `run build` exit 0 when the
+  workflow expects that they run nothing, because Verify runs the locked checks first. Their
+  last line is "Ran no check, so nothing passed or failed.", and they write no record. Before,
+  they exited 3, so the run page showed a failed step. A workflow with no name, and `probe`,
+  `preflight`, `demo run` and `film`, still exit 3.
 - A criterion needs no record of a changed check when only the tests of other criteria changed
   in the check file that they share. The end check compared the hash of the file, so the run
   told a member of a change that nobody had made. It compares the tests whose title starts

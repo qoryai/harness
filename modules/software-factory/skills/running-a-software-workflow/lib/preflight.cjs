@@ -159,6 +159,7 @@ module.exports = (lib) => {
   const { Context, FAULT, Missing, Run, faultFile, isObject, lacks, parseJson, plural,
     pointCheck, readFile, schema, short, writeJson, MAX_POINTS } = lib;
   const branches = require('./branch-commits.cjs')(lib);
+  const putBack = require('./put-back.cjs')(lib);
 
   // withCause returns what read returns. A Missing that read throws gets the line of the
   // cause words after its other lines.
@@ -189,8 +190,8 @@ module.exports = (lib) => {
     return { text: other.text, action: 'run_again', fix: other.fix };
   }
 
-  // serveOf returns { command, url, cwd } of the serve row and the line "App address:" of the
-  // build plan that the preflight reads, or null when the plan has no serve row with a command.
+  // serveOf returns { command, url, cwd, files } of the serve row and the line "App address:" of
+  // the build plan that the preflight reads, or null when the plan has no serve row with a command.
   // The plan comes from the folder of given.artifacts, or of qory.start_artifacts in the
   // inputs.json of given.inputs, else from the artifact folder of the session. In a run, whose
   // inputs.json in the harness home has qory.run_id, it comes from --inputs only, as startOnly
@@ -198,7 +199,7 @@ module.exports = (lib) => {
   // plan that a member of the run wrote. On a demo surface whose address kind is none, url is
   // null: the replay program of the surface starts the app. Otherwise a serve row with a host
   // that the browser cannot take, or with no address, throws Missing with the cause. The stops
-  // of serveStart come first.
+  // of serveStart come first. files is what stepFiles of lib/put-back.cjs returns for the plan.
   // shortcut: a surface whose address kind is pattern gets the url rule here, since no replay
   // program reads such an address yet; read the plain App address when one does.
   function serveOf(io, given, verb, workflow = 'Build') {
@@ -208,8 +209,9 @@ module.exports = (lib) => {
     const plan = withCause('the build plan is missing', () => lib.readPlan(pinned));
     const row = lib.oneRow(plan.commands, 'serve');
     if (!row || !row.command) return null;
+    const files = putBack.stepFiles(io, plan);
     if (lib.demoAddress(io.plugin, verb).kind === 'none') {
-      return { command: row.command, url: null, cwd: git.top(Missing, io.cwd, io.env) };
+      return { command: row.command, url: null, cwd: git.top(Missing, io.cwd, io.env), files };
     }
     if (plan.badHost !== null && plan.badHost !== undefined) {
       throw new Missing('Set the App address host to letters, digits, . and -, then push the ' +
@@ -224,7 +226,8 @@ module.exports = (lib) => {
         'then push it.', [`Version ${plan.version} has a serve command, and no http or ` +
         'https address of the app.', 'Cause: the build plan has no App address.']);
     }
-    return { command: row.command, url: plan.address, cwd: git.top(Missing, io.cwd, io.env) };
+    return { command: row.command, url: plan.address, cwd: git.top(Missing, io.cwd, io.env),
+      files };
   }
 
   // serveStart returns the start of given.inputs, as readStart of lib/start.cjs reads it, for
@@ -326,8 +329,17 @@ module.exports = (lib) => {
   // result. With past, a function that returns the Missing of a run that the limit stopped, a
   // stop throws that Missing. The program writes the result to a file next to the log of the
   // serve command, which waited removes on each exit, so that a long list of frames needs no
-  // larger buffer. io.preflight.runner, which only a test sets, is another script.
-  function waited(io, spec, past, program, folder = path.dirname(spec.serve.log)) {
+  // larger buffer. io.preflight.runner, which only a test sets, is another script. With files,
+  // the files of serveOf, the tracked files that the app changes are put back (guard of
+  // lib/put-back.cjs).
+  function waited(io, spec, past, program, { folder = path.dirname(spec.serve.log), files } = {}) {
+    const replayed = () => replayOnce(io, spec, past, program, folder);
+    return files === undefined ? replayed()
+      : putBack.guard(io, [{ top: spec.serve.cwd, name: '.', files }], replayed);
+  }
+
+  // replayOnce runs the program for waited, with its result file in folder.
+  function replayOnce(io, spec, past, program, folder) {
     const limitMs = spec.limitMs + STOP_MS;
     const file = path.join(folder, `result-${process.pid}.json`);
     fs.rmSync(file, { force: true });
@@ -574,7 +586,7 @@ module.exports = (lib) => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'qory-tool-'));
     try {
       const result = waited(io, { serve: null, browsers: (io.preflight || {}).browsers,
-        setups: [], limitMs: MORE_MS }, null, replay, folder);
+        setups: [], limitMs: MORE_MS }, null, replay, { folder });
       return { part: result.part, missing: result.missing || null };
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
@@ -628,7 +640,7 @@ module.exports = (lib) => {
       typed: typedNames(scripts),
       startMs, actionMs, signedInMs, limitMs, browserMs: options.browserMs,
       proc: options.proc,
-    }, null, replay);
+    }, null, replay, { files: serve.files });
     if (result.part) did.push(result.part);
     if (result.missing) found.push(missingOf(result.missing));
     did.push('the app');
@@ -714,7 +726,8 @@ module.exports = (lib) => {
   // With capture, { kind, dir, name, widths } of lib/capture.cjs, the runner stores what that
   // file lists in dir, and run has capture, what it returns, besides. A script that types a
   // variable of the run's credentials throws, before the app starts, the Missing of typedKey.
-  // A call without keyFix is a fault of the code, and throws an Error.
+  // A call without keyFix is a fault of the code, and throws an Error. A film puts no file back:
+  // it runs outside the session, on a checkout that nobody commits.
   function runScript(io, root, { serve, script, capture, keyFix, replay }) {
     if (typeof keyFix !== 'string' || !keyFix) throw new Error('runScript needs keyFix');
     typedKey(io, script, keyFix);
@@ -727,13 +740,15 @@ module.exports = (lib) => {
     const steps = script.steps.map((step) => step.actions);
     const actions = [...script.setup, ...steps.flat()];
     const names = typedNames([script]);
+    const pages = Boolean(capture) && capture.kind === 'pages';
     const limitMs = scriptLimitMs(options, actions);
     const result = waited(io, {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: [],
       runs: [{ setup: script.setup, steps, names, capture }], typed: names,
       startMs, actionMs, signedInMs, limitMs, browserMs: options.browserMs, proc: options.proc,
-    }, capture && capture.kind !== 'pages' && ((ms) => stopped(script, capture.kind, ms)), replay);
+    }, capture && !pages && ((ms) => stopped(script, capture.kind, ms)), replay,
+    { files: !capture || pages ? serve.files : undefined });
     if (result.missing) return { missing: result.missing };
     const [run] = hidden(result.runs || [], typedValues([{ names, actions }], io.env));
     return { app: result.app, run: run || null, log };

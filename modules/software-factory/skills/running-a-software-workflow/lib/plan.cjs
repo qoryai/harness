@@ -612,14 +612,15 @@ module.exports = (lib) => {
 
   // fastPlan returns the approved proposal of context on the fast track, as approvedTrack finds
   // it with track, as the plan that the checks follow: { version: null, number: null, address:
-  // null, deliverables: [], commands, text, fast: true }, with the commands of its ## Commands,
-  // or of ## Commands in <folder>. It returns null on another track.
+  // null, deliverables: [], commands, text, change, fast: true }, with the commands of its
+  // ## Commands, or of ## Commands in <folder>, and change, the exact change of ## Track. It
+  // returns null on another track.
   function fastPlan(context, track, folder = '.') {
     const proposal = approvedTrack(context, track);
     if (!proposal || !proposal.fast) return null;
     return { version: null, number: null, address: null, deliverables: [],
       commands: commandsOf(proposal.text, PROPOSAL_LACK, folder), text: proposal.text,
-      fast: true };
+      change: proposal.change, fast: true };
   }
 
   // readPlan returns { version, address, badHost, deliverables, commands } of the newest

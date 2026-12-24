@@ -3159,6 +3159,31 @@ process.exit(code);
 // exitRow returns PLAN with the targeted command `node exit-runner.js <code>`.
 const exitRow = (code) => PLAN.replace('`npm test --`', `\`node exit-runner.js ${code}\``);
 
+test('lock: a check that skips a test is red, also when the start commit skips it', () => {
+  // Catches: a locked check that keeps its claim to pass while one of its tests never ran.
+  const met = clone(LOCK);
+  delete met.checks[0].failed_with;
+  met.checks[0].already_met = true;
+  const root = planAs(stored(artifacts(), 1, met), PLAN.replace('`npm test --`',
+    '`node skip-runner.js`'));
+  const work = working();
+  fs.writeFileSync(path.join(work, 'skip-runner.js'), "const fs = require('node:fs');\n" +
+    "fs.mkdirSync('out', { recursive: true });\nfs.writeFileSync('out/junit.xml', '<testsuite>" +
+    '<testcase classname="c" name="t"/><testcase classname="c" name="u"><skipped/></testcase>' +
+    "</testsuite>');\n");
+  const git = (...args) => childProcess.execFileSync('git', ['-C', work, '-c', 'user.name=t', '-c',
+    'user.email=t@example.com', ...args], { encoding: 'utf8' }).trim();
+  git('add', '-A');
+  git('commit', '-q', '-m', 'start');
+  writeJson(path.join(root, '.reports', 'build-ledger.json'), { steps: [{ id: 'deliverable:d-1',
+    pass: 1, kind: 'deliverable', workflow: 'implement-plan', inputs: 'a'.repeat(64),
+    state: 'failed', base: git('rev-parse', 'HEAD'), attempts: [], replays: 0,
+    started_at: '2026-11-15T10:00:00Z', ended_at: '2026-11-15T10:00:00Z' }], escalations: [] });
+  const got = lock(root, work, clone(met));
+  assert.equal(got.lines[0], 'Write the check of ac-4 again: its locked check did not pass with ' +
+    'the build plan\'s new command.', got.out + got.err);
+});
+
 test('lock writes each command from the build plan; a lock new only in commands passes', () => {
   // Catches: a relock of a kept check whose row stays and whose command changed, stopped, or
   // stored with the old command, so the diff of the locks would not show the new command; a

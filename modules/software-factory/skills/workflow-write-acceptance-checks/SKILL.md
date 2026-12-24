@@ -182,19 +182,19 @@ Each locked check must fail on the start commit, unless the lock has it with
 
 1. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`. In change mode, run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` with the criteria
-   of "Checks to write:" instead, and with no such line, go to step 10. A check is right
-   when no line names its criterion, or when it is green with the line "Keep the check of
-   <criterion>: it passed, and it is locked as already met on the start commit." Every
-   other result is wrong. When the call exits with 1 and a line other than the last two
-   names no criterion, each check of the call is wrong. For a check that is right and green,
-   record its criterion before step 10, as "A change an agent made" of
-   `running-a-software-workflow` lists for the kind `already_met`, none on a change
-   request.
+   of "Checks to write:" instead, and with no such line, go to step 10. When the first line
+   of the call is "Run no check on this checkout: Verify runs the locked checks first.", no
+   check ran: go to step 10. A check is right when no line names its criterion, or when it
+   is green with the line "Keep the check of <criterion>: it passed, and it is locked as
+   already met on the start commit." Every other result is wrong. When the call exits with 1
+   and a line other than the last two names no criterion, each check of the call is wrong.
+   For a check that is right and green, record its criterion before step 10, as "A change an
+   agent made" of `running-a-software-workflow` lists for the kind `already_met`, none on a
+   change request.
    When `step end checks done` prints "Write the check of <criterion> again, then end the
    step again.", do "A locked check that does not fail" for that check.
-   When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
-   the locked checks first.", go to step 10. With any other exit with 3, or a last line
-   that starts with "Ran no locked check", end as "Failures" lists.
+   With exit 3, or a last line that starts with "Ran no locked check", end as "Failures"
+   lists.
 2. With no wrong check, go to step 10. Otherwise run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` once more, with
    the criterion of each wrong check. For each check that is wrong again, do "A locked

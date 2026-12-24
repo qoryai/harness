@@ -196,7 +196,9 @@ For a finding whose `file` is `<name>: <path>` of a folder whose entry of
       of such a `run`, do that section in place of that `run`.
    6. When no call is red, run `<skill folder>/checks.cjs freeze <id> --inputs <inputs>`.
       With exit 1, or a last line that starts with "Froze nothing", the attempt is red; with
-      exit 0 and another last line, it is green.
+      exit 0 and another last line, it is green. When the last line of a `run targeted`
+      says "not run", the attempt is green only when the newest report of the agent names
+      each file that this run lists.
 3. After a green attempt, run `step end <id> done --report <file>`, with the newest report
    of the agent that made it, and one `--attempt <agent>,<role>,thinking` per start of an
    attempt, where `<role>` is `developer` or `debugger`. Then go on to the next step.

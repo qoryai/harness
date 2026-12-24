@@ -541,7 +541,7 @@ test('run targeted: each row has the whole limit, so a slow row takes no time fr
   const red = call(dir, ['run', 'targeted', 'tests/slow.test.js', 'e2e/slower.spec.js'],
     { minuteMs: 700 });
   assert.equal(red.status, 1, red.out);
-  assert.equal(red.lines[0], 'Make the targeted command faster, or raise ' +
+  assert.equal(red.lines[0], 'Give run targeted fewer files, or raise ' +
     'command_limits_minutes.targeted_checks in qory.yaml.');
   assert.deepEqual(lastRecord(dir).groups.map((one) => one.state), ['green', 'red']);
 });
@@ -977,9 +977,121 @@ test('run: a missing tool and a timeout are red', () => {
     '  The shell exited 127, so the program does not exist or cannot run.']);
   const slow = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'sleep' }, minuteMs: 300 });
   assert.equal(slow.status, 1);
-  assert.equal(slow.lines[0], 'Make the targeted command faster, or raise command_limits_minutes.targeted_checks in qory.yaml.');
+  assert.equal(slow.lines[0], 'Give run targeted fewer files, or raise command_limits_minutes.targeted_checks in qory.yaml.');
   assert.match(slow.lines[1], /^  It ran past its limit of 5 minutes/);
+  // A run of one file cannot take fewer.
+  const one = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env: { FAKE_MODE: 'sleep' }, minuteMs: 300 });
+  assert.equal(one.lines[0], 'Make the targeted command faster, or raise command_limits_minutes.targeted_checks in qory.yaml.');
   assert.equal(lastRecord(dir).timed_out, true);
+});
+
+test('run targeted: a run stopped at its limit names each file whose tests all passed', () => {
+  // The command is the npm row of vitest, and npx here prints the lines of vitest 5.1.2 with
+  // colours, then never ends. Catches: a file with a failed or a skipped test, a file of one
+  // project of a workspace, a file that was still running or that is no path of the run named as
+  // passed; and a file named from the lines of a tool that prints only single tests.
+  const rows = JSON.parse(fs.readFileSync(path.join(composed.folderOf('vitest'),
+    'check-commands.json'), 'utf8'));
+  const { command } = rows.find((row) => row.when.includes('package-lock.json'));
+  const files = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `tests/${name}.test.ts`);
+  const printed = [' RUN  v5.1.2 /work', '', ' \u001b[32m✓\u001b[39m tests/a.test.ts ' +
+    '\u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m 5ms',
+  ' ✓ tests/b.test.ts (1 test) 5ms', ' ❯ tests/c.test.ts (3 tests | 1 failed) 5ms',
+  ' ✓ tests/d.test.ts (3 tests | 1 skipped) 5ms', ' ✓ |unit| tests/e.test.ts (3 tests) 5ms',
+  '   ✓ adds in tests/f.test.ts 301ms', ' ✓ tests/other.test.ts (3 tests) 5ms',
+  '  ✓  1 tests/f.test.ts:3:1 › adds (5ms)'];
+  const stopped = (line, given = files) => {
+    const dir = checkout(PLAN({ targeted: `| targeted | \`${line}\` | \`**\` | ` +
+      '`out/junit.xml` | junit | none | module: vitest |' }));
+    write(dir, 'bin/npx', `#!/bin/sh\ncat <<'EOF'\n${printed.join('\n')}\nEOF\nexec sleep 60\n`);
+    fs.chmodSync(path.join(dir, 'bin/npx'), 0o755);
+    return call(dir, ['run', 'targeted', ...given], { minuteMs: 200,
+      env: { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` } });
+  };
+  const got = stopped(command);
+  assert.equal(got.status, 1, got.out);
+  const fewer = ['Give run targeted fewer files, or raise command_limits_minutes.targeted_checks ' +
+    'in qory.yaml.', '  It ran past its limit of 5 minutes and was stopped.'];
+  assert.deepEqual(got.lines.slice(0, -2), [...fewer, '  Leave out these files: each test ' +
+    'passed before the stop.', '  "tests/a.test.ts"', '  "tests/b.test.ts"']);
+  assert.match(got.lines.at(-1), /: red\.$/);
+  assert.deepEqual(stopped(command, ['tests/b.test.ts', 'tests/c.test.ts']).lines.slice(2, 4),
+    ['  Leave out this file: each test passed before the stop.', '  "tests/b.test.ts"']);
+  // A command that no module offers has no known line for a file, so no file is named.
+  assert.deepEqual(stopped(`${command} --bail=1`).lines.slice(0, -2), fewer);
+});
+
+test('run targeted: a tool that lists its unrun tests stops with SIGINT and names the files that passed', () => {
+  // npx here writes, on SIGINT, the result file that Playwright 1.66.1 writes: a test that did
+  // not run is skipped. Catches: a file with an unrun test, a skipped test or a failed test named
+  // as passed; a result file that the run did not write; SIGINT for a tool whose row does not say
+  // that it lists unrun tests; and a process that ignores SIGINT and outlives the call.
+  const rowOf = (name) => JSON.parse(fs.readFileSync(path.join(composed.folderOf(name),
+    'check-commands.json'), 'utf8')).find((row) => row.when.includes('package-lock.json'));
+  const result = rowOf('playwright').result.file;
+  const files = ['a', 'b', 'c', 'd', 'e'].map((name) => `tests/${name}.spec.ts`);
+  const suite = (name, ...states) => `<testsuite tests="${states.length}">${states.map((state, at) =>
+    `<testcase name="${name}${at}" classname="${name}.spec.ts">${state}</testcase>`).join('')}</testsuite>`;
+  const xml = `<testsuites>${[suite('a', '', ''), suite('b', '', '<skipped/>'), suite('c', '<skipped/>'),
+    suite('d', '', '<failure message="x"/>'), suite('e', '')].join('')}</testsuites>`;
+  const stopped = (onInt, { name = 'playwright', given = files, before = null } = {}) => {
+    const dir = checkout(PLAN({ targeted: `| targeted | \`${rowOf(name).command}\` | \`**\` | ` +
+      `\`${result}\` | junit | none | module: ${name} |` }));
+    const pid = path.join(tmp, `npx-${count}`);
+    if (before) write(dir, result, before);
+    write(dir, 'result.xml', xml);
+    write(dir, 'npx.js', `const fs = require('fs');
+      fs.writeFileSync(${JSON.stringify(pid)}, String(process.pid));
+      const save = () => { fs.mkdirSync(${JSON.stringify(path.dirname(result))}, { recursive: true });
+        fs.copyFileSync('result.xml', ${JSON.stringify(result)}); };
+      process.on('SIGINT', () => { ${onInt} });
+      setInterval(() => {}, 1000);\n`);
+    write(dir, 'bin/npx', '#!/bin/sh\nexec node npx.js\n');
+    fs.chmodSync(path.join(dir, 'bin/npx'), 0o755);
+    const started = Date.now();
+    const got = call(dir, ['run', 'targeted', ...given], { minuteMs: 300,
+      env: { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` } });
+    assert.equal(got.status, 1, got.out);
+    assert.ok(!alive(Number(fs.readFileSync(pid, 'utf8'))), 'the tool outlived the call');
+    return { lines: got.lines.slice(0, -2), ms: Date.now() - started };
+  };
+  const fewer = ['Give run targeted fewer files, or raise command_limits_minutes.targeted_checks ' +
+    'in qory.yaml.', '  It ran past its limit of 5 minutes and was stopped.'];
+  assert.deepEqual(stopped('save(); process.exit(130);').lines, [...fewer, '  Leave out these ' +
+    'files: each test passed before the stop.', '  "tests/a.spec.ts"', '  "tests/e.spec.ts"']);
+  // With each file passed, no file is left for the next run.
+  assert.deepEqual(stopped('save(); process.exit(130);', { given: [files[0], files[4]] }).lines, fewer);
+  // The result file of an earlier run shows nothing of this one.
+  assert.deepEqual(stopped('process.exit(130);', { before: xml }).lines, fewer);
+  assert.deepEqual(stopped('save(); process.exit(130);', { name: 'vitest' }).lines, fewer);
+  const deaf = stopped('');
+  assert.deepEqual(deaf.lines, fewer);
+  assert.ok(deaf.ms < 12000, `the stop took ${deaf.ms} ms`);
+});
+
+test('run targeted: a shell that ends on SIGINT leaves the test tool time to write its result', () => {
+  // yarn 1 ends at once on SIGINT, and Playwright below it writes its result file later. Catches:
+  // a stop of the group as soon as the first process ends.
+  const row = JSON.parse(fs.readFileSync(path.join(composed.folderOf('playwright'),
+    'check-commands.json'), 'utf8')).find((one) => one.when.includes('yarn.lock'));
+  const dir = checkout(PLAN({ targeted: `| targeted | \`${row.command}\` | \`**\` | ` +
+    `\`${row.result.file}\` | junit | none | module: playwright |` }));
+  write(dir, 'tool.js', `const fs = require('fs');
+    process.on('SIGINT', () => setTimeout(() => {
+      fs.mkdirSync(${JSON.stringify(path.dirname(row.result.file))}, { recursive: true });
+      fs.writeFileSync(${JSON.stringify(row.result.file)}, '<testsuite tests="2"><testcase name="a" ' +
+        'classname="tests/a.spec.ts"/><testcase name="b" classname="tests/b.spec.ts"><skipped/></testcase></testsuite>');
+      process.exit(130);
+    }, 1000));
+    setInterval(() => {}, 1000);\n`);
+  write(dir, 'bin/yarn', `#!/usr/bin/env node
+    require('child_process').spawn('node', ['tool.js'], { stdio: 'inherit' });
+    process.on('SIGINT', () => process.exit(130));\n`);
+  fs.chmodSync(path.join(dir, 'bin/yarn'), 0o755);
+  const got = call(dir, ['run', 'targeted', 'tests/a.spec.ts', 'tests/b.spec.ts'], { minuteMs: 300,
+    env: { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` } });
+  assert.deepEqual(got.lines.slice(2, -2), ['  Leave out this file: each test passed before the stop.',
+    '  "tests/a.spec.ts"'], got.out);
 });
 
 test('run and probe: at the limit of 60 minutes, a timeout gives a step other than a higher limit', () => {
@@ -988,7 +1100,7 @@ test('run and probe: at the limit of 60 minutes, a timeout gives a step other th
   // A minute lasts 5 ms here, so the limit of 60 minutes lasts 300 ms.
   const slow = call(dir, ['run', 'targeted', '--inputs', most], { env: { FAKE_MODE: 'sleep' }, minuteMs: 5 });
   assert.equal(slow.status, 1, slow.out);
-  assert.deepEqual(slow.lines.slice(0, 2), ['Give run targeted fewer paths, or make the targeted command faster.',
+  assert.deepEqual(slow.lines.slice(0, 2), ['Give run targeted fewer files, or make the targeted command faster.',
     '  It ran past its limit of 60 minutes and was stopped, the most that qory.yaml allows.']);
   write(dir, 'tool/lint.js', 'setInterval(() => {}, 1000);\n');
   const lint = call(dir, ['run', 'lint', '--inputs', most], { minuteMs: 5 });
@@ -998,7 +1110,7 @@ test('run and probe: at the limit of 60 minutes, a timeout gives a step other th
   sh(dir, 'add', 'tests/b.test.js');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'b');
   const stuck = call(dir, ['run', 'targeted', '--inputs', most], { env: { FAKE_MODE: 'stuck' }, minuteMs: 5 });
-  assert.ok(stuck.lines.includes('Fix each failed test, or give run targeted fewer paths.'), stuck.out);
+  assert.ok(stuck.lines.includes('Fix each failed test, or give run targeted fewer files.'), stuck.out);
   write(dir, '.qory/artifacts/p.patch', PATCH('exports.add = (a, b) => a + b;', 'exports.add = () => { for (;;); };'));
   const probe = call(dir, ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js', '--inputs', most], { minuteMs: 20 });
   assert.equal(probe.status, 4, probe.out);
@@ -1272,6 +1384,144 @@ test('run --start: the start commit is the base of the first row in the build le
   assert.deepEqual(startCopies(), []);
 });
 
+// MARKS is a test tool that reads the tests of each path from its lines "pass <name>", "skip
+// <name>" and "fail <name>", writes out/junit.xml and adds its folder and its paths to the file
+// FAKE_RAN. With FAKE_NOFILE the result file names no file. A line "stop" skips every test of the
+// run and exits 1, as a tool does whose setup fails.
+const MARKS = `const fs = require('fs');
+const files = process.argv.slice(2);
+fs.appendFileSync(process.env.FAKE_RAN, JSON.stringify([process.cwd(), files]) + '\\n');
+const lines = files.flatMap((file) => fs.readFileSync(file, 'utf8').split('\\n').filter(Boolean)
+  .map((line) => [file, ...line.split(' ')]));
+const stop = lines.some((one) => one[1] === 'stop');
+const cases = lines.filter((one) => one[2]).map(([file, state, name]) => '<testcase name="' + name + '"' +
+  (process.env.FAKE_NOFILE ? '' : ' file="' + file + '"') + '>' + (state === 'skip' || stop ? '<skipped/>'
+    : state === 'fail' ? '<failure message="x"/>' : '') + '</testcase>');
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/junit.xml', '<testsuite>' + cases.join('') + '</testsuite>');
+process.exit(stop || lines.some((one) => one[1] === 'fail') ? 1 : 0);
+`;
+
+// skipRepo returns { dir, start, run } of a checkout whose start commit has the test files before
+// and a later commit the test files after, each by its name below tests/. run calls run targeted
+// with the paths, and returns the call with ran, the calls of the tool: [folder, paths] each.
+function skipRepo(before, after = {}) {
+  const dir = checkout(PLAN({ targeted: '| targeted | `node tool/marks.js` | `**` | ' +
+    '`out/junit.xml` | junit | none | repository: `package.json` |' }));
+  const under = (files) => Object.fromEntries(Object.entries(files).map(([name, text]) =>
+    [`tests/${name}`, `${text.join('\n')}\n`]));
+  const start = commitFiles(dir, 'start', { 'tool/marks.js': MARKS, '.gitignore': '.qory/\nout/\n',
+    ...under(before) });
+  commitFiles(dir, 'change', { 'src/b.js': 'exports.b = 1;\n', ...under(after) });
+  ledgerAt(dir, start);
+  const run = (paths, { env = {}, ...rest } = {}) => {
+    const file = path.join(fs.mkdtempSync(path.join(tmp, 'ran-')), 'ran');
+    const got = call(dir, ['run', 'targeted', ...paths], { env: { FAKE_RAN: file, ...env }, ...rest });
+    const ran = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)
+      .map((line) => JSON.parse(line)) : [];
+    assert.deepEqual(startCopies(), []);
+    return { ...got, ran };
+  };
+  return { dir, start, run };
+}
+
+test('run targeted: a test that is skipped on the start commit too is not red, and is named', () => {
+  // Catches: 31 tests that were skipped before the work make every run of the work red.
+  const { dir, start, run } = skipRepo({ 'a.js': ['pass one', 'skip two', 'skip three'],
+    'b.js': ['skip four'], 'c.js': ['pass five'] });
+  const paths = ['tests/a.js', 'tests/b.js', 'tests/c.js'];
+  const got = run(paths);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(0, 3), ['Name these files in your report: 3 tests are skipped, ' +
+    'as on the start commit.', '  "tests/a.js"', '  "tests/b.js"']);
+  assert.match(got.lines.at(-1),
+    /^Ran targeted on [0-9a-f]{12}: green, 5 tests, 3 skipped as before\.$/);
+  // The second run is in a copy of the start commit, with only the files of the skipped tests.
+  assert.deepEqual(got.ran.map((one) => one[1]), [paths, paths.slice(0, 2)]);
+  assert.notEqual(got.ran[1][0], got.ran[0][0]);
+  const record = lastRecord(dir);
+  assert.deepEqual([record.state, record.skipped_at_start, record.start_skips[0].commit],
+    ['green', { tests: 3, names: paths.slice(0, 2) }, start]);
+  // The next run has the answer in the record.
+  const next = run(paths);
+  assert.deepEqual([next.ran.length, next.lines.at(-1)], [1, got.lines.at(-1)]);
+  const alone = run(['tests/b.js']);
+  assert.equal(alone.status, 0, alone.out);
+  assert.deepEqual(alone.lines.slice(0, 2), ['Name this file in your report: 1 test is skipped, as ' +
+    'on the start commit.', '  "tests/b.js"']);
+  assert.match(alone.lines.at(-1),
+    /^Ran targeted on [0-9a-f]{12}: not run, 1 test skipped on the start commit too\.$/);
+  assert.equal(lastRecord(dir).state, 'none');
+});
+
+test('run targeted: a test that the work skips, adds as skipped or renames stays red', () => {
+  // Catches: a pass for a test that the work itself skipped.
+  const { dir, run } = skipRepo({ 'a.js': ['pass one', 'skip two'], 'b.js': ['skip old'],
+    'd.js': ['skip twin'] }, { 'a.js': ['skip one', 'skip two'], 'b.js': ['skip new'],
+    'c.js': ['skip added'], 'd.js': ['skip twin', 'skip twin'] });
+  const red = (file, first) => {
+    const got = run([file]);
+    assert.equal(got.status, 1, got.out);
+    assert.equal(got.lines[0], first);
+    assert.match(got.lines.at(-1), /: red, /);
+    assert.equal(lastRecord(dir).state, 'red');
+    return got;
+  };
+  const one = 'Remove the skip from the skipped test, or end the step as failed.';
+  const mixed = red('tests/a.js', one);
+  assert.ok(mixed.lines.includes('Name this file in your report: 1 test is skipped, as on ' +
+    'the start commit.'), mixed.out);
+  red('tests/b.js', one);
+  // The start commit has no such file, so no second run starts.
+  assert.equal(red('tests/c.js', one).ran.length, 1);
+  // One skipped test of a name covers one test, not two.
+  red('tests/d.js', one);
+});
+
+test('run targeted: a skipped test is red when the start commit gives no sure answer', () => {
+  const old = { 'a.js': ['pass one', 'skip two'] };
+  const first = 'Remove the skip from the skipped test, or end the step as failed.';
+  const red = (repo, options) => {
+    const got = repo.run(['tests/a.js'], options);
+    assert.deepEqual([got.status, got.lines[0]], [1, first], got.out);
+    return got;
+  };
+  // A tool that stops early skips tests that no one marked, with no failed test.
+  red(skipRepo({ 'a.js': ['pass one', 'pass two', 'stop'] }, old));
+  red(skipRepo({ 'a.js': ['fail one', 'skip two'] }, old));
+  // With no start commit in the build ledger, no second run starts.
+  const lost = skipRepo(old);
+  fs.rmSync(path.join(lost.dir, '.qory/artifacts/.reports/build-ledger.json'));
+  assert.equal(red(lost).ran.length, 1);
+  // The step checks writes new checks: a skipped one is never right.
+  const checks = skipRepo(old);
+  const ledger = path.join(checks.dir, '.qory/artifacts/.reports/build-ledger.json');
+  const data = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+  data.steps.push({ ...data.steps[0], id: 'checks', kind: 'checks', state: 'running' });
+  fs.writeFileSync(ledger, JSON.stringify(data));
+  assert.equal(red(checks).ran.length, 1);
+});
+
+test('run targeted: with no file in the result file, every path runs on the start commit', () => {
+  const { run } = skipRepo({ 'a.js': ['pass one'], 'b.js': ['skip two'] }, { 'c.js': ['pass three'] });
+  const got = run(['tests/a.js', 'tests/b.js', 'tests/c.js'], { env: { FAKE_NOFILE: '1' } });
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Name this test in your report: 1 test is skipped, as ' +
+    'on the start commit.', '  "two"']);
+  assert.deepEqual(got.ran.map((one) => one[1].length), [3, 2]);
+});
+
+test('run targeted: a failed test beside a test that was skipped before runs once more alone', () => {
+  const { run } = skipRepo({ 'a.js': ['skip one'], 'b.js': ['pass two'] }, { 'b.js': ['fail two'] });
+  const got = run(['tests/a.js', 'tests/b.js']);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.ran.map((one) => one[1]), [['tests/a.js', 'tests/b.js'], ['tests/b.js'],
+    ['tests/a.js']]);
+  assert.deepEqual(got.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted ' +
+    'again.', '  The tests of "tests/b.js" failed again when run alone.']);
+  assert.match(got.lines.at(-1), /: red, 2 tests, 1 skipped as before\.$/);
+});
+
 // TEST is the test command that the qory.yaml of a checkout sets: it exits 2 with FAKE_LINT.
 const TEST = { test: 'node tool/lint.js' };
 
@@ -1402,6 +1652,25 @@ test('run locked: on the fast track, it runs the checks of a lock with no build 
   assert.match(swapped.lines.at(-1),
     /: 1 green, 0 red, and 1 finding on the files of acceptance-lock version 1\.$/);
   assert.equal(lastRecord(dir).state, 'red');
+  // The locked file is put back, and the run stays red.
+  assert.equal(sh(dir, 'status', '--porcelain', 'tests/ac1.test.js'), '');
+});
+
+test('run: on the fast track, a file of the exact change stays, and another is put back', () => {
+  const dir = checkout();
+  commitFiles(dir, 'files', { 'AGENTS.md': 'one\n', 'locales/en.json': '{}\n',
+    'tool/change.js': "for (const one of ['AGENTS.md', 'locales/en.json']) " +
+      "require('fs').writeFileSync(one, 'made\\n');\n" });
+  ledgerAt(dir, sh(dir, 'rev-parse', 'HEAD'));
+  const ledger = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+  const data = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+  Object.assign(data.steps[0], { id: 'small-change', state: 'running' });
+  fs.writeFileSync(ledger, JSON.stringify(data));
+  const got = call(dir, ['run', 'lint', '--inputs', proposed(dir,
+    proposalText(FAST_TRACK, COMMAND_ROWS), { commands: { lint: 'node tool/change.js' } })]);
+  assert.equal(got.status, 0, got.out);
+  assert.equal(sh(dir, 'status', '--porcelain').trim(), 'M locales/en.json');
+  assert.ok(got.lines.includes('  "locales/en.json"'), got.out);
 });
 
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
@@ -4118,7 +4387,7 @@ test('cap: a command that would run past the cap of the Bash call stops 60 secon
   const got = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'sleep' }, capMs });
   assert.ok(Date.now() - started < 20000, 'the command ran to its limit');
   assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), ['Give run targeted fewer paths, or make the targeted command faster.',
+  assert.deepEqual(got.lines.slice(0, 2), ['Give run targeted fewer files, or make the targeted command faster.',
     '  The script stopped it 60 seconds before the cap of the Bash call, 60 minutes.']);
   assert.match(got.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: red\.$/);
   assert.deepEqual([lastRecord(dir).state, lastRecord(dir).timed_out, lastRecord(dir).limit_minutes], ['red', true, 5]);
@@ -6515,15 +6784,17 @@ test('run locked prints its findings in the order and number of the record', () 
   ].join('\n'));
   const got = call(dir, ['run', 'locked']);
   assert.equal(got.status, 1, got.out);
-  // The lines at column 0 are the first lines of the findings, then the line of the record
-  // and the last line. Before the first lines of findings were shortened, the print had these
-  // findings at column 0 in this order: the file that differs, the red check, and last the
-  // checks that did not run.
-  assert.deepEqual(got.lines.filter((one) => !one.startsWith(' ')).slice(0, -2), [
+  // The lines at column 0 are the first lines of the findings, then the line of the record,
+  // the line of the file that was put back, and the last line. Before the first lines of
+  // findings were shortened, the print had these findings at column 0 in this order: the file
+  // that differs, the red check, and last the checks that did not run.
+  assert.deepEqual(got.lines.filter((one) => !one.startsWith(' ')).slice(0, -3), [
     'Restore "tests/ac2.test.js".',
     'Fix the code until the locked check of ac-1 passes.',
     'Run locked again: 2 checks did not run, because a locked file changed during the call.',
   ]);
+  assert.ok(got.lines.includes('Leave this file as it is: it changed during this check and was ' +
+    'put back.'), got.out);
   assert.deepEqual(lastRecord(dir).reasons.at(-1),
     'Run locked again: 2 checks did not run, because a locked file changed during the call.');
   assert.match(got.lines.at(-1), /: 0 green, 3 red, and 1 finding on the files of acceptance-lock version 1\.$/);
@@ -11522,6 +11793,8 @@ const homeInputs = (env) => ['--inputs', path.join(env.QORY_HARNESS_HOME, 'input
 const OFF_TARGETED = 'Write each check with "not_run": "branch-commits", and run none: Verify ' +
   'runs each check first.';
 const OFF_LOCKED = 'Run no check on this checkout: Verify runs the locked checks first.';
+// The last line of such a stop in a workflow that branch-commits.json lists, which expects it.
+const RAN_NOTHING = 'Ran no check, so nothing passed or failed.';
 const offCause = (start, base) => `  The start commit is ${start}, and the commit where the ` +
   `work branch was cut is ${base}: the checkout can have Build's commits.`;
 
@@ -11580,15 +11853,22 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
   };
   for (const [what, qory, off] of cases) {
     const env = off ? branchHome(qory) : served(qory);
+    const hadRuns = fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs'));
     // A stop of the rule comes before the stop of no --inputs.
     const targeted = call(dir, ['run', 'targeted', 'tests/ac1.test.js',
       ...(off ? [] : homeInputs(env))], { env });
     const locked = call(dir, ['run', 'locked'], { env });
     if (off) {
-      assert.equal(targeted.status, 3, `${what}: ${targeted.out}`);
-      assert.deepEqual(targeted.lines.slice(0, 2), [OFF_TARGETED, offCause(...off)], what);
-      assert.equal(locked.status, 3, `${what}: ${locked.out}`);
-      assert.deepEqual(locked.lines.slice(0, 2), [OFF_LOCKED, offCause(...off)], what);
+      // Catches: an expected stop that the run page shows as a failed step, an exit 0 whose
+      // text does not say that nothing ran, and an exit 0 in a workflow with no name, whose
+      // session can read it as a check that passed.
+      const expected = qory.workflow === named;
+      const end = expected ? [RAN_NOTHING] : [];
+      assert.equal(targeted.status, expected ? 0 : 3, `${what}: ${targeted.out}`);
+      assert.deepEqual(targeted.lines, [OFF_TARGETED, offCause(...off), ...end], what);
+      assert.equal(locked.status, expected ? 0 : 3, `${what}: ${locked.out}`);
+      assert.deepEqual(locked.lines, [OFF_LOCKED, offCause(...off), ...end], what);
+      assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), hadRuns, what);
     } else {
       assert.equal(targeted.status, 0, `${what}: ${targeted.out}`);
       assert.equal(locked.status, 0, `${what}: ${locked.out}`);
@@ -11648,10 +11928,11 @@ test('run targeted and run locked: off the base, the build ledger decides whethe
       assert.equal(locked.status, 0, `${what}: ${locked.out}`);
     } else {
       const cause = offCause(head.slice(0, 12), other.slice(0, 12));
-      assert.equal(targeted.status, 3, `${what}: ${targeted.out}`);
-      assert.deepEqual(targeted.lines, [OFF_TARGETED, cause], what);
-      assert.equal(locked.status, 3, `${what}: ${locked.out}`);
-      assert.deepEqual(locked.lines, [OFF_LOCKED, cause], what);
+      assert.equal(targeted.status, 0, `${what}: ${targeted.out}`);
+      assert.deepEqual(targeted.lines, [OFF_TARGETED, cause, RAN_NOTHING], what);
+      assert.equal(locked.status, 0, `${what}: ${locked.out}`);
+      assert.deepEqual(locked.lines, [OFF_LOCKED, cause, RAN_NOTHING], what);
+      assert.equal(fs.existsSync(path.join(reports, 'runs')), false, what);
     }
   }
 });
@@ -11698,9 +11979,9 @@ test('run lint, run types, run build and probe: off the base, the rule runs noth
     start_commits: entry });
   for (const kind of ['lint', 'types', 'build']) {
     const stopped = call(dir, ['run', kind], { env: off });
-    assert.equal(stopped.status, 3, `${kind}: ${stopped.out}`);
-    assert.deepEqual(stopped.lines.slice(0, 2), [OFF_KIND(kind),
-      offCause(head.slice(0, 12), other.slice(0, 12))], kind);
+    assert.equal(stopped.status, 0, `${kind}: ${stopped.out}`);
+    assert.deepEqual(stopped.lines, [OFF_KIND(kind),
+      offCause(head.slice(0, 12), other.slice(0, 12)), RAN_NOTHING], kind);
     const ran = call(dir, ['run', kind, ...homeInputs(on)], { env: on });
     assert.equal(ran.status, 0, `${kind}: ${ran.out}`);
   }
@@ -11781,8 +12062,8 @@ test('run targeted: two commits for the checkout in start_commits are off the ba
     branch_base: { commit: head, tree: 'c'.repeat(40) },
     start_commits: [{ path: dir, commit: head }, { path: dir, commit: 'b'.repeat(40) }] });
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
-  assert.equal(got.status, 3, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', head.slice(0, 12))]);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines, [OFF_TARGETED, offCause('unknown', head.slice(0, 12)), RAN_NOTHING]);
 });
 
 test('run targeted: an entry of start_commits counts by its real path, only when absolute', () => {
@@ -11807,8 +12088,8 @@ test('run targeted: an entry of start_commits counts by its real path, only when
   const env = branchHome({ workflow: named, branch_base: base,
     start_commits: [{ path: relative, commit: head }] });
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
-  assert.equal(got.status, 3, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', head.slice(0, 12))]);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines, [OFF_TARGETED, offCause('unknown', head.slice(0, 12)), RAN_NOTHING]);
 });
 
 // The fix of run locked in Verify when the rule applies because qory.workflow has no name.
@@ -11823,7 +12104,7 @@ test('run locked in Verify: a workflow off the list reads its step results off t
   const head = sh(dir, 'rev-parse', 'HEAD');
   for (const [workflow, status, fix] of [[{ name: 'verify-implementation', judges: true }, 0],
     [{ judges: true }, 3, UNNAMED], [null, 3, UNNAMED],
-    [{ name: 'write-acceptance-checks' }, 3, OFF_LOCKED]]) {
+    [{ name: 'write-acceptance-checks' }, 0, OFF_LOCKED]]) {
     const run = verifyRun(dir);
     const file = path.join(run.home, 'inputs.json');
     const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -11833,7 +12114,7 @@ test('run locked in Verify: a workflow off the list reads its step results off t
     stepResults(dir, run.folder);
     const got = call(dir, ['run', 'locked'], run);
     assert.equal(got.status, status, got.out + got.err);
-    if (status === 0) {
+    if (!fix) {
       assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.step]),
         [['green', 'ac-1-1'], ['green', 'ac-2-1']]);
     } else {
@@ -12711,6 +12992,115 @@ test('run --folder: on the fast track, a path for run targeted names the folder\
     'only its full suite.', '  ## Commands in r-2 of the approved proposal has no targeted row.']);
 });
 
+// ---- the files that a check changes ----------------------------------------------------------
+
+// changedRepo returns { dir, status, run } of a checkout with the tracked files AGENTS.md,
+// src/a.js and docs/old.md. run runs lint with command, a program of node.
+function changedRepo() {
+  const dir = checkout();
+  commitFiles(dir, 'files', { 'AGENTS.md': 'one\ntwo\n', 'src/a.js': 'exports.a = 1;\n',
+    'docs/old.md': 'old\n' });
+  const status = () => sh(dir, 'status', '--porcelain').split('\n').filter(Boolean)
+    .map((line) => line.trim());
+  const run = (source) => {
+    write(dir, '.qory/change.js', `const fs = require('fs');\n${source}\n`);
+    return call(dir, ['run', 'lint', '--inputs', inputsFile(commandsIn({
+      lint: 'node .qory/change.js' }))]);
+  };
+  return { dir, status, run };
+}
+
+// savedIn returns the text of file in the folder that a line of got says has the changed content.
+const savedIn = (dir, got, file) => {
+  const line = got.lines.find((one) => one.startsWith('  The changed content is in '));
+  const folder = /in (\S+)\/\.$/.exec(line)[1];
+  return fs.readFileSync(path.join(dir, '.qory/artifacts', folder, file), 'utf8');
+};
+
+test('run: a tracked file that a check changes or deletes is put back, and its content kept', () => {
+  // Catches: a block that a dev server adds to AGENTS.md, for which freeze refuses the step.
+  const { dir, status, run } = changedRepo();
+  const got = run("fs.appendFileSync('AGENTS.md', 'three\\n'); fs.rmSync('docs/old.md');");
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /: green\.$/);
+  const at = got.lines.indexOf('Leave these 2 files as they are: they changed during this check ' +
+    'and were put back.');
+  assert.deepEqual(got.lines.slice(at + 1, at + 3), ['  "AGENTS.md"', '  "docs/old.md"'], got.out);
+  assert.deepEqual(status(), []);
+  assert.equal(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), 'one\ntwo\n');
+  assert.equal(savedIn(dir, got, 'AGENTS.md'), 'one\ntwo\nthree\n');
+  // A check that removes lines, and that is red, does the same.
+  const red = run("fs.writeFileSync('AGENTS.md', 'one\\n'); process.exit(1);");
+  assert.match(red.lines.at(-1), /: red\.$/);
+  assert.ok(red.lines.includes('Leave this file as it is: it changed during this check and was put ' +
+    'back.'), red.out);
+  assert.equal(savedIn(dir, red, 'AGENTS.md'), 'one\n');
+  assert.deepEqual(status(), []);
+  // A deleted file has no content to keep.
+  const gone = run("fs.rmSync('docs/old.md');");
+  assert.ok(gone.lines.includes('  "docs/old.md"'), gone.out);
+  assert.ok(!gone.out.includes('The changed content'), gone.out);
+  assert.deepEqual(status(), []);
+});
+
+test('run: a file changed before, in the Files of the step or by a commit stays, and is named', () => {
+  // Catches: a put-back that loses work: an edit from before the check, or a generated file that
+  // belongs in the commit of the step.
+  const { dir, status, run } = changedRepo();
+  fs.writeFileSync(path.join(dir, 'AGENTS.md'), 'mine\n');
+  const look = 'Look at this file: it changed during this check.';
+  const edited = run("fs.appendFileSync('AGENTS.md', 'three\\n');");
+  assert.deepEqual(edited.lines.slice(1, 3), [look, '  "AGENTS.md"'], edited.out);
+  assert.equal(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), 'mine\nthree\n');
+  // An edit that the check does not touch, and a new file, have no line.
+  const other = run("fs.writeFileSync('new.md', 'x');");
+  assert.equal(other.lines.length, 2, other.out);
+  assert.deepEqual(status(), ['M AGENTS.md', '?? new.md']);
+  // d-1 has src/a.js in its Files.
+  ledgerAt(dir, sh(dir, 'rev-parse', 'HEAD'));
+  const ledger = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+  const data = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+  const running = (id) => {
+    data.steps[0] = { ...data.steps[0], id, state: 'running' };
+    fs.writeFileSync(ledger, JSON.stringify(data));
+  };
+  running('deliverable:d-1');
+  const step = run("fs.writeFileSync('src/a.js', 'made\\n'); fs.writeFileSync('docs/old.md', 'x');");
+  assert.deepEqual(step.lines.slice(1, 3), ['Leave this file as it is: it changed during this ' +
+    'check and was put back.', '  "docs/old.md"'], step.out);
+  assert.ok(step.lines.includes('  "src/a.js"'), step.out);
+  assert.equal(fs.readFileSync(path.join(dir, 'src/a.js'), 'utf8'), 'made\n');
+  assert.equal(fs.readFileSync(path.join(dir, 'docs/old.md'), 'utf8'), 'old\n');
+  // With a step that the plan does not have, the Files are not known, so nothing goes back.
+  running('deliverable:d-9');
+  const lost = run("fs.writeFileSync('docs/old.md', 'y');");
+  assert.deepEqual(lost.lines.slice(1, 3), [look, '  "docs/old.md"'], lost.out);
+  sh(dir, 'checkout', '-q', 'docs/old.md');
+  fs.rmSync(ledger);
+  const moved = run("fs.writeFileSync('docs/old.md', 'z');\nrequire('child_process').execFileSync(" +
+    "'git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'x', " +
+    "'src/a.js']);");
+  assert.ok(moved.lines.includes('  "docs/old.md"'), moved.out);
+  assert.ok(!moved.lines.some((line) => line.startsWith('Leave ')), moved.out);
+  assert.equal(fs.readFileSync(path.join(dir, 'docs/old.md'), 'utf8'), 'z');
+});
+
+test('run targeted and run locked put back a file that a test changes', () => {
+  const dir = checkout();
+  commitFiles(dir, 'files', { 'AGENTS.md': 'one\n', 'tests/a.test.js':
+    "require('fs').appendFileSync('AGENTS.md', 'two\\n');\n" });
+  const line = 'Leave this file as it is: it changed during this check and was put back.';
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js']);
+  assert.ok(got.lines.includes(line), got.out);
+  assert.match(got.lines.at(-1), /: green, 1 test\.$/);
+  lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/a.test.js',
+    command: 'node tool/runner.js tests/a.test.js' }] }]);
+  const locked = call(dir, ['run', 'locked']);
+  assert.ok(locked.lines.includes(line), locked.out);
+  assert.equal(lastRecord(dir).checks[0].state, 'green');
+  assert.equal(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), 'one\n');
+});
+
 // ---- the app of the checks -------------------------------------------------------------------
 
 // SERVE is the program of a serve command: an app that answers each GET with ok, on the port
@@ -12797,6 +13187,49 @@ test('run targeted and run locked start the app of the serve row, and stop it af
       await daemon.close();
     }
   });
+
+test('run targeted: the app also runs in the copy of the start commit, for the skipped tests',
+  async () => {
+    // Catches: a second run that finds no app, or the app of the changed code, so that a browser
+    // test that was skipped before the work stays red.
+    const port = await freePort();
+    const dir = appCheckout(port);
+    const start = commitFiles(dir, 'start', { 'tool/runner.js': "const fs = require('fs');\n" +
+      "require('child_process').execFileSync(process.execPath, ['-e', " +
+      "'fetch(process.env.QORY_APP_ADDRESS)' + '.then(() => {}, () => process.exit(1))']);\n" +
+      "fs.mkdirSync('out', { recursive: true });\nfs.writeFileSync('out/junit.xml', '<testsuite>" +
+      '<testcase name="old" file="tests/app.test.js"><skipped/></testcase></testsuite>\');\n' });
+    commitFiles(dir, 'change', { 'src/b.js': 'exports.b = 1;\n' });
+    ledgerAt(dir, start);
+    const daemon = await standIn();
+    try {
+      const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: daemon.env });
+      assert.equal(got.status, 0, got.out);
+      assert.match(got.lines.at(-1), /: not run, 1 test skipped on the start commit too\.$/);
+      assert.equal(await answers(port), false);
+    } finally {
+      await daemon.close();
+    }
+  });
+
+test('run targeted: a file that the app changes, also as it stops, is put back', async () => {
+  // Catches: a put-back before the app has ended, which the app then undoes.
+  const port = await freePort();
+  const dir = appCheckout(port);
+  commitFiles(dir, 'app', { 'AGENTS.md': 'one\n', 'tool/serve.js': `${SERVE}` +
+    "const add = (text) => require('fs').appendFileSync('AGENTS.md', text);\nadd('two\\n');\n" +
+    "process.on('SIGTERM', () => { add('three\\n'); process.exit(0); });\n" });
+  const daemon = await standIn();
+  try {
+    const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: daemon.env });
+    assert.equal(got.status, 0, got.out);
+    assert.ok(got.lines.includes('  "AGENTS.md"'), got.out);
+    assert.equal(savedIn(dir, got, 'AGENTS.md'), 'one\ntwo\nthree\n');
+    assert.equal(sh(dir, 'status', '--porcelain', 'AGENTS.md'), '');
+  } finally {
+    await daemon.close();
+  }
+});
 
 test('run targeted uses an app that already answers, and stops on an app that does not start',
   async () => {

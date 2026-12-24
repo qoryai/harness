@@ -11,7 +11,7 @@ modules start at the repository root.
 The verb `run` runs the `targeted` rows of `playwright` and `vitest` at the top of the
 checkout. So Playwright and Vitest read no config in a subfolder, such as
 `apps/web/playwright.config.ts`. A locked check of the acceptance lock runs in the folder of
-its repository. Code, lines 231 and 686:
+its repository. Code, lines 473 and 1264:
 `modules/software-factory/skills/running-a-software-workflow/verbs/run.cjs`.
 
 ## The targeted rows
@@ -41,6 +41,16 @@ The command sets the reporters and the result file, so the project needs no chan
   tests there, in place of `test-results/` beside the config. So a run adds no untracked
   `test-results/` folder to the checkout.
 
+## A run that is stopped at its limit
+
+The rows have `unrun_listed`. On `SIGINT`, Playwright ends the run and writes the result file,
+with each test that did not run as `<skipped>`. So the stop sends `SIGINT` first, and the finding
+lists the files whose tests all passed. Versions 1.44.0 and 1.66.1 did so with one worker and
+with several. On `SIGTERM`, Playwright writes no result file. It writes none either when the
+hooks of the tests take more than 5 seconds after `SIGINT`: `SIGTERM` comes then, and the finding
+lists no file. Version 1.30.0 writes the title of the test into the `classname`, so the finding
+lists no file.
+
 ## Limits
 
 - A repository whose Vitest tests are named `*.spec.ts` gets them run by the `playwright`
@@ -60,5 +70,5 @@ The command sets the reporters and the result file, so the project needs no chan
   `file`, `run targeted` takes the file from the `classname`: the one path of the run that
   ends in it. When no path or more than one path ends in it, no failed test of the run runs
   once more alone. Code: `modules/software-factory/result-readers/lib/junit.cjs:175-176`,
-  and lines 407-413 and 441-443 of
+  and lines 465-471 and 528-530 of
   `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs`.
