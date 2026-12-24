@@ -4882,6 +4882,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `feedback points` and `feedback open`, `changes` and `step begin` pull an older version that
+  they compare by its number, as the end check does. A plain pull fetches one version of a
+  type, so `feedback points` stopped with "Pull the artifacts again." on the criteria before
+  the changed ones, however often the session pulled. `feedback open` gave no "Restore of" line
+  for an undone change, `changes` dropped a comment on a criterion that a member did not
+  change, and a failed step made every check a cause. A pull that fails in `feedback` or
+  `changes`, and `check demo-scenarios` on an empty newest version, name the version: "Run
+  `qory artifact pull <type> --version <N>`".
 - Verify starts the writer of the walkthrough up to 3 times and its reviewer up to 2 times,
   and `workflow-verify-implementation` gives both limits. Before, it gave none, so a run
   took 2 for the writer too, had no start left to remove false claims, and stored no

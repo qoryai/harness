@@ -58,6 +58,7 @@ const WHAT = { add: 'Add ', remove: 'Remove ' };
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
   const rewrites = require('../lib/rewrites.cjs')(lib);
+  const { fetcher } = require('../lib/stored-locks.cjs')(lib);
   const {
     Context, Missing, artifactFolder, changeDescription, commandsOf, countedOf, criteria,
     criteriaDiff, criteriaFile, criteriaTarget, liveIn, lockReader, readFile, writeJson,
@@ -248,6 +249,7 @@ module.exports = (lib) => {
         'index.json.');
     }
     const context = new Context(artifactFolder(io), 'check', io.home);
+    context.fetch = fetcher(io, 'run changes');
     if (!countedOf(context, 'build-plan').length && !fastRun(io)) {
       return full('the work item has no build plan, so every criterion is new');
     }

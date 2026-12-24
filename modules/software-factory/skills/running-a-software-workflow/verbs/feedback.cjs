@@ -34,14 +34,15 @@
 // that one waits for, and feedback amended takes none. The fast track changes no criteria, and
 // its build report lists each criterion change that has not ended as not built.
 //
-// Each reads `work-item show` or the artifact folder that the pull wrote, and changes nothing. A
-// line of a source, a point or a group is not cut: a source has up to 20,000 characters.
+// Each reads `work-item show` or the artifact folder that the pull wrote, and changes nothing,
+// but that it pulls an older version that the folder lacks. A line of a source, a point or a
+// group is not cut: a source has up to 20,000 characters.
 'use strict';
 
 
 module.exports = (lib) => {
   const starts = require('../lib/start.cjs')(lib);
-  const { docOf } = require('../lib/stored-locks.cjs')(lib);
+  const { docOf, fetcher } = require('../lib/stored-locks.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, aboutPoint, amended,
     artifactFolder, criterionGroups, isObject, Missing, lists, madeVersions,
     openFixes, pairingOrder, parseJson, plainLine, plural, questionsOf, restoreOf, sourcesOf,
@@ -218,6 +219,7 @@ module.exports = (lib) => {
       run: (io, what, rest) => {
         const context = new Context(artifactFolder(io), 'check', io.home);
         context.spawn = io.spawn || null;
+        context.fetch = fetcher(io, `feedback ${what}`);
         const fast = starts.runTrack(io, `feedback ${what}`) === lib.TRACK_LISTS.track;
         return VERBS[what](io, context, rest, fast);
       },
