@@ -23,6 +23,10 @@ review, with no line of a path under `.qory/`. A path `<name>: <path>` is in the
 
 Here `break` means that the run must not push the lock while the finding is left.
 
+In the report file, a finding on a check also has the member `file`: the `path` of its entry,
+after `<repository>: ` when the entry has a `repository`. The run lets the writer change each
+check in that file.
+
 ## Review of the checks
 
 Each finding below marked `writer`, `no direction` and `break` makes the writer write the
@@ -88,14 +92,12 @@ that both runs printed. Find in them what the result depends on, and judge it by
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is such a finding.
 7. A note or a "Fix first:" line that concerns the checks is applied, except for a kept
    check whose why holds. A change that nobody asked for is a finding.
-8. A check whose result depends on the time, randomness, the order of the tests, an outside
-   host, a sleep, a port or a file that an earlier run left is such a finding: it fails later
-   with no change to the code. Two cases differ:
-   - A call of the code to an outside host that the files of the check cannot stub is a
-     finding marked `no break`.
-   - When the criterion asks for something live, such as "Every package is at its newest
-     release", a check that asks the live service is no finding if it fixes a past day,
-     compares with the state on that day, and lets a later state pass.
+8. A check whose result can change with no change to the code is such a finding: it goes red
+   later by itself. Its result depends, for example, on the time, randomness, the order of
+   the tests, a sleep, a port, a file that an earlier run left, or what an outside host
+   answers at the time of the run. A check that compares with a fixed date, or with the state
+   of a live service on a fixed past day, is no such finding. A call of the code to an
+   outside host that the files of the check cannot stub is a finding marked `no break`.
 9. No check and no report contains a secret.
 
 `lock` checks the path, the command and the criteria of each entry, and no finding rests on

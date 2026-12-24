@@ -3172,6 +3172,151 @@ test('a session that locks again with a changed check or a dropped check is stop
   }
 });
 
+// keptSession locks the two right checks of w in a first session and ends its step.
+// It returns { next, call, draft } of a later session: draft is a copy of lock 1.
+function keptSession(w) {
+  const first = session(w);
+  begin(w, first);
+  listBoth(w, writeChecks(w, first));
+  assert.equal(lockChecks(w, first).locked.status, 0);
+  first('run', 'locked', '--inputs', w.inputs);
+  assert.equal(first('step', 'end', 'checks', 'done', '--report',
+    path.join(w.artifacts, '.reports', 'acceptance-check-writer-1.md'), '--attempt',
+    'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/1')
+    .status, 0);
+  const next = { ...w, artifacts: fresh('artifacts') };
+  fs.cpSync(w.store, next.artifacts, { recursive: true });
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json'),
+    draft);
+  return { next, call: session(next), draft };
+}
+
+// clockFinding returns a report of check-reviewer with one blocking finding on the check of
+// file, whose texts mention ac-1 in passing.
+const clockFinding = (file) => JSON.stringify({ reviewer: 'check-reviewer', findings: [{
+  severity: 'blocking', quote: 'now()', problem: 'The check reads the clock.',
+  fix: 'Compare with a fixed date.', proof: 'failing input: the same code a day later.',
+  point: 'This check, unlike that of AC-1, fails later by itself.', file }] });
+
+test('a blocking finding on a kept check lets the run write that check again and lock it', () => {
+  // Catches: a finding of the check review that the run cannot settle, because lock refuses each
+  // change of a check whose criterion did not change; and a finding that opens the check of an
+  // id that it only mentions.
+  for (const green of [false, true]) {
+    const w = work();
+    const { next, call, draft } = keptSession(w);
+    // With other files than the first session, the step runs again.
+    assert.equal(call('resume').status, 0);
+    assert.equal(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
+      next.inputs, path.join(next.artifacts, 'build-plan/main/v1/build-plan.md')).lines[0],
+    'Run checks as pass 2: start its agent, then run step end.');
+    const asked = reviewFile(next, call);
+    fs.mkdirSync(path.dirname(asked.file), { recursive: true });
+    fs.writeFileSync(asked.file, clockFinding('tests/header.check.cjs'));
+    // The call that reads the finding prints it, though it records the cause.
+    const found = reviewFile(next, call);
+    assert.equal(found.lines[0], 'Fix the blocking findings on acceptance-lock.json, then ' +
+      'start check-reviewer again.');
+    assert.equal(found.file, asked.file);
+    assert.deepEqual(causesOf(next, call), ['ac-2']);
+    // The report no longer counts, and a repeated call changes the path no more.
+    const after = reviewFile(next, call);
+    assert.notEqual(after.file, asked.file);
+    fs.writeFileSync(after.file, clockFinding('tests/header.check.cjs'));
+    assert.equal(reviewFile(next, call).file, after.file);
+    assert.equal(reviewFile(next, call).file, after.file);
+    // The writer writes the check of ac-2 again. A change of the check of ac-1 is refused.
+    const write = (at, file, text) => {
+      writeFile(next, file, text);
+      const doc = JSON.parse(fs.readFileSync(draft, 'utf8'));
+      if (green && at === 1) {
+        delete doc.checks[at].failed_with;
+        doc.checks[at].already_met = true;
+      }
+      fs.writeFileSync(draft, JSON.stringify(doc));
+    };
+    write(1, 'tests/header.check.cjs', green ? GREEN_CHECK(1) : `${CHECK_2}// again\n`);
+    if (!green) {
+      write(0, 'tests/lines.check.cjs', `${CHECK_1}// again\n`);
+      const refused = reviewedLock(next, call, draft);
+      assert.equal(refused.lines[0], 'Restore check 1 of acceptance-lock.json as ' +
+        'acceptance-lock version 1 has it.', refused.out);
+      assert.ok(!refused.out.includes('Restore check 2'), refused.out);
+      write(0, 'tests/lines.check.cjs', CHECK_1);
+    }
+    const writer = report(next, 'acceptance-check-writer-1',
+      writerReport([], ['tests/header.check.cjs']));
+    const { locked } = lockChecks(next, call);
+    assert.equal(locked.status, 0, locked.out);
+    assert.equal(locks(w), 2, locked.out);
+    call('run', 'locked', 'ac-2', '--inputs', next.inputs);
+    const ended = call('step', 'end', 'checks', 'done', '--report', writer, '--attempt',
+      'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/2');
+    assert.equal(ended.status, 0, ended.out);
+    const row = ledgerRow(next);
+    assert.deepEqual([row.state, row.lock, row.already_met], ['done', 2, green ? ['ac-2'] : []]);
+  }
+  says(oneLine(skill('writing-acceptance-checks')), 'Change no other check, unless a blocking ' +
+    'finding of the review is about it.');
+  says(oneLine(section(WORKFLOW, 'The order of the run')), 'After a blocking finding of the ' +
+    'check reviewer on a check, each criterion with a check in the same file counts as one of ' +
+    '"Checks to write:" for the rest of the session, also with no such line.');
+  says(oneLine(skill('checking-acceptance-checks')), 'a finding on a check also has the ' +
+    'member `file`: the `path` of its entry, after `<repository>: ` when the entry has a ' +
+    '`repository`.');
+});
+
+test('a blocking test review of a locked check that reads the clock opens it in the next round', () => {
+  // Catches: a locked check that goes red by itself, which the next round of Build never writes
+  // again, because the finding of the test review is non-blocking.
+  const w = work();
+  const { next, call } = keptSession(w);
+  // changes reads the open findings of the harness home, and step begin those beside --inputs.
+  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
+    path.join(folder, 'open-findings.json'));
+  const put = (severity) => opens.forEach((file) => fs.writeFileSync(file, JSON.stringify({
+    round: 1, findings: [{
+      id: 'f8', stage: 'build', severity, state: 'open', disputed: false, replies: [],
+      source: { kind: 'reviewer', name: 'test-reviewer' }, quote: 'now()',
+      point: 'A locked check fails later by itself.',
+      problem: 'The check of ac-2 reads the clock.', fix: 'Write the check again.',
+      proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs' }] })));
+  try {
+    put('non-blocking');
+    assert.equal(call('changes').lines.at(-1), 'No criterion changed since acceptance-lock ' +
+      'version 1.');
+    put('blocking');
+    const listed = call('changes').lines;
+    assert.equal(listed[0], 'Causes of the run: ac-2.');
+    assert.ok(listed.includes('Checks to write: ac-2.'), listed.join('\n'));
+    // The criteria and the plan are those of the done step, which replays without the causes.
+    const start = (...more) => {
+      assert.equal(call('resume').status, 0);
+      return call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', next.inputs,
+        path.join(next.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
+        path.join(next.artifacts, 'build-plan/main/v1/build-plan.md'), ...more).lines.at(-1);
+    };
+    assert.match(start(), /^Replay checks from pass 1: /);
+    const causes = path.join(next.artifacts, '.notes', 'check-causes.txt');
+    fs.mkdirSync(path.dirname(causes), { recursive: true });
+    fs.writeFileSync(causes, `${listed.slice(0, 2).join('\n')}\n`);
+    assert.equal(start(causes), 'Run checks as pass 2: start its agent, then run step end.');
+    assert.deepEqual(causesOf(next, call), ['ac-2']);
+  } finally {
+    for (const file of opens) fs.rmSync(file, { force: true });
+  }
+  says(oneLine(section(WORKFLOW, 'The order of the run')), 'When `changes` printed "Causes of ' +
+    'the run:", write that line and the "Fix first:" lines under it to ' +
+    '`<folder>/.notes/check-causes.txt`, and add it to the files');
+  const checking = oneLine(skill('checking-tests'));
+  says(checking, 'Also `blocking`: a locked check that is a finding of step 5');
+  says(checking, 'Its `problem` has the id of the criterion of the check, such as `ac-4`');
+  // The writer keeps the check of a cause only when the finding is about the code.
+  says(oneLine(skill('writing-acceptance-checks')), 'When the line is about the code, and the ' +
+    'check tests what its criterion asks, keep it');
+});
+
 // ---- The lock refusal ----------------------------------------------------------------------
 
 test('lock refuses a lock with no check of a criterion planned as Tests, and names it', () => {

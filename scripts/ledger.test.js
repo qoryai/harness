@@ -3193,6 +3193,43 @@ test('ledger: step begin of the checks records the criteria of the open findings
   }
 });
 
+test('ledger: a blocking finding names each criterion with a check in its file, else the ids', () => {
+  // Catches: a file with the checks of two criteria that stays locked because only one of them
+  // is a cause, and an id in passing that opens a check.
+  const base = require(path.join(MODULES, 'core/skills/running-a-workflow/lib/base.cjs'));
+  const rewrites = require(path.join(MODULES,
+    'software-factory/skills/running-a-software-workflow/lib/rewrites.cjs'))(base);
+  const text = JSON.stringify({ checks: [
+    { criterion: 'ac-1', path: 'tests/both.test.js' },
+    { criterion: 'ac-2', path: 'tests/both.test.js' },
+    { criterion: 'ac-3', path: 'tests/one.test.js' },
+    { criterion: 'ac-4', path: 'tests/one.test.js', repository: 'web' }] });
+  const ids = (fields) => rewrites.reviewIds([{ point: 'The check of AC-3 is right, this one ' +
+    'is not.', proof: 'failing input: a later day.', file: null, ...fields }], text);
+  assert.deepEqual(ids({ file: 'tests/both.test.js' }), ['ac-1', 'ac-2']);
+  assert.deepEqual(ids({ file: './tests//one.test.js' }), ['ac-3']);
+  assert.deepEqual(ids({ file: 'Web: tests/one.test.js' }), ['ac-4']);
+  // With no path of a check, the ids of the point and the proof count, those of the draft only.
+  assert.deepEqual(ids({}), ['ac-3']);
+  assert.deepEqual(ids({ file: 'tests/helper.js', proof: 'failing input: AC-1 and AC-9.' }),
+    ['ac-1', 'ac-3']);
+  assert.deepEqual(rewrites.reviewIds([], text), []);
+  assert.deepEqual(rewrites.reviewIds([{ point: 'AC-1', proof: 'x', file: null }], '{'), []);
+});
+
+test('ledger: a blocking finding of check-reviewer on a script records no cause of the run', () => {
+  // Catches: a step other than checks that opens a locked check.
+  const w = work();
+  const call = resumed(w);
+  const id = 'script:scenario-1';
+  assert.equal(call('step', 'begin', id, 'implement-plan', ...w.inputs).status, 0);
+  reviewedFile(call, id, { findings: [{ ...finding('blocking', 'failing input: AC-1.'),
+    point: 'The check of AC-1 is wrong.' }] });
+  assert.equal(call('step', 'end', id, 'done').lines[0], 'Fix the blocking findings on ' +
+    '.demo/scenario-1.json, then start check-reviewer again.');
+  assert.equal(fs.existsSync(path.join(call.artifacts, '.reports', 'rewrites')), false);
+});
+
 test('ledger: a step checks that failed after it stored a lock makes its checks causes', () => {
   // Catches: a round that ends with "No criterion changed" after the round before stored a
   // lock and left a review finding or a check that does not fail, and a check that the failed

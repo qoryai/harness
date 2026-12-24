@@ -204,7 +204,7 @@ module.exports = (lib) => {
   // harness writes, and a Result file of the build plan, of ## Commands for the working folder
   // and of ## Commands in <name> for another, the output of a check, count as none. A path of
   // another folder shows as <name>: <path>. The writer gets the line from
-  // workflow-write-acceptance-checks (SKILL.md:106-107: "Undo each change that no").
+  // workflow-write-acceptance-checks (SKILL.md:111-112: "Undo each change that no").
   function unlisted(io, places, root) {
     const cwd = realOf(path.resolve(io.cwd));
     const agent = agentOf(homeOf(io.plugin), 'check-writer', 'acceptance-check-writer');
@@ -599,7 +599,8 @@ module.exports = (lib) => {
       `${id}:${calls.get(id.toLowerCase()) || 0}`).join(',')}`) : sha;
   }
 
-  // unpassed returns { findings, report, sha, answer } of row: sha is the SHA-256 of its file,
+  // unpassed returns { findings, report, sha, answer, named } of row: sha is the SHA-256 of its
+  // file, named the criteria of the checks that a blocking finding on a lock names (reviewIds),
   // report the path of its report from root, the artifact folder, each null with no such file,
   // and findings are those of a file with no valid report of its reviewer, or with a blocking
   // finding. The report of a lock is at the path of reviewSha. answer is true when the findings
@@ -642,7 +643,9 @@ module.exports = (lib) => {
       : `Fix the blocking findings on ${file}, then start ${reviewer} again.\n` +
         `${lib.plural(blocking.length, 'blocking finding')} in the report, such as: ` +
         blocking[0].point;
-    return { report, sha, answer: true, findings: [`${line}\n${REPORT_LINE(report)}`] };
+    const named = row.kind === 'checks' ? rewrites.reviewIds(blocking
+      .filter((one) => one.proof !== null), bytes.toString('utf8')) : [];
+    return { report, sha, named, answer: true, findings: [`${line}\n${REPORT_LINE(report)}`] };
   }
 
   // finish returns the commit and the reply of a done row, or the findings of edits outside the
@@ -694,7 +697,7 @@ module.exports = (lib) => {
     if (answer.finding) findings.push(answer.finding);
     // A call of the checks step with no --report records nothing, and the checks are frozen
     // after their review, as
-    // workflow-write-acceptance-checks (SKILL.md:110-117: "After each review") lists, so an
+    // workflow-write-acceptance-checks (SKILL.md:115-122: "After each review") lists, so an
     // edit that no step committed is no finding of it: the call with --report checks the edits.
     const files = row.kind === 'checks' && !reported ? [] : changed(at);
     if (files.length) {
@@ -738,6 +741,9 @@ module.exports = (lib) => {
       findings.push(review.report ? `${missing}\n${REPORT_LINE(review.report)}` : missing);
     }
     findings.push(...review.findings);
+    // The writer may write each check again that a blocking finding names. A new cause changes
+    // the path of the report (reviewSha), so the record follows the lines of this call.
+    if (row.kind === 'checks') rewrites.recordReview(root, io.env, review.named || []);
     return { findings, answer: findings.length > 0 && faults === 0 && review.answer === true,
       members: findings.length ? {}
         : { commit: top, ...(answer.reply ? { reply: answer.reply } : {}), ...start.members,

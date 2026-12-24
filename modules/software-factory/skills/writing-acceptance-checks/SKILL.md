@@ -51,10 +51,9 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
   it, with that area's test framework and helpers.
 - A check has no skip, xfail or only mark of any runtime.
 - A check runs only the tests its criteria need.
-- A check whose result depends on the time, randomness, the order of the tests, an outside
-  host or a sleep fails later with no change to the code. Use a fixed date as the time, and
+- The result of a check changes only when the code changes. Use a fixed date as the time, and
   stub each outside host that the code calls, such as a package registry, with an answer
-  stored in the files of the check.
+  stored in the files of the check. Depend on no random value, order of the tests or sleep.
 - When a criterion asks for something live, such as "Every package is at its newest
   release", fix a past day in the check, such as the day before you write it, and let a later
   state pass too: each package is at the newest release up to that day, or at a newer one.
@@ -185,10 +184,10 @@ start the draft from the newest lock in
   line says that the check did not fail on the start commit, and the code of the start
   commit already does what the criterion asks, keep the check and list the claim.
 - A "Fix first:" line under "Causes of the run:" names the check of a criterion that did not
-  change. When the check still tests what its criterion asks, keep it, with why it is
-  right. Otherwise write it again. Either way the blocking finding or the point stays open:
-  Build's developer fixes the code for it, and a kept check closes none.
-- Change no other check.
+  change. When the line is about the code, and the check tests what its criterion asks, keep
+  it, with why it is right. Otherwise write it again. Either way the blocking finding or the
+  point stays open: Build's developer fixes the code for it, and a kept check closes none.
+- Change no other check, unless a blocking finding of the review is about it.
 
 List under "Checks:" each entry you wrote and each check you kept, in one of these forms:
 
