@@ -4881,6 +4881,19 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Verify starts the writer of the walkthrough up to 3 times and its reviewer up to 2 times,
+  and `workflow-verify-implementation` gives both limits. Before, it gave none, so a run
+  took 2 for the writer too, had no start left to remove false claims, and stored no
+  walkthrough.
+- The guardrails of each read-only agent, such as `walkthrough-reviewer`, allow its report
+  file, and `reviewing-drafts` limits "The report file" to the JSON file. Before, the
+  guardrails allowed no file, so an agent could refuse to write the report that the session
+  asked for. The line that the session gives each agent now also covers an agent that may
+  write only other files.
+- `checks.cjs lock` keeps no check of a lock whose commit HEAD does not descend from, as
+  `checks.cjs changes` and the tool guard count such a lock as none. Before, `changes` gave a
+  full run, where every criterion is new, and `lock` refused the new checks with "Restore
+  check 2 of acceptance-lock.json as acceptance-lock version 4 has it."
 - `checks.cjs files` reads the base and head commits of the pull request from the path of
   their address, as the pull-request schema has them and qory fills them. It read them as
   commit ids, so it stopped with "pull-request version <n> has no full base commit." and

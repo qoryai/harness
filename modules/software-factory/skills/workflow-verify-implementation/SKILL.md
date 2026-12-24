@@ -121,8 +121,9 @@ findings.
    `base` and `name` of each entry of its `folders`. `<diff>` is the path on the last line
    of the first, "Read <path>.", with a line `<name>: <path>` for each other. With a status
    other than 0, keep the reason "an agent or the check script failed".
-2. Start the writer. Run `notes walkthrough-writer` with no `--files`, and count the start
-   with `verify-implementation-1-walkthrough-writer`. When `notes` or `starts` exits with a
+2. Start the writer, at most 3 times with 6a and 6b. Run `notes walkthrough-writer` with no
+   `--files`, and count the start with `<skill folder>/checks.cjs starts <run>
+   verify-implementation-1-walkthrough-writer 3`. When `notes` or `starts` exits with a
    status other than 0, keep the reason "an agent or the check script failed". Otherwise
    start ${qory:agents/walkthrough-writer} with `<inputs>`, `<folder>`, `<diff>` and
    `<lines>`, and nothing else. When the start fails, or `<folder>/walkthrough.md` does not
@@ -133,10 +134,10 @@ findings.
    after round 2 go to 6b. With 2, 3 or 4, keep the reason "an agent or the check script
    failed".
 4. Run `notes walkthrough-reviewer` with no `--files`, and count the start with
-   `verify-implementation-1-walkthrough-reviewer`. When either exits with a
-   status other than 0, keep the reason "the review of the walkthrough did not finish".
-   Otherwise start ${qory:agents/walkthrough-reviewer} with `<inputs>`, `<folder>`,
-   `<diff>` and `<lines>`, and nothing else.
+   `<skill folder>/checks.cjs starts <run> verify-implementation-1-walkthrough-reviewer 2`.
+   When either exits with a status other than 0, keep the reason "the review of the
+   walkthrough did not finish". Otherwise start ${qory:agents/walkthrough-reviewer} with
+   `<inputs>`, `<folder>`, `<diff>` and `<lines>`, and nothing else.
 5. When the last line of the report is `clean`, go to 7. When it is `changes-needed`, its
    findings are the findings of the round: after round 1 go to 6a, and after round 2 go to
    6b. For any other result, keep the reason "the review of the walkthrough did not
@@ -144,12 +145,12 @@ findings.
 6. The findings of a round:
    - 6a, after round 1: start the writer again as in step 2, with the findings quoted
      unchanged. Do steps 3, 4 and 5 again.
-   - 6b, after round 2, the removal: start the writer as in step 2, with the findings quoted
-     and these words: "Remove the false words of each claim that the reviewer disproved,
-     and keep the line and the group of each changed file. List under ## Not checked what
-     you could not check. Write no note under a false claim." Then run step 3 once. With no
-     finding, go to 7. With findings or another status, keep the reason "the check still
-     failed after the removal".
+   - 6b, after round 2, the removal, also after the reviewer's last start: start the writer
+     as in step 2, with the findings quoted and these words: "Remove the false words of each
+     claim that the reviewer disproved, and keep the line and the group of each changed
+     file. List under ## Not checked what you could not check. Write no note under a false
+     claim." Then run step 3 once. With no finding, go to 7. With findings or another
+     status, keep the reason "the check still failed after the removal".
 7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`. When the push is
    still refused after the third attempt, keep the reason "the push was refused 3 times".
 

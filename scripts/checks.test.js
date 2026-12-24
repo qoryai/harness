@@ -11351,13 +11351,31 @@ test('report: on a report file that does not exist, the session writes the retur
     assert.equal(result.status, 3);
   });
 
+test('report: the guardrails of each read-only agent allow its report file', () => {
+  const allowed = 'You read only, and write only one file: your report, at the path that the ' +
+    'run gives.';
+  const agents = fs.readdirSync(MODULES, { recursive: true })
+    .filter((file) => /(^|\/)agents\/[^/]+\.md$/.test(file));
+  let readOnly = 0;
+  for (const file of agents) {
+    const agent = fs.readFileSync(path.join(MODULES, file), 'utf8');
+    if (!/^tools:.*\bWrite\b/m.test(agent)) continue;
+    const guardrails = agent.split('\n## Guardrails\n')[1].split('\n## ')[0].replace(/\s+/g, ' ');
+    assert.doesNotMatch(guardrails, /you write no file|you write, /i, file);
+    if (!/^writes: \[\]$/m.test(agent)) continue;
+    readOnly += 1;
+    assert.ok(guardrails.includes(allowed), file);
+  }
+  assert.ok(readOnly > 0);
+});
+
 test('report: the agent writes its report file, or the session copies the report it returned',
   () => {
     const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
     const line = '"When a tool of yours writes files, write the report that you return, whole ' +
       'and unchanged, as a new file at <path> before you return, also when you stop as ' +
-      'blocked. Your agent file may say to write no file: this report file is the one ' +
-      'exception."';
+      'blocked. Your agent file may say to write no file, or only other files: this report ' +
+      'file is the one exception."';
     for (const file of ['core/skills/running-a-workflow/SKILL.md',
       'software-factory/skills/workflow-analyze-request/SKILL.md']) {
       const skill = text(file);

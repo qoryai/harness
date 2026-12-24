@@ -318,13 +318,15 @@ check again, or keep a check of a criterion that is already met, the run records
   verification judged. With no verification, no record is due: a lock of an earlier round
   of the same Build is the run's own work, so a fix of its check is the run's own redo
   (`skills/running-a-software-workflow/SKILL.md`, "A change an agent made"). Without a cause,
-  `lock` refuses a changed check of an unchanged criterion. It refuses a draft that keeps, as it
-  is, a change of a locked check that an earlier session made at the start commit, and it
-  locks a changed check only after the check review of the draft. Such a lock keeps its
-  criteria version and needs no approval: qory runs the newest lock of the approved criteria
-  version that a run of write-acceptance-checks pushed before Verify, and `lock --verify`
-  takes it in place of the approved lock (`skills/workflow-verify-implementation/SKILL.md`,
-  step 4). A lock that a person stores still needs its approval.
+  `lock` refuses a changed check of an unchanged criterion, unless HEAD does not descend from
+  the commit of the newest lock: then, as for `changes`, every criterion is new. It refuses
+  a draft that keeps, as it is, a change of a locked check that an earlier session made at
+  the start commit, and it locks a changed check only after the check review of the draft.
+  Such a lock keeps its criteria version and needs no approval: qory runs the newest lock of
+  the approved criteria version that a run of write-acceptance-checks pushed before Verify,
+  and `lock --verify` takes it in place of the approved lock
+  (`skills/workflow-verify-implementation/SKILL.md`, step 4). A lock that a person stores
+  still needs its approval.
 - A stored lock that the schema of its type refuses: it counts as no lock. The run writes a
   first lock, with its check review, and that lock needs its approval: it does not count by
   the approval of the refused one. `lock --verify` exits 1 on the refused lock, and the tool

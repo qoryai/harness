@@ -2764,15 +2764,19 @@ test('the skill makes the walkthrough after the push of the verification', () =>
     'and `diff --from <base> --folder <name>` with the `base` and `name` of each entry of its ' +
     '`folders`. `<diff>` is the path on the last line of the first, "Read <path>.", with a ' +
     'line `<name>: <path>` for each other.',
-    '2. Start the writer.', '`notes walkthrough-writer`',
-    '`verify-implementation-1-walkthrough-writer`', '${qory:agents/walkthrough-writer}',
+    '2. Start the writer, at most 3 times with 6a and 6b.', '`notes walkthrough-writer`',
+    // The writer starts in rounds 1 and 2 and for the removal, and the reviewer in rounds 1 and 2.
+    '`<skill folder>/checks.cjs starts <run> verify-implementation-1-walkthrough-writer 3`',
+    '${qory:agents/walkthrough-writer}',
     'with `<inputs>`, `<folder>`, `<diff>` and `<lines>`, and nothing else.',
     '3. Run `<skill folder>/checks.cjs check walkthrough --inputs <inputs> ' +
       '<folder>/walkthrough.md`.',
-    '4. Run `notes walkthrough-reviewer`', '`verify-implementation-1-walkthrough-reviewer`',
+    '4. Run `notes walkthrough-reviewer`',
+    '`<skill folder>/checks.cjs starts <run> verify-implementation-1-walkthrough-reviewer 2`',
     '${qory:agents/walkthrough-reviewer}',
     '5. When the last line of the report is `clean`, go to 7.',
-    '6. The findings of a round:', '- 6a, after round 1:', '- 6b, after round 2, the removal:',
+    '6. The findings of a round:', '- 6a, after round 1:',
+    "- 6b, after round 2, the removal, also after the reviewer's last start:",
     '7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`.');
   assert.ok(steps.includes('Round 1 is the first write of `walkthrough.md`, and round 2 the ' +
     'write after its findings.'));
@@ -3000,8 +3004,10 @@ const walkCheck = (wk) => {
   const got = call(wk, ['check', 'walkthrough', wk.file]);
   return { ...got, red: !/; 0 findings\.$/m.test(got.err) };
 };
+// The limits that the skill gives: 3 for the writer, 2 for the reviewers.
+const limitOf = (agent) => (agent === 'walkthrough-writer' ? 3 : 2);
 const startOf = (wk, agent) => call(wk, ['starts', 'run_1', `verify-implementation-1-${agent}`,
-  '3']);
+  String(limitOf(agent))]);
 
 test('a walkthrough session: a clean walkthrough is pushed before the verdict', () => {
   const wk = walking();
@@ -3086,14 +3092,14 @@ test('a walkthrough session: no pull request makes no list, and the verdict is s
   assert.deepEqual(logged(wk), ['run verdict passed']);
 });
 
-test('a walkthrough session: starts counts each agent, and refuses the 4th start', () => {
+test('a walkthrough session: starts counts each agent, and refuses a start past its limit', () => {
   const wk = walking();
   // The writer starts at most 3 times (round 1, round 2, the removal), and the reviewer at most 2.
   // A refusal of starts is the reason "the review of the walkthrough did not finish" or "an agent or the check
   // script failed", and the skill starts nothing after it.
   for (const agent of ['walkthrough-writer', 'walkthrough-reviewer']) {
     assert.equal(call(wk, ['notes', agent]).status, 0);
-    for (let start = 1; start <= 3; start += 1) {
+    for (let start = 1; start <= limitOf(agent); start += 1) {
       assert.equal(startOf(wk, agent).status, 0, `${agent} start ${start}`);
     }
     const refused = startOf(wk, agent);
