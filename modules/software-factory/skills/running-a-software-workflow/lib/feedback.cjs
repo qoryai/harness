@@ -199,15 +199,20 @@ module.exports = (lib) => {
     return steps.filter((row, at) => at > since.get(folderOf(row)));
   };
 
-  // lost reports whether the commit of row, a done row of steps, is not on the branch: the
-  // checkout does not have it in the history of its head, and has there a commit where row or a
-  // row before it in its folder began. A review session has no checkout, and another folder of
-  // the run can have only its head commit, so there a done row counts as built.
+  // lost reports whether the commit of row, a done row of steps, is not on the branch: a step
+  // made it, and the checkout does not have it in the history of its head, but has there a
+  // commit where row or a row before it in its folder began, or the base of the branch, down to
+  // which qory fetches the history (cut of headsOf in lib/start.cjs). A review session has no
+  // checkout, and another folder of the run can have only its head commit, so there a done row
+  // counts as built. A step that made no commit, such as plan, has none to lose.
   const lost = (row, steps, heads) => {
     const has = (commit) => heads.has(folderOf(row), commit);
     const rows = steps.filter((one) => folderOf(one) === folderOf(row));
-    const bases = new Set(rows.slice(0, rows.indexOf(row) + 1).map((one) => one.base));
-    return !has(row.commit) && [...bases].some(has);
+    const until = rows.slice(0, rows.indexOf(row) + 1);
+    const cut = heads.cut(folderOf(row));
+    const bases = new Set([...until.map((one) => one.base), ...(cut ? [cut] : [])]);
+    return until.some((one) => one.commit === row.commit && one.commit !== one.base) &&
+      !has(row.commit) && [...bases].some(has);
   };
 
   // builtRows returns the done rows of steps that stand and whose commit is on the branch: the

@@ -566,7 +566,9 @@ module.exports = (lib) => {
   // that returns the head of its checkout, as homeFolder finds it for verb, or null where it
   // has none, such as outside a run, for a name that the run lacks or for a checkout that is
   // gone. It reads each head once. Its member has reports whether that head is commit or
-  // descends from it, false with no head.
+  // descends from it, false with no head. Its member cut returns the commit of
+  // qory.branch_base for the working folder, and null for another folder, whose history qory
+  // does not fetch, outside a run, and with no branch_base that can be read.
   function headsOf(io, verb) {
     const known = new Map();
     const read = (name) => {
@@ -585,6 +587,15 @@ module.exports = (lib) => {
     return Object.assign((name) => read(name).head, { has: (name, commit) => {
       const { cwd, head } = read(name);
       return head !== null && git.descends(cwd, io.env, commit, head);
+    }, cut: (name) => {
+      if (name !== '.') return null;
+      try {
+        const { branchBase } = baseMembers(homeQory(io, verb) || {});
+        return branchBase && branchBase.commit;
+      } catch (error) {
+        if (!(error instanceof Missing)) throw error;
+        return null;
+      }
     } });
   }
 

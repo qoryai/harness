@@ -385,12 +385,15 @@ module.exports = (lib) => {
   }
 
   // leftLines returns the lines of ## Left out of the ledger rows after the newest revert that
-  // counts, as standing of lib/feedback.cjs reads them with heads, or none of them. An item that
-  // the check of the report fails, such as a path of the machine or a link that is not
-  // https://, is replaced. A list that leftOut cannot read adds one line and the report goes
-  // on: a done row never changes, so a stop would loop.
+  // counts, as standing of lib/feedback.cjs reads them with heads, or none of them. A done row
+  // that builtRows there leaves out has no line. An item that the check of the report fails,
+  // such as a path of the machine or a link that is not https://, is replaced. A list that
+  // leftOut cannot read adds one line and the report goes on: a done row never changes, so a
+  // stop would loop.
   function leftLines(rows, machine, heads) {
+    const built = lib.builtRows(rows, heads);
     return lib.standing(rows, heads).flatMap((row) => {
+      if (row.state === 'done' && !built.includes(row)) return [];
       const read = leftOut(row.report || '');
       return [...read.items
         .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)
@@ -449,8 +452,9 @@ module.exports = (lib) => {
         : check.failed_with > 0 ? 'red' : 'unknown',
       head: stateAt(records, head, check) }));
     const returns = rounds.filter((one) => one.blocking).length;
+    const standing = lib.standing(rows, heads);
     const built = lib.builtRows(rows, heads);
-    out.push(['Summary', [summaryText({ rows: lib.standing(rows, heads), built, results,
+    out.push(['Summary', [summaryText({ rows: standing, built, results,
       described: data.described })]]);
     // Role, Tier and Model have one value per agent start of the row, in the order of the
     // starts, or none. A model that fails the check of the report, such as a link that is
@@ -483,9 +487,12 @@ module.exports = (lib) => {
     out.push(['Counts', [
       `- **Replayed steps**: ${rows.reduce((sum, row) => sum + row.replays, 0)}`,
       `- **Review rounds**: ${count}`, `- **Returns**: ${returns}`]]);
-    const open = rows.filter((row) => row.state !== 'done');
-    out.push(['Not run', open.length
-      ? open.map((row) => `- ${row.id}, pass ${row.pass}: ${row.state}`) : [ALL_DONE]]);
+    // A step whose newest pass is done, but not built, has its commit on no branch.
+    const lost = [...new Map(standing.map((row) => [row.id, row])).values()]
+      .filter((row) => row.state === 'done' && !built.includes(row));
+    const open = rows.filter((row) => row.state !== 'done' || lost.includes(row));
+    out.push(['Not run', open.length ? open.map((row) => `- ${row.id}, pass ${row.pass}: ` +
+      `${lost.includes(row) ? 'not on the branch' : row.state}`) : [ALL_DONE]]);
     const left = leftLines(rows, data.machine, heads);
     out.push(['Left out', left.length ? left : [NOTHING_LEFT]]);
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;

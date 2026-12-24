@@ -1455,24 +1455,97 @@ test('ledger: resume lists a done deliverable as built only when its commit is o
   assert.deepEqual([builtLines(w), builtLines(w, review)], [all, all]);
 });
 
+// fetched moves the checkout of w to one of commit as qory makes the working folder: at depth
+// 1, then with the history of the branch below it.
+function fetched(w, commit) {
+  const from = w.repo;
+  shallow(w, commit);
+  git(w, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--deepen=100', `file://${from}`,
+    commit);
+}
+
+// mainMoves commits on main, which is at cut, and returns the options of a session with that
+// commit as qory.branch_base.
+function mainMoves(w, cut) {
+  const branch = git(w, 'symbolic-ref', '--short', 'HEAD');
+  git(w, 'checkout', '-q', '-b', 'base', cut);
+  const moved = commit(w, 'base.txt', 'A commit of main.\n');
+  git(w, 'checkout', '-q', branch);
+  return branchBase(w, moved);
+}
+const branchBase = (w, one) => ({ qory: { branch_base: { commit: one,
+  tree: git(w, 'rev-parse', `${one}^{tree}`) } } });
+
+// Catches lost deliverables that count as built when the run starts on a moved main at depth 1,
+// with no commit where a step began, and deliverables on the branch that count as lost there.
+test('ledger: resume reads what is on the branch from qory.branch_base when main moved', () => {
+  const w = work();
+  const cut = headOf(w);
+  const first = resumed(w);
+  for (const id of ['d-1', 'd-2']) deliver(first, w, `deliverable:${id}`);
+  const options = branchBase(w, cut);
+  const from = w.repo;
+  const pushed = headOf(w);
+  const all = ['Built: d-1, d-2.'];
+  fetched(w, pushed);
+  assert.deepEqual(builtLines(w, options), all);
+  // Nothing was pushed: the branch is at the new main.
+  w.repo = from;
+  const moved = mainMoves(w, cut);
+  shallow(w, moved.qory.branch_base.commit);
+  assert.deepEqual(builtLines(w, moved), ['Built: none.', 'Not on the branch: d-1, d-2.']);
+  // The branch was pushed, and main is merged into it.
+  w.repo = from;
+  git(w, 'merge', '-q', '--no-ff', '-m', 'Merge main', 'base');
+  fetched(w, headOf(w));
+  assert.deepEqual(builtLines(w, moved), all);
+});
+
+// Catches a build report that lists what a lost step left out, and does not list the step.
+test('ledger: the build report lists a lost step under Not run, and none of its Left out', () => {
+  const w = work();
+  const cut = headOf(w);
+  const outbox = fresh('outbox');
+  const end = (call, id, state) => {
+    assert.equal(begin(call, w, id).status, 0);
+    commit(w, `${slug(id)}.txt`, `The change of ${id}.\n`);
+    const file = report(call, `software-developer-${slug(id)}`,
+      `Left out:\n- Part of ${id}: later.\n\n## End\n\ndone\n`);
+    assert.equal(call('step', 'end', id, state, '--report', file).status, 0);
+  };
+  const first = resumed(w);
+  // The step plan makes no commit, so it has none to lose.
+  assert.equal(begin(first, w, 'plan').status, 0);
+  assert.equal(first('step', 'end', 'plan', 'done', '--report', report(first, 'build-planner-1',
+    'done\n')).status, 0);
+  for (const id of ['d-1', 'd-2', 'd-3']) end(first, `deliverable:${id}`, 'done');
+  const { qory } = mainMoves(w, cut);
+  shallow(w, qory.branch_base.commit);
+  const next = resumed(w, { qory: { ...qory, outbox } });
+  end(next, 'deliverable:d-1', 'done');
+  end(next, 'deliverable:d-2', 'failed');
+  submission(next);
+  const inputs = path.join(pluginHome(next.plugin), 'inputs.json');
+  const got = next('report-build', '--inputs', inputs);
+  assert.equal(got.status, 0, got.out + got.err);
+  const text = fs.readFileSync(path.join(next.artifacts, 'build-report.md'), 'utf8');
+  assert.ok(text.startsWith('## Summary\n\n**2 of 4 steps** done.'), text);
+  assert.ok(text.endsWith(['## Not run', '', '- deliverable:d-3, pass 1: not on the branch',
+    '- deliverable:d-2, pass 2: failed', '', '## Left out', '',
+    '- deliverable:d-1: Part of deliverable:d-1: later.',
+    '- deliverable:d-2: Part of deliverable:d-2: later.', ''].join('\n')), text);
+});
+
 // Catches lost deliverables that count as built once main is merged into the branch.
 test('ledger: resume lists lost deliverables after a merge of main into the branch', () => {
   const w = work();
   const cut = headOf(w);
   const first = resumed(w);
   for (const id of ['d-1', 'd-2', 'd-3']) deliver(first, w, `deliverable:${id}`);
-  const branch = git(w, 'symbolic-ref', '--short', 'HEAD');
-  git(w, 'checkout', '-q', '-b', 'base', cut);
-  commit(w, 'base.txt', 'A commit of main.\n');
-  git(w, 'checkout', '-q', branch);
+  mainMoves(w, cut);
   git(w, 'reset', '-q', '--hard', cut);
   git(w, 'merge', '-q', '--no-ff', '-m', 'Merge main', 'base');
-  // qory fetches the head at depth 1, then the history of the branch below it.
-  const from = w.repo;
-  const head = headOf(w);
-  shallow(w, head);
-  git(w, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--deepen=100', `file://${from}`,
-    head);
+  fetched(w, headOf(w));
   assert.deepEqual(builtLines(w), ['Built: none.', 'Not on the branch: d-1, d-2, d-3.']);
 });
 

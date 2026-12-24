@@ -31,8 +31,8 @@ that the session passes you.
 
 `## Disclosed` lists:
 
-- each item of `Left out:` in the `report` of a ledger row, and each planned change that is
-  not built;
+- each item of `Left out:` in the `report` of the newest row of a built deliverable or a fix,
+  and each planned change that is not built;
 - each known limit that a record states;
 - each row of `## Commands` of the build plan that no record of a check ran, and each check
   that a record shows as not run.
