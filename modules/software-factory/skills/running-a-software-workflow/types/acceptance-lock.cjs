@@ -531,15 +531,15 @@ module.exports = (lib) => {
       one.repository !== undefined).map((one) => [one.repository, one.commit]));
     const wanted = manifestOf(data, { ...inputs, minutes: stepMinutes(data, has.steps, names),
       homes, bases, names });
-    // A push runs outside a checkout, where resolverOf cannot read the commit, so it takes the
-    // image resolver of the manifest when a module has it.
+    // A push and end --offline run outside a checkout, where resolverOf cannot read the commit,
+    // so they take the image resolver of the manifest when a module has it.
     const { minutes, resolve } = isObject(has.start) ? has.start : {};
     let app;
     try {
       const limit = relockSettings(context);
       app = startOf(plan.fast ? plan.commands : lib.commandsOf(plan.text),
         plan.fast ? plan.address : lib.planAddress(plan.text).url,
-        appInstall(context.inputs, top, env), limit, context.mode === 'push'
+        appInstall(context.inputs, top, env), limit, context.mode !== 'check' || context.offline
           ? () => lib.moduleRows(context.plugin, lib.APP_IMAGES_FILE)
             .map((one) => one.rows.command).find((one) => one === resolve)
           : resolverOf(context.plugin, top, data.commit, env));
@@ -1689,22 +1689,27 @@ module.exports = (lib) => {
         : limit.minutes }, resolve);
   }
 
-  // afterInstall returns serve, a command, after install, or serve alone with no install. The
-  // brackets keep a cd of the install out of serve.
-  const afterInstall = (install, serve) => (install === undefined ? serve
-    : `(${install}) && ${serve}`);
+  // installFirst returns the start of a command that runs install before a serve command. The
+  // brackets keep a cd of the install out of the serve command. The line breaks end a comment of
+  // the install, and keep apart the two brackets of an install that starts with one: bash reads
+  // (( as arithmetic.
+  const installFirst = (install) => `(\n${install}\n) && {\n`;
 
-  // staleStart reports whether the start of data, the newest lock, lacks the install that lock
-  // writes into it now with plan, the newest build plan as Context.newest returns it, or null.
-  // Such a lock is older than that install, and the run locks again (verbs/changes.cjs). Outside
-  // a run there is no install. verb is the command that a line names.
-  function staleStart(data, plan, io, verb) {
+  // afterInstall returns serve, a command, after install, or serve alone with no install. The
+  // braces make each part of serve, such as a second one after &, wait for the install.
+  const afterInstall = (install, serve) => (install === undefined ? serve
+    : `${installFirst(install)}${serve}\n}`);
+
+  // staleStart reports whether data, the newest lock, has a start without the install command of
+  // the run. Such a lock is older than that install, and the run locks again
+  // (verbs/changes.cjs). Outside a run there is no install. verb is the command that a line
+  // names.
+  function staleStart(data, io, verb) {
     const start = isObject(data.step_manifest) ? data.step_manifest.start : undefined;
-    if (!isObject(start) || !plan || !starts.runId(io, verb)) return false;
+    if (!isObject(start) || !starts.runId(io, verb)) return false;
     const install = appInstall(starts.homeStart(io, undefined, undefined, verb).inputs, io.cwd,
       io.env);
-    return Boolean(startOf(lib.commandsOf(plan.text), lib.planAddress(plan.text).url, install, {},
-      () => undefined)) && !start.command.startsWith(afterInstall(install, ''));
+    return install !== undefined && !start.command.startsWith(installFirst(install));
   }
 
   // withResolve returns app, a start without resolve, with the image resolver that resolve

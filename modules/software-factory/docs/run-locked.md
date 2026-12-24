@@ -99,11 +99,22 @@ and no check is no part of the put-back.
 
 When the build plan has a `serve` row and an http or https App address, the step manifest has
 `start`. qory runs `start.command` in a fresh copy of the commit, where no install ran. So with
-`commands.install` in `qory.yaml`, the command is `(<install>) && <serve command>`, such as
-`(cd app && npm ci) && npm start`, without the commands of `qory.fetch`. `start.minutes` is
-then the full-suite limit, as for each install. With no install, the command is the serve
-command and `start.minutes` the targeted-check limit. A command of more than 1000 characters
-stops the lock. The plan of the fast track has no App address, so its lock has no `start`.
+`commands.install` in `qory.yaml`, the command runs the install first, without the commands
+of `qory.fetch`:
+
+```sh
+(
+cd app && npm ci
+) && {
+npm start
+}
+```
+
+The install runs in the app's container, so the install scripts of the packages can read the
+run's variables, as the app can. `start.minutes` is then the full-suite limit, as for each
+install. With no install, the command is the serve command and `start.minutes` the
+targeted-check limit. A command of more than 1000 characters stops the lock. The plan of the
+fast track has no App address, so its lock has no `start`.
 
 A lock from before the install was in `start` still passes `lock --verify`. In the next round
 of Build, `changes` prints "Commands to lock again: app start.", and
@@ -128,10 +139,10 @@ another folder of the run is the head of that folder when the checks were locked
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
   of the approved proposal, which has no Files, so the second run keeps no file
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2059-2067`). Any other lock
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2064-2072`). Any other lock
   that records no `build_plan` fails `lock --verify` with "Lock the checks again: the lock
   records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2319-2327`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2324-2332`).
 
 ## The cache of the lock
 

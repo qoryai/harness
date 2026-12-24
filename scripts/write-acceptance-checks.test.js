@@ -3604,7 +3604,8 @@ test('a relock with a newer plan passes the tool guard and the end check', () =>
 // build plan with a serve row.
 const INSTALLED = { install: 'cd app && npm ci' };
 const SERVED = `${PLAN.replace('## Deliverables', 'App address: `http://localhost:3000/`\n\n' +
-  '## Deliverables')}| serve | \`npm start\` | none | none | none | none | repository: \`package.json\` |\n`;
+  '## Deliverables')}| serve | \`npm start\` | none | none | none | none | ` +
+  'repository: `package.json` |\n';
 
 // staleSession returns { w, next, call, draft } of keptSession for SERVED and INSTALLED, whose
 // lock 1 has the app start of a lock from before start had the install.
@@ -3632,7 +3633,7 @@ function relocksStart(w) {
   const [was, now] = [1, 2].map((number) => JSON.parse(read(w.store,
     `acceptance-lock/main/v${number}`, 'acceptance-lock.json')));
   assert.deepEqual(now.checks, was.checks);
-  assert.deepEqual(now.step_manifest.start, { command: '(cd app && npm ci) && npm start',
+  assert.deepEqual(now.step_manifest.start, { command: '(\ncd app && npm ci\n) && {\nnpm start\n}',
     port: 3000, minutes: 60 });
 }
 
@@ -3655,6 +3656,28 @@ test('a lock whose app start lacks the install is locked again once, with no age
   says(oneLine(section(WORKFLOW, 'Commands to lock again')), 'or after "Commands to lock ' +
     'again: app start." with "No criterion changed. The run locked the checks again with the ' +
     'app\'s new start command."');
+});
+
+test('a lock whose app start lacks the install loses it once the plan has no serve row', () => {
+  // Catches: a relock in each round for a plan that no longer starts an app.
+  const { w, next, call, draft } = staleSession();
+  // The build plan of the store, of the session and of its start artifacts has no serve row.
+  for (const root of [w.store, next.artifacts, w.artifacts]) {
+    version(root, 'build-plan', 1, 'build-plan.md', PLAN);
+    const file = path.join(root, 'index.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    index.artifacts.find((one) => one.type === 'build-plan').versions[0].files[0].sha256 =
+      sha(PLAN);
+    fs.writeFileSync(file, JSON.stringify(index));
+  }
+  assert.equal(call('changes').lines[0], 'Commands to lock again: app start.');
+  const locked = call('lock', draft, '--inputs', next.inputs);
+  assert.equal(locked.status, 0, locked.out);
+  assert.equal(locks(w), 2, locked.out);
+  assert.equal('start' in newest(w, 'acceptance-lock', 'acceptance-lock.json').step_manifest,
+    false);
+  assert.deepEqual(call('changes').lines, ['No criterion changed since acceptance-lock ' +
+    'version 2.']);
 });
 
 test('a lock whose app start lacks the install is locked again after a Verify with no app', () => {

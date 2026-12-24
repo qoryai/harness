@@ -5909,17 +5909,17 @@ test('lock --verify stops on a check of a folder that the run lacks', () => {
 
 // ---- the app start -------------------------------------------------------------------------
 
-// servedText returns the text of build-plan version 1 with a serve row and the App address
-// address.
-const servedText = (address) => planText(1).replace('# Plan 1\n\n',
+// servedText returns the text of build-plan version 1 with a serve row of the command serve and
+// the App address address.
+const servedText = (address, serve = 'npm start') => planText(1).replace('# Plan 1\n\n',
   `# Plan 1\n\n## Summary\n\nApp address: \`${address}\`\n\n`) +
-  '| serve | npm start | none | none | none | none | package.json |\n';
+  `| serve | \`${serve}\` | none | none | none | none | package.json |\n`;
 
 // servedRoot returns an artifact folder as artifacts makes it, whose build-plan version 1 has
-// the text of servedText for address.
-function servedRoot(address = 'http://localhost:3000/') {
+// the text of servedText for address and serve.
+function servedRoot(address = 'http://localhost:3000/', serve = undefined) {
   const root = artifacts({ plan: false });
-  const text = servedText(address);
+  const text = servedText(address, serve);
   listed(root, 'build-plan', 1, { files: [{ filename: 'build-plan.md', sha256: sha(text) }] });
   writeJson(path.join(root, 'build-plan', 'main', 'v1', 'build-plan.md'), text);
   return root;
@@ -5985,7 +5985,8 @@ test('lock --verify finds a changed app start, and takes it as written without t
 // fetches a test tool, with limits other than the defaults.
 const SERVED_SET = { commands: { install: 'cd app && npm ci' }, fetch: ['tool fetch'],
   settings: { command_limits_minutes: { full_suite: 30, targeted_checks: 7 } } };
-const SERVED_START = { command: '(cd app && npm ci) && npm start', port: 3000, minutes: 30 };
+const SERVED_START = { command: '(\ncd app && npm ci\n) && {\nnpm start\n}', port: 3000,
+  minutes: 30 };
 
 // servedLock returns { work, doc, old } of a run with SERVED_SET: doc is the lock that lock
 // writes in the working folder work, and old that lock as it was before start had the install.
@@ -6022,10 +6023,36 @@ test('lock installs before the app start, with the full-suite limit, and not wit
     const long = run({ commands: { install: 'x'.repeat(995) } });
     exitsWith(long, 3);
     assert.deepEqual(long.lines, ['Cut /start/command of the step manifest to at most 1000 ' +
-      'characters.', '  It has 1010.', 'Checked nothing: the lock could not read its input.']);
+      'characters.', '  It has 1016.', 'Checked nothing: the lock could not read its input.']);
   });
 
-test('lock --verify takes an app start with and without the install, in Build and in Verify', () => {
+test('the app start runs the install whole, then the serve command, in sh and in bash', () => {
+  // Catches: an install in brackets that bash reads as arithmetic, a comment of the install that
+  // swallows the rest, a cd that moves the serve command, and a part of the serve command after
+  // & that starts before the install ended, or after an install that failed.
+  const { work, commit } = installWork();
+  const at = next('app');
+  fs.mkdirSync(path.join(at, 'sub'), { recursive: true });
+  for (const [install, ends] of [['(sleep 0.2; echo installed)', true],
+    ['cd sub && sleep 0.2 && echo installed', true], ['sleep 0.2; echo installed # again', true],
+    ['echo installed; false', false]]) {
+    const root = servedRoot(undefined, 'pwd & echo web; wait');
+    const result = lock(root, work, { ...DRAFT, commit }, installRun(root, work,
+      { commands: { install } }));
+    exitsWith(result, 0);
+    const { command } = readJson(result.file).step_manifest.start;
+    for (const shell of ['sh', 'bash']) {
+      const ran = childProcess.spawnSync(shell, ['-c', command], { cwd: at, encoding: 'utf8' });
+      if (ran.error && ran.error.code === 'ENOENT') continue;
+      assert.equal(ran.status === 0, ends, `${shell}: ${install}: ${ran.stderr}`);
+      const [first, ...rest] = ran.stdout.trim().split('\n');
+      assert.equal(first, 'installed', `${shell}: ${install}`);
+      assert.deepEqual(rest.sort(), ends ? [at, 'web'] : [], `${shell}: ${install}`);
+    }
+  }
+});
+
+test('lock --verify takes an app start with and without the install, in Build and Verify', () => {
   // Catches: a Verify that refuses each lock from before the install was in start, so that it
   // records no finding and the work item never returns to Build for a new lock; and a start
   // of another command that passes with them.
@@ -6056,35 +6083,56 @@ test('lock --verify takes an app start with and without the install, in Build an
   forged.step_manifest.start.command = '(npm ci) && npm start';
   for (const result of [inBuild(forged), inVerify(forged, true)]) {
     exitsWith(result, 1);
-    assert.equal(result.lines[1], '  /start/command is "(npm ci) && npm start", and the lock ' +
-      'and build-plan version 1 give "(cd app && npm ci) && npm start".');
+    assert.match(result.lines[1], /^ {2}\/start\/command is "\(npm ci\) && npm start", and the /);
   }
 });
 
 test('the push of a relock takes the app start with the install, and no other command or limit',
   () => {
     // Catches: a relock that keeps the start without the install, another command in it, or
-    // minutes above the full-suite limit; and a push of a start with an image resolver that
-    // stops because its folder is no checkout.
+    // minutes above the full-suite limit; and a push or an end --offline of a start with an
+    // image resolver that stops because its folder is no checkout.
     const { doc, old } = servedLock();
     const inputs = inputsWith(SERVED_SET.commands, SERVED_SET.settings);
     const data = readJson(inputs);
     data.qory.fetch = SERVED_SET.fetch;
     writeJson(inputs, data);
-    const pushOne = (edit) => {
+    // relock returns the folder files with doc after edit, and root, whose newest lock differs
+    // from it, so that both checks read a relock.
+    const relock = (edit) => {
       const one = clone(doc);
       edit(one.step_manifest.start);
       const files = next('files');
       writeJson(path.join(files, 'acceptance-lock.json'), one);
-      // The newest lock differs from each, so that the push checks a relock.
       const newest = clone(old);
       newest.step_manifest.start.minutes = 6;
-      return call({ cwd: pushStore(stored(servedRoot(), 1, newest), false,
-        servedText('http://localhost:3000/')), artifacts: [] }, ['push', 'acceptance-lock',
-        '--inputs', inputs, path.join(files, 'acceptance-lock.json')]);
+      return { files, root: stored(servedRoot(), 1, newest) };
+    };
+    const pushOne = (edit) => {
+      const { files, root } = relock(edit);
+      return call({ cwd: pushStore(root, false, servedText('http://localhost:3000/')),
+        artifacts: [] }, ['push', 'acceptance-lock', '--inputs', inputs,
+        path.join(files, 'acceptance-lock.json')]);
+    };
+    const endOne = (edit) => {
+      const { files, root } = relock(edit);
+      // end --offline needs the folder of each version that the index lists.
+      indexed(root, (index) => {
+        index.artifacts = index.artifacts.filter((one) =>
+          ['acceptance-criteria', 'build-plan', 'acceptance-lock'].includes(one.type));
+      });
+      const verdict = path.join(next('verdict'), 'verdict.json');
+      writeJson(verdict, { verdict: 'passed' });
+      const out = next('out');
+      fs.mkdirSync(out);
+      return call({ cwd: files, env: { HOME: os.tmpdir() }, home: os.tmpdir() }, ['end',
+        '--offline', '--artifacts', files, '--store', root, '--verdict', verdict, '--out', out,
+        '--run', 'run-1', '--inputs', inputs]);
     };
     exitsWith(pushOne(() => {}), 0);
     exitsWith(pushOne((start) => { start.resolve = RESOLVER; }), 0);
+    exitsWith(endOne((start) => { start.resolve = RESOLVER; }), 0);
+    exitsWith(endOne((start) => { start.resolve = 'sh resolve.sh'; }), 1);
     for (const edit of [(start) => Object.assign(start, old.step_manifest.start),
       (start) => { start.command = '(npm ci) && npm start'; },
       (start) => { start.minutes = 31; }, (start) => { start.resolve = 'sh resolve.sh'; }]) {

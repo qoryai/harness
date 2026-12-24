@@ -4909,14 +4909,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- In Verify, the app of the locked checks starts with its packages installed. The lock writes
-  `start.command` of the step manifest as `(<install>) && <serve command>` when `qory.yaml`
-  has `commands.install`, and `start.minutes` as the full-suite limit. Before, qory started
+- In Verify, the app of the locked checks starts with its packages installed. When
+  `qory.yaml` has `commands.install`, `start.command` of the step manifest runs it before the
+  serve command, and `start.minutes` is the full-suite limit. Before, qory started
   the app in a fresh copy with no install, so an app such as `npm start` never started, and
   no check ran. The next round of Build locks an older lock again: `changes` lists it as
   "Commands to lock again: app start.", and the checks stay as they are. The push of a lock
-  made again also accepts the image resolver of `start`. Before, that push failed, because it
-  ran `git ls-tree` in a folder that is no checkout.
+  made again and `end --offline` also accept the image resolver of `start`. Before, both
+  failed, because they ran `git ls-tree` in a folder that is no checkout.
 - An open point about a locked acceptance check starts the check writer, also when it names the
   file of the check and no criterion: a blocking finding, a `run_again` point, and a fix point of
   a person's feedback, such as from the comment "The export test hardcodes the version".

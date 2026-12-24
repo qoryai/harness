@@ -29,7 +29,7 @@
 // another locked check has too. commands lists the criteria of each check of
 // the lock whose command or format is not that of the targeted row of its path in the newest
 // build plan, the command filled with the path (checkRow of lib/plan.cjs), and `app start` for
-// a lock whose app start lacks the install command that lock writes now (staleStart of the type
+// a lock whose app start lacks the install command of the run (staleStart of the type
 // acceptance-lock). The run locks such a lock again, also with no criterion that changed; mode
 // stays as the criteria give it. feedback lists the criteria planned as Tests whose words a
 // person's comment asks to change: the `item` of each fix point of the newest feedback that
@@ -377,7 +377,7 @@ module.exports = (lib) => {
       return Boolean(got.command) && (got.command !== check.command ||
         got.row.format !== check.format);
     }).map((check) => check.criterion))];
-    if (def.lock.staleStart(lock.data, plan, io, 'run changes')) commands.push(APP_START);
+    if (def.lock.staleStart(lock.data, io, 'run changes')) commands.push(APP_START);
     const none = !diff.changed.length && !diff.added.length && !diff.removed.length &&
       !caused.length;
     const asks = feedbackAsks(io, context, live);
