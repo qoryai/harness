@@ -29,10 +29,10 @@
 // under .qory. The last line says red or green as for the checkout.
 //
 // run targeted compares each skipped test with the start commit, or in a session with no step
-// with the base of the branch (skipBase): a test that is skipped there too is no red test, and a
-// line names its file (skippedAtStart). A run in which every test is such a
-// test has the state none, which is neither green nor red. Every skipped test stays red with
-// --start, in the step checks, for lock (io.everySkip), and with none of these commits.
+// and after a merge of the base with the base of the branch (skipBase): a test that is skipped
+// there too is no red test, and a line names its file (skippedAtStart). A run in which every test
+// is such a test has the state none, which is neither green nor red. Every skipped test stays red
+// with --start, in the step checks, for lock (io.everySkip), and with none of these commits.
 //
 // After the commands of a call, with the install, the fetch and the app, guard of lib/put-back.cjs
 // puts back the tracked files that they changed.
@@ -578,10 +578,16 @@ module.exports = (lib) => {
   }
 
   // skipBase returns the commit whose skipped tests are none of the work, for the folder place of
-  // the run in the checkout here: startOf, or with none in the build ledger, as in a session
-  // that merges the base, baseCommit of lib/git.cjs by the inputs.json at given. The start of
-  // that session is no such commit: it has the skips of the work before, and lacks those that a
+  // the run in the checkout here: startOf, or baseCommit of lib/git.cjs by the inputs.json at
+  // given, when it descends from startOf, as after a merge of the base between two sessions, or
+  // when the build ledger has no start commit, as in a session that merges the base. baseCommit is
+  // a commit of the target's history, so it has no skip that only the work made. The start of
+  // the session is no such commit: it has the skips of the work before, and lacks those that a
   // merge brings in. It returns null when the checkout lacks the commit, or with no such commit.
+  // shortcut: on a person's change request, the skips that the person made before count as work
+  // in resolve-conflicts and fix-failed-checks; a resolution that takes back a skip that the work
+  // had removed passes as old; and when startOf has commits of the branch, a skip that a later
+  // merge of the base brings in counts as work. Compare with both commits when one is seen.
   function skipBase(io, read, here, place, given) {
     const known = (find) => {
       try {
@@ -591,11 +597,13 @@ module.exports = (lib) => {
         throw error;
       }
     };
-    return known(() => startOf(io, read, here, place.name)) || known(() => {
+    const first = known(() => startOf(io, read, here, place.name));
+    const base = known(() => {
       const start = starts.readStart(io.cwd, given, io.env, undefined, undefined, place.folder);
       return start.branchBase &&
         git.resolve(here.top, io.env, git.baseCommit(here.top, io.env, start));
     });
+    return first && !(base && git.descends(here.top, io.env, first, base)) ? first : base;
   }
 
   // skippedAtStart finds which skipped tests of ran, the results of rows, are skipped at commit

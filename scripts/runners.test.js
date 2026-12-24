@@ -1562,6 +1562,35 @@ test('run targeted: in a merge of the base, a skip of the base is old, and one o
   assert.equal(repo.run(['tests/c.js'], { inputs }).status, 1);
 });
 
+test('run targeted: after a merge of the base between two sessions, a skip of the base is old, and one of the work is not', () => {
+  // Catches: a skip that the base brought in after the first step, red with "Remove the skip".
+  for (const conflict of [false, true]) {
+    const repo = skipRepo({ 'a.js': ['pass one'], 'b.js': ['pass two'], 'conflict.txt': ['same'] });
+    const { dir, start } = repo;
+    const tip = commitOn(dir, [start], start, { 'tests/a.js': 'skip one\n', 'tests/conflict.txt': 'main\n' });
+    const work = { 'tests/b.js': 'skip two\n', 'tests/conflict.txt': 'draft\n' };
+    const draft = commitOn(dir, [start], start, work);
+    const merged = mergeStart(dir, draft, tip);
+    commitOn(dir, [draft, tip], tip, work);
+    // After a merge with no conflict, qory writes the head of the base as branch_base.
+    const inputs = noLedger(repo, conflict
+      ? { branch_base: branchBase(dir, start), merge_start: merged } : { branch_base: branchBase(dir, tip) });
+    ledgerAt(dir, start);
+    const old = repo.run(['tests/a.js'], { inputs });
+    assert.equal(old.status, 0, old.out);
+    assert.equal(lastRecord(dir).start_skips[0].commit, tip);
+    const own = repo.run(['tests/b.js'], { inputs });
+    assert.deepEqual([own.status, own.lines[0]], [1, 'Remove the skip from the skipped test, or end ' +
+      'the step as failed.'], own.out);
+  }
+  // With no newer base, the start commit of the build ledger counts.
+  const repo = skipRepo({ 'a.js': ['pass one'] }, { 'a.js': ['skip one'] });
+  const head = sh(repo.dir, 'rev-parse', 'HEAD');
+  const inputs = noLedger(repo, { branch_base: branchBase(repo.dir, repo.start) });
+  ledgerAt(repo.dir, head);
+  assert.equal(repo.run(['tests/a.js'], { inputs }).status, 0);
+});
+
 test('run targeted: with no file in the result file, every path runs on the start commit', () => {
   const { run } = skipRepo({ 'a.js': ['pass one'], 'b.js': ['skip two'] }, { 'c.js': ['pass three'] });
   const got = run(['tests/a.js', 'tests/b.js', 'tests/c.js'], { env: { FAKE_NOFILE: '1' } });
@@ -12586,8 +12615,9 @@ test('merge_start: each folder of a run has the members of its entry of qory.cha
 test('the docs say which verbs read the merge members of a folder\'s entry', () => {
   const docs = fs.readFileSync(path.join(__dirname, '../modules/software-factory/docs/' +
     'check-runners.md'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(docs.includes('With `--folder <name>`, `scope`, `freeze` and `revert-attempt` read ' +
-    'those of that folder\'s entry, and so does the proof of the fast track; without it, they ' +
+  assert.ok(docs.includes('With `--folder <name>`, `scope`, `freeze`, `revert-attempt` and, ' +
+    'for its skipped tests, `run targeted` read those of that folder\'s entry, and so ' +
+    'does the proof of the fast track; without it, they ' +
     'read those of the working folder.'));
   assert.ok(!docs.includes('Known limit: each verb reads those of the working folder.'));
 });

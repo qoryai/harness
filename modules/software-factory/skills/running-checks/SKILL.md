@@ -226,11 +226,12 @@ that `qory.yaml` does not set runs nothing and exits 0.
 ### Tests that were skipped before
 
 `run targeted` runs the files of its skipped tests once more on the start commit of the
-work. In a session with no step, that is the commit where the branch left its base, or after
-a merge of the base with conflicts, the head of that base. A test that is skipped there too
-does not make the run red. The run then prints a line such as "Name these files in your
-report: 31 tests are skipped, as on the start commit.", with the files below it: quote the
-line and each file under `Checks:` of your report.
+work, or after a merge of the base, on the head of that base when the start commit is in its
+history. In a session with no step, it is the commit where the branch left its base, or
+after a merge of the base with conflicts, the head of that base. A test that is skipped
+there too does not make the run red. The run then prints a line such as "Name these files in
+your report: 31 tests are skipped, as on the start commit.", with the files below it: quote
+the line and each file under `Checks:` of your report.
 
 When every test of the run was skipped there too, the last line says "not run". Such a run is
 not green and not red: a step may end on it only with those files in the report. A skipped

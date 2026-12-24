@@ -213,8 +213,9 @@ does (`qory docs/run.md`, "The merge of the base"):
 - `readStart` reads the two members and `qory.branch_base` of one folder of the run: of the
   working folder, or of the entry of `qory.change_requests` with another folder
   (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). With `--folder <name>`,
-  `scope`, `freeze` and `revert-attempt` read those of that folder's entry, and so does the
-  proof of the fast track; without it, they read those of the working folder.
+  `scope`, `freeze`, `revert-attempt` and, for its skipped tests, `run targeted` read those of
+  that folder's entry, and so does the proof of the fast track; without it, they read those of
+  the working folder.
 - While the merge is in progress, when `MERGE_HEAD` is the head of the base, every file that
   the base changed differs from `HEAD`. `scope` then reads, in place of those changes, the
   changes of the commit that qory makes of the merge: the files as they are, with the
@@ -509,7 +510,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:294-308`, `:696-718`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:294-308`, `:704-726`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. HEAD descends
@@ -574,7 +575,7 @@ folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and t
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
 `--folder` (`skills/running-a-software-workflow/verbs/run.cjs:343-366`, `:382-384`, `:398`,
-`:1475-1485`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`:1483-1493`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
