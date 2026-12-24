@@ -4868,7 +4868,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Code, and `apply_patch`, `Bash` and `spawn_agent` on Codex.
 
 - Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
-  sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the
+  sessions, `verification.json` and `.reports/matrix-record.json`; the
   glob, brace, `~` and link reading of the guard of `.reports/`; and the ledger's caps on
   rows, escalations, replays, `--attempt` and `--pushed`.
 - Checks of prose that no program reads: of a spec, its sections, `Rule`, `Today`, `After`
@@ -4887,6 +4887,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   inside the quotes and denied it. It also lets `checks.cjs run targeted` take the path of a
   locked file, and an agent edit the report file that it may write. In a `find`, only a `+`
   after `{}` ends an `-exec`, so a `sort -t + -o <locked file>` there is denied.
+- The tool guard denies a write into `.step-reports/` of the artifact folder, other than a
+  reviewer's write of its step report. Before, the main session and most agents could write
+  the report of a reviewer, which `step end` reads.
 - Verify starts the writer of the walkthrough up to 3 times and its reviewer up to 2 times,
   and `workflow-verify-implementation` gives both limits. Before, it gave none, so a run
   took 2 for the writer too, had no start left to remove false claims, and stored no

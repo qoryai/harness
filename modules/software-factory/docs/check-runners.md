@@ -34,7 +34,7 @@ does not match these calls:
 - a word that the shell builds, such as `$p add`;
 - a program that starts another, such as `<launcher> <program> add`, unless the launcher
   is a prefix that the core guard strips, such as `env`, `sudo` or `timeout`
-  (`modules/core/hooks/tool-guard.cjs:301-310`);
+  (`modules/core/hooks/tool-guard.cjs:305-314`);
 - a spelling that no row lists;
 - a script that runs the command, such as `<tool> run <script>`, or a script file.
 
