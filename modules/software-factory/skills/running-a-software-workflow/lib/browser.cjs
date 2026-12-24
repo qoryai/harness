@@ -37,6 +37,11 @@ const POLL_MS = 100;
 // The most time for a page to open: its server answers, and the page loads. A dev server that
 // builds a page on its first request takes a minute and more to answer it.
 const OPEN_MS = 120000;
+// The most time that showImages stays at each part of the page: a script that loads an image
+// when it comes near the window may look only a few times a second. And the most time for the
+// images to be decoded and for the transitions that end to end.
+const LINGER_MS = 150;
+const SETTLE_MS = 1000;
 // The most time for the browser to start, and for the browser to return the result of one
 // call of the protocol.
 const START_MS = 15000;
@@ -538,6 +543,8 @@ class Page {
     this.origin = null;
     this.outside = null;
     this.loads = 0;
+    // The ids of the image requests that have no end yet, after watchImages, or null before.
+    this.images = null;
     // The colour of the marks of a film, which showMarks sets, or null for no marks; and the
     // place of the last click, where a new document gets the cursor.
     this.marks = null;
@@ -554,6 +561,13 @@ class Page {
         this.send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {});
       }
       if (message.method === 'Fetch.requestPaused') this.paused(message.params);
+      if (!this.images) return;
+      if (message.method === 'Network.requestWillBeSent' && message.params.type === 'Image') {
+        this.images.add(message.params.requestId);
+      }
+      if (['Network.loadingFinished', 'Network.loadingFailed'].includes(message.method)) {
+        this.images.delete(message.params.requestId);
+      }
     };
     browser.handlers.add(this.handler);
   }
@@ -770,6 +784,49 @@ class Page {
   async status() {
     return Number(await this.evaluate(
       '(performance.getEntriesByType("navigation")[0] || {}).responseStatus')) || 0;
+  }
+
+  // watchImages counts the image requests of the page from then on, for showImages.
+  async watchImages() {
+    this.images = new Set();
+    await this.send('Network.enable');
+  }
+
+  // showImages makes the images of the whole page load, as a visit does: many load only once
+  // they come near the window. It scrolls from the top to the end that the page has at the
+  // start, so that a page that grows as it scrolls ends too, and back to where the page was.
+  // Then it waits until each image request has an answer or failed. It takes at most about ms,
+  // and never rejects: an image that has no answer by then stays as it is. watchImages comes
+  // first.
+  async showImages(ms) {
+    const until = Date.now() + ms;
+    const ask = (expression) => limited(this.evaluate(expression), SETTLE_MS, 'late');
+    const go = (x, y) => ask(`scrollTo({ left: ${x}, top: ${y}, behavior: 'instant' })`);
+    try {
+      // The frame lets the page take a new width first.
+      const { x, y, end, step } = await ask('new Promise((done) => requestAnimationFrame(() => ' +
+        'done({ x: scrollX, y: scrollY, step: innerHeight, ' +
+        'end: (document.scrollingElement || document.documentElement).scrollHeight })))');
+      const parts = Math.ceil(end / step);
+      const linger = Math.min(LINGER_MS, ms / 2 / parts);
+      for (let part = 0; part < parts && Date.now() < until; part += 1) {
+        await go(x, part * step);
+        await sleep(linger);
+      }
+      await go(x, y);
+      // An answer can start the next request, so none is open twice in a row.
+      for (let quiet = 0; quiet < 2 && Date.now() < until; quiet += 1) {
+        await sleep(POLL_MS);
+        if (this.images.size) quiet = -1;
+      }
+      // A header can move on the way back, and an image can fade in. An endless one stays out.
+      await ask('Promise.all([...Array.from(document.images, (one) => one.complete && ' +
+        'one.decode()), ...document.getAnimations().filter((one) => one.playState === ' +
+        '"running" && Number.isFinite(one.effect.getComputedTiming().endTime)).map((one) => ' +
+        'one.finished)].map((one) => Promise.resolve(one).catch(() => {}))).then(() => {})');
+    } catch {
+      // The page is busy or still moves: the picture shows what it has.
+    }
   }
 
   // whole returns the parameters of Page.captureScreenshot for the page from its top to its

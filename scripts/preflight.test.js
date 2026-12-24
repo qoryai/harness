@@ -15,6 +15,7 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const test = require('node:test');
 
 // A run of Build sets QORY_RUN_ID, which changes where the verbs read the build plan from.
@@ -119,7 +120,40 @@ const form = (wrong) => page('<form method="post" action="/session">' +
   (wrong ? '<p>Wrong password</p>' : '') + '<input id="email" name="email">' +
   '<input id="password" name="password" type="password">' +
   '<button type="submit">Sign in</button></form>');
+// The page /images-<kind> has a header that slides away below the top of the page, and three
+// red images far apart, at the tops of IMAGE_TOPS. The kind is how the images load.
+const RED = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">' +
+  '<rect width="300" height="200" fill="#ff0000"/></svg>';
+const answered = new Set();
+const images = (kind) => '<!doctype html><html><body style="margin: 0"><div id="head" style="' +
+  'position: fixed; top: 0; width: 100%; height: 40px; background: #0000ff; ' +
+  'transition: top 0.3s"></div>' + [1, 2, 3].map((n) => '<div style="height: 1300px"></div>' +
+  '<img alt="" width="300" height="200" style="display: block" ' + (kind === 'script' ? 'data-' +
+    'src' : 'loading="lazy" src') + '="/image-' + kind + '-' + n + '">').join('') +
+  '<div style="height: 1300px"></div><script>const head = document.getElementById("head");' +
+  'addEventListener("scroll", () => { head.style.top = scrollY > 0 ? "-40px" : "0"; });' +
+  (kind === 'script' ? 'const seen = new IntersectionObserver((all) => all.forEach((one) => {' +
+    'if (one.isIntersecting) one.target.src = one.target.dataset.src; }));' +
+    'document.querySelectorAll("img").forEach((one) => seen.observe(one));' : '') +
+  (kind === 'grow' ? 'addEventListener("scroll", () => { const more = document.createElement(' +
+    '"div"); more.style.height = "500px"; document.body.append(more); });' : '') +
+  '</script></body></html>';
+const image = (url, res) => {
+  const send = () => {
+    res.writeHead(200, { 'content-type': 'image/svg+xml' });
+    res.end(RED);
+  };
+  if (url === '/image-never-2') return;
+  if (!url.startsWith('/image-slow') || answered.has(url)) send();
+  else setTimeout(send, 2000);
+  answered.add(url);
+};
 http.createServer((req, res) => {
+  if (req.url.startsWith('/image-')) return image(req.url, res);
+  if (req.url.startsWith('/images-')) {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    return res.end(images(req.url.slice(8)));
+  }
   if (req.method === 'POST' && req.url === '/session') {
     let body = '';
     req.on('data', (chunk) => { body += chunk; });
@@ -2594,6 +2628,75 @@ test('film pages: a picture shows the text below the window, and a page with an 
   assert.equal(fs.existsSync(folder), false);
 });
 
+// The y of a line through each image of a page /images-<kind> of APP.
+const IMAGE_LINES = [1400, 2900, 4400];
+
+// pixels returns the height of the PNG file of 8 bits a channel, and at(x, y), its colour there
+// as six hexadecimal digits.
+function pixels(file) {
+  const png = fs.readFileSync(file);
+  const data = [];
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
+    if (png.toString('latin1', at + 4, at + 8) === 'IDAT') {
+      data.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+    }
+  }
+  const [width, height, size] = [png.readUInt32BE(16), png.readUInt32BE(20), png[25] === 6 ? 4 : 3];
+  const raw = zlib.inflateSync(Buffer.concat(data));
+  const row = width * size;
+  const out = Buffer.alloc(row * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < row; x += 1) {
+      const left = x >= size ? out[y * row + x - size] : 0;
+      const up = y ? out[(y - 1) * row + x] : 0;
+      const corner = x >= size && y ? out[(y - 1) * row + x - size] : 0;
+      const [a, b, c] = [up - corner, left - corner, left + up - 2 * corner].map(Math.abs);
+      const paeth = a <= b && a <= c ? left : b <= c ? up : corner;
+      out[y * row + x] = raw[y * (row + 1) + 1 + x] +
+        [0, left, up, (left + up) >> 1, paeth][raw[y * (row + 1)]];
+    }
+  }
+  return { height, at: (x, y) => out.toString('hex', y * row + x * size, y * row + x * size + 3) };
+}
+
+// shownAt returns, for the picture of page number at width, the colours of its three images and
+// of its header, and its height.
+function shownAt(here, number, width) {
+  const { height, at } = pixels(path.join(here.root, '.film', 'pages',
+    `pages-${number}-${width}.png`));
+  return { images: IMAGE_LINES.map((y) => at(150, y)), header: at(150, 20), height };
+}
+
+test('film pages: a picture shows the images far down the page, which load late or slowly', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const done = call(['film', 'pages', '/images-lazy', '/images-script', '/images-slow',
+    '--artifacts', here.plan], here.deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  for (const number of [1, 2, 3]) {
+    for (const width of [360, 768, 1280]) {
+      // The header, which left the window during the scroll, is back at the top.
+      assert.deepEqual(shownAt(here, number, width), { images: ['ff0000', 'ff0000', 'ff0000'],
+        header: '0000ff', height: 5800 }, `page ${number} at ${width} px`);
+    }
+  }
+});
+
+test('film pages: an image that never answers and a page that grows as it scrolls hold up no picture', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const began = Date.now();
+  const done = call(['film', 'pages', '/images-never', '/images-grow', '--artifacts', here.plan],
+    { ...here.deps, preflight: { ...here.deps.preflight, imagesMs: 18000 } });
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.ok(Date.now() - began < 40000);
+  for (const width of [360, 768, 1280]) {
+    assert.deepEqual(shownAt(here, 1, width), { images: ['ff0000', 'ffffff', 'ff0000'],
+      header: '0000ff', height: 5800 });
+    const grown = shownAt(here, 2, width);
+    assert.deepEqual(grown.images, ['ff0000', 'ff0000', 'ff0000']);
+    assert.ok(grown.height < 40000, `${grown.height}`);
+  }
+});
+
 test('film pages: a page whose first answer takes 12 s gets its picture', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
   const done = call(['film', 'pages', '/slow', '--artifacts', here.plan], here.deps);
@@ -2699,10 +2802,13 @@ test('film: the longest script that demo check accepts is not stopped by the run
 
 test('film pages: three pages that open as late as a page may still fit in a tool call of 600 s', () => {
   const budget = require(path.join(SKILL, 'lib/budget.cjs'));
-  const pages = (count) => preflight.scriptLimitMs({}, Array(count).fill({ do: 'open', url: '/' }));
-  // The start and three opens take 480 s, and 55 s are left for the pictures.
+  const pages = (count) => preflight.scriptLimitMs({}, Array(count).fill({ do: 'open', url: '/' }),
+    budget.IMAGES_MS);
+  // The start and three opens take 480 s, the images of the 9 pictures 72 s, and 18 s are left
+  // to take the pictures.
   assert.equal(OPEN_MS, 120000);
-  assert.equal(pages(3) - budget.START_MS - 3 * OPEN_MS, 55000);
+  assert.equal(pages(1), 120000 + 30000 + 25000 + OPEN_MS + budget.IMAGES_MS);
+  assert.equal(pages(3) - budget.START_MS - 3 * OPEN_MS - budget.IMAGES_MS, 18000);
   assert.ok(pages(20) + budget.STOP_MS <= budget.CALL_MS && budget.CALL_MS < 600000);
 });
 
