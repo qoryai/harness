@@ -49,7 +49,8 @@ line "Folder: <name> at <folder>", add `--folder <name>` after it to each `run` 
 `run locked`, which runs each locked check in its own folder, and to `command`.
 
 1. After each change, run `checks.cjs run targeted '<path>'... --inputs <path>` with your
-   test files, until they are green.
+   test files, until they are green. When the last line says "not run", go on: the tests were
+   skipped before your change.
 2. When your Check cell is a locked check, run `checks.cjs run locked <criterion> --inputs
    <path>` until it is green.
 3. Before you report, run `run lint`, `run types` and `run build` the same way, and fix each

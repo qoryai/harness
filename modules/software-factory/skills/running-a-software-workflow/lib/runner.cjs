@@ -280,7 +280,14 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // as one text.
   const found = (findings) => ({ findings, reasons: findings.flat() });
 
-  // judge returns { state, findings, reasons, counts, unknown } for one run of a command with a
+  // tally returns the Map of each of keys with its number of times.
+  const tally = (keys) => {
+    const found = new Map();
+    for (const key of keys) found.set(key, (found.get(key) || 0) + 1);
+    return found;
+  };
+
+  // judge returns { state, findings, reasons, counts, unknown, skips } for one run of a command with a
   // result file of format: green or red, with the finding of words for each reason, each fix
   // first. unknown is true for a red with no result of the tests: an exit that exitReason
   // finds, no reader, no fresh Result file, no suite in it, a mismatch, a testcase with no file
@@ -288,11 +295,13 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // With only, a test of a file path, the run is judged by the testcases whose file only
   // accepts, and its exit status counts for nothing, since the other tests of the run decide
   // it too: a testcase with no file makes the run red with unnamed set, as no testcase can be
-  // told apart. secretsOf returns the secret values of the run, which no line shows. plugin
+  // told apart. skips lists the testcases that make a run red as skipped tests. excused, the
+  // tally of the keys of skipped tests, takes each of them out of skips once.
+  // secretsOf returns the secret values of the run, which no line shows. plugin
   // is the plugin folder, whose composed modules have the readers.
   function judge({
     result, before, after, resultFile, format, minutes, words = planWords('targeted'),
-    capped = false, only = null, secretsOf = () => [], plugin,
+    capped = false, only = null, secretsOf = () => [], plugin, excused = new Map(),
   }) {
     needFormat(format);
     const unknown = (finding, counts = null) => ({ state: 'red', counts, unknown: true,
@@ -320,11 +329,20 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       if (fileOf(one) && !failedIn.has(fileOf(one))) failedIn.set(fileOf(one), one);
     }
     const notRun = new Map();
+    const skips = [];
+    const left = new Map(excused);
+    let taken = 0;
     for (const one of counts.cases) {
-      const failure = one.state === 'skipped' && fileOf(one) ? failedIn.get(fileOf(one)) : null;
+      if (one.state !== 'skipped') continue;
+      const failure = fileOf(one) ? failedIn.get(fileOf(one)) : null;
       if (failure) notRun.set(failure, (notRun.get(failure) || 0) + 1);
+      else if (left.get(one.key)) {
+        left.set(one.key, left.get(one.key) - 1);
+        taken += 1;
+      } else skips.push(one);
     }
-    const skipped = counts.skipped - [...notRun.values()].reduce((sum, n) => sum + n, 0);
+    const skipped = counts.skipped - taken -
+      [...notRun.values()].reduce((sum, n) => sum + n, 0);
     const findings = [];
     if (counts.tests === 0) findings.push(words.zero());
     if (skipped > 0) findings.push(words.skipped(skipped));
@@ -337,7 +355,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
         why && qoryLine(why)));
     }
     if (!findings.length && result.exit !== 0 && !only) findings.push(words.exit(result.exit));
-    return { state: findings.length ? 'red' : 'green', ...found(findings), counts,
+    return { state: findings.length ? 'red' : 'green', ...found(findings), counts, skips,
       // A skip beside a failed test still gives a result: the failure.
       unknown: counts.tests === 0 || (skipped > 0 && counts.failed === 0) };
   }
@@ -411,12 +429,15 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // reruns. With only, a test file below cwd, each run is judged by the testcases of that file
   // alone, as judge does with only. minuteMs is the milliseconds of a minute, and proc the process
   // table: only a test sets them. plugin is the plugin folder, and words the findings, as judge
-  // takes them. When the first run is stopped, its finding lists the files of passedFiles.
+  // takes them. When the first run is stopped, its finding lists the files of passedFiles. With
+  // skipsLater, the caller judges the skipped tests of the first run: skips lists { key, file } of
+  // each, file null when the result file does not name it, and no finding or state counts them.
+  // deadline is the time at which every command of the row stops.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
     repeat = true, minuteMs = 60000, rerun = null,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
-    plugin, words = planWords('targeted'),
+    plugin, words = planWords('targeted'), skipsLater = false,
   }) {
     const inFile = only === null ? null : (one) => relative(cwd, one) === only;
     const capped = cap < limitEnd;
@@ -427,16 +448,16 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const rows = offeredRows(plugin, command);
     const interrupt = rows.some((row) => row.unrun_listed);
     // once runs text, a filled command, with args as its positional parameters, if any.
-    const once = (text, at, args = undefined) => {
+    const once = (text, at, args = undefined, excused = undefined) => {
       const log = logOf(at);
       const before = stamp(file);
       const limitMs = Math.max(deadline - Date.now(), 1);
       const result = execute({ cwd, command: text, paths: [], args, limitMs, log, env, proc,
         interrupt });
       const after = stamp(file);
-      return { result, log, written: freshOf(before, after), ...judge({ result, before, after,
-        resultFile, format, minutes, capped, only: inFile, secretsOf: () => values, plugin,
-        words }) };
+      const judged = (some) => judge({ result, before, after, resultFile, format, minutes,
+        capped, only: inFile, secretsOf: () => values, plugin, words, excused: some });
+      return { result, log, written: freshOf(before, after), judged, ...judged(excused) };
     };
     // fileOf returns the file of a test below cwd: its file in the result file, else its
     // classname as vitest writes it, a path of tests, or as playwright writes it, the end of
@@ -448,8 +469,12 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       const ends = tests.filter((one) => one.endsWith(`/${named}`));
       return ends.length === 1 ? ends[0] : null;
     };
-    const first = once(lib.fill(command, given), 0);
-    const out = { ...first, reruns: [], logs: [first.log],
+    const run = once(lib.fill(command, given), 0);
+    const skips = skipsLater ? run.skips || [] : [];
+    const excused = tally(skips.map((one) => one.key));
+    const first = skips.length ? { ...run, ...run.judged(excused) } : run;
+    const out = { ...first, reruns: [], logs: [first.log], deadline,
+      skips: skips.map((one) => ({ key: one.key, file: fileOf(one) })),
       timedOut: Boolean(first.result.timedOut) };
     if (first.result.timedOut) {
       const reader = interrupt && first.written && readers.readersOf(plugin).readerOf(format);
@@ -465,7 +490,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     }
     const failures = first.counts ? first.counts.failures : [];
     if (first.state === 'green' || !failures.length || first.counts.tests === 0 ||
-      first.counts.skipped > 0 || first.counts.mismatch) {
+      first.counts.skipped > skips.length || first.counts.mismatch) {
       return out;
     }
     // finish returns out with findings, and their entries as reasons.
@@ -516,7 +541,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
         one), text: lib.fill(command, lib.valuesOf(command, [one])) }));
     }
     const unit = rerun ? 'test' : 'file';
-    for (const [at, run] of runs.entries()) {
+    for (const [at, one] of runs.entries()) {
       if (Date.now() >= deadline) {
         out.timedOut = true;
         const fix = tests.length !== 1
@@ -528,13 +553,13 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
           `${minutes} minutes ran out before the failed tests ran again alone.`;
         return finish([...first.findings, [fix, why]]);
       }
-      const again = once(run.text, at + 1, run.args);
+      const again = once(one.text, at + 1, one.args, excused);
       out.logs.push(again.log);
       if (again.result.timedOut) out.timedOut = true;
       const passed = new Set(again.counts ? again.counts.cases
         .filter((test) => test.state === 'passed').map((test) => test.key) : []);
-      const same = run.tests.every((test) => passed.has(test.key));
-      out.reruns.push({ [unit]: secrets.shown(run.name, values),
+      const same = one.tests.every((test) => passed.has(test.key));
+      out.reruns.push({ [unit]: secrets.shown(one.name, values),
         state: again.state === 'green' && same ? 'green' : 'red' });
     }
     if (out.reruns.every((one) => one.state === 'green')) {

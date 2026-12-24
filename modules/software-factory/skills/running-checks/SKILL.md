@@ -205,7 +205,8 @@ scenario once, with the type that fits its evidence:
 
 A check is green only when its result shows it. These are red:
 
-- A targeted run with zero tests, a skipped test, or a failed test.
+- A targeted run with zero tests, a skipped test, or a failed test, except as "Tests that
+  were skipped before" lists.
 - A targeted run that writes no new result file in its Result format, at the path in the
   Result file column of the plan.
 - A missing tool: the shell exits 127 or 126.
@@ -221,6 +222,19 @@ A failed test runs once more alone before it counts as failed: by the Rerun comm
 row, or else by its file. When it passes alone, the run is green, and a line shows the file
 or test to fix. `run lint`, `run types` or `run build` of a kind
 that `qory.yaml` does not set runs nothing and exits 0.
+
+### Tests that were skipped before
+
+`run targeted` runs the files of its skipped tests once more on the start commit of the work.
+A test that is skipped there too does not make the run red. The run then prints a line such as
+"Name these files in your report: 31 tests are skipped, as on the start commit.", with the
+files below it: quote the line and each file under `Checks:` of your report.
+
+When every test of the run was skipped there too, the last line says "not run". Such a run is
+not green and not red: a step may end on it only with those files in the report. A skipped
+test of a locked check, of a probe or of a new check of the step `checks` is always red.
+
+### The paths of a run
 
 `run targeted` runs each path with the `targeted` row of the plan whose Test files match
 it. With no path, each `targeted` row runs once with no path. A path that no row matches, or

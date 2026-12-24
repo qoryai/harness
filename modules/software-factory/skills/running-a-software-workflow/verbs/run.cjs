@@ -28,6 +28,11 @@
 // has the entries of the checkout that git ignores, such as installed dependencies, but none
 // under .qory. The last line says red or green as for the checkout.
 //
+// run targeted compares each skipped test with the start commit: a test that is skipped there too
+// is no red test, and a line names its file (skippedAtStart). A run in which every test is such a
+// test has the state none, which is neither green nor red. Every skipped test stays red with
+// --start, in the step checks, for lock (io.everySkip), and with no start commit.
+//
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. In Verify, qory runs each locked check in
 // a step container before the session, and again in a copy with the unlisted files beside the
@@ -45,6 +50,7 @@
 'use strict';
 
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -448,14 +454,24 @@ module.exports = (lib) => {
       const app = appOf(io, lib.readPlan(pinned, { none: true }));
       const top = app && (toStart && folder === undefined ? work.top
         : git.top(Missing, io.cwd, io.env));
-      const ran = withApp(io, app, top, minutes, `run ${kind}`, (env) =>
-        groups.map((one, at) => runner.targeted({ cwd: work.top,
+      const base = toStart || io.everySkip || checksRunning(io) ? null
+        : startOrNone(io, read, here, place.name);
+      let ran = withApp(io, app, top, minutes, `run ${kind}`, (env) =>
+        groups.map((one, at) => runner.targeted({ cwd: work.top, skipsLater: base !== null,
           command: one.row.command, values: one.values, resultFile: files[at],
           format: one.row.format || 'none', rerun: one.row.rerun, minutes,
           logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
           allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, words,
           minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin })),
       work.top, limit.minutes[FULL]);
+      if (ran.some((one) => one.skips.length)) {
+        const known = skippedAtStart(io, { top: work.top, commit: base, name: place.name, record,
+          minutes, full: limit.minutes[FULL], ran, paths, allowed, shown, app,
+          appTop: folder === undefined ? null : top,
+          rows: groups.map((one, at) => ({ ...one.row, resultFile: files[at] })) });
+        extra.start_skips = known.runs;
+        ran = ran.map((one, at) => withSkips(one, known.skipped[at], words));
+      }
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
         groups[0].values);
@@ -488,14 +504,29 @@ module.exports = (lib) => {
     const told = [
       counts ? `, ${plural(counts.tests, 'test')}` : '',
       flaky.length ? `, ${plural(alone.length, unit, units)} green only alone` : '',
+      result.old && result.old.length ? `, ${result.old.length} skipped as before` : '',
     ].join('');
     // A red run that the checks step needs prints no finding: its failed test is the result
     // that the step needs.
     const as = designed ? ' The check failed a test, as a new check must before the build.'
       : mustFail ? ' A new check must fail a test before the build.' : '';
-    return done(result.state, designed ? [] : [...result.findings, ...flaky],
-      `Ran ${kind} ${where}: ${result.state}${told}.${as}`, {
+    // oldNames lists the file of each test that is skipped on the start commit too, or the name
+    // of a test whose file the result file does not name.
+    const old = result.old || [];
+    const oldNames = [...new Set(old.map((one) => one.file || one.key.trim().replace('\n', ' ')))]
+      .map(shown);
+    const oldUnit = old.every((one) => one.file) ? 'file' : 'test';
+    const oldLine = old.length ? [`Name ${oldNames.length === 1 ? `this ${oldUnit}`
+      : `these ${oldUnit}s`} in your report: ${plural(old.length, 'test')} ` +
+      `${old.length === 1 ? 'is' : 'are'} skipped, as on the start commit.\n` +
+      oldNames.map((one) => quote(one)).join('\n')] : [];
+    return done(result.state, designed ? [] : [...result.findings, ...flaky, ...oldLine],
+      result.state === 'none' ? `Ran ${kind} ${where}: not run, ` +
+        `${plural(old.length, 'test')} skipped on the start commit too.`
+        : `Ran ${kind} ${where}: ${result.state}${told}.${as}`, {
       ...extra,
+      ...(old.length ? { skipped_at_start: { tests: old.length, names: oldNames } }
+        : {}),
       exit: result.result.exit,
       signal: result.result.signal,
       timed_out: Boolean(result.result.timedOut),
@@ -527,6 +558,103 @@ module.exports = (lib) => {
     if (ok(first)) return first;
     throw new Missing('Run --start only after step begin, from the checkout of the work.',
       ['The build ledger has no start commit of this checkout that HEAD descends from.']);
+  }
+
+  // startOrNone returns startOf, or null when the run has no start commit.
+  function startOrNone(io, read, here, name) {
+    try {
+      return startOf(io, read, here, name);
+    } catch (error) {
+      if (error instanceof Missing) return null;
+      throw error;
+    }
+  }
+
+  // skippedAtStart finds which skipped tests of ran, the results of rows, are skipped at commit
+  // too, the start commit of the checkout at top. For each row with skipped tests, it runs the
+  // command of the row in one copy of that commit, with the files of those tests, or with every
+  // path of the run when the result file does not name a file for each, until the deadline of the
+  // row. Only a run that exits 0 with no failed test counts: a test tool also skips tests after a
+  // failure, in any file. A run that a record of the session has, with the same commit, folder and
+  // command, does not run again. It returns { skipped, runs }: skipped has for each row the
+  // testId of each test skipped at commit, and runs the entries for the record. app and appTop
+  // start the app as for the checkout, in the copy when appTop is null.
+  // shortcut: a session can edit a record of .reports/runs/, as checksRunning says of the ledger.
+  function skippedAtStart(io, { top, commit, name, record, minutes, full, ran, rows, paths,
+    allowed, shown, app, appTop }) {
+    const wanted = ran.map((one, at) => {
+      if (!one.skips.length) return null;
+      const files = [...new Set(one.skips.map((test) => test.file))];
+      const only = files.every((file) => file !== null && allowed(file)) ? files : paths;
+      const there = only.length ? git.ok(Missing, top, ['ls-tree', '-z', '--name-only', commit,
+        '--', ...only.map((file) => file.replace(/\/$/, ''))], 'Run the verb in the checkout of ' +
+        'the work', { env: io.env }).split('\0').filter(Boolean) : [];
+      if (only.length && !there.length) return null;
+      const values = lib.valuesOf(rows[at].command, there);
+      return { at, there, values, command: shown(lib.fill(rows[at].command, values)) };
+    }).filter(Boolean);
+    const skipped = ran.map(() => []);
+    const known = lib.readRecords(lib.artifactFolder(io)).flatMap((one) =>
+      (Array.isArray(one.start_skips) ? one.start_skips.filter(isObject) : []));
+    const runs = [];
+    const missing = wanted.filter((one) => {
+      const got = known.find((old) => old.commit === commit && old.name === name &&
+        old.command === one.command && Array.isArray(old.skipped));
+      if (got) skipped[one.at] = got.skipped;
+      return !got && Date.now() < ran[one.at].deadline;
+    });
+    if (!missing.length) return { skipped, runs };
+    let copy = null;
+    try {
+      copy = startCopy(io, top, commit);
+      withApp(io, app, appTop || copy, minutes, 'run targeted', (env) => {
+        for (const { at, there, values, command } of missing) {
+          const row = rows[at];
+          const got = runner.targeted({ cwd: copy, command: row.command, values,
+            resultFile: row.resultFile, format: row.format || 'none', minutes,
+            logOf: () => record.log(`start-${at + 1}`), env, allowed: () => false, tests: there,
+            minuteMs: io.minuteMs, deadline: ran[at].deadline, proc: io.proc, plugin: io.plugin,
+            skipsLater: true });
+          if (!got.counts || got.counts.mismatch || got.counts.failed || got.result.exit !== 0) {
+            continue;
+          }
+          skipped[at] = got.skips.map(testId);
+          runs.push({ commit, name, command, skipped: skipped[at] });
+        }
+      }, copy, full);
+    } catch (error) {
+      // With no copy or no app, no test is known as skipped at commit, so each stays red.
+      if (!(error instanceof Missing)) throw error;
+    } finally {
+      const left = copy && secondRuns.removeCopy(copy, 'run targeted');
+      if (left) io.err.write(`${left}\n`);
+    }
+    return { skipped, runs };
+  }
+
+  // testId returns the SHA-256 of the file and the key of test, an entry of skips, as a record
+  // has it: a test name can hold a secret value.
+  const testId = (test) => crypto.createHash('sha256')
+    .update(JSON.stringify([test.file, test.key])).digest('hex');
+
+  // withSkips returns one, the result of a row, judged with its skipped tests: old lists those
+  // that known, the testIds at the start commit, has, each entry of known for one test. Every
+  // other skipped test makes the row red. With every test in old, the state is none.
+  function withSkips(one, known, words) {
+    const left = [...known];
+    const old = one.skips.filter((test) => {
+      const at = left.indexOf(testId(test));
+      if (at >= 0) left.splice(at, 1);
+      return at >= 0;
+    });
+    const fresh = one.skips.length - old.length;
+    if (fresh) {
+      const findings = [words.skipped(fresh), ...one.findings];
+      return { ...one, old, state: 'red', findings, reasons: findings.flat(),
+        unknown: one.unknown || one.counts.failed === 0 };
+    }
+    return { ...one, old, state: one.state === 'green' && old.length &&
+      old.length === one.counts.tests ? 'none' : one.state };
   }
 
   // startCopy writes a copy of the checkout at top, at commit, to a new folder of the system's
@@ -617,17 +745,18 @@ module.exports = (lib) => {
   }
 
   // together returns the result of a run of two targeted rows or more from ran, the result of
-  // each row as runner.targeted returns it: green only when each row is green, with the
+  // each row as runner.targeted returns it: green only when no row is red and one is green, with the
   // findings, the reruns and the logs of every row, the sum of the counts of the rows that
   // have counts, the exit and the signal of the first row that is not green, and unknown when
   // a row has no result.
   function together(ran) {
-    const red = ran.find((one) => one.state !== 'green');
+    const red = ran.find((one) => one.state === 'red');
     const counted = ran.filter((one) => one.counts);
     const sum = (name) => counted.reduce((all, one) => all + one.counts[name], 0);
     const findings = ran.flatMap((one) => one.findings);
     return {
-      state: red ? 'red' : 'green', findings, reasons: findings.flat(),
+      state: red ? 'red' : ran.every((one) => one.state === 'none') ? 'none' : 'green',
+      old: ran.flatMap((one) => one.old || []), findings, reasons: findings.flat(),
       counts: counted.length ? { tests: sum('tests'), failed: sum('failed'),
         skipped: sum('skipped') } : null,
       reruns: ran.flatMap((one) => one.reruns), logs: ran.flatMap((one) => one.logs),

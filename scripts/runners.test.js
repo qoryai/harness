@@ -1384,6 +1384,144 @@ test('run --start: the start commit is the base of the first row in the build le
   assert.deepEqual(startCopies(), []);
 });
 
+// MARKS is a test tool that reads the tests of each path from its lines "pass <name>", "skip
+// <name>" and "fail <name>", writes out/junit.xml and adds its folder and its paths to the file
+// FAKE_RAN. With FAKE_NOFILE the result file names no file. A line "stop" skips every test of the
+// run and exits 1, as a tool does whose setup fails.
+const MARKS = `const fs = require('fs');
+const files = process.argv.slice(2);
+fs.appendFileSync(process.env.FAKE_RAN, JSON.stringify([process.cwd(), files]) + '\\n');
+const lines = files.flatMap((file) => fs.readFileSync(file, 'utf8').split('\\n').filter(Boolean)
+  .map((line) => [file, ...line.split(' ')]));
+const stop = lines.some((one) => one[1] === 'stop');
+const cases = lines.filter((one) => one[2]).map(([file, state, name]) => '<testcase name="' + name + '"' +
+  (process.env.FAKE_NOFILE ? '' : ' file="' + file + '"') + '>' + (state === 'skip' || stop ? '<skipped/>'
+    : state === 'fail' ? '<failure message="x"/>' : '') + '</testcase>');
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/junit.xml', '<testsuite>' + cases.join('') + '</testsuite>');
+process.exit(stop || lines.some((one) => one[1] === 'fail') ? 1 : 0);
+`;
+
+// skipRepo returns { dir, start, run } of a checkout whose start commit has the test files before
+// and a later commit the test files after, each by its name below tests/. run calls run targeted
+// with the paths, and returns the call with ran, the calls of the tool: [folder, paths] each.
+function skipRepo(before, after = {}) {
+  const dir = checkout(PLAN({ targeted: '| targeted | `node tool/marks.js` | `**` | ' +
+    '`out/junit.xml` | junit | none | repository: `package.json` |' }));
+  const under = (files) => Object.fromEntries(Object.entries(files).map(([name, text]) =>
+    [`tests/${name}`, `${text.join('\n')}\n`]));
+  const start = commitFiles(dir, 'start', { 'tool/marks.js': MARKS, '.gitignore': '.qory/\nout/\n',
+    ...under(before) });
+  commitFiles(dir, 'change', { 'src/b.js': 'exports.b = 1;\n', ...under(after) });
+  ledgerAt(dir, start);
+  const run = (paths, { env = {}, ...rest } = {}) => {
+    const file = path.join(fs.mkdtempSync(path.join(tmp, 'ran-')), 'ran');
+    const got = call(dir, ['run', 'targeted', ...paths], { env: { FAKE_RAN: file, ...env }, ...rest });
+    const ran = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)
+      .map((line) => JSON.parse(line)) : [];
+    assert.deepEqual(startCopies(), []);
+    return { ...got, ran };
+  };
+  return { dir, start, run };
+}
+
+test('run targeted: a test that is skipped on the start commit too is not red, and is named', () => {
+  // Catches: 31 tests that were skipped before the work make every run of the work red.
+  const { dir, start, run } = skipRepo({ 'a.js': ['pass one', 'skip two', 'skip three'],
+    'b.js': ['skip four'], 'c.js': ['pass five'] });
+  const paths = ['tests/a.js', 'tests/b.js', 'tests/c.js'];
+  const got = run(paths);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(0, 3), ['Name these files in your report: 3 tests are skipped, ' +
+    'as on the start commit.', '  "tests/a.js"', '  "tests/b.js"']);
+  assert.match(got.lines.at(-1),
+    /^Ran targeted on [0-9a-f]{12}: green, 5 tests, 3 skipped as before\.$/);
+  // The second run is in a copy of the start commit, with only the files of the skipped tests.
+  assert.deepEqual(got.ran.map((one) => one[1]), [paths, paths.slice(0, 2)]);
+  assert.notEqual(got.ran[1][0], got.ran[0][0]);
+  const record = lastRecord(dir);
+  assert.deepEqual([record.state, record.skipped_at_start, record.start_skips[0].commit],
+    ['green', { tests: 3, names: paths.slice(0, 2) }, start]);
+  // The next run has the answer in the record.
+  const next = run(paths);
+  assert.deepEqual([next.ran.length, next.lines.at(-1)], [1, got.lines.at(-1)]);
+  const alone = run(['tests/b.js']);
+  assert.equal(alone.status, 0, alone.out);
+  assert.deepEqual(alone.lines.slice(0, 2), ['Name this file in your report: 1 test is skipped, as ' +
+    'on the start commit.', '  "tests/b.js"']);
+  assert.match(alone.lines.at(-1),
+    /^Ran targeted on [0-9a-f]{12}: not run, 1 test skipped on the start commit too\.$/);
+  assert.equal(lastRecord(dir).state, 'none');
+});
+
+test('run targeted: a test that the work skips, adds as skipped or renames stays red', () => {
+  // Catches: a pass for a test that the work itself skipped.
+  const { dir, run } = skipRepo({ 'a.js': ['pass one', 'skip two'], 'b.js': ['skip old'],
+    'd.js': ['skip twin'] }, { 'a.js': ['skip one', 'skip two'], 'b.js': ['skip new'],
+    'c.js': ['skip added'], 'd.js': ['skip twin', 'skip twin'] });
+  const red = (file, first) => {
+    const got = run([file]);
+    assert.equal(got.status, 1, got.out);
+    assert.equal(got.lines[0], first);
+    assert.match(got.lines.at(-1), /: red, /);
+    assert.equal(lastRecord(dir).state, 'red');
+    return got;
+  };
+  const one = 'Remove the skip from the skipped test, or end the step as failed.';
+  const mixed = red('tests/a.js', one);
+  assert.ok(mixed.lines.includes('Name this file in your report: 1 test is skipped, as on ' +
+    'the start commit.'), mixed.out);
+  red('tests/b.js', one);
+  // The start commit has no such file, so no second run starts.
+  assert.equal(red('tests/c.js', one).ran.length, 1);
+  // One skipped test of a name covers one test, not two.
+  red('tests/d.js', one);
+});
+
+test('run targeted: a skipped test is red when the start commit gives no sure answer', () => {
+  const old = { 'a.js': ['pass one', 'skip two'] };
+  const first = 'Remove the skip from the skipped test, or end the step as failed.';
+  const red = (repo, options) => {
+    const got = repo.run(['tests/a.js'], options);
+    assert.deepEqual([got.status, got.lines[0]], [1, first], got.out);
+    return got;
+  };
+  // A tool that stops early skips tests that no one marked, with no failed test.
+  red(skipRepo({ 'a.js': ['pass one', 'pass two', 'stop'] }, old));
+  red(skipRepo({ 'a.js': ['fail one', 'skip two'] }, old));
+  // With no start commit in the build ledger, no second run starts.
+  const lost = skipRepo(old);
+  fs.rmSync(path.join(lost.dir, '.qory/artifacts/.reports/build-ledger.json'));
+  assert.equal(red(lost).ran.length, 1);
+  // The step checks writes new checks: a skipped one is never right.
+  const checks = skipRepo(old);
+  const ledger = path.join(checks.dir, '.qory/artifacts/.reports/build-ledger.json');
+  const data = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+  data.steps.push({ ...data.steps[0], id: 'checks', kind: 'checks', state: 'running' });
+  fs.writeFileSync(ledger, JSON.stringify(data));
+  assert.equal(red(checks).ran.length, 1);
+});
+
+test('run targeted: with no file in the result file, every path runs on the start commit', () => {
+  const { run } = skipRepo({ 'a.js': ['pass one'], 'b.js': ['skip two'] }, { 'c.js': ['pass three'] });
+  const got = run(['tests/a.js', 'tests/b.js', 'tests/c.js'], { env: { FAKE_NOFILE: '1' } });
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines.slice(0, 2), ['Name this test in your report: 1 test is skipped, as ' +
+    'on the start commit.', '  "two"']);
+  assert.deepEqual(got.ran.map((one) => one[1].length), [3, 2]);
+});
+
+test('run targeted: a failed test beside a test that was skipped before runs once more alone', () => {
+  const { run } = skipRepo({ 'a.js': ['skip one'], 'b.js': ['pass two'] }, { 'b.js': ['fail two'] });
+  const got = run(['tests/a.js', 'tests/b.js']);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.ran.map((one) => one[1]), [['tests/a.js', 'tests/b.js'], ['tests/b.js'],
+    ['tests/a.js']]);
+  assert.deepEqual(got.lines.slice(0, 2), ['Fix the failed tests of one file, then run targeted ' +
+    'again.', '  The tests of "tests/b.js" failed again when run alone.']);
+  assert.match(got.lines.at(-1), /: red, 2 tests, 1 skipped as before\.$/);
+});
+
 // TEST is the test command that the qory.yaml of a checkout sets: it exits 2 with FAKE_LINT.
 const TEST = { test: 'node tool/lint.js' };
 
@@ -12914,6 +13052,30 @@ test('run targeted and run locked start the app of the serve row, and stop it af
       const locked = call(dir, ['run', 'locked'], { env: daemon.env });
       assert.equal(locked.status, 0, locked.out);
       assert.equal(lastRecord(dir).checks[0].state, 'green');
+      assert.equal(await answers(port), false);
+    } finally {
+      await daemon.close();
+    }
+  });
+
+test('run targeted: the app also runs in the copy of the start commit, for the skipped tests',
+  async () => {
+    // Catches: a second run that finds no app, or the app of the changed code, so that a browser
+    // test that was skipped before the work stays red.
+    const port = await freePort();
+    const dir = appCheckout(port);
+    const start = commitFiles(dir, 'start', { 'tool/runner.js': "const fs = require('fs');\n" +
+      "require('child_process').execFileSync(process.execPath, ['-e', " +
+      "'fetch(process.env.QORY_APP_ADDRESS)' + '.then(() => {}, () => process.exit(1))']);\n" +
+      "fs.mkdirSync('out', { recursive: true });\nfs.writeFileSync('out/junit.xml', '<testsuite>" +
+      '<testcase name="old" file="tests/app.test.js"><skipped/></testcase></testsuite>\');\n' });
+    commitFiles(dir, 'change', { 'src/b.js': 'exports.b = 1;\n' });
+    ledgerAt(dir, start);
+    const daemon = await standIn();
+    try {
+      const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: daemon.env });
+      assert.equal(got.status, 0, got.out);
+      assert.match(got.lines.at(-1), /: not run, 1 test skipped on the start commit too\.$/);
       assert.equal(await answers(port), false);
     } finally {
       await daemon.close();
