@@ -4882,6 +4882,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run`, `preflight`, `demo run` and `film pages` put back a tracked file that changed during the
+  check, such as `AGENTS.md`, to which a dev server adds a block. They print "Leave this file as
+  it is: it changed during this check and was put back." and keep the changed content in
+  `.reports/runs/<id>-changed/`. A file that was changed before the check, or that is in the
+  Files of the running step, stays, and the line "Look at this file: it changed during this
+  check." names it. Before, the change stayed, and `freeze` refused the step.
 - `run targeted` no longer goes red for a test that was skipped before the work. After a run
   with skipped tests, it runs their files once more in a copy of the start commit. For each test
   that is skipped there too, it prints "Name these files in your report: 31 tests are skipped, as

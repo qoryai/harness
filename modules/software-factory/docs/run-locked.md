@@ -9,7 +9,7 @@ that starts with `qory` is in the qory repository at commit `b49421da`.
 In Build, code under test runs inside each locked check. That code can change a locked file
 and restore it before the check ends. `run locked` hashes the file of each check right
 before that check, and every locked file after the last check
-(`skills/running-a-software-workflow/verbs/run.cjs:1237`, `:1256-1259`). A hash after a
+(`skills/running-a-software-workflow/verbs/run.cjs:1262`, `:1281-1284`). A hash after a
 check shows only a change that is still on disk.
 
 The only guard against such a change in this repository is the stop at the end of each
@@ -22,7 +22,10 @@ their commands, as `skills/checking-acceptance-checks/SKILL.md:26-92` lists. It 
 files and no run, so no check here looks at what code under test does to a locked file
 during a check.
 
-A change that a check leaves on disk counts once a commit takes it in: `checks.cjs scope`
+After the last check, `run locked` puts back each tracked file that changed during the
+checks, except one that was changed before or is in the Files of the running step
+(`skills/running-a-software-workflow/lib/put-back.cjs`). A changed locked file still makes the
+run red. A change that stays on disk counts once a commit takes it in: `checks.cjs scope`
 finds a committed path outside the Files of the build plan
 (`skills/running-a-software-workflow/verbs/scope.cjs:548-576`).
 
@@ -105,7 +108,7 @@ another folder of the run is the head of that folder when the checks were locked
   and a step container of qory in Verify. Each check runs once, with no rerun
   (`skills/running-a-software-workflow/lib/runner.cjs:601-606`), and a check whose state
   differs from the first run is a finding
-  (`skills/running-a-software-workflow/verbs/run.cjs:1366-1377`).
+  (`skills/running-a-software-workflow/verbs/run.cjs:1391-1402`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
   of the approved proposal, which has no Files, so the second run keeps no file

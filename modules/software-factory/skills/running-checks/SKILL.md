@@ -234,6 +234,17 @@ When every test of the run was skipped there too, the last line says "not run". 
 not green and not red: a step may end on it only with those files in the report. A skipped
 test of a locked check, of a probe or of a new check of the step `checks` is always red.
 
+### Files that a check changes
+
+A tool can change a tracked file on its own, such as a dev server that adds lines to
+`AGENTS.md`. After `run`, `preflight`, `demo run` and `film pages`, a line names each such file:
+
+- "Leave this file as it is: it changed during this check and was put back.": change nothing. If
+  you edited the file during the check, take your edit from the folder that the line gives.
+- "Look at this file: it changed during this check.": the file stays as the check left it,
+  because it was changed before the check or is in the Files of the step. Keep the change if
+  the step needs it, or else undo it.
+
 ### The paths of a run
 
 `run targeted` runs each path with the `targeted` row of the plan whose Test files match
