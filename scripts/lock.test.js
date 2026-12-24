@@ -1782,13 +1782,13 @@ function endOffline(type, number) {
 }
 
 test('end --offline gives the pull of the newest lock alone, with then end again', () => {
-  // Locks 1 and 2 are listed, written by a person; the folder has one of them. The draft of
-  // the run is a new lock of the artifact folder.
-  const end = (has) => {
+  // Locks 1 and 2 are listed, and the folder has one of them, has. writer wrote lock 2, and a
+  // person lock 1. The draft of the run is a new lock of the artifact folder.
+  const end = (has, writer = PERSON) => {
     const store = next('store');
-    const versions = [1, 2].map((number) => ({ id: `av_lock${number}`, number, writer: PERSON,
-      cancelled: false, stage_id: 'st_6ns22c4pav', note: null, at: LOCKED, files: [],
-      approvals: [] }));
+    const versions = [1, 2].map((number) => ({ id: `av_lock${number}`, number,
+      writer: number === 2 ? writer : PERSON, cancelled: false, stage_id: 'st_6ns22c4pav',
+      note: null, at: LOCKED, files: [], approvals: [] }));
     writeJson(path.join(store, 'index.json'), { artifacts: [{ type: 'acceptance-lock',
       name: 'main', stage_id: 'st_6ns22c4pav', approved_version: null, newest_version: 2,
       changed_after_approval: false, versions }] });
@@ -1810,6 +1810,11 @@ test('end --offline gives the pull of the newest lock alone, with then end again
   assert.equal(lacks.status, 3, lacks.out);
   assert.equal(lacks.lines[0], 'Run `qory artifact pull acceptance-lock --version 2`, then end ' +
     'again.', lacks.out);
+  // The run itself wrote lock 2, so the check of the draft finds that the folder lacks it.
+  const own = end(1, { kind: 'run', run_id: 'run_7c3k1' });
+  assert.equal(own.status, 1, own.out);
+  assert.ok(own.lines.includes('Run `qory artifact pull acceptance-lock --version 2`, then ' +
+    'end again.'), own.out);
   // No pull fetched lock 1, and the check of the draft goes on without it.
   const older = end(2);
   assert.equal(older.status, 1, older.out);
