@@ -4716,6 +4716,21 @@ test('lock: a check with no observed line locks nothing, and the line is in the 
   assert.equal(readJson(locked.file).checks[0].observed, DRAFT.checks[0].observed);
 });
 
+test('lock cuts an observed line that is too long, and the same draft again needs no review', () => {
+  // Catches: a lock refused for the length of a line that no check depends on, and a draft
+  // that counts as changed because the newest lock has its line cut.
+  const draft = clone(DRAFT);
+  draft.checks[0].observed = 'x'.repeat(338);
+  const locked = lock(artifacts(), working(), draft);
+  exitsWith(locked, 0);
+  assert.match(locked.lines.at(-1), /^Locked 1 file /);
+  const doc = readJson(locked.file);
+  assert.equal(doc.checks[0].observed, `${'x'.repeat(297)}...`);
+  const again = lock(stored(artifacts(), 1, doc), working(), draft, fakeQory(), false);
+  exitsWith(again, 0);
+  assert.match(again.lines[0], /^Locked 1 file /);
+});
+
 test('lock writes criterion_sha256 of each check from the criteria version of the draft', () => {
   const root = artifacts();
   const file = path.join(root, 'acceptance-criteria', 'main', 'v1', 'acceptance-criteria.json');

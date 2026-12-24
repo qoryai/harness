@@ -541,12 +541,40 @@ module.exports = (lib) => {
     return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]));
   }
 
-  // lockSha returns { sha, problems } of the lock of text: the SHA-256 of its content with no
-  // commit, no build_plan and no step_manifest, which lock sets, no `/criteria/sha256`, and no
+  const LOCK_LOADED = schema.load(SCHEMAS, 'acceptance-lock');
+  const LOCK_DEFS = LOCK_LOADED.schema.$defs;
+  // The members of a check that only lock fills, and the lock schema with draft, a check as
+  // its writer drafts it: with none of those members required, and with observed.
+  const FILLED = ['sha256', 'command', 'format'];
+  const DRAFT = { ...LOCK_LOADED, schema: { ...LOCK_LOADED.schema, $defs: { ...LOCK_DEFS,
+    draft: { ...LOCK_DEFS.check, required: [...LOCK_DEFS.check.required
+      .filter((name) => !FILLED.includes(name)), 'observed'] } } } };
+
+  // cutObserved cuts the observed line of each check of data, a lock, to the length that the
+  // schema allows. No check depends on that line, so its length stops no lock and needs no
+  // new review.
+  function cutObserved(data) {
+    if (!isObject(data) || !Array.isArray(data.checks)) return;
+    for (const check of data.checks.filter(isObject)) {
+      if (typeof check.observed === 'string') {
+        check.observed = lib.cut(check.observed, LOCK_DEFS.check.properties.observed.maxLength);
+      }
+    }
+  }
+
+  // draftFaults returns what the schema finds in each check of data, a draft that lockSha
+  // read, so that the writer fixes it before the review and not after the last one.
+  function draftFaults(data) {
+    return isObject(data) && Array.isArray(data.checks) ? data.checks.flatMap((check, place) =>
+      schema.errors(DRAFT, check, `check ${place + 1} of ${LOCK}`, 'draft')) : [];
+  }
+
+  // lockSha returns { sha, problems, data } of the lock of text: the SHA-256 of its content with
+  // no commit, no build_plan and no step_manifest, which lock sets, no `/criteria/sha256`, and no
   // `criterion_sha256`, no `command` and no `format` of a check (the members that `lock` fills
   // from the criteria and the build plan), and with the sha256 of each listed file from the
-  // working folder, so that it is the same before and after freeze and lock, and the findings
-  // of a text or a file with no hash.
+  // working folder and each observed line cut (cutObserved), so that it is the same before and
+  // after freeze and lock, the findings of a text or a file with no hash, and that content.
   function lockSha(io, text) {
     const { lockType, fill } = lib.lockReader;
     let data;
@@ -554,8 +582,9 @@ module.exports = (lib) => {
       data = lib.parseJson(text, LOCK);
     } catch (error) {
       if (!(error instanceof Missing)) throw error;
-      return { sha: null, problems: [error.message] };
+      return { sha: null, problems: [error.message], data: null };
     }
+    cutObserved(data);
     const { problems } = fill(io, lockType(io), data, 'step end', 'end the step again');
     if (isObject(data)) {
       delete data.commit;
@@ -570,7 +599,7 @@ module.exports = (lib) => {
         }
       }
     }
-    return { sha: sha256(JSON.stringify(sorted(data))), problems };
+    return { sha: sha256(JSON.stringify(sorted(data))), problems, data };
   }
 
   // reviewSha returns the SHA-256 in the path of the report of the check review of text, a
@@ -606,6 +635,7 @@ module.exports = (lib) => {
   // finding. The report of a lock is at the path of reviewSha. answer is true when the findings
   // only state the review to run or to fix: the file to review can be read. lock passes
   // text, the draft that it locks, in place of the file, and again, the command to run again.
+  // With no text, the findings of a lock have those of draftFaults too: lock checks them itself.
   function unpassed(io, row, root, { text = null, again = `run step end ${row.id} done again` }
     = {}) {
     // shortcut: any agent with a shell can write the report with a script, as for .reports, and
@@ -621,8 +651,9 @@ module.exports = (lib) => {
         `end the step again.\n${path.join(root, file)} is missing, is a link, or is not a ` +
         `regular file of at most ${MAX_BYTES} bytes.`] };
     }
-    const { sha, problems } = row.kind === 'checks' ? lockSha(io, bytes.toString('utf8'))
-      : { sha: sha256(bytes), problems: [] };
+    const { sha, problems: unread, data } = row.kind === 'checks'
+      ? lockSha(io, bytes.toString('utf8')) : { sha: sha256(bytes), problems: [], data: null };
+    const problems = text === null ? [...draftFaults(data), ...unread] : unread;
     if (problems.length) {
       return { report: null, sha: null,
         findings: problems.map((one) => [].concat(one).join('\n')) };
@@ -863,6 +894,7 @@ module.exports = (lib) => {
     finish,
     // The review of a file of a step, which lock of types/acceptance-lock.cjs reads too.
     unpassed,
+    cutObserved,
     // The check of --inputs at step begin, as lib/start.cjs reads it.
     pin: (io, { inputs }) => {
       starts.startOnly(io, inputs, 'step begin');

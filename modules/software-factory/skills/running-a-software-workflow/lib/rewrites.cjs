@@ -7,9 +7,8 @@
 // artifact folder can outlive a run, so a record binds only its run and its session. With no
 // QORY_RUN_ID, the session is in no run of qory: no tool records a cause, and none counts. An
 // agent can set either variable on its command, and so name the causes of another session of
-// the artifact folder. lock then asks for the check review of each changed check (unreviewed
-// of types/acceptance-lock.cjs), but no guard keeps the reports of that review, files of
-// .step-reports/, to the reviewer: an agent can write the one that lock reads. The keys:
+// the artifact folder; lock still needs the check review of each changed check (unreviewed
+// of types/acceptance-lock.cjs). The keys:
 // - input, at step begin of the step checks (lib/ledger.cjs, start): each criterion that an
 //   open finding of open-findings.json names, which qory writes beside the inputs.json of
 //   --inputs (a finding of Verify, or of a review of Build), and each criterion that a
@@ -23,7 +22,7 @@
 //   does that work again, though no criterion changed since that lock (unfinished);
 // - review: each criterion of a check that a blocking finding of the check review names
 //   (reviewIds), at step end of the step checks (lib/ledger.cjs, finish), so that the writer
-//   may write a kept check again. An agent can write the report that this key is read from;
+//   may write a kept check again;
 // - lock: each criterion whose kept check proves nothing with the build plan's new command
 //   (rerunKept of types/acceptance-lock.cjs);
 // - run-locked-<n>: each criterion whose locked check did not fail with a failed test in the

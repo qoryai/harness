@@ -952,15 +952,15 @@ module.exports = (lib) => {
     return found;
   }
 
-  // fillLock fills a draft of the lock for lock <file>: the criterion hashes (fillCriteria),
-  // and the command of each check (fillCommands), both from folder, the artifact folder of
-  // the draft, and then the result of each kept check whose command changed (rerunKept). It
-  // returns the findings of fillCommands, or else of unobserved, or else of unreviewed, or
-  // else of rerunKept, or else of rewritten: with any, lock prints them and records no step
-  // manifest. It records
-  // the criterion of each line of rerunKept for the writer as a cause of the run under the key
-  // lock (lib/rewrites.cjs), so that the writer may write that check again.
+  // fillLock fills a draft of the lock for lock <file>. It cuts each observed line first
+  // (cutObserved of lib/ledger.cjs), as unreviewed compares it with the cut one of the newest
+  // lock. It fills the criterion hashes (fillCriteria) and the commands (fillCommands), both from
+  // folder, the artifact folder of the draft, and then the result of each kept check whose
+  // command changed (rerunKept), and returns the first findings, with which lock records no step
+  // manifest. It records the criterion of each line of rerunKept as a cause of the run under
+  // the key lock (lib/rewrites.cjs), so that the writer may write that check again.
   function fillLock(data, folder, io) {
+    ledger.cutObserved(data);
     fillCriteria(data, folder);
     const found = fillCommands(data, io, folder);
     if (found.length) return found;

@@ -4972,6 +4972,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `check questions` finds a changed check and a criterion already met that have no record, so
   the session records them before the review. Before, only the end check did, after the
   verdict.
+- `lock` no longer refuses an `observed` line of `acceptance-lock.json` with more than 300
+  characters: it cuts the line, and the review of the checks still counts. `step end checks`
+  finds each other fault in the form of a check before each review. Before, `lock` found both
+  only after the last review, and the checks of the round could be lost.
 - The tool guard lets a read-only command run whatever text its quotes contain, unless the
   shell expands it, such as `grep -E "a|b; c" <locked file>`. Before, it cut the command
   inside the quotes and denied it. It also lets `checks.cjs run targeted` take the path of a

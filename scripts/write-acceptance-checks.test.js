@@ -960,6 +960,33 @@ test('lock writes the command of the plan after the review, and the review still
   assert.equal(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks[0].command, planned);
 });
 
+test('lock cuts a long observed line after the review, and the review still counts', () => {
+  // Catches: checks that are written and reviewed again for the length of a line.
+  const w = work();
+  const call = session(w);
+  begin(w, call);
+  const writer = listBoth(w, writeChecks(w, call));
+  const draft = path.join(w.artifacts, 'acceptance-lock.json');
+  const doc = JSON.parse(fs.readFileSync(draft, 'utf8'));
+  doc.checks[1].observed = 'x'.repeat(338);
+  fs.writeFileSync(draft, JSON.stringify(doc, null, 2));
+  const { file: reviewed } = reviewFile(w, call);
+  fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+  fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
+  call('freeze', 'checks', '--inputs', w.inputs);
+  const commit = git(w.repo, w.env, 'rev-parse', 'HEAD').trim();
+  fs.writeFileSync(draft, JSON.stringify({ ...doc, commit }, null, 2));
+  const locked = call('lock', draft, '--inputs', w.inputs);
+  assert.match(locked.lines.at(-1), /^Locked 2 files /, locked.out);
+  const cut = `${'x'.repeat(297)}...`;
+  assert.equal(JSON.parse(fs.readFileSync(draft, 'utf8')).checks[1].observed, cut);
+  assert.equal(newest(w, 'acceptance-lock', 'acceptance-lock.json').checks[1].observed, cut);
+  call('run', 'locked', '--inputs', w.inputs);
+  const ended = call('step', 'end', 'checks', 'done', '--report', writer,
+    '--pushed', 'acceptance-lock/main/1');
+  assert.equal(ended.status, 0, ended.out);
+});
+
 test('a changed criterion keeps its locked check while the check still tests its new words', () => {
   // The writer keeps the check and says so, the reviewer judges it against the new words, and
   // only words that no check can test end in a question.
