@@ -45,7 +45,7 @@ In Verify, qory hashes the `read_only` places of each step before and after the 
 binds them read-only in the step container (`qory cmd/steprun.go:186-194`,
 `qory internal/stepclone/stepclone.go:1-7`). The step of each check in the step manifest
 of the lock lists every locked file as a `read_only` place
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1521-1531`). The step `film`
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1534-1543`). The step `film`
 lists none: it reads no locked file. A file beside the checks that is not locked has
 neither a hash nor a read-only bind: a check can change it and restore it, and no hash or
 review shows the change.
@@ -69,7 +69,7 @@ of a further repository: no review copy holds its folder, which is under
 ## Files that the lock leaves free
 
 The lock holds only the file of each check
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1373-1374`). It holds no
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1385-1386`). It holds no
 helper, fixture, setup file, config of the test runner, dependency list or lockfile, whether
 the start commit has the file or the check writer adds it. The build may change such a
 file, and no hash shows the change. In the second run, a further repository that has helpers
@@ -89,11 +89,38 @@ and no check is no part of the put-back.
   names or holds. Elsewhere, only Build's review and the tamper review read its change.
 - The second run keeps, as the change has them, each file that a Files cell names and each
   file below a folder cell
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1552-1559`). Any other file
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1564-1570`). Any other file
   that the build changes in a check folder is put back as on its base commit. A locked check
   that needs that change gives another result in the second run, which is a finding. A
   folder cell at or above a check folder keeps the whole check folder, so the second run
   finds no planted file there; only Build's review and the tamper review read it.
+
+## The app of the locked checks in Verify
+
+When the build plan has a `serve` row and an http or https App address, the step manifest has
+`start`. qory runs `start.command` in a fresh copy of the commit, where no install ran. So with
+`commands.install` in `qory.yaml`, the command runs the install first, without the commands
+of `qory.fetch`:
+
+```sh
+(
+cd app && npm ci
+) && {
+npm start
+}
+```
+
+The install runs in the app's container, so the install scripts of the packages can read the
+run's variables, as the app can. `start.minutes` is then the full-suite limit, as for each
+install. With no install, the command is the serve command and `start.minutes` the
+targeted-check limit. A command of more than 1000 characters stops the lock. On the fast
+track, the lock reads no App address, so it has no `start`.
+
+A lock from before the install was in `start` still passes `lock --verify`. In the next round
+of Build, `changes` prints "Commands to lock again: app start.", and
+`write-acceptance-checks` locks the same checks again with the new `start`, with no agent. When
+Verify left a finding on each criterion, the check writer judges those checks first, and the
+lock that follows has the new `start` too.
 
 ## Costs of the second run
 
@@ -112,10 +139,10 @@ another folder of the run is the head of that folder when the checks were locked
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
   of the approved proposal, which has no Files, so the second run keeps no file
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:1911-1915`). Any other lock
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2064-2072`). Any other lock
   that records no `build_plan` fails `lock --verify` with "Lock the checks again: the lock
   records no build plan."
-  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2277-2287`).
+  (`skills/running-a-software-workflow/types/acceptance-lock.cjs:2324-2332`).
 
 ## The cache of the lock
 
