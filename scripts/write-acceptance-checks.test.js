@@ -3611,6 +3611,8 @@ const SERVED = `${PLAN.replace('## Deliverables', 'App address: `http://localhos
 // lock 1 has the app start of a lock from before start had the install.
 function staleSession() {
   const w = work({ plan: SERVED });
+  // The session has no Docker daemon, so no run starts the app or uses one on the port.
+  w.env.DOCKER_HOST = `unix://${path.join(path.dirname(w.repo), 'no-docker.sock')}`;
   const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
   inputs.qory.commands = INSTALLED;
   fs.writeFileSync(w.inputs, JSON.stringify(inputs));
