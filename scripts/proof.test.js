@@ -785,12 +785,50 @@ test('prove: a file with no proof of the kind says to propose the standard track
 });
 
 test('prove: a file that needs a parser says so when the parsers are not installed', () => {
-  // The default folder of the parsers is /opt/qory/parsers/node_modules.
+  // The home of the call has no inputs.json, so no folder of the parsers.
   const run = scene(BASE, 'a text value in a code file');
   commit(run.dir, { 'src/app.js': 'exports.a = "b";\n' });
-  const got = prove(run);
-  if (fs.existsSync('/opt/qory/parsers/node_modules')) return;
-  fails(got, /^Propose the standard track: the parsers are not installed\. The folder \/opt\/qory\/parsers\/node_modules has no typescript, which the proof of "src\/app\.js" needs\./);
+  fails(prove(run), /^Propose the standard track: the parsers are not installed\. The inputs\.json of the harness home has no qory\.parsers_path, which the proof of "src\/app\.js" needs\./);
+  const ruby = scene({ 'src/app.rb': '# one\nputs 1\n' }, COMMENT);
+  commit(ruby.dir, { 'src/app.rb': '# two\nputs 1\n' });
+  fails(prove(ruby), /^Propose the standard track: the parsers are not installed\. The inputs\.json of the harness home has no qory\.code_grammars, which the proof of "src\/app\.rb" needs\./);
+});
+
+// grammarsHome composes a home whose inputs.json has a folder of packages and one of grammars,
+// with a grammar of .made files that is not there, and returns { home, plugin, parsers }.
+function grammarsHome(name) {
+  const home = path.join(tmp, name);
+  const grammars = path.join(home, 'grammars');
+  const parsers = path.join(home, 'packages');
+  fs.mkdirSync(grammars, { recursive: true });
+  fs.writeFileSync(path.join(grammars, 'grammars.json'), JSON.stringify({ made: {
+    file: 'made.wasm', extensions: ['.made'], comment_types: ['comment'] } }));
+  return { home, parsers, plugin: composed.runHome(home, { parsers_path: parsers,
+    code_grammars: grammars }) };
+}
+
+test('the parsers are those of the harness home, not of --inputs or QORY_HARNESS_HOME', () => {
+  // Catches: a folder that an agent can choose, whose code would judge its change.
+  const real = grammarsHome('parsers-home');
+  const other = grammarsHome('other-home');
+  const run = scene({ 'src/app.made': '# one\n1\n' }, COMMENT, fastTrack(COMMENT) + COMMANDS);
+  commit(run.dir, { 'src/app.made': '# two\n1\n' });
+  const inputs = run.inputs();
+  const data = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  Object.assign(data.qory, { run_id: 'run_1', parsers_path: other.parsers,
+    code_grammars: path.join(other.home, 'grammars') });
+  fs.writeFileSync(inputs, JSON.stringify(data));
+  const wanted = `The folder ${real.parsers} has no web-tree-sitter, which the proof of ` +
+    '"src/app.made" needs.';
+  for (const argv of [['prove', '--inputs', inputs],
+    ['scope', '--plan', '--inputs', inputs, '--base', run.base, '--artifacts', run.artifacts],
+    ['freeze', '--plan', '--inputs', inputs, '--base', run.base, '--artifacts',
+      run.artifacts]]) {
+    const got = call(run.dir, argv, { plugin: real.plugin,
+      env: { ...ENV, QORY_HARNESS_HOME: other.home } });
+    const found = fails(got, /^Propose the standard track: the parsers are not installed\./);
+    assert.ok(found[0].includes(wanted), `${argv[0]}: ${got.out}`);
+  }
 });
 
 test('prove: an interpreter that the proof needs and the machine lacks stops with exit 3', () => {
@@ -1032,12 +1070,15 @@ test('prove: a new or a deleted language file, and white space alone, fail', () 
   fails(prove(inside), /it only adds or removes white space/);
 });
 
-// ---- the comment kind, until its proofs exist -----------------------------------------------
+// ---- the comment kind of another language -----------------------------------------------
 
 test('prove: a comment in a file of another language has no proof yet', () => {
-  const run = scene({ 'src/app.rb': '# one\nputs 1\n' }, COMMENT);
-  commit(run.dir, { 'src/app.rb': '# two\nputs 1\n' });
-  fails(prove(run), /^Propose the standard track: "src\/app\.rb" has no comment proof yet\./);
+  const run = scene({ 'src/app.other': '# one\nputs 1\n' }, COMMENT);
+  commit(run.dir, { 'src/app.other': '# two\nputs 1\n' });
+  const got = call(run.dir, ['prove', '--inputs', run.inputs()],
+    { plugin: grammarsHome('comment-home').plugin });
+  // The finding lists the extensions of the grammars too.
+  fails(got, /^Propose the standard track: "src\/app\.other" has no comment proof yet\. The proof of "a comment" reads only .*\.js, \.jsx, \.made, /);
 });
 
 // ---- check and end ---------------------------------------------------------------------------
@@ -1331,9 +1372,7 @@ test('end: a link in the outbox, its parent or the folder of the type is refused
     }
   });
 
-test('end: without the parsers, the check leaves the proof to prove', {
-  skip: fs.existsSync('/opt/qory/parsers/node_modules') && 'the parsers are installed',
-}, () => {
+test('end: without the parsers, the check leaves the proof to prove', () => {
   const run = scene({ 'src/app.ts': "export const a = 'x';\n" }, 'a text value in a code file');
   commit(run.dir, { 'src/app.ts': "export const a = 'y';\n" });
   const folder = session(run);
@@ -1354,7 +1393,7 @@ test('end: without the parsers, the check leaves the proof to prove', {
   } finally {
     process.stderr.write = write;
   }
-  assert.equal(lines.filter((line) => /^Run the push step: it proves "a text value in a code file"\.\n  The parsers in \/opt\/qory\/parsers\/node_modules are not installed here\.\n$/.test(line)).length, 2, lines.join());
+  assert.equal(lines.filter((line) => /^Run the push step: it proves "a text value in a code file"\.\n  The parsers are not installed here\.\n$/.test(line)).length, 2, lines.join());
   // prove, which the push step runs, has the finding.
   fails(prove(run), /^Propose the standard track: the parsers are not installed\./);
 });

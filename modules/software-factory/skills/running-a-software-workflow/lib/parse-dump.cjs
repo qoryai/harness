@@ -42,11 +42,13 @@ function fail(reason, code = 2) {
   process.exit(code);
 }
 
-// load returns the package of the folder: require() by its absolute path, and for a package that
-// is an ES module, the import of the file that its package.json exports.
+// load returns the package of the folder, or the file of a package, as name says, such as
+// web-tree-sitter/web-tree-sitter.cjs: require() by its absolute path, and for a package that is
+// an ES module, the import of the file that its package.json exports.
 async function load(name) {
   const where = path.join(folder, name);
-  if (!fs.existsSync(path.join(where, 'package.json'))) fail(`missing ${name}`, 3);
+  const [root] = /^(?:@[^/]+\/)?[^/]+/.exec(name);
+  if (!fs.existsSync(path.join(folder, root, 'package.json'))) fail(`missing ${root}`, 3);
   try {
     return require(where);
   } catch (error) {

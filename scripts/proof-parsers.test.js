@@ -1,10 +1,11 @@
 // Tests of the proofs that need a parser (lib/proof-parsers.cjs, lib/parse-dump.cjs and the
 // plugins in the folder parsers of software-factory): the kinds "a comment", "a text value in a
 // code file" and "a look-only change" for TypeScript, JavaScript, SQL, HTML, CSS, SCSS, design
-// tokens and Python. scripts/check.sh runs them. Each case makes a git checkout with a base
-// commit and a head commit, and calls the proof as a function with the folder of the parsers:
-// /opt/qory/parsers/node_modules, or the folder in PROOF_TEST_PARSERS, with the packages that
-// qory's parsers folder pins. Without the packages, the tests are skipped, and so are the tests
+// tokens and Python, and "a comment" for the languages with a grammar. scripts/check.sh runs
+// them. Each case makes a git checkout with a base commit and a head commit, and calls the proof
+// as a function with the folder of the parsers: /opt/qory/parsers/node_modules, or the folder in
+// PROOF_TEST_PARSERS, with the packages that qory's parsers folder pins, and the folder grammars
+// beside it, as in qory's agent image. Without them, the tests are skipped, and so are the tests
 // of Python without python3 3.9 or later on the PATH, or with one that a user other than root
 // can change (scripts/root-only.js). PROOF_TEST_BASH replaces /bin/bash.
 'use strict';
@@ -28,6 +29,9 @@ const PARSERS = process.env.PROOF_TEST_PARSERS || '/opt/qory/parsers/node_module
 const NO_PARSERS = ['typescript', 'libpg-query', 'parse5', 'postcss', 'postcss-scss']
   .every((name) => fs.existsSync(path.join(PARSERS, name, 'package.json'))) ? false
   : 'the parsers are not installed';
+const GRAMMARS = path.join(path.dirname(PARSERS), 'grammars');
+const NO_GRAMMARS = fs.existsSync(path.join(PARSERS, 'web-tree-sitter', 'package.json')) &&
+  fs.existsSync(path.join(GRAMMARS, 'grammars.json')) ? false : 'the grammars are not installed';
 if (process.env.PROOF_TEST_BASH) {
   require(path.join(PLUGINS, 'sh.cjs')).needs.program.command = process.env.PROOF_TEST_BASH;
 }
@@ -95,7 +99,7 @@ function scene(base, head) {
 }
 
 // run proves the change from base to head against kind, with the folder of the parsers.
-function run(kind, base, head, parsers = { dir: PARSERS }) {
+function run(kind, base, head, parsers = { dir: PARSERS, grammars: GRAMMARS }) {
   const found = scene(base, head);
   const done = proof.prove({ cwd: found.dir, env: ENV, inputs: found.inputs, kind, lists: LISTS,
     parsers, plugin: path.join(MODULES, 'core') });
@@ -170,7 +174,7 @@ const COMMENT_CASES = [
   ['file-added', { 'a.ts': TS }, { 'a.ts': TS, 'b.ts': TS }, 1],
   ['file-deleted', { 'a.ts': TS, 'b.ts': TS }, { 'a.ts': TS }, 1],
   ['file-renamed', { 'a.ts': TS }, { 'c.ts': TS }, 1],
-  ['unsupported', { 'a.rb': '# x\nputs 1\n' }, { 'a.rb': '# y\nputs 1\n' }, 1],
+  ['unsupported', { 'a.other': '# x\nputs 1\n' }, { 'a.other': '# y\nputs 1\n' }, 1],
   ['ts-nocheck-upper', { 'a.ts': `// note\n${E}` }, { 'a.ts': `// @TS-NOCHECK\n${E}` }, 1],
   ['js-tscheck-upper', { 'a.js': '// note\nlet x = 1;\n' }, { 'a.js': '// @TS-CHECK\nlet x = 1;\n' }, 1],
   ['ts-reference-upper', { 'a.ts': '// note\nlet x = 1;\n' }, { 'a.ts': '/// <REFERENCE path="b.ts" />\nlet x = 1;\n' }, 1],
@@ -1017,15 +1021,13 @@ test('the parsers folder is missing: the push has a finding, the end has none', 
 test('no variable and no flag changes the folder of the parsers', () => {
   for (const file of ['lib/proof-parsers.cjs', 'lib/parse-dump.cjs', 'lib/proof.cjs']) {
     const source = fs.readFileSync(path.join(SKILL, file), 'utf8');
-    assert.ok(!/NODE_PATH|process\.env\.[A-Z_]*PARSERS/.test(source), file);
+    assert.ok(!/NODE_PATH|process\.env\.[A-Z_]*PARSERS|\/opt\/qory/.test(source), file);
   }
-  assert.equal(require(path.join(SKILL, 'lib/proof-parsers.cjs')).PARSERS,
-    '/opt/qory/parsers/node_modules');
   // The plugins load each package with load, by its path in the folder, never with require.
   for (const file of ['lib/parse-dump.cjs', ...fs.readdirSync(PLUGINS).filter((name) =>
     name.endsWith('.cjs')).map((name) => path.join(PLUGINS, name))]) {
     const source = fs.readFileSync(path.resolve(SKILL, file), 'utf8');
-    assert.ok(!/require\('(?:typescript|postcss|parse5|libpg-query|postcss-scss)'\)/.test(source),
+    assert.ok(!/require\('(?:typescript|postcss|parse5|libpg-query|postcss-scss|web-tree-sitter[^']*)'\)/.test(source),
       file);
     assert.ok(!/NODE_PATH|process\.env/.test(source), file);
   }
@@ -1172,4 +1174,321 @@ test('the deny list: a pattern added to kind_data makes a string code', { skip: 
     Buffer.from('export const A = () => <b title="Save">x</b>;\n')).dump;
   assert.match(dump(LISTS.kindData), /StringLiteral STR/);
   assert.doesNotMatch(dump({ [TEXT]: entry }), /StringLiteral STR/);
+});
+
+// ---- comments: the languages with a grammar ----------------------------------------------------
+
+// Each language has a file with text that is not ASCII before a comment and with the marks of a
+// comment in a string, then the changes [from, to] of a comment, of code and of a directive, and
+// a file that does not parse.
+const LANGUAGES = {
+  go: ['a.go', '//go:build linux\n\npackage a\n\n// Größe returns a size.\nfunc F() string {\n' +
+    '\ts := "é // no /* no */" /* inline */ // after\n\treturn s\n}\n',
+  [/inline/, 'other'], [/\/\/ no/, '// yes'], [/linux/, 'darwin'], 'package a\n\nfunc F( {\n'],
+  rust: ['a.rs', '/// Größe of a.\n///\n/// ```\n/// assert_eq!(a::f(), "x");\n/// ```\npub fn f() ' +
+    '-> &\'static str {\n    // plain\n    "é // no /* no */" // after\n}\n',
+  [/plain/, 'other'], [/\/\/ no/, '// yes'], [/assert_eq/, 'assert_ne'], 'pub fn f( {\n'],
+  java: ['A.java', '/** Größe. */\nclass A {\n  // NOPMD\n  String s = "é // no /* no */"; // after\n' +
+    '  char c = \'/\'; /* tail */\n}\n',
+  [/tail/, 'other'], [/\/\/ no/, '// yes'], [/NOPMD/, 'nothing'], 'class A {\n  int = ;\n}\n'],
+  csharp: ['A.cs', '/// <summary>Größe.</summary>\nclass A {\n  // ReSharper restore All\n' +
+    '  string s = @"é // no /* no */"; // after\n  string t = $"{1 /* in */}//";\n}\n',
+  [/after/, 'other'], [/\/\/ no/, '// yes'], [/restore/, 'enable'], 'class A {\n  int = ;\n}\n'],
+  ruby: ['a.rb', '# frozen_string_literal: true\n\n# Größe.\ndef f\n  s = "é # no #{1}" # after\n' +
+    '  t = <<~TEXT\n    # no\n  TEXT\n  s + t\nend\n',
+  [/after/, 'other'], [/é # no/, 'é # yes'], [/true/, 'false'], 'def f(\n  1 +\nend\n'],
+  php: ['a.php', '<p>// é</p>\n<?php\n/** Größe. */\nfunction f() {\n  # phpcs:set a b\n' +
+    '  return "é // no /* no */"; // after\n}\n',
+  [/after/, 'other'], [/\/\/ no/, '// yes'], [/a b/, 'a c'], '<?php\nfunction f( {\n'],
+  kotlin: ['a.kt', '/** Größe. */\nfun f(): String {\n  // ktlint: x\n' +
+    '  val s = "é // no ${1 /* in */} /* no */" // after\n  return s\n}\n',
+  [/after/, 'other'], [/\/\/ no/, '// yes'], [/: x/, ': y'], 'fun f( {\n'],
+  swift: ['Package.swift', '// swift-tools-version:5.9\n\n/// Größe.\nfunc f() -> String {\n' +
+    '  let s = "é // no /* no */" /* a /* b */ */ // after\n  return s\n}\n',
+  [/after/, 'other'], [/\/\/ no/, '// yes'], [/5\.9/, '5.10'], 'func f( {\n'],
+};
+
+// swap returns text with change, [pattern, value], made once.
+const swap = (text, [from, to]) => {
+  assert.match(text, from);
+  return text.replace(from, to);
+};
+
+for (const [language, [file, base, comment, code, directive, broken]] of
+  Object.entries(LANGUAGES)) {
+  test(`a comment in ${language}: comments alone pass`, { skip: NO_GRAMMARS }, () => {
+    assert.deepEqual(run(COMMENT, { [file]: base }, { [file]: swap(base, comment) }), []);
+    // The doc comment of the Rust file has a test.
+    const found = run(COMMENT, { [file]: base }, { [file]: swap(base, [/Größe/, 'Eine Länge']) });
+    assert.equal(found.length, language === 'rust' ? 1 : 0, found.join('\n'));
+  });
+  test(`a comment in ${language}: code, a directive and a file that does not parse fail`,
+    { skip: NO_GRAMMARS }, () => {
+      const first = (text, from = base) => run(COMMENT, { [file]: from }, { [file]: text })
+        .map((one) => one.split('\n')[0]);
+      assert.deepEqual(first(swap(base, code)),
+        [`Take the change to code out of "${file}": only comments may change.`]);
+      assert.deepEqual(first(swap(base, directive)),
+        [`Take the change to a directive out of "${file}": a tool reads it.`]);
+      assert.deepEqual(first(broken), [`Make "${file}" parse at both commits.`]);
+      const [unread] = run(COMMENT, { [file]: broken }, { [file]: base });
+      assert.match(unread, new RegExp(String.raw`^Propose the standard track: "${file}" has no ` +
+        String.raw`comment proof yet\.\nAt the start commit, parse error: `));
+    });
+}
+
+// commentFix returns the fix of the change from before to after, two texts of a file of language,
+// by the grammars in folder: null when it passes, else directive, code, layout or parse.
+function commentFix(file, before, after, folder = GRAMMARS, list = LISTS.plugins) {
+  const { languages, lack } = parsers.grammarsOf(list, 'comment', folder);
+  assert.equal(lack, null);
+  const chosen = parsers.pluginFor(list, file, 'comment', false, languages);
+  const found = parsers.change({ ...chosen, mode: 'comment', before: Buffer.from(before),
+    after: Buffer.from(after), data: {}, given: { dir: PARSERS, env: ENV, programs: new Map() } });
+  return found.length ? found[0].fix : null;
+}
+
+// Each row is [file, base, [from, to], expected].
+const DIRECTIVES = {
+  'Go, a build line': ['a.go', '// +build linux\n\npackage a\n', [/linux/, 'darwin'], 'directive'],
+  'Go, the C code of cgo': ['a.go', 'package a\n\n// #include <a.h>\n// int f();\nimport "C"\n',
+    [/int/, 'long'], 'directive'],
+  'Go, the C code of cgo in a list': ['a.go', 'package a\n\nimport (\n\t/*\n\tint f();\n\t*/\n\t"C"\n)\n',
+    [/int/, 'long'], 'directive'],
+  'Go, the comment of another import': ['a.go', 'package a\n\n// For its lists.\nimport "strings"\n',
+    [/lists/, 'sets'], null],
+  'Go, a line break that ends a statement': ['a.go',
+    'package a\n\nfunc f() int {\n\treturn /* one */ 1\n}\n', [/one/, 'one\n'], 'code'],
+  'Rust, a doc comment with no code': ['a.rs', '/// One.\nfn f() {}\n', [/One/, 'Two'], null],
+  'Rust, the text of --help': ['a.rs',
+    'use clap::Parser;\n\n#[derive(Parser)]\nstruct A {\n    /// The size.\n    size: u8,\n}\n',
+    [/The size/, 'A size'], 'directive'],
+  'Rust, a comment beside the text of --help': ['a.rs',
+    'use clap::Parser;\n\n// One.\n#[derive(Parser)]\nstruct A;\n', [/One/, 'Two'], null],
+  'Java, a translated escape': ['A.java', 'class A {\n  // one\n}\n', [/one/, '\\u000a int x;'],
+    'directive'],
+  'Ruby, a line above an encoding': ['a.rb', '# one\n# encoding: utf-8\nx = 1\n',
+    [/# one/, '# one\n# two'], 'directive'],
+  'PHP, the end of PHP in a comment': ['A.php', '<?php\n// one\n$x = 1;\n', [/one/, 'one ?> two'], 'code'],
+  'Kotlin, a shebang': ['a.kts', '#!/usr/bin/env kotlin\nval x = 1\n', [/env kotlin/, 'env kotlinc'],
+    'code'],
+  'Go, a comment above the C code of cgo': ['a.go', 'package a\n\n// one\n\n// int f();\nimport "C"\n',
+    [/one/, 'two'], null],
+  'Go, a doc comment of a type of Kubernetes': ['a.go',
+    'package a\n\n// +kubebuilder:object:root=true\n\ntype T struct {\n\t// One.\n\tSize int\n}\n',
+    [/One/, 'Two'], 'directive'],
+  'Go, a comment in a function beside a marker of Kubernetes': ['a.go',
+    'package a\n\n// +kubebuilder:rbac:verbs=get\n\nfunc f() {\n\t// one\n\tg()\n}\n', [/one/, 'two'], null],
+  'Go, white space beside a comment': ['a.go', 'package a\n\nvar x = 1 // one\n',
+    [/x = 1 \/\/ one/, 'x =  1 // two'], 'layout'],
+  'Rust, the text of --help with no name of clap': ['a.rs',
+    'use super::Parser;\n\n#[derive(Debug, Parser)]\nstruct A {\n    /// One.\n    size: u8,\n}\n',
+    [/One/, 'Two'], 'directive'],
+  'Rust, the text of a command with no name of clap': ['a.rs',
+    '#[derive(Subcommand)]\nenum A {\n    /// One.\n    Add,\n}\n', [/One/, 'Two'], 'directive'],
+  'Rust, a doc comment in the call of a macro': ['a.rs', 'm!(\n    // one\n    x\n);\n',
+    [/\/\/ one/, '/// one'], 'directive'],
+  'Rust, a doc comment in a repetition of a macro': ['a.rs',
+    'macro_rules! m {\n    ($($a:ident)*) => { $(\n        // one\n        struct $a;\n    )* };\n}\n',
+    [/\/\/ one/, '/// one'], 'directive'],
+  'Rust, a comment in the call of a macro': ['a.rs', 'm!(\n    // one\n    x\n);\n', [/one/, 'two'],
+    null],
+  'C#, a doc comment of an API controller': ['A.cs',
+    '[ApiController]\nclass A {\n  /// <summary>One.</summary>\n  int F() => 1;\n}\n', [/One/, 'Two'],
+    'directive'],
+  'C#, a doc comment of several lines': ['A.cs',
+    '/// <summary>\n/// One.\n/// </summary>\nclass A {}\n', [/One/, 'Two'], null],
+  'Ruby, a comment after a backslash': ['a.rb', 'x = "a" \\\n  "b"\n', [/\n  /, '\n  # c\n  '],
+    'directive'],
+  'PHP, the description before a tag': ['A.php',
+    '<?php\n/**\n * One.\n *\n * @param int $x\n */\nfunction f($x) {}\n', [/One\./, 'Two.\n * Three.'],
+    null],
+  'PHP, the type of a tag': ['A.php',
+    '<?php\n/**\n * One.\n *\n * @param int $x\n */\nfunction f($x) {}\n', [/int/, 'string'], 'directive'],
+  'PHP, the mark that opens a comment with a tag': ['A.php',
+    '<?php\n/** @param int $x */\nfunction f($x) {}\n', [/\/\*\*/, '/*'], 'directive'],
+  'PHP, text before a tag on its line': ['A.php', '<?php\n/** @var Foo[] */\n$x = [];\n',
+    [/\/\*\* @var/, '/** The items @var'], 'directive'],
+  'PHP, a third star before a tag': ['A.php', '<?php\n/** @var Foo[] */\n$x = [];\n',
+    [/\/\*\* @var/, '/*** @var'], 'directive'],
+  'PHP, no space before a tag': ['A.php', '<?php\n/** @var Foo[] */\n$x = [];\n',
+    [/\/\*\* @var/, '/**@var'], 'directive'],
+  'PHP, a third star above a tag': ['A.php', '<?php\n/**\n * @var Foo[]\n */\n$x = [];\n',
+    [/\/\*\*/, '/***'], 'directive'],
+  'PHP, text before a tag on a later line': ['ATest.php',
+    '<?php\nclass ATest {\n  /**\n   * @dataProvider sizes\n   */\n  function testA() {}\n}\n',
+    [/@dataProvider/, 'See @dataProvider'], 'directive'],
+  'PHP, the last line of a heredoc': ['A.php', '<?php\n$x = <<<A\none\n# two\nA;\n', [/two/, 'three'],
+    'code'],
+  'PHP, the last line of a heredoc with a value': ['A.php', '<?php\n$x = <<<A\n$y\n// two\nA;\n',
+    [/two/, 'three'], 'code'],
+  'PHP, the text after the end of PHP': ['A.php', '<?php f(); ?>\n// a\n// one', [/one/, 'two'],
+    'code'],
+  'PHP, the data after the code': ['A.php', '<?php\n__halt_compiler();\n// one\n', [/one/, 'two'], 'code'],
+  'Swift, a string with a value': ['a.swift', 'let x = "\\(y)/* one */"\n', [/one/, 'two'], 'code'],
+  'Swift, a string with an escape': ['a.swift', 'let x = "\\n/* one */"\n', [/one/, 'two'], 'code'],
+  'Swift, a string of several lines': ['a.swift', 'let x = """\na\n\n/* one */\nb\n"""\n',
+    [/one/, 'two'], 'code'],
+};
+for (const [name, [file, base, change, expected]] of Object.entries(DIRECTIVES)) {
+  test(`comments that count: ${name}`, { skip: NO_GRAMMARS }, () => {
+    assert.equal(commentFix(file, base, swap(base, change)), expected);
+  });
+}
+
+// Each row is [file, before, after]: the grammar and the compiler disagree on the end of a comment
+// of after, or a reader may, so the comment is a directive.
+const SAME = '    // a\n    g();\n    // b\n';
+const NETFX = (text) => `class A {\n  void F() {\n#if NETFX\n    G();\n    ${text}\n#endif\n  }\n}\n`;
+const ENDS = {
+  'Rust, a block comment in another': ['a.rs', `fn f() {\n${SAME}}\n`,
+    'fn f() {\n    /*//*/\n    g();\n    // */ */\n}\n'],
+  'Rust, four slashes': ['a.rs', '// a\nfn h() {}\n// b\n', '//// /*\nfn h() {}\n// */\n'],
+  'Rust, a letter that the grammar cuts': ['a.rs', '// a\nmod h;\n// b\n', '/* /Ī */\nmod h;\n// */\n'],
+  'Ruby, =beginx': ['a.rb', '# a\ng\n', '=beginx\n=end\ng\n'],
+  'Ruby, =endx': ['a.rb', '# a\ng\n# b\n', '=begin\n=endx\ng\n=begin\nb\n=end\n'],
+  'Ruby, =end in a line': ['a.rb', '# a\ng\n# b\n', '=begin\nx =end\ng\n=begin\nb\n=end\n'],
+  'PHP, ??> before a new tag': ['A.php', '<?php\n// a\n', '<?php\n// a ??><?php h();\n'],
+  'PHP, ??>': ['A.php', '<?php\n// a\n', '<?php\n// a ??> b\n'],
+  'C#, #endif in a comment': ['A.cs', NETFX('// old'),
+    NETFX('/* old\n\ufeff#endif\n    K();\n\ufeff#if NETFX\n*/')],
+  'C#, # after U+0085': ['A.cs', 'class A {\n/* x */\n}\n', 'class A {\n/* x\u0085# y */\n}\n'],
+  'C#, # after U+001A': ['A.cs', 'class A {\n/* x */\n}\n', 'class A {\n/* x\n\u001a# y */\n}\n'],
+  'C#, U+2028 after a line comment': ['A.cs', 'class A {\n// x\n}\n', 'class A {\n// x\u2028int y;\n}\n'],
+  'Java, CR alone': ['A.java', 'class A {\n// x\rint y;\n}\n', 'class A {\n// x\rint z;\n}\n'],
+};
+for (const [name, [file, before, after]] of Object.entries(ENDS)) {
+  test(`the end of a comment: ${name}`, { skip: NO_GRAMMARS }, () => {
+    assert.equal(commentFix(file, before, after), 'directive');
+  });
+}
+
+// The file that has the comment of a row of PATTERNS in place of %.
+const AROUND = { '.go': 'package a\n\n%\nvar x = 1\n', '.rs': '%\nfn f() {}\n', '.rb': '%\nx = 1\n',
+  '.java': 'class A {\n%\n  int x;\n}\n', '.cs': 'class A {\n%\n  int x;\n}\n',
+  '.php': '<?php\n%\nf();\n', '.kt': '%\nval x = 1\n', '.swift': '%\nlet x = 1\n' };
+// Each row is [file, comment], one for each pattern of a directive in parsers/lexer.cjs, with a
+// comment that no other pattern matches.
+const PATTERNS = [
+  ['a.go', '// nosec G101'], ['a.rb', '#!/usr/bin/env ruby'], ['a.swift', '// swiftlint:enable all'],
+  ['A.java', '// clang-format off'], ['a.go', '// cspell:words qory'], ['A.java', '// language=JSON'],
+  ['a.rs', '// LCOV_EXCL_LINE'], ['a.go', '// SPDX-License-Identifier: MIT'], ['a.rs', '// @generated'],
+  ['a.go', '// Code generated by mockgen. DO NOT EDIT.'],
+  ['a.rb', '# renovate: datasource=ruby-version depName=ruby'],
+  ['a.rb', '# x-release-please-start-version'], ['a.rs', '// ANCHOR: one'],
+  ['A.cs', "/// <include file='a.xml' path='x'/>"], ['A.cs', '// <auto-generated/>'],
+  ['A.cs', '// ReSharper restore All'], ['A.cs', '//css_reference a.dll'],
+  ['A.cs', '/// <response code="200">One.</response>'],
+  ['a.go', '//go-sumtype:decl T'], ['a.go', '// +build linux'], ['a.go', '//line b.go 10'],
+  ['a.go', '//export f'], ['a.go', '// @Param id path int true "One"'], ['a.go', '// Deprecated: Use g.'],
+  ['a.go', '// want "one"'], ['a.go', '// Unordered output:\n// one'],
+  ['a.go', '// One.\n// swagger:model size'], ['a.go', '// Size is ENUM(one, two)'],
+  ['A.java', '// \\u000a int y;'], ['A.java', '/*-{ g(); }-*/'], ['A.java', '/** @deprecated */'],
+  ['A.java', '//DEPS a:b:1'], ['A.java', '// fall through'], ['A.java', '// CHECKSTYLE:ON'],
+  ['A.java', '// NOPMD'], ['A.java', '//$NON-NLS-1$'], ['A.java', '// spotless:off'],
+  ['A.java', '/*@Nullable*/'], ['A.java', '/* size= */'], ['a.kt', '//DEPS a:b:1'], ['a.kt', '// spotless:off'],
+  ['A.php', '// phpcs:set A b c'], ['A.php', '// fall through'], ['A.php', '// no break'],
+  ['A.php', '/* translators: %s: a name */'], ['A.php', '/**\n * Title: One\n * Slug: a/one\n */'],
+  ['A.php', '/** @dataProvider sizes */'],
+  ['a.rb', '# encoding: utf-8'], ['a.rb', '# -*- warn-indent: true -*-'], ['a.rb', '#: (Integer) -> void'],
+  ['a.rb', '# :nocov:'], ['a.rb', "# i18n-tasks-use t('a.b')"], ['a.rb', '# @type var x: Integer'],
+  ['a.rb', '# typed: true'], ['a.rs', '//@ run-pass'], ['a.rs', '// SAFETY: One.'],
+  ['a.rs', '// cargo-deps: one="1.0"'], ['a.rs', '/// cbindgen:field-names=[a]'], ['a.rs', '/// ```\n/// f();\n/// ```'], ['a.rs', '/// One.\n///\n///\tf();'],
+  ['a.rs', '/// One.\n///\n///     f();'], ['a.rs', '/** One.\n * ```\n * f();\n * ```\n */'],
+  ['a.rs', '/** One.\n\n    f();\n*/'], ['a.rs', '/** One.\n *\n *     f();\n */'],
+  ['a.swift', '// swift-tools-version:5.9'], ['a.swift', '// swiftformat:options --indent 2'],
+  ['a.swift', '// sourcery: AutoEquatable'], ['a.swift', '/// @mockable'],
+];
+for (const [file, comment] of PATTERNS) {
+  test(`a comment that a tool reads: ${file}: ${JSON.stringify(comment)}`, { skip: NO_GRAMMARS }, () => {
+    const found = AROUND[path.extname(file)].replace('%', () => comment);
+    // The same file with a plain comment, so that the comment itself is what counts.
+    const plain = AROUND[path.extname(file)].replace('%', () =>
+      (file.endsWith('.rb') ? '# one' : '// one'));
+    assert.equal(commentFix(file, plain, found), 'directive');
+  });
+}
+
+test('grammars: a language that grammars.json adds needs no change of code', { skip: NO_GRAMMARS }, () => {
+  const folder = path.join(tmp, 'made-grammars');
+  fs.mkdirSync(folder);
+  fs.copyFileSync(path.join(GRAMMARS, 'go.wasm'), path.join(folder, 'made.wasm'));
+  fs.writeFileSync(path.join(folder, 'grammars.json'), JSON.stringify({ made: { file: 'made.wasm',
+    extensions: ['.made'], comment_types: ['comment'] } }));
+  const base = 'package a\n\n// one\nvar x = 1\n';
+  assert.equal(commentFix('a.made', base, swap(base, [/one/, 'two']), folder), null);
+  assert.equal(commentFix('a.made', base, swap(base, [/= 1/, '= 2']), folder), 'code');
+  assert.equal(commentFix('a.made', base, swap(base, [/one/, 'nosec']), folder), 'directive');
+  // A comment that starts with a mark that the plugin does not know is a directive.
+  fs.writeFileSync(path.join(folder, 'grammars.json'), JSON.stringify({ made: { file: 'made.wasm',
+    extensions: ['.made'], comment_types: ['package_clause'] } }));
+  assert.equal(commentFix('a.made', base, swap(base, [/ a/, ' b']), folder), 'directive');
+});
+
+test('grammars: a plugin with the extension wins in its modes, and the grammar has the rest', () => {
+  const folder = path.join(tmp, 'other-grammars');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, 'grammars.json'), JSON.stringify({ one: { file: 'one.wasm',
+    extensions: ['.sql', '.css', '.one'], comment_types: ['comment'] } }));
+  const list = LISTS.plugins;
+  const { languages, lack } = parsers.grammarsOf(list, 'comment', folder);
+  assert.equal(lack, null);
+  const chosen = (file, mode) => {
+    const got = parsers.pluginFor(list, file, mode, false, languages);
+    return got && [got.plugin.id, got.variant];
+  };
+  assert.deepEqual(chosen('a.sql', 'comment'), ['sql', 'sql']);
+  assert.deepEqual(chosen('a.css', 'look'), ['css', 'css']);
+  assert.deepEqual(chosen('a.css', 'comment'), ['lexer', 'one']);
+  assert.deepEqual(chosen('a.ONE', 'comment'), ['lexer', 'one']);
+  assert.equal(chosen('a.one', 'text'), null);
+  assert.ok(parsers.extensionsOf(list, 'comment', languages).includes('.one'));
+  assert.deepEqual([...parsers.grammarsOf(list, 'text', folder).languages], []);
+});
+
+test('grammars: a folder that lacks a part, or a bad grammars.json, is the finding', () => {
+  const entry = { file: 'one.wasm', extensions: ['.one'], comment_types: ['comment'] };
+  const packages = path.join(tmp, 'grammar-packages');
+  fs.mkdirSync(path.join(packages, 'web-tree-sitter'), { recursive: true });
+  fs.writeFileSync(path.join(packages, 'web-tree-sitter', 'package.json'), '{}');
+  for (const [text, lack] of [[null, 'valid grammars.json'], ['{', 'valid grammars.json'],
+    [JSON.stringify({ one: entry }), 'one.wasm']]) {
+    const grammars = fs.mkdtempSync(path.join(tmp, 'grammars-'));
+    if (text !== null) fs.writeFileSync(path.join(grammars, 'grammars.json'), text);
+    const change = [{ 'a.one': '# one\n1\n' }, { 'a.one': '# two\n1\n' }];
+    assert.deepEqual(run(COMMENT, ...change, { dir: packages, grammars }),
+      [`Propose the standard track: the parsers are not installed.\nThe folder ${grammars} has no ` +
+        `${lack}, which the proof of "a.one" needs.`]);
+    assert.deepEqual(run(COMMENT, ...change, { dir: packages, grammars, leave: true }), []);
+  }
+});
+
+test('grammars: with no folder, a grammars.json of the working folder does not count', () => {
+  const folder = fs.mkdtempSync(path.join(tmp, 'working-'));
+  fs.writeFileSync(path.join(folder, 'grammars.json'), '{}');
+  const from = process.cwd();
+  process.chdir(folder);
+  try {
+    const { lack } = parsers.grammarsOf(LISTS.plugins, 'comment', null);
+    assert.equal(lack && lack.cause, 'The inputs.json of the harness home has no qory.code_grammars');
+  } finally {
+    process.chdir(from);
+  }
+});
+
+test('folders: a member of inputs.json that is no absolute path counts as none', () => {
+  // Catches: the empty path that qory writes for a step container, read as the working folder.
+  const { bindHome } = require(path.join(SKILL, 'lib/run-lists.cjs'));
+  const home = path.join(tmp, 'folders-home');
+  const { runHome } = require('./composed-home.js');
+  const read = (members) => {
+    runHome(home, members);
+    const env = {};
+    bindHome(env, home);
+    return parsers.folders(env);
+  };
+  assert.deepEqual(read({ parsers_path: '/a/packages', code_grammars: '/a/grammars' }),
+    { dir: '/a/packages', grammars: '/a/grammars' });
+  assert.deepEqual(read({ parsers_path: '', code_grammars: 'grammars' }), { dir: null, grammars: null });
+  assert.deepEqual(read({}), { dir: null, grammars: null });
 });

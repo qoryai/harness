@@ -126,6 +126,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   checks with exit 3. The proof runs `/bin/bash`, and the first `python3` on the `PATH`, only
   when its real file and each folder above it belong to root and no group or other user can
   write them; else the check stops with exit 3.
+- A change of comments alone in a Go, Rust, Java, C#, Ruby, PHP, Kotlin or Swift file passes
+  the proof of "a comment". The parser plugin `lexer` reads each language of `grammars.json`
+  in `qory.code_grammars`, so a grammar that qory adds needs no change in the harness when the
+  comments of its language start with `//`, `/*` or `#`. A comment that a known tool reads
+  counts as code, such as `//go:build`, `// Output:`, a Rust doc comment with a code block,
+  `# frozen_string_literal:` or a PHP tag such as `@dataProvider`. A file that does not fit
+  its grammar fails.
+- The proofs load the parser packages from `qory.parsers_path` of `inputs.json` of the
+  harness home, not from a fixed path. Without that member, the finding is "Propose the
+  standard track: the parsers are not installed."
 - The proof of "a text that the product shows" reads translation files in the formats
   `gettext`, `properties` and `android-xml` besides JSON. A file pattern of the kind may
   name its format, and `short-path.json` reads `**/<lang>/LC_MESSAGES/*.po` as gettext.
