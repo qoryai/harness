@@ -84,8 +84,8 @@ of its folder, else on the head of that folder that `resume` recorded, and a `re
 back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:142-196`,
-`skills/running-a-software-workflow/verbs/feedback.cjs:179`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:146-200`,
+`skills/running-a-software-workflow/verbs/feedback.cjs:190`,
 `skills/running-a-software-workflow/lib/start.cjs:565-583`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
@@ -105,7 +105,7 @@ take back the commits of the change request; a folder where the attempt has no r
 head is still that base, stays as it is, and a base that is no ancestor of the head is
 refused
 (`skills/running-a-software-workflow/verbs/revert-attempt.cjs:71-101`, `:238-249`,
-`skills/running-a-software-workflow/lib/feedback.cjs:145-172`). The scope check of the
+`skills/running-a-software-workflow/lib/feedback.cjs:149-176`). The scope check of the
 revert's commit takes the same tree, which it reads only with no build plan, off the fast
 track (`skills/running-a-software-workflow/verbs/scope.cjs:207-223`, `:383-387`). So
 `plan-implementation` reverts the working folder and then each folder of the run. The steps
@@ -237,15 +237,15 @@ The sessions it checks:
   beside `inputs.json`, has an output of type `pull-request`. `qory` has none of `review`,
   `review_session` and `hook_session`
   (`skills/running-a-software-workflow/lib/uncommitted.cjs:13-15`, `:28-35`, `:88-97`).
-- The second case is the Build sessions of `plan-implementation`, `write-acceptance-checks`
-  and `implement-plan` on the standard track (`process.yaml:104-122`). A session of
-  `analyze-feedback` is in the stage of Analyze feedback, which has no `pull-request`. Not
+- The second case is the Build sessions of `analyze-feedback`, `plan-implementation`,
+  `write-acceptance-checks` and `implement-plan` on the standard track
+  (`process.yaml:104-124`). The stage of Analyze feedback has no `pull-request`. Not
   checked: which other fast-track sessions match, since that depends on the members that
   qory writes.
 - With no `inputs.json`, for another workflow in another stage, or with a stack of core
   alone, it finds nothing.
 - It does not run when the end check finds an `inputs.json` or a `qory.key_shapes` that
-  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:253-267`).
+  cannot be used (`skills/running-a-software-workflow/workflow-checks.cjs:255-269`).
 
 The changes that count:
 

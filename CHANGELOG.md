@@ -2955,6 +2955,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- An open comment on a change request of the work item reaches the next Build run, also when
+  no member clicked it (1340 (a)). It needs a Qory Apiary that gives a run those comments,
+  with `acted_by`.
+  - Build starts with `analyze-feedback` on new feedback, on both tracks. It ends `passed`
+    there, and the workflows after it build the fixes: `checks.cjs feedback build` prints
+    "Build: not needed" in a stage with the output `build-report`.
+  - The points of a `changes-requested` round of Build stay until a later round of Build does
+    them: `checks.cjs fixes`, `checks.cjs changes` and the causes of `step begin checks`
+    leave out the verdicts of the workflows that a skill lists under `keeps_points`, which
+    are `analyze-feedback`, `resolve-conflicts` and `fix-failed-checks`.
+  - A criterion id in the double-quoted words of a finding or a point lets no run write the
+    locked check of that criterion again.
+  - The source of such a comment in `feedback` has `acted_by`: the member who clicked it, or
+    null. A note with no `acted_by` counts as null.
+  - A comment that no member clicked changes no criterion by itself. The check of `feedback`
+    refuses each point but a `question` that adds, changes or removes a criterion for it, and
+    reads `acted_by` from the note, not from the draft. A clicked comment works as before.
 - On the fast track, Build runs `write-acceptance-checks` too: it locks a check of each
   `Tests` criterion of the approved criteria, and Verify runs those checks. A fast-track
   proposal's criteria may have the check `Tests`, with a `targeted` row. Explore's end
@@ -3095,8 +3112,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     most twice before a member is asked (1242 (a)).
   - The copy of qory's `process.schema.json` gives `round_limit` the default 2, as qory's
     does from `dc7435a0` (1242 (a)).
-  - Build has no loop of `analyze-feedback`: new feedback starts Analyze feedback, so one
-    feedback starts one run. Its stage reads Build's inputs, none of them required.
+  - A member's new feedback starts Analyze feedback. Its stage reads Build's inputs, none of
+    them required.
   - Build, Verify and the stage of Analyze feedback have `shared_run: true`, since the run
     contract no longer marks every stage from the work stage on.
   - `schemas/process.schema.json` of `running-a-software-workflow` is the schema of the
@@ -4887,6 +4904,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   inside the quotes and denied it. It also lets `checks.cjs run targeted` take the path of a
   locked file, and an agent edit the report file that it may write. In a `find`, only a `+`
   after `{}` ends an `-exec`, so a `sort -t + -o <locked file>` there is denied.
+- `feedback points` and `feedback open`, `changes` and `step begin` pull an older version that
+  they compare by its number, as the end check does. A plain pull fetches one version of a
+  type, so `feedback points` stopped with "Pull the artifacts again." on the criteria before
+  the changed ones, however often the session pulled. `feedback open` gave no "Restore of" line
+  for an undone change, `changes` dropped a comment on a criterion that a member did not
+  change, and a failed step made every check a cause. A pull that fails in `feedback` or
+  `changes`, and `check demo-scenarios` on an empty newest version, name the version: "Run
+  `qory artifact pull <type> --version <N>`".
 - Verify starts the writer of the walkthrough up to 3 times and its reviewer up to 2 times,
   and `workflow-verify-implementation` gives both limits. Before, it gave none, so a run
   took 2 for the writer too, had no start left to remove false claims, and stored no

@@ -1841,7 +1841,7 @@ test('scenarios: an empty newest version whose note lists no id', () => {
     fs.rmSync(path.join(lost, 'demo-scenarios', 'main', 'v1'), { recursive: true });
     write(lost, 'demo-scenarios.md', SCENARIOS);
     fails(push(lost, 'demo-scenarios'),
-      /^Pull the artifacts again, with the last version of demo-scenarios that has scenarios\. Version 2 is empty, and its note lists no scenario id\./);
+      /^Run `qory artifact pull demo-scenarios --version 1`, then check again\. Version 2 is empty, and its note lists no scenario id\./);
   }
 });
 
@@ -11072,6 +11072,66 @@ test('fixes exits 3 when it cannot read the verdict that returned the work item'
   assert.match(unread.out, /cannot be looked up: index\.json cannot be read\./);
 });
 
+// writtenBy runs fixes on a work item in SHAPE whose verdicts are rows, each { workflow, body,
+// stage, cancelled }, version 1 first. Its `verdict` is the row number shown. The artifact
+// folder has the files of the rows but those of without, whose pull fails.
+function writtenBy(rows, shown, without = []) {
+  const { body } = rows[shown - 1];
+  const qory = showing({ run: { id: 'run-9', number: 9 }, stage: { id: SHAPE },
+    verdict: { points: null, ...body, version: { id: `av_${shown}`, number: shown } } });
+  const root = pulled(rows.map((row, at) => [`av_${at + 1}`, row.stage || SHAPE]));
+  const file = path.join(root, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const [at, row] of rows.entries()) {
+    const listed = index.artifacts[1].versions[at];
+    listed.writer.workflow = row.workflow;
+    listed.cancelled = row.cancelled === true;
+    if (!without.includes(at + 1)) version(root, 'verdict', at + 1, 'verdict.json', row.body);
+  }
+  fs.writeFileSync(file, JSON.stringify(index));
+  const result = call({ cwd: tmp, env: qory.env, artifacts: [root], spawn: shSpawn(tmp) },
+    ['fixes']);
+  return { ...result, ran: fs.readFileSync(qory.args, 'utf8').split('\n').filter(Boolean) };
+}
+
+test('fixes keeps the points of a round until a later round of its stage, past the verdicts of ' +
+  'the workflows that build none', () => {
+  const passed = { verdict: 'passed' };
+  const asked = { workflow: 'review-implementation',
+    body: { verdict: CHANGES.verdict, points: CHANGES.points } };
+  const inBuild = { workflow: 'analyze-feedback', body: passed };
+  const alone = { ...inBuild, stage: 'st_feedback' };
+  const first = [`Fix first: ${END_FAILED}`, 'Checked the newest verdict of the work item: ' +
+    'changes-requested, so the round fixes 1 point first.'];
+  const none = ['Checked the newest verdict of the work item: passed, so no point comes first.'];
+  // Sorted in Build, then in its own process, whose verdict never is `verdict` of the item.
+  assert.deepEqual(writtenBy([asked, inBuild], 2).lines, first);
+  assert.deepEqual(writtenBy([asked, inBuild, alone], 2).lines, first);
+  // The same after its own process and those of the other two, then in Build again.
+  const others = ['resolve-conflicts', 'fix-failed-checks'].map((workflow) =>
+    ({ workflow, body: passed, stage: `st_${workflow}` }));
+  assert.deepEqual(writtenBy([asked, alone, ...others, inBuild], 5).lines, first);
+  // A verdict of a cancelled run is no round.
+  assert.deepEqual(writtenBy([asked, { workflow: 'implement-plan', body: passed,
+    cancelled: true }, inBuild], 3).lines, first);
+  // A later round of Build did the points, before or after the feedback was sorted again.
+  const built = { workflow: 'review-implementation', body: passed };
+  assert.deepEqual(writtenBy([asked, inBuild, alone, built], 4).lines, none);
+  assert.deepEqual(writtenBy([asked, inBuild, built, inBuild], 4).lines, none);
+  // The newest of the others is of a later stage: its points are not those of this stage.
+  const later = writtenBy([asked, { ...asked, stage: EXPLORE }, inBuild], 3);
+  assert.equal(later.lines.length, 1, later.out);
+  assert.match(later.lines[0], /from no version of verdict in index\.json with the stage/);
+  // Only analyze-feedback recorded a verdict.
+  assert.deepEqual(writtenBy([inBuild], 1).lines,
+    ['Checked the newest verdict of the work item: it has none, so no point comes first.']);
+  // A pull of the session fetched the newest version only, so fixes pulls the one it needs.
+  const unread = writtenBy([asked, inBuild], 2, [1]);
+  assert.deepEqual(unread.ran, ['work-item show', 'artifact pull verdict --version 1']);
+  assert.equal(unread.status, 3, unread.out);
+  assert.match(unread.out, /The newest verdict that has points for the round cannot be read: the pull of version 1 of verdict failed\./);
+});
+
 test('fixes cuts a point of more than 500 characters at 500, with ... at the end', () => {
   const text = `The end check after the run failed: ${'b'.repeat(470)}.`;
   assert.ok(text.length > 500);
@@ -15611,7 +15671,8 @@ test('registry: a fault of the registry is a crash of step and resume, with exit
   }
 });
 
-test('registry: starts, begin, panel, fixes and end outside a run do not load it', () => {
+test('registry: starts, begin, panel, fixes with no work item, and end outside a run do not ' +
+  'load it', () => {
   const plugin = brokenPlugin("throw new Error('boom');\n");
   const root = fixture();
   const deps = { cwd: tmp, artifacts: [root], plugin };

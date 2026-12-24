@@ -29,7 +29,7 @@ Each name links to the workflow's skill, in the folder `skills/workflow-<id>`.
 - Resolve conflicts: [Resolve conflicts][] resolves the conflicts of a merge of the base
   into the work item's branch.
 - Analyze feedback: [Analyze feedback][] sorts a person's feedback, once the work item has
-  reached Build.
+  reached Build. Build runs it first when feedback is open.
 - Fix failed checks: [Fix failed checks][] fixes the checks that failed on the change.
 - Update from base: merges the base into the work item's branch, with no workflow.
 
