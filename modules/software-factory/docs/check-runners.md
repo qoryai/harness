@@ -510,7 +510,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:294-308`, `:704-726`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:294-308`, `:707-729`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. HEAD descends
@@ -575,7 +575,7 @@ folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and t
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
 `--folder` (`skills/running-a-software-workflow/verbs/run.cjs:343-366`, `:382-384`, `:398`,
-`:1483-1493`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`:1486-1496`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

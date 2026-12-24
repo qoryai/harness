@@ -577,13 +577,14 @@ module.exports = (lib) => {
       ['The build ledger has no start commit of this checkout that HEAD descends from.']);
   }
 
-  // skipBase returns the commit whose skipped tests are none of the work, for the folder place of
-  // the run in the checkout here: startOf, or baseCommit of lib/git.cjs by the inputs.json at
-  // given, when it descends from startOf, as after a merge of the base between two sessions, or
-  // when the build ledger has no start commit, as in a session that merges the base. baseCommit is
-  // a commit of the target's history, so it has no skip that only the work made. The start of
-  // the session is no such commit: it has the skips of the work before, and lacks those that a
-  // merge brings in. It returns null when the checkout lacks the commit, or with no such commit.
+  // skipBase returns the commit whose skipped tests are none of the work, for the folder place
+  // of the run in the checkout here: startOf, or baseCommit of lib/git.cjs by the inputs.json
+  // of the harness home, or outside a run that at given, which an agent can write, when it
+  // descends from startOf, as after a merge of the base between two sessions, or when the build
+  // ledger has no start commit, as in a session that merges the base. baseCommit is a commit of
+  // the target's history, so it has no skip that only the work made. The start of the session
+  // is no such commit: it has the skips of the work before, and lacks those that a merge brings
+  // in. It returns null when the checkout lacks the commit, or with no such commit.
   // shortcut: on a person's change request, the skips that the person made before count as work
   // in resolve-conflicts and fix-failed-checks; a resolution that takes back a skip that the work
   // had removed passes as old; and when startOf has commits of the branch, a skip that a later
@@ -599,7 +600,9 @@ module.exports = (lib) => {
     };
     const first = known(() => startOf(io, read, here, place.name));
     const base = known(() => {
-      const start = starts.readStart(io.cwd, given, io.env, undefined, undefined, place.folder);
+      const home = starts.homeQory(io, 'run targeted');
+      const start = home ? starts.baseMembers(home, undefined, place.folder)
+        : starts.readStart(io.cwd, given, io.env, undefined, undefined, place.folder);
       return start.branchBase &&
         git.resolve(here.top, io.env, git.baseCommit(here.top, io.env, start));
     });

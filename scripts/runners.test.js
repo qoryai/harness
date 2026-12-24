@@ -12655,6 +12655,52 @@ function inFolder(from = checkout(null), plan = FOLDER_PLAN(), name = 'r-2') {
   return made;
 }
 
+test('run targeted: in a run, the home copy gives the base of the skipped tests, not the file of --inputs', () => {
+  // Catches: a file of --inputs with branch_base set to HEAD, by which a skip of the work is old.
+  const repo = skipRepo({ 'a.js': ['skip one'], 'b.js': ['pass two'] }, { 'b.js': ['skip two'] });
+  const { dir, start } = repo;
+  const own = noLedger(repo, { branch_base: branchBase(dir, sh(dir, 'rev-parse', 'HEAD')) });
+  const homeOf = (members) => inRun(JSON.stringify({ qory: { run_id: 'run_1', harness_extensions: {},
+    start_artifacts: '', ...members } })).env;
+  const env = homeOf({ branch_base: branchBase(dir, start) });
+  const run = (name, home) => repo.run([`tests/${name}`], { inputs: own, env: home });
+  const red = (got) => assert.deepEqual([got.status, got.lines[0]], [1, 'Remove the skip from the ' +
+    'skipped test, or end the step as failed.'], got.out);
+  // With no step, as in resolve-conflicts and fix-failed-checks.
+  const old = run('a.js', env);
+  assert.equal(old.status, 0, old.out);
+  assert.equal(lastRecord(dir).start_skips[0].commit, start);
+  red(run('b.js', env));
+  // A home copy with no base, or with a bad one, gives none, and the call still answers.
+  for (const members of [{}, { branch_base: 'main' }]) red(run('a.js', homeOf(members)));
+  // With a step, the start commit of the build ledger still counts.
+  ledgerAt(dir, start);
+  red(run('b.js', env));
+  assert.equal(run('a.js', homeOf({ branch_base: 'main' })).status, 0);
+});
+
+test('run targeted --folder: in a run, the skipped tests compare with the base of the folder\'s entry in the home copy', () => {
+  const repo = skipRepo({ 'a.js': ['skip one'], 'b.js': ['pass two'] }, { 'b.js': ['skip two'] });
+  const base = branchBase(repo.dir, repo.start);
+  const run = inFolder(repo.dir, FOLDER_PLAN(['| targeted | `node tool/marks.js` | `**` | ' +
+    '`out/junit.xml` | junit | none | repository: `package.json` |']));
+  const inputs = run.inputs({ harness_extensions: {} });
+  const { qory } = JSON.parse(fs.readFileSync(inputs, 'utf8'));
+  const targeted = (name, top, entry) => {
+    const home = inRun(JSON.stringify({ qory: { ...qory, run_id: 'run_1', ...top, change_requests:
+      qory.change_requests.map((one) => (one.name === 'r-2' ? { ...one, ...entry } : one)) } }));
+    return call(run.dir, ['run', 'targeted', `tests/${name}`, '--inputs', inputs, '--folder', 'r-2'],
+      { env: { ...home.env, FAKE_RAN: path.join(home.home, 'ran') } });
+  };
+  const old = targeted('a.js', {}, { branch_base: base });
+  assert.equal(old.status, 0, old.out);
+  const red = (got) => assert.deepEqual([got.status, got.lines[0]], [1, 'Remove the skip from the ' +
+    'skipped test, or end the step as failed.'], got.out);
+  red(targeted('b.js', {}, { branch_base: base }));
+  // The base of the working folder is none of the folder's.
+  red(targeted('a.js', { branch_base: base }, {}));
+});
+
 test('scope and freeze --folder: the Files of the folder judge its checkout, not those of the working folder', () => {
   const run = inFolder();
   const inputs = run.inputs();
