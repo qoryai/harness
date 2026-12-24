@@ -3600,6 +3600,106 @@ test('a relock with a newer plan passes the tool guard and the end check', () =>
     'changed. The plan\'s test command changed, so the run locked the checks again with it."');
 });
 
+// INSTALLED is the qory.commands of a run whose repository has an install command, and SERVED a
+// build plan with a serve row.
+const INSTALLED = { install: 'cd app && npm ci' };
+const SERVED = `${PLAN.replace('## Deliverables', 'App address: `http://localhost:3000/`\n\n' +
+  '## Deliverables')}| serve | \`npm start\` | none | none | none | none | repository: \`package.json\` |\n`;
+
+// staleSession returns { w, next, call, draft } of keptSession for SERVED and INSTALLED, whose
+// lock 1 has the app start of a lock from before start had the install.
+function staleSession() {
+  const w = work({ plan: SERVED });
+  const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+  inputs.qory.commands = INSTALLED;
+  fs.writeFileSync(w.inputs, JSON.stringify(inputs));
+  fs.writeFileSync(path.join(w.bin, 'push-inputs.json'), JSON.stringify({ qory: {
+    harness_extensions: {}, commands: INSTALLED } }));
+  const { next, call, draft } = keptSession(w);
+  const old = newest(w, 'acceptance-lock', 'acceptance-lock.json');
+  old.step_manifest.start = { command: 'npm start', port: 3000, minutes: 5 };
+  restore(w, 1, old);
+  fs.cpSync(w.store, next.artifacts, { recursive: true });
+  fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json'),
+    draft);
+  return { w, next, call, draft };
+}
+
+// relocksStart asserts that version 2 of the lock in the store of w has the checks of version 1
+// and the app start with the install.
+function relocksStart(w) {
+  assert.equal(locks(w), 2);
+  const [was, now] = [1, 2].map((number) => JSON.parse(read(w.store,
+    `acceptance-lock/main/v${number}`, 'acceptance-lock.json')));
+  assert.deepEqual(now.checks, was.checks);
+  assert.deepEqual(now.step_manifest.start, { command: '(cd app && npm ci) && npm start',
+    port: 3000, minutes: 60 });
+}
+
+test('a lock whose app start lacks the install is locked again once, with no agent', () => {
+  // Catches: a stored lock whose app never starts in Verify and that no round of Build
+  // replaces, a relock that asks for a review or runs a check, and one in each round.
+  const { w, next, call, draft } = staleSession();
+  const listed = call('changes');
+  assert.deepEqual(listed.lines, ['Commands to lock again: app start.',
+    'No criterion changed since acceptance-lock version 1.']);
+  const record = JSON.parse(read(next.repo, '.qory/build/changes.json'));
+  assert.deepEqual([record.mode, record.commands], ['none', ['app start']]);
+  const locked = call('lock', draft, '--inputs', next.inputs);
+  assert.equal(locked.status, 0, locked.out);
+  assert.match(locked.lines.at(-1), /^Locked 2 files in acceptance-lock: /);
+  assert.equal(fs.existsSync(path.join(next.artifacts, '.reports', 'runs')), false);
+  relocksStart(w);
+  assert.deepEqual(call('changes').lines, ['No criterion changed since acceptance-lock ' +
+    'version 2.']);
+  says(oneLine(section(WORKFLOW, 'Commands to lock again')), 'or after "Commands to lock ' +
+    'again: app start." with "No criterion changed. The run locked the checks again with the ' +
+    'app\'s new start command."');
+});
+
+test('a lock whose app start lacks the install is locked again after a Verify with no app', () => {
+  // Catches: a round after a Verify whose app did not start, which has a finding for each
+  // criterion, so that it takes no "Commands to lock again" and keeps the old start.
+  const { w, next, call, draft } = staleSession();
+  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
+    path.join(folder, 'open-findings.json'));
+  const findings = ['1', '2'].map((id) => ({ id: `f${id}`, stage: 'verify', severity: 'blocking',
+    state: 'open', source: { kind: 'reviewer', name: 'acceptance-verifier' }, disputed: false,
+    replies: [], quote: 'the export', point: `Acceptance criterion ac-${id} is not met.`,
+    problem: 'The app did not start.', fix: 'Make the app start.', proof: 'exit 1' }));
+  for (const file of opens) fs.writeFileSync(file, JSON.stringify({ round: 1, findings }));
+  try {
+    assert.equal(call('resume').status, 0);
+    const listed = call('changes').lines;
+    assert.equal(listed[0], 'Causes of the run: ac-1, ac-2.');
+    assert.deepEqual(listed.slice(-3), ['Checks to write: ac-1, ac-2.',
+      'Commands to lock again: app start.',
+      'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
+    // The causes in the files of the step run it again, as the skill lists.
+    const causes = path.join(next.artifacts, '.notes', 'check-causes.txt');
+    fs.mkdirSync(path.dirname(causes), { recursive: true });
+    fs.writeFileSync(causes, `${listed.slice(0, 3).join('\n')}\n`);
+    assert.equal(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
+      next.inputs, path.join(next.artifacts, 'acceptance-criteria/main/v1/' +
+        'acceptance-criteria.json'), path.join(next.artifacts,
+        'build-plan/main/v1/build-plan.md'), causes).lines[0],
+    'Run checks as pass 2: start its agent, then run step end.');
+    // The writer keeps both checks, and the review of the draft is clean.
+    const kept = report(next, 'acceptance-check-writer-1', 'What you read:\n- a\n\nFiles:\n' +
+      '- acceptance-lock.json\n\nChecks:\n- ac-1: kept: the finding is about the app start\n' +
+      '- ac-2: kept: the finding is about the app start\n\ndone\n');
+    assert.equal(call('report', 'acceptance-check-writer', kept).status, 0);
+    const asked = call('lock', draft, '--inputs', next.inputs);
+    assert.equal(asked.lines[0], 'Start check-reviewer on acceptance-lock.json, then lock again.');
+    const locked = reviewedLock(next, call, draft);
+    assert.equal(locked.status, 0, locked.out);
+    assert.match(locked.lines.at(-1), /^Locked 2 files in acceptance-lock: /);
+    relocksStart(w);
+  } finally {
+    for (const file of opens) fs.rmSync(file, { force: true });
+  }
+});
+
 test('a relock with one changed command ends with a lock after one run of that check', () => {
   // Catches: a kept check locked with a new command and the failed_with of the old one, a
   // relock stopped for want of that run, and a run of a check whose command stays.

@@ -5981,6 +5981,119 @@ test('lock --verify finds a changed app start, and takes it as written without t
   exitsWith(verify(root, work, [], verifyOf(root, work).qory), 0);
 });
 
+// SERVED_SET is a run whose repository installs in a folder below its top and whose harness
+// fetches a test tool, with limits other than the defaults.
+const SERVED_SET = { commands: { install: 'cd app && npm ci' }, fetch: ['tool fetch'],
+  settings: { command_limits_minutes: { full_suite: 30, targeted_checks: 7 } } };
+const SERVED_START = { command: '(cd app && npm ci) && npm start', port: 3000, minutes: 30 };
+
+// servedLock returns { work, doc, old } of a run with SERVED_SET: doc is the lock that lock
+// writes in the working folder work, and old that lock as it was before start had the install.
+function servedLock() {
+  const { work, commit } = installWork();
+  const root = servedRoot();
+  const result = lock(root, work, { ...DRAFT, commit }, installRun(root, work, SERVED_SET));
+  exitsWith(result, 0);
+  const doc = readJson(result.file);
+  const old = clone(doc);
+  old.step_manifest.start = { command: 'npm start', port: 3000, minutes: 7 };
+  return { work, doc, old };
+}
+
+test('lock installs before the app start, with the full-suite limit, and not without an install',
+  () => {
+    // Catches: an app that starts in a fresh copy with no packages, a cd of the install that
+    // moves the serve command, the fetch of the test tool in the app start, and a start that
+    // stops an install at the targeted-check limit.
+    const { work, commit } = installWork();
+    const run = (options) => {
+      const root = servedRoot();
+      return lock(root, work, { ...DRAFT, commit }, installRun(root, work, options));
+    };
+    const startOf = (options) => {
+      const result = run(options);
+      exitsWith(result, 0);
+      return readJson(result.file).step_manifest.start;
+    };
+    assert.deepEqual(startOf(SERVED_SET), SERVED_START);
+    assert.deepEqual(startOf({ ...SERVED_SET, commands: { test: 'npm test' } }),
+      { command: 'npm start', port: 3000, minutes: 7 });
+    // The install alone fits the 1000 characters of a command, and the start does not.
+    const long = run({ commands: { install: 'x'.repeat(995) } });
+    exitsWith(long, 3);
+    assert.deepEqual(long.lines, ['Cut /start/command of the step manifest to at most 1000 ' +
+      'characters.', '  It has 1010.', 'Checked nothing: the lock could not read its input.']);
+  });
+
+test('lock --verify takes an app start with and without the install, in Build and in Verify', () => {
+  // Catches: a Verify that refuses each lock from before the install was in start, so that it
+  // records no finding and the work item never returns to Build for a new lock; and a start
+  // of another command that passes with them.
+  const { work, doc, old } = servedLock();
+  const inBuild = (one) => {
+    const server = stored(servedRoot(), 1, one);
+    return verify(server, work, [], installRun(server, work, { ...SERVED_SET,
+      pulls: { server, store: next('store') } }));
+  };
+  // inVerify verifies one in a session of Verify, whose start pulled the build plan or none.
+  const inVerify = (one, plan) => {
+    const root = stored(servedRoot(), 1, one);
+    const { qory } = verifyOf(root, work);
+    const file = path.join(qory.env.QORY_HARNESS_HOME, 'inputs.json');
+    const data = readJson(file);
+    Object.assign(data.qory, { commands: SERVED_SET.commands, fetch: SERVED_SET.fetch,
+      harness_extensions: { 'software-factory': SERVED_SET.settings },
+      ...(plan ? { start_artifacts: root } : {}) });
+    writeJson(file, data);
+    return verify(root, work, [], qory);
+  };
+  for (const one of [doc, old]) {
+    exitsWith(inBuild(one), 0);
+    exitsWith(inVerify(one, true), 0);
+    exitsWith(inVerify(one, false), 0);
+  }
+  const forged = clone(doc);
+  forged.step_manifest.start.command = '(npm ci) && npm start';
+  for (const result of [inBuild(forged), inVerify(forged, true)]) {
+    exitsWith(result, 1);
+    assert.equal(result.lines[1], '  /start/command is "(npm ci) && npm start", and the lock ' +
+      'and build-plan version 1 give "(cd app && npm ci) && npm start".');
+  }
+});
+
+test('the push of a relock takes the app start with the install, and no other command or limit',
+  () => {
+    // Catches: a relock that keeps the start without the install, another command in it, or
+    // minutes above the full-suite limit; and a push of a start with an image resolver that
+    // stops because its folder is no checkout.
+    const { doc, old } = servedLock();
+    const inputs = inputsWith(SERVED_SET.commands, SERVED_SET.settings);
+    const data = readJson(inputs);
+    data.qory.fetch = SERVED_SET.fetch;
+    writeJson(inputs, data);
+    const pushOne = (edit) => {
+      const one = clone(doc);
+      edit(one.step_manifest.start);
+      const files = next('files');
+      writeJson(path.join(files, 'acceptance-lock.json'), one);
+      // The newest lock differs from each, so that the push checks a relock.
+      const newest = clone(old);
+      newest.step_manifest.start.minutes = 6;
+      return call({ cwd: pushStore(stored(servedRoot(), 1, newest), false,
+        servedText('http://localhost:3000/')), artifacts: [] }, ['push', 'acceptance-lock',
+        '--inputs', inputs, path.join(files, 'acceptance-lock.json')]);
+    };
+    exitsWith(pushOne(() => {}), 0);
+    exitsWith(pushOne((start) => { start.resolve = RESOLVER; }), 0);
+    for (const edit of [(start) => Object.assign(start, old.step_manifest.start),
+      (start) => { start.command = '(npm ci) && npm start'; },
+      (start) => { start.minutes = 31; }, (start) => { start.resolve = 'sh resolve.sh'; }]) {
+      const result = pushOne(edit);
+      exitsWith(result, 1);
+      assert.equal(result.lines[0], MANIFEST);
+    }
+  });
+
 test('lock writes the step film with demo scenarios and an app, and only film has harness and variables', () => {
   // Catches: a lock of Build with demo scenarios that films nothing in Verify, a step film with
   // no app to film, and a check of the lock that gets the harness home.
