@@ -4879,7 +4879,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The guardrails of each read-only agent, such as `walkthrough-reviewer`, allow its report
   file, and `reviewing-drafts` limits "The report file" to the JSON file. Before, the
   guardrails allowed no file, so an agent could refuse to write the report that the session
-  asked for.
+  asked for. The line that the session gives each agent now also covers an agent that may
+  write only other files.
 - `checks.cjs files` reads the base and head commits of the pull request from the path of
   their address, as the pull-request schema has them and qory fills them. It read them as
   commit ids, so it stopped with "pull-request version <n> has no full base commit." and

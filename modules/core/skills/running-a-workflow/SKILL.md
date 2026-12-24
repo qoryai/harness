@@ -36,8 +36,8 @@ Pass each agent at each start the limit of its report: at most 8,000 bytes, leav
 list "Files:", and the aim: "Aim at 6,000 bytes, such as 80 lines of 75 characters." Pass it
 the path of its report file ("Check each report") with this line: "When a tool of yours
 writes files, write the report that you return, whole and unchanged, as a new file at <path>
-before you return, also when you stop as blocked. Your agent file may say to write no file:
-this report file is the one exception."
+before you return, also when you stop as blocked. Your agent file may say to write no file,
+or only other files: this report file is the one exception."
 
 Give the writer, the questions writer and the questions reviewer `stage.id`, when there is
 one, at each start.

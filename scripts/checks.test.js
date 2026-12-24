@@ -11374,8 +11374,8 @@ test('report: the agent writes its report file, or the session copies the report
     const text = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
     const line = '"When a tool of yours writes files, write the report that you return, whole ' +
       'and unchanged, as a new file at <path> before you return, also when you stop as ' +
-      'blocked. Your agent file may say to write no file: this report file is the one ' +
-      'exception."';
+      'blocked. Your agent file may say to write no file, or only other files: this report ' +
+      'file is the one exception."';
     for (const file of ['core/skills/running-a-workflow/SKILL.md',
       'software-factory/skills/workflow-analyze-request/SKILL.md']) {
       const skill = text(file);

@@ -2775,7 +2775,8 @@ test('the skill makes the walkthrough after the push of the verification', () =>
     '`<skill folder>/checks.cjs starts <run> verify-implementation-1-walkthrough-reviewer 2`',
     '${qory:agents/walkthrough-reviewer}',
     '5. When the last line of the report is `clean`, go to 7.',
-    '6. The findings of a round:', '- 6a, after round 1:', '- 6b, after round 2, the removal:',
+    '6. The findings of a round:', '- 6a, after round 1:',
+    "- 6b, after round 2, the removal, also after the reviewer's last start:",
     '7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`.');
   assert.ok(steps.includes('Round 1 is the first write of `walkthrough.md`, and round 2 the ' +
     'write after its findings.'));
