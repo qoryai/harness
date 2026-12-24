@@ -29,12 +29,12 @@ const SUPERVISOR = path.join(__dirname, 'supervise.cjs');
 // The cap of a Bash call of Claude Code, BASH_MAX_TIMEOUT_MS, which qory sets, and the
 // reserve before it: every command of a call stops RESERVE_MS before the cap, so the verb
 // still writes its record and its red line. The wait for the supervisor adds WAIT_MS to
-// the limit of its command, so that the supervisor, which stops the command with SIGTERM
-// and 5 seconds later SIGKILL, stops it first; the wait ends within the reserve, so the
-// reserve covers both.
+// the limit of its command, so that the supervisor, which stops the command with SIGINT for
+// some test tools, 5 seconds later SIGTERM and 5 seconds later SIGKILL, stops it first; the
+// wait ends within the reserve, so the reserve covers both.
 const CAP_MS = 60 * 60 * 1000;
 const RESERVE_MS = 60 * 1000;
-const WAIT_MS = 10 * 1000;
+const WAIT_MS = 15 * 1000;
 // The most files, or tests with a rerun template, that run once more alone, and the most bytes
 // of a result file that the check reads.
 const MAX_RERUNS = 10;
@@ -108,10 +108,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
 
   // execute runs command with paths, or with args as its positional parameters, in cwd for at
   // most limitMs, with its output in log, as lib/supervise.cjs takes them. proc replaces
-  // /proc, the process table that the supervisor reads, only in a test.
-  function execute({ cwd, command, paths, args, limitMs, log, env, proc }) {
+  // /proc, the process table that the supervisor reads, only in a test. With interrupt true, a
+  // command that reaches limitMs gets SIGINT first.
+  function execute({ cwd, command, paths, args, limitMs, log, env, proc, interrupt }) {
     const ran = childProcess.spawnSync(process.execPath, [SUPERVISOR], {
-      input: JSON.stringify({ command, paths, args, cwd, limitMs, log, proc }), env,
+      input: JSON.stringify({ command, paths, args, cwd, limitMs, log, proc, interrupt }), env,
       encoding: 'utf8',
       timeout: limitMs + WAIT_MS, killSignal: 'SIGTERM',
     });
@@ -135,6 +136,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       return null;
     }
   }
+
+  // freshOf returns after, the stamp of a file after a run, or null when the run did not write it.
+  const freshOf = (before, after) => (after &&
+    (!before || after.time !== before.time || after.sha256 !== before.sha256) ? after : null);
 
   // The finding of each fault of a run, each a list of the entries of a record with its fix
   // first: planWords for the command of a kind, with key the key of its limit and file the
@@ -297,9 +302,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const { formats, readerOf } = readers.readersOf(plugin);
     const reader = readerOf(format);
     if (!reader) return unknown(words.noReader(format, formats));
-    const fresh = after &&
-      (!before || after.time !== before.time || after.sha256 !== before.sha256);
-    if (!fresh) return unknown(words.noFile(resultFile));
+    if (!freshOf(before, after)) return unknown(words.noFile(resultFile));
     const all = reader.counts(after.text);
     if (!all) return unknown(words.noSuite(resultFile, reader));
     if (all.mismatch) return unknown(words.mismatch(resultFile, all.mismatch, reader), all);
@@ -349,28 +352,42 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       mismatch: null };
   }
 
-  // passedFiles returns the files of tests, the paths of a stopped run, whose tests all passed
-  // before the stop, as log, the output of the run, shows them: a tool prints a line for each
-  // file that ended with every test passed, and passed_file of its row of check-commands.json
-  // matches that line. The row is one with command, the command of the run before it is filled.
-  // It returns [] for a tool whose output shows only single tests, such as Playwright: a passed
-  // test does not show that its file has no other test. plugin is the plugin folder.
-  function passedFiles({ plugin, command, log, cwd, tests }) {
-    const output = regular(log, MAX_RESULT_BYTES);
-    if (!output) return [];
-    let patterns;
+  // offeredRows returns the targeted rows of check-commands.json with command, the command of a
+  // run before it is filled, or [] when a check-commands.json has a fault. plugin is the plugin
+  // folder.
+  function offeredRows(plugin, command) {
     try {
-      patterns = require('./check-commands.cjs')(lib).moduleRows(plugin)
+      return require('./check-commands.cjs')(lib).moduleRows(plugin)
         .flatMap(({ rows }) => rows)
-        .filter((row) => row.kind === 'targeted' && row.passed_file && row.command === command)
-        .map((row) => new RegExp(row.passed_file, 'u'));
+        .filter((row) => row.kind === 'targeted' && row.command === command);
     } catch {
-      // A check-commands.json with a fault: the time-out stays the finding.
       return [];
     }
-    const passed = new Set(stripVTControlCharacters(output.toString('utf8')).split(/\r?\n/)
-      .flatMap((line) => patterns.map((pattern) => pattern.exec(line)))
-      .map((found) => found && relative(cwd, found[1])));
+  }
+
+  // passedFiles returns the files of tests, the paths of a stopped run, whose tests all passed
+  // before the stop. rows are the rows of offeredRows. A row with unrun_listed has a tool whose
+  // result file also lists the tests that did not run, so a file passed when cases, the testcases
+  // of that file, all did; fileOf returns the file of a testcase. A row with passed_file has a tool
+  // that writes no result file when it is stopped and prints a line for each file that passed,
+  // which passed_file matches in log, the output of the run. For any other tool it returns [],
+  // as a passed test does not show that its file has no other test.
+  function passedFiles({ rows, cases, fileOf, log, cwd, tests }) {
+    const passed = new Set();
+    if (rows.some((row) => row.unrun_listed)) {
+      const open = new Set(cases.filter((one) => one.state !== 'passed').map(fileOf));
+      for (const file of cases.map(fileOf)) if (!open.has(file)) passed.add(file);
+    }
+    const patterns = rows.filter((row) => row.passed_file)
+      .map((row) => new RegExp(row.passed_file, 'u'));
+    const output = patterns.length ? regular(log, MAX_RESULT_BYTES) : null;
+    for (const line of output
+      ? stripVTControlCharacters(output.toString('utf8')).split(/\r?\n/) : []) {
+      for (const pattern of patterns) {
+        const found = pattern.exec(line);
+        if (found) passed.add(relative(cwd, found[1]));
+      }
+    }
     return tests.filter((one) => passed.has(one));
   }
 
@@ -407,21 +424,40 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const values = secrets.secretValues(env);
     const shown = (file) => quote(secrets.shown(file, values));
     const file = path.join(cwd, resultFile);
+    const rows = offeredRows(plugin, command);
+    const interrupt = rows.some((row) => row.unrun_listed);
     // once runs text, a filled command, with args as its positional parameters, if any.
     const once = (text, at, args = undefined) => {
       const log = logOf(at);
       const before = stamp(file);
       const limitMs = Math.max(deadline - Date.now(), 1);
-      const result = execute({ cwd, command: text, paths: [], args, limitMs, log, env, proc });
-      return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
-        minutes, capped, only: inFile, secretsOf: () => values, plugin, words }) };
+      const result = execute({ cwd, command: text, paths: [], args, limitMs, log, env, proc,
+        interrupt });
+      const after = stamp(file);
+      return { result, log, written: freshOf(before, after), ...judge({ result, before, after,
+        resultFile, format, minutes, capped, only: inFile, secretsOf: () => values, plugin,
+        words }) };
+    };
+    // fileOf returns the file of a test below cwd: its file in the result file, else its
+    // classname as vitest writes it, a path of tests, or as playwright writes it, the end of
+    // the one path of tests that ends in it.
+    const fileOf = (test) => {
+      if (test.file) return relative(cwd, test.file);
+      const named = relative(cwd, test.classname);
+      if (!named || tests.includes(named)) return named;
+      const ends = tests.filter((one) => one.endsWith(`/${named}`));
+      return ends.length === 1 ? ends[0] : null;
     };
     const first = once(lib.fill(command, given), 0);
     const out = { ...first, reruns: [], logs: [first.log],
       timedOut: Boolean(first.result.timedOut) };
     if (first.result.timedOut) {
-      const passed = passedFiles({ plugin, command, log: first.log, cwd, tests });
-      if (passed.length) {
+      const reader = interrupt && first.written && readers.readersOf(plugin).readerOf(format);
+      const counts = reader && reader.counts(first.written.text);
+      const passed = passedFiles({ rows, cases: counts && !counts.mismatch ? counts.cases : [],
+        fileOf, log: first.log, cwd, tests });
+      // With every file passed, the stop came after the tests, and no file is left to run.
+      if (passed.length && passed.length < tests.length) {
         return Object.assign(out, found([[...first.findings[0],
           `Leave out ${passed.length === 1 ? 'this file' : 'these files'}: each test passed ` +
           'before the stop.', ...passed.map(shown)]]));
@@ -436,16 +472,6 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const finish = (findings) => Object.assign(out, found(findings));
     const noRerun = (why) => finish([...first.findings,
       ['Fix each failed test: none ran again alone.', why]]);
-    // fileOf returns the file of a failed test below cwd: its file in the result file, else its
-    // classname as vitest writes it, a path of tests, or as playwright writes it, the end of
-    // the one path of tests that ends in it.
-    const fileOf = (test) => {
-      if (test.file) return relative(cwd, test.file);
-      const named = relative(cwd, test.classname);
-      if (!named || tests.includes(named)) return named;
-      const ends = tests.filter((one) => one.endsWith(`/${named}`));
-      return ends.length === 1 ? ends[0] : null;
-    };
     const outside = 'The result file has a failed test in a file that is not a path of the ' +
       'run, or that git does not track.';
     // runs lists each run alone: { name, tests, text, args }, with name its file or the name of
