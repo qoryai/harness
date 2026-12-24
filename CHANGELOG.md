@@ -2955,6 +2955,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- An open comment on a change request of the work item reaches the next Build run, also when
+  no member clicked it (1340 (a)). It needs a Qory Apiary that gives a run those comments,
+  with `acted_by`.
+  - Build starts with `analyze-feedback` on new feedback, on both tracks. It ends `passed`
+    there, and the workflows after it build the fixes: `checks.cjs feedback build` prints
+    "Build: not needed" in a stage with the output `build-report`.
+  - The points of a `changes-requested` round of Build stay until a later round of Build does
+    them: `checks.cjs fixes`, `checks.cjs changes` and the causes of `step begin checks`
+    leave out the verdicts of the workflows that a skill lists under `keeps_points`, which
+    are `analyze-feedback`, `resolve-conflicts` and `fix-failed-checks`.
+  - A criterion id in the double-quoted words of a finding or a point lets no run write the
+    locked check of that criterion again.
+  - The source of such a comment in `feedback` has `acted_by`: the member who clicked it, or
+    null. A note with no `acted_by` counts as null.
+  - A comment that no member clicked changes no criterion by itself. The check of `feedback`
+    refuses each point but a `question` that adds, changes or removes a criterion for it, and
+    reads `acted_by` from the note, not from the draft. A clicked comment works as before.
 - On the fast track, Build runs `write-acceptance-checks` too: it locks a check of each
   `Tests` criterion of the approved criteria, and Verify runs those checks. A fast-track
   proposal's criteria may have the check `Tests`, with a `targeted` row. Explore's end
@@ -3095,8 +3112,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     most twice before a member is asked (1242 (a)).
   - The copy of qory's `process.schema.json` gives `round_limit` the default 2, as qory's
     does from `dc7435a0` (1242 (a)).
-  - Build has no loop of `analyze-feedback`: new feedback starts Analyze feedback, so one
-    feedback starts one run. Its stage reads Build's inputs, none of them required.
+  - A member's new feedback starts Analyze feedback. Its stage reads Build's inputs, none of
+    them required.
   - Build, Verify and the stage of Analyze feedback have `shared_run: true`, since the run
     contract no longer marks every stage from the work stage on.
   - `schemas/process.schema.json` of `running-a-software-workflow` is the schema of the

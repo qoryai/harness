@@ -112,6 +112,11 @@ begin` gets the feedback as one more file, so a done plan does not replay.
   question to a member: this route changes no demo scenario. So does a comment on a criterion
   whose change by a run a member undid. A note with an id keeps `analyze-feedback`'s version
   with `--decision`.
+- A comment on the change request that no member clicked has `"acted_by": null` in its
+  source, and changes no criterion by itself: the check of `feedback` takes no `fix` and no
+  `criterion-change` of the criteria for it, only a `question` to a member (`strangers` in
+  `skills/running-a-software-workflow/types/feedback.cjs`). The check reads `acted_by` from
+  the note, never from the draft.
 - The line comes until Build built the point, or the newest questions have a later word on
   the criterion than the comment: a run's record of a change of its words, also one that a
   member undid, or a member's answer to a question about it. So an applied or undone
@@ -126,9 +131,10 @@ begin` gets the feedback as one more file, so a done plan does not replay.
 "Fix first:" line to the planner and the plan reviewer
 (`skills/workflow-plan-implementation/SKILL.md`, step 1). Those lines are the `run_again`
 points of the newest verdict when it is `changes-requested` of Build, such as the review
-findings that stopped the push of the plan. The verdict of `analyze-feedback` is of its
-own stage and has no points, so a point of the feedback reaches the planner through
-`changes`, not through `fixes`.
+findings that stopped the push of the plan. `fixes` and `changes` leave out the verdicts of
+`analyze-feedback`, `resolve-conflicts` and `fix-failed-checks`, which build none of those
+points. `analyze-feedback` ends `passed` in Build, so a point of the feedback reaches the
+planner through `changes`, not through `fixes`.
 
 A member who picks "Undo this change" on such a record gets the approved words back. In the
 next run, `analyze-feedback` sorts the pick as a change of that criterion, when the run of
@@ -152,8 +158,8 @@ After the undo, no record opens that criterion again
 planner reports it as blocked when it still cannot be built, and the run asks. A member's
 tick or answer still opens it.
 
-The member's new answer reaches Analyze feedback as feedback
-(`docs/process.md:256-261`). When no criterion changed since the acceptance lock,
+The member's new answer reaches `analyze-feedback` as feedback (`docs/process.md`,
+"Feedback"). When no criterion changed since the acceptance lock,
 `plan-implementation` plans nothing
 (`skills/workflow-plan-implementation/SKILL.md:257-261`), so the plan does not change for
 the new answer.

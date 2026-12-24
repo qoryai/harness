@@ -1598,22 +1598,36 @@ test('the round after a step checks that failed with its lock stored does the ch
       kind: 'escalation', stage_id: 'st_build', by: { name: 'Dana' }, note: null,
       resolution: 'accepted', criteria: [], artifact_version_id: null,
       at: '2099-01-01T00:00:00Z', ...change }] });
-    const inWall = (next, item = POINTS) => {
+    // With sorted, analyze-feedback recorded passed in Build after that verdict.
+    const SORTED = { stage: { id: 'st_build' }, verdict: { verdict: 'passed', points: null,
+      version: { id: 'av_v10' } } };
+    const inWall = (next, item = POINTS, sorted = false) => {
       // changes pulls, so the store lists the verdict too.
       const files = [next.artifacts, next.store].map((folder) => path.join(folder, 'index.json'));
       const texts = files.map((file) => fs.readFileSync(file, 'utf8'));
       for (const [at, file] of files.entries()) {
         const index = JSON.parse(texts[at]);
-        index.artifacts.push({ type: 'verdict', name: 'main', newest_version: 1,
+        index.artifacts.push({ type: 'verdict', name: 'main', newest_version: sorted ? 2 : 1,
           approved_version: null,
-          versions: [{ id: 'av_v9', number: 1, stage_id: 'st_build' }] });
+          versions: [{ id: 'av_v9', number: 1, stage_id: 'st_build' },
+            ...(sorted ? [{ id: 'av_v10', number: 2, stage_id: 'st_build',
+              writer: { kind: 'run', run_id: 'run_2', workflow: 'analyze-feedback' } }] : [])] });
         fs.writeFileSync(file, JSON.stringify(index));
+        if (sorted) {
+          const body = path.join(path.dirname(file), 'verdict', 'main', 'v1', 'verdict.json');
+          fs.mkdirSync(path.dirname(body), { recursive: true });
+          fs.writeFileSync(body, JSON.stringify({ verdict: POINTS.verdict.verdict,
+            points: POINTS.verdict.points }));
+        }
       }
       const spawn = (program, args, options) => (args.join(' ') === 'work-item show'
         ? { status: 0, stdout: JSON.stringify(item), stderr: '' }
         : viaSh(program, args, options));
       const { lines } = session(next, { walled: () => true, spawn })('changes');
-      for (const [at, file] of files.entries()) fs.writeFileSync(file, texts[at]);
+      for (const [at, file] of files.entries()) {
+        fs.writeFileSync(file, texts[at]);
+        fs.rmSync(path.join(path.dirname(file), 'verdict'), { recursive: true, force: true });
+      }
       return lines;
     };
     const round = (state, items = []) => {
@@ -1633,6 +1647,7 @@ test('the round after a step checks that failed with its lock stored does the ch
       const call = session(next);
       const lines = call('changes').lines;
       const walled = inWall(next);
+      const sorted = inWall(next, SORTED, true);
       const notes = items.map((item) => inWall(next, item));
       const resumed = call('resume');
       assert.equal(resumed.status, 0, resumed.out);
@@ -1642,7 +1657,7 @@ test('the round after a step checks that failed with its lock stored does the ch
         path.join(next.artifacts, 'build-plan/main/v1/build-plan.md'));
       const input = path.join(next.artifacts, '.reports', 'rewrites', call.run, '0',
         'input.json');
-      return { lines, walled, notes, begun, next, call, input: fs.existsSync(input)
+      return { lines, walled, sorted, notes, begun, next, call, input: fs.existsSync(input)
         ? JSON.parse(fs.readFileSync(input, 'utf8')) : null };
     };
     // two has two notes of the stage after the step: first, at an earlier time, and last.
@@ -1664,6 +1679,8 @@ test('the round after a step checks that failed with its lock stored does the ch
       'Fix first: The check of AC-2 reads no header line.',
       'Fix first: The run pushed acceptance lock with review findings left.',
       failed.lines[1], 'Checks to write: ac-1, ac-2.', failed.lines[3]]);
+    // A later verdict of analyze-feedback in Build leaves those points.
+    assert.deepEqual(failed.sorted, failed.walled);
     // A member accepted the escalation of the failed step: its checks are no cause. A note
     // with no accept, of another stage, from before the step ended or of another kind, and
     // a work item with no notes, leave them causes.

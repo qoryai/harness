@@ -46,7 +46,7 @@ Give the line "Working folder: read" at each start of the developer.
    finding.
 4. Run `<skill folder>/checks.cjs feedback points`. Each line `Fix first: p<N>: <change>` is
    one open point of feedback, and the line after it, `Words of p<N>: <words>`, has the
-   words of the member. With 2 or 3, end as "Failures" lists for the checks script. With a
+   words of the person. With 2 or 3, end as "Failures" lists for the checks script. With a
    point, the file of the points is `<folder>/feedback/main/v<F>/feedback.json`, where `<F>`
    is the largest `number` of the versions of `feedback` in `<folder>/index.json` with no
    `cancelled` set to `true`.

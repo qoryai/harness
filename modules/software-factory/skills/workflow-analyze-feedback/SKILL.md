@@ -13,8 +13,8 @@ ${qory:skills/running-a-software-workflow}. There, `<output>` is `feedback`, `<w
 nothing and end the session with "The run could not load the rules it needs, so it pushed
 no feedback.", after you write it as `{"reason": "<the line>", "module":
 "<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox` of
-the input file when that is an absolute path. The stage has this one workflow and no loop,
-so an end through "Points" records `escalate`.
+the input file when that is an absolute path. No loop runs this workflow, so an end through
+"Points" records `escalate`.
 
 `<folder>` is the artifact folder that the pull prints. `<skill folder>` is the folder of
 the skill `running-a-workflow`, not the folder of this skill.
@@ -26,9 +26,9 @@ the scenario writer, the questions writer and the reply writer.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. When its `stage.id` is null and
-   `<skill folder>/checks.cjs stage-ids` prints a line "Stage:", do "The start of the work"
-   in place of steps 2 to 10.
+1. Pull, then run `<qory> work-item show`, and no `checks.cjs fixes`. When its `stage.id`
+   is null and `<skill folder>/checks.cjs stage-ids` prints a line "Stage:", do "The start
+   of the work" in place of steps 2 to 10.
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, each followed by lines such as "Words of <id>: <words>", and a last line that
    starts with "Open feedback:".
