@@ -813,8 +813,8 @@ test('process.yaml declares the tracks standard and fast-track, and Explore\'s g
   assert.equal(declared[1].replace(/\s+/g, ' ').trim(),
     '- id: standard name: Standard description: Spec, plan, build, tests and review. ' +
     '- id: fast-track name: Fast track description: A small change to a text or the look. ' +
-    'hint: Colour, spacing and the like, keeping what the product does. Skips Shape and ' +
-    'Verify\'s run, with one short review.');
+    'hint: Colour, spacing and the like, keeping what the product does. Skips Shape, with ' +
+    'one short review.');
   const gates = yaml.split('\n').filter((line) => /^ {10}gate: /.test(line));
   // Build's gate has kind none: Qory Apiary records its approval with no member. So do the
   // one stages of Resolve conflicts, Analyze feedback, Fix failed checks and Update from base,
@@ -1024,10 +1024,11 @@ function stagesOf(yaml) {
 // Deliver, as process.yaml writes it, is 4 spaces deeper than a stage of a v1 document.
 const deeper = (text) => text.replace(/^(?=.)/gm, '    ');
 
-// On the fast track, Verify runs nothing: record-demos has no demo scenarios to read, and
-// verify-implementation has the condition. Its required output has the same condition, so the stage
-// fails no check and waits at its gate for a member. The spec and the criteria, which Shape
-// did not make, have it too, so the stage does not wait for them.
+// On the fast track, record-demos has no demo scenarios to read, and Verify judges the criteria
+// of the proposal with verify-implementation and its review, which push the required
+// verification (1333). The spec and the criteria, which Shape did not make, have the
+// condition, so the stage does not wait for them: a fast-track item from before Explore wrote
+// criteria has none.
 test('Verify runs its three workflows in one run, on outputs of the stages before it', () => {
   const { Explore, Shape, Build, Verify } = stagesOf(fs.readFileSync(PROCESS, 'utf8'));
   const text = [
@@ -1035,8 +1036,7 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
     'checks from Build, and mark each acceptance criterion Met, Not met, or yours to',
     'judge. When Verify finds a failure, the work item returns to Build, at most 2',
     'times for the same failure. The stage changes no code. It ends with the',
-    'verification and the recorded demos. On the Fast track, no agent runs here: you',
-    'check and approve the change.']
+    'verification and the recorded demos. On the Fast track, no demos are recorded.']
     .map((line) => `        ${line}\n`).join('');
   // A save in Qory Apiary fails for a description of more than 500 characters.
   assert.ok(text.replace(/\s+/g, ' ').trim().length <= 500);
@@ -1046,16 +1046,15 @@ test('Verify runs its three workflows in one run, on outputs of the stages befor
   const inputs = [item(true)('pull-request'), ...['spec', 'acceptance-criteria'].map(standard),
     ...['acceptance-lock', 'build-ledger', 'build-plan', 'demo-scenarios', 'demo-script']
       .map(item(false))].join('');
-  const outputs = [standard('verification'), ...['demo-evidence', 'demo-video', 'screenshot',
+  const outputs = [item(true)('verification'), ...['demo-evidence', 'demo-video', 'screenshot',
     'walkthrough'].map(item(false))].join('');
   assert.equal(Verify, deeper('    - id: st_m1mqbeywdg\n      name: Verify\n' +
     `      description: >-\n${text}      shared_run: true\n      inputs:\n${inputs}      sequence:\n` +
     '        - workflow: record-demos\n          return: {stage: st_6ns22c4pav, limit: 2}\n' +
     '          when: {input: demo-scenarios}\n' +
-    `        - workflow: verify-implementation\n${UNLESS}` +
+    '        - workflow: verify-implementation\n' +
     '        - workflow: review-verification\n' +
     '          return: {stage: st_6ns22c4pav, limit: 2}\n' +
-    `${UNLESS}` +
     `      outputs:\n${outputs}      gate: {kind: person, approvers: members}\n`));
   // Each input is an output of an earlier stage, and the return is to an earlier stage.
   const earlier = [Explore, Shape, Build].flatMap((stage) =>
@@ -1081,10 +1080,12 @@ test('qory-module.yaml has a push check per type, with the types that each check
     'pull-request': null,
     'build-plan': 'acceptance-criteria, acceptance-lock, questions, build-ledger',
     'build-report': null,
-    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, questions',
+    // The lock of the fast track follows the approved proposal (1333).
+    'build-ledger': null, 'acceptance-lock': 'acceptance-criteria, build-plan, proposal, questions',
     'demo-script': 'demo-scenarios, build-ledger', 'demo-evidence': 'demo-script',
     'demo-video': 'demo-script', screenshot: 'demo-script',
-    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, demo-scenarios',
+    verification: 'acceptance-criteria, acceptance-lock, questions, demo-evidence, ' +
+      'demo-scenarios,\n      build-ledger, screenshot',
     walkthrough: null,
     feedback: 'acceptance-criteria, questions',
   };
@@ -1536,10 +1537,10 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
     // none. The new checks fail by design, so no full suite runs after write-acceptance-checks.
     ...['plan-implementation', 'write-acceptance-checks'].flatMap((workflow) => ['        - loop:',
       '            rounds: 2', '            body:', `              - workflow: ${workflow}`,
-      ...(workflow === 'plan-implementation' ? []
+      // The checks run on both tracks.
+      ...(workflow === 'plan-implementation' ? ['          unless: {track: fast-track}']
         : ['                return: {stage: st_6ns22c4pav, limit: 2}',
-          '                full_suite: false']),
-      '          unless: {track: fast-track}']),
+          '                full_suite: false'])]),
     '        - loop:',
     '            rounds: 2',
     '            body:',
@@ -1596,10 +1597,13 @@ test('process.yaml runs Build as one shared run, with one loop for each track an
   assert.doesNotMatch(tracks, /\d rounds/);
   const readme = fs.readFileSync(path.join(MODULES, 'software-factory/README.md'), 'utf8');
   assert.doesNotMatch(readme, /\d\s+rounds/);
-  assert.deepEqual(stageOf('Build').sequence.slice(0, 2), [{ workflow: 'plan-implementation' },
-    { workflow: 'write-acceptance-checks', return: { stage: 'st_6ns22c4pav', limit: 2 },
-      full_suite: false }]
-    .map((entry) => ({ loop: { rounds: 2, body: [entry] }, unless: { track: 'fast-track' } })));
+  // The checks run on both tracks: on the fast track they lock the Tests criteria by the
+  // commands of the approved proposal.
+  assert.deepEqual(stageOf('Build').sequence.slice(0, 2), [
+    { loop: { rounds: 2, body: [{ workflow: 'plan-implementation' }] },
+      unless: { track: 'fast-track' } },
+    { loop: { rounds: 2, body: [{ workflow: 'write-acceptance-checks',
+      return: { stage: 'st_6ns22c4pav', limit: 2 }, full_suite: false }] } }]);
   assert.deepEqual(stageOf('Build').sequence.slice(2).map((entry) => [Object.keys(entry),
     Object.keys(entry.loop), entry.unless || entry.when]), [
     [['loop', 'unless'], ['rounds', 'body'], { track: 'fast-track' }],
@@ -1728,7 +1732,7 @@ test('Build on a qory stub: the plan and the checks have no condition on the cri
   const CHECKS = { ...BACK, full_suite: false };
   assert.deepEqual(build.sequence.slice(0, 2), PLANNED.map((workflow, at) =>
     ({ loop: { rounds: 2, body: [{ workflow, ...(at === 1 ? CHECKS : {}) }] },
-      unless: { track: 'fast-track' } })));
+      ...(at === 0 ? { unless: { track: 'fast-track' } } : {}) })));
   assert.deepEqual(build.sequence[2].loop.body, [{ workflow: 'implement-plan', ...BACK },
     { workflow: 'review-implementation', ...BACK }]);
   assert.deepEqual(Object.keys(build.sequence[2]), ['loop', 'unless']);
@@ -1843,12 +1847,12 @@ test('Analyze feedback on a qory stub: its stage runs analyze-feedback, and Buil
   assert.ok(skill.includes('`<qory> run verdict changes-requested` for its line "Build: ' +
     'needed", which sends the work item back to Build, else `<qory> run verdict passed`.'));
   assert.doesNotMatch(skill, /stage\.round|earlier round|goes round|first step of a Build/);
-  // On the fast track, Build runs the loop of the small change alone, which reads the points
-  // that Analyze feedback sorted.
+  // On the fast track, Build runs the checks and the loop of the small change, which reads
+  // the points that Analyze feedback sorted.
   const small = fast();
   note(small);
   const quick = runStage(build, small, buildStub());
-  assert.deepEqual([runsOf(quick), quick.end], [SMALL(1), 'approved']);
+  assert.deepEqual([runsOf(quick), quick.end], [[CHECKED, ...SMALL(1)], 'approved']);
   // A required output that no run stores runs the standard loop again: the last loop that ran.
   const gap = shaped();
   note(gap);
@@ -2032,24 +2036,28 @@ test('Build on a qory stub: the gate is none, and the outputs are as declared', 
 // proposal alone.
 const fast = (types = { proposal: 1 }) => workItem(types, 'fast-track');
 const SMALL = (n) => [`implement-fast-track ${n}`, `review-fast-track ${n}`];
+// CHECKED is the run of write-acceptance-checks before the loop of the small change: it locks
+// the checks of the Tests criteria on both tracks.
+const CHECKED = 'write-acceptance-checks 1';
 
-test('Build on a qory stub: on the fast track only the loop of the small change runs, at most 2 rounds', () => {
+test('Build on a qory stub: on the fast track the checks and the loop of the small change run, at most 2 rounds', () => {
   const build = stageOf('Build');
-  // Build does not wait for the spec and the criteria, and the plan and the checks are passed
-  // over by their unless on the track.
+  // Build does not wait for the spec and the criteria, and the plan is passed over by its
+  // unless on the track.
   const clean = runStage(build, fast(), buildStub());
-  assert.deepEqual(runsOf(clean), SMALL(1));
+  assert.deepEqual(runsOf(clean), [CHECKED, ...SMALL(1)]);
   assert.deepEqual([clean.end, clean.automatic], ['approved', true]);
   const second = runStage(build, fast(), buildStub(['changes-requested']));
-  assert.deepEqual([runsOf(second), second.end], [[...SMALL(1), ...SMALL(2)], 'approved']);
+  assert.deepEqual([runsOf(second), second.end], [[CHECKED, ...SMALL(1), ...SMALL(2)],
+    'approved']);
   // Two reviews that request changes end at the limit of 2 rounds, for a member.
   const over = runStage(build, fast(), buildStub(Array(2).fill('changes-requested')));
-  assert.deepEqual(runsOf(over), [...SMALL(1), ...SMALL(2)]);
+  assert.deepEqual(runsOf(over), [CHECKED, ...SMALL(1), ...SMALL(2)]);
   assert.deepEqual([over.end, over.cause], ['escalated', 'round_limit']);
   // A required output that no run stores runs the loop of the small change again, not the
   // standard loop, which the track passed over.
   const gap = runStage(build, fast(), buildStub([], ['build-report']));
-  assert.deepEqual(runsOf(gap), [...SMALL(1), ...SMALL(2)]);
+  assert.deepEqual(runsOf(gap), [CHECKED, ...SMALL(1), ...SMALL(2)]);
   assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit', ['build-report']]);
   // The proposal is required on both tracks.
   assert.deepEqual(runStage(build, fast({}), buildStub()), { runs: [], end: 'waiting_inputs' });
@@ -2074,38 +2082,41 @@ test('Build on a qory stub: the standard track and a work item with no track run
     assert.deepEqual([gap.end, gap.cause, gap.gaps], ['escalated', 'round_limit',
       ['build-report']], track);
   }
-  // A work item on the fast track runs neither the plan nor the checks, also when it has
-  // criteria: the track holds both entries back, whatever the work item has.
+  // A work item on the fast track runs no plan, also when it has a spec: the track holds the
+  // plan back, whatever the work item has.
   const moved = fast({ proposal: 1, spec: 1, 'acceptance-criteria': 1 });
-  assert.deepEqual(runsOf(runStage(build, moved, buildStub())), SMALL(1));
+  assert.deepEqual(runsOf(runStage(build, moved, buildStub())), [CHECKED, ...SMALL(1)]);
 });
 
-test('Verify on a qory stub: the fast track runs no verification and waits at its gate', () => {
+test('Verify on a qory stub: the fast track verifies its criteria as the standard track does',
+  () => {
   const verify = stageOf('Verify');
   assert.deepEqual(verify.sequence, [
     { workflow: 'record-demos', return: { stage: 'st_6ns22c4pav', limit: 2 },
       when: { input: 'demo-scenarios' } },
-    { workflow: 'verify-implementation', unless: { track: 'fast-track' } },
-    { workflow: 'review-verification', return: { stage: 'st_6ns22c4pav', limit: 2 },
-      unless: { track: 'fast-track' } }]);
+    { workflow: 'verify-implementation' },
+    { workflow: 'review-verification', return: { stage: 'st_6ns22c4pav', limit: 2 } }]);
   assert.deepEqual(verify.inputs.filter((one) => one.required), [
     { type: 'pull-request', required: true },
     { type: 'spec', required: true, unless: { track: 'fast-track' } },
     { type: 'acceptance-criteria', required: true, unless: { track: 'fast-track' } }]);
   assert.deepEqual(verify.outputs.filter((one) => one.required),
-    [{ type: 'verification', required: true, unless: { track: 'fast-track' } }]);
-  // On the fast track the review, the entry after verify-implementation with the return key, is
-  // passed over before any verdict of it could return the work item. record-demos has the
-  // same return key.
+    [{ type: 'verification', required: true }]);
+  // The review, the entry after verify-implementation, has the return key, as record-demos has.
   assert.equal(verify.sequence[1].return, undefined);
   const back = verify.sequence[2].return;
   const stage = verify;
   // verify-implementation stores the verification and records no verdict, as with judges: false.
   const stub = (push) => (workflow) => (workflow === 'verify-implementation'
     ? { verdict: null, push } : { verdict: 'passed', push: [] });
-  // After Build on the fast track: the proposal and the pull request, no spec and no criteria.
-  const item = fast({ proposal: 1, 'pull-request': 1 });
-  assert.deepEqual(runStage(stage, item, stub(['verification'])), { runs: [], end: 'at_gate' });
+  // After Build on the fast track: the proposal, its criteria and the pull request, and no
+  // spec. A work item from before Explore wrote criteria has none, and runs the same.
+  for (const item of [fast({ proposal: 1, 'acceptance-criteria': 1, 'pull-request': 1 }),
+    fast({ proposal: 1, 'pull-request': 1 })]) {
+    const ran = runStage(stage, item, stub(['verification']));
+    assert.deepEqual([runsOf(ran), ran.end],
+      [['verify-implementation', 'review-verification'], 'at_gate']);
+  }
   assert.deepEqual(runStage(stage, fast(), stub([])), { runs: [], end: 'waiting_inputs' });
   // On the standard track the stage waits for the spec and the criteria, runs verify-implementation
   // and then review-verification, and fails its check when no run stored the verification.
@@ -2124,8 +2135,10 @@ test('Verify on a qory stub: the fast track runs no verification and waits at it
   const demos = runStage(stage, workItem({ ...types, 'demo-scenarios': 1 }, 'standard'),
     stub(['verification']));
   assert.deepEqual(runsOf(demos), ['record-demos', 'verify-implementation', 'review-verification']);
-  const shown = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }), stub([]));
-  assert.deepEqual([runsOf(shown), shown.end], [['record-demos'], 'at_gate']);
+  const shown = runStage(stage, fast({ 'pull-request': 1, 'demo-scenarios': 1 }),
+    stub(['verification']));
+  assert.deepEqual([runsOf(shown), shown.end],
+    [['record-demos', 'verify-implementation', 'review-verification'], 'at_gate']);
   assert.deepEqual(back, { stage: stageOf('Build').id, limit: 2 });
   // On the standard track a criterion that is not met returns the work item to Build, at
   // most 2 times; the third escalates for a member.
@@ -2192,20 +2205,21 @@ test('Request changes at Verify\'s gate on the fast track runs implement-fast-tr
   const build = stageOf('Build');
   const verify = stageOf('Verify');
   const item = fast();
-  assert.deepEqual(runsOf(runStage(build, item, buildStub())), SMALL(1));
-  assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
+  assert.deepEqual(runsOf(runStage(build, item, buildStub())), [CHECKED, ...SMALL(1)]);
+  // verify-implementation stores the verification, and its review passes.
+  const verified = (workflow) => (workflow === 'verify-implementation'
+    ? { verdict: null, push: ['verification'] } : { verdict: 'passed', push: [] });
+  assert.equal(runStage(verify, item, verified).end, 'at_gate');
   // Request changes at the gate returns the work item to Build, the stage of the return keys
-  // of Verify's entries, though the fast track passes review-verification over and the work
-  // item has no demo scenarios for record-demos. Qory Apiary counts no return for it.
+  // of Verify's entries. Qory Apiary counts no return for it.
   assert.equal(requestChanges(verify), build.id);
   assert.deepEqual(item.returns, {});
-  // Build starts at its first entry: the plan and the checks are passed over again by their
-  // unless on the track, and the loop of the small change runs from round 1. Its session
+  // Build starts at its first entry: the plan is passed over again by its unless on the
+  // track, the checks run, and the loop of the small change runs from round 1. Its session
   // reads the member's note in `work-item show` (scripts/implement-fast-track.test.js).
   const again = runStage(build, item, buildStub());
-  assert.deepEqual([runsOf(again), again.end], [SMALL(1), 'approved']);
-  for (const workflow of PLANNED) assert.ok(!runsOf(again).includes(workflow), workflow);
-  assert.equal(runStage(verify, item, () => ({})).end, 'at_gate');
+  assert.deepEqual([runsOf(again), again.end], [[CHECKED, ...SMALL(1)], 'approved']);
+  assert.equal(runStage(verify, item, verified).end, 'at_gate');
 });
 
 // A Request changes note at Verify's gate, through Analyze feedback and Build on a qory stub. The

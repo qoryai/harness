@@ -6,6 +6,26 @@ modules:
   - name: software-factory
   - name: browser-screens
   - name: images
+allowed_skills: [artifact-text, changing-code, checking-acceptance,
+  checking-acceptance-checks, checking-build-plans, checking-code, checking-data-changes,
+  checking-decisions, checking-demo-scenarios, checking-demos, checking-failure-handling,
+  checking-mockups, checking-proposals, checking-questions, checking-security,
+  checking-shape, checking-specs, checking-tampering, checking-tests,
+  checking-walkthroughs, debugging-failures, designing-mockups, exploring-code,
+  judging-criteria, judging-findings, making-small-changes, managing-dependencies,
+  planning-builds, planning-shape, reading-the-work, replying-to-comments,
+  reviewing-changes, reviewing-drafts, run-artifacts, running-a-software-workflow,
+  running-a-workflow, running-checks, scripting-demos, simple-communication,
+  sorting-feedback, visuals, workflow-analyze-feedback, workflow-analyze-request,
+  workflow-draw-mockups, workflow-fix-failed-checks, workflow-implement-fast-track,
+  workflow-implement-plan, workflow-plan-implementation, workflow-record-demos,
+  workflow-record-technical-decisions, workflow-resolve-conflicts,
+  workflow-review-fast-track, workflow-review-implementation,
+  workflow-review-verification, workflow-verify-implementation,
+  workflow-write-acceptance-checks, workflow-write-demo-scenarios,
+  workflow-write-requirements, workflow-write-specification, writing-acceptance-checks,
+  writing-decisions, writing-demo-scenarios, writing-proposals, writing-questions,
+  writing-specs, writing-submissions, writing-walkthroughs]
 # The agent of each role that a module, such as a plugin of the software factory, may
 # replace. The software-factory module provides none of these roles, so the provides of
 # such a module replaces the agent here.

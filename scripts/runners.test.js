@@ -1346,6 +1346,64 @@ test('run: with no build plan, targeted runs the test command of qory.yaml, and 
     { env: { FAKE_LINT: '1' } }).status, 0);
 });
 
+// On the fast track, a targeted row of the proposal runs the locked checks by their paths, and
+// with no path the test command of qory.yaml still runs (1333).
+test('run targeted: on the fast track, a path runs with the targeted row of the proposal', () => {
+  const dir = checkout(null);
+  const row = (result) => '| targeted | `node tool/lint.js {path}` | `tests/**` | ' +
+    `${result} | junit | none | repository: package.json:13 |`;
+  const inputs = proposed(dir, proposalText(FAST_TRACK, [...COMMAND_ROWS,
+    row('`out/junit.xml`')]), { commands: TEST });
+  const whole = call(dir, ['run', 'targeted', '--inputs', inputs]);
+  assert.equal(whole.status, 0, whole.out);
+  assert.equal(lastRecord(dir).command, 'node tool/lint.js');
+  // The tool writes no Result file, so the check is red, and its finding names the proposal,
+  // where the row is.
+  const one = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', inputs]);
+  assert.equal(one.status, 1, one.out);
+  assert.deepEqual([lastRecord(dir).command, lastRecord(dir).paths],
+    ['node tool/lint.js tests/a.test.js', ['tests/a.test.js']]);
+  assert.equal(one.lines[0], 'Make the targeted command write its results to its Result ' +
+    'file, as proposal.md states.');
+  const bare = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', proposed(dir,
+    proposalText(FAST_TRACK, [...COMMAND_ROWS, row('none')]), { commands: TEST })]);
+  assert.equal(bare.lines[0], 'Set the Result file of targeted in the proposal to a path in ' +
+    'the checkout, then push it.');
+});
+
+// implement-fast-track runs the checks that write-acceptance-checks locked by the targeted
+// row of the proposal: the lock has no build plan.
+test('run locked: on the fast track, it runs the checks of a lock with no build plan', () => {
+  const dir = checkout(null);
+  commitFiles(dir, 'checks', { 'tests/ac1.test.js': "if (require('../src/a.js').add(2, 2) " +
+    "!== 4) throw new Error('ac-1');\n" });
+  lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/ac1.test.js',
+    command: 'node tool/runner.js tests/ac1.test.js' }] }]);
+  const row = '| targeted | `node tool/runner.js {path}` | `tests/**` | `out/junit.xml` | ' +
+    'junit | none | repository: package.json:13 |';
+  const inputs = proposed(dir, proposalText(FAST_TRACK, [...COMMAND_ROWS, row]),
+    { commands: TEST });
+  const got = call(dir, ['run', 'locked', '--inputs', inputs]);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1),
+    /^Ran 1 locked check of acceptance-lock version 1 on [0-9a-f]{12}: 1 green, 0 red\.$/);
+  // A change that breaks the criterion makes the check red.
+  commitFiles(dir, 'change', { 'src/a.js': 'exports.add = (a, b) => a - b;\n' });
+  const red = call(dir, ['run', 'locked', '--inputs', inputs]);
+  assert.equal(red.status, 0, red.out);
+  assert.match(red.lines.at(-1), /: 0 green, 1 red\.$/);
+  assert.equal(lastRecord(dir).state, 'red');
+  // A locked file that the code under test changes during the check leaves 0 red on the last
+  // line, and the record red: implement-fast-track fails the step on the record's state.
+  write(dir, 'src/a.js', "require('fs').appendFileSync('tests/ac1.test.js', '// x\\n');\n" +
+    'exports.add = (a, b) => a + b;\n');
+  const swapped = call(dir, ['run', 'locked', '--inputs', inputs]);
+  assert.equal(swapped.status, 1, swapped.out);
+  assert.match(swapped.lines.at(-1),
+    /: 1 green, 0 red, and 1 finding on the files of acceptance-lock version 1\.$/);
+  assert.equal(lastRecord(dir).state, 'red');
+});
+
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
   const dir = checkout(null);
   const inputs = proposed(dir, proposalText(FAST_TRACK, COMMAND_ROWS),
@@ -6829,7 +6887,8 @@ test('homeStart: reads the home copy once, and parses the bytes that it compared
   }
   assert.equal(reads.length, 1);
   assert.deepEqual(got.start, { commits: [{ path: dir, commit }], artifacts: null, review: null,
-    track: null, branched: true, branchBase: null, merge: null, source: false, named: false });
+    track: null, branched: true, branchBase: null, merge: null, source: false, named: false,
+    workflow: null });
 });
 
 test('run locked: a start from a subfolder exits 3 with a line that names run locked', () => {
@@ -10455,8 +10514,8 @@ test('report-build --fast: the report has the opening, the checks, Not run and L
     '| No changed file is in a sensitive area | passed |', '',
     '## Not run', '',
     '- Shape: a member picked the Fast track in Explore, for a change that is a document.',
-    '- The build plan and the acceptance checks: the checks of the kind replace them.',
-    "- Verify's run: a member checks the change and approves it.", '',
+    '- The build plan: the checks of the kind replace it.',
+    '',
     '## Left out', '', '- small-change: Hours in German: no file has them.', ''].join('\n'));
   // The output file is the one of the standard track, with the row's commit as its step.
   assert.deepEqual(outboxOf(dir).steps, [{ commit, step: 'small-change' }]);

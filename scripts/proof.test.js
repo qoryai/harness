@@ -6,6 +6,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -324,8 +325,10 @@ test('prove: the base is --base, else the start commit of inputs.json', () => {
 // branch_base, the head of main, at depth 1. merged merges main into the work branch first,
 // after a commit of the base, as Build does, so that branch_base is the merged base. It returns
 // prove of the clone with change_requests in inputs.json, and with no branch_base without cut.
-function pushedRun(change, { merged = false } = {}) {
+function pushedRun(change, { merged = false, lock = null } = {}) {
   const run = scene(BASE);
+  // A later Build round pulls the lock that a gate approved.
+  if (lock) storeLock(run, lock, true);
   sh(run.dir, 'checkout', '-q', '-b', 'work');
   commit(run.dir, change, 'earlier run');
   if (merged) {
@@ -613,6 +616,82 @@ test('freeze: on the fast track it proves the commits, needs no build plan and c
   const refused = freeze(standard, '--plan');
   assert.equal(refused.status, 1, refused.out);
   assert.match(refused.out, NO_PLAN);
+});
+
+// storeLock writes version 1 of the acceptance lock, by a run of write-acceptance-checks, into
+// the pulled folder of run, with a check of each [path, bytes] of checks.
+function storeLock(run, checks, approved = false) {
+  const folder = path.join(run.artifacts, 'acceptance-lock', 'main', 'v1');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'acceptance-lock.json'), JSON.stringify({
+    criteria: { version: 1 }, start_commit: run.base, commit: run.base,
+    checks: checks.map(([file, bytes], at) => ({ criterion: `ac-${at + 1}`, path: file,
+      sha256: crypto.createHash('sha256').update(bytes).digest('hex') })) }));
+  const index = JSON.parse(fs.readFileSync(path.join(run.artifacts, 'index.json'), 'utf8'));
+  index.artifacts.push({ type: 'acceptance-lock', name: 'main',
+    approved_version: approved ? 'ver_l1' : null,
+    newest_version: 1, versions: [{ id: 'ver_l1', number: 1,
+      writer: { kind: 'run', run_id: 'run_0', workflow: 'write-acceptance-checks' }, files: [] }] });
+  fs.writeFileSync(path.join(run.artifacts, 'index.json'), JSON.stringify(index));
+}
+
+test('prove: a locked check that the change adds with its bytes is no change of the kind', () => {
+  const CHECK = 'exports.check = 1;\n';
+  const run = scene(BASE);
+  storeLock(run, [['tests/hours.check.js', CHECK], ['src/app.js', 'exports.a = 2;\n']]);
+  commit(run.dir, { 'tests/hours.check.js': CHECK }, 'checks');
+  commit(run.dir, { 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const got = prove(run);
+  passes(got);
+  assert.match(got.lines.at(-1), /^Passed: 1 changed path prove "a document"\.$/);
+  // A test file that no check of the lock has, a locked path with other bytes, and a locked
+  // path that the base has stay in the proof.
+  commit(run.dir, { 'tests/other.test.js': CHECK, 'tests/hours.check.js': 'exports.check = 2;\n',
+    'src/app.js': 'exports.a = 2;\n' });
+  const found = fails(prove(run), /^Take "tests\/other\.test\.js" out of the commits since the base/,
+    /^Take "tests\/hours\.check\.js" out of the commits since the base/, NOT_DOCUMENT);
+  assert.equal(found.length, 3);
+});
+
+test('prove: in a later round, a check of the approved lock since branch_base is no change of ' +
+  'the kind', () => {
+  const CHECK = 'exports.check = 1;\n';
+  const got = pushedRun({ 'tests/hours.check.js': CHECK, 'docs/hours.md': 'Open from 9 to 20.\n' },
+    { lock: [['tests/hours.check.js', CHECK]] })();
+  passes(got);
+  assert.deepEqual(got.lines, [ALREADY, 'Passed: 1 changed path prove "a document".']);
+});
+
+// unpinned writes the inputs.json of run with an empty qory.start_artifacts: the artifact folder
+// of the verb is then one that an agent can write.
+function unpinned(run) {
+  const file = path.join(tmp, `inputs-${count += 1}`, 'inputs.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  composed.writeInputs(file, { track: FAST, qory: { harness_extensions: {},
+    start_commits: [{ path: run.dir, commit: run.base }], start_artifacts: '' } });
+  return file;
+}
+
+test('prove and check: a lock in a folder that qory did not pull leaves no check out', () => {
+  const CHECK = 'exports.check = 1;\n';
+  const run = scene(BASE);
+  storeLock(run, [['tests/hours.check.js', CHECK]]);
+  commit(run.dir, { 'tests/hours.check.js': CHECK, 'docs/hours.md': 'Open from 9 to 20.\n' });
+  const inputs = unpinned(run);
+  const TAKE = /^Take "tests\/hours\.check\.js" out of the commits since the base/;
+  fails(call(run.dir, ['prove', '--inputs', inputs], { artifacts: [run.artifacts] }), TAKE);
+  const file = path.join(run.artifacts, 'pull-request.json');
+  fs.writeFileSync(file, JSON.stringify(delivered()));
+  fails(call(run.dir, ['check', 'pull-request', '--inputs', inputs, file],
+    { artifacts: [run.artifacts] }), TAKE);
+});
+
+test('freeze checks: on the fast track, outside write-acceptance-checks, it proves the commits', () => {
+  const run = scene(BASE, DOCUMENT, fastTrack(DOCUMENT) + COMMANDS);
+  commit(run.dir, { 'src/app.js': 'exports.a = 2;\n' });
+  const head = sh(run.dir, 'rev-parse', 'HEAD');
+  fails(freeze(run, 'checks'), NOT_DOCUMENT);
+  assert.equal(sh(run.dir, 'rev-parse', 'HEAD'), head);
 });
 
 test('scope <step>: on the fast track it proves the commits, and an uncommitted change is a finding', () => {

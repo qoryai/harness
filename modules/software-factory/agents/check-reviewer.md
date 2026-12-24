@@ -31,7 +31,8 @@ Load each skill when its step comes, and no other:
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 the writer's newest report, and "Changed paths:". Read the diff under "Diff:" for what
-changed inside each file. Read the newest `acceptance-criteria` and `build-plan`.
+changed inside each file. Read the newest `acceptance-criteria` and `build-plan`, or with
+"Fast track: the plan is the approved proposal." the approved `proposal.md`.
 
 You also get the path of the report file. Write it as the section "The report file" of
 `reviewing-drafts` lists, in the review of a demo script too.
@@ -62,7 +63,7 @@ need no draft lock and no "Changed paths:". Report each of these as a finding ma
 ## Stop conditions
 
 Report `blocked` with the name or path when a skill cannot be loaded, or the input file, the
-artifact folder, the draft, or the newest criteria or build plan cannot be read; in the
+artifact folder, the draft, or the newest criteria or plan cannot be read; in the
 review of a demo script, each script or the demo scenarios, and not the draft.
 
 - With no "Changed paths:", report `blocked` with "Changed paths: missing". Do not take the

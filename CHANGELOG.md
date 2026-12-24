@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Each stack lists in `allowed_skills` of `qory-stack.yaml` the skills that its runs may
+  load: for `core` and `software` the skills that their Claude settings allow, and for
+  `authoring` the skills that it ships: `simple-communication`, `writing-agents` and
+  `writing-skills`. `scripts/check.sh` fails on a name that no module of the stack ships,
+  and on a shipped skill that the list leaves out.
 - Verify shows each criterion with its proof. A row of the verification of the software
   factory may have `proof`, a list of `{type, file}`: a file of a version of that artifact
   type on the verified commit. A row has `proof`, `evidence`, or both. For a criterion with
@@ -48,6 +53,33 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `Person` row again. The reviews of Shape flag `Person` on a criterion that a test or a
   film can decide. The Verify stage and the README say a criterion is Met, Not met, or yours
   to judge.
+- A fast-track proposal comes with its acceptance criteria. Explore writes
+  `acceptance-criteria.json` beside the proposal, with the check `Demo: <page>` when the
+  app has a `serve` command and an address, else `Person`, and has the spec review check
+  it. Verify judges them: the pictures of the changed pages that Build took, of the whole
+  change, are the proof of a Demo criterion, and a Person criterion shows them too. They
+  count only as the version that the newest done Build step of the verified commit that
+  took pictures lists as pushed; with none, a Demo criterion is not met, "No picture shows
+  it.", and goes back to Build. The push check refuses a Person row without them.
+- On the fast track, the acceptance checks of the `Tests` criteria follow the approved
+  proposal when the work item has no build plan. Its `## Commands` may have a `targeted`
+  row, checked as a build plan's is. `write-acceptance-checks` writes each check at a new
+  path that a `targeted` row matches, and the lock records no build plan: its step manifest
+  comes from the proposal's commands, and the push check of the lock reads the proposal.
+  `scope checks`, `freeze checks` and `scope --plan` take those paths only in a run of
+  `write-acceptance-checks`, each a new regular file outside the sensitive areas, and
+  `changes` keeps the lock in a later round. `run targeted`
+  runs a path with the proposal's `targeted` row, and with no path the `test` command of
+  `qory.yaml` as before. The proof of the fast track leaves out each file that the change
+  adds with the path and the bytes of a check of the lock that qory pulled, but for the
+  sensitive areas. `implement-fast-track` gives the developer the paths of the locked
+  checks, with "Change no locked check.", and runs `run locked` before `freeze`: a red
+  check fails the step.
+- Verify works with no acceptance lock when no criterion has the check `Tests`:
+  `matrix --no-lock` reads the approved criteria of the launch snapshot, and Verify and its
+  review need no step results. With a `Tests` criterion, `matrix --no-lock` asks for the
+  lock's version. A fast-track work item with no criteria, from before Explore wrote them,
+  gets the empty verification of a work item with no criteria.
 - Each check of the acceptance lock has `observed`: one sentence, written when the check is
   locked, of what the passing check shows, such as "An order export has one row per
   order." `lock` locks nothing for a check with none, and a changed line needs the check
@@ -2913,6 +2945,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- On the fast track, Build runs `write-acceptance-checks` too: it locks a check of each
+  `Tests` criterion of the approved criteria, and Verify runs those checks. A fast-track
+  proposal's criteria may have the check `Tests`, with a `targeted` row. Explore's end
+  check refuses a fast-track proposal whose criteria have a `Tests` criterion and whose
+  `## Commands` has no `targeted` row with a command: "Add a targeted row with a command
+  to ## Commands of proposal.md." The Build report of the fast track lists only the build
+  plan as not run: "The build plan: the checks of the kind replace it."
+- On the fast track, Verify runs `verify-implementation` and `review-verification`, and
+  needs the verification, as on the standard track. Explore's outputs list
+  `acceptance-criteria`, not required. The hint of the fast track reads "Colour, spacing and
+  the like, keeping what the product does. Skips Shape, with one short review.", and the
+  last sentence of Verify's description "On the Fast track, no demos are recorded." The
+  Build report of the fast track no longer lists Verify's run under "Not run". Explore
+  pushes the criteria of a fast-track proposal, so a member approves both at its gate, and
+  its end check refuses a fast-track proposal with no stored version of them: "Push
+  acceptance-criteria: a fast-track proposal carries its criteria." The verdict check of a
+  type gets the folder of the versions as its fourth argument.
 - The evidence of a criterion with the check `Tests` is the `observed` line of its checks,
   "Its tests failed.", "Its tests ran out of time.", "The app did not start.", or, for a
   finding of the second run, "Other changed files alter its test result." The first and the

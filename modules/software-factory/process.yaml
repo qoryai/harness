@@ -28,7 +28,7 @@ process:
     - id: fast-track
       name: Fast track
       description: A small change to a text or the look.
-      hint: Colour, spacing and the like, keeping what the product does. Skips Shape and Verify's run, with one short review.
+      hint: Colour, spacing and the like, keeping what the product does. Skips Shape, with one short review.
   processes:
     - id: pr_7whv0xsbsg
       name: Deliver
@@ -54,6 +54,8 @@ process:
           outputs:
             - type: proposal
               required: true
+            - type: acceptance-criteria
+              required: false
           gate: {kind: person, approvers: members, tracks: [standard, fast-track]}
         - id: st_p9w5cvh311
           name: Shape
@@ -110,7 +112,6 @@ process:
                   - workflow: write-acceptance-checks
                     return: {stage: st_6ns22c4pav, limit: 2}
                     full_suite: false
-              unless: {track: fast-track}
             - loop:
                 rounds: 2
                 body:
@@ -152,8 +153,7 @@ process:
             checks from Build, and mark each acceptance criterion Met, Not met, or yours to
             judge. When Verify finds a failure, the work item returns to Build, at most 2
             times for the same failure. The stage changes no code. It ends with the
-            verification and the recorded demos. On the Fast track, no agent runs here: you
-            check and approve the change.
+            verification and the recorded demos. On the Fast track, no demos are recorded.
           shared_run: true
           inputs:
             - type: pull-request
@@ -179,14 +179,11 @@ process:
               return: {stage: st_6ns22c4pav, limit: 2}
               when: {input: demo-scenarios}
             - workflow: verify-implementation
-              unless: {track: fast-track}
             - workflow: review-verification
               return: {stage: st_6ns22c4pav, limit: 2}
-              unless: {track: fast-track}
           outputs:
             - type: verification
               required: true
-              unless: {track: fast-track}
             - type: demo-evidence
               required: false
             - type: demo-video

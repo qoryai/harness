@@ -3,6 +3,9 @@ name: core
 description: The core harness, for a checkout to extend
 modules:
   - name: core
+allowed_skills: [artifact-text, checking-questions, reading-the-work,
+  replying-to-comments, reviewing-changes, reviewing-drafts, run-artifacts,
+  running-a-workflow, simple-communication, visuals, writing-questions]
 extending:
   kinds: [skills, agents, commands, output-styles]
   instructions: true

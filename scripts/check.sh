@@ -44,15 +44,18 @@
 # 14. No agent reaches a skill running-a-* or workflow-*: rule_agent_reach.
 # 15. The front matter of each text file is strict YAML: rule_front_matter, with PLAIN_AWK,
 #     whose comment lists the first characters, the block headers and the lines it reads.
+# 16. allowed_skills of a stack is "*" alone, or each skill that the stack's modules ship
+#     after its only and exclude blocks, and no other name: rule_allowed_skills, with
+#     LIST_AWK and MODULES_AWK.
 # A module is each folder that module_dirs prints: each folder right under modules/, and each
 # deeper folder with a qory-module.yaml, such as the plugins of the software factory under
 # modules/software-factory/plugins/. Every rule reads the files of a module inside another
-# too: rules 1 to 4, 6, 8, 10, 13 and 14 and the check of each check-commands.json find the
-# modules with module_dirs, and rules 5, 7, 12 and 15 find their files at any depth. Two
+# too: rules 1 to 4, 6, 8, 10, 13, 14 and 16 and the check of each check-commands.json find
+# the modules with module_dirs, and rules 5, 7, 12 and 15 find their files at any depth. Two
 # modules with one name stop the script before the rules run on this repository.
-# Rules 4, 6, 7 and 8 read each SKILL.md that skill_files prints. Rules 1 to 4, 8 and 15 read
-# a file that starts with a byte order mark as they read it without the mark. Without node,
-# the script exits 1 at its start. Before the first qory call, scripts/hook-commands.js
+# Rules 4, 6, 7, 8 and 16 read each SKILL.md that skill_files prints. Rules 1 to 4, 8 and 15
+# read a file that starts with a byte order mark as they read it without the mark. Without
+# node, the script exits 1 at its start. Before the first qory call, scripts/hook-commands.js
 # checks the 13 hook commands of the settings of core: 3 for Claude Code, 3 for Codex, 2 for
 # Copilot CLI, 3 for Cursor and 2 for Gemini CLI.
 #
@@ -932,12 +935,10 @@ skill_names() {
 # API, and an agent with a deny rule was denied. scripts/demo-scripts.test.js checks that the
 # composed settings of each stack with roles allow each agent that a role names in
 # roles.json. No skill here has the key, and the list stays complete.
-# qory passes these rules only to Claude Code. At qory 0e02282, a Codex home has no allow
-# list and gets every composed skill (internal/render/codex/codex.go and
-# internal/render/address.go). For Codex, the check is that
-# harness compose --dry-run --runtime codex for the software stack lists every skill and
-# agent of core, software-factory and browser-screens (ENTRY, VISUALS_ENTRY, SOFTWARE_ENTRY,
-# CORE_ENTRIES and SOFTWARE_ENTRIES), and no entry of AUTHORING_ENTRIES.
+# `allowed_skills` replaces these Skill rules in the core and software stacks. For Codex,
+# the check is that harness compose --dry-run --runtime codex for the software stack lists
+# every skill and agent of core, software-factory and browser-screens (ENTRY, VISUALS_ENTRY,
+# SOFTWARE_ENTRY, CORE_ENTRIES and SOFTWARE_ENTRIES), and no entry of AUTHORING_ENTRIES.
 rule_allow() {
 	OUT=
 	dir=$1
@@ -1181,6 +1182,120 @@ EOF
 	done <<EOF
 $workflows
 EOF
+	[ -z "$OUT" ]
+}
+
+# Reads a stack, and prints each entry of the list under the top-level key KEY, a flow list
+# [a, b] or a block list of - lines, with no quotes and no comment.
+LIST_AWK='
+function plain(s) { gsub(/["\047 \t]/, "", s); return s }
+{ sub(/\r$/, ""); sub(/(^|[ \t])#.*$/, "") }
+on && /^[^ \t-]/ { on = 0 }
+$0 ~ "^[\"\047]?" key "[\"\047]?[ \t]*:" { on = 1; sub(/^[^:]*:/, "") }
+on { value = value " " $0 }
+END {
+	gsub(/[][]/, " ", value)
+	gsub(/(^|[ \t])-[ \t]/, " ", value)
+	count = split(value, items, /[, \t]+/)
+	for (i = 1; i <= count; i++) if (plain(items[i]) != "") print plain(items[i])
+}
+'
+
+# Reads a stack, and prints the name of each entry of its modules key, then a line
+# "<name> only <skill>" or "<name> exclude <skill>" for each skill that the entry's only or
+# exclude block names, and "<name> only" for an only block. A skills list is a flow list
+# [a, b] or a block list of - lines.
+MODULES_AWK='
+function names(text,    count, items, i) {
+	gsub(/[][,"\047]/, " ", text)
+	count = split(text, items, /[ \t]+/)
+	for (i = 1; i <= count; i++) if (items[i] != "") print module, block, items[i]
+}
+{ sub(/\r$/, ""); sub(/(^|[ \t])#.*$/, ""); match($0, /^[ \t]*/); indent = RLENGTH }
+on && /^[^ \t-]/ { on = 0 }
+/^["\047]?modules["\047]?[ \t]*:/ { on = 1; next }
+!on || /^[ \t]*$/ { next }
+/^[ \t]*-[ \t]*name[ \t]*:/ {
+	module = $0
+	sub(/^[^:]*:/, "", module)
+	gsub(/["\047 \t]/, "", module)
+	print module
+	block = ""
+	list = 0
+	next
+}
+list && indent > list_indent && /^[ \t]*-/ { item = $0; sub(/^[ \t]*-/, "", item); names(item); next }
+{ list = 0 }
+block != "" && indent <= block_indent { block = "" }
+/^[ \t]*(only|exclude)[ \t]*:/ {
+	block = $0
+	sub(/^[ \t]*/, "", block)
+	sub(/[ \t]*:.*$/, "", block)
+	block_indent = indent
+	if (block == "only") print module, block
+}
+block != "" && /skills[ \t]*:/ {
+	rest = $0
+	sub(/^.*skills[ \t]*:[ \t]*/, "", rest)
+	if (rest ~ /^\[/) { sub(/\].*$/, "", rest); names(rest) }
+	else if (rest == "") { list = 1; list_indent = indent }
+}
+'
+
+# rule_allowed_skills DIR: rule 16, allowed_skills of a stack is "*" alone, which allows
+# every skill, or the skills of the stack's modules. Each name is a skill that a module of
+# the stack ships in its skills folder; a pattern such as review-* is no skill name. Each
+# skill that a module ships, after the only and exclude blocks of the stack, is a name of
+# the list.
+rule_allowed_skills() {
+	OUT=
+	dirs=$(module_dirs "$1") || return 1
+	skills=$(skill_files "$1")
+	for stack in "$1"/stacks/*/qory-stack.yaml; do
+		[ -f "$stack" ] || continue
+		names=$(awk -v key=allowed_skills "$LIST_AWK" "$stack")
+		[ "$names" = '*' ] && continue
+		file=${stack#"$1"/}
+		printf '%s\n' "$names" | grep -Fxq '*' &&
+			add "Remove \"*\" or the names from allowed_skills of $file: a list with \"*\" has no other entry."
+		modules=$(awk "$MODULES_AWK" "$stack")
+		# Each line is "<skill> <kept>": kept is 1 for a skill that the only and exclude
+		# blocks keep, and 0 for one that they drop.
+		shipped=$(printf '%s\n' "$modules" | awk 'NF == 1' | while IFS= read -r module; do
+			only=$(printf '%s\n' "$modules" | awk -v m="$module" '$1 == m && $2 == "only"')
+			printf '%s\n' "$dirs" | while IFS= read -r dir; do
+				[ "${dir##*/}" = "$module" ] || continue
+				printf '%s\n' "$skills" | while IFS= read -r skill; do
+					case $skill in
+					("./$dir/skills/"*) ;;
+					(*) continue ;;
+					esac
+					name=$(basename "$(dirname "$skill")")
+					kept=1
+					[ -n "$only" ] && ! printf '%s\n' "$only" | grep -Fxq "$module only $name" &&
+						kept=0
+					printf '%s\n' "$modules" | grep -Fxq "$module exclude $name" && kept=0
+					printf '%s %s\n' "$name" "$kept"
+				done
+			done
+		done)
+		while IFS= read -r name; do
+			[ -n "$name" ] && [ "$name" != '*' ] || continue
+			printf '%s\n' "$shipped" | grep -Fxq -e "$name 0" -e "$name 1" ||
+				add "Remove $name from allowed_skills of $file: no module of the stack ships a skill $name."
+		done <<EOF
+$names
+EOF
+		missing=$(printf '%s\n' "$shipped" | awk '$2 == 1 { print $1 }' | while IFS= read -r name; do
+			printf '%s\n' "$names" | grep -Fxq -- "$name" || printf '%s\n' "$name"
+		done)
+		while IFS= read -r name; do
+			[ -n "$name" ] || continue
+			add "Add $name to allowed_skills of $file: a module of the stack ships a skill $name."
+		done <<EOF
+$missing
+EOF
+	done
 	[ -z "$OUT" ]
 }
 
@@ -1956,7 +2071,7 @@ done
 # Each rule must fail on a bad file, so each bad file below breaks one rule. The first
 # check shows that the files of the fixture break none.
 fixture
-for rule in rule_sections rule_tools rule_model rule_moments rule_words rule_allow rule_workflows rule_orchestrators rule_core_words; do
+for rule in rule_sections rule_tools rule_model rule_moments rule_words rule_allow rule_workflows rule_allowed_skills rule_orchestrators rule_core_words; do
 	expect_passes "fixture: $rule passes on the good files" "$rule" "$FIX"
 done
 
@@ -3192,6 +3307,41 @@ expect_passes "rule 14 passes when the skills of the agent reach no workflow ski
 	rule_agent_reach "$R14"
 rule_front_matter "$ROOT" || fail "rule 15: the front matter of each file is strict YAML"
 pass "rule 15: the front matter of each file is strict YAML"
+fixture
+stack_with 'modules:\n  - name: sample\nallowed_skills:\n  - sample-skill # the one skill'
+workflow_skill sample-skill sample-skill
+expect_passes "rule 16 passes on a skill of a module of the stack" rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\nallowed_skills: ["*"]'
+expect_passes "rule 16 passes on \"*\" alone, which leaves no shipped skill out" \
+	rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\nallowed_skills: []'
+expect_broken "rule 16 fails on a shipped skill that the list leaves out" \
+	"Add sample-skill to allowed_skills of stacks/sample/qory-stack.yaml: a module of the stack ships a skill sample-skill." \
+	rule_allowed_skills "$FIX"
+workflow_skill other-skill other-skill
+stack_with 'modules:\n  - name: sample\n    only:\n      skills: [sample-skill]\nallowed_skills: [sample-skill]'
+expect_passes "rule 16 passes on a skill that the only block drops" rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\n    exclude:\n      skills:\n        - other-skill\nallowed_skills: [sample-skill]'
+expect_passes "rule 16 passes on a skill that the exclude block drops" rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\n    exclude:\n      skills: [other-skill]\nallowed_skills: []'
+expect_broken "rule 16 fails on a skill that the exclude block keeps" \
+	"Add sample-skill to allowed_skills" rule_allowed_skills "$FIX"
+fixture
+workflow_skill sample-skill sample-skill
+stack_with 'modules:\n  - name: sample\nallowed_skills: [sample-skill, other-skill]'
+expect_broken "rule 16 fails on a name that no module ships" \
+	"Remove other-skill from allowed_skills" rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\nallowed_skills: [sample-*]'
+expect_broken "rule 16 fails on a pattern" "Remove sample-* from allowed_skills" \
+	rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: sample\nallowed_skills: ["*", sample-skill]'
+expect_broken "rule 16 fails on \"*\" with a name" 'Remove "*" or the names' \
+	rule_allowed_skills "$FIX"
+stack_with 'modules:\n  - name: core\nallowed_skills: [sample-skill]'
+expect_broken "rule 16 fails on a skill of a module outside the stack" \
+	"Remove sample-skill from allowed_skills" rule_allowed_skills "$FIX"
+rule_allowed_skills "$ROOT" || fail "rule 16: allowed_skills of each stack is the skills of its modules"
+pass "rule 16: allowed_skills of each stack is the skills of its modules"
 rule_background "$ROOT" || fail "rule 6: the settings of software-factory set the variable for the foreground"
 pass "rule 6: the settings of software-factory set the variable for the foreground"
 rule_allow "$ROOT" || fail "rule 6: the settings of software-factory allow each skill and agent"
@@ -3410,7 +3560,7 @@ for (const check of checks) console.log(`${check.type}:${check.module}:${(check.
 CORE_CHECKS='questions:core:
 review-comments:core:questions'
 SOFTWARE_CHECKS='acceptance-criteria:software-factory:questions,feedback,demo-scenarios
-acceptance-lock:software-factory:acceptance-criteria,build-plan,questions
+acceptance-lock:software-factory:acceptance-criteria,build-plan,proposal,questions
 build-ledger:software-factory:
 build-plan:software-factory:acceptance-criteria,acceptance-lock,questions,build-ledger
 build-report:software-factory:
@@ -3426,7 +3576,7 @@ questions:core:
 review-comments:core:questions
 screenshot:software-factory:demo-script
 spec:software-factory:
-verification:software-factory:acceptance-criteria,acceptance-lock,questions,demo-evidence,demo-scenarios
+verification:software-factory:acceptance-criteria,acceptance-lock,questions,demo-evidence,demo-scenarios,build-ledger,screenshot
 walkthrough:software-factory:'
 # The composes of the core stack, earlier, and of the software stack wrote push-checks.json.
 [ "$(push_types "$TMP/consumer/.qory/harness/push-checks.json")" = "$CORE_CHECKS" ] ||

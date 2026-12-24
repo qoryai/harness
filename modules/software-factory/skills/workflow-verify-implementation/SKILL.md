@@ -29,6 +29,11 @@ For a work item with no acceptance criteria, a missing `qory.step_results` is no
 end in step 2. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix
 --no-criteria`, which prints "No acceptance criteria at <commit>."
 
+A work item whose approved criteria have no criterion with the check `Tests` has no lock, so
+qory runs no check before the session. Then a missing `qory.step_results` is no reason to
+end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix
+--no-lock` in place of `matrix --version <V>`.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`, then `<skill folder>/checks.cjs resume` once. Run

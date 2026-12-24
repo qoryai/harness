@@ -137,6 +137,16 @@ test('the skill starts the writer, then the reviewer', () => {
     'criterion is planned as Tests, so the run wrote no acceptance checks."');
   assert.match(oneLine(section(WORKFLOW, 'The order of the run')),
     /With no live Tests criterion, do "No check to write"\./);
+  // A member's pick of Fast for a proposal written for the standard track has no build plan
+  // and no fast-track proposal: the run ends passed, not with "Run Plan implementation", which
+  // the fast track never runs, so the run would go round until its limit.
+  const order = oneLine(section(WORKFLOW, 'The order of the run'));
+  // Its end line says only that no check was written: it is no case of a criterion.
+  const picked = order.indexOf('With no version of `build-plan`, `track` of `inputs.json` ' +
+    '`fast-track`, and an approved proposal with no such line, do "No check to write", and ' +
+    'end with "The run wrote no acceptance checks." in place of its line.');
+  assert.ok(picked > order.indexOf('"Fast track: the plan is the approved proposal."'), order);
+  assert.ok(picked < order.indexOf('With no version of `build-plan` otherwise'), order);
   // The check reviewer's starts count by the pass of the step, so the next round, which runs a
   // step that did not end done as a new pass, has 3 starts again.
   says(section(WORKFLOW, 'The order of the run'), 'Before each start, run ' +
@@ -181,6 +191,9 @@ test('the skill reads the criteria, and ends with run_again for a Tests criterio
   says(order, '"The work item has no acceptance criteria, so the run wrote no acceptance ' +
     'checks." and its `fix` is "Move the work item back to Shape, so that a run there writes ' +
     'the acceptance criteria."');
+  // The fast track skips Shape: Explore writes its criteria.
+  says(order, 'On the fast track, which the first case of this list finds, the `fix` is "Move ' +
+    'the work item back to Explore, so that a run there writes the acceptance criteria."');
   const w = work();
   const call = session(w);
   const file = path.join(w.artifacts, 'points.json');
@@ -197,6 +210,10 @@ test('the skill reads the criteria, and ends with run_again for a Tests criterio
   [{ text: 'The work item has no acceptance criteria, so the run wrote no acceptance checks.',
     action: 'run_again',
     fix: 'Move the work item back to Shape, so that a run there writes the acceptance criteria.' }],
+  [{ text: 'The work item has no acceptance criteria, so the run wrote no acceptance checks.',
+    action: 'run_again',
+    fix: 'Move the work item back to Explore, so that a run there writes the acceptance ' +
+      'criteria.' }],
   missing('AC-3, "The export has a footer line"')]) {
     const checked = check(points);
     assert.equal(checked.status, 0, checked.out + checked.err);
@@ -538,7 +555,28 @@ function git(repo, env, ...argv) {
 // work returns a new checkout with the runner, the code and a helper in its start commit, an
 // artifact folder and a store with the approved version 1 of criteria and version 1 of the
 // build plan, and a qory stub.
-function work({ criteria = criteriaJson(), plan: given = PLAN } = {}) {
+// FAST is an approved proposal on the fast track whose ## Commands has the targeted row of
+// PLAN: a work item with no build plan, whose checks follow the proposal's commands.
+const FAST = `# Change the order export
+
+## Summary
+
+The order export gets one line per order, with a header.
+
+## Track
+
+Fast track: a text that the product shows. The export writes one line per order.
+
+Reason: only the words that a person reads change.
+
+## Commands
+
+| Kind | Command | Test files | Result file | Result format | Rerun | Source |
+|---|---|---|---|---|---|---|
+| targeted | \`node check-runner.cjs\` | \`**\` | \`reports/junit.xml\` | junit | none | repository: \`check-runner.cjs\` |
+`;
+
+function work({ criteria = criteriaJson(), plan: given = PLAN, fast = false } = {}) {
   const w = { repo: fresh('repo'), artifacts: fresh('artifacts'), store: fresh('store'),
     bin: fresh('bin') };
   // A plan can be a function of w, for a path in the checkout.
@@ -550,10 +588,17 @@ function work({ criteria = criteriaJson(), plan: given = PLAN } = {}) {
     newest_version: 1, versions: [{ id: 'av_bp1', number: 1,
       writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [{ filename: 'build-plan.md',
         sha256: crypto.createHash('sha256').update(plan).digest('hex') }] }] }] };
+  // On the fast track the work item has an approved proposal and no build plan.
+  if (fast) {
+    index.artifacts[1] = { type: 'proposal', name: 'main', approved_version: 'av_p1',
+      newest_version: 1, versions: [{ id: 'av_p1', number: 1,
+        writer: { kind: 'run', run_id: 'run_0' }, at: T, files: [] }] };
+  }
   for (const root of [w.artifacts, w.store]) {
     fs.writeFileSync(path.join(root, 'index.json'), JSON.stringify(index));
     version(root, 'acceptance-criteria', 1, 'acceptance-criteria.json', criteria);
-    version(root, 'build-plan', 1, 'build-plan.md', plan);
+    if (fast) version(root, 'proposal', 1, 'proposal.md', FAST);
+    else version(root, 'build-plan', 1, 'build-plan.md', plan);
   }
   w.log = path.join(w.bin, 'log');
   fs.writeFileSync(path.join(w.bin, 'index.js'),
@@ -645,8 +690,13 @@ exit 9
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
   w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
   w.inputs = path.join(fresh('in'), 'inputs.json');
-  composed.writeInputs(w.inputs, { qory: { harness_extensions: {},
-    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: w.artifacts } });
+  composed.writeInputs(w.inputs, { ...(fast ? { track: 'fast-track' } : {}),
+    qory: { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
+      start_artifacts: w.artifacts,
+      // qory names the workflow of the run, and the work branch was cut at the start commit.
+      ...(fast ? { workflow: { name: 'write-acceptance-checks', judges: true },
+        branch_base: { commit: w.start,
+          tree: git(w.repo, w.env, 'rev-parse', `${w.start}^{tree}`) } } : {}) } });
   // qory writes the same bytes to inputs.json and outputs.json of the harness home; run locked
   // reads them in a run. The session starts from the plugin in that home; QORY_HARNESS_HOME is
   // DECOY.
@@ -785,11 +835,12 @@ const listBoth = (w, items = []) => report(w, 'acceptance-check-writer-1',
   writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
 
 // begin starts the step checks, after resume, as the skill lists, as pass 1 unless given.
-function begin(w, call, pass = 1) {
+function begin(w, call, pass = 1, { fast = false } = {}) {
   const resumed = call('resume');
   assert.equal(resumed.status, 0, resumed.out);
   const files = [path.join(w.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
-    path.join(w.artifacts, 'build-plan/main/v1/build-plan.md')];
+    path.join(w.artifacts, fast ? 'proposal/main/v1/proposal.md'
+      : 'build-plan/main/v1/build-plan.md')];
   const begun = call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', w.inputs,
     ...files);
   assert.equal(begun.status, 0, begun.out);
@@ -1089,6 +1140,125 @@ test('a session on a test work item stores the checks and acceptance-lock and en
   // lock --verify passes on the checkout, as the early warning of Build.
   assert.equal(call('lock', '--verify').status, 0);
 });
+
+// On the fast track there is no build plan: the checks follow the targeted row of the approved
+// proposal's ## Commands, and the lock records its command (1333).
+test('a fast-track session locks its checks by the commands of the approved proposal', () => {
+  const w = work({ fast: true });
+  const call = session(w);
+  // qory gives the push check the run's inputs.json, with its member track.
+  fs.copyFileSync(w.inputs, path.join(w.bin, 'push-inputs.json'));
+  // qory's push of the run checks the commits against the launch snapshot, which has no lock.
+  const snapshot = fresh('snapshot');
+  fs.cpSync(w.artifacts, snapshot, { recursive: true });
+  const first = call('changes');
+  assert.equal(first.status, 0, first.out + first.err);
+  assert.equal(first.lines.at(-1), 'Full run: no acceptance lock counts, so every criterion is ' +
+    'new.');
+  begin(w, call, 1, { fast: true });
+  const items = writeChecks(w, call);
+  const writer = report(w, 'acceptance-check-writer-1',
+    writerReport(items, ['tests/lines.check.cjs', 'tests/header.check.cjs']));
+  assert.equal(call('report', 'acceptance-check-writer', writer).status, 0);
+  assert.equal(call('report', 'check-reviewer',
+    report(w, 'check-reviewer-1', 'What you read:\n- acceptance-lock.json\n\nclean\n')).status, 0);
+  const { file: reviewed } = reviewFile(w, call);
+  fs.mkdirSync(path.dirname(reviewed), { recursive: true });
+  fs.writeFileSync(reviewed, JSON.stringify({ reviewer: 'check-reviewer', findings: [] }));
+  const { locked } = lockChecks(w, call);
+  assert.equal(locked.lines.at(-1), 'Locked 2 files in acceptance-lock: Pushed acceptance-lock ' +
+    'version 1.', locked.out + locked.err);
+  const ran = call('run', 'locked', '--inputs', w.inputs);
+  assert.equal(ran.status, 0, ran.out + ran.err);
+  const ended = call('step', 'end', 'checks', 'done', '--report', writer,
+    '--attempt', 'acceptance-check-writer,acceptance-check-writer,thinking',
+    '--pushed', 'acceptance-lock/main/1');
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  const lock = newest(w, 'acceptance-lock', 'acceptance-lock.json');
+  assert.deepEqual(lock.checks.map((one) => [one.criterion, one.command]),
+    [['ac-1', 'node check-runner.cjs tests/lines.check.cjs'],
+      ['ac-2', 'node check-runner.cjs tests/header.check.cjs']]);
+  assert.equal(lock.build_plan, undefined);
+  const verified = call('lock', '--verify');
+  assert.equal(verified.status, 0, verified.out + verified.err);
+  const data = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+  data.qory.start_artifacts = snapshot;
+  const atLaunch = path.join(fresh('launch'), 'inputs.json');
+  fs.writeFileSync(atLaunch, JSON.stringify(data));
+  const pushed = call('scope', '--plan', '--inputs', atLaunch, '--base', w.start);
+  assert.equal(pushed.status, 0, pushed.out + pushed.err);
+  assert.equal(pushed.lines.at(-1), 'Passed: 2 changed paths in the paths that a targeted row ' +
+    'of the proposal matches, 1 commit with no key.');
+  // With no build plan, the approved proposal keeps the lock: a later round writes no check.
+  const later = call('changes');
+  assert.equal(later.status, 0, later.out + later.err);
+  assert.deepEqual(later.lines, ['No criterion changed since acceptance-lock version 1.']);
+  // lock --verify reads the proposal that qory pulled at the start, not the one in the artifact
+  // folder, which a session can write.
+  const pinned = fresh('pinned');
+  fs.cpSync(w.artifacts, pinned, { recursive: true });
+  for (const file of [w.inputs, path.join(w.home, 'inputs.json')]) {
+    const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+    inputs.qory.start_artifacts = pinned;
+    fs.writeFileSync(file, JSON.stringify(inputs));
+  }
+  const written = path.join(w.artifacts, 'proposal/main/v1/proposal.md');
+  fs.writeFileSync(written, FAST.replace('reports/junit.xml', 'reports/other.xml'));
+  const kept = call('lock', '--verify');
+  assert.equal(kept.status, 0, kept.out + kept.err);
+});
+
+// The commits of a fast track's checks become the run's start, which implement-fast-track's
+// proof never reads: the push takes only new regular files outside the sensitive areas.
+test('the push of a fast track\'s checks refuses a changed test, a link and a sensitive path',
+  () => {
+    const w = work({ fast: true });
+    const call = session(w);
+    const put = (name, text) => {
+      fs.mkdirSync(path.dirname(path.join(w.repo, name)), { recursive: true });
+      fs.writeFileSync(path.join(w.repo, name), text);
+    };
+    put('tests/orders.check.cjs', 'one\n');
+    put('tests/helpers/orders.cjs', 'changed\n');
+    put('tests/auth/sign-in.check.cjs', 'two\n');
+    fs.symlinkSync('../src/orders.cjs', path.join(w.repo, 'tests/linked.check.cjs'));
+    git(w.repo, w.env, 'add', '-A');
+    git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Checks');
+    const pushed = call('scope', '--plan', '--inputs', w.inputs, '--base', w.start);
+    assert.equal(pushed.status, 1, pushed.out + pushed.err);
+    const text = pushed.out;
+    for (const line of ['"tests/helpers/orders.cjs" is at the base: each check of the fast ' +
+      'track is a new file.', '"tests/linked.check.cjs" is no regular file: each check of the ' +
+      'fast track is one.', '"tests/auth/sign-in.check.cjs" is in the sensitive area "sign-in ' +
+      'and permissions" ("**/auth/**").']) {
+      assert.ok(text.includes(line), text);
+    }
+    assert.ok(!text.includes('"tests/orders.check.cjs"'), text);
+    assert.equal(pushed.lines.at(-1), 'Checked 4 changed paths against the paths that a ' +
+      'targeted row of the proposal matches: 3 outside.');
+  });
+
+// A member's pick of Fast for a proposal written for the standard track: the run has the
+// track fast-track, an approved proposal with no Fast track line and no build plan. The calls
+// before the skill's cases end with no stop, and the run ends passed with nothing pushed.
+test('a fast-track run of a standard proposal reaches "No check to write" and ends passed',
+  () => {
+    const w = work({ fast: true });
+    const standard = FAST.replace(/Fast track: [^\n]*/, 'Standard track.');
+    for (const root of [w.artifacts, w.store]) {
+      fs.writeFileSync(path.join(root, 'proposal/main/v1/proposal.md'), standard);
+    }
+    const call = session(w);
+    const resumed = call('resume');
+    assert.equal(resumed.status, 0, resumed.out + resumed.err);
+    const changed = call('changes');
+    assert.equal(changed.status, 0, changed.out + changed.err);
+    assert.equal(changed.lines.at(-1), 'Full run: no acceptance lock counts, so every ' +
+      'criterion is new.');
+    assert.equal(qory(w, call, 'run', 'verdict', 'passed').status, 0);
+    assert.deepEqual(logOf(w).filter((line) => line.startsWith('artifact push')), []);
+    assert.equal(logOf(w).at(-1), 'run verdict passed');
+  });
 
 // offBase gives the run of w the inputs.json of a later round of write-acceptance-checks: the
 // work branch was cut at another commit than the start commit, so the checkout can have

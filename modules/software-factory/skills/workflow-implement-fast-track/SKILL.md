@@ -73,7 +73,10 @@ Give the line "Working folder: read" at each start of the developer.
    "Further repositories: yes" or "no", the step's id, and the first line of `## Track` with
    its "Reason:" line, quoted. For each open finding, also pass its `Fix first:` or
    `Left unfixed:` line with its `Problem:` and `Proof:` lines, its `replies` and
-   `disputed`, and the path of `open-findings.json`.
+   `disputed`, and the path of `open-findings.json`. With locked checks, also pass the line
+   `Locked checks: <path>, <path>. Change no locked check.`, with the `path` of each entry of
+   `checks` in `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, where `<L>` is the
+   newest version with no `cancelled` set to `true`.
 4. Check its report, `<folder>/.reports/<agent>-<n>.md`, as "Check each report" lists. A
    `Blocked:` line that starts with `Blocked: the note asks for more than the Fast track:`
    ends the step as "A step that fails" lists. One that starts with `Blocked: needs a
@@ -88,7 +91,8 @@ Give the line "Working folder: read" at each start of the developer.
    change.
 7. Run these calls, each in a separate Bash call, in this order:
    `<skill folder>/checks.cjs prove --inputs <inputs>`, `run lint --inputs <inputs>`,
-   `run build --inputs <inputs>` and `freeze <step> --inputs <inputs>`, then
+   `run build --inputs <inputs>`, with locked checks `run locked --inputs <inputs>`, and
+   `freeze <step> --inputs <inputs>`, then
    `run lint --inputs <inputs> --folder <name>`, `run build --inputs <inputs> --folder
    <name>` and `freeze <step> --inputs <inputs> --folder <name>` for each folder of the
    change.
@@ -101,12 +105,16 @@ Give the line "Working folder: read" at each start of the developer.
      not set, such as `Missing required env var: SITE_URL`: do "A variable that is not set",
      and run no later call. When the report of the developer quotes such lines of lint or
      build, do that section in place of that `run`.
-   - Any other call that exits with 1, a `run` whose last line says red, or a red `freeze`,
-     whose last line starts with "Froze nothing" or "Checked": do "A step that fails", and
-     run no later call.
+   - Any other call that exits with 1, a `run` whose last line says red, a `run locked`
+     whose record has the `state` `red`, or a red `freeze`, whose last line starts with
+     "Froze nothing" or "Checked": do "A step that fails", and run no later call. The line
+     "The output and the record are in .reports/runs/, as <id>." of `run locked` names its
+     record, `<folder>/.reports/runs/<id>.json`.
    - With 2 or 3, end as "Failures" of `running-a-workflow` lists for the checks script.
-8. Run `step end <step> done --report <file>`, with the report of the developer and
-   `--attempt <agent>,developer,thinking`.
+8. Run `step end <step> done --report <file>`, with the report of the developer,
+   `--attempt <agent>,developer,thinking` and, when "Pictures" pushed in this step,
+   `--pushed screenshot/pages/<N>`, with the version that the push printed. Verify shows
+   those pictures as the proof of each criterion.
 
 ## A point of feedback
 
@@ -122,10 +130,10 @@ Give the line "Working folder: read" at each start of the developer.
 No exit of a call of this section ends the run or fails the step.
 
 1. At the first step of this session, remove `<folder>/.film/pages/`. Write the paths that
-   the step changed to `<folder>/.notes/step-files.txt`, one per line: the lines that
-   `git -c core.quotePath=false diff --name-only --no-renames <base>` and
+   the whole change changed to `<folder>/.notes/step-files.txt`, one per line: the lines
+   that `git -c core.quotePath=false diff --name-only --no-renames <base>` and
    `git -c core.quotePath=false ls-files --others --exclude-standard` print at the top of
-   the checkout, where `<base>` is the `base` of the last row of `steps` in
+   the checkout, where `<base>` is the `base` of the first row of `steps` in
    `<folder>/.reports/build-ledger.json`. Run `<skill folder>/checks.cjs screens --inputs
    <inputs> --files <folder>/.notes/step-files.txt`.
    - With a last line that ends with "with no demo criterion.", go on with step 2.
@@ -135,11 +143,13 @@ No exit of a call of this section ends the run or fails the step.
    - Otherwise write "The run took no picture of the changed pages: " and the last line of
      `screens` with 0, or its first line, in your output, and skip the rest of this
      section.
-2. With `Pages: none` in the report of the developer, or with no such line, write "The run
-   took no picture of the changed pages: the developer listed none." in your output, and
-   skip the rest of this section.
+2. Take the pages of the whole change: the paths of the line `Pages:` in the report of the
+   developer, then in the `report` of each done row of `steps` in
+   `<folder>/.reports/build-ledger.json`, newest first, each path once, leaving out `none`.
+   With no path, write "The run took no picture of the changed pages: the developer listed
+   none." in your output, and skip the rest of this section.
 3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>`, with `--folder
-   <name>` for a folder of the change, with the first 3 address paths of that line, such as
+   <name>` for a folder of the change, with the first 3 address paths of step 2, such as
    `film pages /orders /settings --inputs <inputs>`, and a tool timeout of at least 600 s.
    With an exit other than 0, write "The run took no picture of the changed pages: " and
    the first line of `film pages` in your output, and skip the rest of this section.
@@ -175,6 +185,7 @@ where the work is "The change" and the cause is one of these clauses:
   check of the Fast track";
 - a red `run lint`: "its lint check failed";
 - a red `run build`: "its build check failed";
+- a red `run locked`: "its acceptance checks failed";
 - a red `freeze` whose first line is "Commit the change, then freeze again.": "a check
   changed the code after the run committed it";
 - a red `freeze` whose line "Scanned ... for keys:" ends with 1 finding or more: "a commit

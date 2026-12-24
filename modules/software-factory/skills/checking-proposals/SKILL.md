@@ -165,6 +165,8 @@ A break that the checks script checks is no finding, as `reviewing-drafts` lists
   that "The sections" of `writing-proposals` replaces; check those by that skill.
 - It has no plan, acceptance criteria, deliverables, questions, or proposed label or stage;
   `## Track` and `## Commands` are none of these.
+- On the fast track, the writer's report lists `acceptance-criteria.json`, as "The
+  acceptance criteria" of `writing-proposals` lists; on the standard track, it lists none.
 - A proposal that starts from a newest proposal keeps its background and sources, unless the
   run shows a part of them wrong.
 - The background has no file name, field name, line number or code, and the summary, the

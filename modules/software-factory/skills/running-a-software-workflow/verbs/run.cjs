@@ -330,8 +330,11 @@ module.exports = (lib) => {
       lib.runId) : here;
     // run targeted takes each targeted row of its paths, and a fast kind the command of
     // qory.yaml. With no build plan, which readPlan also returns on the fast track, run
-    // targeted takes the test command of qory.yaml, which covers each path.
-    const full = kind === 'targeted' && plan.none;
+    // targeted takes the test command of qory.yaml, which covers each path; on the fast track
+    // the paths of the checks of its criteria run with the targeted rows of the approved
+    // proposal's ## Commands.
+    const full = kind === 'targeted' && plan.none &&
+      !(plan.fast && paths.length && (plan.commands.targeted || []).length);
     if (full && paths.length && plan.fast) {
       throw new Missing('Give run targeted no path: the fast track runs only its full suite.',
         [`${section} of the approved proposal has no targeted row.`]);
@@ -411,10 +414,13 @@ module.exports = (lib) => {
       const files = groups.map((one) => one.row.resultFile &&
         runner.relative(work.top, one.row.resultFile));
       if (!files.every(Boolean)) {
-        return done('red', [['Set the Result file of targeted in the build plan to a path in the ' +
-          'checkout, then push it.', 'Without it no test counts, so the check is red.']],
-        `Ran no targeted command ${where}.`, extra, true);
+        return done('red', [[`Set the Result file of targeted in ${plan.fast ? 'the proposal'
+          : 'the build plan'} to a path in the checkout, then push it.`, 'Without it no test ' +
+          'counts, so the check is red.']], `Ran no targeted command ${where}.`, extra, true);
       }
+      // On the fast track the rows are those of the approved proposal.
+      const words = plan.fast ? runner.planWords('targeted', { file: 'proposal.md' })
+        : undefined;
       // A failed test runs alone only from a path of the run, or with no path, from a file
       // that git tracks.
       const tracked = paths.length ? null : new Set(git.ok(Missing, work.top, ['ls-files', '-z'],
@@ -436,7 +442,7 @@ module.exports = (lib) => {
           command: one.row.command, values: one.values, resultFile: files[at],
           format: one.row.format || 'none', rerun: one.row.rerun, minutes,
           logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
-          allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep,
+          allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, words,
           minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin })),
       work.top, limit.minutes[FULL]);
       result = several ? together(ran) : ran[0];
