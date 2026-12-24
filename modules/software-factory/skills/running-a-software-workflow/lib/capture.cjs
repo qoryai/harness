@@ -11,9 +11,10 @@
 //   finish returns them as files.
 // - pictures: the PNG <name>-step-<N>.png of the page after each step.
 // - pages: with widths, the PNG pages-<N>-<width>.png of the whole page after each step, from
-//   its top to its end, at each width, then at the width of the window again. A page whose HTTP
-//   status is REFUSED or more gets no picture and no number <N>: finish returns it in refused,
-//   as { step, status }.
+//   its top to its end, at each width, then at the width of the window again. Before each, the
+//   images of the page get up to imagesMs to load (showImages of lib/browser.cjs). A page whose
+//   HTTP status is REFUSED or more gets no picture and no number <N>: finish returns it in
+//   refused, as { step, status }.
 // A capture throws for a file that cannot be written, or for a page that cannot take a picture.
 // Use diskFault to tell the first from the second.
 'use strict';
@@ -85,11 +86,13 @@ async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
   };
 }
 
-function startPictures(page, dir, { kind, name: scenario, widths }) {
+function startPictures(page, dir, { kind, name: scenario, widths, imagesMs }) {
   const files = [];
   const refused = [];
   return {
-    async begin() {},
+    async begin() {
+      if (kind === 'pages') await page.watchImages();
+    },
     async end(place) {
       if (kind !== 'pages') {
         const file = `${scenario}-step-${place + 1}.png`;
@@ -105,6 +108,7 @@ function startPictures(page, dir, { kind, name: scenario, widths }) {
       const number = place + 1 - refused.length;
       for (const width of widths) {
         await page.resize(width);
+        await page.showImages(imagesMs);
         const file = `pages-${number}-${width}.png`;
         put(dir, file, await page.screenshot('png', { whole: true }));
         files.push(file);
@@ -120,9 +124,10 @@ function startPictures(page, dir, { kind, name: scenario, widths }) {
 
 // capture returns { begin(place), end(place), stop(), finish() } for page. begin runs before
 // the actions of step place + 1, end after them, and stop ends a film that did not finish.
-// spec is { kind: 'film' | 'pictures' | 'pages', dir, name, widths, pictures, highlight }: name
-// is the scenario of a film or of pictures, widths the widths of pages, pictures true for a
-// film that also takes the pictures, and highlight the colour of the click rings of a film.
+// spec is { kind: 'film' | 'pictures' | 'pages', dir, name, widths, imagesMs, pictures,
+// highlight }: name is the scenario of a film or of pictures, widths the widths of pages,
+// imagesMs the most time for the images of one picture of a page, pictures true for a film
+// that also takes the pictures, and highlight the colour of the click rings of a film.
 function capture(page, spec) {
   return spec.kind === 'film' ? startFilm(page, spec.dir, spec)
     : startPictures(page, spec.dir, spec);
