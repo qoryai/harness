@@ -93,8 +93,8 @@ const FILE_STOP = new RegExp(`${STOPPED}needs a file that the plan does not list
 // The line that step end wrote to the report of a failed step that needs a change to the
 // build plan when the run was at its limit of such changes (lib/ledger.cjs, PLAN_LIMIT_LINE).
 const PLAN_LIMIT_STOP = new RegExp(`${STOPPED}needs the build plan done again:`);
-// The line of a developer or the debugger after such a stop of run locked, or for a finding on a
-// locked check (changing-code), and the first line of that stop (verbs/run.cjs).
+// The line of a developer or the debugger after such a stop of run locked, or for a finding or
+// a point on a locked check (changing-code), and the first line of that stop (verbs/run.cjs).
 const LOST_STOP = new RegExp(`${STOPPED}needs the acceptance checks written again|` +
   '^Write the acceptance checks again:');
 // The text of the point of acceptance checks that were lost or that a finding asks to write again.

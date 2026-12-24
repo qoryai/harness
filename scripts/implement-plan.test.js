@@ -1622,7 +1622,10 @@ test('the session passes the replies of a finding and counts the fixed and dispu
     contains(text, 'Only a fix of a finding has "Reply:"');
     // A fix of a point of feedback has the reply fixed, which the build report lists.
     contains(text, 'A fix of a point of feedback, a step `fix:p<N>`, has the line ' +
-      '`Reply: fixed: <what changed>` too. A person\'s point has no dispute');
+      '`Reply: fixed: <what changed>` too. A person\'s point has no dispute: when you ' +
+      'cannot build it in the paths of the build plan, report the "Blocked:" line of a change ' +
+      'to the build plan, or, for the file of a locked check, the line that `changing-code` ' +
+      'lists.');
     assert.doesNotMatch(text, /`fix:p<N>`, has none/);
   }
 });
@@ -1665,10 +1668,10 @@ test('the session fixes a finding of open-findings.json in the inputs folder', (
     reason: 'The export writes one line per order.' }]);
 });
 
-test('after the acceptance checks were written again, the step of the finding ends with no change',
-  () => {
-  // Catches: a step that needs a change of a file, so that a finding that only the check
-  // writer fixes never ends its step and sends Build back again.
+for (const id of ['fix:f3', 'fix:p1']) test('after the acceptance checks were written again, ' +
+  `the step ${id} ends with no change`, () => {
+  // Catches: a step that needs a change of a file, so that a finding or a person's point that
+  // only the check writer fixes never ends its step and sends Build back again.
   const w = work();
   const call = session(w);
   lockFirst(w, call);
@@ -1679,7 +1682,6 @@ test('after the acceptance checks were written again, the step of the finding en
     quote: 'now()', problem: 'The check of ac-1 reads the clock.', fix: 'Write the check again.',
     proof: 'failing input: the same code a day later.', disputed: false, replies: [],
     point: 'A locked check fails later by itself.' }] }));
-  const id = 'fix:f3';
   const begin = () => call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
     ...stepFiles(w), file);
   assert.equal(begin().status, 0);
@@ -1689,13 +1691,13 @@ test('after the acceptance checks were written again, the step of the finding en
   assert.equal(call('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
     .status, 0);
   const again = begin();
-  assert.match(again.lines.at(-1), /^Run fix:f3 as pass 2: /);
+  assert.match(again.lines.at(-1), new RegExp(`^Run ${id} as pass 2: `));
   const written = report(w, 'software-developer', writerReport([], 'none\n' +
     'Reply: fixed: the check was written again'));
   assert.equal(call('report', 'software-developer', written).status, 0);
   const frozen = call('freeze', id, '--inputs', w.inputs);
   assert.equal(frozen.status, 0, frozen.out);
-  assert.match(frozen.lines.at(-1), /^Froze no new commit for fix:f3: no change; /);
+  assert.match(frozen.lines.at(-1), new RegExp(`^Froze no new commit for ${id}: no change; `));
   assert.equal(call('step', 'end', id, 'done', '--report', written, '--attempt', DEVELOPER)
     .status, 0);
   const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);

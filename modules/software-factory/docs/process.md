@@ -312,10 +312,11 @@ check again, or keep a check of a criterion that is already met, the run records
 
 - A locked check that the run must write again is agent work, not a question. A check whose
   build plan's new test command makes it pass or give no result, a check that does not fail
-  on the start commit, an open finding and a `run_again` point that name its criterion
-  outside double quotes, a blocking finding of `check-reviewer` on the check, and a member's
-  pick of "Undo this change" or "It isn't met yet" on the record of a check are causes of the
-  run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer writes that
+  on the start commit, an open blocking finding, a `run_again` point and a `fix` point of
+  feedback that name its criterion or its file outside double quotes, a blocking finding of
+  `check-reviewer` on the check, and a member's pick of "Undo this change" or "It isn't met
+  yet" on the record of a check are causes of the run
+  (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer writes that
   check again, and the run locks it again by itself. The run records each check
   that it wrote again as a decided question of the kind `check`, which the member reads in
   the work item's decisions; the end check compares the lock of the run with the lock
@@ -428,15 +429,20 @@ A run goes back only for work that the plan must do again:
   the failed step has that line, or the line `Blocked: needs the acceptance checks written
   again` of a developer or the debugger. The point reads "The acceptance checks must be
   written again."
-- A blocking review finding names a criterion and asks to write its locked check again, such
-  as a check that reads the clock. No step of `implement-plan` may change a locked file, so
-  the developer or the debugger reports the same line, and the point is the same. After the
-  return the finding is a cause of `write-acceptance-checks`, and the version of each
-  return is in a file of its step, so that a second return with the same finding runs the
-  step again. The finding stays open until a reviewer closes it: the next `implement-plan`
-  replies that the check was written again. A check that still has the problem goes back
-  again, until the return limit. The Fast track has no such way back: its loop has no return
-  key, and no `test-reviewer` runs there.
+- A blocking review finding names a criterion or the file of a locked check, and asks to
+  write that check again, such as a check that reads the clock. No step of `implement-plan`
+  may change a locked file, so the developer or the debugger reports the same line, and the
+  point is the same. After the return the finding is a cause of `write-acceptance-checks`,
+  and the version of each return is in a file of its step, so that a second return with the
+  same finding runs the step again. The finding stays open until a reviewer closes it: the
+  next `implement-plan` replies that the check was written again. A check that still has the
+  problem goes back again, until the return limit. The Fast track has no such way back: its
+  loop has no return key, and no `test-reviewer` runs there.
+- A person's point of feedback asks to change the file of a locked check, such as
+  "`tests/export.spec.ts` contains the version". The point is a cause of
+  `write-acceptance-checks` in the round that sorted it, before a developer starts: its
+  `change` names the file. The developer then replies that the check was written again, and
+  reports the same line as for a finding only when the check still has the problem.
 - No lock counts, and the approved criteria have a live Tests criterion: for example, the
   only lock is of a cancelled run, or no lock was pushed. Verify runs only a lock of the
   approved criteria. `run locked` exits with 3 and "Write the acceptance checks again", and

@@ -613,7 +613,7 @@ printf '%s\\n' "$*" >> '${w.log}'
 case "$1 $2" in
 'artifact push')
   case "$3" in
-  build-ledger|acceptance-lock|build-plan) program='${PUSH}';;
+  build-ledger|acceptance-lock|build-plan|feedback) program='${PUSH}';;
   questions) program='${CORE_PUSH}';;
   *) exit 9;;
   esac
@@ -710,11 +710,11 @@ exit 9
 // PLUGIN has the layout of the composed plugin that the checks script reads: the agents of both
 // modules, the skill that the reviewers' Expected output names, and the skill that adds the
 // types of software-factory. It is in a harness home, as qory composes it, whose modules hold
-// the manifest of core and the credential list of software-factory, which preflight reads
-// above a copied skill.
+// the manifest of core, and of software-factory the credential list, which preflight reads
+// above a copied skill, and the process, which the check of feedback reads.
 const HOME = path.join(tmp, 'home');
 for (const [module, file] of [['core', 'qory-module.yaml'],
-  ['software-factory', 'credential-variables.json']]) {
+  ['software-factory', 'credential-variables.json'], ['software-factory', 'process.yaml']]) {
   fs.mkdirSync(path.join(HOME, 'modules', module), { recursive: true });
   fs.copyFileSync(path.join(MODULES, module, file), path.join(HOME, 'modules', module, file));
 }
@@ -1503,6 +1503,39 @@ test('with no criterion changed since the lock, the skill ends before any plan s
     'printed, as the step `fix:<id>`');
 });
 
+// afterFeedback returns the lines of changes and the input causes of a later session of w, whose
+// first session locked its checks, with documents, each [type, data], as version 1 of its type
+// in the store, and with the rows steps, each [id, kind, state], in the build ledger.
+function afterFeedback(w, documents, steps = null) {
+  for (const [type, data] of documents) {
+    version(w.store, type, 1, `${type}.json`, JSON.stringify(data));
+    listVersion(path.join(w.store, 'index.json'), type, 1, 'run-0',
+      path.join(w.store, type, 'main', 'v1', `${type}.json`));
+  }
+  if (steps) {
+    // The build ledger of the first session is in the store: the rows go after its rows,
+    // as the next version.
+    const folder = path.join(w.store, 'build-ledger', 'main');
+    const number = fs.readdirSync(folder).length;
+    const ledger = JSON.parse(read(folder, `v${number}`, 'build-ledger.json'));
+    ledger.steps.push(...steps.map(([id, kind, state]) => ({ id, pass: 1, kind,
+      workflow: 'example', inputs: 'a'.repeat(64), state, base: w.start,
+      ...(state === 'done' ? { commit: w.start } : {}), attempts: [], replays: 0,
+      started_at: T, ended_at: T })));
+    version(w.store, 'build-ledger', number + 1, 'build-ledger.json', JSON.stringify(ledger));
+    listVersion(path.join(w.store, 'index.json'), 'build-ledger', number + 1, 'run-0',
+      path.join(folder, `v${number + 1}`, 'build-ledger.json'));
+  }
+  const next = { ...w, artifacts: fresh('artifacts') };
+  fs.cpSync(w.store, next.artifacts, { recursive: true });
+  next.inputs = startOf(w);
+  const call = session(next);
+  const { lines } = call('changes');
+  begin(next, call, 2);
+  return { lines, next, call, input: JSON.parse(fs.readFileSync(path.join(next.artifacts,
+    '.reports', 'rewrites', call.run, '0', 'input.json'), 'utf8')) };
+}
+
 test('a pick of the second option of a record of a check is a cause until its fix is built',
   () => {
     // Catches: a member's "It isn't met yet" that reaches no writer, because no criterion
@@ -1540,35 +1573,8 @@ test('a pick of the second option of a record of a check is a cause until its fi
       const feedback = { sources: [{ kind: 'answer', id: 'an_1', at, text: option }],
         points: [{ id: 'p1', source: 'an_1', quote: 'The header lacks the date.', sort: 'fix',
           change }] };
-      for (const [type, data] of [['questions', { questions: [record] }],
-        ['feedback', feedback]]) {
-        version(w.store, type, 1, `${type}.json`, JSON.stringify(data));
-        listVersion(path.join(w.store, 'index.json'), type, 1, 'run-0',
-          path.join(w.store, type, 'main', 'v1', `${type}.json`));
-      }
-      if (steps) {
-        // The build ledger of the first session is in the store: the rows go after its rows,
-        // as the next version.
-        const folder = path.join(w.store, 'build-ledger', 'main');
-        const number = fs.readdirSync(folder).length;
-        const ledger = JSON.parse(read(folder, `v${number}`, 'build-ledger.json'));
-        ledger.steps.push(...steps.map(([id, kind, state]) => ({ id, pass: 1, kind,
-          workflow: 'example', inputs: 'a'.repeat(64), state, base: w.start,
-          ...(state === 'done' ? { commit: w.start } : {}), attempts: [], replays: 0,
-          started_at: T, ended_at: T })));
-        version(w.store, 'build-ledger', number + 1, 'build-ledger.json',
-          JSON.stringify(ledger));
-        listVersion(path.join(w.store, 'index.json'), 'build-ledger', number + 1, 'run-0',
-          path.join(folder, `v${number + 1}`, 'build-ledger.json'));
-      }
-      const next = { ...w, artifacts: fresh('artifacts') };
-      fs.cpSync(w.store, next.artifacts, { recursive: true });
-      next.inputs = startOf(w);
-      const call = session(next);
-      const lines = call('changes').lines;
-      begin(next, call, 2);
-      return { lines, next, call, input: JSON.parse(fs.readFileSync(path.join(next.artifacts,
-        '.reports', 'rewrites', call.run, '0', 'input.json'), 'utf8')) };
+      return afterFeedback(w, [['questions', { questions: [record] }], ['feedback', feedback]],
+        steps);
     };
     const none = ['No criterion changed since acceptance-lock version 1.'];
     const picked = run(met, met.second.title);
@@ -1607,6 +1613,167 @@ test('a pick of the second option of a record of a check is a cause until its fi
     says(oneLine(section(WORKFLOW, 'A locked check that does not fail')), 'Once the review is ' +
       'clean, keep the check, ask no one, and record it');
   });
+
+test('a point on the file of a locked check is a cause until its fix is built', () => {
+  // Catches: a comment on a locked check that starts no writer, so that Build's developer, who
+  // may change no locked file, cannot end its step; and a check that the words of a commenter
+  // lift.
+  const HEADER = 'tests/header.check.cjs';
+  // run returns the result of afterFeedback for the comment quote that analyze-feedback sorted
+  // into the fix points p1, p2 and so on, with changes. members are changes of the checks of
+  // lock 1, and folder the name of another folder of the run.
+  const run = (changes, { quote = 'This file contains the version.', steps, members, folder }
+  = {}) => {
+    const w = work();
+    if (folder) {
+      const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+      inputs.qory.change_requests = [{ collection: 'web', ref: 'main', why: 'source',
+        name: folder, folder: `.qory/change-requests/${folder}`, harness_extensions: {} }];
+      composed.writeInputs(w.inputs, inputs);
+    }
+    const first = session(w);
+    begin(w, first);
+    listBoth(w, writeChecks(w, first));
+    assert.equal(lockChecks(w, first).locked.status, 0);
+    if (members) {
+      const lock = newest(w, 'acceptance-lock', 'acceptance-lock.json');
+      restore(w, 1, { ...lock, checks: lock.checks.map((one, at) => ({ ...one,
+        ...members[at] })) });
+    }
+    return afterFeedback(w, [['feedback', { sources: [{ kind: 'comment', id: 'cm_1',
+      at: '2026-11-19T09:00:00Z', text: quote }], points: changes.map((change, at) => ({
+      id: `p${at + 1}`, source: 'cm_1', quote, sort: 'fix', change })) }]], steps);
+  };
+  const GROUP = 'app/(group)/[id]/page.check.cjs';
+  const change = `The check \`${HEADER}\` no longer contains the version.`;
+  const named = run([change]);
+  assert.deepEqual(named.lines, ['Causes of the run: ac-2.', `Fix first: p1: ${change}`,
+    'Checks to write: ac-2.',
+    'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
+  assert.deepEqual(named.input, ['ac-2']);
+  // The tool guard lifts a file only when each of its checks may change.
+  const shared = run([`Read the version in ${HEADER}.`], { members: [{ path: HEADER }] });
+  assert.deepEqual([shared.lines[0], shared.input],
+    ['Causes of the run: ac-1, ac-2.', ['ac-1', 'ac-2']]);
+  const group = [{}, { path: GROUP }];
+  const web = { folder: 'web', members: [{}, { repository: 'web' }] };
+  // Each change that names the file has its line.
+  for (const [changes, options] of [
+    [[`Change this file: ${HEADER}, and no other.`, `Drop the version (${HEADER}).`,
+      `${HEADER}:3 reads the version.`]],
+    [[`Drop the version of ${GROUP}.`, `Drop it in [\`${GROUP}\`]`], { members: group }],
+    [[`Drop the version of web: ${HEADER}.`, `Change \`web: ${HEADER}\`.`], web],
+    [[change], { steps: [['fix:p1', 'fix', 'failed']] }]]) {
+    const caused = run(changes, options);
+    assert.deepEqual(caused.lines.slice(0, changes.length + 1), ['Causes of the run: ac-2.',
+      ...changes.map((one, at) => `Fix first: p${at + 1}: ${one}`)]);
+    assert.deepEqual(caused.input, ['ac-2']);
+  }
+  for (const [changes, options] of [
+    [['Drop the version.'], { quote: `${HEADER} contains the version.` }],
+    [[`Do what "${HEADER} contains the version" asks.`, `Drop the version of b/${HEADER}.`,
+      `Drop the version of ${HEADER}x.`, `Drop the version of ${HEADER}.snap.`,
+      'Drop the version of header.check.cjs.']],
+    [[`Drop the version of ${GROUP.replace('[id]', 'i')}.`], { members: group }],
+    [[`Drop the version of web: ${HEADER}.`], { folder: 'web' }], [[change], web],
+    [[change], { steps: [['fix:p1', 'fix', 'done']] }]]) {
+    const kept = run(changes, options);
+    assert.deepEqual([kept.lines.at(-1), kept.input],
+      ['No criterion changed since acceptance-lock version 1.', []], changes[0]);
+  }
+  // The writer writes the check again, and the run locks it only after the check review.
+  const { next, call } = named;
+  writeFile(next, HEADER, `${CHECK_2}// again\n`);
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json'),
+    draft);
+  assert.equal(call('lock', draft, '--inputs', next.inputs).lines[0],
+    'Start check-reviewer on acceptance-lock.json, then lock again.');
+  assert.equal(locks(next), 1);
+  report(next, 'acceptance-check-writer-1', writerReport([], [HEADER]));
+  const { locked } = lockChecks(next, call);
+  assert.equal(locked.status, 0, locked.out);
+  assert.equal(locks(next), 2, locked.out);
+});
+
+test('a comment on a locked check gets a new check in its round, and its step ends', () => {
+  // Catches: a break between the steps from the comment to the new lock, such as a change that
+  // the check of feedback refuses, or a cause that stays after Build answered the point.
+  const w = work();
+  const { next, draft } = keptSession(w);
+  const at = '2026-11-19T09:00:00Z';
+  const notes = [{ id: null, kind: 'answer', stage_id: 'st_1', by: { name: 'Sam Example' },
+    note: 'The header test hardcodes the version.', artifact_version_id: null, at }];
+  // The push check reads the notes from the folder of the push.
+  fs.writeFileSync(path.join(w.store, 'notes.json'), JSON.stringify(notes));
+  const sorting = session(next, { spawn: (program, args, options) =>
+    (args.join(' ') === 'work-item show' ? { status: 0, stderr: '', stdout: JSON.stringify({
+      stage: { id: 'st_1' }, notes }) } : viaSh(program, args, options)) });
+  const opened = sorting('feedback', 'open');
+  assert.match(opened.lines.at(-1), /^Open feedback: 1 source; /, opened.out);
+  const source = JSON.parse(opened.lines[0]);
+  // The comment names no file. The triager takes the path from the newest lock.
+  says(oneLine(skill('sorting-feedback')), 'For a request about a test, read the `checks` of ' +
+    'the newest `acceptance-lock`. When one of them is that test, `change` has its `path` ' +
+    'outside double quotes, after `<repository>: ` when it has a `repository`.');
+  const { path: file } = JSON.parse(fs.readFileSync(draft, 'utf8')).checks
+    .find((one) => one.criterion === 'ac-2');
+  const change = `The test \`${file}\` no longer contains the version.`;
+  const feedback = path.join(next.artifacts, 'feedback.json');
+  fs.writeFileSync(feedback, JSON.stringify({ sources: [source], points: [{ id: 'p1',
+    source: source.id, quote: source.text, sort: 'fix', change,
+    reply: 'The run writes the test again with no version in it.' }] }));
+  const checked = sorting('check', 'feedback', '--inputs', next.inputs, feedback);
+  assert.match(checked.err, /; 0 findings\.\n/, checked.out);
+  const pushed = qory(next, sorting, 'artifact', 'push', 'feedback', feedback);
+  assert.equal(pushed.status, 0, pushed.err);
+  assert.equal(qory(next, sorting, 'artifact', 'pull').status, 0);
+  assert.equal(sorting('feedback', 'points').lines[0], `Fix first: p1: ${change}`);
+
+  // The check writer's session of the same round.
+  const call = session(next);
+  const { lines } = call('changes');
+  assert.deepEqual(lines.slice(0, 3), ['Causes of the run: ac-2.', `Fix first: p1: ${change}`,
+    'Checks to write: ac-2.']);
+  // The step of the first session is done: it runs again because the causes are in a file.
+  const causes = path.join(next.artifacts, '.notes', 'check-causes.txt');
+  fs.mkdirSync(path.dirname(causes), { recursive: true });
+  fs.writeFileSync(causes, `${lines.slice(0, 2).join('\n')}\n`);
+  assert.equal(call('resume').status, 0);
+  assert.equal(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
+    next.inputs, path.join(next.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
+    path.join(next.artifacts, 'build-plan/main/v1/build-plan.md'), causes).lines[0],
+  'Run checks as pass 2: start its agent, then run step end.');
+  assert.deepEqual(causesOf(next, call), ['ac-2']);
+  writeFile(next, file, `${CHECK_2}// again\n`);
+  const writer = report(next, 'acceptance-check-writer-1', writerReport([], [file]));
+  const { locked } = lockChecks(next, call);
+  assert.equal(locked.status, 0, locked.out);
+  assert.equal(locks(next), 2, locked.out);
+  call('run', 'locked', 'ac-2', '--inputs', next.inputs);
+  const ended = call('step', 'end', 'checks', 'done', '--report', writer, '--attempt',
+    'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/2');
+  assert.equal(ended.status, 0, ended.out);
+
+  // Build's developer changes no file.
+  const build = session(next);
+  assert.equal(qory(next, build, 'artifact', 'pull').status, 0);
+  assert.equal(build('resume').status, 0);
+  const begun = build('step', 'begin', 'fix:p1', 'implement-plan', '--inputs', next.inputs,
+    path.join(next.artifacts, 'feedback/main/v1/feedback.json'));
+  assert.match(begun.lines.at(-1), /^Run fix:p1 as pass 1: /, begun.out);
+  const fixed = report(next, 'software-developer-1', 'What you read:\n- a\n\nFiles:\n- none\n\n' +
+    'Checks:\n- none\n\nReply: fixed: the check was written again\nLeft out: none\n\ndone\n');
+  assert.equal(build('freeze', 'fix:p1', '--inputs', next.inputs).status, 0);
+  const done = build('step', 'end', 'fix:p1', 'done', '--report', fixed, '--attempt',
+    'software-developer,developer,thinking');
+  assert.equal(done.status, 0, done.out);
+  const after = session(next);
+  assert.equal(qory(next, after, 'artifact', 'pull').status, 0);
+  assert.deepEqual(after('changes').lines,
+    ['No criterion changed since acceptance-lock version 2.']);
+  assert.ok(!after('feedback', 'points').out.includes('Fix first:'));
+});
 
 test('the round after a step checks that failed with its lock stored does the checks again',
   () => {
@@ -1832,8 +1999,13 @@ test('the round after a step checks that failed with its lock stored does the ch
     fs.writeFileSync(path.join(next.store, 'index.json'), index);
     // A step that ended done leaves nothing to do again: a point that names no criterion is
     // no cause by itself.
-    const done = round('done');
+    const byFile = { ...POINTS, verdict: { ...POINTS.verdict, points: [
+      { text: 'The check `tests/header.check.cjs` reads the clock.', action: 'run_again' }] } };
+    const done = round('done', [byFile]);
     assert.deepEqual(done.lines, ['No criterion changed since acceptance-lock version 1.']);
+    // A point names a check also by its file.
+    assert.deepEqual(done.notes[0].slice(0, 2), ['Causes of the run: ac-2.',
+      'Fix first: The check `tests/header.check.cjs` reads the clock.']);
     assert.deepEqual(done.walled, ['Causes of the run: ac-2.',
       'Fix first: The check of AC-2 reads no header line.', 'Checks to write: ac-2.',
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
@@ -3005,8 +3177,10 @@ function startOf(w) {
   const start = fresh('start');
   fs.cpSync(w.store, start, { recursive: true });
   const inputs = path.join(fresh('in'), 'inputs.json');
+  const { change_requests: folders } = JSON.parse(fs.readFileSync(w.inputs, 'utf8')).qory;
   composed.writeInputs(inputs, { qory: { harness_extensions: {},
-    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: start } });
+    start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: start,
+    ...(folders ? { change_requests: folders } : {}) } });
   return inputs;
 }
 
@@ -3631,14 +3805,27 @@ test('a blocking test review of a locked check that reads the clock opens it in 
   // changes reads the open findings of the harness home, and step begin those beside --inputs.
   const opens = [path.dirname(next.inputs), w.home].map((folder) =>
     path.join(folder, 'open-findings.json'));
-  const put = (severity) => opens.forEach((file) => fs.writeFileSync(file, JSON.stringify({
+  const put = (severity, fields) => opens.forEach((file) => fs.writeFileSync(file, JSON.stringify({
     round: 1, findings: [{
       id: 'f8', stage: 'build', severity, state: 'open', disputed: false, replies: [],
       source: { kind: 'reviewer', name: 'test-reviewer' }, quote: 'now()',
       point: 'A locked check fails later by itself.',
       problem: 'The check of ac-2 reads the clock.', fix: 'Write the check again.',
-      proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs' }] })));
+      proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs',
+      ...fields }] })));
   try {
+    // The file alone names the check, as the member file or in a text, and not in quoted words.
+    const problem = 'The check reads the clock.';
+    for (const [fields, line] of [[{ problem }, 'Causes of the run: ac-2.'],
+      [{ problem: 'The check tests/header.check.cjs reads the clock.', file: undefined },
+        'Causes of the run: ac-2.'],
+      [{ problem: 'The feedback "Fix tests/header.check.cjs" is open.', file: undefined },
+        'No criterion changed since acceptance-lock version 1.'],
+      [{ problem, file: 'web: tests/header.check.cjs' },
+        'No criterion changed since acceptance-lock version 1.']]) {
+      put('blocking', fields);
+      assert.equal(call('changes').lines[0], line, JSON.stringify(fields));
+    }
     put('non-blocking');
     assert.equal(call('changes').lines.at(-1), 'No criterion changed since acceptance-lock ' +
       'version 1.');

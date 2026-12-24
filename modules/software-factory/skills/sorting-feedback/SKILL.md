@@ -49,6 +49,9 @@ code that the feedback is about. Then pick the first sort that fits:
    other evidence: `output` `acceptance-criteria` or `demo-scenarios`, and `item` the id of
    the criterion or the scenario, none for a new one.
 4. `fix`, for any other change inside the approved criteria, with no `output` and no `item`.
+   For a request about a test, read the `checks` of the newest `acceptance-lock`. When one
+   of them is that test, `change` has its `path` outside double quotes, after
+   `<repository>: ` when it has a `repository`.
 
 A `question` about one criterion has its `output` and `item`; any other has neither. With a
 pick, sort any other request in the note as above.
