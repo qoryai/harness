@@ -1,9 +1,10 @@
 // The parser plugin of every language with a grammar, with the web-tree-sitter package: the dump
 // of a file in comment mode. qory's grammars.json has the languages, their extensions and the
 // types of their comments (lib/proof-parsers.cjs of running-a-software-workflow), so a grammar
-// that qory adds needs no change here. RULES has a language only for the comments that its
-// tools read. A comment is left out of the dump only when its text shows where it starts and ends
-// and no known tool reads it. Each other comment is a directive.
+// that qory adds needs no change here when the comments of its language start with //, /* or #.
+// RULES has a language only for the comments that its tools read. A comment is left out of the
+// dump only when its text shows where it starts and ends and no known tool reads it. Each other
+// comment is a directive.
 // The dump has a line BREAK where a line break separates two tokens, because a comment with a
 // line break ends a statement in Go, Kotlin and Swift.
 'use strict';
@@ -20,6 +21,8 @@ const GENERAL = [new RegExp(SUPPRESSION, 'iu'), /^#!/, /lint\b/i, /clang-(?:form
 // The lines that jbang reads in a script in Java or Kotlin.
 const JBANG = new RegExp(String.raw`^//(?:/usr/bin/env|(?:DEPS|REPOS|JAVA|KOTLIN|SOURCES|FILES|` +
   String.raw`MODULE|MAIN|[A-Z]+_OPTIONS)\b)`);
+// The parts of the call and of the body of a Rust macro.
+const MACRO = /^token_(?:tree|repetition)(?:_pattern)?$/;
 const RUST_DOC = /^\/(?:\/\/(?!\/)|\/!|\*[*!])/;
 const FALL_THROUGH = /\bfall(?:s|ing)?[ -]?thr(?:ough|u)\b/i;
 
@@ -32,7 +35,7 @@ const FALL_THROUGH = /\bfall(?:s|ing)?[ -]?thr(?:ough|u)\b/i;
 // - docs: a list of { file, comment, parent }: in a file that matches file, a comment that
 //   matches comment, and whose node has a parent of a type that matches parent;
 // - tag: a pattern for the first tag of a comment. The directive is then the mark that opens the
-//   comment and the text from the tag on.
+//   comment and the text from the line of the tag on.
 const RULES = {
   csharp: {
     comment: [/<include\b/i, /<auto-?generated/i, /resharper/i, /^\/\/css_/,
@@ -88,7 +91,7 @@ const RULES = {
       String.raw`schemars|utoipa|poem_openapi|async_graphql|juniper|pyo3|napi|uniffi|` +
       String.raw`wasm_bindgen|ts_rs|specta|rmcp)\b|` +
       String.raw`\bderive\([^)]*\b(?:Parser|Subcommand|JsonSchema)\b`),
-    comment: RUST_DOC }, { file: /^/, comment: RUST_DOC, parent: /^token_tree$/ }],
+    comment: RUST_DOC }, { file: /^/, comment: RUST_DOC, parent: MACRO }],
   },
   swift: { comment: [/swift-tools-version/i, /swift-?format/i, /sourcery:/i, /@mockable\b/] },
 };
@@ -131,7 +134,7 @@ function ended(comment, next, variant) {
 function leaves(tree, text, types, fail) {
   const out = [];
   const cursor = tree.walk();
-  let before = null;
+  let page = false;
   let data = false;
   for (;;) {
     const type = cursor.nodeType;
@@ -143,10 +146,9 @@ function leaves(tree, text, types, fail) {
       const start = cursor.startIndex;
       let end = cursor.endIndex;
       while (end > start && /[\r\n]/.test(text[end - 1])) end -= 1;
-      const comment = parent !== null && !data && !/heredoc|string/.test(parent) &&
-        before !== 'php_end_tag';
+      const comment = parent !== null && !data && !page && !/heredoc|string/.test(parent);
       out.push({ type, comment, parent, start, end });
-      before = type;
+      if (/^php_(?:end_)?tag$/.test(type)) page = type === 'php_end_tag';
       data = data || /^__halt_compiler$/i.test(text.slice(start, end));
       while (!cursor.gotoNextSibling()) if (!cursor.gotoParent()) return out;
     }
@@ -204,9 +206,12 @@ async function dump({ text, variant, data, load, fail, helpers }) {
           left.push([start, end]);
           continue;
         }
-        const [mark] = /^(?:\/\*\*?|\/\/|#)/.exec(comment);
-        left.push([start + mark.length, start + tag]);
-        comment = mark + comment.slice(tag);
+        // The text before the tag on its line decides whether a tool reads the tag.
+        const [mark] = /^(?:\/\*\*(?=\s)|\/\*|\/\/|#)/.exec(comment);
+        const cut = Math.max(mark.length, comment.lastIndexOf('\n', tag) + 1,
+          comment.lastIndexOf('\r', tag) + 1);
+        left.push([start + mark.length, start + cut]);
+        comment = mark + comment.slice(cut);
       }
       // A shebang and other directives count only at the top, so the first two lines have their
       // number.
