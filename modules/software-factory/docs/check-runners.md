@@ -293,7 +293,7 @@ The finding and the point:
   - A stage with no loop, as Shape and Verify, has no limit of rounds, so no round follows
     there and the line goes out.
   - Explore's loop ends once the work item has a proposal, as `loop_ends_with` of the
-    registry lists (`:266-268`), so its line goes out then in any round.
+    registry lists (`:212-214`), so its line goes out then in any round.
 
 ## The verb revert-attempt
 
@@ -596,7 +596,7 @@ the launch snapshot, the folder of `qory.start_artifacts`, with the SHA-256 of
 reads, and `criteria_version` is its number: the version that qory compares. A run with no
 launch snapshot, or one whose version is unknown, exits 3
 (`skills/running-a-software-workflow/verbs/matrix.cjs:309-311`, `:401-402`,
-`skills/running-a-software-workflow/lib/build.cjs:1167-1274`, `:1276-1301`). It writes
+`skills/running-a-software-workflow/lib/build.cjs:1169-1276`, `:1278-1303`). It writes
 `.reports/matrix-record.json` with the commit, the lock version, the state, evidence and
 proof of each matrix row, the cause of each criterion with the check `Tests` that is not
 met, and the failed scenarios
@@ -701,7 +701,7 @@ snapshot alone. A version with a `Tests` criterion has a lock: `matrix --no-lock
 it with "Pass --version the approved acceptance-lock version.". `matrix --no-lock` gives
 each Demo and Person criterion its state as `matrix --version` does, and writes the record
 with the lock `null`
-(`skills/running-a-software-workflow/lib/build.cjs:1209-1274`,
+(`skills/running-a-software-workflow/lib/build.cjs:1211-1276`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:295-311`, `:413-421`).
 
 On the fast track, which records no demo, the proof of a Demo criterion is the pictures of
