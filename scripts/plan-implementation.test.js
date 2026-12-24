@@ -2289,8 +2289,8 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
     'changes:" and no line "Went back:" of `fixes`, do "No criterion changed" and stop here.'),
   head);
   // Catches: a planner that starts for an open finding on a check, with nothing to plan.
-  assert.ok(head.includes('In this workflow, a last line with "0 changed, 0 added, 0 removed." ' +
-    'counts as "No criterion changed since"'), head);
+  assert.ok(head.includes('In this workflow, a last line that ends with ": 0 changed, 0 ' +
+    'added, 0 removed." counts as "No criterion changed since"'), head);
   const none = flat(section(text, 'No criterion changed'));
   // After a go-back the planner starts also with no changed criterion, and the file of the
   // verdict makes the step plan a new pass once.

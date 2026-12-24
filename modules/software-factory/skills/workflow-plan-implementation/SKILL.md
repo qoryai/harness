@@ -29,8 +29,8 @@ plan reviewer, the scenario writer and the questions writer.
    `running-a-software-workflow`, then `<skill folder>/checks.cjs resume` once, as "The
    build ledger" there lists. Do "The revert of a Fast track attempt". Run
    `<skill folder>/checks.cjs changes` once, as "Change mode" lists. In this workflow, a
-   last line with "0 changed, 0 added, 0 removed." counts as "No criterion changed since":
-   a check under "Causes of the run:" is work of `write-acceptance-checks`. With the line
+   last line that ends with ": 0 changed, 0 added, 0 removed." counts as "No criterion
+   changed since": a check under "Causes of the run:" is work of `write-acceptance-checks`. With the line
    "No criterion changed since", no line "Feedback changes:" and no line "Went back:" of
    `fixes`, do "No criterion changed" and stop here. With a line "Feedback changes:", also
    do "A person's comment on a criterion" in steps 2 to 4; with "Went back:", "After a
@@ -182,7 +182,8 @@ all before `check build-plan`.
    more, and end as "Failures" lists.
 5. Pull, then run `<skill folder>/checks.cjs changes` again. The pushed version is now
    `<T>`: each later start of an agent gets its path and, of this `changes`, the lines that
-   steps 3 and 4 and "A person's comment on a criterion" list. Run no second `step begin`.
+   steps 3 and 4 of "The order of the run" and "A person's comment on a criterion" list. Run
+   no second `step begin`.
    For a criterion whose `check` starts with `Demo: `, do steps 2 to 4 of "A criterion that
    a demo checks". Then go on to step 5 of "The order of the run".
 

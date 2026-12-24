@@ -642,7 +642,7 @@ holds them.
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
-  (`skills/running-a-software-workflow/types/build-plan.cjs:403-431`,
+  (`skills/running-a-software-workflow/types/build-plan.cjs:389-417`,
   `skills/running-a-software-workflow/types/proposal.cjs:105-127`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
