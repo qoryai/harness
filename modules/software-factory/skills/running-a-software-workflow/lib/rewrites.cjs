@@ -12,7 +12,7 @@
 // .step-reports/, which the key review reads too, to their reviewer, but not from a script
 // that writes there (unpassed of lib/ledger.cjs). The keys:
 // - input, at step begin of the step checks (lib/ledger.cjs, start): each criterion that an
-//   open finding of open-findings.json names, which qory writes beside the inputs.json of
+//   open finding of open-findings.json names, which qory writes only beside the inputs.json of
 //   --inputs (a finding of Verify, or of a review of Build), and each criterion that a
 //   run_again point of the work item's newest verdict names, when that verdict is
 //   changes-requested of the current stage (a go-back cause), as verbs/fixes.cjs of the core
@@ -65,7 +65,7 @@ const ID = /(?<![\w-])ac-[1-9][0-9]*(?![\w-])/gi;
 // Words in double quotes, to the end of the text when the last quote has no pair. Straight and
 // curly quotes pair only with their own kind, since the quoted words can have the other.
 const QUOTED = /"[^"]*(?:"|$)|\u201c[^\u201d]*(?:\u201d|$)/g;
-// The file of the open findings that qory writes beside inputs.json.
+// The file of the open findings that qory writes to the run's inputs folder.
 const OPEN = 'open-findings.json';
 
 // The record of one call of run locked.

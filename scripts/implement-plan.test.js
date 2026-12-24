@@ -667,9 +667,12 @@ exit 9
   git(w.repo, w.env, 'add', '-A');
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
   w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
-  w.inputs = path.join(fresh('in'), 'inputs.json');
+  // The run's inputs folder has inputs.json and start-artifacts, as qory writes both.
+  const start = path.join(fresh('in'), 'start-artifacts');
+  fs.cpSync(w.artifacts, start, { recursive: true });
+  w.inputs = path.join(path.dirname(start), 'inputs.json');
   const qory = { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
-    start_artifacts: w.artifacts, workflow: { name: 'implement-plan', judges: false } };
+    start_artifacts: start, workflow: { name: 'implement-plan', judges: false } };
   composed.writeInputs(w.inputs, { qory });
   return w;
 }
@@ -3329,6 +3332,9 @@ test('a plan with rows in two folders builds both, and a fix in the folder of it
   const folder = twoFolders(w);
   const call = session(w);
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  // The start artifacts have the plan of both folders.
+  fs.cpSync(w.artifacts, path.join(path.dirname(w.inputs), 'start-artifacts'),
+    { recursive: true });
   assert.equal(call('resume').status, 0);
   const webHead = () => git(folder, w.env, 'rev-parse', 'HEAD');
   const start = webHead();
@@ -3437,10 +3443,9 @@ test('a plan with rows in two folders builds both, and a fix in the folder of it
   // The working folder's cell is empty.
   assert.ok(text.includes(`\n| deliverable:d-1 |  | 1 | deliverable | done | ${first} |`), text);
   assert.ok(text.includes(`\n| ${id} | ${WEB} | 1 | deliverable | done | ${built} |`), text);
-  // The end check reads open-findings.json beside the inputs, as report-build did.
-  const inputs = withOutput(w);
-  fs.copyFileSync(findings, path.join(path.dirname(inputs), 'open-findings.json'));
-  const ended = call('end', w.artifacts, '--inputs', inputs);
+  // The end hook gives end the inputs.json of the harness home, which has no
+  // open-findings.json beside it: end reads that of the run's inputs folder, as report-build did.
+  const ended = call('end', w.artifacts, '--inputs', withOutput(w));
   assert.equal(ended.status, 0, ended.out + ended.err);
 });
 

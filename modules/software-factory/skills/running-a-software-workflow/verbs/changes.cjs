@@ -323,17 +323,17 @@ module.exports = (lib) => {
     diff.changed.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     const touched = new Set([...diff.changed, ...diff.added]);
     // In a run, the causes are read as step begin of the step checks reads them: the open
-    // findings beside inputs.json of the harness home, the newest verdict of the work item,
-    // and the fix points of feedback that are about a check. After a step checks
-    // that failed with the lock stored, the checks that the lock changed are causes, and each
-    // run_again point of the verdict is a line for them, also one that names no criterion.
-    const home = inRun && io.plugin ? lib.pluginHome(io.plugin) : null;
+    // findings in the run's inputs folder, which the inputs.json of the harness home names
+    // (runInputs of lib/start.cjs), the newest verdict of the work item, and the fix points of
+    // feedback that are about a check. After a step checks that failed with the lock stored, the
+    // checks that the lock changed are causes, and each run_again point of the verdict is a line
+    // for them, also one that names no criterion.
     // After step begin checks, the row of the failed step is no longer the newest one, so a
     // second call reads the causes of that step from the record of input causes that step
     // begin wrote: each one that no finding or point names.
     const locks = inRun && rewrites.lockedChecks(io, artifactFolder(io), 'changes', lock.data);
-    const open = inRun ? rewrites.openCauses(io, home && path.join(home, 'inputs.json'), locks)
-      : [];
+    const open = inRun ? rewrites.openCauses(io, starts.runInputs(starts.homeStart(io, undefined,
+      undefined, 'run changes').start), locks) : [];
     const fixes = inRun ? rewrites.feedbackCauses(io, artifactFolder(io), locks, 'changes') : [];
     let left = inRun ? rewrites.unfinished(io, artifactFolder(io), lock.number, lock.data) : [];
     const recorded = inRun && !left.length ? rewrites.inputIds(artifactFolder(io), io.env)

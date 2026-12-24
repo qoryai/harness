@@ -503,8 +503,8 @@ Build's outputs are `pull-request` and `build-report`, both required, and `quest
 
 Build's gate has the kind `none` (`process.yaml:150`). Qory Apiary records the stage's
 approval with no member after a clean review, or with the member who accepts an
-escalation (`process.yaml:5`). A stage with an open blocking finding stays at its gate,
-a gate `none` too.
+escalation (`process.yaml:5`). A stage whose sequence ends with an open blocking finding
+escalates, a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
 `deliver: {send: after_gate}` (`process.yaml:317`), and Qory Apiary sends such a type when
@@ -642,7 +642,7 @@ holds them.
   folder, a name before a path breaks the form of a Files or Check cell.
 - `check build-plan` and `check proposal` report a folder with no section of commands and a
   section of no such folder
-  (`skills/running-a-software-workflow/types/build-plan.cjs:403-431`,
+  (`skills/running-a-software-workflow/types/build-plan.cjs:389-417`,
   `skills/running-a-software-workflow/types/proposal.cjs:105-127`).
 - Each of these verbs takes `--folder <name>` and then acts on that folder: `scope`,
   `freeze`, `revert-attempt`, `probe`, `run targeted`, `run lint`, `run types`, `run build`,
@@ -660,10 +660,10 @@ holds them.
   (`skills/workflow-analyze-request/SKILL.md:176-187`).
 - `plan-implementation` gives the code explorer and the planner the line `Folders:` and the
   module lines of each folder, and plans each deliverable in one folder
-  (`skills/workflow-plan-implementation/SKILL.md:114-124`).
+  (`skills/workflow-plan-implementation/SKILL.md:117-126`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:158-178`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:161-181`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of

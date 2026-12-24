@@ -2288,6 +2288,9 @@ test('with no criterion changed since the lock, the skill starts no agent and ke
   assert.ok(head.includes('With the line "No criterion changed since", no line "Feedback ' +
     'changes:" and no line "Went back:" of `fixes`, do "No criterion changed" and stop here.'),
   head);
+  // Catches: a planner that starts for an open finding on a check, with nothing to plan.
+  assert.ok(head.includes('In this workflow, a last line that ends with ": 0 changed, 0 ' +
+    'added, 0 removed." counts as "No criterion changed since"'), head);
   const none = flat(section(text, 'No criterion changed'));
   // After a go-back the planner starts also with no changed criterion, and the file of the
   // verdict makes the step plan a new pass once.
@@ -2414,6 +2417,12 @@ test('in change mode, the check of a plan finds a changed deliverable that lists
   fs.writeFileSync(file, planOf(3).replace('| d-1 | Add the export service.',
     '| d-4 | Add the CSV service.'));
   assert.equal(call('check', 'build-plan', file).status, 0);
+  // Nor with a record that lists only a cause, such as an open finding on the check of ac-2.
+  changed(w, { ...record, changed: [], unchanged: ['ac-1', 'ac-2', 'ac-3', 'ac-4'],
+    caused: ['ac-2'] });
+  const caused = call('check', 'build-plan', file);
+  assert.equal(caused.status, 0, caused.out);
+  assert.doesNotMatch(caused.out, /No criterion of it changed/);
   changed(w, { mode: 'full', reason: 'no acceptance lock counts' });
   assert.equal(call('check', 'build-plan', file).status, 0);
 });
