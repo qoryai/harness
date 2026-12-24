@@ -507,6 +507,32 @@ function listVersion(file, type, number, run, stored) {
   fs.writeFileSync(file, JSON.stringify(index));
 }
 
+// asPulled stores lock, the document of a lock, as versions 2 to 5 of the lock in the store of w,
+// and gives next the artifact folder that a plain pull of qory leaves in the session of call: an
+// index.json with each version, and the folder of the newest version of each type alone. It
+// returns the path of the draft there, a copy of version 5.
+function asPulled(w, next, call, lock) {
+  const text = JSON.stringify(lock);
+  const file = path.join(w.store, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const entry = index.artifacts.find((one) => one.type === 'acceptance-lock');
+  for (const number of [2, 3, 4, 5]) {
+    version(w.store, 'acceptance-lock', number, 'acceptance-lock.json', text);
+    entry.versions.push({ ...entry.versions[0], id: `av_acceptance-lock${number}`, number,
+      files: [{ filename: 'acceptance-lock.json', sha256: sha(text) }] });
+  }
+  entry.newest_version = 5;
+  fs.writeFileSync(file, JSON.stringify(index));
+  fs.rmSync(next.artifacts, { recursive: true });
+  fs.mkdirSync(next.artifacts);
+  assert.equal(qory(next, call, 'artifact', 'pull').status, 0);
+  assert.deepEqual(fs.readdirSync(path.join(next.artifacts, 'acceptance-lock/main')), ['v5']);
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock/main/v5/acceptance-lock.json'),
+    draft);
+  return draft;
+}
+
 // clock sets the time at which the store of w lists each later push.
 function clock(w, at) {
   fs.writeFileSync(path.join(w.store, 'clock'), at);
@@ -3607,9 +3633,10 @@ const SERVED = `${PLAN.replace('## Deliverables', 'App address: `http://localhos
   '## Deliverables')}| serve | \`npm start\` | none | none | none | none | ` +
   'repository: `package.json` |\n';
 
-// staleSession returns { w, next, call, draft } of keptSession for SERVED and INSTALLED, whose
-// lock 1 has the app start of a lock from before start had the install.
-function staleSession() {
+// staleSession returns { w, next, call, draft } of keptSession for SERVED and INSTALLED, with the
+// artifact folder of asPulled, whose lock 5 has the app start of a lock from before start had
+// the install, and in its two checks the results, such as { already_met: true }.
+function staleSession(results = [{ failed_with: 1 }, { failed_with: 1 }]) {
   const w = work({ plan: SERVED });
   // The session has no Docker daemon, so no run starts the app or uses one on the port.
   w.env.DOCKER_HOST = `unix://${path.join(path.dirname(w.repo), 'no-docker.sock')}`;
@@ -3618,21 +3645,21 @@ function staleSession() {
   fs.writeFileSync(w.inputs, JSON.stringify(inputs));
   fs.writeFileSync(path.join(w.bin, 'push-inputs.json'), JSON.stringify({ qory: {
     harness_extensions: {}, commands: INSTALLED } }));
-  const { next, call, draft } = keptSession(w);
+  const { next, call } = keptSession(w);
   const old = newest(w, 'acceptance-lock', 'acceptance-lock.json');
   old.step_manifest.start = { command: 'npm start', port: 3000, minutes: 5 };
-  restore(w, 1, old);
-  fs.cpSync(w.store, next.artifacts, { recursive: true });
-  fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json'),
-    draft);
-  return { w, next, call, draft };
+  old.checks.forEach((check, at) => {
+    delete check.failed_with;
+    Object.assign(check, results[at]);
+  });
+  return { w, next, call, draft: asPulled(w, next, call, old) };
 }
 
-// relocksStart asserts that version 2 of the lock in the store of w has the checks of version 1
+// relocksStart asserts that version 6 of the lock in the store of w has the checks of version 5
 // and the app start with the install.
 function relocksStart(w) {
-  assert.equal(locks(w), 2);
-  const [was, now] = [1, 2].map((number) => JSON.parse(read(w.store,
+  assert.equal(locks(w), 6);
+  const [was, now] = [5, 6].map((number) => JSON.parse(read(w.store,
     `acceptance-lock/main/v${number}`, 'acceptance-lock.json')));
   assert.deepEqual(now.checks, was.checks);
   assert.deepEqual(now.step_manifest.start, { command: '(\ncd app && npm ci\n) && {\nnpm start\n}',
@@ -3641,23 +3668,38 @@ function relocksStart(w) {
 
 test('a lock whose app start lacks the install is locked again once, with no agent', () => {
   // Catches: a stored lock whose app never starts in Verify and that no round of Build
-  // replaces, a relock that asks for a review or runs a check, and one in each round.
-  const { w, next, call, draft } = staleSession();
-  const listed = call('changes');
-  assert.deepEqual(listed.lines, ['Commands to lock again: app start.',
-    'No criterion changed since acceptance-lock version 1.']);
-  const record = JSON.parse(read(next.repo, '.qory/build/changes.json'));
-  assert.deepEqual([record.mode, record.commands], ['none', ['app start']]);
-  const locked = call('lock', draft, '--inputs', next.inputs);
-  assert.equal(locked.status, 0, locked.out);
-  assert.match(locked.lines.at(-1), /^Locked 2 files in acceptance-lock: /);
-  assert.equal(fs.existsSync(path.join(next.artifacts, '.reports', 'runs')), false);
-  relocksStart(w);
-  assert.deepEqual(call('changes').lines, ['No criterion changed since acceptance-lock ' +
-    'version 2.']);
+  // replaces, a relock that asks for a review, runs a check or needs the pull of an older
+  // lock, and one in each round.
+  for (const results of [[{ failed_with: 1 }, { not_run: 'branch-commits' }],
+    [{ already_met: true }, { failed_with: 1 }]]) {
+    const { w, next, call, draft } = staleSession(results);
+    const listed = call('changes');
+    assert.deepEqual(listed.lines, ['Commands to lock again: app start.',
+      'No criterion changed since acceptance-lock version 5.']);
+    const record = JSON.parse(read(next.repo, '.qory/build/changes.json'));
+    assert.deepEqual([record.mode, record.commands], ['none', ['app start']]);
+    const locked = call('lock', draft, '--inputs', next.inputs);
+    assert.equal(locked.status, 0, locked.out);
+    assert.match(locked.lines.at(-1), /^Locked 2 files in acceptance-lock: /);
+    assert.equal(fs.existsSync(path.join(next.artifacts, '.reports', 'runs')), false);
+    relocksStart(w);
+    assert.deepEqual(call('changes').lines, ['No criterion changed since acceptance-lock ' +
+      'version 6.']);
+  }
   says(oneLine(section(WORKFLOW, 'Commands to lock again')), 'or after "Commands to lock ' +
     'again: app start." with "No criterion changed. The run locked the checks again with the ' +
     'app\'s new start command."');
+});
+
+test('a lock stops with the pull of the newest lock when the artifact folder lacks it', () => {
+  // Catches: a missing newest lock that counts as no lock, so that each check is new.
+  const { w, next, call, draft } = staleSession();
+  fs.rmSync(path.join(next.artifacts, 'acceptance-lock'), { recursive: true });
+  const locked = call('lock', draft, '--inputs', next.inputs);
+  assert.equal(locked.status, 3, locked.out);
+  assert.equal(locked.lines[0], 'Run `qory artifact pull acceptance-lock --version 5`, then ' +
+    'check the lock again.');
+  assert.equal(locks(w), 5);
 });
 
 test('a lock whose app start lacks the install loses it once the plan has no serve row', () => {
@@ -3675,11 +3717,11 @@ test('a lock whose app start lacks the install loses it once the plan has no ser
   assert.equal(call('changes').lines[0], 'Commands to lock again: app start.');
   const locked = call('lock', draft, '--inputs', next.inputs);
   assert.equal(locked.status, 0, locked.out);
-  assert.equal(locks(w), 2, locked.out);
+  assert.equal(locks(w), 6, locked.out);
   assert.equal('start' in newest(w, 'acceptance-lock', 'acceptance-lock.json').step_manifest,
     false);
   assert.deepEqual(call('changes').lines, ['No criterion changed since acceptance-lock ' +
-    'version 2.']);
+    'version 6.']);
 });
 
 test('a lock whose app start lacks the install is locked again after a Verify with no app', () => {
@@ -3699,7 +3741,7 @@ test('a lock whose app start lacks the install is locked again after a Verify wi
     assert.equal(listed[0], 'Causes of the run: ac-1, ac-2.');
     assert.deepEqual(listed.slice(-3), ['Checks to write: ac-1, ac-2.',
       'Commands to lock again: app start.',
-      'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
+      'Changes since acceptance-lock version 5: 0 changed, 0 added, 0 removed.']);
     // The causes in the files of the step run it again, as the skill lists.
     const causes = path.join(next.artifacts, '.notes', 'check-causes.txt');
     fs.mkdirSync(path.dirname(causes), { recursive: true });
@@ -3860,10 +3902,11 @@ const clockFinding = (file) => JSON.stringify({ reviewer: 'check-reviewer', find
 test('a blocking finding on a kept check lets the run write that check again and lock it', () => {
   // Catches: a finding of the check review that the run cannot settle, because lock refuses each
   // change of a check whose criterion did not change; and a finding that opens the check of an
-  // id that it only mentions.
+  // id that it only mentions; and a changed check whose lock needs the pull of an older lock.
   for (const green of [false, true]) {
     const w = work();
-    const { next, call, draft } = keptSession(w);
+    const { next, call } = keptSession(w);
+    const draft = asPulled(w, next, call, newest(w, 'acceptance-lock', 'acceptance-lock.json'));
     // With other files than the first session, the step runs again.
     assert.equal(call('resume').status, 0);
     assert.equal(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
@@ -3899,7 +3942,7 @@ test('a blocking finding on a kept check lets the run write that check again and
       write(0, 'tests/lines.check.cjs', `${CHECK_1}// again\n`);
       const refused = reviewedLock(next, call, draft);
       assert.equal(refused.lines[0], 'Restore check 1 of acceptance-lock.json as ' +
-        'acceptance-lock version 1 has it.', refused.out);
+        'acceptance-lock version 5 has it.', refused.out);
       assert.ok(!refused.out.includes('Restore check 2'), refused.out);
       write(0, 'tests/lines.check.cjs', CHECK_1);
     }
@@ -3907,13 +3950,13 @@ test('a blocking finding on a kept check lets the run write that check again and
       writerReport([], ['tests/header.check.cjs']));
     const { locked } = lockChecks(next, call);
     assert.equal(locked.status, 0, locked.out);
-    assert.equal(locks(w), 2, locked.out);
+    assert.equal(locks(w), 6, locked.out);
     call('run', 'locked', 'ac-2', '--inputs', next.inputs);
     const ended = call('step', 'end', 'checks', 'done', '--report', writer, '--attempt',
-      'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/2');
+      'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/6');
     assert.equal(ended.status, 0, ended.out);
     const row = ledgerRow(next);
-    assert.deepEqual([row.state, row.lock, row.already_met], ['done', 2, green ? ['ac-2'] : []]);
+    assert.deepEqual([row.state, row.lock, row.already_met], ['done', 6, green ? ['ac-2'] : []]);
   }
   says(oneLine(skill('writing-acceptance-checks')), 'Change no other check, unless a blocking ' +
     'finding of the review is about it.');
