@@ -35,8 +35,8 @@
 // (reviewSha of lib/ledger.cjs). An agent
 // cannot write .reports/**.json (the tool guard of the core checks), and qory writes
 // open-findings.json read-only.
-// shortcut: a criterion counts when a text of a finding or a point has its id, such as ac-4 or
-// AC-4; replace it when a finding or a point has the criterion as a member.
+// shortcut: a criterion counts when a text of a finding or a point has its id outside double
+// quotes, such as ac-4 or AC-4; replace it when a finding or a point has the criterion as a member.
 'use strict';
 
 const fs = require('node:fs');
@@ -51,6 +51,8 @@ const OWN_KINDS = require('../change-kinds.json');
 const FOLDER = path.join('.reports', 'rewrites');
 // A criterion id in a text.
 const ID = /(?<![\w-])ac-[1-9][0-9]*(?![\w-])/gi;
+// Words in double quotes, to the end of the text when the last quote has no pair.
+const QUOTED = /["\u201c\u201d][^"\u201c\u201d]*(?:["\u201c\u201d]|$)/g;
 // The file of the open findings that qory writes beside inputs.json.
 const OPEN = 'open-findings.json';
 
@@ -79,6 +81,12 @@ function sessionOf(env) {
 // idsIn returns the criterion ids that texts have, in lower case, each once.
 const idsIn = (texts) => [...new Set(texts.filter((one) => typeof one === 'string')
   .flatMap((one) => one.match(ID) || []).map((one) => one.toLowerCase()))];
+
+// ownIds returns the ids of idsIn that texts have outside double quotes: quoted words can be
+// those of a comment, and an id in a comment lifts no locked check. wordsOf of lib/feedback.cjs
+// and agents/code-reviewer.md write such words in double quotes, with ' for each " in them.
+const ownIds = (texts) => idsIn(texts.filter((one) => typeof one === 'string')
+  .map((one) => one.replace(QUOTED, ' ')));
 
 // The factory takes the library of the core checks.
 module.exports = (lib) => {
@@ -150,15 +158,15 @@ module.exports = (lib) => {
     return counts;
   }
 
-  // openCauses returns { ids, line } for each open blocking finding of the file beside inputs
-  // that names a criterion in its point, problem or fix: the criteria, and a "Fix first:" line
-  // with its id, severity, source and point, in the order of the file, at most
-  // MAX_FINDING_LINES of them, and one entry with the criteria of the rest. A non-blocking
-  // finding is no cause: Build's developer may leave it. The file is read
-  // with readOpen of the core checks and the finding kinds of the registry of io. It returns
-  // [] only when no such file exists. It throws Missing, so that the verb exits 3, for a file
-  // that cannot be read or that readOpen refuses: a cause that the run cannot read is no
-  // reason to go on with none.
+  // openCauses returns { ids, line } for each open blocking finding of the file beside
+  // inputs that names a criterion in its point, problem or fix, as ownIds finds it: the
+  // criteria, and a "Fix first:" line with its id, severity, source and point, in the order
+  // of the file, at most MAX_FINDING_LINES of them, and one entry with the criteria of the
+  // rest. A non-blocking finding is no cause: Build's developer may leave it. The file is
+  // read with readOpen of the core checks and the finding kinds of the registry of io. It
+  // returns [] only when no such file exists. It throws Missing, so that the verb exits 3,
+  // for a file that cannot be read or that readOpen refuses: a cause that the run cannot
+  // read is no reason to go on with none.
   function openCauses(io, inputs) {
     if (typeof inputs !== 'string' || !inputs) return [];
     const file = path.join(path.dirname(path.resolve(inputs)), OPEN);
@@ -174,7 +182,7 @@ module.exports = (lib) => {
     }
     const data = lib.parseJson(text, OPEN);
     const found = lib.readOpen(data, OPEN, io.registry().finding_kinds, fix).findings
-      .map((one, at) => ({ ...one, ids: idsIn([data.findings[at].point,
+      .map((one, at) => ({ ...one, ids: ownIds([data.findings[at].point,
         data.findings[at].problem, data.findings[at].fix]) }))
       .filter((one) => one.state === 'open' && one.severity === 'blocking' && one.ids.length);
     const shown = found.slice(0, lib.MAX_FINDING_LINES).map((one) => {
@@ -229,7 +237,7 @@ module.exports = (lib) => {
     }
     if (!listed) return [];
     return verdict.points.filter((one) => isObject(one) && one.action === 'run_again' &&
-      typeof one.text === 'string').map((one) => ({ ids: idsIn([one.text]),
+      typeof one.text === 'string').map((one) => ({ ids: ownIds([one.text]),
       line: fixLine(one.text) })).filter((one) => every || one.ids.length);
   }
 

@@ -2965,6 +2965,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
     them: `checks.cjs fixes`, `checks.cjs changes` and the causes of `step begin checks`
     leave out the verdicts of the workflows that a skill lists under `keeps_points`, which
     are `analyze-feedback`, `resolve-conflicts` and `fix-failed-checks`.
+  - A criterion id in the double-quoted words of a finding or a point lets no run write the
+    locked check of that criterion again.
   - The source of such a comment in `feedback` has `acted_by`: the member who clicked it, or
     null. A note with no `acted_by` counts as null.
   - A comment that no member clicked changes no criterion by itself. The check of `feedback`

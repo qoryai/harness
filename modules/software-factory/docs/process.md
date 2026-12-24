@@ -312,9 +312,10 @@ check again, or keep a check of a criterion that is already met, the run records
 
 - A locked check that the run must write again is agent work, not a question. A check whose
   build plan's new test command makes it pass or give no result, a check that does not fail
-  on the start commit, an open finding and a `run_again` point that name its criterion, and
-  a member's pick of "Undo this change" or "It isn't met yet" on the record of a check are
-  causes of the run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
+  on the start commit, an open finding and a `run_again` point that name its criterion
+  outside double quotes, and a member's pick of "Undo this change" or "It isn't met yet" on
+  the record of a check are causes of the run
+  (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
   writes that check again, and the run locks it again by itself. The run records each check
   that it wrote again as a decided question of the kind `check`, which the member reads in
   the work item's decisions; the end check compares the lock of the run with the lock
