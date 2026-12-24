@@ -1811,6 +1811,44 @@ test('the round after a step checks that failed with its lock stored does the ch
       'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.']);
   });
 
+test('changes keeps a comment on ac-2 when a member then changed ac-1 alone', () => {
+  // Catches: a comment dropped as if the member's later version had changed its criterion,
+  // because a plain pull had not fetched the version before that one.
+  const w = work();
+  const first = session(w);
+  begin(w, first);
+  writeChecks(w, first);
+  assert.equal(lockChecks(w, first).locked.status, 0);
+  const file = path.join(w.store, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const criteria = index.artifacts.find((one) => one.type === 'acceptance-criteria');
+  // Versions 2 and 3 are of a member, one before the comment and one after it.
+  for (const [number, at] of [[2, '2026-11-18T11:00:00Z'], [3, '2026-11-18T13:00:00Z']]) {
+    version(w.store, 'acceptance-criteria', number, 'acceptance-criteria.json', criteriaJson([
+      ['ac-1', `The export has ${number} lines per order.`, 'Tests'], CRITERIA[1]]));
+    criteria.versions.push({ id: `av_ac${number}`, number, at, files: [], approvals: [],
+      writer: { kind: 'person', name: 'Sam Example' } });
+  }
+  Object.assign(criteria, { approved_version: 'av_ac3', newest_version: 3 });
+  fs.writeFileSync(file, JSON.stringify(index));
+  const comment = { kind: 'comment', id: 'cm_0123456789abcdef', at: '2026-11-18T12:00:00Z',
+    by: 'Sam Example', text: 'Start with the names.' };
+  version(w.store, 'feedback', 1, 'feedback.json', JSON.stringify({ sources: [comment],
+    points: [{ id: 'p1', source: comment.id, quote: comment.text, sort: 'fix',
+      output: 'acceptance-criteria', item: 'ac-2', change: 'Name the header line.' }] }));
+  listVersion(file, 'feedback', 1, 'run-0',
+    path.join(w.store, 'feedback', 'main', 'v1', 'feedback.json'));
+  // The next session has the newest version of each type, as its first pull gives them.
+  const next = { ...w, artifacts: fresh('artifacts') };
+  next.inputs = startOf(w);
+  const call = session(next);
+  assert.equal(qory(next, call, 'artifact', 'pull').status, 0);
+  assert.ok(!fs.existsSync(path.join(next.artifacts, 'acceptance-criteria', 'main', 'v2')));
+  const ran = call('changes');
+  assert.equal(ran.status, 0, ran.out + ran.err);
+  assert.ok(ran.lines.includes('Feedback changes: ac-2.'), ran.out);
+});
+
 // CLEAN is a report of check-reviewer with no finding, and wrongCheck one with a blocking
 // finding on quote.
 const CLEAN = JSON.stringify({ reviewer: 'check-reviewer', findings: [] });

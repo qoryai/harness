@@ -2365,6 +2365,73 @@ test('the second option of a kind of a change that another module adds gets one 
   assert.ok(sortedAs('criterion-change').lines.includes('Add a fix point for an_1.'));
 });
 
+// pullOnly runs argv in a run whose artifact folder has the files of full as a plain `qory
+// artifact pull` leaves them: the newest version of each type, with every version in
+// index.json. A pull with --version copies that version, or fails when broken is set. It
+// returns the result with pulled, the arguments of each pull.
+function pullOnly(full, notes, argv, { broken = false, cwd = tmp,
+  plugin = trackHome('standard') } = {}) {
+  const root = fresh('newest');
+  fs.cpSync(full, root, { recursive: true });
+  const { artifacts } = JSON.parse(fs.readFileSync(path.join(full, 'index.json'), 'utf8'));
+  for (const { type, newest_version: newest, versions } of artifacts) {
+    for (const { number } of versions.filter((one) => one.number !== newest)) {
+      fs.rmSync(path.join(root, type, 'main', `v${number}`), { recursive: true });
+    }
+  }
+  const pulled = [];
+  const spawn = (program, args) => {
+    const words = args.join(' ');
+    if (words === 'work-item show') {
+      return { status: 0, stdout: JSON.stringify({ notes }), stderr: '' };
+    }
+    const found = /^artifact pull (\S+) --version ([0-9]+)$/.exec(words);
+    assert.ok(found, words);
+    pulled.push(words);
+    if (broken) return { status: 1, stdout: '', stderr: 'The run API is away.' };
+    const at = path.join(found[1], 'main', `v${found[2]}`);
+    fs.cpSync(path.join(full, at), path.join(root, at), { recursive: true });
+    return { status: 0, stdout: `${root}/\n`, stderr: '' };
+  };
+  return { ...call({ cwd, artifacts: [root], spawn, plugin }, argv), pulled };
+}
+
+test('feedback points pulls the criteria version before the linked one by its number', () => {
+  // Catches: a step that stops on a version that a plain pull never fetches, with the advice to
+  // pull again.
+  const full = scenarioStore({ feedback: [{ data: CASE }], 'acceptance-criteria': [
+    { data: CRITERIA }, { data: edit(CRITERIA, [AC2, AC2_NEW]), decision: 'gd_1' }] });
+  const got = pullOnly(full, [], ['feedback', 'points']);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(got.pulled, ['artifact pull acceptance-criteria --version 1']);
+  assert.deepEqual(got.lines, run(full, [], ['feedback', 'points'], trackHome('standard')).lines);
+  assert.equal(sourcesIn(got)[0].output, 'demo-scenarios');
+  // A pull that fails names the command that gets the version.
+  const away = pullOnly(full, [], ['feedback', 'points'], { broken: true });
+  assert.equal(away.status, 3);
+  assert.deepEqual(away.lines.slice(0, 2), ['Run `qory artifact pull acceptance-criteria --version 1`, then ' +
+    'feedback points again.', '  The pull exited with 1.']);
+});
+
+test('feedback points pulls an older criteria version in a review session', () => {
+  // Catches: a pull that needs what only a coding session has. The checkout is read-only, and
+  // the artifact folder lies outside it.
+  const full = scenarioStore({ feedback: [{ data: CASE }], 'acceptance-criteria': [
+    { data: CRITERIA }, { data: edit(CRITERIA, [AC2, AC2_NEW]), decision: 'gd_1' }] });
+  const home = fresh('home');
+  const plugin = homes.runHome(home, { start_artifacts: full, review_session: {
+    commit: 'a'.repeat(40), diff: path.join(home, 'change.diff'), reports: fresh('reports') } });
+  const file = path.join(home, 'inputs.json');
+  write(file, { ...JSON.parse(fs.readFileSync(file, 'utf8')), track: 'standard' });
+  const cwd = fresh('checkout');
+  fs.chmodSync(cwd, 0o555);
+  const got = pullOnly(full, [], ['feedback', 'points'], { cwd, plugin });
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(got.pulled, ['artifact pull acceptance-criteria --version 1']);
+  assert.equal(sourcesIn(got)[0].output, 'demo-scenarios');
+  assert.deepEqual(fs.readdirSync(cwd), []);
+});
+
 // ---- The undo of a run's change of the words of a criterion ---------------------------------
 
 const UNDO_TITLE = require(path.join(CORE, 'change-records.json')).undo.title;
@@ -2416,6 +2483,13 @@ test('the undo of a reword is a criterion change on the criterion of its record'
   passes(sortedUndo('criterion-change'));
   fails(sortedUndo('fix'), 'Add a criterion-change point on ac-4 for an_1.');
   assert.ok(sortedUndo('fix').lines.includes('  The member picked Undo this change in q3.'));
+  // With only the newest versions in the folder, the older ones are pulled: with none, the
+  // line was missing, and the undo was sorted as a fix.
+  const pulled = pullOnly(store(undoTypes()), [GD1, AN1], ['feedback', 'open']);
+  assert.deepEqual(pulled.lines.filter((line) => line.startsWith('Restore of')),
+    ['Restore of an_1: ac-4'], pulled.out);
+  assert.deepEqual(pulled.pulled, ['artifact pull questions --version 1',
+    'artifact pull acceptance-criteria --version 1']);
   // The triager reads that line in its skill, and the session in step 2 of the workflow.
   assert.ok(flat(SORTING).includes('After a line "Restore of <id>: <criterion>", it is a ' +
     '`criterion-change` with the `output` `acceptance-criteria` and that criterion as its ' +

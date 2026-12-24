@@ -111,8 +111,14 @@ module.exports = (lib) => {
     if (last) {
       return { number: last.number, items: last.ids.map((id) => ({ id, removed: true })) };
     }
-    run.find('Pull the artifacts again, with the last version of demo-scenarios that has ' +
-      `scenarios.\nVersion ${previous.number} is empty, and its note lists no scenario id.`);
+    // A plain pull fetches one version, so the line names the newest older one that is missing.
+    const lacked = run.context.counts('demo-scenarios', previous.name).map((one) => one.number)
+      .filter((number) => number < previous.number && !fs.existsSync(path.join(run.context.store,
+        'demo-scenarios', previous.name, `v${number}`))).sort((a, b) => b - a)[0];
+    run.find((lacked === undefined ? 'Pull the artifacts again, with the last version of ' +
+      'demo-scenarios that has scenarios.' : 'Run `qory artifact pull demo-scenarios --version ' +
+      `${lacked}\`, then check again.`) +
+      `\nVersion ${previous.number} is empty, and its note lists no scenario id.`);
     return null;
   }
 

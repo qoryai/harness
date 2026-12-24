@@ -1841,7 +1841,7 @@ test('scenarios: an empty newest version whose note lists no id', () => {
     fs.rmSync(path.join(lost, 'demo-scenarios', 'main', 'v1'), { recursive: true });
     write(lost, 'demo-scenarios.md', SCENARIOS);
     fails(push(lost, 'demo-scenarios'),
-      /^Pull the artifacts again, with the last version of demo-scenarios that has scenarios\. Version 2 is empty, and its note lists no scenario id\./);
+      /^Run `qory artifact pull demo-scenarios --version 1`, then check again\. Version 2 is empty, and its note lists no scenario id\./);
   }
 });
 
