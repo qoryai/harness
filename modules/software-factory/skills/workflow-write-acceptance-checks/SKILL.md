@@ -16,8 +16,8 @@ load the rules it needs, so it pushed no acceptance lock.", after you write it a
 `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
-skill. `<inputs>` is the input file. Give each Bash call of `run locked` the timeout 3600000
-ms, and run no other command in the same call.
+skill. `<inputs>` is the input file, and `<in>` its folder. Give each Bash call of `run
+locked` the timeout 3600000 ms, and run no other command in the same call.
 
 Give the line "Working folder: read" at each start of the acceptance check writer, the check
 reviewer and the questions writer.
@@ -94,12 +94,13 @@ reviewer and the questions writer.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:", "Causes of the run:"
-   with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted, and
-   below the line of each finding its `Problem:` and `Proof:` lines of `findings open`.
-   Write to `acceptance-check-writer-files.txt` only the check paths, then the Files, of the
-   rows that list a criterion of "Checks to write:". After a blocking finding of the check
-   reviewer on a check, each criterion with a check in the same file counts as one of
-   "Checks to write:" for the rest of the session, also with no such line.
+   with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted. With
+   "Causes of the run:", run `<skill folder>/checks.cjs findings open
+   <in>/open-findings.json` once, and give below the line of each finding its `Problem:` and
+   `Proof:` lines. Write to `acceptance-check-writer-files.txt` only the check paths, then
+   the Files, of the rows that list a criterion of "Checks to write:". After a blocking
+   finding of the check reviewer on a check, each criterion with a check in the same file
+   counts as one of "Checks to write:" for the rest of the session, also with no such line.
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When its last line
    starts with "Checked", start the writer with every line that it printed, quoted, at most
    twice, and run `scope` again. When its last line still starts with "Checked", end as
