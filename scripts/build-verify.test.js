@@ -1846,9 +1846,10 @@ test('Analyze feedback on a qory stub: its stage and the first entry of Build ea
     'software-factory/skills/workflow-analyze-feedback/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
   assert.ok(skill.includes('No loop runs this workflow, so an end through "Points" records ' +
     '`escalate`.'));
-  assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`. When its `stage.id` ' +
-    'is null and `<skill folder>/checks.cjs stage-ids` prints a line "Stage:", do "The start ' +
-    'of the work" in place of steps 2 to 10. 2.'));
+  // The points of Build are for the workflows after it, so it reads none of them.
+  assert.ok(skill.includes('1. Pull, then run `<qory> work-item show`, and no `checks.cjs ' +
+    'fixes`. When its `stage.id` is null and `<skill folder>/checks.cjs stage-ids` prints a ' +
+    'line "Stage:", do "The start of the work" in place of steps 2 to 10. 2.'));
   assert.ok(skill.includes('## Feedback that cannot be sorted Push nothing more, and end as ' +
     '"Points" lists, with one `run_again` point. `<words>` is the text after "Words of <id>: " ' +
     'of the first source. From step 4, its text ' +

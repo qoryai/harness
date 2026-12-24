@@ -206,8 +206,8 @@ function workflowChecks(core) {
     finding_kinds: FINDING_KINDS,
     // analyze-request runs in a loop: a draft or a report that still fails at the end is work
     // of the agents, which the next round does again, and a member sees it only after the last
-    // round. The stages of resolve-conflicts, analyze-feedback and fix-failed-checks have no
-    // loop, so their sessions escalate there with their line under unfinished.
+    // round. No loop runs resolve-conflicts, analyze-feedback or fix-failed-checks, so their
+    // sessions escalate there with their line under unfinished.
     ends_without_verdict: ['analyze-request'],
     // Qory Apiary leaves Explore's loop once the take in has a proposal, so no round follows
     // an Explore run of a work item that has one.

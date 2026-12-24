@@ -22,10 +22,11 @@
 // with no track meets none. A condition {feedback: new} on a workflow entry is met while the
 // work item has feedback that no run of a reader handled, an entry with that condition or one
 // of a process that starts on new feedback: note adds feedback, and a run that ends passed or
-// changes-requested handles the feedback before its start, for each reader. A run that asks questions ends the stage waiting_answers, in any round, and handles
-// nothing: the next runStage on the same work item stands for the answers, which run the
-// entry again. An item with both when and unless throws, as the save of such a process fails
-// in Qory Apiary, and so does {feedback: new} on a loop, an input or an output.
+// changes-requested handles the feedback before its start, for each reader. A run that asks
+// questions ends the stage waiting_answers, in any round, and handles nothing: the next
+// runStage on the same work item stands for the answers, which run the entry again. An item
+// with both when and unless throws, as the save of such a process fails in Qory Apiary, and
+// so does {feedback: new} on a loop, an input or an output.
 // The stub models no cancelled run and no withdrawn version, which
 // the check of Qory Apiary leaves out. A key or a condition that this file does not run
 // throws, so a test cannot pass over it; full_suite of an entry, which decides only whether
@@ -314,7 +315,8 @@ function runStage(stage, item, qory) {
     for (const type of push) store(item, type, 1, stage.id);
     if (questions) return WAITS;
     if (verdict === 'passed') item.passed[key] = queued;
-    if ((onFeedback(entry) || startsOnFeedback(stage)) && (verdict === 'passed' || verdict === 'changes-requested')) {
+    if ((onFeedback(entry) || startsOnFeedback(stage)) &&
+        (verdict === 'passed' || verdict === 'changes-requested')) {
       item.handled = queued;
     }
     return verdict;

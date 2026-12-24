@@ -15671,7 +15671,8 @@ test('registry: a fault of the registry is a crash of step and resume, with exit
   }
 });
 
-test('registry: starts, begin, panel, fixes and end outside a run do not load it', () => {
+test('registry: starts, begin, panel, fixes with no work item, and end outside a run do not ' +
+  'load it', () => {
   const plugin = brokenPlugin("throw new Error('boom');\n");
   const root = fixture();
   const deps = { cwd: tmp, artifacts: [root], plugin };

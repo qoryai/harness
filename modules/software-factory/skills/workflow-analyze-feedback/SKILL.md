@@ -26,9 +26,9 @@ the scenario writer, the questions writer and the reply writer.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. When its `stage.id` is null and
-   `<skill folder>/checks.cjs stage-ids` prints a line "Stage:", do "The start of the work"
-   in place of steps 2 to 10.
+1. Pull, then run `<qory> work-item show`, and no `checks.cjs fixes`. When its `stage.id`
+   is null and `<skill folder>/checks.cjs stage-ids` prints a line "Stage:", do "The start
+   of the work" in place of steps 2 to 10.
 2. Run `<skill folder>/checks.cjs feedback open`. It prints one JSON line per source that no
    run sorted, each followed by lines such as "Words of <id>: <words>", and a last line that
    starts with "Open feedback:".
