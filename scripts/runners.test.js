@@ -6749,7 +6749,8 @@ test('run locked: a locked file that an earlier check changes is red, also when 
   ].join('\n'));
   const got = call(dir, ['run', 'locked']);
   assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(0, 3), ['Restore "tests/ac2.test.js".', '  The bytes of "tests/ac2.test.js" differ from acceptance-lock version 1.',
+  assert.deepEqual(got.lines.slice(0, 3), ['Fix the code that changes "tests/ac2.test.js" during ' +
+    'the check.', '  The bytes of "tests/ac2.test.js" differ from acceptance-lock version 1.',
     'Run locked again: 1 check did not run, because a locked file changed during the call.']);
   assert.match(got.lines.at(-1), /^Ran 2 locked checks of acceptance-lock version 1 on [0-9a-f]{12} with uncommitted changes: 1 green, 1 red, and 1 finding on the files of acceptance-lock version 1\.$/);
   assert.deepEqual(lastRecord(dir).checks.map((one) => [one.criterion, one.state, one.reasons[0] || null]),
@@ -6760,10 +6761,11 @@ test('run locked: a locked file that an earlier check changes is red, also when 
     'exports.add = (a, b) => a + b;\n');
   const last = call(dir, ['run', 'locked', 'ac-1']);
   assert.equal(last.status, 1, last.out);
-  assert.deepEqual(last.lines.slice(0, 2), ['Restore "tests/ac1.test.js".',
+  assert.deepEqual(last.lines.slice(0, 2), ['Fix the code that changes "tests/ac1.test.js" during the check.',
     '  The bytes of "tests/ac1.test.js" differ from acceptance-lock version 1.']);
   assert.match(last.lines.at(-1), /: 1 green, 0 red, and 1 finding on the files of acceptance-lock version 1\.$/);
-  assert.deepEqual(lastRecord(dir).changed, ['Restore "tests/ac1.test.js".\nThe bytes of ' +
+  assert.deepEqual(lastRecord(dir).changed, ['Fix the code that changes "tests/ac1.test.js" during ' +
+    'the check.\nThe bytes of ' +
     '"tests/ac1.test.js" differ from acceptance-lock version 1.']);
 });
 
@@ -6789,7 +6791,7 @@ test('run locked prints its findings in the order and number of the record', () 
   // findings were shortened, the print had these findings at column 0 in this order: the file
   // that differs, the red check, and last the checks that did not run.
   assert.deepEqual(got.lines.filter((one) => !one.startsWith(' ')).slice(0, -3), [
-    'Restore "tests/ac2.test.js".',
+    'Fix the code that changes "tests/ac2.test.js" during the check.',
     'Fix the code until the locked check of ac-1 passes.',
     'Run locked again: 2 checks did not run, because a locked file changed during the call.',
   ]);

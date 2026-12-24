@@ -1222,10 +1222,10 @@ module.exports = (lib) => {
     const { changedFiles } = lib.lockReader;
     const at = { ...io, cwd };
     const cap = runner.capOf(io);
-    // changes returns the findings on the listed files of the lock whose entry is in entries.
-    const changes = (entries) => changedFiles(at, def, { ...lock,
-      files: lock.files.filter((one) => entries.includes(one.entry)) }, 'run locked again',
-    'run locked');
+    // changes returns the findings on files, listed files of the lock, that changed during the
+    // call: every file was as in the lock before it.
+    const changes = (files) => changedFiles(at, def, { ...lock, files }, 'run locked again',
+      'run locked', (file) => `Fix the code that changes ${file} during the check.`);
     // otherCommand returns the finding of a check whose command of the lock is not command,
     // the one of its place, null when its place has none: such a check does not run.
     const otherCommand = (check, { command, problem }) => {
@@ -1259,7 +1259,7 @@ module.exports = (lib) => {
         return { ...notRun(finding[0]), reasons: finding };
       }
       if (Date.now() >= cap) return notRun(NOT_RUN);
-      swapped = changes([check]);
+      swapped = changes(lock.files.filter((one) => one.entry === check));
       if (swapped.length) return notRun(UNSAFE);
       const got = runner.locked({ cwd: path.join(cwd, where.folder), criterion: check.criterion,
         command: where.command, resultFile: where.file, format: check.format, minutes,
@@ -1280,7 +1280,7 @@ module.exports = (lib) => {
     }), cwd, full);
     // A change during the last check, or by a process that it left, shows only at the end.
     if (!swapped.length) {
-      swapped = changedFiles(at, def, lock, 'run locked again', 'run locked');
+      swapped = changes(lock.files);
     }
     return { results, byCheck, swapped, lost };
   }
