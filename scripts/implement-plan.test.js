@@ -1227,6 +1227,41 @@ test('the reset after a step that fails uses the last row, not an older one of t
   assert.equal(fs.existsSync(path.join(w.repo, 'tests/header.test.cjs')), true);
 });
 
+test('a built step whose files are on the branch under another commit ends again with no edit', () => {
+  const w = work();
+  const first = session(w);
+  lockFirst(w, first);
+  const cut = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  assert.equal(first('resume').status, 0);
+  const lost = doneStep(w, first, 'deliverable:d-1', 'src/orders.cjs', LINES, [], LOCKED_1);
+  // The branch gets the files of d-1 in a commit with another id, where the next run starts.
+  git(w.repo, w.env, 'reset', '-q', '--soft', cut);
+  git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Write the lines');
+  const head = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  assert.notEqual(head, lost);
+  withBase(w, w.start);
+  const data = JSON.parse(read(w.inputs));
+  data.qory.start_commits[0].commit = head;
+  fs.writeFileSync(w.inputs, JSON.stringify(data));
+  const next = session(w);
+  assert.deepEqual(next('resume').lines.slice(0, -1), ['Built: none.', 'Not on the branch: d-1.']);
+  const id = 'deliverable:d-1';
+  assert.equal(next('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w)).lines.at(-1), `Run ${id} as pass 2: start its agent, then run step end.`);
+  const written = report(w, 'software-developer', writerReport([], 'The code has the lines.'));
+  assert.equal(next('report', 'software-developer', written).status, 0);
+  assert.ok(checksOf(w, next, id, LOCKED_1));
+  const frozen = next('freeze', id, '--inputs', w.inputs);
+  assert.equal(frozen.status, 0, frozen.out);
+  assert.match(frozen.lines.at(-1), /^Froze no new commit for deliverable:d-1: no change; /);
+  assert.equal(next('step', 'end', id, 'done', '--report', written, '--attempt', DEVELOPER)
+    .status, 0);
+  const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
+  assert.deepEqual([row.id, row.pass, row.state, row.base, row.commit],
+    [id, 2, 'done', head, head]);
+  assert.deepEqual(session(w)('resume').lines.slice(0, -1), ['Built: d-1.']);
+});
+
 test('no hook and no signing key of the checkout stops the commit of the session', () => {
   const w = work();
   const hooks = path.join(w.repo, '.git/hooks');

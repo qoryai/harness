@@ -775,7 +775,7 @@ test('ledger: a crash restart takes the next pass', () => {
   const again = next('resume');
   assert.equal(again.status, 0, again.out);
   assert.deepEqual(again.lines.slice(0, -1), ['Run deliverable:d-2 again.', '  Its pass 1 of ' +
-    'deliverable:d-2 stopped while it ran, so step begin starts pass 2.']);
+    'deliverable:d-2 stopped while it ran, so step begin starts pass 2.', 'Built: d-1.']);
   let { ledger } = stored(w);
   assert.equal(ledger.steps[1].state, 'failed');
   assert.equal(ledger.steps[1].commit, undefined);
@@ -1405,6 +1405,64 @@ test('ledger: after a cancelled run, the next session redoes a step whose commit
   const row = stored(w).ledger.steps[1];
   assert.equal(row.base, start);
   assert.notEqual(row.base, lost);
+});
+
+// builtLines returns the lines of resume on the deliverables in a new session of w. With review,
+// the session has the empty working folder of a review session, which has no checkout.
+function builtLines(w, { review = false, ...options } = {}) {
+  const call = session(w, review ? { ...options, cwd: fresh('empty') } : options);
+  const result = call('resume');
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.match(result.lines.at(-1), /^Read /);
+  return result.lines.slice(0, -1);
+}
+
+// Catches a next round that skips a deliverable whose commit qory did not push, and a review
+// that counts it as built.
+test('ledger: resume lists a done deliverable as built only when its commit is on the branch', () => {
+  const w = work();
+  const review = { review: true };
+  // A ledger with no deliverable gets no line.
+  assert.deepEqual(builtLines(w), []);
+  const first = resumed(w);
+  deliver(first, w, 'plan');
+  assert.deepEqual(builtLines(w), []);
+  deliver(first, w, 'deliverable:d-1');
+  const pushed = headOf(w);
+  deliver(first, w, 'deliverable:d-2');
+  deliver(first, w, 'deliverable:d-3');
+  const all = ['Built: d-1, d-2, d-3.'];
+  assert.deepEqual([builtLines(w), builtLines(w, review)], [all, all]);
+  // A round after review findings, and a commit that no step made: each stays built.
+  const round = resumed(w);
+  deliver(round, w, 'fix:f1');
+  commit(w, 'other.txt', 'A commit of a person.\n');
+  deliver(resumed(w), w, 'fix:f2');
+  assert.deepEqual([builtLines(w), builtLines(w, review)], [all, all]);
+  // The branch has only the commit of d-1. Build replays d-1 and runs d-2 as a new pass.
+  git(w, 'reset', '-q', '--hard', pushed);
+  assert.deepEqual(builtLines(w), ['Built: d-1.', 'Not on the branch: d-2, d-3.']);
+  const next = resumed(w);
+  assert.match(begin(next, w, 'deliverable:d-1').lines.at(-1), /^Replay deliverable:d-1 /);
+  deliver(next, w, 'deliverable:d-2');
+  // The build stops there: d-3 is still open, in the review too.
+  const rest = ['Built: d-1, d-2.', 'Not on the branch: d-3.'];
+  assert.deepEqual([builtLines(w), builtLines(w, review)], [rest, rest]);
+  const last = resumed(w);
+  assert.equal(begin(last, w, 'deliverable:d-3').status, 0);
+  assert.equal(last('step', 'end', 'deliverable:d-3', 'failed').status, 0);
+  const failed = ['Built: d-1, d-2.'];
+  assert.deepEqual([builtLines(w), builtLines(w, review)], [failed, failed]);
+  deliver(resumed(w), w, 'deliverable:d-3');
+  assert.deepEqual([builtLines(w), builtLines(w, review)], [all, all]);
+});
+
+test('ledger: resume lists no deliverable as built that a later revert took back', () => {
+  const w = work();
+  deliver(resumed(w), w, 'deliverable:d-1');
+  deliver(resumed(w), w, 'revert');
+  const lines = ['Built: none.', 'Not on the branch: d-1.'];
+  assert.deepEqual([builtLines(w), builtLines(w, { review: true })], [lines, lines]);
 });
 
 test('ledger: an output file in an outbox folder under .qory is no edit of a step', () => {
@@ -3525,6 +3583,11 @@ test('ledger: a step in another folder chains, ends and replays in the checkout 
     '--folder', 'r-2', ...w.inputs).lines.at(-1);
   const next = resumed(w, options);
   assert.match(replays(next), /^Replay deliverable:d-1 from pass 1:/);
+  // resume reads the commit of each deliverable in the checkout of its folder.
+  assert.deepEqual(builtLines(w, options), ['Built: d-1, d-2.']);
+  git(f, 'reset', '-q', '--hard', start);
+  assert.deepEqual(builtLines(w, options), ['Built: d-2.', 'Not on the branch: d-1.']);
+  git(f, 'reset', '-q', '--hard', made);
   // A done revert of the working folder takes back no row of another folder.
   assert.equal(next('step', 'begin', 'revert', 'plan-implementation', w.inputs[0]).status, 0);
   assert.equal(next('step', 'end', 'revert', 'done').status, 0);

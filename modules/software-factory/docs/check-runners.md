@@ -72,6 +72,13 @@ its `replays` (`skills/running-a-software-workflow/types/build-ledger.cjs:181`),
 from one folder can lose a `replays` count that the other folder pushed, and no check
 stops it.
 
+`resume` prints `Built: <ids>.`, the deliverables whose newest pass is done with its commit
+on the branch, and `Not on the branch: <ids>.` for the other done ones, when the ledger has a
+row of a deliverable. `step begin` replays a done step by the same rule. A review session has
+no checkout, so there `resume` reads the rows: a commit is not on the branch when a later row
+of `implement-plan` in the folder began where that step, or a step before it, began (`built`
+and `wentBack` of `skills/running-a-software-workflow/lib/ledger.cjs`).
+
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
 folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,

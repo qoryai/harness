@@ -54,8 +54,8 @@ Write nothing in the checkout. Start no agent that is not a reviewer. Run no `lo
    Change cell of each row of `## Deliverables` of
    `<start>/build-plan/<name>/v<N>/build-plan.md`.
 2. The ledger is `<folder>/.reports/build-ledger.json`.
-3. A deliverable `d-<N>` is built when its row in `steps` with the `id` `deliverable:d-<N>`
-   and the highest `pass` has the `state` `done`.
+3. A deliverable `d-<N>` is built only when the line `Built: <ids>` that `resume` printed
+   lists it. A row with the `state` `done` is not enough.
 4. The open step: of the rows in `steps` whose `workflow` is `implement-plan`, take the
    one with the latest `started_at`, and of two with the same `started_at`, the later in
    `steps`. Leave out each `failed` row `fix:f<N>` whose `severity` is `non-blocking` and

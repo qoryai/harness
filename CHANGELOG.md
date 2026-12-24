@@ -4909,6 +4909,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Build builds a planned change again when the commit of its done step is not on the branch,
+  such as after a refused push, and the review of Build counts it as not built. `checks.cjs
+  resume` prints `Built: d-1, d-2.` and, for such steps, `Not on the branch: d-3.`, and
+  `implement-plan` and `review-implementation` read these lines. When the branch already has
+  the files under another commit, the step ends done with no new commit. Before, both skills
+  read only the state in the build ledger, so the next round left the lost changes out. This
+  needs a qory that fetches the history of the work branch back to its base (qory `9eb1d100`).
 - `run`, `preflight`, `demo run` and `film pages` put back a tracked file that changed during the
   check, such as `AGENTS.md`, to which a dev server adds a block. They print "Leave this file as
   it is: it changed during this check and was put back." and keep the changed content in

@@ -53,9 +53,9 @@ the planner and the plan reviewer.
 
 ## The facts of the steps
 
-- **Built:** a deliverable `d-<N>` is built when the row in `steps` of
-  `<folder>/.reports/build-ledger.json` with the `id` `deliverable:d-<N>` and the highest
-  `pass` has the `state` `done`.
+- **Built:** a deliverable `d-<N>` is built only when the line `Built: <ids>` that `resume`
+  printed lists it. With no such line, none is built. Do "A step" also for each one on the
+  line `Not on the branch: <ids>`.
 - **Locked checks:** each entry of `checks` in
   `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, with its `criterion` and its
   `path`, where `<L>` is the newest version with no `cancelled` set to `true`.
