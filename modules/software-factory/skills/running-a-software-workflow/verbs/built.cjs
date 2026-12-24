@@ -41,10 +41,10 @@
 // <step> wrote, a line "Blocked: needs the build plan done again: ..." that step end wrote at
 // the limit of changes to the build plan, or a line "Blocked: needs the acceptance checks written
 // again" of a developer or the debugger, or "Write the acceptance checks again: ..." of run locked,
-// when the checkout lacks the commit of the lock or no lock counts. It also reads the store: a
-// work item whose acceptance checks were lost there (lost of lib/stored-locks.cjs) goes back as
-// for that line. With --screens, it reads only the lines "needs a
-// demo criterion for a screen change: <path>" of that file, which screens --list wrote for the
+// when no lock counts, the checkout lacks its commit, or a finding asks to write a locked check
+// again. It also reads the store: a work item whose acceptance checks were lost there (lost of
+// lib/stored-locks.cjs) goes back as for that line. With --screens, it reads only the lines "needs
+// a demo criterion for a screen change: <path>" of that file, which screens --list wrote for the
 // paths of the change. A point shows <path> as screens wrote it, `<name>: <path>` for a file of
 // another folder of the run. For each criterion, each answer, the screen files together, the files
 // that the plan does not list together, each step at the limit and the lost acceptance checks
@@ -93,12 +93,12 @@ const FILE_STOP = new RegExp(`${STOPPED}needs a file that the plan does not list
 // The line that step end wrote to the report of a failed step that needs a change to the
 // build plan when the run was at its limit of such changes (lib/ledger.cjs, PLAN_LIMIT_LINE).
 const PLAN_LIMIT_STOP = new RegExp(`${STOPPED}needs the build plan done again:`);
-// The line of a developer or the debugger whose run locked stopped on a lock whose commit the
-// checkout lacks, and the first line of that stop of run locked (verbs/run.cjs).
+// The line of a developer or the debugger after such a stop of run locked, or for a finding on a
+// locked check (changing-code), and the first line of that stop (verbs/run.cjs).
 const LOST_STOP = new RegExp(`${STOPPED}needs the acceptance checks written again|` +
   '^Write the acceptance checks again:');
-// The text of the point of lost acceptance checks.
-const LOST_TEXT = 'The approved acceptance checks were lost.';
+// The text of the point of acceptance checks that were lost or that a finding asks to write again.
+const LOST_TEXT = 'The acceptance checks must be written again.';
 // The most paths of screen files in the text of a point, and the most points of a verdict.
 const SCREEN_PATHS = 3;
 const MAX_POINTS = 20;

@@ -14,9 +14,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   release of a package. A check whose result can change with no change to the code is a
   blocking finding of `checking-acceptance-checks`, and for a locked check also of
   `checking-tests`, so that the next Build writes it again.
-- `write-acceptance-checks` gives `step begin checks` the causes of the run as one more file.
-  Before, a new finding on a locked check did not run the step again when the criteria and
-  the build plan were the same.
+- `write-acceptance-checks` gives `step begin checks` one more file: the causes of the run and
+  the version of each return of the work item. Before, a new finding on a locked check, or a
+  second return with the same finding, did not run the step again when the criteria and the
+  build plan were the same.
+- When a blocking review finding asks to write a locked check again, the developer or the
+  debugger reports `Blocked: needs the acceptance checks written again`, and Build starts
+  again, so that the check writer gets the finding. Before, the step asked for a change to
+  the build plan, which cannot change a locked check. The point of `checks.cjs go-back` for
+  this and for lost acceptance checks is "The acceptance checks must be written again."
 - In the step `checks`, the check writer may write a kept check again when a blocking finding
   of `check-reviewer` is about it: `step end checks` records each criterion with a check in
   the finding's `file` as a cause of the run. Before, the tool guard and `lock` refused the
@@ -4974,7 +4980,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   commit ids, so it stopped with "pull-request version <n> has no full base commit." and
   Verify stored no walkthrough.
 - A build whose acceptance lock no longer counts, such as the only lock of a cancelled run,
-  goes back to its plan with the point "The approved acceptance checks were lost." when the
+  goes back to its plan with the point "The acceptance checks must be written again." when the
   approved criteria have a live Tests criterion. `run locked` then exits with 3 and "Write
   the acceptance checks again", and `go-back` and the end check of Review implementation
   read the store too. Before, the build went on with no lock, and Verify stopped before its
@@ -5109,7 +5115,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   question that stays answered or stays decided: the writer may not change them, so such a
   finding stopped the run.
 - A build whose checkout lacks the commit of the acceptance lock goes back to its plan with
-  the point "The approved acceptance checks were lost.": `go-back` reads the line `Blocked:
+  the point "The acceptance checks must be written again.": `go-back` reads the line `Blocked:
   needs the acceptance checks written again` or the line `Write the acceptance checks again:`
   of `run locked` in the failed step. Before, `go-back` read neither line, said "Go on", and
   every run of Implement plan stopped at `run locked` again.

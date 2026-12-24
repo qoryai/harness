@@ -274,7 +274,8 @@ Run `step end <id> failed --report <file>`, with the newest report of the agent 
 `--attempt` per start of an attempt of the step. When the `run locked` of step 2.5 stopped, write
 its lines to `<folder>/.reports/lost-checks.md` with Write or, on Codex, `apply_patch` first, and
 give that file. Run `git stash push --include-untracked -- ':/' ':!/[.]qory/*'`, and end as steps 2
-and 3 of "A plan that must change" list.
+and 3 of "A plan that must change" list, with "The build stopped at the step <id>, because the
+acceptance checks must be written again." as the last sentence.
 
 ## A change to the build plan
 

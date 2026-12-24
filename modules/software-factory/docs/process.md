@@ -420,8 +420,17 @@ A run goes back only for work that the plan must do again:
 - The checkout lacks the commit of the lock that counts: `run locked` exits with 3 and
   "Write the acceptance checks again", as the writer counts such a lock as none. The row of
   the failed step has that line, or the line `Blocked: needs the acceptance checks written
-  again` of a developer or the debugger. The point reads "The approved acceptance checks
-  were lost."
+  again` of a developer or the debugger. The point reads "The acceptance checks must be
+  written again."
+- A blocking review finding names a criterion and asks to write its locked check again, such
+  as a check that reads the clock. No step of `implement-plan` may change a locked file, so
+  the developer or the debugger reports the same line, and the point is the same. After the
+  return the finding is a cause of `write-acceptance-checks`, and the version of each
+  return is in a file of its step, so that a second return with the same finding runs the
+  step again. The finding stays open until a reviewer closes it: the next `implement-plan`
+  replies that the check was written again. A check that still has the problem goes back
+  again, until the return limit. The Fast track has no such way back: its loop has no return
+  key, and no `test-reviewer` runs there.
 - No lock counts, and the approved criteria have a live Tests criterion: for example, the
   only lock is of a cancelled run, or no lock was pushed. Verify runs only a lock of the
   approved criteria. `run locked` exits with 3 and "Write the acceptance checks again", and
@@ -635,7 +644,7 @@ holds them.
   (`skills/workflow-plan-implementation/SKILL.md:114-124`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:156-176`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:158-178`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of
