@@ -116,7 +116,8 @@ Files:
 - <path>
 
 Checks:
-- <the check>: <green or red>; record <id>; "<its last line>"
+- <the check>: <green, red or not run>; record <id>; "<its last line>"
+  <the line "Name these files in your report" and each file, when the check prints it>
 
 Change: <what you changed, or why the finding is not true>
 Reply: <fixed or disputed>: <what changed, or why the finding is not true>

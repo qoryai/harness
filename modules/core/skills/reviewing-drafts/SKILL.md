@@ -132,7 +132,7 @@ the run gives, as its last step before the text report, also with no finding, an
 
 The file is one JSON object: `reviewer` is your agent's name, and `findings` has one item
 for each finding of your text report. Report at most 100 findings, the blocking ones first.
-An item has these members and no other:
+An item has these members, those that your skill's review adds, and no other:
 
 - `severity`: `blocking` for a finding marked `break`, and otherwise `non-blocking`.
 - `quote`, `problem`, `fix` and `point`: the texts of the finding. The first three have at

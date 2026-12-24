@@ -1144,7 +1144,7 @@ module.exports = (lib) => {
   // verb run of the registry, and returns { state, exit, line } from its record, line the
   // line that names the record, or { stop } with the lines of a stop of the run. A path of
   // the folder of a change request, folder as lockedFiles gives it, runs with --folder and
-  // the folder's name.
+  // the folder's name. everySkip keeps each skipped test red: a locked check skips no test.
   function runTargeted(io, file, folder = '') {
     const verb = io.registry().verbs.run;
     const lines = [];
@@ -1153,7 +1153,7 @@ module.exports = (lib) => {
       if (end !== null && end !== undefined) lines.push(String(end));
     };
     const sink = { write: (text) => lines.push(...String(text).split('\n').filter(Boolean)) };
-    const sub = { ...io, out: sink, err: sink, print, firstLine: undefined };
+    const sub = { ...io, out: sink, err: sink, print, firstLine: undefined, everySkip: true };
     const rest = [file, ...(io.inputs ? ['--inputs', io.inputs] : []),
       ...(folder.startsWith(`${FOLDERS}/`) ? ['--folder', folder.slice(FOLDERS.length + 1)] : [])];
     try {

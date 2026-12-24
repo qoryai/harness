@@ -89,15 +89,15 @@ function says(text, phrase) {
 
 // ---- The skills, the agents and the stack --------------------------------------------------
 
-test('the texts say where the end check reads a changed check and a criterion already met',
+test('the texts say where the checks read a changed check and a criterion already met',
   () => {
     // Catches: a text that still has the end check read the writer's words or a note for
     // these two records, so that the session waits for a list "Changed:" that never comes.
     const change = section(skill('running-a-software-workflow'), 'A change an agent made');
     says(change, '`already_met`: a criterion whose locked checks passed on the start commit');
-    says(change, 'Record a changed check or a criterion already met that the end check finds, ' +
-      'and run `end` again; after a line "Run `qory artifact pull", run that command, then ' +
-      '`end` again.');
+    says(change, 'Record a changed check or a criterion already met that `check questions` or ' +
+      'the end check finds, and run that check again; after a line "Run `qory artifact pull", ' +
+      'run that command first.');
     // No finding on a record starts an agent again for its list "Changed:".
     assert.ok(!change.includes('to change nothing but its list "Changed:"'), change);
     const start = section(WORKFLOW, 'The run on the start commit');
@@ -1333,9 +1333,9 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
   // Catches: a check that runs code of Build's commits before the lock exists, and a lock or a
   // push check that takes only failed_with.
   const step = oneLine(WORKFLOW);
-  says(oneLine(section(WORKFLOW, 'The run on the start commit')), 'When it exits with 3 and ' +
-    'its first line is "Run no check on this checkout: Verify runs the locked checks first.", ' +
-    'go to step 10');
+  says(oneLine(section(WORKFLOW, 'The run on the start commit')), 'When the first line of the ' +
+    'call is "Run no check on this checkout: Verify runs the locked checks first.", no check ' +
+    'ran: go to step 10.');
   const writing = oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
     'When the checkout can have Build\'s commits'));
   says(writing, 'draft its entry with `"not_run": "branch-commits"` in place of `failed_with`');
@@ -1359,11 +1359,11 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
     ['ac-2', 'tests/header.check.cjs', CHECK_2]]) {
     writeFile(w, file, text);
     const ran = call('run', 'targeted', file, '--inputs', w.inputs);
-    assert.equal(ran.status, 3, ran.out);
-    assert.deepEqual(ran.lines.slice(0, 2), ['Write each check with "not_run": ' +
+    assert.equal(ran.status, 0, ran.out);
+    assert.deepEqual(ran.lines, ['Write each check with "not_run": ' +
       '"branch-commits", and run none: Verify runs each check first.', `  The start commit is ` +
       `${w.start.slice(0, 12)}, and the commit where the work branch was cut is bbbbbbbbbbbb: ` +
-      'the checkout can have Build\'s commits.']);
+      'the checkout can have Build\'s commits.', 'Ran no check, so nothing passed or failed.']);
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
       not_run: 'branch-commits', observed: 'The reply shows the new hours.' });
     items.push(`- ${criterion}: ${file}; command: node check-runner.cjs ${file}; not run: ` +
@@ -1395,9 +1395,10 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
     .map((one) => [one.criterion, one.not_run, one.failed_with]),
   [['ac-1', 'branch-commits', undefined], ['ac-2', 'branch-commits', undefined]]);
   const ran = call('run', 'locked', '--inputs', w.inputs);
-  assert.equal(ran.status, 3, ran.out);
+  assert.equal(ran.status, 0, ran.out);
   assert.equal(ran.lines[0], 'Run no check on this checkout: Verify runs the locked checks ' +
     'first.');
+  assert.equal(ran.lines.at(-1), 'Ran no check, so nothing passed or failed.');
 });
 
 test('with no criterion changed since the lock, the skill ends before any plan stop and pushes nothing', () => {
@@ -1875,6 +1876,279 @@ test('changes keeps a comment on ac-2 when a member then changed ac-1 alone', ()
   assert.equal(ran.status, 0, ran.out + ran.err);
   assert.ok(ran.lines.includes('Feedback changes: ac-2.'), ran.out);
 });
+
+// ---- A check file that two criteria share --------------------------------------------------
+
+const { sharedText } = require(path.join(SOFTWARE,
+  'skills/running-a-software-workflow/lib/own-tests.cjs'));
+// SHARED is a check file with the tests of ac-1 and ac-2, a helper and a constant.
+const SHARED_HEAD = `'use strict';
+const assert = require('node:assert');
+const { exportOrders } = require('../src/orders.cjs');
+const { orders } = require('./helpers/orders.cjs');
+const HEADER = 'id';
+const tests = [];
+const test = (name, check) => tests.push([name, check]);
+function firstLine(list) {
+  return exportOrders(list).split('\\n')[0];
+}
+`;
+const SHARED_1 = `// Each order has a line.
+test('AC-1: the export has one line per order', () => {
+  assert.equal(exportOrders(orders()).split('\\n').length, 3);
+});
+`;
+const SHARED_2 = `test('AC-2: the export starts with a header line', () => {
+  assert.equal(firstLine([]), HEADER);
+});
+`;
+const SHARED_END = 'module.exports = tests;\n';
+const SHARED = `${SHARED_HEAD}\n${SHARED_1}\n${SHARED_2}\n${SHARED_END}`;
+// The same file after a change of the tests of ac-1 alone, which also adds one.
+const ONE_CHANGED = SHARED
+  .replace("length, 3);\n});\n", `filter(Boolean).length, 3);
+});
+
+test('AC-1: the export of no order has no line', () => {
+  assert.equal(exportOrders([]).split('\\n').length, 1);
+});
+`);
+
+test('the text of a check file tells whether the tests of one criterion are the same', () => {
+  const same = (before, after, id = 'ac-2') => {
+    const [old, now] = [sharedText(before, id), sharedText(after, id)];
+    return old !== null && old === now;
+  };
+  assert.notEqual(ONE_CHANGED, SHARED);
+  assert.ok(same(SHARED, ONE_CHANGED));
+  assert.ok(!same(SHARED, ONE_CHANGED, 'ac-1'));
+  // A plain number after the test of ac-1 is its own time-out.
+  const closed = (end) => SHARED.replace('length, 3);\n});', `length, 3);\n${end}`);
+  for (const end of ['}, 5000);', '}, 20_000)']) assert.ok(same(SHARED, closed(end)), end);
+  for (const end of ['}, limit);', '}, 5000); go();', '}, 5000 + go());']) {
+    assert.ok(!same(SHARED, closed(end)), end);
+  }
+  // The dangerous direction: the title and the test of ac-2 can stay the same while what the
+  // test checks changes. Each change of shared code counts, and so does each doubt.
+  const changed = (from, to) => {
+    assert.ok(ONE_CHANGED.includes(from), from);
+    return ONE_CHANGED.replace(from, to);
+  };
+  for (const [name, after] of Object.entries({
+    'the test itself': changed('firstLine([]), HEADER', 'firstLine([]), "id"'),
+    'its title': changed('starts with a header line', 'has a header line'),
+    'a constant': changed("HEADER = 'id'", "HEADER = ''"),
+    'a helper': changed("return exportOrders(list).split('\\n')[0];", "return 'id';"),
+    'an import': changed('../src/orders.cjs', './helpers/fake-orders.cjs'),
+    'a comment that can be a directive': changed('// Each order has a line.',
+      '// @vitest-environment jsdom'),
+    'a set-up block': changed('// Each order', 'before(() => {\n  reset();\n});\n// Each order'),
+    'no test of ac-2 left': changed(SHARED_2, ''),
+    'a second test of ac-2': changed(SHARED_2, SHARED_2 + SHARED_2),
+    'a test with no id': changed(SHARED_2, `${SHARED_2}test('more', () => {\n  go();\n});\n`),
+    'only the test of ac-1 runs': changed("test('AC-1: the export of no",
+      "test.only('AC-1: the export of no"),
+    'a test of both criteria': changed('the export of no order has no line',
+      'as AC-2, the export of no order has no line'),
+    'a test of ac-1 on one line': changed(SHARED_2,
+      `${SHARED_2}test('AC-1: one', () => go());\n`),
+    'more code after the test of ac-1': changed('length, 3);\n});',
+      'length, 3);\n}); globalThis.total = () => 5;'),
+    'a mock of a module in the test of ac-1': changed('  assert.equal(exportOrders([])',
+      "  vi.mock('../src/orders.cjs');\n  assert.equal(exportOrders([])"),
+    'a value with the id of ac-1': changed("const HEADER = 'id'",
+      "const LIMITS = ['AC-1: 4'];\nconst HEADER = 'id'"),
+  })) assert.ok(!same(SHARED, after), name);
+  // A step of another criterion inside the test of ac-2, or inside a helper, is no test of it.
+  const step = (words) => SHARED.replace('  assert.equal(firstLine([]), HEADER);\n',
+    `  step('AC-1: open', () => {\n    ${words};\n  });\n  assert.equal(firstLine([]), HEADER);\n`);
+  assert.ok(!same(step('open(1)'), step('open(2)')));
+  const inHelper = (words) => SHARED.replace("  return exportOrders(list)",
+    `  step('AC-1: open', () => {\n    ${words};\n  });\n  return exportOrders(list)`);
+  assert.ok(!same(inHelper('open(1)'), inHelper('open(2)')));
+  // A file whose tests have no criterion id in the title tells nothing, even when equal.
+  assert.equal(sharedText(SHARED.replaceAll('AC-', 'case '), 'ac-2'), null);
+  // The rule is on the title alone, so it holds for a tool of another language.
+  const go = (body) => `package shop\n\nfunc TestExport(t *testing.T) {
+\tt.Run("AC-1: one line per order", func(t *testing.T) {\n\t\t${body}\n\t})
+\tt.Run("AC-2: a header line", func(t *testing.T) {\n\t\theader(t)\n\t})\n}\n`;
+  assert.ok(same(go('lines(t, 3)'), go('lines(t, 2)')));
+  assert.ok(!same(go('lines(t, 3)'), go('lines(t, 2)').replace('header(t)', 'any(t)')));
+  const ruby = (body) => `describe "The export" do\n  it "AC-1: one line per order" do
+    ${body}\n  end\n\n  it "AC-2: a header line" do\n    header\n  end\nend\n`;
+  assert.ok(same(ruby('lines 3'), ruby('lines 2')));
+  // A test that its tool names by a function name has no title to go by.
+  const python = (body) => `def test_ac_1_lines():\n    ${body}\n\ndef test_ac_2_header():
+    header()\n`;
+  assert.ok(!same(python('lines(3)'), python('lines(2)')));
+});
+
+// sharing locks checks, as writeChecks takes them, in a work of given, and returns round, a
+// function of the files that a later lock changes.
+function sharing(checks, given) {
+  const w = work(given);
+  const first = session(w);
+  begin(w, first);
+  const kept = report(w, 'acceptance-check-writer-1',
+    writerReport(writeChecks(w, first, { checks }), [...new Set(checks.map((one) => one[1]))]));
+  assert.equal(lockChecks(w, first).locked.status, 0);
+  first('run', 'locked', '--inputs', w.inputs);
+  assert.equal(first('step', 'end', 'checks', 'failed', '--report', kept).status, 0);
+  const base = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  // The checks find the commits of the check writer by the message that freeze writes.
+  assert.equal(git(w.repo, w.env, 'log', '-1', '--format=%s'), 'checks');
+  const stored = fs.readFileSync(path.join(w.store, 'index.json'), 'utf8');
+  // round writes the files of changes over those of lock 1, locks them again after Verify ran
+  // lock 1, and returns the ids that check questions and end ask a record for. frozen are
+  // files that an earlier session of the round committed.
+  return (changes, { frozen = {}, qory: more = {} } = {}) => {
+    git(w.repo, w.env, 'checkout', '-q', '--detach', base);
+    fs.rmSync(path.join(w.store, 'acceptance-lock', 'main', 'v2'),
+      { recursive: true, force: true });
+    fs.writeFileSync(path.join(w.store, 'index.json'), stored);
+    // Build's own commit, between the two locks.
+    const commit = (files, message) => {
+      for (const [name, text] of Object.entries(files)) writeFile(w, name, text);
+      git(w.repo, w.env, 'add', '-A');
+      git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message);
+    };
+    commit({ 'src/orders.cjs': `${ORDERS}// ${Object.keys(changes)}\n` }, 'd-1: Write lines');
+    if (Object.keys(frozen).length) commit(frozen, 'checks');
+    commit(changes, 'checks');
+    const lock = JSON.parse(read(w.store, 'acceptance-lock/main/v1/acceptance-lock.json'));
+    lock.commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
+    for (const check of lock.checks) check.sha256 = sha(read(w.repo, check.path));
+    const text = path.join(fresh('lock'), 'acceptance-lock.json');
+    fs.writeFileSync(text, JSON.stringify(lock));
+    version(w.store, 'acceptance-lock', 2, 'acceptance-lock.json', JSON.stringify(lock));
+    clock(w, '2026-11-18T12:00:00Z');
+    listVersion(path.join(w.store, 'index.json'), 'acceptance-lock', 2, 'run-0', text);
+    verify(w, '2026-11-18T11:00:00Z');
+    const next = { ...w, artifacts: fresh('artifacts'), inputs: path.join(fresh('in'),
+      'inputs.json') };
+    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+    fs.writeFileSync(next.inputs, JSON.stringify({ ...inputs,
+      qory: { ...inputs.qory, ...more, run_id: 'run-0' } }));
+    const call = session(next);
+    assert.equal(qory(next, call, 'artifact', 'pull').status, 0);
+    const draft = path.join(next.artifacts, 'questions.json');
+    fs.writeFileSync(draft, JSON.stringify({ questions: [] }));
+    const idsOf = (result) => [...result.out.matchAll(
+      /^Record the change of the check of (ac-[0-9]+) in the questions\.$/gm)].map((one) => one[1]);
+    const checked = call('check', 'questions', draft);
+    assert.equal(checked.status, 0, checked.out);
+    const ids = idsOf(checked);
+    // The end check gives the same findings, and the last line of check counts them.
+    assert.deepEqual(idsOf(call('end', next.artifacts)), ids);
+    assert.match(checked.err, new RegExp(`; ${ids.length} findings?\\.\\n$`));
+    return ids;
+  };
+}
+
+test('a change of the tests of ac-1 in a shared file needs no record for ac-2', () => {
+  // Catches: a question that tells a member of a changed check of ac-2 that nobody changed, a
+  // changed check with no record, and a finding that only the end check gives, after the
+  // verdict.
+  const file = 'tests/lines.check.cjs';
+  const round = sharing([['ac-1', file, SHARED], ['ac-2', file, SHARED]],
+    { plan: PLAN.replaceAll(H, L) });
+  assert.deepEqual(round({ [file]: ONE_CHANGED }), ['ac-1']);
+  // The same change of the file with a change of what its tests share, in the file, in a
+  // helper and in a fixture, which an earlier session of the round may have committed.
+  const all = ['ac-1', 'ac-2'];
+  assert.deepEqual(round({ [file]: ONE_CHANGED.replace("HEADER = 'id'", "HEADER = ''") }), all);
+  assert.deepEqual(round({ [file]: ONE_CHANGED,
+    'tests/helpers/orders.cjs': `${HELPER}// Two orders.\n` }), all);
+  assert.deepEqual(round({ [file]: ONE_CHANGED }, { frozen: { 'data/orders.json': '[]\n' } }), all);
+  // A file whose tests have no title with an id.
+  assert.deepEqual(round({ [file]: ONE_CHANGED.replaceAll('AC-', 'Case ') }), all);
+});
+
+// GROUPED is a check file with a header comment that names both criteria and a describe for
+// each, and FOOTER the check file of ac-3 beside it.
+const GROUPED = `// The export of the order list: one line per order in format 2.5.2 (AC-1), and a header
+// line (AC-2).
+const assert = require('node:assert');
+const { exportOrders } = require('../src/orders.cjs');
+const tests = [];
+const describe = (name, group) => group();
+const it = (name, check) => tests.push([name, check]);
+
+describe("AC-1: the export has one line per order", () => {
+  it("AC-1: writes format 2.5.2", () => {
+    assert.equal(exportOrders([]).split('\\n')[1], '2.5.2');
+  });
+});
+
+describe("AC-2: the export starts with a header line", () => {
+  it("AC-2: names the id", () => {
+    assert.equal(exportOrders([]).split('\\n')[0], 'id');
+  });
+});
+
+module.exports = tests;
+`;
+const FOOTER = `const assert = require('node:assert');
+const { exportOrders } = require('../src/orders.cjs');
+module.exports = [['AC-3: the export ends with a footer line', () => {
+  assert.equal(exportOrders([]).split('\\n').at(-1), 'end');
+}]];
+`;
+// grouped locks the checks of ac-1 and ac-2 in file with text, and that of ac-3 in FOOTER_FILE.
+const FOOTER_FILE = 'tests/footer.check.cjs';
+const grouped = (file, text = GROUPED) => sharing([['ac-3', FOOTER_FILE, FOOTER],
+  ['ac-1', file, text], ['ac-2', file, text]], {
+  criteria: criteriaJson([...CRITERIA, ['ac-3', 'The export ends with a footer line.', 'Tests']]),
+  plan: PLAN.replaceAll(H, L).replace('| d-3 |', '| d-4 | End the export with a footer line. | ' +
+    `AC-3, "The export ends with a footer line" | \`src/orders.cjs\`, \`${FOOTER_FILE}\` | ` +
+    `\`${FOOTER_FILE}\` |\n| d-3 |`) });
+const FOOTER_NEXT = FOOTER.replace("'end'", "'the end'");
+
+test('another check file that changed counts only when the shared file names it', () => {
+  // Catches: a record asked for ac-2 because the check of ac-3 beside its file changed too, and
+  // no record when the shared file takes code from that check.
+  const file = 'tests/lines.check.cjs';
+  const next = GROUPED.replaceAll('format 2.5.2"', 'format 2.5.3"').replace("'2.5.2'", "'2.5.3'");
+  assert.notEqual(next, GROUPED);
+  const round = grouped(file);
+  assert.deepEqual(round({ [file]: next, [FOOTER_FILE]: FOOTER_NEXT }), ['ac-3', 'ac-1']);
+  // A changed file beside them that is no check counts, as before.
+  assert.deepEqual(round({ [file]: next, 'tests/rows.cjs': 'module.exports = 1;\n' }),
+    ['ac-1', 'ac-2']);
+  // So does the header comment on a machine with no parser packages: no proof, so it asks.
+  assert.deepEqual(round({ [file]: next.replace('format 2.5.2 (', 'format 2.5.3 (') }),
+    ['ac-1', 'ac-2']);
+  // The shared file takes code from the other check.
+  const uses = (text) => text.replace('const tests', "require('./footer.check.cjs');\nconst tests");
+  assert.deepEqual(grouped(file, uses(GROUPED))({ [file]: uses(next),
+    [FOOTER_FILE]: FOOTER_NEXT }), ['ac-3', 'ac-1', 'ac-2']);
+});
+
+const PARSERS = process.env.PROOF_TEST_PARSERS || '/opt/qory/parsers/node_modules';
+const NO_PARSERS = fs.existsSync(path.join(PARSERS, 'typescript', 'package.json')) ? false
+  : 'the parsers are not installed';
+
+test('a changed comment of the header needs no record for ac-2, and a directive does',
+  { skip: NO_PARSERS }, () => {
+    // Catches: a record asked for ac-2 because the header comment names both criteria, and no
+    // record for a comment that the test tool reads.
+    const file = 'tests/lines.check.cjs';
+    const packages = { qory: { parsers_path: PARSERS } };
+    const next = GROUPED.replaceAll('2.5.2', '2.5.3');
+    const round = grouped(file);
+    assert.deepEqual(round({ [file]: next, [FOOTER_FILE]: FOOTER_NEXT }, packages),
+      ['ac-3', 'ac-1']);
+    const all = ['ac-1', 'ac-2'];
+    for (const line of ['// @vitest-environment jsdom', '/** @jest-environment jsdom */',
+      '// @ts-nocheck']) {
+      assert.deepEqual(round({ [file]: `${line}\n${next}` }, packages), all, line);
+    }
+    // Code beside the comment, and a rest that does not parse.
+    assert.deepEqual(round({ [file]: next.replace('const tests = []', 'const tests = [1]') },
+      packages), all);
+    assert.deepEqual(round({ [file]: next.replace('const tests = []', 'const tests = [') },
+      packages), all);
+  });
 
 // CLEAN is a report of check-reviewer with no finding, and wrongCheck one with a blocking
 // finding on quote.
@@ -3251,6 +3525,205 @@ test('a session that locks again with a changed check or a dropped check is stop
     stopped(w, relockSession(next, call, (doc) => { doc.checks.pop(); }), ['Add a check of ' +
       'ac-2 to acceptance-lock.json, then lock again.', '  Criteria version 1 plans ac-2 as ' +
       'Tests, and no check of the lock has it.']);
+  }
+});
+
+// keptSession locks the two right checks of w in a first session and ends its step.
+// It returns { next, call, draft } of a later session: draft is a copy of lock 1.
+function keptSession(w) {
+  const first = session(w);
+  begin(w, first);
+  listBoth(w, writeChecks(w, first));
+  assert.equal(lockChecks(w, first).locked.status, 0);
+  first('run', 'locked', '--inputs', w.inputs);
+  assert.equal(first('step', 'end', 'checks', 'done', '--report',
+    path.join(w.artifacts, '.reports', 'acceptance-check-writer-1.md'), '--attempt',
+    'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/1')
+    .status, 0);
+  const next = { ...w, artifacts: fresh('artifacts') };
+  fs.cpSync(w.store, next.artifacts, { recursive: true });
+  const draft = path.join(next.artifacts, 'acceptance-lock.json');
+  fs.copyFileSync(path.join(next.artifacts, 'acceptance-lock/main/v1/acceptance-lock.json'),
+    draft);
+  return { next, call: session(next), draft };
+}
+
+// clockFinding returns a report of check-reviewer with one blocking finding on the check of
+// file, whose texts mention ac-1 in passing.
+const clockFinding = (file) => JSON.stringify({ reviewer: 'check-reviewer', findings: [{
+  severity: 'blocking', quote: 'now()', problem: 'The check reads the clock.',
+  fix: 'Compare with a fixed date.', proof: 'failing input: the same code a day later.',
+  point: 'This check, unlike that of AC-1, fails later by itself.', file }] });
+
+test('a blocking finding on a kept check lets the run write that check again and lock it', () => {
+  // Catches: a finding of the check review that the run cannot settle, because lock refuses each
+  // change of a check whose criterion did not change; and a finding that opens the check of an
+  // id that it only mentions.
+  for (const green of [false, true]) {
+    const w = work();
+    const { next, call, draft } = keptSession(w);
+    // With other files than the first session, the step runs again.
+    assert.equal(call('resume').status, 0);
+    assert.equal(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
+      next.inputs, path.join(next.artifacts, 'build-plan/main/v1/build-plan.md')).lines[0],
+    'Run checks as pass 2: start its agent, then run step end.');
+    const asked = reviewFile(next, call);
+    fs.mkdirSync(path.dirname(asked.file), { recursive: true });
+    fs.writeFileSync(asked.file, clockFinding('tests/header.check.cjs'));
+    // The call that reads the finding prints it, though it records the cause.
+    const found = reviewFile(next, call);
+    assert.equal(found.lines[0], 'Fix the blocking findings on acceptance-lock.json, then ' +
+      'start check-reviewer again.');
+    assert.equal(found.file, asked.file);
+    assert.deepEqual(causesOf(next, call), ['ac-2']);
+    // The report no longer counts, and a repeated call changes the path no more.
+    const after = reviewFile(next, call);
+    assert.notEqual(after.file, asked.file);
+    fs.writeFileSync(after.file, clockFinding('tests/header.check.cjs'));
+    assert.equal(reviewFile(next, call).file, after.file);
+    assert.equal(reviewFile(next, call).file, after.file);
+    // The writer writes the check of ac-2 again. A change of the check of ac-1 is refused.
+    const write = (at, file, text) => {
+      writeFile(next, file, text);
+      const doc = JSON.parse(fs.readFileSync(draft, 'utf8'));
+      if (green && at === 1) {
+        delete doc.checks[at].failed_with;
+        doc.checks[at].already_met = true;
+      }
+      fs.writeFileSync(draft, JSON.stringify(doc));
+    };
+    write(1, 'tests/header.check.cjs', green ? GREEN_CHECK(1) : `${CHECK_2}// again\n`);
+    if (!green) {
+      write(0, 'tests/lines.check.cjs', `${CHECK_1}// again\n`);
+      const refused = reviewedLock(next, call, draft);
+      assert.equal(refused.lines[0], 'Restore check 1 of acceptance-lock.json as ' +
+        'acceptance-lock version 1 has it.', refused.out);
+      assert.ok(!refused.out.includes('Restore check 2'), refused.out);
+      write(0, 'tests/lines.check.cjs', CHECK_1);
+    }
+    const writer = report(next, 'acceptance-check-writer-1',
+      writerReport([], ['tests/header.check.cjs']));
+    const { locked } = lockChecks(next, call);
+    assert.equal(locked.status, 0, locked.out);
+    assert.equal(locks(w), 2, locked.out);
+    call('run', 'locked', 'ac-2', '--inputs', next.inputs);
+    const ended = call('step', 'end', 'checks', 'done', '--report', writer, '--attempt',
+      'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/2');
+    assert.equal(ended.status, 0, ended.out);
+    const row = ledgerRow(next);
+    assert.deepEqual([row.state, row.lock, row.already_met], ['done', 2, green ? ['ac-2'] : []]);
+  }
+  says(oneLine(skill('writing-acceptance-checks')), 'Change no other check, unless a blocking ' +
+    'finding of the review is about it.');
+  says(oneLine(section(WORKFLOW, 'The order of the run')), 'After a blocking finding of the ' +
+    'check reviewer on a check, each criterion with a check in the same file counts as one of ' +
+    '"Checks to write:" for the rest of the session, also with no such line.');
+  says(oneLine(skill('checking-acceptance-checks')), 'a finding on a check also has the ' +
+    'member `file`: the `path` of its entry, after `<repository>: ` when the entry has a ' +
+    '`repository`.');
+});
+
+test('a blocking test review of a locked check that reads the clock opens it in the next round', () => {
+  // Catches: a locked check that goes red by itself, which the next round of Build never writes
+  // again, because the finding of the test review is non-blocking.
+  const w = work();
+  const { next, call } = keptSession(w);
+  // changes reads the open findings of the harness home, and step begin those beside --inputs.
+  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
+    path.join(folder, 'open-findings.json'));
+  const put = (severity) => opens.forEach((file) => fs.writeFileSync(file, JSON.stringify({
+    round: 1, findings: [{
+      id: 'f8', stage: 'build', severity, state: 'open', disputed: false, replies: [],
+      source: { kind: 'reviewer', name: 'test-reviewer' }, quote: 'now()',
+      point: 'A locked check fails later by itself.',
+      problem: 'The check of ac-2 reads the clock.', fix: 'Write the check again.',
+      proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs' }] })));
+  try {
+    put('non-blocking');
+    assert.equal(call('changes').lines.at(-1), 'No criterion changed since acceptance-lock ' +
+      'version 1.');
+    put('blocking');
+    const listed = call('changes').lines;
+    assert.equal(listed[0], 'Causes of the run: ac-2.');
+    assert.ok(listed.includes('Checks to write: ac-2.'), listed.join('\n'));
+    // The criteria and the plan are those of the done step, which replays without the causes.
+    const start = (...more) => {
+      assert.equal(call('resume').status, 0);
+      return call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', next.inputs,
+        path.join(next.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
+        path.join(next.artifacts, 'build-plan/main/v1/build-plan.md'), ...more).lines.at(-1);
+    };
+    assert.match(start(), /^Replay checks from pass 1: /);
+    const causes = path.join(next.artifacts, '.notes', 'check-causes.txt');
+    fs.mkdirSync(path.dirname(causes), { recursive: true });
+    fs.writeFileSync(causes, `${listed.slice(0, 2).join('\n')}\n`);
+    assert.equal(start(causes), 'Run checks as pass 2: start its agent, then run step end.');
+    assert.deepEqual(causesOf(next, call), ['ac-2']);
+  } finally {
+    for (const file of opens) fs.rmSync(file, { force: true });
+  }
+  says(oneLine(section(WORKFLOW, 'The order of the run')), 'When `changes` printed "Causes of ' +
+    'the run:", write that line and the "Fix first:" lines under it to ' +
+    '`<folder>/.notes/check-causes.txt`.');
+  const checking = oneLine(skill('checking-tests'));
+  says(checking, 'Also `blocking`: a locked check that is a finding of step 5');
+  says(checking, 'Its `problem` has the id of each criterion with a check in that file, such ' +
+    'as `ac-4`, outside double quotes, and its `fix` is to write the check again');
+  // The writer keeps the check of a cause only when the finding is about the code.
+  says(oneLine(skill('writing-acceptance-checks')), 'When the line is about the code, and the ' +
+    'check tests what its criterion asks, keep it');
+});
+
+test('a second return with the same finding runs the step checks again, and a stop does not', () => {
+  // Catches: a check that still has the problem after the writer wrote it again, whose second
+  // return replays the done step, so that no writer starts and Build comes to its limit.
+  const order = oneLine(section(WORKFLOW, 'The order of the run'));
+  const rule = /After them, for each entry of `inputs` of `work-item show` whose `from` is `return`, in their order, write the line `(Went back: )<id>`, with the `id` of its `version`\. Add this file to the files/
+    .exec(order);
+  assert.ok(rule, order);
+  const w = work();
+  const { next, call } = keptSession(w);
+  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
+    path.join(folder, 'open-findings.json'));
+  for (const file of opens) {
+    fs.writeFileSync(file, JSON.stringify({ round: 1, findings: [{ id: 'f8', stage: 'build',
+      severity: 'blocking', state: 'open', disputed: false, replies: [],
+      source: { kind: 'reviewer', name: 'test-reviewer' }, quote: 'now()',
+      point: 'A locked check fails later by itself.',
+      problem: 'The check of ac-2 reads the clock.', fix: 'Write the check again.',
+      proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs' }] }));
+  }
+  const causes = path.join(next.artifacts, '.notes', 'check-causes.txt');
+  // start does steps 1 and 3 of the skill, with the ids of the versions of the returns.
+  const start = (...ids) => {
+    assert.equal(call('resume').status, 0);
+    const lines = call('changes').lines.slice(0, 2);
+    assert.equal(lines[0], 'Causes of the run: ac-2.');
+    assert.match(lines[1], /^ *Fix first: f8 /);
+    fs.mkdirSync(path.dirname(causes), { recursive: true });
+    fs.writeFileSync(causes, `${[...lines, ...ids.map((id) => rule[1] + id)].join('\n')}\n`);
+    return call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', next.inputs,
+      path.join(next.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
+      path.join(next.artifacts, 'build-plan/main/v1/build-plan.md'), causes).lines.at(-1);
+  };
+  try {
+    assert.equal(start('av_21'), 'Run checks as pass 2: start its agent, then run step end.');
+    writeFile(next, 'tests/header.check.cjs', `${CHECK_2}// again\n`);
+    const writer = report(next, 'acceptance-check-writer-1',
+      writerReport([], ['tests/header.check.cjs']));
+    const { locked } = lockChecks(next, call);
+    assert.equal(locked.status, 0, locked.out);
+    call('run', 'locked', 'ac-2', '--inputs', next.inputs);
+    const ended = call('step', 'end', 'checks', 'done', '--report', writer, '--attempt',
+      'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/2');
+    assert.equal(ended.status, 0, ended.out);
+    fs.cpSync(w.store, next.artifacts, { recursive: true });
+    // The session starts again with no new return: the done step replays.
+    assert.match(start('av_21'), /^Replay checks from pass 2: /);
+    // The second return has the same finding and another version.
+    assert.equal(start('av_34'), 'Run checks as pass 3: start its agent, then run step end.');
+  } finally {
+    for (const file of opens) fs.rmSync(file, { force: true });
   }
 });
 

@@ -93,7 +93,8 @@ Files:
 - <path>
 
 Checks:
-- <the check>: <green or red>; record <id>; "<its last line>"
+- <the check>: <green, red or not run>; record <id>; "<its last line>"
+  <the line "Name these files in your report" and each file, when the check prints it>
 
 Cause: <the file and line of the cause, or "not found:" and the last line of each red check>
 Change: <what you changed, or why the finding is not true>

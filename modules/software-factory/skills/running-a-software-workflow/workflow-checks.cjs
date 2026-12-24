@@ -272,6 +272,9 @@ function workflowChecks(core) {
       return [...(keys.length ? [] : uncommitted(io)), ...blocked.end(io),
         ...demoDue.end(io), ...addedDue.end(io), ...keys];
     }),
+    // The records of a change that the questions lack, which check questions finds before the
+    // review and the end check finds again.
+    questions_due: withIo(blocked.due),
     // The readers of the items of a type, which the check of an about of a question reads:
     // the criterion ids of the acceptance criteria, and the point ids of the feedback.
     items: [spec.items, feedback.items],

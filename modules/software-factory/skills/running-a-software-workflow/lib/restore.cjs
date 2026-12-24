@@ -1,7 +1,8 @@
 // The restore of the checkout around a run of the app: changes records each path that
 // `git status` of the checkout top lists, and putBack puts each path that the app changed
 // since then back as it was. Only the top checkout is put back: a folder, such as a further
-// repository or a submodule in it, is left as it is and is not counted.
+// repository or a submodule in it, is left as it is and is not counted. lib/put-back.cjs reads
+// changes too, for the files that a check changes.
 'use strict';
 
 const fs = require('node:fs');
@@ -10,7 +11,7 @@ const git = require('./git.cjs');
 
 // The most paths that a line of putBack names.
 const SHOWN = 5;
-const FIX = 'Run film pages in the checkout of the work';
+const FIX = 'Run the verb in the checkout of the work';
 
 module.exports = (lib) => {
   const { Missing, cut, plainLine, plural } = lib;

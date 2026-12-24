@@ -28,6 +28,11 @@ folder.
 - When the change needs any other path, change no file, and report the change that the
   build plan needs.
 - Change no locked file, nothing under `.qory/`, and add no `.gitignore` file.
+- In a step `fix:f<N>`, a `Fix first:` finding can name a criterion, such as `ac-4`, outside
+  double quotes, and ask to write its locked check again. Then change no file. While the
+  check has the problem, report `Blocked: needs the acceptance checks written again`. Once
+  it was written again without the problem, report `Reply: fixed: the check was written
+  again`.
 - In resolve-conflicts, change only the files of the line "Change only these files.",
   also in `.qory/change-requests/<name>`.
 - In implement-fast-track, a file `<name>: <path>` of `## Track` is `<path>` in
@@ -49,7 +54,8 @@ line "Folder: <name> at <folder>", add `--folder <name>` after it to each `run` 
 `run locked`, which runs each locked check in its own folder, and to `command`.
 
 1. After each change, run `checks.cjs run targeted '<path>'... --inputs <path>` with your
-   test files, until they are green.
+   test files, until they are green. When the last line says "not run", go on: the tests were
+   skipped before your change.
 2. When your Check cell is a locked check, run `checks.cjs run locked <criterion> --inputs
    <path>` until it is green.
 3. Before you report, run `run lint`, `run types` and `run build` the same way, and fix each

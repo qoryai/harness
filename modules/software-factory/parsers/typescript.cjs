@@ -18,7 +18,7 @@ const CSS_TAG = new RegExp('^(?:css|keyframes|createGlobalStyle|injectGlobal|' +
 
 // The comment text that a tool reads, as the first trial of this proof listed them.
 const DIRECTIVE = new RegExp([
-  '@ts-', '<reference', '<amd-module', '<amd-dependency', '@jsx',
+  '@ts-', '@vitest-', '@jest-', '<reference', '<amd-module', '<amd-dependency', '@jsx',
   '__pure__', '__no_side_effects__', '__inline__', '__noinline__', '__key__',
   'webpack', '@vite-ignore', 'sourcemappingurl', 'sourceurl', '@flow', '@noflow',
   'eslint', 'prettier-ignore', 'biome-ignore', 'deno-lint-ignore', 'dprint-ignore',

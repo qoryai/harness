@@ -8,6 +8,29 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- An acceptance check must stay green while the code stays the same.
+  `writing-acceptance-checks` tells the writer to use a fixed date and stored answers, and to
+  compare with a fixed past day when a criterion asks for something live, such as the newest
+  release of a package. A check whose result can change with no change to the code is a
+  blocking finding of `checking-acceptance-checks`, and for a locked check also of
+  `checking-tests`, so that the next Build writes it again.
+- `write-acceptance-checks` gives `step begin checks` one more file: the causes of the run and
+  the version of each return of the work item. Before, a new finding on a locked check, or a
+  second return with the same finding, did not run the step again when the criteria and the
+  build plan were the same.
+- When a blocking review finding asks to write a locked check again, the developer or the
+  debugger reports `Blocked: needs the acceptance checks written again`, and Build starts
+  again, so that the check writer gets the finding. Before, the step asked for a change to
+  the build plan, which cannot change a locked check. The point of `checks.cjs go-back` for
+  this and for lost acceptance checks is "The acceptance checks must be written again."
+- In the step `checks`, the check writer may write a kept check again when a blocking finding
+  of `check-reviewer` is about it: `step end checks` records each criterion with a check in
+  the finding's `file` as a cause of the run. Before, the tool guard and `lock` refused the
+  change, so the run could not settle the finding.
+- An acceptance check hardcodes no value that has a source in the project, such as a version
+  in a manifest: it reads the value from there. The value that the work must reach stands
+  once in the check, so the check still fails before the work. A hardcoded value is a
+  non-blocking finding, and a check that cannot fail before the work is a blocking one.
 - Each stack lists in `allowed_skills` of `qory-stack.yaml` the skills that its runs may
   load: for `core` and `software` the skills that their Claude settings allow, and for
   `authoring` the skills that it ships: `simple-communication`, `writing-agents` and
@@ -4886,6 +4909,56 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run`, `preflight`, `demo run` and `film pages` put back a tracked file that changed during the
+  check, such as `AGENTS.md`, to which a dev server adds a block. They print "Leave this file as
+  it is: it changed during this check and was put back." and keep the changed content in
+  `.reports/runs/<id>-changed/`. A file that was changed before the check, or that is in the
+  Files of the running step, stays, and the line "Look at this file: it changed during this
+  check." names it. On the fast track, `film pages` keeps its own restore, with the line
+  "Restored <n> paths that the app changed: <paths>." and no copy of the changed content.
+  Before, the change stayed, and `freeze` refused the step.
+- `run locked` names the fix for a locked file that changes during the call: "Fix the code that
+  changes "<file>" during the check." Before, it asked to restore the file, which `run locked`
+  now puts back itself, except a file in the Files of the running step, such as a check file in
+  the step `checks`.
+- `run targeted` no longer goes red for a test that was skipped before the work. After a run
+  with skipped tests, it runs their files once more in a copy of the start commit. For each test
+  that is skipped there too, it prints "Name these files in your report: 31 tests are skipped,
+  as on the start commit." and the files. A run in which every test is such a test ends with
+  "not run, 31 tests skipped on the start commit too." and has the state `none`, not green. A
+  test that the work skips, adds as skipped or renames stays red, and so does every skipped test
+  of a locked check, a probe and the step `checks`. When the start commit gives no answer, the
+  finding says that the skipped tests could not be compared. After a merge of the base, the
+  comparison is with the head of that base when the start commit is in its history. In a session
+  with no step, as of `resolve-conflicts` and `fix-failed-checks`, it is with the commit where
+  the branch left its base, or in a merge of the base with conflicts, with the head of that
+  base. Before, each skipped test made the run red.
+- `run targeted` that is stopped at its time limit asks for fewer files first: "Give run
+  targeted fewer files, or raise command_limits_minutes.targeted_checks in qory.yaml." It
+  then lists the files whose tests all passed before the stop, under "Leave out these files:
+  each test passed before the stop." Two new members of a `targeted` row of
+  `check-commands.json` say how a tool shows them. With `unrun_listed`, which `playwright` has,
+  the stop sends `SIGINT` first and waits up to 5 seconds for the result file, which lists the
+  tests that did not run as skipped. With `passed_file`, which `vitest` has, a pattern matches
+  the line that the tool prints for such a file. For a tool with neither, it lists none.
+  Before, the first line said to make the command faster. A run of one file still says so.
+- `run targeted`, `run locked`, `run lint`, `run types` and `run build` exit 0 when the
+  workflow expects that they run nothing, because Verify runs the locked checks first. Their
+  last line is "Ran no check, so nothing passed or failed.", and they write no record. Before,
+  they exited 3, so the run page showed a failed step. A workflow with no name, and `probe`,
+  `preflight`, `demo run` and `film`, still exit 3.
+- A criterion needs no record of a changed check when only the tests of other criteria changed
+  in the check file that they share. The end check compared the hash of the file, so the run
+  told a member of a change that nobody had made. It compares the tests whose title starts
+  with the id of the criterion, and the shared code of the file. When it cannot tell, such as
+  after a change of a helper, it still asks for the record. A change of a comment outside a
+  test counts only without the parser packages, or when the comment is a directive.
+  Another check file that changed counts only when the shared file names it.
+- The proof of the kind "a comment" of the fast track refuses a changed `@vitest-environment`
+  or `@jest-environment`, which it passed as a comment although it changes how the tests run.
+- `check questions` finds a changed check and a criterion already met that have no record, so
+  the session records them before the review. Before, only the end check did, after the
+  verdict.
 - The fast track takes the picture of each criterion with the check `Demo` or `Person` that
   has none on the current commit, also when no screen rule matches a changed file or when the
   change is already there. `film pages --due` lists these criteria and their pages. With only
@@ -4936,7 +5009,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   commit ids, so it stopped with "pull-request version <n> has no full base commit." and
   Verify stored no walkthrough.
 - A build whose acceptance lock no longer counts, such as the only lock of a cancelled run,
-  goes back to its plan with the point "The approved acceptance checks were lost." when the
+  goes back to its plan with the point "The acceptance checks must be written again." when the
   approved criteria have a live Tests criterion. `run locked` then exits with 3 and "Write
   the acceptance checks again", and `go-back` and the end check of Review implementation
   read the store too. Before, the build went on with no lock, and Verify stopped before its
@@ -5071,7 +5144,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   question that stays answered or stays decided: the writer may not change them, so such a
   finding stopped the run.
 - A build whose checkout lacks the commit of the acceptance lock goes back to its plan with
-  the point "The approved acceptance checks were lost.": `go-back` reads the line `Blocked:
+  the point "The acceptance checks must be written again.": `go-back` reads the line `Blocked:
   needs the acceptance checks written again` or the line `Write the acceptance checks again:`
   of `run locked` in the failed step. Before, `go-back` read neither line, said "Go on", and
   every run of Implement plan stopped at `run locked` again.

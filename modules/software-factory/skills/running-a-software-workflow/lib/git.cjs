@@ -376,6 +376,15 @@ function baseMerge(cwd, env, merge) {
     unfinished: new Set(merge.unfinished) };
 }
 
+// baseCommit returns the commit that the change of the checkout cwd counts from, with branchBase
+// and merge as readStart of lib/start.cjs returns them: the head of the base that merge took in
+// when it is newer than branchBase, else the commit of branchBase.
+function baseCommit(cwd, env, { branchBase, merge }) {
+  const merged = baseMerge(cwd, env, merge);
+  return merged && descends(cwd, env, branchBase.commit, merged.tip) ? merged.tip
+    : branchBase.commit;
+}
+
 // inProgress reports whether merge, what baseMerge returns, is in progress in the checkout cwd:
 // MERGE_HEAD is the head of the base. qory commits that merge after the session.
 function inProgress(cwd, env, merge) {
@@ -574,8 +583,8 @@ function checkout(Missing, io, runId) {
 }
 
 module.exports = {
-  SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, descends, changes, baseMerge, inProgress,
-  resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince, treeChanges,
-  unpushed, emptyTree,
+  SAFE, COMMIT, OWNER, MAX_LIST, git, ok, top, head, resolve, descends, changes, baseMerge,
+  baseCommit, inProgress, resolved, conflicts, parentsOf, countsFrom, commitsSince, changedSince,
+  treeChanges, unpushed, emptyTree,
   emptyBlob, names, isQory, checkout, stagedTree,
 };

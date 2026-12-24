@@ -8,7 +8,9 @@
 // QORY_RUN_ID, the session is in no run of qory: no tool records a cause, and none counts. An
 // agent can set either variable on its command, and so name the causes of another session of
 // the artifact folder; lock still needs the check review of each changed check (unreviewed
-// of types/acceptance-lock.cjs). The keys:
+// of types/acceptance-lock.cjs). The tool guard keeps the reports of that review, files of
+// .step-reports/, which the key review reads too, to their reviewer, but not from a script
+// that writes there (unpassed of lib/ledger.cjs). The keys:
 // - input, at step begin of the step checks (lib/ledger.cjs, start): each criterion that an
 //   open finding of open-findings.json names, which qory writes beside the inputs.json of
 //   --inputs (a finding of Verify, or of a review of Build), and each criterion that a
@@ -20,6 +22,9 @@
 //   analyze-feedback sorted the pick into (pickCauses); and each criterion whose check a lock
 //   changed that the run stored in a step checks that then failed, so that the next round
 //   does that work again, though no criterion changed since that lock (unfinished);
+// - review: each criterion of a check that a blocking finding of the check review names
+//   (reviewIds), at step end of the step checks (lib/ledger.cjs, finish), so that the writer
+//   may write a kept check again;
 // - lock: each criterion whose kept check proves nothing with the build plan's new command
 //   (rerunKept of types/acceptance-lock.cjs);
 // - run-locked-<n>: each criterion whose locked check did not fail with a failed test in the
@@ -32,15 +37,17 @@
 // the writer wrote the check again and a later run no longer names its criterion. The writer
 // may keep the check of a cause as it is: the check review then judges why, and its report
 // counts only for the session, its causes and its calls of run locked that did not fail
-// (reviewSha of lib/ledger.cjs). An agent
-// cannot write .reports/**.json (the tool guard of the core checks), and qory writes
-// open-findings.json read-only.
+// (reviewSha of lib/ledger.cjs). The guards of the core checks deny an agent each write of
+// .reports/**.json that they can read in its call, not one by a script that builds the path
+// (hooks/reports-guard.cjs). qory writes open-findings.json read-only.
 // shortcut: a criterion counts when a text of a finding or a point has its id outside double
 // quotes, such as ac-4 or AC-4; replace it when a finding or a point has the criterion as a member.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
+
+const { spelled } = require('./kept-checks.cjs');
 
 // SESSION is the form of QORY_SESSION, as verbs/end.cjs of the core checks reads it.
 const SESSION = /^[1-9][0-9]{0,5}$/;
@@ -82,6 +89,39 @@ function sessionOf(env) {
 // idsIn returns the criterion ids that texts have, in lower case, each once.
 const idsIn = (texts) => [...new Set(texts.filter((one) => typeof one === 'string')
   .flatMap((one) => one.match(ID) || []).map((one) => one.toLowerCase()))];
+
+// reviewIds returns the criteria that findings, the blocking findings of a valid report of the
+// check review as reviewerFindings of the core checks returns them, name in text, the draft of
+// the lock. A finding whose file is the path of a check of the draft, after "<repository>: "
+// for a check with a repository, names each criterion with a check in that file, since the
+// tool guard lifts a file only when each of its checks may change. Any other finding names
+// the criteria of the draft whose ids its point and its proof have.
+function reviewIds(findings, text) {
+  let checks;
+  try {
+    checks = JSON.parse(text).checks.filter((one) => one && typeof one.criterion === 'string' &&
+      typeof one.path === 'string');
+  } catch {
+    return [];
+  }
+  const nameOf = (check) => {
+    const { path: file, repository } = spelled(check);
+    return repository === undefined ? file : `${repository}: ${file}`;
+  };
+  const fileOf = (file) => {
+    const at = file.indexOf(': ');
+    return at < 0 ? nameOf({ path: file })
+      : nameOf({ repository: file.slice(0, at), path: file.slice(at + 2) });
+  };
+  return [...new Set(findings.flatMap((one) => {
+    const there = typeof one.file === 'string'
+      ? checks.filter((check) => nameOf(check) === fileOf(one.file)) : [];
+    const ids = idsIn([one.point, one.proof]);
+    return (there.length ? there
+      : checks.filter((check) => ids.includes(check.criterion.toLowerCase())))
+      .map((check) => check.criterion.toLowerCase());
+  }))].sort();
+}
 
 // ownIds returns the ids of idsIn that texts have outside double quotes: quoted words can be
 // those of a comment, and an id in a comment lifts no locked check. wordsOf of lib/feedback.cjs
@@ -140,6 +180,14 @@ module.exports = (lib) => {
 
   // causes returns the set of the criteria of every record of the session of env in root.
   const causes = (root, env) => new Set(records(root, env).flatMap(([, ids]) => ids));
+
+  // recordReview records ids, the criteria of reviewIds, as causes of the session of env in
+  // root, but those that are causes already: they would only change the path of the next report
+  // of the check review (reviewSha of lib/ledger.cjs), which counts the records of each one.
+  function recordReview(root, env, ids) {
+    const known = causes(root, env);
+    record(root, env, 'review', ids.filter((id) => !known.has(id)));
+  }
 
   // recordCall records ids, the criteria whose locked checks did not fail with a failed test
   // in one call of run locked, as the next record run-locked-<n> of the session of env in
@@ -435,6 +483,6 @@ module.exports = (lib) => {
 
   return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
     pointCauses, pickCauses, unfinished, unfinishedLine, inputIds, sessionOf, recordCall,
-    calls };
+    recordReview, reviewIds, calls };
 };
 Object.assign(module.exports, { FOLDER });
