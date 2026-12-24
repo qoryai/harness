@@ -2,8 +2,9 @@
 // changed: a check file can have the tests of several criteria. A lock has the SHA-256 of a
 // check file and no test names, and a result has the names of tests and no code, so the only
 // link from a criterion to its tests is their title, which starts with its id ("AC-4: each
-// ..."), as writing-acceptance-checks asks. The code is compared as text, for any language and
-// with no parser. Every doubt counts as changed, so that no change of a check goes unrecorded.
+// ..."), as writing-acceptance-checks asks. The tests of other criteria are cut out as text, for
+// any language. The rest counts with its comments, which can hold a directive of the test tool.
+// Every doubt counts as changed, so that no change of a check goes unrecorded.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -28,7 +29,6 @@ const ONLY = /\.only\b|\bonly\s*:|\b(?:fit|fdescribe|fcontext)\b|\bfocus/i;
 // lines are shared code.
 const AROUND = new RegExp('^\\s*(?:@?[\\w.$]+\\s*\\(?\\s*["\'`]|' +
   '(?:\\w+\\s+)*(?:func|function|fun|def)\\s+test|(?:\\w+\\s+)*class\\s)', 'i');
-const COMMENT = /^\s*(?:\/\/|#) /;
 const CLOSER = /^\s*(?:[)\]}]|end\b)/;
 const STRINGS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g;
 
@@ -100,8 +100,6 @@ function sharedText(text, id) {
     }
     if (!whole(block) || block.some((line) => own.test(line) ||
       ONLY.test(line.replace(STRINGS, '')))) return null;
-    while (left.length && COMMENT.test(left.at(-1)) && !own.test(left.at(-1)) &&
-      indentOf(left.at(-1)) === indentOf(lines[at])) left.pop();
     at = end;
   }
   return found ? left.filter(Boolean).join('\n') : null;
@@ -110,28 +108,38 @@ function sharedText(text, id) {
 // The factory takes the library of the core checks.
 module.exports = (lib) => {
   // support returns the files, other than file, that can change what the tests of file check
-  // and that differ between the commits old and now: each file in the folder of file, but a
-  // file that keep, the Files cells of the build plan, names, and each file that a freeze of
-  // the step checks committed, wherever it is.
-  function support(io, old, now, file, keep) {
+  // and that differ between the lock data old and now: each file in the folder of file, but a
+  // file that the Files cells of the build plan name (put_back.keep), and each file that a
+  // freeze of the step checks committed, wherever it is. The file of another check of a lock
+  // is one only when texts, the two texts of file, have its base name without the extension.
+  // shortcut: a check file that shares its helpers without an import, as in one Go package, is
+  // not seen; replace it when a result reader or a parser plugin lists what a test file uses.
+  function support(io, old, now, file, texts) {
     const folder = path.posix.dirname(file);
+    const putBack = isObject(now.step_manifest) ? now.step_manifest.put_back : null;
+    const keep = isObject(putBack) && Array.isArray(putBack.keep) ? putBack.keep : [];
     const kept = new Set(keep.filter(isObject).map((one) => one.path));
-    const near = git.treeChanges(lib.Missing, io.cwd, io.env, old, now)
+    const near = git.treeChanges(lib.Missing, io.cwd, io.env, old.commit, now.commit)
       .filter((one) => (folder === '.' || one.startsWith(`${folder}/`)) && !kept.has(one));
     const written = git.ok(lib.Missing, io.cwd, ['log', '--format=', '--name-only', '-z',
-      '--no-renames', '--grep=^checks$', `${old}..${now}`], 'Run the check again',
+      '--no-renames', '--grep=^checks$', `${old.commit}..${now.commit}`], 'Run the check again',
     { env: io.env }).split('\0').map((one) => one.trim()).filter(Boolean);
-    return [...near, ...written].filter((one) => one !== file);
+    const checks = new Set([...old.checks, ...now.checks].filter((one) => isObject(one) &&
+      one.repository === undefined).map((one) => spelled(one).path));
+    const named = (one) => texts.some((text) => text.includes(path.posix.parse(one).name));
+    return [...near, ...written].filter((one) => one !== file &&
+      (!checks.has(one) || named(one)));
   }
 
   // textOf returns the text of the file of check in the commit of the lock data, or null when
-  // the checkout lacks it or it has other bytes than the lock.
+  // the checkout lacks it, it has other bytes than the lock, or it is no valid UTF-8.
   function textOf(io, data, check) {
     const ran = git.git(io.cwd, ['cat-file', 'blob', `${data.commit}:${check.path}`],
       { env: io.env, raw: true });
     if (ran.error || ran.status !== 0 ||
       crypto.createHash('sha256').update(ran.stdout).digest('hex') !== check.sha256) return null;
-    return ran.stdout.toString('utf8');
+    const text = ran.stdout.toString('utf8');
+    return Buffer.from(text).equals(ran.stdout) ? text : null;
   }
 
   // sameTests reports whether check, of the lock data now, checks its criterion with the
@@ -142,19 +150,17 @@ module.exports = (lib) => {
     if (after.repository !== undefined || !git.COMMIT.test(String(old.commit)) ||
       !git.COMMIT.test(String(now.commit)) ||
       !SAME.every((key) => isDeepStrictEqual(before[key], after[key]))) return false;
-    const putBack = isObject(now.step_manifest) ? now.step_manifest.put_back : null;
-    const keep = isObject(putBack) && Array.isArray(putBack.keep) ? putBack.keep : [];
-    try {
-      if (support(io, old.commit, now.commit, after.path, keep).length) return false;
-    } catch (error) {
-      if (error instanceof lib.Missing) return false;
-      throw error;
-    }
     const texts = [textOf(io, old, before), textOf(io, now, after)];
     if (texts.includes(null)) return false;
     const id = String(check.criterion).toLowerCase();
     const [shared, later] = texts.map((text) => sharedText(text, id));
-    return shared !== null && shared === later;
+    if (shared === null || shared !== later) return false;
+    try {
+      return !support(io, old, now, after.path, texts).length;
+    } catch (error) {
+      if (error instanceof lib.Missing) return false;
+      throw error;
+    }
   }
 
   return { sameTests };

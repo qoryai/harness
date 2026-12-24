@@ -1860,7 +1860,7 @@ const SHARED_2 = `test('AC-2: the export starts with a header line', () => {
 const SHARED_END = 'module.exports = tests;\n';
 const SHARED = `${SHARED_HEAD}\n${SHARED_1}\n${SHARED_2}\n${SHARED_END}`;
 // The same file after a change of the tests of ac-1 alone, which also adds one.
-const ONE_CHANGED = SHARED.replace('Each order has a line.', 'Each order has one line.')
+const ONE_CHANGED = SHARED
   .replace("length, 3);\n});\n", `filter(Boolean).length, 3);
 });
 
@@ -1889,6 +1889,8 @@ test('the text of a check file tells whether the tests of one criterion are the 
     'a constant': changed("HEADER = 'id'", "HEADER = ''"),
     'a helper': changed("return exportOrders(list).split('\\n')[0];", "return 'id';"),
     'an import': changed('../src/orders.cjs', './helpers/fake-orders.cjs'),
+    'a comment that can be a directive': changed('// Each order has a line.',
+      '// @vitest-environment jsdom'),
     'a set-up block': changed('// Each order', 'before(() => {\n  reset();\n});\n// Each order'),
     'no test of ac-2 left': changed(SHARED_2, ''),
     'a second test of ac-2': changed(SHARED_2, SHARED_2 + SHARED_2),
@@ -1926,18 +1928,14 @@ test('the text of a check file tells whether the tests of one criterion are the 
   assert.ok(!same(python('lines(3)'), python('lines(2)')));
 });
 
-test('a change of the tests of ac-1 in a shared file needs no record for ac-2', () => {
-  // Catches: a question that tells a member of a changed check of ac-2 that nobody changed, a
-  // changed check with no record, and a finding that only the end check gives, after the
-  // verdict.
-  const file = 'tests/lines.check.cjs';
-  const plan = PLAN.replaceAll(H, L);
-  const w = work({ plan });
+// sharing locks checks, as writeChecks takes them, in a work of given, and returns round, a
+// function of the files that a later lock changes.
+function sharing(checks, given) {
+  const w = work(given);
   const first = session(w);
   begin(w, first);
-  const both = (text) => [['ac-1', file, text], ['ac-2', file, text]];
   const kept = report(w, 'acceptance-check-writer-1',
-    writerReport(writeChecks(w, first, { checks: both(SHARED) }), [file]));
+    writerReport(writeChecks(w, first, { checks }), [...new Set(checks.map((one) => one[1]))]));
   assert.equal(lockChecks(w, first).locked.status, 0);
   first('run', 'locked', '--inputs', w.inputs);
   assert.equal(first('step', 'end', 'checks', 'failed', '--report', kept).status, 0);
@@ -1946,8 +1944,9 @@ test('a change of the tests of ac-1 in a shared file needs no record for ac-2', 
   assert.equal(git(w.repo, w.env, 'log', '-1', '--format=%s'), 'checks');
   const stored = fs.readFileSync(path.join(w.store, 'index.json'), 'utf8');
   // round writes the files of changes over those of lock 1, locks them again after Verify ran
-  // lock 1, and returns the ids that check questions and end ask a record for.
-  const round = (changes, { frozen = {} } = {}) => {
+  // lock 1, and returns the ids that check questions and end ask a record for. frozen are
+  // files that an earlier session of the round committed.
+  return (changes, { frozen = {} } = {}) => {
     git(w.repo, w.env, 'checkout', '-q', '--detach', base);
     fs.rmSync(path.join(w.store, 'acceptance-lock', 'main', 'v2'),
       { recursive: true, force: true });
@@ -1985,6 +1984,15 @@ test('a change of the tests of ac-1 in a shared file needs no record for ac-2', 
     assert.match(checked.err, new RegExp(`; ${ids.length} findings?\\.\\n$`));
     return ids;
   };
+}
+
+test('a change of the tests of ac-1 in a shared file needs no record for ac-2', () => {
+  // Catches: a question that tells a member of a changed check of ac-2 that nobody changed, a
+  // changed check with no record, and a finding that only the end check gives, after the
+  // verdict.
+  const file = 'tests/lines.check.cjs';
+  const round = sharing([['ac-1', file, SHARED], ['ac-2', file, SHARED]],
+    { plan: PLAN.replaceAll(H, L) });
   assert.deepEqual(round({ [file]: ONE_CHANGED }), ['ac-1']);
   // The same change of the file with a change of what its tests share, in the file, in a
   // helper and in a fixture, which an earlier session of the round may have committed.
@@ -1995,6 +2003,66 @@ test('a change of the tests of ac-1 in a shared file needs no record for ac-2', 
   assert.deepEqual(round({ [file]: ONE_CHANGED }, { frozen: { 'data/orders.json': '[]\n' } }), all);
   // A file whose tests have no title with an id.
   assert.deepEqual(round({ [file]: ONE_CHANGED.replaceAll('AC-', 'Case ') }), all);
+});
+
+// GROUPED is a check file with a header comment that names both criteria and a describe for
+// each, and FOOTER the check file of ac-3 beside it.
+const GROUPED = `// The export of the order list: one line per order in format 2.5.2 (AC-1), and a header
+// line (AC-2).
+const assert = require('node:assert');
+const { exportOrders } = require('../src/orders.cjs');
+const tests = [];
+const describe = (name, group) => group();
+const it = (name, check) => tests.push([name, check]);
+
+describe("AC-1: the export has one line per order", () => {
+  it("AC-1: writes format 2.5.2", () => {
+    assert.equal(exportOrders([]).split('\\n')[1], '2.5.2');
+  });
+});
+
+describe("AC-2: the export starts with a header line", () => {
+  it("AC-2: names the id", () => {
+    assert.equal(exportOrders([]).split('\\n')[0], 'id');
+  });
+});
+
+module.exports = tests;
+`;
+const FOOTER = `const assert = require('node:assert');
+const { exportOrders } = require('../src/orders.cjs');
+module.exports = [['AC-3: the export ends with a footer line', () => {
+  assert.equal(exportOrders([]).split('\\n').at(-1), 'end');
+}]];
+`;
+// grouped locks the checks of ac-1 and ac-2 in file with text, and that of ac-3 in FOOTER_FILE.
+const FOOTER_FILE = 'tests/footer.check.cjs';
+const grouped = (file, text = GROUPED) => sharing([['ac-3', FOOTER_FILE, FOOTER],
+  ['ac-1', file, text], ['ac-2', file, text]], {
+  criteria: criteriaJson([...CRITERIA, ['ac-3', 'The export ends with a footer line.', 'Tests']]),
+  plan: PLAN.replaceAll(H, L).replace('| d-3 |', '| d-4 | End the export with a footer line. | ' +
+    `AC-3, "The export ends with a footer line" | \`src/orders.cjs\`, \`${FOOTER_FILE}\` | ` +
+    `\`${FOOTER_FILE}\` |\n| d-3 |`) });
+const FOOTER_NEXT = FOOTER.replace("'end'", "'the end'");
+
+test('another check file that changed counts only when the shared file names it', () => {
+  // Catches: a record asked for ac-2 because the check of ac-3 beside its file changed too, and
+  // no record when the shared file takes code from that check.
+  const file = 'tests/lines.check.cjs';
+  const next = GROUPED.replaceAll('format 2.5.2"', 'format 2.5.3"').replace("'2.5.2'", "'2.5.3'");
+  assert.notEqual(next, GROUPED);
+  const round = grouped(file);
+  assert.deepEqual(round({ [file]: next, [FOOTER_FILE]: FOOTER_NEXT }), ['ac-3', 'ac-1']);
+  // A changed file beside them that is no check counts, as before.
+  assert.deepEqual(round({ [file]: next, 'tests/rows.cjs': 'module.exports = 1;\n' }),
+    ['ac-1', 'ac-2']);
+  // So does the header comment: a line of it can be a directive of the test tool.
+  assert.deepEqual(round({ [file]: next.replace('format 2.5.2 (', 'format 2.5.3 (') }),
+    ['ac-1', 'ac-2']);
+  // The shared file takes code from the other check.
+  const uses = (text) => text.replace('const tests', "require('./footer.check.cjs');\nconst tests");
+  assert.deepEqual(grouped(file, uses(GROUPED))({ [file]: uses(next),
+    [FOOTER_FILE]: FOOTER_NEXT }), ['ac-3', 'ac-1', 'ac-2']);
 });
 
 // CLEAN is a report of check-reviewer with no finding, and wrongCheck one with a blocking
