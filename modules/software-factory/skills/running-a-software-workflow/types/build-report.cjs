@@ -38,16 +38,18 @@ module.exports = (lib) => {
   const ESCALATION = 'Escalation';
 
   // rendered finds each section of the standard track whose raw text differs from the render
-  // of the records. The rounds come from open-findings.json beside --inputs, so without it
-  // Summary, Review rounds and Counts are left out, and the check prints that. A run with no
-  // store, such as a person's run (personRun), has no records of its rounds: they are left
-  // out too.
+  // of the records. The rounds come from open-findings.json of the run's inputs folder, which
+  // --inputs names (runInputs of lib/start.cjs): the end hook gives the inputs.json of the
+  // harness home, which has no such file beside it. Without --inputs, Summary, Review rounds
+  // and Counts are left out, and the check prints that. A run with no store, such as a person's
+  // run (personRun), has no records of its rounds: they are left out too.
   function rendered(run) {
     const { context } = run;
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
     const person = Boolean(context.inputs) && personRun(context.inputs, context.env,
       context.workingFolder);
-    const inputs = person ? null : context.inputs;
+    const inputs = context.inputs ? starts.runInputs(
+      starts.readStart(context.workingFolder, context.inputs, context.env)) : null;
     const data = gatherReport({ context, cwd: context.workingFolder, env: context.env,
       inputs, kinds: registryOf(context.plugin).finding_kinds, plugin: context.plugin });
     if (!data) {

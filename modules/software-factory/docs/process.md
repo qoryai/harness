@@ -503,8 +503,8 @@ Build's outputs are `pull-request` and `build-report`, both required, and `quest
 
 Build's gate has the kind `none` (`process.yaml:150`). Qory Apiary records the stage's
 approval with no member after a clean review, or with the member who accepts an
-escalation (`process.yaml:5`). A stage with an open blocking finding stays at its gate,
-a gate `none` too.
+escalation (`process.yaml:5`). A stage whose sequence ends with an open blocking finding
+escalates, a gate `none` too.
 
 Qory Apiary sends the pull request to the destination after that approval: `pull-request` has
 `deliver: {send: after_gate}` (`process.yaml:317`), and Qory Apiary sends such a type when

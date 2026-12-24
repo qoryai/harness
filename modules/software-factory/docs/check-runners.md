@@ -483,7 +483,7 @@ finds each part that differs. On the fast track it takes the kind from `## Track
 approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
 report of the fast track that went to a member has only `## Not run` and `## Left out`
 compared: the check runs no proof of the kind
-(`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-147`).
+(`skills/running-a-software-workflow/types/build-report.cjs:46-100`, `:102-149`).
 
 The text of `pull-request.json` is the part of the sensitive areas that the change touches,
 as `matrix` finds them, then the text of `submission.md`: the part comes first, so that no

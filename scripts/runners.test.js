@@ -10252,6 +10252,7 @@ function buildRepo(report) {
 // The outbox folder is .qory/outbox/ of the checkout. qory gives the verb its absolute path in
 // qory.outbox of the inputs file. bcall adds --inputs .qory/in/inputs.json when argv has none,
 // and sets qory.outbox in the file of --inputs; options.outbox replaces it, undefined drops it.
+// It also adds the start members, with start_artifacts beside the file, as qory writes them.
 const outboxFolder = (dir) => path.join(dir, '.qory/outbox');
 const outboxPath = (dir) => path.join(outboxFolder(dir), 'pull-request/pull-request.json');
 function bcall(dir, argv, options = {}) {
@@ -10264,7 +10265,8 @@ function bcall(dir, argv, options = {}) {
   } catch {
     // A missing file starts empty.
   }
-  const qory = { outbox: outboxFolder(dir), ...data.qory };
+  const qory = { outbox: outboxFolder(dir), start_commits: [],
+    start_artifacts: path.join(path.dirname(file), 'start-artifacts'), ...data.qory };
   if (Object.hasOwn(options, 'outbox')) qory.outbox = options.outbox;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ ...data, qory }));
