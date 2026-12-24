@@ -374,8 +374,11 @@ const fedText = (text) => text.trim().split(/\s+/).map(unquote).join(' ');
 // readsOnlyCall reports whether each simple command of command, from cwd, is a command of
 // READ_ONLY with only the options of its list, and writes no file, as in `ls .reports` or
 // `tail .reports/runs/<n>.log`, so that the call reads and writes nothing. It reads the
-// command as inertQuoted returns it, so that a pattern such as 'a\|b' splits nothing.
+// command as inertQuoted returns it, so that a pattern such as 'a\|b' splits nothing, or as
+// quotedReads reads it.
 function readsOnlyCall(command, cwd) {
+  const quoted = quotedReads(command);
+  if (quoted !== null && quoted.every(([name]) => READ_ONLY.has(name))) return true;
   return segments(inertQuoted(command), cwd).every((one) => !one.words.length ||
     (READ_ONLY.has(path.basename(plainWords(one.words)[0] || '')) && !segmentWrites(one) &&
       !opaque(one) && !FED.test(fedText(one.text))));
@@ -389,6 +392,71 @@ function readsOnlyCall(command, cwd) {
 function inertQuoted(command) {
   if (/["\\`$#']|<<|\(\(/.test(command.replace(/'[^']*'/g, ''))) return command;
   return command.replace(/'[^']*'/g, (quoted) => quoted.replace(/[;&|<>()`\n\r]/g, '_'));
+}
+
+// The builtins among the commands of READ_ONLY whose arguments quotedReads takes. Another one
+// can run a quoted argument, as bash does in [ -v 'a[$(rm x)]' ].
+const TEXT_BUILTINS = new Set(['cd', 'echo', 'false', 'pwd', 'true']);
+// The options of sed that quotedReads takes: opaque skips any other, as in -e'w x'.
+const SED_OPTION = /^(?:-[nErsuz]*e?|--(?:quiet|silent|regexp-extended|expression(?:=.*)?))$/;
+
+// quotedReads returns the words, with their quotes, of each simple command of command when
+// each one only reads, as opaque finds it, whatever text is in its quotes, as in
+// `grep -E "a|b; c > d" <file> | head`. It returns null for any other command, for one with
+// no quote and for one that plainCalls does not read: the rest of the guard reads those.
+function quotedReads(command) {
+  const calls = /['"]/.test(command) ? plainCalls(command) : null;
+  return calls !== null && calls.every((words) => {
+    const [name] = words;
+    if (name === 'sed') {
+      const plain = plainWords(words);
+      if (plain.some((word) => word.startsWith('-') && !SED_OPTION.test(word))) return false;
+      // BSD sed reads a delimiter between [ and ] as text, so a command there can go on after
+      // the ; or into the next -e.
+      if (plain.some((word) => word.includes('[')) && (plain.some((word) => word.includes(';')) ||
+        plain.filter((word) => /^-[a-zA-Z]*e|^--expression/.test(word)).length > 1)) return false;
+    } else if (name !== 'git' && !(READ_ONLY.has(name) &&
+      (!SHELL_WORDS.has(name) || TEXT_BUILTINS.has(name)))) return false;
+    // echo prints each option that it does not know.
+    if (name === 'echo') return true;
+    // rg takes a -- after --regexp as its value, so an option such as --pre can follow the --.
+    if (name !== 'grep' && name !== 'git' && plainWords(words).some((word, at, all) =>
+      word === '--' && /^--[^=]+$/.test(all[at - 1]))) return false;
+    const one = { words, text: '', outputs: [], literal: true };
+    return !segmentWrites(one) && !opaque(one);
+  }) ? calls : null;
+}
+
+// A token of plainCalls: white space; a redirect to /dev/null or 2>&1; an operator, group 1; or
+// a word, group 2, of plain characters, wildcards and quotes. In double quotes, a $ that can
+// start an expansion and a backtick match nothing, and a backslash takes the next character.
+const PLAIN_TOKEN = new RegExp('[ \\t]+|(?:[12]?>[ \\t]*/dev/null|2>&1)(?=[ \\t;|&]|$)|' +
+  '(;|&&|\\|\\|?)|((?:[\\w./,:=@%+*?[\\]-]|\'[^\']*\'|' +
+  '"(?:[^"\\\\$`]|\\\\.|\\$(?=["|) \\\\]))*")+)', 'y');
+
+// plainCalls returns the words, with their quotes, of each simple command of command, split at
+// ; && || and | outside quotes. It returns null when it cannot tell each word that the shell
+// passes on: for any text that is no PLAIN_TOKEN, such as an expansion, an escape outside
+// quotes, a line break, another redirect, a group or a quote with no end; for an empty command;
+// and for a word that a wildcard can make an option.
+function plainCalls(command) {
+  charge(1 + (command.length >> 8));
+  if (/[\n\r\0]/.test(command)) return null;
+  const calls = [[]];
+  PLAIN_TOKEN.lastIndex = 0;
+  for (let at = 0; at < command.length; at = PLAIN_TOKEN.lastIndex) {
+    const match = PLAIN_TOKEN.exec(command);
+    if (match === null) return null;
+    const [, operator, word] = match;
+    if (operator !== undefined) calls.push([]);
+    if (word === undefined) continue;
+    // The digits right before a redirect are its file descriptor, and no word of the command.
+    if (/^\d+$/.test(word) && /[<>]/.test(command[PLAIN_TOKEN.lastIndex] || '')) return null;
+    if (/[*?[]/.test(word.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '')) &&
+      !/^(?:--[\w-]+=|[\w./])/.test(word)) return null;
+    calls.at(-1).push(word);
+  }
+  return calls.every((words) => words.length) ? calls : null;
 }
 
 // shellArgs reports whether segment runs a shell with a -c text and words after the text, its
@@ -419,6 +487,7 @@ function shellArgs(segment) {
 function writesInto(command, named, { skip = () => false, now = Date.now,
   until = now() + TIME_LIMIT } = {}) {
   const read = () => {
+    if (quotedReads(command) !== null) return null;
     const text = dropBodies(command);
     const cwd = process.cwd();
     const all = segments(text, cwd);
@@ -2474,6 +2543,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   // A shell command of read-only commands gets only the deny of a write into .reports/, as
   // a reader of a locked file gets only that of a write.
   const given = adapter.cwd(input);
+  const quoted = call.kind === 'shell' ? quotedReads(call.command) : null;
   const reads = call.kind === 'shell' && readsOnlyCall(call.command, callFolder(given));
   const reports = (reads ? reportsGuard.reportsShell(args.command, env, script)
     : reportsGuard.decide({ kind: call.kind, env, script, args })) ||
@@ -2538,7 +2608,8 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     command: call.command, main: !agent,
     agent: agent ? reportName(who.type, adapter, env.QORY_HARNESS_HOME) : null,
     io: () => lockSetup({ root, env, script, until, now, spawn }).io,
-    words: () => segments(call.command, cwd).map((one) => plainWords(one.words)),
+    words: () => (quoted || segments(call.command, cwd).map((one) => one.words))
+      .map(plainWords),
   }) : null;
   if (refusedStart !== null) return `${refusedStart}The command is ${reviewShown(call.command)}.`;
   // A reviewer with no writes key writes only its reports, as an agent whose key lists no file
@@ -2548,13 +2619,14 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     const refused = scopedDeny({ call, scope: [], artifacts, walked, reads, fold });
     if (refused !== null) return refused;
   }
-  const multi = call.kind === 'shell' ? multiRedirect(call.command, cwd) : null;
+  const multi = call.kind === 'shell' && quoted === null ? multiRedirect(call.command, cwd) : null;
   if (multi !== null) {
     return `${MULTI}The redirect target ${reviewShown(multi)} has a brace list of more than one ` +
       'word, and zsh writes to every word of it.';
   }
   if (call.kind === 'shell') {
-    const reason = readShell(call.command, { cwd, root, lockOf, nocase, home, spend });
+    const reason = quoted !== null ? null : readShell(call.command, { cwd, root, lockOf, nocase,
+      home, spend, targeted: targetedWords(call.command, env, script) });
     if (reason || !paths.length) return reason;
   }
   // A file tool decides by the path as written too: a link on the way, as the link of a
@@ -2595,8 +2667,10 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
 }
 
 // A sed script that only prints, deletes or substitutes in its output, as in 1,20p, /x/p or
-// s/a/b/g: no w, W, e or r command and no w or e flag.
-const SED_READS = /^(?:[\d,$]*[pdq=]?|\/[^/]*\/[pd]?|s(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[gpI\d]*)$/;
+// s/a/b/g: no w, W, e or r command and no w or e flag. An escaped delimiter, which ends no part
+// of the script, matches nothing.
+const SED_READS = new RegExp('^(?:[\\d,$]*[pdq=]?|/(?:\\\\[^/]|[^/\\\\])*/[pd]?|' +
+  's([^\\\\])(?:\\\\(?!\\1).|(?!\\1)[^\\\\])*\\1(?:\\\\(?!\\1).|(?!\\1)[^\\\\])*\\1[gpI\\d]*)$');
 
 // opaque reports whether segment, a simple command, can write files that the guard does not
 // read: a command with a prefix option that commandWords marks blind is; otherwise it is no
@@ -2626,7 +2700,7 @@ function opaque(segment) {
   // A variable can change what a read-only command runs, as RIPGREP_CONFIG_PATH, LESSOPEN,
   // PAGER or GREP_OPTIONS do: such a command with a variable setting is opaque.
   if (segment.vars && (READ_ONLY.has(name) || name === 'sed') && !CD.has(name)) return true;
-  if (name === 'git') return Boolean(segment.vars) || !gitReads(rest);
+  if (name === 'git') return Boolean(segment.vars) || !gitReads(rest, segment.literal);
   if (name === 'sed') {
     const scripts = [];
     let file = false;
@@ -2643,14 +2717,23 @@ function opaque(segment) {
   if (name === 'find') {
     for (let one = 1; one < rest.length; one += 1) {
       if (!/^-(?:exec|execdir|ok|okdir)$/.test(rest[one])) continue;
-      let end = one + 1;
-      while (end < rest.length && rest[end] !== ';' && rest[end] !== '+') end += 1;
+      const end = execEnd(rest, one);
       const exec = rest.slice(one + 1, end);
       if (exec.length && opaque({ words: exec, text: exec.join(' '), outputs: [] })) return true;
       one = end;
     }
   }
   return !readsOnly(name, rest);
+}
+
+// execEnd returns the index in words, a find command, of the word that ends the -exec at index
+// at: a ;, or for -exec and -execdir a + right after {}, or the length of words with neither.
+function execEnd(words, at) {
+  const plus = /^-exec(?:dir)?$/.test(words[at]);
+  let end = at + 1;
+  while (end < words.length && words[end] !== ';' &&
+    !(plus && words[end] === '+' && words[end - 1] === '{}')) end += 1;
+  return end;
 }
 
 // readsOnly reports whether words, a command of READ_ONLY named name and its words, have only
@@ -2666,7 +2749,7 @@ function readsOnly(name, words, list = READ_ONLY.get(name)) {
     if (!word.startsWith('-') || word === '-') continue;
     if (name === 'find') {
       if (/^-(?:exec|execdir|ok|okdir)$/.test(word)) {
-        while (at < words.length && words[at] !== ';' && words[at] !== '+') at += 1;
+        at = execEnd(words, at);
         continue;
       }
       const primary = word.slice(1);
@@ -2691,11 +2774,11 @@ function readsOnly(name, words, list = READ_ONLY.get(name)) {
 // gitReads reports whether words, a git command and its words, run a subcommand of GIT_READS
 // with only its options, after an optional -C <folder>. A word before -- that the shell can
 // expand, with a $, a backtick or a wildcard, the folder of -C included, can become any
-// option, so it makes git opaque.
-function gitReads(words) {
+// option, so it makes git opaque. With literal, the shell expands no word to an option.
+function gitReads(words, literal = false) {
   const at = words[1] === '-C' ? 3 : 1;
   const end = words.indexOf('--', 1);
-  if (words.slice(1, end < 0 ? undefined : end).some((word) => /[$`*?[{]/.test(word))) {
+  if (!literal && words.slice(1, end < 0 ? undefined : end).some((word) => /[$`*?[{]/.test(word))) {
     return false;
   }
   const list = GIT_READS.get(words[at]);
@@ -2946,8 +3029,10 @@ function darkOf(command, all, cwd, skip = null) {
 // readShell returns the reason to deny a shell command: it writes .qory/build/, home, the
 // harness home below the working folder, or a file of the lock, as its text shows, or an
 // opaque command of it reaches one of them. lockOf returns the files of the lock; with nocase,
-// a name matches in any case. It spends a unit of spend for each comparison.
-function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
+// a name matches in any case. It spends a unit of spend for each comparison. targeted is
+// what targetedWords returns: a word there that is the path of a locked file, from the folder
+// of --folder or else from cwd, passes.
+function readShell(command, { cwd, root, lockOf, nocase, home, spend, targeted = null }) {
   spend(command.length >> 10);
   const all = segments(command, cwd);
   const parts = all.filter(segmentWrites);
@@ -2993,7 +3078,11 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend }) {
   // plain call has quiet reads: one with a $, a backtick, a pipe, a here-document, coproc or
   // a redirect to a file descriptor above 2 keeps every command, as each can pass a word of
   // one command on to another, and so does one with an oddHead or a function definition.
-  const read = readOf();
+  const from = targeted && targeted.folder !== null
+    ? path.join(root, '.qory', 'change-requests', targeted.folder) : cwd;
+  const read = targeted === null ? readOf() : [{ text: '', cwds: [cwd, from], words: ['run',
+    ...targeted.words.filter((word) => !files.some((full) =>
+      fold(full) === fold(realOf(joined(from, unquote(word))))))] }];
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {
     const shown = under(reached.file, root) ? path.relative(root, reached.file) : reached.file;
@@ -3447,12 +3536,33 @@ function checksVerb(command, env, script) {
   return words.slice(words[0] === 'node' ? 2 : 1);
 }
 
-// reportPath returns the path that call writes, in the two forms that write a report: a write
-// of form file with one path, or a write of form patch of the form of reportPatch. It returns
-// null for any other call and for a path with a .. part.
+// The name of a folder of .qory/change-requests, as qory writes it.
+const CHANGE_FOLDER = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+// targetedWords returns { words, folder } for command, a call of the checks script alone with
+// `run targeted`, paths, and of the options only --start, --inputs <path> and --folder <name>,
+// or null for any other command: words are the paths, with their quotes, and the path of
+// --inputs, and folder the name of --folder, or null. The verb runs only the commands of the
+// build plan.
+function targetedWords(command, env, script) {
+  const [verb, kind, ...rest] = checksVerb(command, env, script) || [];
+  if (verb !== 'run' || kind !== 'targeted') return null;
+  const calls = plainCalls(rest.join(' ').replace(HOME_WORD, ''));
+  if (calls === null || calls.length !== 1) return null;
+  const words = calls[0].filter((word) => word !== '--start' && word !== '--inputs');
+  const at = words.indexOf('--folder');
+  const [, folder = null] = at < 0 ? [] : words.splice(at, 2);
+  if ((at >= 0 && !CHANGE_FOLDER.test(folder || '')) ||
+    words.some((word) => unquote(word).startsWith('-'))) return null;
+  return { words, folder };
+}
+
+// reportPath returns the path that call writes, in the three forms that write a report: a write
+// of form file or edit with one path, or a write of form patch of the form of reportPatch. It
+// returns null for any other call and for a path with a .. part.
 function reportPath(call, cwd) {
   let given = null;
-  if (call.kind === 'write' && call.form === 'file' && call.paths.length === 1) {
+  if (call.kind === 'write' && ['file', 'edit'].includes(call.form) && call.paths.length === 1) {
     given = joined(cwd, call.paths[0]);
   } else if (call.kind === 'write' && call.form === 'patch') {
     given = reportPatch(call.patch);
@@ -3474,9 +3584,9 @@ const reportKept = (name) => 'Write only your own report file, .reports/<your na
 
 // ownReport reports whether call is the write of the report file of its agent:
 // <artifacts>/.reports/<name>-<n>.md, with name as reportName reads it for who, the agent of
-// the call, by a write of form file with one path or a patch of reportPatch's form, through no
-// link, where the file, when it exists, is a regular file with one link. fold compares the
-// paths.
+// the call, by a write of form file or edit with one path or a patch of reportPatch's form,
+// through no link, where the file, when it exists, is a regular file with one link. fold
+// compares the paths.
 function ownReport({ call, who, env, adapter, cwd, artifacts, fold }) {
   const name = reportName(who.type, adapter, env.QORY_HARNESS_HOME);
   const given = reportPath(call, cwd);
@@ -3494,8 +3604,8 @@ const STEP_REPORT = /^[0-9a-f]{64}\.json$/;
 
 // reviewerReport reports whether call, of the reviewer name, writes its step report,
 // <artifacts>/.step-reports/<name>/<sha256>.json, or in a review session its report,
-// <qory.review_session.reports>/<name>.json: by a write of form file with one path or a patch
-// of reportPatch's form, through no link, where the file, when it exists, is a regular file
+// <qory.review_session.reports>/<name>.json: by a write of form file or edit with one path or a
+// patch of reportPatch's form, through no link, where the file, when it exists, is a regular file
 // with one link. fold compares the paths.
 function reviewerReport({ call, env, name, cwd, artifacts, fold }) {
   const given = reportPath(call, cwd);
