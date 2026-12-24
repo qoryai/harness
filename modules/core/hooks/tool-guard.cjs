@@ -14,9 +14,6 @@
 // - a write of .reports/*.json, a shell command that writes into .reports/ and one that names
 //   .reports/ with a command whose writes the guard cannot read, other than checks.cjs, by the
 //   rules of reports-guard.cjs, which reads the command with writesInto;
-// - a write into .step-reports/ of the artifact folder, from an agent or the main session,
-//   other than a reviewer's write of its step report. The write of a script passes, as the
-//   guard cannot read it;
 // - a write from the main session, a call for which agent of the adapter returns null,
 //   outside the artifact folder. A reviewer of a change and the agent of a hook, which qory
 //   starts as the main agent of its session with qory.review or qory.hook_session in
@@ -73,7 +70,6 @@ const BACKGROUND = 'Start the agent with run_in_background false, or leave the k
   'denies it.';
 const BUILT = 'Leave .qory/build/ as it is: the tool guard keeps the cache of the lock ' +
   'there.\n';
-const STEPS = 'Leave .step-reports/ as it is: each reviewer writes only its report there.\n';
 const MAIN = 'Start an agent to change this file: the main session of a run changes no ' +
   'file here.\nThe main session writes only in the artifact folder, ';
 // unread returns the deny of a write when the lock of type cannot be read, for problem: fix
@@ -2384,39 +2380,12 @@ function archives(words) {
     /^-[^-]/.test(word) && [...word.slice(1)].some((one) => archive.includes(one)));
 }
 
-// moveWords returns the words of an mv or a <tool> mv of segment from mv on, with no redirect
-// and no comment, or null for any other command, for one with no source, and for one with -T,
-// a long form of it or --exchange, which replaces its destination.
-function moveWords(segment) {
-  const words = plainWords(segment.words);
-  const from = path.basename(words[0]) === 'mv' ? 0 : subIndex(words);
-  if (path.basename(words[from] || '') !== 'mv') return null;
-  const out = [];
-  for (let at = from; at < segment.words.length; at += 1) {
-    const word = segment.words[at];
-    if (word.startsWith('#')) break;
-    if (!/^(?:\d*|&)[<>]/.test(word)) {
-      out.push(word);
-      continue;
-    }
-    // The words are cut at each space, also inside the quotes of the file.
-    let file = word.replace(/^(?:\d*|&)[<>]+[|&]?/, '') || segment.words[(at += 1)] || '';
-    while (quoteAfter(file, null) && at + 1 < segment.words.length) {
-      file += ` ${segment.words[(at += 1)]}`;
-    }
-    if (quoteAfter(file, null)) return null;
-  }
-  return out.some((word) => /^(?:-[a-zA-Z]*T|--(?:no-t|e))/.test(unquote(word))) ||
-    copyParts(out).sources.length === 0 ? null : out;
-}
-
 // pathHits reports whether a simple command that writes changes full, as its words read once
 // each is resolved from a folder of the command's cwds: a word that is full, or below full
 // when folder is true, or a folder above full for a command of REMOVERS or, when full is a
 // file, a restore or a checkout of a path. A checkout with no `--` reads a word as a path only
 // when it exists, so `checkout .` is one and `checkout <name>` of a name that is no path is
-// not. fold and realOf compare and resolve paths. With how.moves, a move into a folder above
-// full counts as a copy of its sources, and not as a removal of that folder.
+// not. fold and realOf compare and resolve paths.
 function pathHits(segment, full, folder, how) {
   const { fold, realOf, spend } = how;
   const words = plainWords(segment.words);
@@ -2447,10 +2416,9 @@ function pathHits(segment, full, folder, how) {
   // /... A recursive cp with -T or --no-target-directory and a command whose form copies the
   // contents of a folder write the contents of a source into that folder.
   // The sources that find or xargs add are vague: find's {} and each word that xargs adds.
-  const moved = how.moves ? moveWords(segment) : null;
-  const tool = moved ? 'mv' : path.basename(words[0]);
-  const copies = moved !== null || (LAST_WRITTEN.has(tool) && !archives(words));
-  const parts = copies ? copyParts(moved || segment.words) : {};
+  const tool = path.basename(words[0]);
+  const copies = LAST_WRITTEN.has(tool) && !archives(words);
+  const parts = copies ? copyParts(segment.words) : {};
   const { dest } = parts;
   const fed = segment.found || FED.test(fedText(segment.text));
   const sources = parts.sources && fed ? [...parts.sources, ''] : parts.sources;
@@ -2478,13 +2446,12 @@ function pathHits(segment, full, folder, how) {
   }
   return pathWords(segment).some((shown) => segment.cwds.some((cwd) => {
     spend(1 + (shown.length >> 8));
-    const removes = remover && !(moved && shown === dest);
     if (wild(shown)) {
       // A glob writes each path it matches: full, a folder above it for a remover or a
       // restore, or a path below full when full is a folder.
       const reach = globReach(path.resolve(cwd, shown), full, fold, segment.dots);
       return reach === 'equal' || (reach === 'below' && folder) ||
-        (reach === 'above' && (removes || (!folder && restorer)));
+        (reach === 'above' && (remover || (!folder && restorer)));
     }
     const word = literal(shown);
     const resolved = realOf(joined(cwd, word));
@@ -2493,7 +2460,7 @@ function pathHits(segment, full, folder, how) {
     if (!folder && sameFile(resolved, full)) return true;
     if (!under(target, exact)) return false;
     // A restore writes only tracked files, and .qory/build/ has none.
-    return removes || (!folder && restorer && (named || disk.exists(resolved)));
+    return remover || (!folder && restorer && (named || disk.exists(resolved)));
   }));
 }
 
@@ -2630,8 +2597,6 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
     ...call.paths.map((one) => path.resolve(joined(cwd, one)))], [artifacts,
     path.join(root, '.qory', 'artifacts')], fold) : null;
   if (other) return `${reportKept(name)}The call writes ${other}.`;
-  const steps = [artifacts, path.join(root, '.qory', 'artifacts')].filter(Boolean)
-    .map((dir) => path.join(dir, '.step-reports'));
   // An agent whose file has a writes key writes those files of the artifact folder only.
   const scope = agent && !own ? scopeOf(who, adapter, env, root) : null;
   if (scope !== null) {
@@ -2661,7 +2626,7 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   }
   if (call.kind === 'shell') {
     const reason = quoted !== null ? null : readShell(call.command, { cwd, root, lockOf, nocase,
-      home, steps, spend, targeted: targetedWords(call.command, env, script) });
+      home, spend, targeted: targetedWords(call.command, env, script) });
     if (reason || !paths.length) return reason;
   }
   // A file tool decides by the path as written too: a link on the way, as the link of a
@@ -2689,10 +2654,6 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
   const unsure = walked.find((one) => one.unsure);
   if (unsure) return `${UNSURE}The call writes ${unsure.real}.`;
   if (confinedReviewer) return scopedDeny({ call, scope: [], artifacts, walked, reads, fold });
-  // A path as written counts too, as for a report file.
-  const step = own ? null : [...paths, ...call.paths.map((one) => path.resolve(joined(cwd, one)))]
-    .find((full) => steps.some((dir) => inside(full, dir)));
-  if (step) return `${STEPS}The call writes ${step}.`;
   // The main session of a reviewer, which qory starts with qory.review or qory.hook_session in
   // inputs.json, writes its report outside the artifact folder.
   if (agent || reviewerSession(env)) return null;
@@ -3065,13 +3026,12 @@ function darkOf(command, all, cwd, skip = null) {
 }
 
 // readShell returns the reason to deny a shell command: it writes .qory/build/, home, the
-// harness home below the working folder, a folder of steps, the .step-reports/ of the artifact
-// folder, or a file of the lock, as its text shows, or an opaque command of it reaches
-// .qory/build/ or a file of the lock. lockOf returns the files of the lock; with nocase,
+// harness home below the working folder, or a file of the lock, as its text shows, or an
+// opaque command of it reaches one of them. lockOf returns the files of the lock; with nocase,
 // a name matches in any case. It spends a unit of spend for each comparison. targeted is
 // what targetedWords returns: a word there that is the path of a locked file, from the folder
 // of --folder or else from cwd, passes.
-function readShell(command, { cwd, root, lockOf, nocase, home, steps, spend, targeted = null }) {
+function readShell(command, { cwd, root, lockOf, nocase, home, spend, targeted = null }) {
   spend(command.length >> 10);
   const all = segments(command, cwd);
   const parts = all.filter(segmentWrites);
@@ -3103,16 +3063,6 @@ function readShell(command, { cwd, root, lockOf, nocase, home, steps, spend, tar
   }
   if (hit(path.join(root, BUILD), true) || parts.some((one) => writes(one, BUILD, nocase))) {
     return `${BUILT}The command writes .qory/build/.`;
-  }
-  // segments also cuts a command inside its quotes, as echo "a|b" > <file> and cp "a;b" <file>:
-  // a redirect of a part counts without quotes, and a cut writer with the name of the folder.
-  const step = (full) => steps.some((dir) => under(fold(realOf(full)), fold(dir)));
-  if (steps.some((dir) => parts.some((one) => pathHits(one, dir, true,
-    { ...how, moves: true }))) || all.some((one) => looseTargets(one.text).some((word) =>
-      one.cwds.some((from) => step(joined(from, word))))) ||
-    (parts.some((one) => one.quoted) && all.some((one) => one.quoted &&
-      fold(one.text.replace(/['"\\]/g, '')).includes('.step-reports')))) {
-    return `${STEPS}The command writes in it.`;
   }
   if (home && hit(home, true)) return `${HOMED}${home}; the command writes in it.`;
   const { files = [], what, problem, type, retry, fix } = lockOf();
@@ -3810,7 +3760,7 @@ function run(adapter, { before, failed } = {}) {
 }
 
 // The fixed texts that start a deny, for the check of their first lines.
-const REASONS = { BACKGROUND, BUILT, STEPS, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI, NO_ROOT,
+const REASONS = { BACKGROUND, BUILT, MAIN, CRASHED, HOMED, MODED, LINKED, MULTI, NO_ROOT,
   TOO_MUCH, OPAQUE, LOST, LINK_MADE, UNSURE, NOT_JSON, CONFINED_NO_AGENT,
   SCOPED: SCOPED('walkthrough.md'), SCOPED_SHELL: SCOPED_SHELL('walkthrough.md') };
 

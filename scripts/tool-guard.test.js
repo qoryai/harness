@@ -4640,60 +4640,6 @@ test('run targeted takes the path of a locked file, and no other verb or call do
   firstLine(call(bashAs(`${targeted} .qory/build/a.json`, type)), 'Leave .qory/build/ as it is');
 });
 
-test('only a reviewer writes a step report, and only its own', () => {
-  const { runFolder, call } = reportSetup();
-  const steps = path.join(runFolder, '.step-reports');
-  const name = `${'a'.repeat(64)}.json`;
-  const report = path.join(steps, 'code-reviewer', name);
-  const start = 'Leave .step-reports/ as it is';
-  const edit = (file, type) => claude('Edit', { file_path: file, old_string: 'a',
-    new_string: 'b' }, type);
-  const all = (file, type) => [writeAs(file, type), edit(file, type),
-    codex('apply_patch', { command: add(file) }, type && type.replace('harness:', '')),
-    bashAs(`echo '{}' > ${file}`, type), bashAs(`echo "a|b" >> ${file}`, type),
-    bashAs(`cp a.json ${file}`, type), bashAs(`cp a.json ${path.dirname(file)}/`, type),
-    bashAs(`cp "a;b" ${file}`, type), bashAs(`mv a.json ${file}`, type),
-    bashAs(`echo '{}' | tee ${file}`, type),
-    bashAs(`rm ${file}`, type), bashAs(`rm -rf ${steps}`, type),
-    bashAs(`cp -r x/.step-reports ${runFolder}/`, type),
-    bashAs(`mv x/.step-reports ${runFolder}/`, type), bashAs(`mv x/.st* ${runFolder}`, type),
-    bashAs(`git mv x/{a,.step-reports} ${runFolder} 2>/dev/null`, type),
-    bashAs(`mv -t ${runFolder} x/.step-reports`, type), bashAs(`mv ${runFolder} x`, type),
-    bashAs(`mv -T x ${runFolder}`, type), bashAs(`ls x | xargs mv -t ${runFolder}`, type),
-    bashAs(`mv ${runFolder} > "a b"`, type), bashAs(`mv ${runFolder} x > "a b"`, type),
-    bashAs(`cd ${runFolder} && cp a.json .step-reports/code-reviewer/${name}`, type),
-    bashAs(`cp a.json ${runFolder}/.step''-reports/code-reviewer/${name}`, type)];
-  for (const type of [undefined, 'harness:acceptance-check-writer', 'harness:software-developer']) {
-    for (const input of all(report, type)) firstLine(call(input), start);
-    // The artifact folder below the working folder.
-    firstLine(call(writeAs(`.qory/artifacts/.step-reports/code-reviewer/${name}`, type)), start);
-    // Reads, a write elsewhere beside one, and other files of the artifact folder.
-    for (const command of [`cat ${report}`, `jq '.findings[] | .point' ${report}`, `ls ${steps}`,
-      `node -e "console.log(require('fs').readFileSync('${report}', 'utf8'))"`,
-      `cat ${report} > notes.json`, `grep "a|b" ${report} > notes.json`, `cp "a;b" notes.json`,
-      `jq '.a|.b' ${report} > notes.json`, `cat ${report} | tee notes.json`,
-      `mkdir -p ${runFolder}/main`, `mv a.md ${runFolder}/ 2>/dev/null`,
-      `cp a.md ${runFolder}/`,
-      `echo x > ${runFolder}/notes.md`, `rm ${runFolder}/notes.md`]) {
-      assert.equal(call(bashAs(command, type)), null, command);
-    }
-    assert.equal(call(claude('Read', { file_path: report }, type)), null);
-  }
-  fs.mkdirSync(path.dirname(report), { recursive: true });
-  const link = path.join(runFolder, 'link');
-  fs.symlinkSync(path.dirname(report), link);
-  for (const input of [writeAs(path.join(link, name)), bashAs(`cp a.json ${link}/${name}`)]) {
-    firstLine(call(input), start);
-  }
-  // The reviewer writes its report, with each file tool, and no other reviewer does.
-  const mine = [writeAs(report, REVIEWER), edit(report, REVIEWER),
-    codex('apply_patch', { command: add(report) }, 'code-reviewer')];
-  for (const input of mine) assert.equal(call(input), null);
-  const other = path.join(steps, 'spec-reviewer', name);
-  for (const input of all(other, REVIEWER)) assert.equal(typeof call(input), 'string');
-  firstLine(call(writeAs(other, REVIEWER)), REPORT_ONLY);
-});
-
 test('no agent writes the report file of another agent', () => {
   const { runFolder, call } = reportSetup();
   const other = path.join(runFolder, '.reports', 'shape-reviewer-1.md');
