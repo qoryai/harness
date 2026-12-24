@@ -43,6 +43,9 @@ The command sets the reporters and the result file, so the project needs no chan
 
 ## Limits
 
+- A run that is stopped at its limit lists no passed file: the rows have no `passed_file`.
+  The `list` reporter prints a line per test and none per file. The runner of Playwright
+  1.66.1 ends a run early, with its reports, on `SIGINT` only, and the stop sends `SIGTERM`.
 - A repository whose Vitest tests are named `*.spec.ts` gets them run by the `playwright`
   row. One whose Playwright tests are named `*.test.ts` gets them run by the `vitest` row.
   Rename such files to fit the `tests` of their tool.

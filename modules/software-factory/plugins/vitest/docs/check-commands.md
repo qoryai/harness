@@ -28,3 +28,9 @@ the command. Code:
 The `tests` of a `targeted` row are `**/*.test.ts` and `**/*.test.tsx`
 (`check-commands.json:2-4`). A `*.spec.ts` file, which the role note `playwright-tests`
 covers, matches no `targeted` row of `vitest`.
+
+`passed_file` matches the line that the `default` reporter prints when a file ends with every
+test passed, such as ` ✓ tests/cart.test.ts (3 tests) 5ms`. It matches no file with a failed
+or a skipped test, and no file of a named project, such as `|unit| tests/cart.test.ts`,
+because another project may still run that file. The source of Vitest 5.1.2 prints these
+lines in `printTestModule`.

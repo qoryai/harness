@@ -419,8 +419,8 @@ module.exports = (lib) => {
           'counts, so the check is red.']], `Ran no targeted command ${where}.`, extra, true);
       }
       // On the fast track the rows are those of the approved proposal.
-      const words = plan.fast ? runner.planWords('targeted', { file: 'proposal.md' })
-        : undefined;
+      const words = runner.planWords('targeted', { alone: paths.length === 1,
+        ...(plan.fast ? { file: 'proposal.md' } : {}) });
       // A failed test runs alone only from a path of the run, or with no path, from a file
       // that git tracks.
       const tracked = paths.length ? null : new Set(git.ok(Missing, work.top, ['ls-files', '-z'],

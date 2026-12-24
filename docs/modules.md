@@ -118,7 +118,9 @@ A module may ship three JSON files at its top folder. A new tool is data in thes
 needs no change to the harness.
 
 - `check-commands.json`, a list of rows: commands for the kinds of checks of a build plan,
-  such as the targeted tests.
+  such as the targeted tests. A `targeted` row may have `passed_file`, a regular expression
+  for the line that the tool prints when each test of a file passed, with the path as group
+  1, such as that of `vitest`. A run that is stopped at its limit then lists these files.
 - `change-commands.json`, a list of rows: commands that change the files of a checkout,
   such as the add of a package or the generate of a migration. The developer and the
   debugger run them only through `checks.cjs command`, and `checks.cjs commands` lists them

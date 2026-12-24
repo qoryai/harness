@@ -541,7 +541,7 @@ test('run targeted: each row has the whole limit, so a slow row takes no time fr
   const red = call(dir, ['run', 'targeted', 'tests/slow.test.js', 'e2e/slower.spec.js'],
     { minuteMs: 700 });
   assert.equal(red.status, 1, red.out);
-  assert.equal(red.lines[0], 'Make the targeted command faster, or raise ' +
+  assert.equal(red.lines[0], 'Give run targeted fewer files, or raise ' +
     'command_limits_minutes.targeted_checks in qory.yaml.');
   assert.deepEqual(lastRecord(dir).groups.map((one) => one.state), ['green', 'red']);
 });
@@ -977,7 +977,7 @@ test('run: a missing tool and a timeout are red', () => {
     '  The shell exited 127, so the program does not exist or cannot run.']);
   const slow = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'sleep' }, minuteMs: 300 });
   assert.equal(slow.status, 1);
-  assert.equal(slow.lines[0], 'Make the targeted command faster, or raise command_limits_minutes.targeted_checks in qory.yaml.');
+  assert.equal(slow.lines[0], 'Give run targeted fewer files, or raise command_limits_minutes.targeted_checks in qory.yaml.');
   assert.match(slow.lines[1], /^  It ran past its limit of 5 minutes/);
   assert.equal(lastRecord(dir).timed_out, true);
 });
@@ -985,10 +985,46 @@ test('run: a missing tool and a timeout are red', () => {
 test('run and probe: at the limit of 60 minutes, a timeout gives a step other than a higher limit', () => {
   const dir = checkout();
   const most = inputsFile(commandsIn(LINT, { targeted_checks: 60, fast_checks: 60 }));
+test('run targeted: a run stopped at its limit names each file whose tests all passed', () => {
+  // The command is the npm row of vitest, and npx here prints the lines of vitest 5.1.2 with
+  // colours, then never ends. Catches: a file with a failed or a skipped test, a file of one
+  // project of a workspace, a file that was still running or that is no path of the run named as
+  // passed; and a file named from the lines of a tool that prints only single tests.
+  const rows = JSON.parse(fs.readFileSync(path.join(composed.folderOf('vitest'),
+    'check-commands.json'), 'utf8'));
+  const { command } = rows.find((row) => row.when.includes('package-lock.json'));
+  const files = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `tests/${name}.test.ts`);
+  const printed = [' RUN  v5.1.2 /work', '', ' \u001b[32m✓\u001b[39m tests/a.test.ts ' +
+    '\u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m 5ms',
+  ' ✓ tests/b.test.ts (1 test) 5ms', ' ❯ tests/c.test.ts (3 tests | 1 failed) 5ms',
+  ' ✓ tests/d.test.ts (3 tests | 1 skipped) 5ms', ' ✓ |unit| tests/e.test.ts (3 tests) 5ms',
+  '   ✓ adds in tests/f.test.ts 301ms', ' ✓ tests/other.test.ts (3 tests) 5ms',
+  '  ✓  1 tests/f.test.ts:3:1 › adds (5ms)'];
+  const stopped = (line, given = files) => {
+    const dir = checkout(PLAN({ targeted: `| targeted | \`${line}\` | \`**\` | ` +
+      '`out/junit.xml` | junit | none | module: vitest |' }));
+    write(dir, 'bin/npx', `#!/bin/sh\ncat <<'EOF'\n${printed.join('\n')}\nEOF\nexec sleep 60\n`);
+    fs.chmodSync(path.join(dir, 'bin/npx'), 0o755);
+    return call(dir, ['run', 'targeted', ...given], { minuteMs: 200,
+      env: { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` } });
+  };
+  const got = stopped(command);
+  assert.equal(got.status, 1, got.out);
+  const fewer = ['Give run targeted fewer files, or raise command_limits_minutes.targeted_checks ' +
+    'in qory.yaml.', '  It ran past its limit of 5 minutes and was stopped.'];
+  assert.deepEqual(got.lines.slice(0, -2), [...fewer, '  Leave out these files: each test ' +
+    'passed before the stop.', '  "tests/a.test.ts"', '  "tests/b.test.ts"']);
+  assert.match(got.lines.at(-1), /: red\.$/);
+  assert.deepEqual(stopped(command, ['tests/b.test.ts', 'tests/c.test.ts']).lines.slice(2, 4),
+    ['  Leave out this file: each test passed before the stop.', '  "tests/b.test.ts"']);
+  // A command that no module offers has no known line for a file, so no file is named.
+  assert.deepEqual(stopped(`${command} --bail=1`).lines.slice(0, -2), fewer);
+});
+
   // A minute lasts 5 ms here, so the limit of 60 minutes lasts 300 ms.
   const slow = call(dir, ['run', 'targeted', '--inputs', most], { env: { FAKE_MODE: 'sleep' }, minuteMs: 5 });
   assert.equal(slow.status, 1, slow.out);
-  assert.deepEqual(slow.lines.slice(0, 2), ['Give run targeted fewer paths, or make the targeted command faster.',
+  assert.deepEqual(slow.lines.slice(0, 2), ['Give run targeted fewer files, or make the targeted command faster.',
     '  It ran past its limit of 60 minutes and was stopped, the most that qory.yaml allows.']);
   write(dir, 'tool/lint.js', 'setInterval(() => {}, 1000);\n');
   const lint = call(dir, ['run', 'lint', '--inputs', most], { minuteMs: 5 });
@@ -998,7 +1034,7 @@ test('run and probe: at the limit of 60 minutes, a timeout gives a step other th
   sh(dir, 'add', 'tests/b.test.js');
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'b');
   const stuck = call(dir, ['run', 'targeted', '--inputs', most], { env: { FAKE_MODE: 'stuck' }, minuteMs: 5 });
-  assert.ok(stuck.lines.includes('Fix each failed test, or give run targeted fewer paths.'), stuck.out);
+  assert.ok(stuck.lines.includes('Fix each failed test, or give run targeted fewer files.'), stuck.out);
   write(dir, '.qory/artifacts/p.patch', PATCH('exports.add = (a, b) => a + b;', 'exports.add = () => { for (;;); };'));
   const probe = call(dir, ['probe', '.qory/artifacts/p.patch', 'targeted', 'tests/a.test.js', '--inputs', most], { minuteMs: 20 });
   assert.equal(probe.status, 4, probe.out);
@@ -4118,7 +4154,7 @@ test('cap: a command that would run past the cap of the Bash call stops 60 secon
   const got = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'sleep' }, capMs });
   assert.ok(Date.now() - started < 20000, 'the command ran to its limit');
   assert.equal(got.status, 1, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), ['Give run targeted fewer paths, or make the targeted command faster.',
+  assert.deepEqual(got.lines.slice(0, 2), ['Give run targeted fewer files, or make the targeted command faster.',
     '  The script stopped it 60 seconds before the cap of the Bash call, 60 minutes.']);
   assert.match(got.lines.at(-1), /^Ran targeted on [0-9a-f]{12}: red\.$/);
   assert.deepEqual([lastRecord(dir).state, lastRecord(dir).timed_out, lastRecord(dir).limit_minutes], ['red', true, 5]);

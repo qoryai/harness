@@ -4882,6 +4882,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `run targeted` that is stopped at its time limit asks for fewer files first: "Give run
+  targeted fewer files, or raise command_limits_minutes.targeted_checks in qory.yaml." It
+  then lists the files whose tests all passed before the stop, under "Leave out these files:
+  each test passed before the stop." The new member `passed_file` of a `targeted` row of
+  `check-commands.json` matches the line of a tool for such a file; `vitest` has it. For a
+  tool whose output does not show which files passed, such as Playwright, it lists none.
+  Before, the first line said to make the command faster. A run of one file still says so.
 - Verify starts the writer of the walkthrough up to 3 times and its reviewer up to 2 times,
   and `workflow-verify-implementation` gives both limits. Before, it gave none, so a run
   took 2 for the writer too, had no start left to remove false claims, and stored no

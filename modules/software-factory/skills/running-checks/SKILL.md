@@ -71,7 +71,8 @@ with "A new check must fail a test before the build."
 1. In a Build workflow, the session runs `preflight` right before a scenario script runs
    for the first time. In Verify, the step `film` films the scenarios before the session.
 2. The agent that changes code runs `run targeted` with the paths of the test files of its
-   change, after each change, until they are green.
+   change, after each change, until they are green. For a dependency update, give a few test
+   files that cover the change, not all.
 3. After each agent of a step, the session runs `scope <step>`, then `run lint`,
    `run types`, `run build` and `run targeted`, then `freeze <step>`.
 4. A red check whose output says that a variable is not set runs once more, by the session,
@@ -240,6 +241,10 @@ checkout sets no limit.
 
 The two runs of `probe` share the limit of the targeted checks. When the probe exits 4 for
 time, probe a test file that runs faster, or raise `command_limits_minutes.targeted_checks`.
+
+When `run targeted` stops at its limit, run it again with fewer files. Leave out each file
+that its lines list as passed. They list none when the output of the test tool does not show
+which files passed.
 
 ### Tool timeouts
 

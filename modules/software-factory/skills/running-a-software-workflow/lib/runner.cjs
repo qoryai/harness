@@ -19,6 +19,7 @@ const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { stripVTControlCharacters } = require('node:util');
 
 const { MOST } = require('./limits.cjs');
 const { setting } = require('./repository-settings.cjs');
@@ -140,7 +141,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // file of its row on the fast track, proposal.md, or null for the build plan, and
   // lockedWords for the command of a locked check, which the session cannot change. An entry
   // may have more lines: the fix on the first line, and the cause on the lines after it.
-  // A limit of MOST minutes cannot be raised, so the first line for it is another step.
+  // A limit of MOST minutes cannot be raised, so the first line for it is another step. A
+  // targeted run asks for fewer files first, but with alone true, a run of one file, it cannot.
   const raise = (key) => setting('command_limits_minutes', `/${key}`);
   // The reason when the command ran until the reserve before the cap of the Bash call.
   const CAPPED = `The script stopped it ${RESERVE_MS / 1000} seconds before the cap of the ` +
@@ -150,15 +152,16 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     'command still ran after SIGKILL, so the check is red.';
   const ranPast = (minutes) => `It ran past its limit of ${minutes} minutes and was stopped` +
     `${minutes >= MOST ? ', the most that qory.yaml allows' : ''}.`;
-  const planWords = (name, { key = KEYS(name), file: planFile = null } = {}) => ({
+  const FEWER = 'Give run targeted fewer files';
+  const faster = (name, alone) => (name !== 'targeted'
+    ? `Split the ${name} command into faster commands.`
+    : `${alone ? 'Make' : `${FEWER}, or make`} the targeted command faster.`);
+  const planWords = (name, { key = KEYS(name), file: planFile = null, alone = false } = {}) => ({
     timeout: (minutes) => [minutes < MOST
-      ? `Make the ${name} command faster, or raise ${raise(key)}.`
-      : `${name === 'targeted' ? 'Give run targeted fewer paths, or make' : 'Split'} the ` +
-        `${name} command${name === 'targeted' ? ' faster' : ' into faster commands'}.`,
-    ranPast(minutes)],
-    capped: () => [name === 'targeted'
-      ? 'Give run targeted fewer paths, or make the targeted command faster.'
-      : `Split the ${name} command into faster commands.`, CAPPED],
+      ? `${name === 'targeted' && !alone ? FEWER : `Make the ${name} command faster`}, or ` +
+        `raise ${raise(key)}.`
+      : faster(name, alone), ranPast(minutes)],
+    capped: () => [faster(name, alone), CAPPED],
     error: (why) => ['Start the session again, and report a fault of the harness if it repeats.',
       `The ${name} command could not start (${why}).`],
     missing: (exit) => [`Install the tool that the ${name} command needs` +
@@ -346,6 +349,31 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       mismatch: null };
   }
 
+  // passedFiles returns the files of tests, the paths of a stopped run, whose tests all passed
+  // before the stop, as log, the output of the run, shows them: a tool prints a line for each
+  // file that ended with every test passed, and passed_file of its row of check-commands.json
+  // matches that line. The row is one with command, the command of the run before it is filled.
+  // It returns [] for a tool whose output shows only single tests, such as Playwright: a passed
+  // test does not show that its file has no other test. plugin is the plugin folder.
+  function passedFiles({ plugin, command, log, cwd, tests }) {
+    const output = regular(log, MAX_RESULT_BYTES);
+    if (!output) return [];
+    let patterns;
+    try {
+      patterns = require('./check-commands.cjs')(lib).moduleRows(plugin)
+        .flatMap(({ rows }) => rows)
+        .filter((row) => row.kind === 'targeted' && row.passed_file && row.command === command)
+        .map((row) => new RegExp(row.passed_file, 'u'));
+    } catch {
+      // A check-commands.json with a fault: the time-out stays the finding.
+      return [];
+    }
+    const passed = new Set(stripVTControlCharacters(output.toString('utf8')).split(/\r?\n/)
+      .flatMap((line) => patterns.map((pattern) => pattern.exec(line)))
+      .map((found) => found && relative(cwd, found[1])));
+    return tests.filter((one) => passed.has(one));
+  }
+
   // relative returns file as a path below cwd that lib.isTestPath takes, or null when it is
   // none.
   function relative(cwd, file) {
@@ -366,7 +394,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // reruns. With only, a test file below cwd, each run is judged by the testcases of that file
   // alone, as judge does with only. minuteMs is the milliseconds of a minute, and proc the process
   // table: only a test sets them. plugin is the plugin folder, and words the findings, as judge
-  // takes them.
+  // takes them. When the first run is stopped, its finding lists the files of passedFiles.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
     repeat = true, minuteMs = 60000, rerun = null,
@@ -391,6 +419,14 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const first = once(lib.fill(command, given), 0);
     const out = { ...first, reruns: [], logs: [first.log],
       timedOut: Boolean(first.result.timedOut) };
+    if (first.result.timedOut) {
+      const passed = passedFiles({ plugin, command, log: first.log, cwd, tests });
+      if (passed.length) {
+        return Object.assign(out, found([[...first.findings[0],
+          `Leave out ${passed.length === 1 ? 'this file' : 'these files'}: each test passed ` +
+          'before the stop.', ...passed.map(shown)]]));
+      }
+    }
     const failures = first.counts ? first.counts.failures : [];
     if (first.state === 'green' || !failures.length || first.counts.tests === 0 ||
       first.counts.skipped > 0 || first.counts.mismatch) {
@@ -457,9 +493,10 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     for (const [at, run] of runs.entries()) {
       if (Date.now() >= deadline) {
         out.timedOut = true;
-        const fix = minutes < MOST && !capped
+        const fix = tests.length !== 1
+          ? 'Fix each failed test, or give run targeted fewer files.' : minutes < MOST && !capped
           ? `Fix each failed test, or raise ${raise('targeted_checks')}.`
-          : 'Fix each failed test, or give run targeted fewer paths.';
+          : 'Fix each failed test, then run targeted again.';
         const why = capped ? `The call ran out of time, ${RESERVE_MS / 1000} seconds before the ` +
           'cap of the Bash call, before the failed tests ran again alone.' : `The limit of ` +
           `${minutes} minutes ran out before the failed tests ran again alone.`;
