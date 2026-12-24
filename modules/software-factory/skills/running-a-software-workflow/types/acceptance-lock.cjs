@@ -504,8 +504,9 @@ module.exports = (lib) => {
   // a change request in the inputs of context (folderSettings); for inputs or settings that
   // cannot be read it returns that Missing, whose fix the check gives. In a push check and end
   // --offline, install is the one of data when acceptedInstall accepts it. start is the app of
-  // the plan's serve row (startOf), and with it a manifest with a step film gets filmed. env is
-  // the environment of the call, and top the working folder.
+  // the plan's serve row (startOf), with the minutes of the manifest when they are from 1 to
+  // the full-suite limit, and with it a manifest with a step film gets filmed. env is the
+  // environment of the call, and top the working folder.
   function sameManifest(data, doc, plan, context) {
     const { env } = context;
     const top = context.workingFolder || process.cwd();
@@ -530,15 +531,21 @@ module.exports = (lib) => {
       one.repository !== undefined).map((one) => [one.repository, one.commit]));
     const wanted = manifestOf(data, { ...inputs, minutes: stepMinutes(data, has.steps, names),
       homes, bases, names });
-    // start keeps the minutes of the manifest, as each step does; a manifest with no start
-    // gets the targeted-check limit that lock writes.
+    // A push and end --offline run outside a checkout, where resolverOf cannot read the commit,
+    // so they take the image resolver of the manifest when a module has it.
+    const { minutes, resolve } = isObject(has.start) ? has.start : {};
     let app;
     try {
+      const limit = relockSettings(context);
       app = startOf(plan.fast ? plan.commands : lib.commandsOf(plan.text),
         plan.fast ? plan.address : lib.planAddress(plan.text).url,
-        isObject(has.start) ? has.start.minutes
-          : targetedLimit(context.inputs || undefined, top, env),
-        resolverOf(context.plugin, top, data.commit, env));
+        appInstall(context.inputs, top, env), limit, context.mode !== 'check' || context.offline
+          ? () => lib.moduleRows(context.plugin, lib.APP_IMAGES_FILE)
+            .map((one) => one.rows.command).find((one) => one === resolve)
+          : resolverOf(context.plugin, top, data.commit, env));
+      if (app && Number.isInteger(minutes) && minutes >= 1 && minutes <= limit.minutes) {
+        app.minutes = minutes;
+      }
     } catch (error) {
       if (error instanceof Missing) return error;
       throw error;
@@ -569,16 +576,16 @@ module.exports = (lib) => {
     return isDeepStrictEqual(has, withStart(wanted));
   }
 
-  // relockSettings returns { minutes }: the full-suite limit of the object software-factory of
-  // the extensions of context, the minutes of each install. Limits of another form exit 3 with
-  // the fix.
+  // relockSettings returns { minutes, targeted }: the full-suite limit of the object
+  // software-factory of the extensions of context, the minutes of each install, and its
+  // targeted-check limit. Limits of another form exit 3 with the fix.
   function relockSettings(context) {
     const got = context.extensions()['software-factory'];
     const settings = got === undefined ? {} : got;
     const findings = repositorySettings.check(settings, [LIMITS]);
     if (findings.length) throw new Missing(findings[0], findings.slice(1), true);
-    return { minutes: { ...DEFAULTS,
-      ...(isObject(settings[LIMITS]) ? settings[LIMITS] : {}) }.full_suite };
+    const limit = { ...DEFAULTS, ...(isObject(settings[LIMITS]) ? settings[LIMITS] : {}) };
+    return { minutes: limit.full_suite, targeted: limit.targeted_checks };
   }
 
   // acceptedInstall reports whether install, the member install of the step manifest of a
@@ -1609,15 +1616,18 @@ module.exports = (lib) => {
     return out;
   }
 
-  // installOf returns the install command that the qory.yaml of the run's repository sets, as
+  // appInstall returns the install command that the qory.yaml of the run's repository sets, as
   // inputs, the path of the run's inputs.json, gives it (commands of
-  // lib/repository-settings.cjs), with the fetch commands after it (withFetch), or undefined.
-  // Inputs that cannot be read exit 3 with the fix.
-  function installOf(inputs, top, env) {
+  // lib/repository-settings.cjs), or undefined. Inputs that cannot be read exit 3 with the fix.
+  function appInstall(inputs, top, env) {
     const got = repositorySettings.commands({ inputs, top, env });
     if (got.problem) throw new Missing(got.problem, got.more);
-    return withFetch(got.commands.install, inputs, top, env);
+    return got.commands.install;
   }
+
+  // installOf returns the command of appInstall with the fetch commands after it (withFetch).
+  const installOf = (inputs, top, env) => withFetch(appInstall(inputs, top, env), inputs, top,
+    env);
 
   // withFetch returns install, an install command, with each command of qory.fetch of inputs
   // after it, joined with &&, as qory runs an install with /bin/sh -c: they fetch the binaries
@@ -1664,13 +1674,42 @@ module.exports = (lib) => {
 
   // startOf returns the member start of a step manifest: the app that qory starts for the
   // steps, with the command of the serve row of commands, the port of address, the App
-  // address of the plan (appPort of lib/plan.cjs), minutes, and the image resolver that
-  // resolve returns, when it returns one. It returns undefined for a plan with no serve
-  // command: the check of a build plan requires the App address with one.
-  function startOf(commands, address, minutes, resolve) {
+  // address of the plan (appPort of lib/plan.cjs), and the image resolver that resolve
+  // returns, when it returns one. qory starts the app in a copy of the commit where no install
+  // ran, so with install, the command of appInstall, the command installs first (afterInstall),
+  // and minutes is limit.minutes, the full-suite limit, as for each install; else it is
+  // limit.targeted, the targeted-check limit. It returns undefined for a plan with no serve
+  // command: the check of a build plan requires the App address with one. The plan of the fast
+  // track has no address, so its lock has no start.
+  function startOf(commands, address, install, limit, resolve) {
     const row = lib.oneRow(commands, 'serve');
     if (!row || !row.command || !address) return undefined;
-    return withResolve({ command: row.command, port: lib.appPort(address), minutes }, resolve);
+    return withResolve({ command: afterInstall(install, row.command),
+      port: lib.appPort(address), minutes: install === undefined ? limit.targeted
+        : limit.minutes }, resolve);
+  }
+
+  // installFirst returns the start of a command that runs install before a serve command. The
+  // brackets keep a cd of the install out of the serve command. The line breaks end a comment of
+  // the install, and keep apart the two brackets of an install that starts with one: bash reads
+  // (( as arithmetic.
+  const installFirst = (install) => `(\n${install}\n) && {\n`;
+
+  // afterInstall returns serve, a command, after install, or serve alone with no install. The
+  // braces make each part of serve, such as a second one after &, wait for the install.
+  const afterInstall = (install, serve) => (install === undefined ? serve
+    : `${installFirst(install)}${serve}\n}`);
+
+  // staleStart reports whether data, the newest lock, has a start without the install command of
+  // the run. Such a lock is older than that install, and the run locks again
+  // (verbs/changes.cjs). Outside a run there is no install. verb is the command that a line
+  // names.
+  function staleStart(data, io, verb) {
+    const start = isObject(data.step_manifest) ? data.step_manifest.start : undefined;
+    if (!isObject(start) || !starts.runId(io, verb)) return false;
+    const install = appInstall(starts.homeStart(io, undefined, undefined, verb).inputs, io.cwd,
+      io.env);
+    return install !== undefined && !start.command.startsWith(installFirst(install));
   }
 
   // withResolve returns app, a start without resolve, with the image resolver that resolve
@@ -1929,8 +1968,8 @@ module.exports = (lib) => {
   // the check there in this session, after the start. Each step has the targeted-check limit of
   // its check's folder. install is the one of installsOf, with the full-suite limit and the
   // install command of inputs, and those of the entry of each folder of a change request. start
-  // is the app of the plan's serve row (startOf), with the targeted-check limit of the run's
-  // repository. With start and a counted version of the demo scenarios in store, the manifest
+  // is the app of the plan's serve row (startOf), with the install command and the limits of the
+  // run's repository. With start and a counted version of the demo scenarios in store, the manifest
   // has the step film (filmed), with the full-suite limit and the highlight of inputs, Qory
   // Apiary's colour of the click rings, which the step cannot read. A plan whose bytes have
   // another SHA-256, and a manifest with a fault, exit 3 with its fix.
@@ -1985,7 +2024,8 @@ module.exports = (lib) => {
     const install = installsOf(manifest.put_back.base, { homes,
       minutes: limit.minutes.full_suite, install: installOf(inputs, top, io.env), folders });
     if (install.length) manifest.install = install;
-    const app = startOf(plan.commands, plan.address, limit.minutes.targeted_checks,
+    const app = startOf(plan.commands, plan.address, appInstall(inputs, top, io.env),
+      { minutes: limit.minutes.full_suite, targeted: limit.minutes.targeted_checks },
       resolverOf(io.plugin, top, data.commit, io.env));
     if (app) manifest.start = app;
     // With demo scenarios in Build, the step film films them against the app, with the
@@ -2105,7 +2145,7 @@ module.exports = (lib) => {
   // also hold each locked file of that folder. The Result file of each step and keep come
   // from the build-plan version that data records, in qory.start_artifacts in a run and in
   // the artifact folder outside one, whose bytes must have the SHA-256 that data records.
-  // Where that version is absent, as in Verify, whose start pulls no build plan, they are
+  // Where that version is absent, as in a Verify whose start pulled no build plan, they are
   // taken from the manifest as written, when they pass the rules that need no plan: each
   // Result file lies in its repository and outside the locked files (manifestProblem), each
   // step's command is its check's command, and each kept file lies in a folder of
@@ -2113,9 +2153,10 @@ module.exports = (lib) => {
   // results names. install is the one of installsOf, with commands.install of qory.commands
   // in the inputs.json of the run, or of the entry of a folder, and qory.fetch after it
   // (withFetch), and none outside a run, and the full-suite limit as its minutes (settingsOf).
-  // start is the app of the plan's serve row (startOf), and without the plan the start of the
-  // manifest. With start, a manifest with a step film gets filmed with its minutes: only that
-  // step may have harness or variables.
+  // start is the app of the plan's serve row (startOf), with the serve command alone for a lock
+  // that has it so, and without the plan the start of the manifest. With start, a manifest
+  // with a step film gets filmed with its minutes: only that step may have harness or
+  // variables.
   // Inputs that cannot be read give their finding ahead of those on put_back.keep, on a
   // manifest that differs from the lock, and on the history of a repository.
   function verifyManifest(data, io, fast = null) {
@@ -2175,19 +2216,27 @@ module.exports = (lib) => {
       return findings;
     };
     try {
-      const { minutes: full, targeted, inputs } = settingsOf(io, top);
+      const settings = settingsOf(io, top);
+      const { minutes: full, inputs } = settings;
       const install = installsOf(wanted.put_back.base, { homes, minutes: full,
         install: installOf(inputs, top, io.env), folders: folderSettings(inputs, top, io.env) });
       if (install.length) wanted.install = install;
-      // start keeps the minutes of the manifest, as each step does, or with no start the
-      // targeted-check limit that lock writes, and without the plan, as in Verify, its command
-      // and port as written.
+      // start keeps the minutes of the manifest, as each step does, and without the plan its
+      // command and port as written.
+      // shortcut: a start with the serve command alone passes although the run has an install:
+      // Verify must verify a lock from before that install, so that its findings send the work
+      // item to Build, which locks again (staleStart). Replace it when no such lock is left.
       const resolve = resolverOf(io.plugin, top, data.commit, io.env);
       const written = isObject(stored.start) ? stored.start : undefined;
       let app;
       if (plan) {
-        app = startOf(plan.commands, plan.address, written ? written.minutes : targeted,
+        app = startOf(plan.commands, plan.address, appInstall(inputs, top, io.env), settings,
           resolve);
+        if (app && written) {
+          app.minutes = written.minutes;
+          const serve = lib.oneRow(plan.commands, 'serve').command;
+          if (written.command === serve) app.command = serve;
+        }
       } else if (written) {
         const { resolve: _, ...rest } = written;
         app = withResolve(rest, resolve);
@@ -2251,7 +2300,7 @@ module.exports = (lib) => {
   }
 
   // settingsOf returns { minutes, targeted, inputs } of what lock --verify computes: the
-  // full-suite limit of the install and the targeted-check limit of start, of the settings of
+  // full-suite limit of the install and the targeted-check limit, for startOf, of the settings of
   // the inputs.json of the run (homeStart of lib/start.cjs), or of the harness report of top
   // outside a run, as lock writes them, and inputs, the path of that inputs.json, or undefined
   // outside a run. Limits of another form exit 3 with the fix.
@@ -2262,15 +2311,6 @@ module.exports = (lib) => {
     if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
     return { minutes: limit.minutes.full_suite, targeted: limit.minutes.targeted_checks,
       inputs };
-  }
-
-  // targetedLimit returns the targeted-check limit of the run's repository at top, with
-  // inputs, the path of the run's inputs.json or none, as writeManifest takes it for start.
-  // Inputs that cannot be read throw a Missing with the fix.
-  function targetedLimit(inputs, top, env) {
-    const limit = limits({ inputs, top, env });
-    if (limit.problem) throw new Missing(limit.problem, limit.more, limit.listed);
-    return limit.minutes.targeted_checks;
   }
 
   // verifyPlan returns the findings of lock --verify on build_plan and step_manifest of data,
@@ -2501,7 +2541,7 @@ module.exports = (lib) => {
     reviewer: null,
     check: acceptanceLock,
     lock: { files: lockedFiles, folder: lockFolder, record: recordPlan, verify: verifyPlan,
-      fill: fillLock, gate, writable, refused, source: pinnedSource, relocks,
+      fill: fillLock, gate, writable, refused, source: pinnedSource, relocks, staleStart,
       counts: lib.lockCounts },
     // The step manifest of a lock and the test of its rules, which the tests call alone.
     manifest: { of: manifestOf, problem: manifestProblem },
