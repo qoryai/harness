@@ -113,8 +113,8 @@ npm start
 The install runs in the app's container, so the install scripts of the packages can read the
 run's variables, as the app can. `start.minutes` is then the full-suite limit, as for each
 install. With no install, the command is the serve command and `start.minutes` the
-targeted-check limit. A command of more than 1000 characters stops the lock. The plan of the
-fast track has no App address, so its lock has no `start`.
+targeted-check limit. A command of more than 1000 characters stops the lock. On the fast
+track, the lock reads no App address, so it has no `start`.
 
 A lock from before the install was in `start` still passes `lock --verify`. In the next round
 of Build, `changes` prints "Commands to lock again: app start.", and
