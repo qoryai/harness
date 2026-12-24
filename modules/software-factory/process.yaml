@@ -101,6 +101,8 @@ process:
             - type: demo-scenarios
               required: false
           sequence:
+            - workflow: analyze-feedback
+              when: {feedback: new}
             - loop:
                 rounds: 2
                 body:

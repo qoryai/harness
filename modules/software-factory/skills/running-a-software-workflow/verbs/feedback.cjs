@@ -22,7 +22,9 @@
 // for the verdict of analyze-feedback, which sends the work item back to Build with
 // changes-requested. Build has work when feedback points would print a fix or a group, or when
 // a version that a criterion change made has no passed verdict of review-implementation after
-// it (unbuilt). It may pull versions of verdict.
+// it (unbuilt). It may pull versions of verdict. In a session of Build, it prints "Build: not
+// needed": the workflows after it build that work, and `checks.cjs fixes` of
+// plan-implementation reads a changes-requested of Build as a return.
 //
 // feedback amended <output> --decision <id> [--same <point>]...: checks the draft of output at
 // the top of the artifact folder, acceptance-criteria.json or demo-scenarios.md, against the
@@ -44,8 +46,8 @@ module.exports = (lib) => {
   const { docOf } = require('../lib/stored-locks.cjs')(lib);
   const { Context, FEEDBACK_OUTPUTS, aboutPoint, amended,
     artifactFolder, criterionGroups, isObject, Missing, lists, madeVersions,
-    openFixes, pairingOrder, parseJson, plainLine, plural, questionsOf, restoreOf, sourcesOf,
-    storedFeedback, wordsOf, workItemNotes } = lib;
+    openFixes, pairingOrder, parseJson, plainLine, plural, questionsOf, readOutputs, restoreOf,
+    sourcesOf, storedFeedback, wordsOf, workItemNotes } = lib;
 
   // stored returns the list key of the newest version of type, in its file, or none.
   function stored(context, type, key) {
@@ -174,11 +176,20 @@ module.exports = (lib) => {
     return built ? [] : made;
   }
 
+  // inBuild reports whether the stage of the run is one that builds: outputs.json, which qory
+  // writes beside inputs.json of the harness home, lists its output build-report.
+  function inBuild(io) {
+    if (starts.homeQory(io, 'feedback build') === null) return false;
+    const { file } = starts.homeInputs(io, 'feedback build');
+    return readOutputs(file).outputs.some((one) => one.type === 'build-report');
+  }
+
   function build(io, context, rest, fast) {
     const data = storedFeedback(context);
-    const needed = openFixes(context, data, starts.headsOf(io, 'feedback build')).length > 0 ||
+    const needed = !inBuild(io) &&
+      (openFixes(context, data, starts.headsOf(io, 'feedback build')).length > 0 ||
       criterionGroups(context, data, fast).length > 0 ||
-      (!fast && unbuilt(io, context, data).length > 0);
+      (!fast && unbuilt(io, context, data).length > 0));
     return print(io, [], `Build: ${needed ? 'needed' : 'not needed'}`);
   }
 

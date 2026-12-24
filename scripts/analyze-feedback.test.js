@@ -1137,6 +1137,19 @@ test('feedback build: the fast track counts only the open fixes', () => {
     NEEDED);
 });
 
+// In Build, the workflows after analyze-feedback build the work, and a changes-requested of
+// Build is a return: the session ends passed. outputs.json tells the stage of the run.
+test('feedback build: a run whose stage makes the build report needs no other Build', () => {
+  const home = (...types) => homes.runHome(fresh('home'), {
+    outputs: types.map((type) => ({ type, required: false, schema: null })) });
+  const own = ['feedback', 'questions', 'build-ledger'];
+  for (const types of [{ feedback: [{ data: CASE }] }, AMENDED]) {
+    assert.deepEqual(builds(build(types, home(...own))), NEEDED);
+    assert.deepEqual(builds(build(types, home('pull-request', 'build-report', ...own))),
+      NOT_NEEDED);
+  }
+});
+
 // A run that pushed its feedback and then escalated, and a member's start while fixes are
 // open, find nothing open in feedback open: feedback build still sends the work item to Build,
 // as step 2 of the skill runs it there too.

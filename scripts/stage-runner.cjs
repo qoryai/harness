@@ -20,9 +20,9 @@
 // requestChanges returns the stage that Request changes at a gate enters. A
 // condition {track: <id>} is met when the track of the work item is that id, so a work item
 // with no track meets none. A condition {feedback: new} on a workflow entry is met while the
-// work item has feedback that no run of an entry with that condition handled: note adds
-// feedback, and a run that ends passed or changes-requested handles the feedback before its
-// start. A run that asks questions ends the stage waiting_answers, in any round, and handles
+// work item has feedback that no run of a reader handled, an entry with that condition or one
+// of a process that starts on new feedback: note adds feedback, and a run that ends passed or
+// changes-requested handles the feedback before its start, for each reader. A run that asks questions ends the stage waiting_answers, in any round, and handles
 // nothing: the next runStage on the same work item stands for the answers, which run the
 // entry again. An item with both when and unless throws, as the save of such a process fails
 // in Qory Apiary, and so does {feedback: new} on a loop, an input or an output.
@@ -224,6 +224,11 @@ function met(item, condition, key) {
 const onFeedback = (entry) => [entry.when, entry.unless].some((one) => one &&
   one.feedback === 'new');
 
+// startsOnFeedback returns whether stage is of a process of process.yaml that starts on new
+// feedback.
+const startsOnFeedback = (stage) => processesOf(processOf()).some((one) =>
+  one.start.feedback === 'new' && one.stages.some((each) => each.id === stage.id));
+
 // holds returns whether no condition holds entry back. An item has one condition, when or
 // unless: Qory Apiary fails the save of a process whose item has both.
 function holds(item, entry, key) {
@@ -309,7 +314,7 @@ function runStage(stage, item, qory) {
     for (const type of push) store(item, type, 1, stage.id);
     if (questions) return WAITS;
     if (verdict === 'passed') item.passed[key] = queued;
-    if (onFeedback(entry) && (verdict === 'passed' || verdict === 'changes-requested')) {
+    if ((onFeedback(entry) || startsOnFeedback(stage)) && (verdict === 'passed' || verdict === 'changes-requested')) {
       item.handled = queued;
     }
     return verdict;

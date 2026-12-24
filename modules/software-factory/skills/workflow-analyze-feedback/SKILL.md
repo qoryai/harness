@@ -13,8 +13,8 @@ ${qory:skills/running-a-software-workflow}. There, `<output>` is `feedback`, `<w
 nothing and end the session with "The run could not load the rules it needs, so it pushed
 no feedback.", after you write it as `{"reason": "<the line>", "module":
 "<qory.workflow.module of the input file>"}` to `fault.json` in the folder `qory.outbox` of
-the input file when that is an absolute path. The stage has this one workflow and no loop,
-so an end through "Points" records `escalate`.
+the input file when that is an absolute path. No loop runs this workflow, so an end through
+"Points" records `escalate`.
 
 `<folder>` is the artifact folder that the pull prints. `<skill folder>` is the folder of
 the skill `running-a-workflow`, not the folder of this skill.
