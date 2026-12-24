@@ -318,12 +318,13 @@ module.exports = (lib) => {
   // feedback, in its order, each { id, words, word, text }, with words of the point's quote. A
   // fix is fixed, with the reply of its row fix:<id> of the highest pass after the newest
   // revert that counts, as standing of lib/feedback.cjs reads the rows with heads, when that row
-  // is done, else not built. A point of the sort OUTSIDE_SORT has no row: only the report of
-  // the fast track that sorted it lists it, and on Standard, Shape and the criteria take the
-  // request. A criterion change is criterion changed or scenario changed when it ended, as
-  // changeEnded of lib/amended.cjs reads it, else not changed. A question is answered when the
-  // newest questions have its question answered or decided, else not answered. Each row but
-  // fixed has the reply that the reply writer wrote for the point, else its change.
+  // is done with its commit on the branch (builtRows there), else not built. A point of the sort
+  // OUTSIDE_SORT has no row: only the report of the fast track that sorted it lists it, and on
+  // Standard, Shape and the criteria take the request. A criterion change is criterion changed
+  // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
+  // changed. A question is answered when the newest questions have its question answered or
+  // decided, else not answered. Each row but fixed has the reply that the reply writer wrote
+  // for the point, else its change.
   function pointRows(context, steps, heads) {
     const data = lib.storedFeedback(context);
     if (!data.points.length) return [];
@@ -331,6 +332,7 @@ module.exports = (lib) => {
     const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
       'questions').questions.filter(isObject) : [];
     const rows = lib.standing(steps, heads);
+    const done = lib.builtRows(steps, heads);
     return data.points.filter((point) => isObject(point) &&
       point.sort !== lib.OUTSIDE_SORT).map((point) => {
       const id = point.id;
@@ -340,7 +342,7 @@ module.exports = (lib) => {
       if (point.sort === 'fix') {
         const top = rows.filter((row) => row.id === `fix:${point.id}`)
           .reduce((most, row) => (!most || row.pass > most.pass ? row : most), null);
-        return top && top.state === 'done' && top.reply
+        return done.includes(top) && top.reply
           ? { id, words, word: 'fixed', text: top.reply.reason }
           : { id, words, word: 'not built', text };
       }
@@ -383,12 +385,15 @@ module.exports = (lib) => {
   }
 
   // leftLines returns the lines of ## Left out of the ledger rows after the newest revert that
-  // counts, as standing of lib/feedback.cjs reads them with heads, or none of them. An item that
-  // the check of the report fails, such as a path of the machine or a link that is not
-  // https://, is replaced. A list that leftOut cannot read adds one line and the report goes
-  // on: a done row never changes, so a stop would loop.
+  // counts, as standing of lib/feedback.cjs reads them with heads, or none of them. A done row
+  // that builtRows there leaves out has no line. An item that the check of the report fails,
+  // such as a path of the machine or a link that is not https://, is replaced. A list that
+  // leftOut cannot read adds one line and the report goes on: a done row never changes, so a
+  // stop would loop.
   function leftLines(rows, machine, heads) {
+    const built = lib.builtRows(rows, heads);
     return lib.standing(rows, heads).flatMap((row) => {
+      if (row.state === 'done' && !built.includes(row)) return [];
       const read = leftOut(row.report || '');
       return [...read.items
         .map((item) => cut(plainText(item), POINT_TEXT)).filter(Boolean)
@@ -399,12 +404,13 @@ module.exports = (lib) => {
   }
 
   // summaryText returns the paragraph of ## Summary, from the records alone: the steps whose
-  // newest pass is done, out of the steps of the ledger, and the locked checks green on the
-  // head, as the column Head of ## Checks has them. described is true for a work item with
-  // no acceptance criteria.
-  function summaryText({ rows, results, described }) {
+  // newest pass is in built, the rows that builtRows of lib/feedback.cjs returns, out of the
+  // steps of rows, those that standing there returns, and the locked checks green on the head,
+  // as the column Head of ## Checks has them. described is true for a work item with no
+  // acceptance criteria.
+  function summaryText({ rows, built, results, described }) {
     const newest = new Map(rows.map((row) => [row.id, row]));
-    const done = [...newest.values()].filter((row) => row.state === 'done').length;
+    const done = [...newest.values()].filter((row) => built.includes(row)).length;
     const steps = newest.size ? `**${done} of ${plural(newest.size, 'step')}** done.`
       : '**No step** ran.';
     const green = results.filter((one) => one.head === 'green').length;
@@ -446,7 +452,10 @@ module.exports = (lib) => {
         : check.failed_with > 0 ? 'red' : 'unknown',
       head: stateAt(records, head, check) }));
     const returns = rounds.filter((one) => one.blocking).length;
-    out.push(['Summary', [summaryText({ rows, results, described: data.described })]]);
+    const standing = lib.standing(rows, heads);
+    const built = lib.builtRows(rows, heads);
+    out.push(['Summary', [summaryText({ rows: standing, built, results,
+      described: data.described })]]);
     // Role, Tier and Model have one value per agent start of the row, in the order of the
     // starts, or none. A model that fails the check of the report, such as a link that is
     // not https://, is unknown: a done row never changes, so the check would fail each run.
@@ -463,10 +472,10 @@ module.exports = (lib) => {
     out.push(['Review rounds', [
       ...(rounds.length ? rounds.flatMap((one) => [one.text, ''])
         : ['No review round.', '']), CLOSING]]);
-    // A done row of a fix of a finding after the newest revert that counts has the builder's
-    // reply, which qory posts. The points of feedback follow, each with the word of its end.
-    out.push(['Replies', repliesText([...lib.standing(rows, heads).filter((row) =>
-      row.state === 'done' && row.reply && /^fix:f/.test(row.id)).map((row) => ({
+    // A row of built of a fix of a finding has the builder's reply, which qory posts. The
+    // points of feedback follow, each with the word of its end.
+    out.push(['Replies', repliesText([...built.filter((row) =>
+      row.reply && /^fix:f/.test(row.id)).map((row) => ({
       id: row.id.replace(/^fix:/, ''),
       word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
     data.machine)]);
@@ -478,9 +487,12 @@ module.exports = (lib) => {
     out.push(['Counts', [
       `- **Replayed steps**: ${rows.reduce((sum, row) => sum + row.replays, 0)}`,
       `- **Review rounds**: ${count}`, `- **Returns**: ${returns}`]]);
-    const open = rows.filter((row) => row.state !== 'done');
-    out.push(['Not run', open.length
-      ? open.map((row) => `- ${row.id}, pass ${row.pass}: ${row.state}`) : [ALL_DONE]]);
+    // A step whose newest pass is done, but not built, has its commit on no branch.
+    const lost = [...new Map(standing.map((row) => [row.id, row])).values()]
+      .filter((row) => row.state === 'done' && !built.includes(row));
+    const open = rows.filter((row) => row.state !== 'done' || lost.includes(row));
+    out.push(['Not run', open.length ? open.map((row) => `- ${row.id}, pass ${row.pass}: ` +
+      `${lost.includes(row) ? 'not on the branch' : row.state}`) : [ALL_DONE]]);
     const left = leftLines(rows, data.machine, heads);
     out.push(['Left out', left.length ? left : [NOTHING_LEFT]]);
     return `${out.map(([title, body]) => `## ${title}\n\n${body.join('\n')}`).join('\n\n')}\n`;

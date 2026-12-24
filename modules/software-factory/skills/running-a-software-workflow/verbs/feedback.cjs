@@ -11,8 +11,8 @@
 //
 // feedback points: prints each point that has not ended, for the steps that build it:
 // "Fix first: <id>: <change>" for a fix with no done row fix:<id> in the newest build ledger
-// after the newest row revert of its folder that counts, as openFixes of lib/feedback.cjs
-// reads it with the head of each folder of the run,
+// after the newest row revert of its folder that counts, with its commit on the branch, as
+// openFixes of lib/feedback.cjs reads it with the head of each folder of the run,
 // then "Words of <id>: <words>" with the words of its quote that a text of the run quotes,
 // and one JSON group per source and output for the criterion changes, as criterionGroups of
 // lib/amended.cjs returns them: the groups of acceptance-criteria first, then those of

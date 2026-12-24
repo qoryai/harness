@@ -775,7 +775,7 @@ test('ledger: a crash restart takes the next pass', () => {
   const again = next('resume');
   assert.equal(again.status, 0, again.out);
   assert.deepEqual(again.lines.slice(0, -1), ['Run deliverable:d-2 again.', '  Its pass 1 of ' +
-    'deliverable:d-2 stopped while it ran, so step begin starts pass 2.']);
+    'deliverable:d-2 stopped while it ran, so step begin starts pass 2.', 'Built: d-1.']);
   let { ledger } = stored(w);
   assert.equal(ledger.steps[1].state, 'failed');
   assert.equal(ledger.steps[1].commit, undefined);
@@ -1405,6 +1405,173 @@ test('ledger: after a cancelled run, the next session redoes a step whose commit
   const row = stored(w).ledger.steps[1];
   assert.equal(row.base, start);
   assert.notEqual(row.base, lost);
+});
+
+// builtLines returns the lines of resume on the deliverables in a new session of w. With review,
+// the session has the empty working folder of a review session, which has no checkout.
+function builtLines(w, { review = false, ...options } = {}) {
+  const call = session(w, review ? { ...options, cwd: fresh('empty') } : options);
+  const result = call('resume');
+  assert.equal(result.status, 0, result.out + result.err);
+  assert.match(result.lines.at(-1), /^Read /);
+  return result.lines.slice(0, -1);
+}
+
+// Catches a next round that skips a deliverable whose commit qory did not push.
+test('ledger: resume lists a done deliverable as built only when its commit is on the branch', () => {
+  const w = work();
+  const review = { review: true };
+  // A ledger with no deliverable gets no line.
+  assert.deepEqual(builtLines(w), []);
+  const first = resumed(w);
+  deliver(first, w, 'plan');
+  assert.deepEqual(builtLines(w), []);
+  deliver(first, w, 'deliverable:d-1');
+  const pushed = headOf(w);
+  deliver(first, w, 'deliverable:d-2');
+  deliver(first, w, 'deliverable:d-3');
+  const all = ['Built: d-1, d-2, d-3.'];
+  assert.deepEqual([builtLines(w), builtLines(w, review)], [all, all]);
+  // A round after review findings, and a commit that no step made: each stays built.
+  const round = resumed(w);
+  deliver(round, w, 'fix:f1');
+  commit(w, 'other.txt', 'A commit of a person.\n');
+  deliver(resumed(w), w, 'fix:f2');
+  assert.deepEqual([builtLines(w), builtLines(w, review)], [all, all]);
+  // The branch has only the commit of d-1. Build replays d-1 and runs d-2 as a new pass.
+  git(w, 'reset', '-q', '--hard', pushed);
+  assert.deepEqual(builtLines(w), ['Built: d-1.', 'Not on the branch: d-2, d-3.']);
+  const next = resumed(w);
+  assert.match(begin(next, w, 'deliverable:d-1').lines.at(-1), /^Replay deliverable:d-1 /);
+  deliver(next, w, 'deliverable:d-2');
+  // The build stops there: d-3 is still open.
+  assert.deepEqual(builtLines(w), ['Built: d-1, d-2.', 'Not on the branch: d-3.']);
+  const last = resumed(w);
+  assert.equal(begin(last, w, 'deliverable:d-3').status, 0);
+  assert.equal(last('step', 'end', 'deliverable:d-3', 'failed').status, 0);
+  const failed = ['Built: d-1, d-2.'];
+  assert.deepEqual([builtLines(w), builtLines(w, review)], [failed, failed]);
+  deliver(resumed(w), w, 'deliverable:d-3');
+  assert.deepEqual([builtLines(w), builtLines(w, review)], [all, all]);
+});
+
+// fetched moves the checkout of w to one of commit as qory makes the working folder: at depth
+// 1, then with the history of the branch below it.
+function fetched(w, commit) {
+  const from = w.repo;
+  shallow(w, commit);
+  git(w, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--deepen=100', `file://${from}`,
+    commit);
+}
+
+// mainMoves commits on main, which is at cut, and returns the options of a session with that
+// commit as qory.branch_base.
+function mainMoves(w, cut) {
+  const branch = git(w, 'symbolic-ref', '--short', 'HEAD');
+  git(w, 'checkout', '-q', '-b', 'base', cut);
+  const moved = commit(w, 'base.txt', 'A commit of main.\n');
+  git(w, 'checkout', '-q', branch);
+  return branchBase(w, moved);
+}
+const branchBase = (w, one) => ({ qory: { branch_base: { commit: one,
+  tree: git(w, 'rev-parse', `${one}^{tree}`) } } });
+
+// Catches lost deliverables that count as built when the run starts on a moved main at depth 1,
+// with no commit where a step began, and deliverables on the branch that count as lost there.
+test('ledger: resume reads what is on the branch from qory.branch_base when main moved', () => {
+  const w = work();
+  const cut = headOf(w);
+  const first = resumed(w);
+  for (const id of ['d-1', 'd-2']) deliver(first, w, `deliverable:${id}`);
+  const options = branchBase(w, cut);
+  const from = w.repo;
+  const pushed = headOf(w);
+  const all = ['Built: d-1, d-2.'];
+  fetched(w, pushed);
+  assert.deepEqual(builtLines(w, options), all);
+  // Nothing was pushed: the branch is at the new main.
+  w.repo = from;
+  const moved = mainMoves(w, cut);
+  shallow(w, moved.qory.branch_base.commit);
+  assert.deepEqual(builtLines(w, moved), ['Built: none.', 'Not on the branch: d-1, d-2.']);
+  // The branch was pushed, and main is merged into it.
+  w.repo = from;
+  git(w, 'merge', '-q', '--no-ff', '-m', 'Merge main', 'base');
+  fetched(w, headOf(w));
+  assert.deepEqual(builtLines(w, moved), all);
+});
+
+// Catches a build report that lists what a lost step left out, and does not list the step.
+test('ledger: the build report lists a lost step under Not run, and none of its Left out', () => {
+  const w = work();
+  const cut = headOf(w);
+  const outbox = fresh('outbox');
+  const end = (call, id, state) => {
+    assert.equal(begin(call, w, id).status, 0);
+    commit(w, `${slug(id)}.txt`, `The change of ${id}.\n`);
+    const file = report(call, `software-developer-${slug(id)}`,
+      `Left out:\n- Part of ${id}: later.\n\n## End\n\ndone\n`);
+    assert.equal(call('step', 'end', id, state, '--report', file).status, 0);
+  };
+  const first = resumed(w);
+  // The step plan makes no commit, so it has none to lose.
+  assert.equal(begin(first, w, 'plan').status, 0);
+  assert.equal(first('step', 'end', 'plan', 'done', '--report', report(first, 'build-planner-1',
+    'done\n')).status, 0);
+  for (const id of ['d-1', 'd-2', 'd-3']) end(first, `deliverable:${id}`, 'done');
+  const { qory } = mainMoves(w, cut);
+  shallow(w, qory.branch_base.commit);
+  const next = resumed(w, { qory: { ...qory, outbox } });
+  end(next, 'deliverable:d-1', 'done');
+  end(next, 'deliverable:d-2', 'failed');
+  submission(next);
+  const inputs = path.join(pluginHome(next.plugin), 'inputs.json');
+  const got = next('report-build', '--inputs', inputs);
+  assert.equal(got.status, 0, got.out + got.err);
+  const text = fs.readFileSync(path.join(next.artifacts, 'build-report.md'), 'utf8');
+  assert.ok(text.startsWith('## Summary\n\n**2 of 4 steps** done.'), text);
+  assert.ok(text.endsWith(['## Not run', '', '- deliverable:d-3, pass 1: not on the branch',
+    '- deliverable:d-2, pass 2: failed', '', '## Left out', '',
+    '- deliverable:d-1: Part of deliverable:d-1: later.',
+    '- deliverable:d-2: Part of deliverable:d-2: later.', ''].join('\n')), text);
+});
+
+// Catches lost deliverables that count as built once main is merged into the branch.
+test('ledger: resume lists lost deliverables after a merge of main into the branch', () => {
+  const w = work();
+  const cut = headOf(w);
+  const first = resumed(w);
+  for (const id of ['d-1', 'd-2', 'd-3']) deliver(first, w, `deliverable:${id}`);
+  mainMoves(w, cut);
+  git(w, 'reset', '-q', '--hard', cut);
+  git(w, 'merge', '-q', '--no-ff', '-m', 'Merge main', 'base');
+  fetched(w, headOf(w));
+  assert.deepEqual(builtLines(w), ['Built: none.', 'Not on the branch: d-1, d-2, d-3.']);
+});
+
+// Catches a round that builds each earlier deliverable again in a checkout with no history, as
+// qory makes another folder of the run.
+test('ledger: in a checkout of depth 1, resume lists each earlier deliverable as built', () => {
+  const w = work();
+  const first = resumed(w);
+  deliver(first, w, 'deliverable:d-1');
+  const pushed = headOf(w);
+  deliver(first, w, 'deliverable:d-2');
+  const from = w.repo;
+  shallow(w, headOf(w));
+  assert.deepEqual(builtLines(w), ['Built: d-1, d-2.']);
+  // The branch has only the commit of d-1, where d-2 began.
+  w.repo = from;
+  shallow(w, pushed);
+  assert.deepEqual(builtLines(w), ['Built: d-1.', 'Not on the branch: d-2.']);
+});
+
+test('ledger: resume lists no deliverable as built that a later revert took back', () => {
+  const w = work();
+  deliver(resumed(w), w, 'deliverable:d-1');
+  deliver(resumed(w), w, 'revert');
+  const lines = ['Built: none.', 'Not on the branch: d-1.'];
+  assert.deepEqual([builtLines(w), builtLines(w, { review: true })], [lines, lines]);
 });
 
 test('ledger: an output file in an outbox folder under .qory is no edit of a step', () => {
@@ -3532,6 +3699,11 @@ test('ledger: a step in another folder chains, ends and replays in the checkout 
     '--folder', 'r-2', ...w.inputs).lines.at(-1);
   const next = resumed(w, options);
   assert.match(replays(next), /^Replay deliverable:d-1 from pass 1:/);
+  // resume reads the commit of each deliverable in the checkout of its folder.
+  assert.deepEqual(builtLines(w, options), ['Built: d-1, d-2.']);
+  git(f, 'reset', '-q', '--hard', start);
+  assert.deepEqual(builtLines(w, options), ['Built: d-2.', 'Not on the branch: d-1.']);
+  git(f, 'reset', '-q', '--hard', made);
   // A done revert of the working folder takes back no row of another folder.
   assert.equal(next('step', 'begin', 'revert', 'plan-implementation', w.inputs[0]).status, 0);
   assert.equal(next('step', 'end', 'revert', 'done').status, 0);
@@ -3815,6 +3987,72 @@ test('ledger: a step begins in the folder of a named change request', () => {
     ['r-2', headOf(f)]);
 });
 
+// feedbackOf writes a feedback of one note with a fix point for each [id, text] of points into
+// the artifact folder of call.
+function feedbackOf(call, points) {
+  const index = path.join(call.artifacts, 'index.json');
+  const pulled = JSON.parse(fs.readFileSync(index, 'utf8'));
+  pulled.artifacts.push({ type: 'feedback', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'av_feedback1', number: 1,
+      writer: { kind: 'run', run_id: 'run-0' }, files: [] }] });
+  fs.writeFileSync(index, JSON.stringify(pulled));
+  const sorted = path.join(call.artifacts, 'feedback', 'main', 'v1', 'feedback.json');
+  fs.mkdirSync(path.dirname(sorted), { recursive: true });
+  fs.writeFileSync(sorted, JSON.stringify({ sources: [{ kind: 'note', id: 'gd_1', at: T,
+    text: points.map(([, text]) => text).join(' ') }], points: points.map(([id, text]) => ({ id,
+    source: 'gd_1', quote: text, sort: 'fix', change: text })) }));
+}
+
+// submission writes the text of the change that report-build reads into the artifact folder.
+const submission = (call) => fs.writeFileSync(path.join(call.artifacts, '.reports',
+  'submission.md'), ['# Write Okay on the button', '', '## Problem', '', 'The button reads Send.',
+  '', '## Change', '', 'The button reads Okay.', '', '## Tests', '', 'None.', '', '## Disclosed',
+  '', 'Nothing.', ''].join('\n'));
+
+// Catches a next round that skips a point of feedback whose commit qory did not push, and a
+// build report that counts a lost step as done, or shows a lost fix as fixed.
+test('ledger: a done fix of a point is built only when its commit is on the branch', () => {
+  const w = work();
+  const options = { qory: { outbox: fresh('outbox') } };
+  const fix = (id) => {
+    const call = resumed(w, options);
+    assert.equal(begin(call, w, id).status, 0);
+    commit(w, `${slug(id)}.txt`, `The change of ${id}.\n`);
+    assert.equal(call('step', 'end', id, 'done', '--report', report(call,
+      `software-developer-${slug(id)}`, 'Reply: fixed: done.\n\ndone\n')).status, 0);
+    return headOf(w);
+  };
+  // open returns the points that feedback points lists as open in a new session.
+  const open = () => {
+    const call = resumed(w, options);
+    feedbackOf(call, [['p1', 'Write Okay on the button.'], ['p2', 'Show the total.']]);
+    const points = call('feedback', 'points');
+    assert.equal(points.status, 0, points.out);
+    return { call, ids: points.lines.map((line) => (/^Fix first: (p\d):/.exec(line) || [])[1])
+      .filter(Boolean) };
+  };
+  fix('fix:f1');
+  const pushed = fix('fix:p1');
+  fix('fix:p2');
+  fix('fix:f2');
+  assert.deepEqual(open().ids, []);
+  // The branch has only the commit of p1.
+  git(w, 'reset', '-q', '--hard', pushed);
+  const { call, ids } = open();
+  assert.deepEqual(ids, ['p2']);
+  submission(call);
+  const inputs = path.join(pluginHome(call.plugin), 'inputs.json');
+  assert.equal(call('report-build', '--inputs', inputs).status, 0);
+  const text = fs.readFileSync(path.join(call.artifacts, 'build-report.md'), 'utf8');
+  assert.ok(text.includes('\n- p1, "Write Okay on the button", fixed: done.\n'), text);
+  assert.ok(text.includes('\n- p2, "Show the total", not built: Show the total.\n'), text);
+  assert.ok(text.startsWith('## Summary\n\n**2 of 4 steps** done.'), text);
+  assert.ok(text.includes('\n- f1, fixed: done.\n'), text);
+  assert.ok(!text.includes('\n- f2, fixed'), text);
+  fix('fix:p2');
+  assert.deepEqual(open().ids, []);
+});
+
 // Catches feedback points and report-build that read a revert of another folder with the head
 // of the working folder: a revert of r-2 that made a commit while the head of r-2 is still at its base takes
 // nothing back, so the fix of r-2 before it stays built.
@@ -3829,21 +4067,8 @@ test('ledger: feedback points and report-build read a revert of a folder with it
   escalations: [] });
   const outbox = fresh('outbox');
   const call = resumed(w, { qory: { ...FOLDERS(), outbox } });
-  fs.writeFileSync(path.join(call.artifacts, '.reports', 'submission.md'),
-    ['# Write Okay on the button', '', '## Problem', '', 'The button reads Send.', '',
-      '## Change', '', 'The button reads Okay.', '', '## Tests', '', 'None.', '',
-      '## Disclosed', '', 'Nothing.', ''].join('\n'));
-  const index = path.join(call.artifacts, 'index.json');
-  const pulled = JSON.parse(fs.readFileSync(index, 'utf8'));
-  pulled.artifacts.push({ type: 'feedback', name: 'main', approved_version: null,
-    newest_version: 1, versions: [{ id: 'av_feedback1', number: 1,
-      writer: { kind: 'run', run_id: 'run-0' }, files: [] }] });
-  fs.writeFileSync(index, JSON.stringify(pulled));
-  const sorted = path.join(call.artifacts, 'feedback', 'main', 'v1', 'feedback.json');
-  fs.mkdirSync(path.dirname(sorted), { recursive: true });
-  fs.writeFileSync(sorted, JSON.stringify({ sources: [{ kind: 'note', id: 'gd_1', at: T,
-    text: 'Write Okay on the button.' }], points: [{ id: 'p1', source: 'gd_1',
-    quote: 'Write Okay on the button.', sort: 'fix', change: 'The button reads Okay.' }] }));
+  submission(call);
+  feedbackOf(call, [['p1', 'Write Okay on the button.']]);
   const points = call('feedback', 'points');
   assert.equal(points.status, 0, points.out);
   assert.deepEqual(points.lines, ['Open points: 0 to fix; 0 groups of criterion changes.']);
