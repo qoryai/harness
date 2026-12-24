@@ -121,8 +121,9 @@ findings.
    `base` and `name` of each entry of its `folders`. `<diff>` is the path on the last line
    of the first, "Read <path>.", with a line `<name>: <path>` for each other. With a status
    other than 0, keep the reason "an agent or the check script failed".
-2. Start the writer. Run `notes walkthrough-writer` with no `--files`, and count the start
-   with `verify-implementation-1-walkthrough-writer`. When `notes` or `starts` exits with a
+2. Start the writer, at most 3 times with 6a and 6b. Run `notes walkthrough-writer` with no
+   `--files`, and count the start with `<skill folder>/checks.cjs starts <run>
+   verify-implementation-1-walkthrough-writer 3`. When `notes` or `starts` exits with a
    status other than 0, keep the reason "an agent or the check script failed". Otherwise
    start ${qory:agents/walkthrough-writer} with `<inputs>`, `<folder>`, `<diff>` and
    `<lines>`, and nothing else. When the start fails, or `<folder>/walkthrough.md` does not
@@ -133,8 +134,9 @@ findings.
    after round 2 go to 6b. With 2, 3 or 4, keep the reason "an agent or the check script
    failed".
 4. Run `notes walkthrough-reviewer` with no `--files`, and count the start with
-   `verify-implementation-1-walkthrough-reviewer`. When either exits with a
-   status other than 0, keep the reason "the review of the walkthrough did not finish".
+   `<skill folder>/checks.cjs starts <run> verify-implementation-1-walkthrough-reviewer 2`.
+   When either exits with a status other than 0, keep the reason "the review of the
+   walkthrough did not finish".
    Otherwise start ${qory:agents/walkthrough-reviewer} with `<inputs>`, `<folder>`,
    `<diff>` and `<lines>`, and nothing else.
 5. When the last line of the report is `clean`, go to 7. When it is `changes-needed`, its
