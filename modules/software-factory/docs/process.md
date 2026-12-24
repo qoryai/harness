@@ -520,9 +520,11 @@ after a note that sorts into no point, the session starts no agent. It pushes no
 unless the newest feedback has a request outside the fast track that the newest build report
 lacks: then it pushes the build report with that request under `## Left out` (`:53-59`).
 When only the picture of a criterion is missing, the session takes it in a new pass of
-`small-change`, and starts no developer (`:56-57`, `:133-141`). After the steps, `film pages
+`small-change`, and starts no developer (`:56-57`, `:133-141`). When the criterion is an open
+finding and an earlier run ended its last step on this commit with no picture, a developer
+runs first: only a developer can correct the address of a page. After the steps, `film pages
 --way end` prints whether a session whose steps all replayed takes a picture that is due
-(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1310-1349`).
+(`:62-64`; `skills/running-a-software-workflow/verbs/film.cjs:1312-1358`).
 
 ## The fast track
 
@@ -657,7 +659,7 @@ holds them.
   the pictures of the folder whose section of the proposal has the `serve` row, with `film
   pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
   folder, and a folder with no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:94-103`, `:148-159`,
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:94-103`, `:148-158`,
   `skills/running-a-software-workflow/lib/proof.cjs:554-583`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough

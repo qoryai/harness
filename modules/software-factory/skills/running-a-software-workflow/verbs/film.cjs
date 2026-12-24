@@ -1245,8 +1245,9 @@ module.exports = (lib) => {
   }
 
   // dueState returns what dueOf and wayOf read: shown, due and paths of pagesDue, steps, the
-  // rows of the build ledger, heads of headsOf, round of readRound, and commits, the start
-  // commits. report is the path of --report, or undefined, and flag the flag that asks.
+  // rows of the build ledger, heads of headsOf, round of readRound, commit, the head of the
+  // working folder, and commits, the start commits. report is the path of --report, or
+  // undefined, and flag the flag that asks.
   function dueState(io, given, verb, flag, report) {
     if (starts.runTrack(io, verb) !== lib.TRACK_LISTS.track) {
       throw new Missing(`Give film pages ${flag} only on the fast track.\nThe standard track ` +
@@ -1284,7 +1285,8 @@ module.exports = (lib) => {
         : readFile(path.resolve(io.cwd, report), 'the report of the developer'),
       heads, findings: round ? round.findings : [], run: lib.runId(io, verb),
       inside: (page) => address === null || within(page, address) });
-    return { ...pages, steps: lib.stepsOf(context), heads, round, commits: read.commits };
+    return { ...pages, steps: lib.stepsOf(context), heads, round, commit,
+      commits: read.commits };
   }
 
   // dueOf is film pages --due.
@@ -1310,7 +1312,10 @@ module.exports = (lib) => {
   // wayOf is film pages --way: it prints the way that the session takes, from the records that
   // the session would else weigh. At the start, with no step begun:
   // - "Way: build" when the change is not built, that is, no done row small-change stands in the
-  //   build ledger, or when a point of feedback or a finding is left to build;
+  //   build ledger, or when a point of feedback or a finding is left to build. With a finding
+  //   on a criterion whose picture is due, it is also the way when the newest done step of the
+  //   commit is of an earlier run and pushed no picture: the address of the page may be wrong,
+  //   and only a developer corrects it;
   // - "Way: pictures" when only the picture of a criterion is due, and a page has its address. A
   //   finding on such a criterion is no more to build, nor is one of a reviewer of the report,
   //   report-<role>, beside it;
@@ -1319,14 +1324,14 @@ module.exports = (lib) => {
   // so that this session filmed nothing; else "Way: submission".
   function wayOf(io, given, moment) {
     const verb = 'film pages';
-    const { due, paths, steps, heads, round } = dueState(io, given, verb, '--way');
+    const { due, paths, steps, heads, round, commit } = dueState(io, given, verb, '--way');
+    const run = lib.runId(io, verb);
     const pictures = due.length > 0 && paths.length > 0;
     const tell = (way) => {
       io.print([], `Way: ${way}`);
       return 0;
     };
     if (moment === 'end') {
-      const run = lib.runId(io, verb);
       const session = Number(io.env.QORY_SESSION || 1);
       const ran = steps.some((one) => one.run === run && one.session === session &&
         one.workflow === 'implement-fast-track' && one.state === 'done');
@@ -1344,7 +1349,11 @@ module.exports = (lib) => {
     if (!findings.length) return tell(pictures ? 'pictures' : 'report');
     const onDue = (one) => one.source.kind === 'criterion' &&
       due.some(({ id }) => id === one.source.name);
-    return tell(pictures && findings.some(onDue) && findings.every((one) => onDue(one) ||
+    const last = steps.findLast((one) => one.workflow === 'implement-fast-track' &&
+      one.state === 'done');
+    const missed = last && last.run !== run && last.commit === commit &&
+      !(last.pushed || []).some(({ type, name }) => type === 'screenshot' && name === 'pages');
+    return tell(pictures && !missed && findings.some(onDue) && findings.every((one) => onDue(one) ||
       one.from.startsWith('report-')) ? 'pictures' : 'build');
   }
 
@@ -1415,7 +1424,7 @@ module.exports = (lib) => {
       const taken = paths.filter((one, at) => !refused.some(({ step }) => step === at + 1));
       if (!taken.length) {
         fs.rmSync(dir, { recursive: true, force: true });
-        if (restored) errors.push(restored);
+        if (restored) errors.push(`${errors.pop()}\n${restored}`);
         io.print(errors, 'Took no pictures of pages.');
         return 1;
       }

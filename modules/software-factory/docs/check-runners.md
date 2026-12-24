@@ -721,16 +721,16 @@ below the window. A page has 120 s to answer and load, as has each `open` of a d
 or a sign-in, because a dev server may build a page on its first request
 (`skills/running-a-software-workflow/lib/browser.cjs:37-39`). Three such pages and the start
 of the app fit in one call. A page that answers with a status of 400 or more gets no
-picture, and `film pages` names it and its status. The pictures count only as the newest version of
-`pages`, pushed by the run of the newest done `implement-fast-track` step whose commit is
-the verified commit and that lists `pages` under `pushed` in the build ledger. A later step
-with no pictures keeps them. With no such picture, the criterion is not met, with the
-evidence "No picture shows it.", and goes back to Build. A criterion with the check `Person`
-shows the same pictures, or with none "No picture or film shows it." The push check judges a
-row whose proof is such a picture the same way, and refuses a `Person` row without the
-pictures that Build took. It takes such a picture as proof only for a work item with a build
-ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads the
-build ledger and the screenshots
+picture, and `film pages` names it and its status. The pictures count only as the newest
+version of `pages`, pushed by the run of the newest done `implement-fast-track` step whose
+commit is the verified commit and that lists `pages` under `pushed` in the build ledger. A
+later step with no pictures keeps them. With no such picture, the criterion is not met, with
+the evidence "No picture shows it.", and goes back to Build. A criterion with the check
+`Person` shows the same pictures, or with none "No picture or film shows it." The push check
+judges a row whose proof is such a picture the same way, and refuses a `Person` row without
+the pictures that Build took. It takes such a picture as proof only for a work item with a
+build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads
+the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:187-264`,
 `skills/running-a-software-workflow/verbs/film.cjs:1231-1310`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,

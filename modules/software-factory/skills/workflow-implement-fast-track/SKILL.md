@@ -147,10 +147,9 @@ No exit of a call of this section ends the run or fails the step.
 1. In the first step of this session, remove `<folder>/.film/pages/`.
 2. Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>` and, when a developer
    ran in this step, `--report <file>` for its report. Its last line starts with "Pages:".
-   With "Pages: none: <reason>", write "The run took no picture of the changed pages:
-   <reason>" in your output, and end this section. With an exit other than 0, write "The run
-   took no picture of the changed pages: " and its first line in your output, and end this
-   section.
+   With "Pages: none: <reason>", write "Pictures: <reason>" in your output, and end this
+   section. With an exit other than 0, write "The run took no picture of the changed
+   pages: " and its first line in your output, and end this section.
 3. Run `<skill folder>/checks.cjs film pages <path>... --inputs <inputs>` with each path of
    that last line, such as `film pages /orders /settings --inputs <inputs>`, with `--folder
    <name>` for a folder of the change whose section of the proposal has the `serve` row, and
@@ -313,7 +312,6 @@ git -c user.name=qory -c user.email=qory@localhost -c core.hooksPath=/dev/null \
 ## Failures
 
 A failure of an agent and an exit of the checks script with 2, 3 or 4, but in "Pictures" and
-in step 8 of "The order of the run", end the run as "Failures" of `running-a-workflow` lists,
-with "The change" as the work, and "the build
-report" as the step of `report-build`. After `step begin`
-and before `step end`, run `step end <step> failed` first.
+in step 8 of "The order of the run", end the run as "Failures" of `running-a-workflow`
+lists, with "The change" as the work, and "the build report" as the step of `report-build`.
+After `step begin` and before `step end`, run `step end <step> failed` first.

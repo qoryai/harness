@@ -4905,7 +4905,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   screen with no such criterion: its line "Pages:" lists the pages, or says none and why. With
   only a picture missing, Build starts no developer. Build also films again when a review
   found that a picture does not show its criterion. `film pages --way start` and `--way end`
-  print the way that the session takes, so that the agent does not weigh the records.
+  print the way that the session takes, so that the agent does not weigh the records. When an
+  earlier run took no picture and its criterion is still open, a developer runs again, who
+  can correct the address of the page.
 - `film pages` takes the whole page. Before, a text below the first 720 px was on no picture.
   A page that answers with a status of 400 or more gets no picture, and the line of `film
   pages` names it and its status.

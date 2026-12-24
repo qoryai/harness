@@ -289,8 +289,7 @@ test('a change that shows on a screen never stops the run, and the session takes
     'With 4, push no more; with another failure, push again, at most twice more. After a push ' +
     'that exits with 4, or a third push that fails, remove `<folder>/.film/pages/`');
   // Each picture that is not taken has its reason in the output of the session.
-  for (const line of ['"The run took no picture of the changed pages: <reason>" in your output, ' +
-    'and end this section', '"The run took no picture of the changed pages: " and its first ' +
+  for (const line of ['write "Pictures: <reason>" in your output, and end this section', '"The run took no picture of the changed pages: " and its first ' +
     'line in your output, and end this section', '"The run took pictures of the changed pages and could not ' +
     'push them: "']) {
     contains(text, line);
@@ -603,8 +602,7 @@ fs.copyFileSync(path.join(SOFTWARE, 'process.yaml'), path.join(PLUGIN, 'process.
 // and qory.run_id to the run, call.run, and writes the same bytes to inputs.json of the home
 // of the plugin: HOME, or the folder above w.plugin, the harness home that screenPlugin makes.
 let runs = 0;
-function session(w) {
-  const run = `run-${++runs}`;
+function session(w, run = `run-${++runs}`) {
   const env = { ...w.env, ARTIFACTS: w.artifacts, QORY_RUN_ID: run,
     PATH: `${w.bin}${path.delimiter}${process.env.PATH}` };
   const outbox = path.join(w.repo, '.qory/outbox', run);
@@ -2099,12 +2097,13 @@ test('the type screenshot accepts the pictures of pages, and still checks those 
 // laterSession returns a session of w that starts after a push: as qory does before each
 // session, it writes the head, the newest commit that it pushed, as the start commit of the
 // inputs.
-function laterSession(w) {
+// With run, the run of an earlier session, it is a later session of that run.
+function laterSession(w, run) {
   const data = JSON.parse(read(w.inputs));
   const head = git(w.repo, w.env, 'rev-parse', 'HEAD');
   fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory,
     start_commits: [{ path: w.repo, commit: head }] } }));
-  return session(w);
+  return session(w, run);
 }
 
 // openFinding writes open-findings.json of the inputs folder of w with one blocking finding of
@@ -2338,11 +2337,14 @@ function states(w) {
 }
 
 // built builds the change of w in a first session, whose step ends with no picture, and returns
-// the next session, which has no draft of the report.
-function built(w, pages = '/orders') {
+// the next session, of a later run, which has no draft of the report. With take, the session
+// does "Pictures".
+function built(w, pages = '/orders', take = false) {
   const call = session(w);
   assert.equal(begin(w, call).status, 0);
-  finish(w, call, changed(w, call, LABELS, pages));
+  const written = changed(w, call, LABELS, pages);
+  if (take) assert.equal(pictures(w, call, written).film.lines.at(-1), 'Took no pictures of pages.');
+  finish(w, call, written);
   assert.deepEqual(rowsOf(w).map((row) => row.pushed), [undefined]);
   fs.rmSync(path.join(w.artifacts, 'build-report.md'));
   return laterSession(w);
@@ -2386,22 +2388,71 @@ test('with the change there and nothing open, a session takes only the missing p
   assert.equal(due(w, next)[0], 'Picture due: ac-1, ac-3.');
 });
 
+// unpictured writes open-findings.json as openFinding does, with the finding that the
+// criterion ac-1 is not met for want of a picture, beside one of a reviewer of the report, and
+// returns its path.
+function unpictured(w) {
+  const open = openFinding(w);
+  const data = JSON.parse(read(open));
+  const [first] = data.findings;
+  delete first.file;
+  delete first.line;
+  data.findings = [{ ...first, source: { kind: 'check', name: 'report-tamper-reviewer' } },
+    { ...first, id: 'f2', source: { kind: 'criterion', name: 'ac-1' },
+      point: 'Acceptance criterion ac-1 is not met.', problem: 'No picture shows it.',
+      proof: 'No picture shows it.' }];
+  fs.writeFileSync(open, JSON.stringify(data));
+  return open;
+}
+
+for (const [name, address, take, corrected] of [
+  ['the only address answers 404, and the developer corrects it', '/gone', true, '/orders'],
+  ['the address is right and "Pictures" was left out, and the developer changes nothing',
+    '/orders', false, 'none'],
+]) {
+  test('after a run that took no due picture, a developer runs and the picture is taken: ' +
+    `${name}`, () => {
+    const w = shop(DEMO);
+    built(w, address, take);
+    const commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
+    const call = laterSession(w);
+    const open = unpictured(w);
+    assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+    assert.equal(call('resume').status, 0);
+    assert.equal(way(w, call), 'Way: build');
+    assert.equal(begin(w, call, [open]).status, 0);
+    const written = report(w, 'software-developer', developerReport(w, ['none'], corrected));
+    assert.equal(call('report', 'software-developer', written).status, 0);
+    const got = pictures(w, call, written);
+    assert.deepEqual(got.pushed, ['--pushed', 'screenshot/pages/1'], JSON.stringify(got));
+    // "A session with no commit": the step ends done, with the picture.
+    assert.equal(call('prove', ...I(w)).lines[0], 'The branch already has the change.');
+    const ended = call('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+      DEVELOPER, ...got.pushed);
+    assert.equal(ended.status, 0, ended.out + ended.err);
+    assert.equal(way(w, call, 'end'), 'Way: submission');
+    assert.deepEqual([rowsOf(w).at(-1).commit, git(w.repo, w.env, 'rev-parse', 'HEAD')],
+      [commit, commit]);
+    assert.deepEqual(states(w), ['met']);
+    // With the picture there, no later session starts a developer for it.
+    fs.rmSync(open);
+    const next = laterSession(w);
+    assert.equal(qory(w, next, 'artifact', 'pull').status, 0);
+    assert.equal(next('resume').status, 0);
+    assert.equal(way(w, next), 'Way: report');
+  });
+}
+
 test('with the change there and its criterion open for want of a picture, a session takes ' +
   'the picture and starts no developer', () => {
   const w = shop(DEMO);
   built(w);
   assert.deepEqual(states(w), ['not_met']);
-  const call = laterSession(w);
-  const open = openFinding(w);
+  // The session of the change is an earlier one of the same run.
+  const call = laterSession(w, rowsOf(w).at(-1).run);
+  const open = unpictured(w);
   const data = JSON.parse(read(open));
-  const text = 'Acceptance criterion ac-1 is not met.';
   const [first] = data.findings;
-  delete first.file;
-  delete first.line;
-  data.findings = [{ ...first, source: { kind: 'check', name: 'report-tamper-reviewer' } },
-    { ...first, id: 'f2', source: { kind: 'criterion', name: 'ac-1' }, point: text,
-      problem: 'No picture shows it.', proof: 'No picture shows it.' }];
-  fs.writeFileSync(open, JSON.stringify(data));
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
   assert.equal(call('resume').status, 0);
   // The two sources that the skill names are in the lines of findings open.
@@ -2413,7 +2464,7 @@ test('with the change there and its criterion open for want of a picture, a sess
   // A further finding, also one that a person accepted, is left to build.
   const both = read(open);
   fs.writeFileSync(open, JSON.stringify({ ...data, findings: [...data.findings, { ...first,
-    id: 'f3', state: 'accepted' }] }));
+    id: 'f3', source: { kind: 'reviewer', name: 'code-reviewer' }, state: 'accepted' }] }));
   assert.equal(way(w, call), 'Way: build');
   // A finding of a reviewer of the report beside no criterion of a picture is no picture.
   fs.writeFileSync(open, JSON.stringify({ ...data, findings: [data.findings[0]] }));
