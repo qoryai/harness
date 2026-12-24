@@ -213,10 +213,10 @@ the plugin `lexer`, which proves "a comment" for each language in `grammars.json
 agent image: Go, Rust, Java, C#, Ruby, PHP, Kotlin and Swift. A file that no plugin reads
 has the finding "Propose the standard track".
 
-For "a comment", a language needs a grammar in qory and no change here. When its tools read
-comments that the general list of `parsers/lexer.cjs` lacks, add them to `RULES` there: such
-a comment is code. For the other two kinds, a language needs a plugin in a module of the
-harness:
+For "a comment", a language whose comments start with `//`, `/*` or `#` needs a grammar in
+qory and no change here. When its tools read comments that the general list of
+`parsers/lexer.cjs` lacks, add them to `RULES` there: such a comment is code. For the other
+two kinds, a language needs a plugin in a module of the harness:
 
 1. Write `parsers/<id>.cjs` at the top of the module folder. Code that two plugins share
    goes in `parsers/lib/`.
