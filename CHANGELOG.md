@@ -4909,6 +4909,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `film pages` takes the whole page. Before, a text below the first 720 px was on no picture.
   A page that answers with a status of 400 or more gets no picture, and the line of `film
   pages` names it and its status.
+- A page has 120 s to answer and load in `film pages`, `film`, `demo run` and `preflight`, so
+  that a dev server can build it on its first request. Before, a page that took more than
+  10 s to answer failed the call. A sign-in still shares 120 s with the start of the app.
 - The review of a verification can finish when no criterion has the check `Tests`. `matrix
   --tests` tells the two reviewers so, and they need no lock and no step results.
 - `lock` no longer refuses an `observed` line of `acceptance-lock.json` with more than 300

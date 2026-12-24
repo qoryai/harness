@@ -28,7 +28,7 @@ const { main } = require(path.join(PLUGIN, 'skills/running-a-workflow/checks.cjs
 const { LIBRARY } = require(path.join(PLUGIN, 'skills/running-a-workflow/lib/registry.cjs'));
 const { preflight } = require(path.join(SKILL, 'workflow-checks.cjs'))(LIBRARY);
 const runLists = require(path.join(SKILL, 'lib/run-lists.cjs'));
-const { BROWSER_START_MS, HIGHLIGHT, findBrowser, highlightOf, keyOf } =
+const { BROWSER_START_MS, HIGHLIGHT, OPEN_MS, findBrowser, highlightOf, keyOf } =
   require(path.join(SKILL, 'lib/browser.cjs'));
 const replay = require(path.join(SKILL, 'lib/replay.cjs'));
 
@@ -113,6 +113,7 @@ const APP = `
 const fs = require('fs');
 const http = require('http');
 const other = 'http://127.0.0.1:' + process.env.OTHER_PORT + '/sign-in';
+let served = false;
 const page = (body) => '<!doctype html><html><body>' + body + '</body></html>';
 const form = (wrong) => page('<form method="post" action="/session">' +
   (wrong ? '<p>Wrong password</p>' : '') + '<input id="email" name="email">' +
@@ -136,6 +137,12 @@ http.createServer((req, res) => {
   if (req.url === '/away') {
     res.writeHead(302, { Location: other });
     res.end();
+    return;
+  }
+  if (req.url === '/never') return;
+  if (req.url === '/slow' && !served) {
+    served = true;
+    setTimeout(() => res.end(page('<h1>Built</h1>')), 12000);
     return;
   }
   res.writeHead(req.url === '/gone' ? 404 : 200, { 'content-type': 'text/html' });
@@ -541,11 +548,11 @@ test('preflight: the setups that type a variable count once, with their scenario
     modifiers: 0 });
   assert.equal(keyOf('Control+a').modifiers, 2);
   assert.equal(keyOf('Hyper+a'), null);
-  // The runner may take the limit of each action of a setup: 15 s for the page, 15 s for an
+  // The runner may take the limit of each action of a setup: 15 s for the page, 120 s for an
   // open, 1 s for a press, the time of a wait, the time of the other actions and the time
   // after the last action.
   assert.equal(preflight.signInMs([...SIGN_IN, { do: 'wait', text: 'x', timeout_ms: 60000 }],
-    5000, 10000), 15000 + 10000 + 15000 + 5000 + 5000 + 1000 + 60000);
+    5000, 10000), 15000 + 10000 + 120000 + 5000 + 5000 + 1000 + 60000);
 });
 
 // entry returns the entry of index.json for name of demo-script, with a version of each
@@ -2587,6 +2594,30 @@ test('film pages: a picture shows the text below the window, and a page with an 
   assert.equal(fs.existsSync(folder), false);
 });
 
+test('film pages: a page whose first answer takes 12 s gets its picture', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const done = call(['film', 'pages', '/slow', '--artifacts', here.plan], here.deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.match(done.out, /^Took 3 pictures of 1 page in \.film\/pages\/ /);
+});
+
+test('film pages: a page that never answers, or pages past the limit of the call, end with their cause', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const pages = (more, ...paths) => call(['film', 'pages', ...paths, '--artifacts', here.plan],
+    { ...here.deps, preflight: { ...here.deps.preflight, ...more } });
+  const never = pages({ openMs: 2000 }, '/orders', '/never');
+  assert.equal(never.status, 1, never.out + never.err);
+  assert.deepEqual(never.out.trim().split('\n'), [
+    'Check step 2 against the app, then run film pages again.',
+    '  action 1 (open /never) failed: the page did not answer within 2 s.',
+    'Stored no pictures of pages: it failed in step 2.']);
+  const late = pages({ maxMs: 8000 }, '/orders', '/never');
+  assert.equal(late.status, 3, late.out + late.err);
+  assert.deepEqual(late.out.split('\n').slice(0, 2), ['Open fewer pages, then run film pages ' +
+    'again.', '  The pictures ran past their limit of 8 s.']);
+  assert.equal(fs.existsSync(path.join(here.root, '.film', 'pages')), false);
+});
+
 test('film pages: a path outside the App address is refused before any run', async () => {
   const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
   const plan = pinnedPlan(['App address: `http://127.0.0.1:41111/app`'], 'node app/server.cjs');
@@ -2660,10 +2691,19 @@ test('film: the longest script that demo check accepts is not stopped by the run
   const actions = [...longest.setup, ...longest.steps.flatMap((step) => step.actions)];
   const limit = preflight.scriptLimitMs({ maxMs: budget.RUN_BUDGET_MS }, actions);
   assert.ok(limit >= budget.START_MS + budget.WAITS_MS);
-  // The start of the browser and the sign-in of a normal setup fit in the start allowance and
-  // leave room for the app.
+  // The start of the browser and the sign-in of a normal setup, whose page answers at once, fit
+  // in the start allowance and leave room for the app.
   assert.ok(BROWSER_START_MS + preflight.signInMs(SIGN_IN, replay.ACTION_MS,
-    replay.SIGNED_IN_MS) < budget.START_MS);
+    replay.SIGNED_IN_MS) - OPEN_MS < budget.START_MS);
+});
+
+test('film pages: three pages that open as late as a page may still fit in a tool call of 600 s', () => {
+  const budget = require(path.join(SKILL, 'lib/budget.cjs'));
+  const pages = (count) => preflight.scriptLimitMs({}, Array(count).fill({ do: 'open', url: '/' }));
+  // The start and three opens take 480 s, and 55 s are left for the pictures.
+  assert.equal(OPEN_MS, 120000);
+  assert.equal(pages(3) - budget.START_MS - 3 * OPEN_MS, 55000);
+  assert.ok(pages(20) + budget.STOP_MS <= budget.CALL_MS && budget.CALL_MS < 600000);
 });
 
 test('film: the encode takes the arguments of ffmpeg that make 25 frames a second', () => {

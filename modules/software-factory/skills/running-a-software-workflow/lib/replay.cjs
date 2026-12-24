@@ -4,7 +4,7 @@
 // replay.
 'use strict';
 
-const { originOf } = require('./browser.cjs');
+const { OPEN_MS, originOf } = require('./browser.cjs');
 
 // The time that click and type wait for their target, and wait for its text when the action
 // sets no timeout_ms.
@@ -50,8 +50,9 @@ function describe(action, place) {
 // { place, action, why, words, outside, variable } for the first action that failed, where
 // outside is the other origin, or null, and variable is the name of a variable that has no value
 // in env, or null. A why contains no typed value.
-async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, origin, until } =
-{}) {
+// An open waits openMs at most for its page to answer and load.
+async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, openMs = OPEN_MS,
+  origin, until } = {}) {
   if (origin && page.guard) await page.guard(origin);
   for (const [place, action] of actions.entries()) {
     // With until, a time in ms of Date.now, each action waits at most what is left of it.
@@ -79,7 +80,7 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ori
         if (origin && !within(action.url, base)) {
           return fail(`the address is outside the App address ${base}`);
         }
-        await page.goto(url.href);
+        await page.goto(url.href, limit(openMs));
       } else if (action.do === 'click') {
         await page.click(action.target, limit(actionMs));
       } else if (action.do === 'type') {
@@ -118,10 +119,10 @@ function variablesOf(actions) {
 // sign-in passes when each action passes and, unless the last action is a wait, which
 // already shows the page after the sign-in, each field that a variable was typed into is
 // gone from the page within signedInMs: a sign-in that fails shows its form again.
-async function signIn(page, actions, { base, env, actionMs = ACTION_MS,
+async function signIn(page, actions, { base, env, actionMs = ACTION_MS, openMs = OPEN_MS,
   signedInMs = SIGNED_IN_MS, until } = {}) {
   const origin = new URL(base).origin;
-  const done = await replay(page, actions, { base, env, actionMs, origin, until });
+  const done = await replay(page, actions, { base, env, actionMs, openMs, origin, until });
   if (done.failure) {
     return { ok: false, why: done.failure.words, outside: done.failure.outside,
       ...(done.failure.variable ? { variable: done.failure.variable } : {}) };
