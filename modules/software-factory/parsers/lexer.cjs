@@ -20,6 +20,7 @@ const GENERAL = [new RegExp(SUPPRESSION, 'iu'), /^#!/, /lint\b/i, /clang-(?:form
 // The lines that jbang reads in a script in Java or Kotlin.
 const JBANG = new RegExp(String.raw`^//(?:/usr/bin/env|(?:DEPS|REPOS|JAVA|KOTLIN|SOURCES|FILES|` +
   String.raw`MODULE|MAIN|[A-Z]+_OPTIONS)\b)`);
+const RUST_DOC = /^\/(?:\/\/(?!\/)|\/!|\*[*!])/;
 const FALL_THROUGH = /\bfall(?:s|ing)?[ -]?thr(?:ough|u)\b/i;
 
 // The directives of one language:
@@ -28,8 +29,8 @@ const FALL_THROUGH = /\bfall(?:s|ing)?[ -]?thr(?:ough|u)\b/i;
 //   them; each comment of a group that matches is a directive;
 // - before and after: a pattern for the text between the token before a group and the group, and
 //   one for the text after it; the comments of a group that matches are directives;
-// - docs: { file, comment, parent }: in a file that matches file, a comment that matches comment,
-//   and whose node has a parent of a type that matches parent;
+// - docs: a list of { file, comment, parent }: in a file that matches file, a comment that
+//   matches comment, and whose node has a parent of a type that matches parent;
 // - tag: a pattern for the first tag of a comment. The directive is then the mark that opens the
 //   comment and the text from the tag on.
 const RULES = {
@@ -37,7 +38,7 @@ const RULES = {
     comment: [/<include\b/i, /<auto-?generated/i, /resharper/i, /^\/\/css_/,
       /<(?:response|example)\b|\bexample=/i],
     // Swagger tools read each doc comment of an API controller.
-    docs: { file: /\b(?:ApiController|ControllerBase)\b/, comment: /^\/(?:\/\/|\*\*)/ },
+    docs: [{ file: /\b(?:ApiController|ControllerBase)\b/, comment: /^\/(?:\/\/|\*\*)/ }],
   },
   go: {
     // Such as //go:build, // +build, // +kubebuilder:, //export and swag's // @Param.
@@ -49,8 +50,8 @@ const RULES = {
     group: [/^[ \t]*\/[/*]\s*(?:unordered\s+)?output:/im, /^[ \t/*]*swagger:[a-z]/im,
       /\bENUM\(/],
     // The generators of Kubernetes write the doc comments of types and fields to the API.
-    docs: { file: /\+(?:kubebuilder|k8s):/, comment: /^/,
-      parent: /^(?:source_file|\w+_declaration(?:_list)?|\w+_type)$/ },
+    docs: [{ file: /\+(?:kubebuilder|k8s):/, comment: /^/,
+      parent: /^(?:source_file|\w+_declaration(?:_list)?|\w+_type)$/ }],
     // The C code of cgo.
     after: /^\s*(?:import\s*(?:\(\s*)?)?"C"/,
   },
@@ -81,12 +82,13 @@ const RULES = {
     // A doc comment with a code block, fenced or indented, is a test.
     group: [/^[ \t]*\/\/[/!].*(?:`{3}|~{3})/m, /^[ \t]*\/\/[/!](?: {5}| *\t)[ \t]*\S/m,
       /^[ \t]*\/\*[*!][^]*(?:`{3}|~{3}|^(?:[ \t]*\* | {0,3})(?: {4}| *\t)[ \t]*[^\s*])/m],
-    // The macros of these crates read doc comments, such as clap for the text of --help.
-    docs: { file: new RegExp(String.raw`\b(?:clap|structopt|argh|bpaf|gumdrop|displaydoc|` +
+    // The macros of these crates read doc comments, such as clap for the text of --help, and
+    // each macro can read those in its call.
+    docs: [{ file: new RegExp(String.raw`\b(?:clap|structopt|argh|bpaf|gumdrop|displaydoc|` +
       String.raw`schemars|utoipa|poem_openapi|async_graphql|juniper|pyo3|napi|uniffi|` +
       String.raw`wasm_bindgen|ts_rs|specta|rmcp)\b|` +
       String.raw`\bderive\([^)]*\b(?:Parser|Subcommand|JsonSchema)\b`),
-    comment: /^\/(?:\/\/(?!\/)|\/!|\*[*!])/ },
+    comment: RUST_DOC }, { file: /^/, comment: RUST_DOC, parent: /^token_tree$/ }],
   },
   swift: { comment: [/swift-tools-version/i, /swift-?format/i, /sourcery:/i, /@mockable\b/] },
 };
@@ -169,7 +171,7 @@ async function dump({ text, variant, data, load, fail, helpers }) {
   const tree = parser.parse(text);
   const rules = Object.hasOwn(RULES, variant) ? RULES[variant] : {};
   const patterns = [...GENERAL, ...(rules.comment || [])];
-  const docs = rules.docs && rules.docs.file.test(text) ? rules.docs : null;
+  const docs = (rules.docs || []).filter((one) => one.file.test(text));
   const list = leaves(tree, text, new Set(data.grammar.comment_types), fail);
   if (tree.rootNode.hasError) fail('it does not fit the grammar');
   const out = [];
@@ -195,7 +197,8 @@ async function dump({ text, variant, data, load, fail, helpers }) {
       let comment = text.slice(start, end);
       if (!whole && ended(comment, text.slice(end, end + 2), variant) &&
         !patterns.some((one) => one.test(comment)) &&
-        !(docs && docs.comment.test(comment) && (!docs.parent || docs.parent.test(parent)))) {
+        !docs.some((one) => one.comment.test(comment) &&
+          (!one.parent || one.parent.test(parent)))) {
         const tag = rules.tag ? comment.search(rules.tag) : -1;
         if (tag < 0) {
           left.push([start, end]);
