@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Each stack lists in `allowed_skills` of `qory-stack.yaml` the skills that its runs may
+  load: for `core` and `software` the skills that their Claude settings allow, and for
+  `authoring` the skills that it ships: `simple-communication`, `writing-agents` and
+  `writing-skills`. `scripts/check.sh` fails on a name that no module of the stack ships,
+  and on a shipped skill that the list leaves out.
 - Verify shows each criterion with its proof. A row of the verification of the software
   factory may have `proof`, a list of `{type, file}`: a file of a version of that artifact
   type on the verified commit. A row has `proof`, `evidence`, or both. For a criterion with
