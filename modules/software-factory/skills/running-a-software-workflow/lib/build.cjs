@@ -888,12 +888,14 @@ module.exports = (lib) => {
   }
 
   // storedFile returns the path of the file name of version number of the main artifact of
-  // type in the store, or null, as criteriaFile reads it.
+  // type in the store, or null, as criteriaFile reads it. With context.fetch, as fetcher of
+  // lib/stored-locks.cjs makes it for a verb, it pulls a version that the store lacks.
   function storedFile(context, type, number, name) {
     if (context.has && (!context.has(type, 'main', number) ||
       !context.listed(type, 'main', number, name))) return null;
     const file = path.join(context.store, type, 'main', `v${number}`, name);
-    return fs.existsSync(file) ? file : null;
+    if (fs.existsSync(file)) return file;
+    return context.fetch ? context.fetch(type, number, name) : null;
   }
 
   // noCriteria returns the line of a push of what, such as "the build plan", whose store has
@@ -1308,7 +1310,7 @@ module.exports = (lib) => {
     versionsOf, countedOf, timeOf, linked, criterionHash, criterionHashes, CRITERIA_HASHES,
     hashOf, hashesOf, changedIds, criteriaAnswered: answered, undoes, undoBase, quotedIds,
     liveLocks,
-    pullAgain, criteriaTarget, criteriaFile,
+    pullAgain, criteriaTarget, criteriaFile, storedFile,
     noCriteria, linkProblem, lockDoc, lockCounts,
     pullCriteria, criterionList, criterionWords, wrongWords, wrongQuotes, liveIn, criteriaDiff,
     liveCriteria, changeDescription, criterialess, fastBuilt, takenIn, shapeProposal,
