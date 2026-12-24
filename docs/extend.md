@@ -214,7 +214,8 @@ agent image: Go, Rust, Java, C#, Ruby, PHP, Kotlin and Swift. A file that no plu
 has the finding "Propose the standard track".
 
 For "a comment", a language whose comments start with `//`, `/*` or `#` needs a grammar in
-qory and no change here. When its tools read comments that the general list of
+qory and no change here. Another mark, such as `--`, goes into `ended` of
+`parsers/lexer.cjs`. When its tools read comments that the general list of
 `parsers/lexer.cjs` lacks, add them to `RULES` there: such a comment is code. For the other
 two kinds, a language needs a plugin in a module of the harness:
 
