@@ -1603,7 +1603,7 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   const lock = path.join(call.artifacts, 'acceptance-lock.json');
   const draft = { criteria: { version: 1 }, commit: 'a'.repeat(40),
     checks: [{ criterion: 'ac-1', path: 'tests/orders.check.cjs', command: 'npm test',
-      failed_with: 1 }] };
+      failed_with: 1, observed: 'An export has one row per order.' }] };
   const put = (data) => fs.writeFileSync(lock, typeof data === 'string' ? data
     : JSON.stringify(data));
   const end = () => call('step', 'end', 'checks', 'done', ...flagsOf(call, 'checks'));
@@ -1660,6 +1660,18 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   put({ ...locked, checks: [{ ...locked.checks[0], path: '../away.cjs' }] });
   stopped('Give "../away.cjs" a path inside the working folder.',
     '  The path "../away.cjs" ends outside that folder.');
+  // Before each review, step end finds what the schema refuses in a check, and only that:
+  // an observed line that is too long is cut, and lock fills the command and the format.
+  // Catches: a fault of the draft that only lock finds, after the last review.
+  const drafted = { ...draft.checks[0], command: undefined };
+  put({ ...draft, checks: [{ ...drafted, observed: 'x'.repeat(338) },
+    { ...drafted, already_met: true, observed: undefined }] });
+  const faulty = end();
+  assert.equal(faulty.status, 1, faulty.out);
+  assert.deepEqual(faulty.lines, ['Add the member observed to check 2 of acceptance-lock.json.',
+    'Set exactly one of failed_with, not_run, and already_met in check 2 of ' +
+    'acceptance-lock.json.', '  It has 2 of them.',
+    'Checked the step checks: the ledger is unchanged.']);
   // A draft that is no JSON.
   put('{');
   stopped('Write acceptance-lock.json as valid JSON.',
