@@ -126,8 +126,8 @@ Leave out "Unverified:" when it has no item.
 
 ## The report file
 
-Only an agent whose file refers to this section writes a report file, at the path the run
-gives, as its last step before the text report, also with no finding, and not with
+Only an agent whose file refers to this section writes this JSON report file, at the path
+the run gives, as its last step before the text report, also with no finding, and not with
 `blocked`. Look for the file first. When the file exists, read it, then write it.
 
 The file is one JSON object: `reviewer` is your agent's name, and `findings` has one item

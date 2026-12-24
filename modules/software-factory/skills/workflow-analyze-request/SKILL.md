@@ -70,7 +70,7 @@ foreground, and wait for its report. Pass each agent at each start the path of i
 file with this line: "When a tool of
 yours writes files, write the report that you return, whole and unchanged, as a new file at
 <path> before you return, also when you stop as blocked. Your agent file may say to write no
-file: this report file is the one exception."
+file, or only other files: this report file is the one exception."
 
 1. Pull, and take the run's number and `run.id`. When the pull prints a line that starts
    with "Nothing pulled", tell each agent that the pull fetched nothing. Also take
