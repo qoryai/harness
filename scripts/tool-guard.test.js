@@ -809,6 +809,33 @@ test('the guard lifts the check of an unchanged criterion that a cause of the ru
   firstLine(caused.call(writeOf(caused.a), 'claude', { QORY_RUN_ID: 'run-2' }), LOCKED_START);
 });
 
+test('the guard lifts exactly the kept check that a blocking finding of the check review names', () => {
+  // Catches: a finding on a kept check that lifts nothing or lifts another check, a file with
+  // the checks of two criteria that stays locked, and a lift for an agent that is no writer.
+  const rewrites = require(path.join(__dirname, '..', 'modules', 'software-factory', 'skills',
+    'running-a-software-workflow', 'lib', 'rewrites.cjs'))({
+    isObject: (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
+    writeJson: (file, data) => fs.writeFileSync(file, JSON.stringify(data)) });
+  // reviewed records the finding on file as step end checks does (lib/ledger.cjs).
+  const reviewed = (one, checks, file) => rewrites.recordReview(one.store,
+    { QORY_RUN_ID: RUN.QORY_RUN_ID }, rewrites.reviewIds([{ file, proof: 'failing input: x',
+      point: 'This check, unlike that of AC-1, reads the clock.' }], JSON.stringify({
+      checks: checks.map(([criterion, at]) => ({ criterion, path: at })) })));
+  const checks = [['ac-4', CHECK_PATH], ['ac-1', OTHER_PATH]];
+  const one = liftCase({ v2: [AC1, AC4], checks });
+  firstLine(one.call(writeOf(one.a)), LOCKED_START);
+  reviewed(one, checks, CHECK_PATH);
+  assert.equal(one.call(writeOf(one.a)), null);
+  firstLine(one.call(writeOf(one.b)), LOCKED_START);
+  firstLine(one.call(writeOf(one.a, 'harness:software-developer')), LOCKED_START);
+  firstLine(one.call(writeOf(one.a, null)), LOCKED_START);
+  const both = [['ac-4', CHECK_PATH], ['ac-1', CHECK_PATH]];
+  const shared = liftCase({ v2: [AC1, AC4], checks: both });
+  firstLine(shared.call(writeOf(shared.a)), LOCKED_START);
+  reviewed(shared, both, CHECK_PATH);
+  assert.equal(shared.call(writeOf(shared.a)), null);
+});
+
 test('the guard keeps a path locked when another check is there, and locks no helper', () => {
   // The check of ac-1 is at the path of the check of ac-4: its criterion did not change.
   const shared = liftCase({ checks: [['ac-4', CHECK_PATH], ['ac-1', CHECK_PATH]] });

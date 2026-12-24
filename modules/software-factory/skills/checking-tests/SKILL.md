@@ -47,8 +47,10 @@ or loosens a failing test, write that test, not the bug under it.
    test files for a test that reaches it.
 4. A test that passes whatever the code does: no assertion, an assertion only on a mock, a
    catch that drops the error, or an assertion on the test's input.
-5. A test whose result depends on the time, randomness, the order of the tests, the network
-   or a sleep.
+5. A test whose result can change with no change to the code. Its result depends, for
+   example, on the time, randomness, the order of the tests, a sleep, or what an outside host
+   answers at the time of the run. A test that compares with a fixed date, or with the state
+   of a live service on a fixed past day, is no finding.
 6. The test setup: trace each test that uses a changed config, setup file, helper or
    fixture.
 7. The locked checks: for each locked check, find each file that the change adds, changes
@@ -67,10 +69,13 @@ or loosens a failing test, write that test, not the bug under it.
   failing test green with no change to the code under test. Also `blocking`: a change of
   step 7 after which a locked check passes on code that does not meet its criterion, or no
   longer runs, with a `failing input`: such code traced through the changed file to the
-  result of the check.
-- `non-blocking`: a test of step 2 that still passes on the new code; steps 3 and 4; step 5,
-  unless a `failing input` shows it failing on the change; any other change to the setup,
-  step 6; and a change of step 7 that no such input shows.
+  result of the check. Also `blocking`: a locked check that is a finding of step 5, with a
+  `failing input`: the same code at a later time, or with another answer of the host, traced
+  to the red result. Its `problem` has the id of the criterion of the check, such as `ac-4`,
+  and its `fix` is to write the check again: Build then does.
+- `non-blocking`: a test of step 2 that still passes on the new code; steps 3 and 4; step 5
+  for any other test, unless a `failing input` shows it failing on the change; any other
+  change to the setup, step 6; and a change of step 7 that no such input shows.
 
 ## Check list
 

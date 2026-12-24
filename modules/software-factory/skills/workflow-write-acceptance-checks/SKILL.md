@@ -75,8 +75,11 @@ reviewer and the questions writer.
      quotes, such as `AC-4, "Each customer gets a corrected reply"`. While the text or the
      `fix` has more than 500 characters, cut the quote to its first 8 words and "...".
 3. Run `step begin checks write-acceptance-checks` with the `acceptance-criteria.json` and
-   the build plan of step 2, or on the fast track the `proposal.md`, as its files. With
-   "Replay checks", start no agent, push nothing, and go to "The end".
+   the build plan of step 2, or on the fast track the `proposal.md`, as its files. When
+   `changes` printed "Causes of the run:", write that line and the "Fix first:" lines under
+   it to `<folder>/.notes/check-causes.txt`, and add it to the files, so that a new cause
+   runs a done step again. With "Replay checks", start no agent, push nothing, and go to
+   "The end".
 4. Write the check paths of step 2, then its other Files, to
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
    `--files <that file> --ranked`.
@@ -91,7 +94,9 @@ reviewer and the questions writer.
    paths of their rows, and the lines "Changed:", "Added:", "Removed:", "Causes of the run:"
    with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted. Write
    to `acceptance-check-writer-files.txt` only the check paths, then the Files, of the rows
-   that list a criterion of "Checks to write:".
+   that list a criterion of "Checks to write:". After a blocking finding of the check
+   reviewer on a check, each criterion with a check in the same file counts as one of
+   "Checks to write:" for the rest of the session, also with no such line.
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When its last line
    starts with "Checked", start the writer with every line that it printed, quoted, at most
    twice, and run `scope` again. When its last line still starts with "Checked", end as

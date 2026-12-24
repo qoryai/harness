@@ -8,6 +8,23 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- An acceptance check must stay green while the code stays the same.
+  `writing-acceptance-checks` tells the writer to use a fixed date and stored answers, and to
+  compare with a fixed past day when a criterion asks for something live, such as the newest
+  release of a package. A check whose result can change with no change to the code is a
+  blocking finding of `checking-acceptance-checks`, and for a locked check also of
+  `checking-tests`, so that the next Build writes it again.
+- `write-acceptance-checks` gives `step begin checks` the causes of the run as one more file.
+  Before, a new finding on a locked check did not run the step again when the criteria and
+  the build plan were the same.
+- In the step `checks`, the check writer may write a kept check again when a blocking finding
+  of `check-reviewer` is about it: `step end checks` records each criterion with a check in
+  the finding's `file` as a cause of the run. Before, the tool guard and `lock` refused the
+  change, so the run could not settle the finding.
+- An acceptance check hardcodes no value that has a source in the project, such as a version
+  in a manifest: it reads the value from there. The value that the work must reach stands
+  once in the check, so the check still fails before the work. A hardcoded value is a
+  non-blocking finding, and a check that cannot fail before the work is a blocking one.
 - Each stack lists in `allowed_skills` of `qory-stack.yaml` the skills that its runs may
   load: for `core` and `software` the skills that their Claude settings allow, and for
   `authoring` the skills that it ships: `simple-communication`, `writing-agents` and
