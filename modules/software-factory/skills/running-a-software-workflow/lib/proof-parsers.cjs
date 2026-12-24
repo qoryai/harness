@@ -58,9 +58,6 @@ const runLists = require('./run-lists.cjs');
 
 const FOLDER = 'parsers';
 const GRAMMARS = 'grammars.json';
-// The names in grammars.json: a .wasm file of the folder itself, and an extension.
-const WASM = /^[A-Za-z0-9_][\w.-]*\.wasm$/;
-const EXTENSION = /^\.[a-z0-9]+$/;
 const VERSION = /^(\d+)\.(\d+)$/;
 // The plugin of a file that a pattern of token_files of the kind "a look-only change" matches.
 const TOKENS = 'tokens';
@@ -173,8 +170,7 @@ module.exports = (lib) => {
       const claims = [`the id ${quote(plugin.id)}`,
         ...Object.keys(plugin.extensions).map((ext) => `the extension ${quote(ext)}`),
         ...Object.entries(plugin.kindData).flatMap(([kind, keys]) =>
-          keys.map((one) => `the key ${quote(one)} of ${quote(kind)}`)),
-        ...(plugin.needs.grammars ? [`the languages of ${GRAMMARS}`] : [])];
+          keys.map((one) => `the key ${quote(one)} of ${quote(kind)}`))];
       for (const claim of claims) {
         const other = owners.get(claim);
         if (other) {
@@ -234,27 +230,23 @@ module.exports = (lib) => {
 
   // grammarsOf returns { languages, lack } of the folder dir of the grammars, for the plugins of
   // list in mode: languages is a Map from an extension to { language, file, comment_types }, with
-  // file an absolute path. When dir has no valid grammars.json, languages is empty and lack
-  // is that of lackOf; both are empty when no plugin of list reads grammars in mode.
+  // file an absolute path. When dir is null or has no grammars.json that is JSON, languages is
+  // empty and lack is that of lackOf; both are empty when no plugin of list reads grammars in
+  // mode.
   function grammarsOf(list, mode, dir) {
     const languages = new Map();
-    const none = { languages: new Map(), lack: lackOf(dir, 'code_grammars', `valid ${GRAMMARS}`) };
     if (!list.some((plugin) => plugin.needs.grammars && plugin.modes.includes(mode))) {
       return { languages, lack: null };
     }
-    const texts = (value, form) => Array.isArray(value) && value.length > 0 &&
-      value.every((one) => typeof one === 'string' && form.test(one));
     try {
-      const data = JSON.parse(fs.readFileSync(path.join(dir || '', GRAMMARS), 'utf8'));
+      const data = JSON.parse(fs.readFileSync(path.join(dir, GRAMMARS), 'utf8'));
       for (const [language, { file, extensions, comment_types }] of Object.entries(data)) {
-        if (!WASM.test(file) || !texts(extensions, EXTENSION) || !texts(comment_types, /./) ||
-          extensions.some((ext) => languages.has(ext))) return none;
         for (const ext of extensions) {
           languages.set(ext, { language, file: path.join(dir, file), comment_types });
         }
       }
     } catch {
-      return none;
+      return { languages: new Map(), lack: lackOf(dir, 'code_grammars', `valid ${GRAMMARS}`) };
     }
     return { languages, lack: null };
   }

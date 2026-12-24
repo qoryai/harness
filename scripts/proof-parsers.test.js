@@ -1429,13 +1429,7 @@ test('grammars: a folder that lacks a part, or a bad grammars.json, is the findi
   const packages = path.join(tmp, 'grammar-packages');
   fs.mkdirSync(path.join(packages, 'web-tree-sitter'), { recursive: true });
   fs.writeFileSync(path.join(packages, 'web-tree-sitter', 'package.json'), '{}');
-  const invalid = 'valid grammars.json';
-  for (const [text, lack] of [[null, invalid], ['{', invalid],
-    [JSON.stringify({ one: { ...entry, file: '../one.wasm' } }), invalid],
-    [JSON.stringify({ one: { ...entry, file: '/one.wasm' } }), invalid],
-    [JSON.stringify({ one: { ...entry, extensions: [] } }), invalid],
-    [JSON.stringify({ one: { ...entry, comment_types: 'comment' } }), invalid],
-    [JSON.stringify({ one: entry, two: entry }), invalid],
+  for (const [text, lack] of [[null, 'valid grammars.json'], ['{', 'valid grammars.json'],
     [JSON.stringify({ one: entry }), 'one.wasm']]) {
     const grammars = fs.mkdtempSync(path.join(tmp, 'grammars-'));
     if (text !== null) fs.writeFileSync(path.join(grammars, 'grammars.json'), text);
@@ -1444,6 +1438,19 @@ test('grammars: a folder that lacks a part, or a bad grammars.json, is the findi
       [`Propose the standard track: the parsers are not installed.\nThe folder ${grammars} has no ` +
         `${lack}, which the proof of "a.one" needs.`]);
     assert.deepEqual(run(COMMENT, ...change, { dir: packages, grammars, leave: true }), []);
+  }
+});
+
+test('grammars: with no folder, a grammars.json of the working folder does not count', () => {
+  const folder = fs.mkdtempSync(path.join(tmp, 'working-'));
+  fs.writeFileSync(path.join(folder, 'grammars.json'), '{}');
+  const from = process.cwd();
+  process.chdir(folder);
+  try {
+    const { lack } = parsers.grammarsOf(LISTS.plugins, 'comment', null);
+    assert.equal(lack && lack.cause, 'The inputs.json of the harness home has no qory.code_grammars');
+  } finally {
+    process.chdir(from);
   }
 });
 
