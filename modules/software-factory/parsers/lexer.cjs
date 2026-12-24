@@ -15,7 +15,7 @@ const { SUPPRESSION } = require('./lib/look.cjs');
 // The directives of every language.
 const GENERAL = [new RegExp(SUPPRESSION, 'iu'), /^#!/, /lint\b/i, /clang-(?:format|tidy)/i,
   /\b(?:cspell|spell-?checker):/i, /\blang(?:uage)?\s*=/i, /_EXCL_/, /spdx-/i, /@generated\b/i,
-  /\bdo\s+not\s+edit\b/i, /renovate:/i, /x-release-please/i];
+  /\bdo\s+not\s+edit\b/i, /renovate:/i, /x-release-please/i, /\bANCHOR(?:_END)?:/];
 
 // The lines that jbang reads in a script in Java or Kotlin.
 const JBANG = new RegExp(String.raw`^//(?:/usr/bin/env|(?:DEPS|REPOS|JAVA|KOTLIN|SOURCES|FILES|` +
@@ -55,10 +55,10 @@ const RULES = {
     after: /^\s*(?:import\s*(?:\(\s*)?)?"C"/,
   },
   // javac translates \u before it reads comments, and reads the tag @deprecated. GWT reads the
-  // code of a native method from a comment.
+  // code of a native method from a comment, and Error Prone the name of an argument.
   java: { comment: [/\\u/, /^\/\*-\{/, /@deprecated\b/, JBANG, FALL_THROUGH,
     /checkstyle|\bCSO(?:FF|N)\b/i, /NOPMD|CPD-O(?:FF|N)/, /\$NON-NLS/, /spotless:/i,
-    /^\/[/*]@/] },
+    /^\/[/*]@/, /^\/\*\s*\w+(?:\.{3})?\s*=\s*\*\/$/] },
   kotlin: { comment: [JBANG, /spotless:/i] },
   // WordPress reads the header of a plugin, a theme, a template or a block pattern.
   php: {
@@ -77,14 +77,15 @@ const RULES = {
     before: /\\\r?\n[ \t]*$/,
   },
   rust: {
-    comment: [/^\/\/(?:\[[^\]]*\])?[@~]/, /\bSAFETY:/i, /cbindgen:/i],
+    comment: [/^\/\/(?:\[[^\]]*\])?[@~]/, /\bSAFETY:/i, /cbindgen:/i, /\bcargo-deps:/],
     // A doc comment with a code block, fenced or indented, is a test.
     group: [/^[ \t]*\/\/[/!].*(?:`{3}|~{3})/m, /^[ \t]*\/\/[/!](?: {5}| *\t)[ \t]*\S/m,
       /^[ \t]*\/\*[*!][^]*(?:`{3}|~{3}|^(?:[ \t]*\* | {0,3})(?: {4}| *\t)[ \t]*[^\s*])/m],
     // The macros of these crates read doc comments, such as clap for the text of --help.
     docs: { file: new RegExp(String.raw`\b(?:clap|structopt|argh|bpaf|gumdrop|displaydoc|` +
       String.raw`schemars|utoipa|poem_openapi|async_graphql|juniper|pyo3|napi|uniffi|` +
-      String.raw`wasm_bindgen|ts_rs|specta|rmcp)\b|\bderive\([^)]*\b(?:Parser|Subcommand)\b`),
+      String.raw`wasm_bindgen|ts_rs|specta|rmcp)\b|` +
+      String.raw`\bderive\([^)]*\b(?:Parser|Subcommand|JsonSchema)\b`),
     comment: /^\/(?:\/\/(?!\/)|\/!|\*[*!])/ },
   },
   swift: { comment: [/swift-tools-version/i, /swift-?format/i, /sourcery:/i, /@mockable\b/] },
