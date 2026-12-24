@@ -349,17 +349,21 @@ module.exports = (lib) => {
       const list = ctx.lists.plugins;
       const look = ctx.lists.kindData['a look-only change'];
       const tokenFiles = mode === 'look' ? look.token_files.map((one) => globRegExp(one)) : [];
-      const given = { dir: ctx.parsers.dir, env: ctx.env, programs: ctx.programs };
+      const { dir, grammars } = parsers.folders(ctx.env, ctx.parsers);
+      const given = { dir, env: ctx.env, programs: ctx.programs };
+      const { languages, lack: unread } = parsers.grammarsOf(list, mode, grammars);
       const missing = new Set();
       for (const change of ctx.net) {
         if (late(ctx, found)) return;
         if (!regular(ctx, change, found)) continue;
         const chosen = parsers.pluginFor(list, change.file, mode,
-          tokenFiles.some((pattern) => pattern.test(change.file)));
-        if (!chosen) {
+          tokenFiles.some((pattern) => pattern.test(change.file)), languages);
+        // Without grammars.json, the proof cannot tell whether the file has a grammar.
+        if (!chosen && !unread) {
           found.push(finding(fitted(shown(ctx, change.file), (name) =>
             `Propose the standard track: ${name} has no ${NOUN[mode]} proof yet.`),
-          `The proof of ${quote(kind)} reads only ${parsers.extensionsOf(list, mode).join(', ')} ` +
+          `The proof of ${quote(kind)} reads only ` +
+            `${parsers.extensionsOf(list, mode, languages).join(', ')} ` +
             `files${mode === 'look' ? ' and design token files' : ''}.`));
           continue;
         }
@@ -369,7 +373,8 @@ module.exports = (lib) => {
             `The kind changes ${WHAT[mode]} in files that exist at the start commit and at HEAD.`));
           continue;
         }
-        const lack = parsers.missing(chosen.plugin, chosen.variant, given);
+        const lack = chosen
+          ? parsers.missing(chosen.plugin, chosen.variant, given, chosen.grammar) : unread;
         if (lack) {
           if (ctx.parsers.leave) ctx.left.add(lack.here);
           if (!ctx.parsers.leave && !missing.has(lack.cause)) {
@@ -429,7 +434,8 @@ module.exports = (lib) => {
   // commit is base, a full commit id, when given, else qory.start_commits of the inputs.json at
   // inputs; with both, they must be the same. A missing or bad input throws Missing. folder is the
   // folder of the run whose branch_base counts, as readStart of lib/start.cjs takes it: '.', the
-  // working folder, by default.
+  // working folder, by default. A test gives parsers.dir and parsers.grammars, the folders that
+  // parsers.folders else reads from inputs.json of the harness home.
   function prove({ cwd, env, inputs, base: given, kind, lists, parsers: where = {},
     limits: bound = {}, folder = '.', branch = true, locked = [] }) {
     if ((inputs === undefined || inputs === null) && !given) {
@@ -507,7 +513,7 @@ module.exports = (lib) => {
       already: Boolean(tree),
       values: secrets.secretValues(env), net: null, left: new Set(), limits, deadline,
       spent: false, areas: [], stopped: [],
-      parsers: { dir: where.dir || parsers.PARSERS, leave: Boolean(where.leave) },
+      parsers: { ...where, leave: Boolean(where.leave) },
       programs: new Map() };
     // A locked check that the change adds counts only for the sensitive areas.
     const checks = lockedAdds(ctx, locked);

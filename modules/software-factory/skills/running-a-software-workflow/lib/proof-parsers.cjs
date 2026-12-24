@@ -8,12 +8,16 @@
 // - extensions: an object from a file extension, such as ".ts", to the variant of the language
 //   that the dump gets, such as tsx;
 // - modes: the modes that it dumps, of comment, text and look;
-// - needs: { packages: { <variant>: [<package>] } }, the packages of PARSERS that the dump
-//   loads, or { program: { command, version, versionArgs } }, the interpreter that the dump
-//   runs: command is an absolute path or a name whose first file on the PATH of the proof
-//   counts, and the machine needs version, major.minor, or later, as command prints it with
-//   versionArgs. The real path of that file, and each folder above it, belong to root, and no
-//   group or other user can write them;
+// - needs, one of:
+//   - { packages: { <variant>: [<package>] } }, the packages of qory.parsers_path that the dump
+//     loads;
+//   - { grammars: [<package>] }, those packages for a plugin that dumps each language of
+//     grammars.json (below);
+//   - { program: { command, version, versionArgs } }, the interpreter that the dump runs:
+//     command is an absolute path or a name whose first file on the PATH of the proof counts,
+//     and the machine needs version, major.minor, or later, as command prints it with
+//     versionArgs. The real path of that file, and each folder above it, belong to root, and
+//     no group or other user can write them;
 // - kindData: an object from a kind to the keys of its entry in kind_data of short-path.json that
 //   the plugin claims, such as the call table javascript of "a text value in a code file";
 // - validate(kind, key, value, helpers): why the value of a key that it claims is in no form
@@ -21,7 +25,9 @@
 // - dump: with packages, async dump({ text, source, variant, mode, data, load, fail, helpers }),
 //   which lib/parse-dump.cjs runs in a new empty folder with an empty environment, so that the
 //   parse of a file of the repository never sees its node_modules, and which returns the lines
-//   of the dump. With a program, dump({ bytes, mode, data, run, version, helpers }), which runs
+//   of the dump. load takes the name of a package, or the path of a file in one. With grammars,
+//   variant is the language, and data.grammar has file, the path of its .wasm file, and
+//   comment_types. With a program, dump({ bytes, mode, data, run, version, helpers }), which runs
 //   the interpreter with run(args, { input, files }) and returns { dump } or { problem, closes,
 //   note }: run makes an empty folder with files, args(folder) gives the arguments, and the run
 //   has an empty environment.
@@ -30,10 +36,15 @@
 // values or look values. Each run stops after its time and after 16 MiB of output, and a file
 // of more than 1 MiB fails. The packages of qory's agent image are
 //
-//   typescript 5.9.3, libpg-query 18.2.4 (WASM), parse5 8.1.1, postcss 8.5.33, postcss-scss 4.0.9
+//   typescript 5.9.3, libpg-query 18.2.4 (WASM), parse5 8.1.1, postcss 8.5.33, postcss-scss 4.0.9,
+//   web-tree-sitter 0.27.3
 //
-// The caller of a proof may pass another folder of packages, and the tests do; no variable and
-// no flag does.
+// The folder of the packages is qory.parsers_path of inputs.json of the harness home, and that of
+// the grammars is qory.code_grammars. Its grammars.json maps each language to { file, extensions,
+// comment_types }: its .wasm file in the folder, its extensions, and the types of the nodes of a
+// comment. A plugin with needs.grammars claims no extension: it gets a file in a mode that no
+// plugin with its extension has. The caller of a proof may pass other folders, and the tests do;
+// no variable and no flag does.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -43,11 +54,13 @@ const path = require('node:path');
 
 const helpers = require('./parser-helpers.cjs');
 const { callTableForm } = require('./display-positions.cjs');
+const runLists = require('./run-lists.cjs');
 
-// shortcut: the folder of the parser packages in qory's agent image is fixed; replace it with
-// qory.parsers_path of inputs.json once qory writes it.
-const PARSERS = '/opt/qory/parsers/node_modules';
 const FOLDER = 'parsers';
+const GRAMMARS = 'grammars.json';
+// The names in grammars.json: a .wasm file of the folder itself, and an extension.
+const WASM = /^[A-Za-z0-9_][\w.-]*\.wasm$/;
+const EXTENSION = /^\.[a-z0-9]+$/;
 const VERSION = /^(\d+)\.(\d+)$/;
 // The plugin of a file that a pattern of token_files of the kind "a look-only change" matches.
 const TOKENS = 'tokens';
@@ -160,7 +173,8 @@ module.exports = (lib) => {
       const claims = [`the id ${quote(plugin.id)}`,
         ...Object.keys(plugin.extensions).map((ext) => `the extension ${quote(ext)}`),
         ...Object.entries(plugin.kindData).flatMap(([kind, keys]) =>
-          keys.map((one) => `the key ${quote(one)} of ${quote(kind)}`))];
+          keys.map((one) => `the key ${quote(one)} of ${quote(kind)}`)),
+        ...(plugin.needs.grammars ? [`the languages of ${GRAMMARS}`] : [])];
       for (const claim of claims) {
         const other = owners.get(claim);
         if (other) {
@@ -195,21 +209,78 @@ module.exports = (lib) => {
     return null;
   }
 
-  // pluginFor returns { plugin, variant } of the plugin of list that dumps file in mode, or
-  // null. tokens is true for a design-token file, by the patterns of token_files.
-  function pluginFor(list, file, mode, tokens) {
-    const ext = path.extname(file).toLowerCase();
-    for (const plugin of list) {
-      const variant = tokens ? (plugin.id === TOKENS ? TOKENS : null)
-        : Object.hasOwn(plugin.extensions, ext) ? plugin.extensions[ext] : null;
-      if (variant && plugin.modes.includes(mode)) return { plugin, variant };
-    }
-    return null;
+  // folders returns { dir, grammars }, the folders of the parser packages and of the grammars:
+  // those of given, else qory.parsers_path and qory.code_grammars of inputs.json of the harness
+  // home of env (lib/run-lists.cjs), each null when the file has none. An inputs.json that cannot
+  // be read throws a Missing.
+  function folders(env, given = {}) {
+    const read = (name) => {
+      const { value, problem } = runLists.member(env, name);
+      if (problem) throw new Missing(problem[0], problem.slice(1));
+      return typeof value === 'string' && path.isAbsolute(value) ? value : null;
+    };
+    return { dir: given.dir || read('parsers_path'),
+      grammars: given.grammars || read('code_grammars') };
   }
 
-  // extensionsOf returns the sorted extensions of the plugins of list that have mode.
-  const extensionsOf = (list, mode) => list.filter((plugin) => plugin.modes.includes(mode))
-    .flatMap((plugin) => Object.keys(plugin.extensions)).sort();
+  // lackOf returns { cause, here } for what, a package or a file that dir, the folder of the
+  // member name of qory, lacks: cause is the words of the finding, and here those of a check that
+  // leaves the file to the push step.
+  const lackOf = (dir, name, what) => (dir === null
+    ? { cause: `The inputs.json of the harness home has no qory.${name}`,
+      here: 'The parsers are not installed here' }
+    : { cause: `The folder ${dir} has no ${what}`,
+      here: `The parsers in ${dir} are not installed here` });
+
+  // grammarsOf returns { languages, lack } of the folder dir of the grammars, for the plugins of
+  // list in mode: languages is a Map from an extension to { language, file, comment_types }, with
+  // file an absolute path. When dir has no valid grammars.json, languages is empty and lack
+  // is that of lackOf; both are empty when no plugin of list reads grammars in mode.
+  function grammarsOf(list, mode, dir) {
+    const languages = new Map();
+    const none = { languages: new Map(), lack: lackOf(dir, 'code_grammars', `valid ${GRAMMARS}`) };
+    if (!list.some((plugin) => plugin.needs.grammars && plugin.modes.includes(mode))) {
+      return { languages, lack: null };
+    }
+    const texts = (value, form) => Array.isArray(value) && value.length > 0 &&
+      value.every((one) => typeof one === 'string' && form.test(one));
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(dir || '', GRAMMARS), 'utf8'));
+      for (const [language, { file, extensions, comment_types }] of Object.entries(data)) {
+        if (!WASM.test(file) || !texts(extensions, EXTENSION) || !texts(comment_types, /./) ||
+          extensions.some((ext) => languages.has(ext))) return none;
+        for (const ext of extensions) {
+          languages.set(ext, { language, file: path.join(dir, file), comment_types });
+        }
+      }
+    } catch {
+      return none;
+    }
+    return { languages, lack: null };
+  }
+
+  // pluginFor returns { plugin, variant } of the plugin of list that dumps file in mode, or
+  // null. tokens is true for a design-token file, by the patterns of token_files. A file whose
+  // extension no plugin claims in mode goes to the plugin that reads grammars, with grammar, its
+  // entry of languages, the Map of grammarsOf.
+  function pluginFor(list, file, mode, tokens, languages = new Map()) {
+    const ext = path.extname(file).toLowerCase();
+    const able = list.filter((plugin) => plugin.modes.includes(mode));
+    for (const plugin of able) {
+      const variant = tokens ? (plugin.id === TOKENS ? TOKENS : null)
+        : Object.hasOwn(plugin.extensions, ext) ? plugin.extensions[ext] : null;
+      if (variant) return { plugin, variant };
+    }
+    const plugin = able.find((one) => one.needs.grammars);
+    const grammar = languages.get(ext);
+    return plugin && grammar ? { plugin, variant: grammar.language, grammar } : null;
+  }
+
+  // extensionsOf returns the sorted extensions of the plugins of list that have mode, with those
+  // of languages, the Map of grammarsOf.
+  const extensionsOf = (list, mode, languages = new Map()) => [...new Set([...languages.keys(),
+    ...list.filter((plugin) => plugin.modes.includes(mode))
+      .flatMap((plugin) => Object.keys(plugin.extensions))])].sort();
 
   // programOf returns { path, version } of the interpreter of plugin, with env the environment
   // of the proof, and path its real path; programs keeps each one for the proof. An interpreter
@@ -242,20 +313,21 @@ module.exports = (lib) => {
     return got;
   }
 
-  // missing returns { cause, here } for the packages that the machine lacks to dump a file of
-  // variant with plugin, or null: cause is the words of the finding, and here those of a check
-  // that leaves the file to the push step. dir is the folder of the packages, env the
-  // environment of the proof, and programs keeps the interpreters that the proof found. An
-  // interpreter that the machine lacks throws, as programOf does.
-  function missing(plugin, variant, { dir, env, programs }) {
+  // missing returns the lack, as lackOf returns it, of the machine to dump a file of variant with
+  // plugin, and with grammar, as pluginFor returns it, or null. dir is the folder of the
+  // packages, or null, env the environment of the proof, and programs keeps the interpreters that
+  // the proof found. An interpreter that the machine lacks throws, as programOf does.
+  function missing(plugin, variant, { dir, env, programs }, grammar) {
     if (plugin.needs.program) {
       programOf(plugin, env, programs);
       return null;
     }
-    const lack = (plugin.needs.packages[variant] || []).find((name) =>
+    const names = plugin.needs.grammars || plugin.needs.packages[variant] || [];
+    const lack = names.find((name) => dir === null ||
       !fs.existsSync(path.join(dir, name, 'package.json')));
-    return lack ? { cause: `The folder ${dir} has no ${lack}`,
-      here: `The parsers in ${dir} are not installed here` } : null;
+    if (lack) return lackOf(dir, 'parsers_path', lack);
+    return grammar && !fs.existsSync(grammar.file)
+      ? lackOf(path.dirname(grammar.file), 'code_grammars', path.basename(grammar.file)) : null;
   }
 
   // dataOf returns the data that the dump of plugin gets in mode, from kindData, the kind_data
@@ -274,8 +346,8 @@ module.exports = (lib) => {
   // plugin with packages in the folder dir, by its own run of lib/parse-dump.cjs for each blob.
   function packageDump({ plugin, variant, mode, data, dir }, limit) {
     return (bytes) => {
-      const ran = inFolder((empty) => spawn(Missing, process.execPath, [SCRIPT, plugin.file, dir,
-        variant, mode, JSON.stringify(data)], bytes, empty, limit(DUMP_MS)));
+      const ran = inFolder((empty) => spawn(Missing, process.execPath, [SCRIPT, plugin.file,
+        dir || '', variant, mode, JSON.stringify(data)], bytes, empty, limit(DUMP_MS)));
       if (ran.problem) return { problem: ran.problem };
       if (ran.status === 0) return { dump: ran.out };
       const line = ran.err.trim().split('\n')[0].slice(0, 100);
@@ -298,12 +370,13 @@ module.exports = (lib) => {
   }
 
   // dumper returns a function from bytes to the dump of plugin, { dump } or { problem, closes,
-  // deep, note }: plugin and variant are from pluginFor, mode is comment, text or look, data is
-  // from dataOf, given is what missing takes, and deadline ends each run.
-  function dumper({ plugin, variant, mode, data, given, deadline = Infinity }) {
+  // deep, note }: plugin, variant and grammar are from pluginFor, mode is comment, text or look,
+  // data is from dataOf, given is what missing takes, and deadline ends each run.
+  function dumper({ plugin, variant, grammar, mode, data, given, deadline = Infinity }) {
     // Each run takes at most what is left of the budget of the proof.
     const limit = (most) => Math.max(1000, Math.min(most, deadline - Date.now()));
-    const what = { plugin, variant, mode, data, dir: given.dir };
+    const what = { plugin, variant, mode, data: grammar ? { ...data, grammar } : data,
+      dir: given.dir };
     return plugin.needs.program
       ? programDump({ ...what, program: programOf(plugin, given.env, given.programs) }, limit)
       : packageDump(what, limit);
@@ -442,10 +515,9 @@ module.exports = (lib) => {
     return null;
   }
 
-  return { plugins, kindDataWhy, pluginFor, extensionsOf, missing, dataOf, dumper, change,
-    PARSERS };
+  return { plugins, kindDataWhy, folders, grammarsOf, pluginFor, extensionsOf, missing, dataOf,
+    dumper, change };
 };
 
-module.exports.PARSERS = PARSERS;
 module.exports.spawn = spawn;
 module.exports.LIMIT_MS = LIMIT_MS;
