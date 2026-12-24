@@ -4917,6 +4917,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   read only the state in the build ledger, so the next round left the lost changes out. A
   point of feedback whose fix is not on the branch is open again in the same way: `feedback
   points` prints it, and the build report shows it as not built.
+- An open point about a locked acceptance check starts the check writer, also when it names the
+  file of the check and no criterion: a blocking finding, a `run_again` point, and a fix point of
+  a person's feedback, such as from the comment "The export test hardcodes the version".
+  `changes` and `step begin checks` read the id of the criterion, or the path of the check in the
+  newest `acceptance-lock`, outside double quotes, and `sorting-feedback` puts that path in the
+  `change` of the point. Before, no writer started for a person's comment, and the developer of
+  the step `fix:p<N>`, who may change no locked file, could not end it. When the check still has
+  the problem, that developer reports `Blocked: needs the acceptance checks written again`, as
+  for a blocking review finding. The check review reports a check that follows a point which
+  weakens what the criterion asks.
 - `run`, `preflight`, `demo run` and `film pages` put back a tracked file that changed during the
   check, such as `AGENTS.md`, to which a dev server adds a block. They print "Leave this file as
   it is: it changed during this check and was put back." and keep the changed content in

@@ -28,11 +28,11 @@ folder.
 - When the change needs any other path, change no file, and report the change that the
   build plan needs.
 - Change no locked file, nothing under `.qory/`, and add no `.gitignore` file.
-- In a step `fix:f<N>`, a `Fix first:` finding can name a criterion, such as `ac-4`, outside
-  double quotes, and ask to write its locked check again. Then change no file. While the
-  check has the problem, report `Blocked: needs the acceptance checks written again`. Once
-  it was written again without the problem, report `Reply: fixed: the check was written
-  again`.
+- In a step `fix:p<N>`, or `fix:f<N>` of a `Fix first:` finding, the point or the finding can
+  name a criterion, such as `ac-4`, or the file of a locked check, outside double quotes, and
+  ask only to change that check. Then change no file. While the check has the problem, report
+  `Blocked: needs the acceptance checks written again`. Once it was written again without the
+  problem, report `Reply: fixed: the check was written again`.
 - In resolve-conflicts, change only the files of the line "Change only these files.",
   also in `.qory/change-requests/<name>`.
 - In implement-fast-track, a file `<name>: <path>` of `## Track` is `<path>` in

@@ -1527,19 +1527,20 @@ function storeLock(made, check, lock) {
   fs.writeFileSync(path.join(made.w.artifacts, 'index.json'), JSON.stringify(index));
 }
 
-test('a finding that asks to write a locked check again sends Build back', () => {
+test('a finding or a point that asks to write a locked check again sends Build back', () => {
   // Catches: a step that asks for a change to the build plan, which cannot change a locked
   // check, so the finding has no way out of Build.
   const changing = oneLine(section(skill('changing-code'), 'The paths you change'));
-  const line = /In a step `fix:f<N>`, a `Fix first:` finding can name a criterion, such as `ac-4`, outside double quotes, and ask to write its locked check again\. Then change no file\. While the check has the problem, report `(Blocked: [^`]+)`\. Once it was written again without the problem, report `(Reply: fixed: [^`]+)`\./
+  const line = /In a step `fix:p<N>`, or `fix:f<N>` of a `Fix first:` finding, the point or the finding can name a criterion, such as `ac-4`, or the file of a locked check, outside double quotes, and ask only to change that check\. Then change no file\. While the check has the problem, report `(Blocked: [^`]+)`\. Once it was written again without the problem, report `(Reply: fixed: [^`]+)`\./
     .exec(changing);
   assert.ok(line, changing);
   // The line of the skill, in the row of the fix, gives the point.
   const stop = { id: 'fix:f3', state: 'failed', severity: 'blocking', report: `Change: none\n${
     line[1]}\nblocked\n` };
-  const made = builtWork([stop]);
-  assert.deepEqual(goBack(made).lines, ['The acceptance checks must be written again.',
-    'Start no reviewer: the run recorded changes-requested with that point.']);
+  for (const row of [stop, { ...stop, id: 'fix:p2', severity: undefined }]) {
+    assert.deepEqual(goBack(builtWork([row])).lines, ['The acceptance checks must be written ' +
+      'again.', 'Start no reviewer: the run recorded changes-requested with that point.']);
+  }
   // After the return, the reply of the next session ends the step, and the reviewers judge it.
   const after = builtWork([stop, { id: 'fix:f3', state: 'done', session: 3, report: line[2] }],
     '4');

@@ -19,9 +19,12 @@
 //   checks reads it; and the criterion of each record of a change whose second option a
 //   member picked, when the kind of the record has rechecks in change-kinds.json, such as "It
 //   isn't met yet" of a criterion already met, while Build has not built the fix point that
-//   analyze-feedback sorted the pick into (pickCauses); and each criterion whose check a lock
-//   changed that the run stored in a step checks that then failed, so that the next round
-//   does that work again, though no criterion changed since that lock (unfinished);
+//   analyze-feedback sorted the pick into, and each criterion that such an unbuilt fix point
+//   names (feedbackCauses), where a point names one by its id, or by the file of its check in
+//   the newest lock (namedIn), as each finding and run_again point above also does; and each
+//   criterion whose check a lock changed that the run stored in a step checks that then
+//   failed, so that the next round does that work again, though no criterion changed since
+//   that lock (unfinished);
 // - review: each criterion of a check that a blocking finding of the check review names
 //   (reviewIds), at step end of the step checks (lib/ledger.cjs, finish), so that the writer
 //   may write a kept check again;
@@ -41,7 +44,8 @@
 // .reports/**.json that they can read in its call, not one by a script that builds the path
 // (hooks/reports-guard.cjs). qory writes open-findings.json read-only.
 // shortcut: a criterion counts when a text of a finding or a point has its id outside double
-// quotes, such as ac-4 or AC-4; replace it when a finding or a point has the criterion as a member.
+// quotes, such as ac-4 or AC-4, or the path of its check; replace it when a finding or a point
+// has the criterion as a member.
 'use strict';
 
 const fs = require('node:fs');
@@ -90,12 +94,57 @@ function sessionOf(env) {
 const idsIn = (texts) => [...new Set(texts.filter((one) => typeof one === 'string')
   .flatMap((one) => one.match(ID) || []).map((one) => one.toLowerCase()))];
 
+// nameOf returns the name of the file of check, a check of a lock: its path as spelled returns
+// it, after "<repository>: " for a check with a repository.
+function nameOf(check) {
+  const { path: file, repository } = spelled(check);
+  return repository === undefined ? file : `${repository}: ${file}`;
+}
+
+// isFile reports whether file, the member file of a finding, is the file of check.
+function isFile(file, check) {
+  if (typeof file !== 'string') return false;
+  const at = file.indexOf(': ');
+  return nameOf(check) === nameOf(at < 0 ? { path: file }
+    : { repository: file.slice(0, at), path: file.slice(at + 2) });
+}
+
+// namesFile reports whether text names the file of check with its whole path. A word before
+// ": " is a repository only when repositories, a set of names in lower case, has it: in
+// "Change this file: <path>" it is none.
+function namesFile(text, check, repositories) {
+  const { path: file, repository } = spelled(check);
+  // A character of a longer path is not before or after the path. A full stop after it is
+  // one only when the path goes on.
+  const named = new RegExp('(?<![\\p{L}\\p{N}_./@+$~%=\\\\)\\]}-])' +
+    '(?:([A-Za-z0-9._/-]+)`?:\\s*`?)?(?:\\./)?' +
+    file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+    '(?![\\p{L}\\p{N}_/@+$~%=\\\\-]|\\.+[\\p{L}\\p{N}_])', 'gu');
+  return [...text.matchAll(named)].map(([, before = '']) => before.toLowerCase())
+    .some((name) => (repositories.has(name) ? name : undefined) === repository);
+}
+
+// NO_LOCK is what lockedChecks returns with no lock that counts.
+const NO_LOCK = { checks: [], repositories: new Set() };
+
+// namedIn returns the criteria that a point names, with texts, its texts, and file, its member
+// file: each id of idsIn, and each criterion with a check of locked, of lockedChecks, in a file
+// that a text names or that is file, since the tool guard lifts a file only when each of its
+// checks may change. Words in double quotes count for nothing: they can be those of a
+// comment, and a comment lifts no locked check. wordsOf of lib/feedback.cjs and
+// agents/code-reviewer.md write such words in double quotes, with ' for each " in them.
+function namedIn(texts, file, { checks, repositories } = NO_LOCK) {
+  const words = texts.filter((one) => typeof one === 'string')
+    .map((one) => one.replace(QUOTED, ' '));
+  return idsIn([...words, ...checks.filter((check) => isFile(file, check) ||
+    words.some((one) => namesFile(one, check, repositories))).map((check) => check.criterion)]);
+}
+
 // reviewIds returns the criteria that findings, the blocking findings of a valid report of the
 // check review as reviewerFindings of the core checks returns them, name in text, the draft of
-// the lock. A finding whose file is the path of a check of the draft, after "<repository>: "
-// for a check with a repository, names each criterion with a check in that file, since the
-// tool guard lifts a file only when each of its checks may change. Any other finding names
-// the criteria of the draft whose ids its point and its proof have.
+// the lock. A finding whose file is the file of a check of the draft (isFile) names each
+// criterion with a check in that file, as in namedIn. Any other finding names the criteria of
+// the draft whose ids its point and its proof have.
 function reviewIds(findings, text) {
   let checks;
   try {
@@ -104,30 +153,14 @@ function reviewIds(findings, text) {
   } catch {
     return [];
   }
-  const nameOf = (check) => {
-    const { path: file, repository } = spelled(check);
-    return repository === undefined ? file : `${repository}: ${file}`;
-  };
-  const fileOf = (file) => {
-    const at = file.indexOf(': ');
-    return at < 0 ? nameOf({ path: file })
-      : nameOf({ repository: file.slice(0, at), path: file.slice(at + 2) });
-  };
   return [...new Set(findings.flatMap((one) => {
-    const there = typeof one.file === 'string'
-      ? checks.filter((check) => nameOf(check) === fileOf(one.file)) : [];
+    const there = checks.filter((check) => isFile(one.file, check));
     const ids = idsIn([one.point, one.proof]);
     return (there.length ? there
       : checks.filter((check) => ids.includes(check.criterion.toLowerCase())))
       .map((check) => check.criterion.toLowerCase());
   }))].sort();
 }
-
-// ownIds returns the ids of idsIn that texts have outside double quotes: quoted words can be
-// those of a comment, and an id in a comment lifts no locked check. wordsOf of lib/feedback.cjs
-// and agents/code-reviewer.md write such words in double quotes, with ' for each " in them.
-const ownIds = (texts) => idsIn(texts.filter((one) => typeof one === 'string')
-  .map((one) => one.replace(QUOTED, ' ')));
 
 // The factory takes the library of the core checks.
 module.exports = (lib) => {
@@ -208,7 +241,7 @@ module.exports = (lib) => {
   }
 
   // openCauses returns { ids, line } for each open blocking finding of the file beside
-  // inputs that names a criterion in its point, problem or fix, as ownIds finds it: the
+  // inputs that names a criterion in its point, problem, fix or file (namedIn, with locked): the
   // criteria, and a "Fix first:" line with its id, severity, source and point, in the order
   // of the file, at most MAX_FINDING_LINES of them, and one entry with the criteria of the
   // rest. A non-blocking finding is no cause: Build's developer may leave it. The file is
@@ -216,7 +249,7 @@ module.exports = (lib) => {
   // returns [] only when no such file exists. It throws Missing, so that the verb exits 3,
   // for a file that cannot be read or that readOpen refuses: a cause that the run cannot
   // read is no reason to go on with none.
-  function openCauses(io, inputs) {
+  function openCauses(io, inputs, locked) {
     if (typeof inputs !== 'string' || !inputs) return [];
     const file = path.join(path.dirname(path.resolve(inputs)), OPEN);
     const fix = 'End the run: it cannot read the open-findings.json that qory wrote.';
@@ -231,8 +264,8 @@ module.exports = (lib) => {
     }
     const data = lib.parseJson(text, OPEN);
     const found = lib.readOpen(data, OPEN, io.registry().finding_kinds, fix).findings
-      .map((one, at) => ({ ...one, ids: ownIds([data.findings[at].point,
-        data.findings[at].problem, data.findings[at].fix]) }))
+      .map((one, at) => ({ ...one, ids: namedIn([data.findings[at].point,
+        data.findings[at].problem, data.findings[at].fix], data.findings[at].file, locked) }))
       .filter((one) => one.state === 'open' && one.severity === 'blocking' && one.ids.length);
     const shown = found.slice(0, lib.MAX_FINDING_LINES).map((one) => {
       const where = one.file ? `, ${one.file}${one.line ? `:${one.line}` : ''}` : '';
@@ -244,18 +277,19 @@ module.exports = (lib) => {
       line: fixLine(`${rest.length} more findings in ${lib.fullQuote(file)}`) }] : shown;
   }
 
-  // openIds returns the criteria of openCauses of io and inputs.
-  const openIds = (io, inputs) => openCauses(io, inputs).flatMap((one) => one.ids);
+  // openIds returns the criteria of openCauses of io, inputs and locked.
+  const openIds = (io, inputs, locked) => openCauses(io, inputs, locked)
+    .flatMap((one) => one.ids);
 
   // pointCauses returns { ids, line } for each run_again point of the work item's newest
-  // verdict, as newestVerdict of the core checks finds it, that names a criterion, when that
-  // verdict is changes-requested and index.json of root lists its version with the stage id
-  // of the work item, else []: the criteria, and a "Fix first:" line as `fixes` of the core
-  // checks prints it. It reads the work item only inside the wall of a run, as walled of the
-  // core checks or io.walled reports it, through the cache of lib/lock-cache.cjs of the core
-  // checks; io.spawn replaces spawnSync, as for `fixes`. With every, it returns each
-  // run_again point, one that names no criterion with no ids.
-  function pointCauses(io, root, every = false) {
+  // verdict, as newestVerdict of the core checks finds it, that names a criterion
+  // (namedIn, with locked), when that verdict is changes-requested and index.json of root
+  // lists its version with the stage id of the work item, else []: the criteria, and a "Fix
+  // first:" line as `fixes` of the core checks prints it. It reads the work item only inside
+  // the wall of a run, as walled of the core checks or io.walled reports it, through the cache
+  // of lib/lock-cache.cjs of the core checks; io.spawn replaces spawnSync, as for `fixes`.
+  // With every, it returns each run_again point, one that names no criterion with no ids.
+  function pointCauses(io, root, every = false, locked = NO_LOCK) {
     if (!(io.walled || lib.walled)()) return [];
     let item;
     let verdict;
@@ -286,12 +320,13 @@ module.exports = (lib) => {
     }
     if (!listed) return [];
     return verdict.points.filter((one) => isObject(one) && one.action === 'run_again' &&
-      typeof one.text === 'string').map((one) => ({ ids: ownIds([one.text]),
+      typeof one.text === 'string').map((one) => ({ ids: namedIn([one.text], null, locked),
       line: fixLine(one.text) })).filter((one) => every || one.ids.length);
   }
 
-  // pointIds returns the criteria of pointCauses of io and root.
-  const pointIds = (io, root) => pointCauses(io, root).flatMap((one) => one.ids);
+  // pointIds returns the criteria of pointCauses of io, root and locked.
+  const pointIds = (io, root, locked) => pointCauses(io, root, false, locked)
+    .flatMap((one) => one.ids);
 
   // storedList returns the objects of the list key of the newest version of type in context,
   // or [] with no version.
@@ -356,6 +391,28 @@ module.exports = (lib) => {
     return Boolean(first) && first.resolution === 'accepted';
   }
 
+  // newestLock returns { number, data } of the newest lock in context, or null with no lock, or
+  // with one that does not count for its type (fits of lib/stored-locks.cjs).
+  function newestLock(io, context) {
+    const newest = context.newest('acceptance-lock', 'acceptance-lock.json');
+    if (!newest) return null;
+    const data = lib.parseJson(newest.text, `acceptance-lock version ${newest.number}`, 'checks');
+    return fits(io, data) ? { number: newest.number, data } : null;
+  }
+
+  // lockedChecks returns { checks, repositories } for namedIn: the checks of data, the document
+  // of the newest lock, or without it of the newest lock of root (newestLock), and the names,
+  // in lower case, of the repositories of the checks and of the folders of the run. With no
+  // lock that counts, it has none. A lock that cannot be read throws Missing.
+  function lockedChecks(io, root, verb, data = null) {
+    const lock = data === null ? newestLock(io, new lib.Context(root, 'check', io.home))
+      : { data };
+    if (!lock) return NO_LOCK;
+    const checks = lock.data.checks.filter(isObject);
+    return { checks, repositories: new Set([...checks.map((check) => spelled(check).repository),
+      ...starts.homeFolders(io, verb).map((one) => one.name)]) };
+  }
+
   // unfinished returns { ids, line } for the checks of a step checks that failed after the run
   // stored a lock, or []: the newest row checks of the build ledger of root that stands is
   // failed, and the newest lock, version number with the document data, is newer than the
@@ -378,14 +435,8 @@ module.exports = (lib) => {
     const rows = lib.standing(steps, starts.headsOf(io, 'step begin'))
       .filter((row) => row.id === 'checks');
     if (!rows.length || rows.at(-1).state !== 'failed' || accepted(io, rows.at(-1))) return [];
-    let lock = { number, data };
-    if (number === null) {
-      const newest = context.newest('acceptance-lock', 'acceptance-lock.json');
-      if (!newest) return [];
-      lock = { number: newest.number, data: lib.parseJson(newest.text,
-        `acceptance-lock version ${newest.number}`, 'checks') };
-      if (!fits(io, lock.data)) return [];
-    }
+    const lock = number === null ? newestLock(io, context) : { number, data };
+    if (!lock) return [];
     const done = Math.max(0, ...rows.filter((row) => row.state === 'done')
       .flatMap((row) => (Number.isInteger(row.lock) ? [row.lock]
         : (Array.isArray(row.pushed) ? row.pushed : []).filter((one) => isObject(one) &&
@@ -434,44 +485,51 @@ module.exports = (lib) => {
   // unfinishedIds returns the criteria of unfinished of io and root.
   const unfinishedIds = (io, root) => unfinished(io, root).flatMap((one) => one.ids);
 
-  // pickCauses returns { ids, line } for each fix point of the newest feedback of root that
-  // Build has not built, as `feedback points` lists them, and whose source is a member's
-  // answer that picks the second option of a record of a change about a criterion, when the
-  // kind of the record has rechecks: the member does not take the check as it is, such as
-  // "It isn't met yet" of a criterion already met. ids has the criterion of the record, its
-  // about.item, and line is the "Fix first:" line of the point. The cause ends with the done
-  // row fix:<id> of the point. A feedback or a build ledger that cannot be read throws
-  // Missing, so that verb exits 3.
-  function pickCauses(io, root, verb = 'step begin') {
+  // feedbackCauses returns { ids, line } for each fix point of the newest feedback of root that
+  // Build has not built, as `feedback points` lists them, and that is about a check, in one of
+  // two ways or both:
+  // - its source is a member's answer that picks the second option of a record of a change
+  //   about a criterion, when the kind of the record has rechecks: the member does not take
+  //   the check as it is, such as "It isn't met yet" of a criterion already met. ids has the
+  //   criterion of the record, its about.item;
+  // - its change, the words of the run, names a criterion (namedIn, with locked). Its quote
+  //   is never read: anyone can write a comment.
+  // line is the "Fix first:" line of the point. The cause ends with the done row fix:<id> of
+  // the point. A feedback or a build ledger that cannot be read throws Missing, so that verb
+  // exits 3.
+  function feedbackCauses(io, root, locked, verb = 'step begin') {
     const context = new lib.Context(root, 'check', io.home);
-    const data = lib.storedFeedback(context);
-    const fixes = data.points.filter((point) => point.sort === 'fix');
+    const { points, sources } = lib.storedFeedback(context);
+    let fixes = points.filter((point) => point.sort === 'fix');
     if (!fixes.length) return [];
     const done = new Set(lib.builtRows(ledgerSteps(context, root), starts.headsOf(io, verb))
       .map((step) => step.id));
+    fixes = fixes.filter((point) => !done.has(`fix:${point.id}`));
+    if (!fixes.length) return [];
     const questions = storedList(context, 'questions', 'questions');
-    const answers = lib.questionsOf(data.sources, questions);
+    const answers = lib.questionsOf(sources, questions);
     const kinds = lib.changeKindsOf(io.plugin, OWN_KINDS);
-    return fixes.filter((point) => !done.has(`fix:${point.id}`)).flatMap((point) => {
+    return fixes.flatMap((point) => {
       const answer = answers.get(point.source);
       const record = answer && questions.find((one) => one.id === answer.question);
       const kind = record && isObject(record.decision) &&
         kinds.find((one) => one.kind === record.decision.changed);
       const item = record && isObject(record.about) ? record.about.item : undefined;
-      if (!kind || kind.rechecks !== true || answer.option !== lib.changeSecond(kind).title ||
-        !idsIn([item]).includes(item)) return [];
-      return [{ ids: [item], line: fixLine(`${point.id}: ${point.change}`) }];
+      const picked = kind && kind.rechecks === true &&
+        answer.option === lib.changeSecond(kind).title && idsIn([item]).includes(item);
+      const ids = [...new Set([...(picked ? [item] : []),
+        ...namedIn([point.change], null, locked)])];
+      return ids.length ? [{ ids, line: fixLine(`${point.id}: ${point.change}`) }] : [];
     });
   }
-
-  // pickIds returns the criteria of pickCauses of io and root.
-  const pickIds = (io, root) => pickCauses(io, root).flatMap((one) => one.ids);
 
   // recordInput records the input causes of a step begin of the step checks, with io, the io
   // of the verb, in the artifact folder root, with inputs, the argument --inputs.
   function recordInput(io, root, inputs) {
-    record(root, io.env, 'input', [...openIds(io, inputs), ...pointIds(io, root),
-      ...pickIds(io, root), ...unfinishedIds(io, root)], true);
+    const locked = lockedChecks(io, root, 'step begin');
+    record(root, io.env, 'input', [...openIds(io, inputs, locked),
+      ...pointIds(io, root, locked), ...unfinishedIds(io, root),
+      ...feedbackCauses(io, root, locked).flatMap((one) => one.ids)], true);
   }
 
   // checking reports whether the session of env recorded its input causes in root: a session
@@ -482,7 +540,7 @@ module.exports = (lib) => {
   };
 
   return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
-    pointCauses, pickCauses, unfinished, unfinishedLine, inputIds, sessionOf, recordCall,
-    recordReview, reviewIds, calls };
+    pointCauses, feedbackCauses, lockedChecks, unfinished, unfinishedLine, inputIds, sessionOf,
+    recordCall, recordReview, reviewIds, calls };
 };
 Object.assign(module.exports, { FOLDER });
