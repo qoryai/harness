@@ -12,6 +12,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { MOST_PAGES } = require('./capture.cjs');
+
 module.exports = (lib) => {
   const { Missing, cut, isObject, parseJson, plainLine } = lib;
 
@@ -175,6 +177,13 @@ module.exports = (lib) => {
   const PAGE = /^pages-[1-9][0-9]?-[1-9][0-9]{1,3}\.png$/;
   const NO_PICTURE = 'No picture shows it.';
 
+  // stepsOf returns the rows of the newest build ledger in ledger, a Context or null.
+  function stepsOf(ledger) {
+    const newest = ledger ? ledger.newest('build-ledger', 'build-ledger.json') : null;
+    const data = newest ? parseJson(newest.text, `build-ledger version ${newest.number}`) : null;
+    return isObject(data) && Array.isArray(data.steps) ? data.steps.filter(isObject) : [];
+  }
+
   // byPages returns { state, proof } of a criterion with the check `Demo: <title>` on the fast
   // track, which records no demo: met with each picture of the version of screenshot pages that
   // the newest done step of implement-fast-track with commit that lists pages under pushed in
@@ -183,9 +192,7 @@ module.exports = (lib) => {
   // session with no commit, keeps them. Else not_met with NO_PICTURE: a change with no
   // picture goes back to Build. context has index.json, which lists the files of each version.
   function byPages(context, ledger, commit) {
-    const newest = ledger ? ledger.newest('build-ledger', 'build-ledger.json') : null;
-    const data = newest ? parseJson(newest.text, `build-ledger version ${newest.number}`) : null;
-    const steps = isObject(data) && Array.isArray(data.steps) ? data.steps.filter(isObject) : [];
+    const steps = stepsOf(ledger);
     const pages = (one) => (Array.isArray(one.pushed) ? one.pushed.filter((entry) =>
       isObject(entry) && entry.type === 'screenshot' && entry.name === 'pages').pop() : null);
     const step = steps.filter((one) => one.workflow === FAST_BUILD && one.state === 'done' &&
@@ -210,5 +217,39 @@ module.exports = (lib) => {
       : { state: 'person', text: UNSHOWN };
   }
 
-  return { MEDIA, RECORD_DEMOS, byDemo, byPages, failedScenarios, forPerson, personPages };
+  // pagesIn returns the address paths in text, such as /orders, in their order: each word that
+  // starts with /, without the quotes and brackets around it and the full stop after it.
+  const pagesIn = (text) => [...String(text || '').matchAll(/(?:^|[\s,(["'`])(\/[^\s,)\]"'`]*)/g)]
+    .map((match) => match[1].replace(/[.:;]+$/, '')).filter(Boolean);
+
+  // pagesDue returns { shown, due, paths } for live, the live approved criteria on the fast
+  // track. shown is each criterion with the check Demo or Person. due is those with no picture
+  // for commit, as byPages finds it: all of them with commit null, for a change that no commit
+  // has yet. paths is the pages to film, each once, at most MOST_PAGES, the criteria's pages
+  // first: a criterion names its page in words, so its address is the one in the title or the
+  // text of the criterion, then those of the line Pages: of the developer's reports of the
+  // steps small-change, oldest first, as they build the change that the criteria rest on. The
+  // pages of the steps of the points come after them. report is the report of the running
+  // step, or null, and heads is as standing of lib/feedback.cjs takes it. With no criterion in
+  // shown, paths has the pages of the reports, newest first.
+  function pagesDue(context, ledger, { live, commit, report, heads }) {
+    const shown = live.filter((one) => one.check === 'Person' || /^Demo: /.test(one.check));
+    const due = commit !== null && byPages(context, ledger, commit).state === 'met' ? [] : shown;
+    const steps = lib.standing(stepsOf(ledger), heads)
+      .filter((one) => one.workflow === FAST_BUILD);
+    const running = steps.findLast((one) => one.state === 'running');
+    const rows = steps.filter((one) => one.state === 'done');
+    if (report !== null) rows.push({ id: running ? running.id : null, report });
+    const listed = (some) => some.flatMap((one) =>
+      pagesIn((/^Pages:(.*)$/m.exec(one.report || '') || [])[1]));
+    const change = (one) => one.id === 'small-change';
+    const ordered = shown.length ? [...rows.filter(change), ...rows.filter((one) => !change(one))]
+      : rows.reverse();
+    const paths = new Set([...shown.flatMap((one) => pagesIn(`${one.check}\n${one.text}`)),
+      ...listed(ordered)]);
+    return { shown, due, paths: [...paths].slice(0, MOST_PAGES) };
+  }
+
+  return { MEDIA, RECORD_DEMOS, byDemo, byPages, failedScenarios, forPerson, pagesDue,
+    personPages };
 };

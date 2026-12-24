@@ -33,8 +33,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/simple-communication}, before you write a finding.
 
 The prompt contains the path of the input file, and for a work item with no acceptance
-criteria, the lines of that item. Read `qory.review_session` and
-`qory.start_artifacts` in it. `suite_result`, when it exists, is the path of
+criteria, the lines of that item, or the line "No criterion with the check Tests." Read
+`qory.review_session` and `qory.start_artifacts` in it. `suite_result`, when it exists, is the path of
 the file with the suite result. The working folder is empty; read the change in the
 read-only folder at `commit_folder`. `repositories`, when it exists, lists the other folders
 of the change, as `judging-findings` lists. The log of each locked check, which qory ran
@@ -69,7 +69,7 @@ These cases are no reason to stop:
 - With no `put_back` in the step manifest of the lock, qory wrote no `put-back.json`: go
   on, as `checking-tampering` lists.
 - With a line "No acceptance criteria.", there is no lock and no step result: go on, as
-  `checking-tampering` lists.
+  `checking-tampering` lists. The same holds with "No criterion with the check Tests."
 
 ## Expected output
 

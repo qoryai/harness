@@ -99,6 +99,16 @@
 //                         artifact folder and .qory are left as they are. With --folder
 //                         <name>, on the fast track only, the app is that of ## Commands in
 //                         <name>, started in the checkout of that folder, which is put back.
+//   film pages --due --inputs <path> [--report <file>]
+//                         takes no picture, on the fast track only. Its first line has each
+//                         approved criterion with the check Demo or Person that has no picture
+//                         for the commit of HEAD, "No picture yet: ac-1, ac-2.", all of them when
+//                         a checkout of the run has a change that no commit has; or "Pictured:
+//                         ac-1, ac-2."; or "No criterion with the check Demo or Person.". Its
+//                         last line has the pages to film, "Pages: /orders /settings" or "Pages:
+//                         none" (pagesDue of lib/demo-evidence.cjs). --report is the report of
+//                         the developer in the running step. It pulls the build ledger, and with
+//                         it index.json.
 //
 // A call takes one scenario, and ends within CALL_MS of lib/budget.cjs, 585 s: the runner ends
 // within RUN_BUDGET_MS, 535 s, 15 s more at the latest, and the encode takes ENCODE_MS, 35 s.
@@ -283,6 +293,7 @@ module.exports = (lib) => {
     writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
   const starts = startOf(lib);
+  const { pull } = lib.lockReader;
   const restorer = require('../lib/restore.cjs')(lib);
 
   // options returns { inputs, artifacts, folder, highlight, rest } of the arguments, each
@@ -1206,6 +1217,48 @@ module.exports = (lib) => {
     return one.status;
   }
 
+  // dueArgs returns { report } of the arguments of film pages --due after pages, or null for
+  // other arguments.
+  function dueArgs(given, args) {
+    const { value: report, rest } = takeValue(args, '--report');
+    return report !== null && rest.length === 1 && rest[0] === '--due' && given.inputs &&
+      given.artifacts === undefined && given.folder === undefined ? { report } : null;
+  }
+
+  // dueOf is film pages --due.
+  function dueOf(io, given, { report }) {
+    const verb = 'film pages';
+    if (starts.runTrack(io, verb) !== lib.TRACK_LISTS.track) {
+      throw new Missing('Give film pages --due only on the fast track.\nThe standard track ' +
+        'films its demo scenarios.');
+    }
+    const start = new Context(artifactFolder(starts.planIo(io, undefined,
+      starts.readStart(io.cwd, given.inputs, io.env))), 'check', io.home);
+    // A work item from before Explore wrote criteria on the fast track has none.
+    const launched = start.index && start.index.artifacts.some((one) =>
+      one.type === 'acceptance-criteria' && one.approved_version)
+      ? lib.launchCriteria(io, verb, 'any') : null;
+    const folders = ['.', ...starts.homeFolders(io, verb).map((one) => one.name)];
+    const changed = folders.some((name) => {
+      const work = git.checkout(Missing, { cwd: starts.homeFolder(io, name, verb).cwd,
+        env: io.env });
+      return work.changed.some((file) => !work.ignores.has(file));
+    });
+    const commit = git.head(git.top(Missing, io.cwd, io.env), io.env);
+    const context = new Context(pull(io, 'build-ledger', null, verb), 'check', io.home);
+    const { shown, due, paths } = lib.pagesDue(context, context, {
+      live: launched ? lib.liveIn(launched.text) : [], commit: changed ? null : commit,
+      report: report === undefined ? null
+        : readFile(path.resolve(io.cwd, report), 'the report of the developer'),
+      heads: starts.headsOf(io, verb) });
+    const ids = (list) => list.map((one) => one.id).join(', ');
+    io.out.write(due.length ? `No picture yet: ${ids(due)}.\n`
+      : shown.length ? `Pictured: ${ids(shown)}.\n`
+        : 'No criterion with the check Demo or Person.\n');
+    io.print([], `Pages: ${paths.join(' ') || 'none'}`);
+    return 0;
+  }
+
   // pagesOf takes the pictures of the pages that paths open.
   function pagesOf(io, paths, given) {
     const root = artifactFolder(io);
@@ -1285,7 +1338,8 @@ module.exports = (lib) => {
         'film record <scenario> --review <file> [--media <N>] [--film]',
         'film record <scenario> --class <class> --cause <text> [--step <N>]',
         'film steps [--highlight <colour>]', 'film result <scenario>',
-        'film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]'],
+        'film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]',
+        'film pages --due --inputs <path> [--report <file>]'],
       args: (io, what, rest) => {
         const given = options([what, ...rest].filter((one) => one !== undefined));
         if (given.problem) return given.problem;
@@ -1293,6 +1347,10 @@ module.exports = (lib) => {
         if (given.highlight !== undefined && first !== 'steps') return USAGE;
         if (given.film && !(given.rest.length === 1 && ID.test(first)) && first !== 'record') {
           return USAGE;
+        }
+        if (first === 'pages' && paths.includes('--due')) {
+          return dueArgs(given, paths) ? null
+            : 'Give film pages --due only --inputs and --report, each once, with a path.';
         }
         if (first === 'pages' ? paths.length > 0 : given.rest.length === 1 && ID.test(first)) {
           return null;
@@ -1317,6 +1375,9 @@ module.exports = (lib) => {
         if (first === 'result') return resultOf(io, paths[0]);
         if (first === 'record') {
           return recordOf(io, paths[0], { ...recordOptions(paths.slice(1)), film: given.film });
+        }
+        if (first === 'pages' && paths.includes('--due')) {
+          return dueOf(io, given, dueArgs(given, paths));
         }
         return first === 'pages' ? pagesOf(io, paths, given) : filmOf(io, first, given);
       },

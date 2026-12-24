@@ -507,11 +507,13 @@ feedback sorts the note into points of feedback, and Build runs the loop of the 
 from round 1. `implement-fast-track` reads the open points with `feedback points`, and
 builds each as a step `fix:p<N>` of the build ledger, which closes the point until a later
 revert of a switch to Standard takes the change back
-(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:119-126`). With the change built
-and no open point or finding, such as after a note that sorts into no point, the session
-starts no agent. It pushes nothing, unless the newest feedback has a request outside the
-fast track that the newest build report lacks: then it pushes the build report with that
-request under `## Left out` (`:53-56`).
+(`skills/workflow-implement-fast-track/SKILL.md:47-52`, `:126-133`). With the change built
+and no open point, finding or missing picture, such as after a note that sorts into no
+point, the session starts no agent. It pushes nothing, unless the newest feedback has a
+request outside the fast track that the newest build report lacks: then it pushes the build
+report with that request under `## Left out` (`:53-62`). When only the picture of a
+criterion is missing, the session takes it in a new pass of `small-change`, and starts no
+developer (`:58-60`, `:135-143`).
 
 ## The fast track
 
@@ -551,7 +553,7 @@ is `{track: fast-track}`.
   checks. `implement-fast-track` keeps them: its proof leaves out each locked check that the
   change adds with the bytes of the lock
   (`skills/running-a-software-workflow/lib/proof.cjs`, `lockedAdds`), and it runs them with
-  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:92-98`).
+  `run locked` before `freeze` (`skills/workflow-implement-fast-track/SKILL.md:99-105`).
   Analyze feedback has no track condition: on the fast track, it sorts a member's note into
   points before `implement-fast-track` reads them.
 - When no run stored a required output of Build, Qory Apiary runs another round of the last
@@ -643,10 +645,10 @@ holds them.
   requests").
 - `implement-fast-track` makes the change in each folder that `## Track` names, and runs
   `run lint`, `run build` and `freeze` with `--folder <name>` for each such folder. It takes
-  the pictures of the first folder with a screen file, with `film pages --folder`. `prove`,
-  `report-build --fast` and the check of `pull-request` prove each folder, and a folder with
-  no commit passes while another one has a commit
-  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:89-98`, `:151-152`,
+  the pictures of the folder whose section of the proposal has the `serve` row, with `film
+  pages --folder`. `prove`, `report-build --fast` and the check of `pull-request` prove each
+  folder, and a folder with no commit passes while another one has a commit
+  (`skills/workflow-implement-fast-track/SKILL.md:36-38`, `:96-105`, `:169-178`,
   `skills/running-a-software-workflow/lib/proof.cjs:554-583`). The developer and the
   reviewer of the fast track read such a file in its folder.
 - `verify-implementation` lists and diffs the change of every folder, and its walkthrough

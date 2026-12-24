@@ -1207,7 +1207,8 @@ module.exports = (lib) => {
   // a run, with no inputs.json in the home, and for a run with no launch snapshot, whose
   // qory.start_artifacts is "" or missing. Anything else that it cannot read, or two versions
   // that differ, throws Missing for verb. With noLock, as for matrix --no-lock, it reads no
-  // lock, and a live criterion with the check Tests asks for the lock's version.
+  // lock, and a live criterion with the check Tests asks for the lock's version, unless noLock
+  // is 'any'.
   function launchCriteria(io, verb, noLock = false) {
     const starts = require('./start.cjs')(lib);
     const qory = starts.homeQory(io, verb);
@@ -1265,11 +1266,11 @@ module.exports = (lib) => {
     const read = readFile(text, `acceptance-criteria version ${version.number} of the launch ` +
       'snapshot').replace(/\r\n?/g, '\n');
     const tested = liveIn(read).find((criterion) => criterion.check === 'Tests');
-    if (number === null && tested && noLock) {
+    if (number === null && tested && noLock === true) {
       throw new Missing('Pass --version the approved acceptance-lock version.',
         [`${tested.id} has the check Tests, so the criteria have a lock.`]);
     }
-    if (number === null && tested) {
+    if (number === null && tested && !noLock) {
       throw unknown('inputs.json has no qory.step_results, the results of the lock that qory ran');
     }
     return { number: version.number, text: read };

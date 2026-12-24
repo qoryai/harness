@@ -60,7 +60,8 @@ One case of a missing `put-back.json` is no reason to stop: `step_manifest` of t
 no `put_back`. Skip step 3 of the review, and do the other steps.
 
 With a line "No acceptance criteria." in the prompt, there is no lock and no step result:
-read neither, and do only step 6.
+read neither, and do only step 6. With a line "No criterion with the check Tests." there is
+neither too: do only steps 6, 7 and 8.
 
 ## The area
 

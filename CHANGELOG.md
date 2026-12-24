@@ -4882,6 +4882,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The fast track takes the picture of each criterion with the check `Demo` or `Person` that
+  has none on the current commit, also when no screen rule matches a changed file or when the
+  change is already there. `film pages --due` lists these criteria and their pages. With only
+  a picture missing, Build starts no developer.
+- The review of a verification can finish when no criterion has the check `Tests`. `matrix
+  --tests` tells the two reviewers so, and they need no lock and no step results.
 - `feedback points` and `feedback open`, `changes` and `step begin` pull an older version that
   they compare by its number, as the end check does. A plain pull fetches one version of a
   type, so `feedback points` stopped with "Pull the artifacts again." on the criteria before
