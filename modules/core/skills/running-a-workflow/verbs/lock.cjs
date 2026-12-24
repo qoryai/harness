@@ -780,18 +780,20 @@ function verifyLock(io, def, number) {
 // changedFiles returns the finding of each listed file of lock, as readLock returns it, that
 // the working folder lacks, that cannot be read, or whose bytes differ from the lock. again
 // is the step that runs the check again, such as `verify again`, and verb the command that
-// a line about the working folder names, such as `run locked` of another module.
-function changedFiles(io, def, lock, again, verb = 'lock --verify') {
+// a line about the working folder names, such as `run locked` of another module. fix returns the
+// first line for the short path of a missing or changed file.
+function changedFiles(io, def, lock, again, verb = 'lock --verify',
+  fix = (file) => `Restore ${file}.`) {
   const { what, files } = lock;
   const { found, problems } = hashes(workingFolder(io, def, verb), files, {
-    missing: (file) => `Restore ${briefPath(file)}.\n${what} locks ${shownPath(file)}, and it ` +
+    missing: (file) => `${fix(briefPath(file))}\n${what} locks ${shownPath(file)}, and it ` +
       'is missing.',
     unreadable: (file) => `Make ${briefPath(file)} readable, then ${again}.\n` +
       `${shownPath(file)} cannot be read.`,
   });
   for (const [one, hash] of found) {
     if (hash !== one.entry.sha256) {
-      problems.push(`Restore ${briefPath(one)}.\nThe bytes of ${shownPath(one)} differ from ` +
+      problems.push(`${fix(briefPath(one))}\nThe bytes of ${shownPath(one)} differ from ` +
         `${what}.`);
     }
   }

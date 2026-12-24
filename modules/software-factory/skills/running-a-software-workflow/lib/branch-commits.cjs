@@ -5,7 +5,9 @@
 // base, nor do preflight, demo run and film, which start the serve command of the plan, and
 // lock takes each new check with "not_run": "branch-commits" in place of failed_with: its first
 // run is in Verify. Each stop sets alone: the input was read, so checks.cjs adds no line that
-// says it could not be.
+// says it could not be. A stop of a workflow that the list names sets expected too: the skill
+// of that workflow says what to do on it, so run prints it and exits 0. No other workflow
+// gets an expected stop, because its session reads exit 0 as a check that ran.
 //
 // The rule reads $QORY_HARNESS_HOME/inputs.json (lib/start.cjs, homeQory), and the build ledger
 // that resume wrote, never git:
@@ -144,7 +146,8 @@ module.exports = (lib) => {
   const branchState = (io, verb) => stateOf(starts.homeQory(io, verb), io.cwd, () => built(io));
 
   // stopOff throws the Missing of verb, a key of FIXES, with alone set, when the rule applies
-  // to the session of io and the session is off the base. A session whose inputs.json has
+  // to the session of io and the session is off the base. expected is true when the list has
+  // the name of the workflow, and false when the workflow has no name. A session whose inputs.json has
   // qory.step_results under a workflow with no name gets UNNAMED, with verb in it: film,
   // preflight, demo run and each kind of run reach the stop there, since such a session is
   // no review session.
@@ -156,6 +159,7 @@ module.exports = (lib) => {
       : FIXES[verb];
     const error = new Missing(fix, [cause(state)]);
     error.alone = true;
+    error.expected = state.named;
     throw error;
   }
 

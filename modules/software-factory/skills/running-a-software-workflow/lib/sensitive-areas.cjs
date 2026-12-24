@@ -8,7 +8,7 @@
 // The base of a folder is the tree of its qory.branch_base: where the work branch was cut from
 // the target's history, or the base's head after a merge of the base with no conflict. After a
 // merge of the base with conflicts, qory.merge_start, it is the head of the base that the merge
-// took in, when that is newer (git.baseMerge). The trees give the change of the branch, also
+// took in, when that is newer (git.baseCommit). The trees give the change of the branch, also
 // in a checkout with no history. matrix writes the areas to the verification and its record;
 // report-build lists their files in the text of the pull request.
 // shortcut: a path under .qory counts as any other path; replace it when one is seen there.
@@ -37,9 +37,8 @@ module.exports = (lib) => {
   // head of the base of merge when the merge took in a base newer than branchBase, else the
   // tree of branchBase. A checkout that lacks it throws the fault, with where, the folder.
   function baseTree(io, dir, { branchBase, merge }, where) {
-    const merged = git.baseMerge(dir, io.env, merge);
-    const from = merged && git.git(dir, ['merge-base', '--is-ancestor', branchBase.commit,
-      merged.tip], { env: io.env }).status === 0 ? merged.tip : branchBase.tree;
+    const base = git.baseCommit(dir, io.env, { branchBase, merge });
+    const from = base === branchBase.commit ? branchBase.tree : base;
     if (git.git(dir, ['cat-file', '-e', `${from}^{tree}`], { env: io.env }).status !== 0) {
       throw fail(`The checkout${where} lacks ${from.slice(0, 12)}, where the work branch was ` +
         'cut');

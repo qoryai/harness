@@ -75,8 +75,13 @@ reviewer and the questions writer.
      quotes, such as `AC-4, "Each customer gets a corrected reply"`. While the text or the
      `fix` has more than 500 characters, cut the quote to its first 8 words and "...".
 3. Run `step begin checks write-acceptance-checks` with the `acceptance-criteria.json` and
-   the build plan of step 2, or on the fast track the `proposal.md`, as its files. With
-   "Replay checks", start no agent, push nothing, and go to "The end".
+   the build plan of step 2, or on the fast track the `proposal.md`, as its files. When
+   `changes` printed "Causes of the run:", write that line and the "Fix first:" lines under
+   it to `<folder>/.notes/check-causes.txt`. After them, for each entry of `inputs` of
+   `work-item show` whose `from` is `return`, in their order, write the line `Went back: <id>`,
+   with the `id` of its `version`. Add this file to the files, so that a new cause or a new
+   return runs a done step again. With "Replay checks", start no agent, push nothing, and go
+   to "The end".
 4. Write the check paths of step 2, then its other Files, to
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
    `--files <that file> --ranked`.
@@ -91,7 +96,9 @@ reviewer and the questions writer.
    paths of their rows, and the lines "Changed:", "Added:", "Removed:", "Causes of the run:"
    with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted. Write
    to `acceptance-check-writer-files.txt` only the check paths, then the Files, of the rows
-   that list a criterion of "Checks to write:".
+   that list a criterion of "Checks to write:". After a blocking finding of the check
+   reviewer on a check, each criterion with a check in the same file counts as one of
+   "Checks to write:" for the rest of the session, also with no such line.
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When its last line
    starts with "Checked", start the writer with every line that it printed, quoted, at most
    twice, and run `scope` again. When its last line still starts with "Checked", end as
@@ -177,19 +184,21 @@ Each locked check must fail on the start commit, unless the lock has it with
 
 1. Run `<skill folder>/checks.cjs run locked --inputs <inputs>`. In change mode, run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` with the criteria
-   of "Checks to write:" instead, and with no such line, go to step 10. A check is right
-   when no line names its criterion, or when it is green with the line "Keep the check of
-   <criterion>: it passed, and it is locked as already met on the start commit." Every
-   other result is wrong. When the call exits with 1 and a line other than the last two
-   names no criterion, each check of the call is wrong. For a check that is right and green,
-   record its criterion before step 10, as "A change an agent made" of
-   `running-a-software-workflow` lists for the kind `already_met`, none on a change
-   request.
+   of "Checks to write:" instead, and with no such line, go to step 10. When the first line
+   of the call is "Run no check on this checkout: Verify runs the locked checks first.", no
+   check ran: go to step 10. The findings of the call stand before the line "The output and
+   the record are in"; an indented line is part of the finding above it. A check is right
+   when no finding names its criterion, or when it is green with the line "Keep the check of
+   <criterion>: it passed, and it is locked as already met on the start commit." Every other
+   result is wrong. When the call exits with 1 and a finding names no criterion, each check
+   of the call is wrong.
+   For a check that is right and green, record its criterion before step 10, as "A change an
+   agent made" of `running-a-software-workflow` lists for the kind `already_met`, none on a
+   change request.
    When `step end checks done` prints "Write the check of <criterion> again, then end the
    step again.", do "A locked check that does not fail" for that check.
-   When it exits with 3 and its first line is "Run no check on this checkout: Verify runs
-   the locked checks first.", go to step 10. With any other exit with 3, or a last line
-   that starts with "Ran no locked check", end as "Failures" lists.
+   With exit 3, or a last line that starts with "Ran no locked check", end as "Failures"
+   lists.
 2. With no wrong check, go to step 10. Otherwise run
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` once more, with
    the criterion of each wrong check. For each check that is wrong again, do "A locked

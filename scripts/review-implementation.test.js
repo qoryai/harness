@@ -1491,8 +1491,8 @@ test('go-back records one go_back point when the acceptance checks were lost', (
   const result = goBack(made);
   assert.equal(result.status, 0, result.out + result.err);
   assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')),
-    [{ text: 'The approved acceptance checks were lost.', action: 'go_back' }]);
-  assert.deepEqual(result.lines, ['The approved acceptance checks were lost.',
+    [{ text: 'The acceptance checks must be written again.', action: 'go_back' }]);
+  assert.deepEqual(result.lines, ['The acceptance checks must be written again.',
     'Start no reviewer: the run recorded changes-requested with that point.']);
   // The line quoted inside a sentence is no cause.
   const quoted = builtWork([{ id: 'deliverable:d-1', state: 'failed', report: 'It exited 3 ' +
@@ -1526,6 +1526,29 @@ function storeLock(made, check, lock) {
   fs.writeFileSync(path.join(made.w.artifacts, 'index.json'), JSON.stringify(index));
 }
 
+test('a finding that asks to write a locked check again sends Build back', () => {
+  // Catches: a step that asks for a change to the build plan, which cannot change a locked
+  // check, so the finding has no way out of Build.
+  const changing = oneLine(section(skill('changing-code'), 'The paths you change'));
+  const line = /In a step `fix:f<N>`, a `Fix first:` finding can name a criterion, such as `ac-4`, outside double quotes, and ask to write its locked check again\. Then change no file\. While the check has the problem, report `(Blocked: [^`]+)`\. Once it was written again without the problem, report `(Reply: fixed: [^`]+)`\./
+    .exec(changing);
+  assert.ok(line, changing);
+  // The line of the skill, in the row of the fix, gives the point.
+  const stop = { id: 'fix:f3', state: 'failed', severity: 'blocking', report: `Change: none\n${
+    line[1]}\nblocked\n` };
+  const made = builtWork([stop]);
+  assert.deepEqual(goBack(made).lines, ['The acceptance checks must be written again.',
+    'Start no reviewer: the run recorded changes-requested with that point.']);
+  // After the return, the reply of the next session ends the step, and the reviewers judge it.
+  const after = builtWork([stop, { id: 'fix:f3', state: 'done', session: 3, report: line[2] }],
+    '4');
+  assert.match(goBack(after).lines[0], /^Go on: /);
+  says(skill('workflow-implement-plan'), 'with "The build stopped at the step <id>, because ' +
+    'the acceptance checks must be written again." as the last sentence.');
+  says(skill('workflow-plan-implementation'), 'what the plan must change, but "The ' +
+    'acceptance checks must be written again.", which needs no change to the plan');
+});
+
 test('go-back records one go_back point when no lock of the approved criteria counts', () => {
   const on = 'Go on: the last implement-plan session of this run reported no change that the ' +
     'plan must make.';
@@ -1538,8 +1561,8 @@ test('go-back records one go_back point when no lock of the approved criteria co
     const result = goBack(made);
     assert.equal(result.status, 0, result.out + result.err);
     assert.deepEqual(JSON.parse(read(made.w.artifacts, '.reports', 'go-back.json')),
-      [{ text: 'The approved acceptance checks were lost.', action: 'go_back' }]);
-    assert.deepEqual(result.lines, ['The approved acceptance checks were lost.', RECORDED]);
+      [{ text: 'The acceptance checks must be written again.', action: 'go_back' }]);
+    assert.deepEqual(result.lines, ['The acceptance checks must be written again.', RECORDED]);
   }
   // A lock that counts goes on, and so do criteria with no Tests criterion, which get no lock,
   // and a withdrawn lock, which stops the next Build for a member, so going back would repeat.

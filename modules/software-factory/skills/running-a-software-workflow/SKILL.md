@@ -298,8 +298,9 @@ sentence without its full stop, or the answer. The kinds:
   first 20 words and "...".
 
 Push the questions, then run `step end`.
-Record a changed check or a criterion already met that the end check finds, and run `end`
-again; after a line "Run `qory artifact pull", run that command, then `end` again.
+Record a changed check or a criterion already met that `check questions` or the end check
+finds, and run that check again; after a line "Run `qory artifact pull", run that command
+first.
 
 ## A blocked answer
 

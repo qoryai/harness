@@ -3206,6 +3206,36 @@ function serveCalls() {
     ['film pages', ['film', 'pages', '/', '--artifacts', pinned], 'record-demos']] };
 }
 
+test('preflight, demo run and film pages put back a tracked file that the app changes', () => {
+  // Catches: a block that a dev server adds to AGENTS.md, for which freeze refuses the step.
+  const { here } = serveCalls();
+  const git = (...args) => childProcess.execFileSync('git', ['-C', here.dir, '-c', 'user.name=t',
+    '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' });
+  fs.writeFileSync(path.join(here.dir, 'AGENTS.md'), 'one\n');
+  git('add', 'AGENTS.md', 'app');
+  git('commit', '-q', '-m', 'start');
+  const pinned = pinnedPlan(['App address: `http://127.0.0.1:4911/`'], 'node app/server.cjs');
+  demoScript(here.root);
+  // A runner in place of the replay program: the app that it starts writes AGENTS.md.
+  const runner = path.join(tmp, `writes-${++folders}.cjs`);
+  fs.writeFileSync(runner, `const fs = require('fs');
+    const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
+    if (spec.serve) fs.appendFileSync(spec.serve.cwd + '/AGENTS.md', 'two\\n');
+    fs.writeFileSync(spec.resultFile, JSON.stringify({ part: 'the browser', app: { started: true },
+      signIns: (spec.setups || []).map(() => ({ ok: true })),
+      runs: (spec.runs || []).map(() => ({ ok: true, capture: { files: ['a'], sizes: [] } })) }));`);
+  const deps = { cwd: here.dir, artifacts: [here.root], preflight: { runner } };
+  for (const argv of [['preflight'], ['demo', 'run', 'scenario-1'], ['film', 'pages', '/']]) {
+    const got = call([...argv, '--artifacts', pinned], deps);
+    assert.equal(got.status, 0, `${argv}: ${got.out}${got.err}`);
+    const lines = got.out.trim().split('\n');
+    assert.deepEqual(lines.slice(-4, -2), ['Leave this file as it is: it changed during this ' +
+      'check and was put back.', '  "AGENTS.md"'], `${argv}: ${got.out}`);
+    assert.equal(fs.readFileSync(path.join(here.dir, 'AGENTS.md'), 'utf8'), 'one\n');
+    assert.equal(git('status', '--porcelain', 'AGENTS.md'), '');
+  }
+});
+
 const NO_ADDRESS = 'Add the line "App address: <url>" to ## Summary of the build plan, then ' +
   'push it.';
 

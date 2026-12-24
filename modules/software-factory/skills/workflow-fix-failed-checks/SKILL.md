@@ -75,9 +75,11 @@ on. The `note` names the failed checks.
    fixed. When one exits with 1, run `git reset -q <head>`, never
    with `--hard`.
 
-With `blocked`, a red call, or no change to commit, do "A check that stays failing". With
-2 or 3 from a call, end as "Failures" lists. A call is red when it exits with 1, or when its
-last line says red.
+With `blocked`, a red call, a call whose last line says "not run", or no change to commit, do
+"A check that stays failing". With 2 or 3 from a call, end as "Failures" lists. A call is red
+when it exits with 1, or when its last line says red. A `run targeted` that says "not run" is
+not red and not green: each of its tests was skipped before the change too, and the
+developer's report names their files.
 
 ## A check that stays failing
 
@@ -85,8 +87,8 @@ When the checkout has a change, run
 `git stash push --include-untracked -- ':/' ':!/[.]qory/*'`. A commit of an earlier fix
 stays. Keep one point, with the check's name as `<Check>`:
 
-- With no call, not in the report, or at its time limit: "<Check> fails, but the run could
-  not run it."
+- With no call, not in the report, at its time limit, or with "not run" in step 5 of "The
+  order of the run": "<Check> fails, but the run could not run it."
 - Green in step 5 of "The order of the run": "<Check> fails, but passed when the run ran
   it."
 - For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later

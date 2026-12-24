@@ -1,9 +1,13 @@
 // The supervisor of one command of a check, which lib/runner.cjs starts with node and waits
-// for. It reads { command, paths, args, cwd, limitMs, log, proc } as JSON on stdin, runs
+// for. It reads { command, paths, args, cwd, limitMs, log, proc, interrupt } as JSON on stdin, runs
 // `sh -c '<command> "$@"' sh <paths>`, or with args `sh -c '<command>' sh <args>`, so that the
 // command reads args as $1, $2 and on, in a new process group, with stdout and stderr in the
 // file log, and stops the whole group at limitMs: SIGTERM, then SIGKILL 5 seconds later. When
 // the command exits, it stops what the command left running in the group.
+//
+// With interrupt true, the group first gets SIGINT at limitMs, as Ctrl+C sends it, and up to 5
+// seconds to end, so that a test tool writes its result file. SIGTERM comes after that. A shell
+// that ends on SIGINT before the test tool does not shorten this time.
 //
 // A process that calls setsid leaves the group. So the command runs with the variable MARK
 // set to a random value, which its child processes inherit, and when the command exits or
@@ -112,6 +116,8 @@ function main() {
   let child;
   let timedOut = false;
   let stoppedAt = null;
+  let interruptedAt = null;
+  let interrupting;
   let done = false;
   const stop = (signal) => {
     if (!child || !child.pid) return;
@@ -119,6 +125,14 @@ function main() {
       process.kill(-child.pid, signal);
     } catch {
       // The group has no process left.
+    }
+  };
+  const running = () => {
+    try {
+      process.kill(-child.pid, 0);
+      return true;
+    } catch {
+      return false;
     }
   };
   // sweep stops the marked processes, SIGTERM first and SIGKILL once the grace from the
@@ -158,20 +172,33 @@ function main() {
     cwd: spec.cwd, detached: true, stdio: ['ignore', out, out],
     env: commandEnv(process.env, value),
   });
-  const timer = setTimeout(() => {
-    timedOut = true;
+  const terminate = () => {
     stoppedAt = Date.now();
     stop('SIGTERM');
     marks.signal(marks.marked(), 'SIGTERM');
     setTimeout(() => stop('SIGKILL'), GRACE).unref();
+  };
+  const timer = setTimeout(() => {
+    timedOut = true;
+    if (!spec.interrupt) {
+      terminate();
+      return;
+    }
+    interruptedAt = Date.now();
+    stop('SIGINT');
+    interrupting = setTimeout(terminate, GRACE);
   }, spec.limitMs);
   child.on('error', (error) => {
     clearTimeout(timer);
     report({ exit: null, signal: null, error: String(error.code || error.message),
       escaped: 0 });
   });
-  child.on('exit', (code, signal) => {
+  child.on('exit', async (code, signal) => {
     clearTimeout(timer);
+    clearTimeout(interrupting);
+    if (interruptedAt !== null && stoppedAt === null) {
+      while (running() && Date.now() < interruptedAt + GRACE) await sleep(POLL);
+    }
     stop('SIGKILL');
     const ended = signal || signalOf(code);
     sweep().then((escaped) => report({ exit: ended ? null : code, signal: ended, error: null,

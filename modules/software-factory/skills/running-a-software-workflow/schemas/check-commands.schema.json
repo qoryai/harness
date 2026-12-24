@@ -78,6 +78,17 @@
         "pattern": "^(?=.*(?<!\\$)\\{(?:file|classname|name)\\})(?!.*(?<![$\\\\])\\{(?:path|folder)\\})[^|`]+$",
         "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
       },
+      "passed_file": {
+        "description": "A regular expression that matches the line of the output that the tool prints for a test file when each of its tests passed, with the path of the file as group 1. When a run is stopped at its limit, its finding lists these files. Leave it out for a tool that prints no such line, and for a row with unrun_listed. Only targeted has it.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/line"
+      },
+      "unrun_listed": {
+        "description": "true when the tool, stopped with SIGINT, writes a result file that also lists each test that did not run, as skipped. A run that reaches its limit then stops with SIGINT first, and its finding lists the files whose tests all passed. Leave it out for a tool that lists only the tests that ran. Only targeted has it.",
+        "const": true
+      },
       "address": {
         "description": "The address of the app after the command starts it, in the form that the address of the demo surface of the stack sets: an http or https URL for url, none for none, a match of its pattern for pattern. Only serve has it.",
         "type": "string",
@@ -140,6 +151,12 @@
               "not": {}
             },
             "rerun": {
+              "not": {}
+            },
+            "passed_file": {
+              "not": {}
+            },
+            "unrun_listed": {
               "not": {}
             }
           }

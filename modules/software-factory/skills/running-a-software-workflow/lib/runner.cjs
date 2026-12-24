@@ -19,6 +19,7 @@ const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { stripVTControlCharacters } = require('node:util');
 
 const { MOST } = require('./limits.cjs');
 const { setting } = require('./repository-settings.cjs');
@@ -28,12 +29,12 @@ const SUPERVISOR = path.join(__dirname, 'supervise.cjs');
 // The cap of a Bash call of Claude Code, BASH_MAX_TIMEOUT_MS, which qory sets, and the
 // reserve before it: every command of a call stops RESERVE_MS before the cap, so the verb
 // still writes its record and its red line. The wait for the supervisor adds WAIT_MS to
-// the limit of its command, so that the supervisor, which stops the command with SIGTERM
-// and 5 seconds later SIGKILL, stops it first; the wait ends within the reserve, so the
-// reserve covers both.
+// the limit of its command, so that the supervisor, which stops the command with SIGINT for
+// some test tools, 5 seconds later SIGTERM and 5 seconds later SIGKILL, stops it first; the
+// wait ends within the reserve, so the reserve covers both.
 const CAP_MS = 60 * 60 * 1000;
 const RESERVE_MS = 60 * 1000;
-const WAIT_MS = 10 * 1000;
+const WAIT_MS = 15 * 1000;
 // The most files, or tests with a rerun template, that run once more alone, and the most bytes
 // of a result file that the check reads.
 const MAX_RERUNS = 10;
@@ -107,10 +108,11 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
 
   // execute runs command with paths, or with args as its positional parameters, in cwd for at
   // most limitMs, with its output in log, as lib/supervise.cjs takes them. proc replaces
-  // /proc, the process table that the supervisor reads, only in a test.
-  function execute({ cwd, command, paths, args, limitMs, log, env, proc }) {
+  // /proc, the process table that the supervisor reads, only in a test. With interrupt true, a
+  // command that reaches limitMs gets SIGINT first.
+  function execute({ cwd, command, paths, args, limitMs, log, env, proc, interrupt }) {
     const ran = childProcess.spawnSync(process.execPath, [SUPERVISOR], {
-      input: JSON.stringify({ command, paths, args, cwd, limitMs, log, proc }), env,
+      input: JSON.stringify({ command, paths, args, cwd, limitMs, log, proc, interrupt }), env,
       encoding: 'utf8',
       timeout: limitMs + WAIT_MS, killSignal: 'SIGTERM',
     });
@@ -135,12 +137,17 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     }
   }
 
+  // freshOf returns after, the stamp of a file after a run, or null when the run did not write it.
+  const freshOf = (before, after) => (after &&
+    (!before || after.time !== before.time || after.sha256 !== before.sha256) ? after : null);
+
   // The finding of each fault of a run, each a list of the entries of a record with its fix
   // first: planWords for the command of a kind, with key the key of its limit and file the
   // file of its row on the fast track, proposal.md, or null for the build plan, and
   // lockedWords for the command of a locked check, which the session cannot change. An entry
   // may have more lines: the fix on the first line, and the cause on the lines after it.
-  // A limit of MOST minutes cannot be raised, so the first line for it is another step.
+  // A limit of MOST minutes cannot be raised, so the first line for it is another step. A
+  // targeted run asks for fewer files first, but with alone true, a run of one file, it cannot.
   const raise = (key) => setting('command_limits_minutes', `/${key}`);
   // The reason when the command ran until the reserve before the cap of the Bash call.
   const CAPPED = `The script stopped it ${RESERVE_MS / 1000} seconds before the cap of the ` +
@@ -150,15 +157,16 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     'command still ran after SIGKILL, so the check is red.';
   const ranPast = (minutes) => `It ran past its limit of ${minutes} minutes and was stopped` +
     `${minutes >= MOST ? ', the most that qory.yaml allows' : ''}.`;
-  const planWords = (name, { key = KEYS(name), file: planFile = null } = {}) => ({
+  const FEWER = 'Give run targeted fewer files';
+  const faster = (name, alone) => (name !== 'targeted'
+    ? `Split the ${name} command into faster commands.`
+    : `${alone ? 'Make' : `${FEWER}, or make`} the targeted command faster.`);
+  const planWords = (name, { key = KEYS(name), file: planFile = null, alone = false } = {}) => ({
     timeout: (minutes) => [minutes < MOST
-      ? `Make the ${name} command faster, or raise ${raise(key)}.`
-      : `${name === 'targeted' ? 'Give run targeted fewer paths, or make' : 'Split'} the ` +
-        `${name} command${name === 'targeted' ? ' faster' : ' into faster commands'}.`,
-    ranPast(minutes)],
-    capped: () => [name === 'targeted'
-      ? 'Give run targeted fewer paths, or make the targeted command faster.'
-      : `Split the ${name} command into faster commands.`, CAPPED],
+      ? `${name === 'targeted' && !alone ? FEWER : `Make the ${name} command faster`}, or ` +
+        `raise ${raise(key)}.`
+      : faster(name, alone), ranPast(minutes)],
+    capped: () => [faster(name, alone), CAPPED],
     error: (why) => ['Start the session again, and report a fault of the harness if it repeats.',
       `The ${name} command could not start (${why}).`],
     missing: (exit) => [`Install the tool that the ${name} command needs` +
@@ -183,6 +191,15 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       'tell the tests of the check from the other tests of its folder.'],
     skipped: (count) => [`Remove the skip from ${count === 1 ? 'the skipped test' :
       `the ${count} skipped tests`}, or end the step as failed.\nA skipped test is red.`],
+    // The skipped tests that a run on the start commit could not judge: late when no time was left.
+    uncompared: (count, late) => {
+      const what = `${count === 1 ? '1 skipped test' : `${count} skipped tests`} could not be ` +
+        'compared with the start commit';
+      return [late ? `${alone ? 'Make the targeted command faster' : FEWER}: ${what}.\nNo time ` +
+        'was left for the run there. A skipped test is red.'
+        : 'Remove each skip that the work added, or end the step as failed.\n' +
+        `${what}: the run there was not green. A skipped test is red.`];
+    },
     notRun: (file, count, why) => [`Fix the failure in ${file}, then run ${name} again.\n` +
       `${count === 1 ? 'Its skipped test' : `Its ${count} skipped tests`} did not run after a ` +
       `failure in the file${why ? `: ${why}` : ''}.`],
@@ -272,19 +289,28 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // as one text.
   const found = (findings) => ({ findings, reasons: findings.flat() });
 
-  // judge returns { state, findings, reasons, counts, unknown } for one run of a command with a
-  // result file of format: green or red, with the finding of words for each reason, each fix
+  // tally returns the Map of each of keys with its number of times.
+  const tally = (keys) => {
+    const found = new Map();
+    for (const key of keys) found.set(key, (found.get(key) || 0) + 1);
+    return found;
+  };
+
+  // judge returns { state, findings, reasons, counts, unknown, skips } for one run of a command
+  // with a result file of format: green or red, with the finding of words for each reason, each fix
   // first. unknown is true for a red with no result of the tests: an exit that exitReason
   // finds, no reader, no fresh Result file, no suite in it, a mismatch, a testcase with no file
   // under only, zero tests or a skipped test.
   // With only, a test of a file path, the run is judged by the testcases whose file only
   // accepts, and its exit status counts for nothing, since the other tests of the run decide
   // it too: a testcase with no file makes the run red with unnamed set, as no testcase can be
-  // told apart. secretsOf returns the secret values of the run, which no line shows. plugin
+  // told apart. skips lists the testcases that make a run red as skipped tests. excused, the
+  // tally of the keys of skipped tests, takes each of them out of skips once.
+  // secretsOf returns the secret values of the run, which no line shows. plugin
   // is the plugin folder, whose composed modules have the readers.
   function judge({
     result, before, after, resultFile, format, minutes, words = planWords('targeted'),
-    capped = false, only = null, secretsOf = () => [], plugin,
+    capped = false, only = null, secretsOf = () => [], plugin, excused = new Map(),
   }) {
     needFormat(format);
     const unknown = (finding, counts = null) => ({ state: 'red', counts, unknown: true,
@@ -294,9 +320,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const { formats, readerOf } = readers.readersOf(plugin);
     const reader = readerOf(format);
     if (!reader) return unknown(words.noReader(format, formats));
-    const fresh = after &&
-      (!before || after.time !== before.time || after.sha256 !== before.sha256);
-    if (!fresh) return unknown(words.noFile(resultFile));
+    if (!freshOf(before, after)) return unknown(words.noFile(resultFile));
     const all = reader.counts(after.text);
     if (!all) return unknown(words.noSuite(resultFile, reader));
     if (all.mismatch) return unknown(words.mismatch(resultFile, all.mismatch, reader), all);
@@ -314,11 +338,20 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       if (fileOf(one) && !failedIn.has(fileOf(one))) failedIn.set(fileOf(one), one);
     }
     const notRun = new Map();
+    const skips = [];
+    const left = new Map(excused);
+    let taken = 0;
     for (const one of counts.cases) {
-      const failure = one.state === 'skipped' && fileOf(one) ? failedIn.get(fileOf(one)) : null;
+      if (one.state !== 'skipped') continue;
+      const failure = fileOf(one) ? failedIn.get(fileOf(one)) : null;
       if (failure) notRun.set(failure, (notRun.get(failure) || 0) + 1);
+      else if (left.get(one.key)) {
+        left.set(one.key, left.get(one.key) - 1);
+        taken += 1;
+      } else skips.push(one);
     }
-    const skipped = counts.skipped - [...notRun.values()].reduce((sum, n) => sum + n, 0);
+    const skipped = counts.skipped - taken -
+      [...notRun.values()].reduce((sum, n) => sum + n, 0);
     const findings = [];
     if (counts.tests === 0) findings.push(words.zero());
     if (skipped > 0) findings.push(words.skipped(skipped));
@@ -331,7 +364,7 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
         why && qoryLine(why)));
     }
     if (!findings.length && result.exit !== 0 && !only) findings.push(words.exit(result.exit));
-    return { state: findings.length ? 'red' : 'green', ...found(findings), counts,
+    return { state: findings.length ? 'red' : 'green', ...found(findings), counts, skips,
       // A skip beside a failed test still gives a result: the failure.
       unknown: counts.tests === 0 || (skipped > 0 && counts.failed === 0) };
   }
@@ -344,6 +377,45 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     return { tests: cases.length, failed: state('failed'), skipped: state('skipped'),
       failures: counts.failures.filter((one) => one.file && only(one.file)), cases,
       mismatch: null };
+  }
+
+  // offeredRows returns the targeted rows of check-commands.json with command, the command of a
+  // run before it is filled, or [] when a check-commands.json has a fault. plugin is the plugin
+  // folder.
+  function offeredRows(plugin, command) {
+    try {
+      return require('./check-commands.cjs')(lib).moduleRows(plugin)
+        .flatMap(({ rows }) => rows)
+        .filter((row) => row.kind === 'targeted' && row.command === command);
+    } catch {
+      return [];
+    }
+  }
+
+  // passedFiles returns the files of tests, the paths of a stopped run, whose tests all passed
+  // before the stop. rows are the rows of offeredRows. A row with unrun_listed has a tool whose
+  // result file also lists the tests that did not run, so a file passed when cases, the testcases
+  // of that file, all did; fileOf returns the file of a testcase. A row with passed_file has a tool
+  // that writes no result file when it is stopped and prints a line for each file that passed,
+  // which passed_file matches in log, the output of the run. For any other tool it returns [],
+  // as a passed test does not show that its file has no other test.
+  function passedFiles({ rows, cases, fileOf, log, cwd, tests }) {
+    const passed = new Set();
+    if (rows.some((row) => row.unrun_listed)) {
+      const open = new Set(cases.filter((one) => one.state !== 'passed').map(fileOf));
+      for (const file of cases.map(fileOf)) if (!open.has(file)) passed.add(file);
+    }
+    const patterns = rows.filter((row) => row.passed_file)
+      .map((row) => new RegExp(row.passed_file, 'u'));
+    const output = patterns.length ? regular(log, MAX_RESULT_BYTES) : null;
+    for (const line of output
+      ? stripVTControlCharacters(output.toString('utf8')).split(/\r?\n/) : []) {
+      for (const pattern of patterns) {
+        const found = pattern.exec(line);
+        if (found) passed.add(relative(cwd, found[1]));
+      }
+    }
+    return tests.filter((one) => passed.has(one));
   }
 
   // relative returns file as a path below cwd that lib.isTestPath takes, or null when it is
@@ -366,12 +438,15 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
   // reruns. With only, a test file below cwd, each run is judged by the testcases of that file
   // alone, as judge does with only. minuteMs is the milliseconds of a minute, and proc the process
   // table: only a test sets them. plugin is the plugin folder, and words the findings, as judge
-  // takes them.
+  // takes them. When the first run is stopped, its finding lists the files of passedFiles. With
+  // skipsLater, the caller judges the skipped tests of the first run: skips lists { key, file } of
+  // each, file null when the result file does not name it, and no finding or state counts them.
+  // deadline is the time at which every command of the row stops.
   function targeted({
     cwd, command, resultFile, format, values: given, minutes, logOf, env, allowed, tests = [],
     repeat = true, minuteMs = 60000, rerun = null,
     deadline: limitEnd = Date.now() + minutes * minuteMs, cap = Infinity, proc, only = null,
-    plugin, words = planWords('targeted'),
+    plugin, words = planWords('targeted'), skipsLater = false,
   }) {
     const inFile = only === null ? null : (one) => relative(cwd, one) === only;
     const capped = cap < limitEnd;
@@ -379,28 +454,21 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     const values = secrets.secretValues(env);
     const shown = (file) => quote(secrets.shown(file, values));
     const file = path.join(cwd, resultFile);
+    const rows = offeredRows(plugin, command);
+    const interrupt = rows.some((row) => row.unrun_listed);
     // once runs text, a filled command, with args as its positional parameters, if any.
-    const once = (text, at, args = undefined) => {
+    const once = (text, at, args = undefined, excused = undefined) => {
       const log = logOf(at);
       const before = stamp(file);
       const limitMs = Math.max(deadline - Date.now(), 1);
-      const result = execute({ cwd, command: text, paths: [], args, limitMs, log, env, proc });
-      return { result, log, ...judge({ result, before, after: stamp(file), resultFile, format,
-        minutes, capped, only: inFile, secretsOf: () => values, plugin, words }) };
+      const result = execute({ cwd, command: text, paths: [], args, limitMs, log, env, proc,
+        interrupt });
+      const after = stamp(file);
+      const judged = (some) => judge({ result, before, after, resultFile, format, minutes,
+        capped, only: inFile, secretsOf: () => values, plugin, words, excused: some });
+      return { result, log, written: freshOf(before, after), judged, ...judged(excused) };
     };
-    const first = once(lib.fill(command, given), 0);
-    const out = { ...first, reruns: [], logs: [first.log],
-      timedOut: Boolean(first.result.timedOut) };
-    const failures = first.counts ? first.counts.failures : [];
-    if (first.state === 'green' || !failures.length || first.counts.tests === 0 ||
-      first.counts.skipped > 0 || first.counts.mismatch) {
-      return out;
-    }
-    // finish returns out with findings, and their entries as reasons.
-    const finish = (findings) => Object.assign(out, found(findings));
-    const noRerun = (why) => finish([...first.findings,
-      ['Fix each failed test: none ran again alone.', why]]);
-    // fileOf returns the file of a failed test below cwd: its file in the result file, else its
+    // fileOf returns the file of a test below cwd: its file in the result file, else its
     // classname as vitest writes it, a path of tests, or as playwright writes it, the end of
     // the one path of tests that ends in it.
     const fileOf = (test) => {
@@ -410,6 +478,34 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       const ends = tests.filter((one) => one.endsWith(`/${named}`));
       return ends.length === 1 ? ends[0] : null;
     };
+    const run = once(lib.fill(command, given), 0);
+    const skips = skipsLater ? run.skips || [] : [];
+    const excused = tally(skips.map((one) => one.key));
+    const first = skips.length ? { ...run, ...run.judged(excused) } : run;
+    const out = { ...first, reruns: [], logs: [first.log], deadline,
+      skips: skips.map((one) => ({ key: one.key, file: fileOf(one) })),
+      timedOut: Boolean(first.result.timedOut) };
+    if (first.result.timedOut) {
+      const reader = interrupt && first.written && readers.readersOf(plugin).readerOf(format);
+      const counts = reader && reader.counts(first.written.text);
+      const passed = passedFiles({ rows, cases: counts && !counts.mismatch ? counts.cases : [],
+        fileOf, log: first.log, cwd, tests });
+      // With every file passed, the stop came after the tests, and no file is left to run.
+      if (passed.length && passed.length < tests.length) {
+        return Object.assign(out, found([[...first.findings[0],
+          `Leave out ${passed.length === 1 ? 'this file' : 'these files'}: each test passed ` +
+          'before the stop.', ...passed.map(shown)]]));
+      }
+    }
+    const failures = first.counts ? first.counts.failures : [];
+    if (first.state === 'green' || !failures.length || first.counts.tests === 0 ||
+      first.counts.skipped > skips.length || first.counts.mismatch) {
+      return out;
+    }
+    // finish returns out with findings, and their entries as reasons.
+    const finish = (findings) => Object.assign(out, found(findings));
+    const noRerun = (why) => finish([...first.findings,
+      ['Fix each failed test: none ran again alone.', why]]);
     const outside = 'The result file has a failed test in a file that is not a path of the ' +
       'run, or that git does not track.';
     // runs lists each run alone: { name, tests, text, args }, with name its file or the name of
@@ -454,24 +550,25 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
         one), text: lib.fill(command, lib.valuesOf(command, [one])) }));
     }
     const unit = rerun ? 'test' : 'file';
-    for (const [at, run] of runs.entries()) {
+    for (const [at, one] of runs.entries()) {
       if (Date.now() >= deadline) {
         out.timedOut = true;
-        const fix = minutes < MOST && !capped
+        const fix = tests.length !== 1
+          ? 'Fix each failed test, or give run targeted fewer files.' : minutes < MOST && !capped
           ? `Fix each failed test, or raise ${raise('targeted_checks')}.`
-          : 'Fix each failed test, or give run targeted fewer paths.';
+          : 'Fix each failed test, then run targeted again.';
         const why = capped ? `The call ran out of time, ${RESERVE_MS / 1000} seconds before the ` +
           'cap of the Bash call, before the failed tests ran again alone.' : `The limit of ` +
           `${minutes} minutes ran out before the failed tests ran again alone.`;
         return finish([...first.findings, [fix, why]]);
       }
-      const again = once(run.text, at + 1, run.args);
+      const again = once(one.text, at + 1, one.args, excused);
       out.logs.push(again.log);
       if (again.result.timedOut) out.timedOut = true;
       const passed = new Set(again.counts ? again.counts.cases
         .filter((test) => test.state === 'passed').map((test) => test.key) : []);
-      const same = run.tests.every((test) => passed.has(test.key));
-      out.reruns.push({ [unit]: secrets.shown(run.name, values),
+      const same = one.tests.every((test) => passed.has(test.key));
+      out.reruns.push({ [unit]: secrets.shown(one.name, values),
         state: again.state === 'green' && same ? 'green' : 'red' });
     }
     if (out.reruns.every((one) => one.state === 'green')) {

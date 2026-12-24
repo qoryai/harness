@@ -237,6 +237,7 @@ the verdict at `<path>`.
 - In step 3, give the code explorer those lines too, and ask for the criteria, the answers
   and the files that they name, or only for those after "No criterion changed since".
 - In step 4, tell the planner that each of those lines states what the plan must change,
+  but "The acceptance checks must be written again.", which needs no change to the plan,
   and after "No criterion changed since", to change only the deliverables that they concern.
 - When the planner changed no criterion and no plan and reports no "Blocked:" line, go on to
   step 5.

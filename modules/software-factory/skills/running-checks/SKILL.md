@@ -51,13 +51,15 @@ commit id. Run each verb as the user that owns the checkout, and as the only com
 Bash call. Each verb prints each finding as a line with its fix, then one line that states
 what it did. `run` and `probe` exit with 0 when their checks gave a result, red or green: the
 last line says which. The last line of a `run` says red with `: red`, or for `run locked` with
-a count of red other than 0. They exit with 1 only when a check gave no result, such as a missing
-tool, a time-out, no result file, zero tests, a skipped test with no failed test, or a changed
-locked file. `scope <step>` and `freeze <step>` exit with 0 also with findings: their last line
-then starts with "Checked" or "Froze nothing". `demo run` exits with 0 also when the script
-failed: its last line then says "it failed in". `prove` exits with 0 when its first line starts
-with "Commit the change of the fast track". The other verbs, `--plan` included, exit with 0
-when the check passed, and with 1 when it is red or found something.
+a count of red other than 0. A `run` whose last line is "Ran no check, so nothing passed or
+failed." also exits with 0: no check ran, so it is never green. `run` and `probe` exit with 1
+only when a check gave no result, such as a missing tool, a time-out, no result file, zero
+tests, a new skipped test with no failed test, or a changed locked file. `scope <step>` and `freeze
+<step>` exit with 0 also with findings: their last line then starts with "Checked" or "Froze
+nothing". `demo run` exits with 0 also when the script failed: its last line then says "it
+failed in". `prove` exits with 0 when its first line starts with "Commit the change of the
+fast track". The other verbs, `--plan` included, exit with 0 when the check passed, and with
+1 when it is red or found something.
 Each verb exits with 2 for wrong arguments, and with 3 when an input is missing. While the
 step `checks` of the build ledger runs, the last line of a `run targeted` of one path on the
 start commit ends with "The check failed a test, as a new check must before the build." when
@@ -71,7 +73,8 @@ with "A new check must fail a test before the build."
 1. In a Build workflow, the session runs `preflight` right before a scenario script runs
    for the first time. In Verify, the step `film` films the scenarios before the session.
 2. The agent that changes code runs `run targeted` with the paths of the test files of its
-   change, after each change, until they are green.
+   change, after each change, until they are green. For a dependency update, give a few test
+   files that cover the change, not all.
 3. After each agent of a step, the session runs `scope <step>`, then `run lint`,
    `run types`, `run build` and `run targeted`, then `freeze <step>`.
 4. A red check whose output says that a variable is not set runs once more, by the session,
@@ -132,12 +135,13 @@ command", the main session ends the run as "A failed install" of
 qory.yaml failed`.
 
 In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
-lists, the checkout can have Build's commits. Then `run targeted` and `probe` exit 3 with
-"Write each check with "not_run": "branch-commits", and run none: Verify runs each check
-first.", the other kinds of `run` with "Run no lint on this checkout: Verify runs the locked
-checks first.", `run locked` with "Run no check on this checkout: Verify runs the locked
-checks first.", and `preflight`, `demo run` and `film` with "Run no preflight on this
-checkout: Verify runs the locked checks first.". Follow the line.
+lists, the checkout can have Build's commits. Then no check runs. Each `run` exits 0 with
+the last line "Ran no check, so nothing passed or failed.", and its first line is for
+`run targeted` "Write each check with "not_run": "branch-commits", and run none: Verify runs
+each check first.", for `run locked` "Run no check on this checkout: Verify runs the locked
+checks first.", and for the other kinds "Run no lint on this checkout: Verify runs the locked
+checks first.". `probe`, `preflight`, `demo run` and `film` exit 3 with such a line. Follow
+the line.
 
 ## Preflight
 
@@ -201,7 +205,8 @@ scenario once, with the type that fits its evidence:
 
 A check is green only when its result shows it. These are red:
 
-- A targeted run with zero tests, a skipped test, or a failed test.
+- A targeted run with zero tests, a skipped test, or a failed test, except as "Tests that
+  were skipped before" lists.
 - A targeted run that writes no new result file in its Result format, at the path in the
   Result file column of the plan.
 - A missing tool: the shell exits 127 or 126.
@@ -217,6 +222,36 @@ A failed test runs once more alone before it counts as failed: by the Rerun comm
 row, or else by its file. When it passes alone, the run is green, and a line shows the file
 or test to fix. `run lint`, `run types` or `run build` of a kind
 that `qory.yaml` does not set runs nothing and exits 0.
+
+### Tests that were skipped before
+
+`run targeted` runs the files of its skipped tests once more on the start commit of the
+work, or after a merge of the base, on the head of that base when the start commit is in its
+history. In a session with no step, it is the commit where the branch left its base, or
+after a merge of the base with conflicts, the head of that base. A test that is skipped
+there too does not make the run red. The run then prints a line such as "Name these files in
+your report: 31 tests are skipped, as on the start commit.", with the files below it: quote
+the line and each file under `Checks:` of your report.
+
+When every test of the run was skipped there too, the last line says "not run". Such a run is
+not green and not red: a step may end on it only with those files in the report. A skipped
+test of a locked check, of a probe or of a new check of the step `checks` is always red.
+
+### Files that a check changes
+
+A tool can change a tracked file on its own, such as a dev server that adds lines to
+`AGENTS.md`. After `run`, `preflight`, `demo run` and `film pages`, a line names each such file:
+
+- "Leave this file as it is: it changed during this check and was put back.": change nothing. If
+  you edited the file during the check, take your edit from the folder that the line gives.
+- "Look at this file: it changed during this check.": the file stays as the check left it,
+  because it was changed before the check or is in the Files of the step. Keep the change if
+  the step needs it, or else undo it.
+
+On the fast track, `film pages` prints "Restored <n> paths that the app changed: <paths>."
+instead, and keeps no changed content.
+
+### The paths of a run
 
 `run targeted` runs each path with the `targeted` row of the plan whose Test files match
 it. With no path, each `targeted` row runs once with no path. A path that no row matches, or
@@ -237,6 +272,10 @@ lint, types and build, and `full_suite` 60 for the full suite. A repository sets
 under `command_limits_minutes` in `harness.extensions.software-factory` of its `qory.yaml`,
 each from 1 to 60. The script reads them from `--inputs`; a key in the `qory.yaml` of the
 checkout sets no limit.
+
+When `run targeted` stops at its limit, run it again with fewer files. Leave out each file
+that its lines list as passed. They list none when the test tool does not
+show which files passed.
 
 The two runs of `probe` share the limit of the targeted checks. When the probe exits 4 for
 time, probe a test file that runs faster, or raise `command_limits_minutes.targeted_checks`.

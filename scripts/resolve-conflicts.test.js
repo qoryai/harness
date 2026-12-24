@@ -188,6 +188,12 @@ test('the session may push the questions of a choice, which no output of its sta
   }
 });
 
+test('a run targeted that ran only tests skipped on the base counts as green', () => {
+  // Catches: a merge taken back for skips of the base.
+  inOrder(section('A merge'), 'When each `run` is green', 'A `run targeted` whose last line says ' +
+    '"not run" counts as green: the base skips the same tests.');
+});
+
 test('the session passes only with every merge resolved', () => {
   inOrder(section('The end'), 'When every merge is resolved, run `<qory> run verdict passed` as ' +
     'the last command, and end with "The run resolved the conflict."', 'Otherwise end as ' +

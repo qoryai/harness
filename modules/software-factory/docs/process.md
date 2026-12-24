@@ -313,17 +313,23 @@ check again, or keep a check of a criterion that is already met, the run records
 - A locked check that the run must write again is agent work, not a question. A check whose
   build plan's new test command makes it pass or give no result, a check that does not fail
   on the start commit, an open finding and a `run_again` point that name its criterion
-  outside double quotes, and a member's pick of "Undo this change" or "It isn't met yet" on
-  the record of a check are causes of the run
-  (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer
-  writes that check again, and the run locks it again by itself. The run records each check
+  outside double quotes, a blocking finding of `check-reviewer` on the check, and a member's
+  pick of "Undo this change" or "It isn't met yet" on the record of a check are causes of the
+  run (`skills/running-a-software-workflow/lib/rewrites.cjs`): the check writer writes that
+  check again, and the run locks it again by itself. The run records each check
   that it wrote again as a decided question of the kind `check`, which the member reads in
   the work item's decisions; the end check compares the lock of the run with the lock
   that the newest stored verification ran on, and stops a session that has no record of a
-  check that changed since. It finds that lock from what Qory Apiary stored: the newest
-  lock that a run stored before that verification, for the criteria version that the
-  verification judged. With no verification, no record is due: a lock of an earlier round
-  of the same Build is the run's own work, so a fix of its check is the run's own redo
+  check that changed since. `check questions` gives the same finding before the review. When
+  criteria share a check file, a criterion whose own tests and shared code did not change
+  needs no record. Its own tests are those whose title starts with its id, such as
+  `AC-2: ...`. When the checks cannot tell, such as after a change of a helper, or of another
+  check file that the shared file names, they ask for the record
+  (`skills/running-a-software-workflow/lib/own-tests.cjs`). They find the older lock from what
+  Qory Apiary stored: the newest lock that a run stored before that verification, for the
+  criteria version that the verification judged. With no verification, no record is due: a lock
+  of an earlier round of the same Build is the run's own work, so a fix of its check is the
+  run's own redo
   (`skills/running-a-software-workflow/SKILL.md`, "A change an agent made"). Without a cause,
   `lock` refuses a changed check of an unchanged criterion, unless HEAD does not descend from
   the commit of the newest lock: then, as for `changes`, every criterion is new. It refuses
@@ -359,8 +365,9 @@ check again, or keep a check of a criterion that is already met, the run records
   then takes the green run as right, and sends a check that fails there back to its
   writer. No `Blocked:` line and no question reach a member.
 - A cause of the run, such as a finding of Verify that names a criterion, makes its locked
-  check a candidate: the writer writes it again, or keeps it when it still tests the
-  criterion, and `check-reviewer` judges why: `lock` needs its clean report of the session.
+  check a candidate: the writer writes it again, or keeps it when it tests the criterion and
+  the cause is about the code, and `check-reviewer` judges why: `lock` needs its clean
+  report of the session.
   The finding stays open for Build either way
   (`skills/writing-acceptance-checks/SKILL.md`, "The draft in change mode").
 - Criteria newer than the version that counts: each check, `lock` and `matrix` of Verify
@@ -419,8 +426,17 @@ A run goes back only for work that the plan must do again:
 - The checkout lacks the commit of the lock that counts: `run locked` exits with 3 and
   "Write the acceptance checks again", as the writer counts such a lock as none. The row of
   the failed step has that line, or the line `Blocked: needs the acceptance checks written
-  again` of a developer or the debugger. The point reads "The approved acceptance checks
-  were lost."
+  again` of a developer or the debugger. The point reads "The acceptance checks must be
+  written again."
+- A blocking review finding names a criterion and asks to write its locked check again, such
+  as a check that reads the clock. No step of `implement-plan` may change a locked file, so
+  the developer or the debugger reports the same line, and the point is the same. After the
+  return the finding is a cause of `write-acceptance-checks`, and the version of each
+  return is in a file of its step, so that a second return with the same finding runs the
+  step again. The finding stays open until a reviewer closes it: the next `implement-plan`
+  replies that the check was written again. A check that still has the problem goes back
+  again, until the return limit. The Fast track has no such way back: its loop has no return
+  key, and no `test-reviewer` runs there.
 - No lock counts, and the approved criteria have a live Tests criterion: for example, the
   only lock is of a cancelled run, or no lock was pushed. Verify runs only a lock of the
   approved criteria. `run locked` exits with 3 and "Write the acceptance checks again", and
@@ -640,7 +656,7 @@ holds them.
   (`skills/workflow-plan-implementation/SKILL.md:114-124`).
 - `write-acceptance-checks` writes and commits a check whose Check cell is `<name>: <path>`
   in that folder. `lock` records it with `repository` set to `<name>`, and the head of that
-  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:151-171`). The
+  folder as its base (`skills/workflow-write-acceptance-checks/SKILL.md:158-178`). The
   second run puts that folder back from this base ([run-locked.md](run-locked.md)).
 - `implement-plan` builds each step in one folder: a deliverable in the folder of its Files
   cell, a fix in the folder of its finding's file, else in the working folder. Each call of

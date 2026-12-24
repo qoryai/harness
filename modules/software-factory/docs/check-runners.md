@@ -48,7 +48,7 @@ The supervisor, `lib/supervise.cjs` of `running-a-software-workflow`, starts the
 each check, and each change command of the verb `command`, with the variables of the session
 that runs the verb, such as the `env` of `qory.yaml` and of each module. It adds
 `QORY_CHECK_MARK` and removes each variable that marks an agent
-(`skills/running-a-software-workflow/lib/supervise.cjs:38-45`, `:156`).
+(`skills/running-a-software-workflow/lib/supervise.cjs:42-49`, `:170`).
 `agent-variables.json` of `running-a-software-workflow` lists these variables per runtime,
 such as `CLAUDECODE` of Claude Code, and `AI_AGENT` for any runtime. An entry matches a
 whole name, so `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` passes. A new runtime is a new key of
@@ -78,7 +78,7 @@ folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:476`, `:635-639`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:296-300`, `:310-322`, `:454`, `:720`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:296-300`, `:310-322`, `:454`, `:723`).
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
 back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
@@ -89,7 +89,7 @@ points`, `feedback build`, `changes`, the build report and the rewrites of a loc
 `skills/running-a-software-workflow/lib/start.cjs:565-583`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:693-700`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:696-703`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
 <folder>`, since the path would make the first line too long (`:432-438`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
@@ -114,12 +114,12 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:457`, `:483-516`, `:712`, `:775`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:457`, `:483-516`, `:715`, `:781`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:148-168`, `:424`, `:730`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:148-168`, `:424`, `:733`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:187-190`).
 
@@ -166,7 +166,7 @@ Outside a run, the verbs pass each line of `.git/info/exclude` that `exclude_lin
 `.qory/harness-report.json` lists, such as `/.claude/agents` for a link
 (`skills/running-a-software-workflow/lib/git.cjs:297-303`). In a run, they read no such
 list, because the agent can write the report
-(`skills/running-a-software-workflow/lib/git.cjs:545-552`). A walled run and a run from a
+(`skills/running-a-software-workflow/lib/git.cjs:554-561`). A walled run and a run from a
 run code write no link line, so only a person's unwalled `qory run` in a linked checkout
 stops on them.
 
@@ -213,8 +213,9 @@ does (`qory docs/run.md`, "The merge of the base"):
 - `readStart` reads the two members and `qory.branch_base` of one folder of the run: of the
   working folder, or of the entry of `qory.change_requests` with another folder
   (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). With `--folder <name>`,
-  `scope`, `freeze` and `revert-attempt` read those of that folder's entry, and so does the
-  proof of the fast track; without it, they read those of the working folder.
+  `scope`, `freeze`, `revert-attempt` and, for its skipped tests, `run targeted` read those of
+  that folder's entry, and so does the proof of the fast track; without it, they read those of
+  the working folder.
 - While the merge is in progress, when `MERGE_HEAD` is the head of the base, every file that
   the base changed differs from `HEAD`. `scope` then reads, in place of those changes, the
   changes of the commit that qory makes of the merge: the files as they are, with the
@@ -352,7 +353,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:614-617`, `:703-709`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:626-629`, `:715-721`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -361,12 +362,12 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:601-617`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:736-737`, `:1207-1208`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
-`skills/running-a-software-workflow/lib/preflight.cjs:721-723`).
+`skills/running-a-software-workflow/lib/preflight.cjs:734-736`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:183-196`). The command can still
@@ -497,7 +498,7 @@ come from `inputs.json` of the harness home, as in `matrix`, never from the file
 `qory.branch_base`, where `matrix` of Verify stops the run. A checkout that lacks its base
 exits 3, as in `matrix`. The schema of the type judges the whole text
 (`skills/running-a-software-workflow/verbs/report-build.cjs:390-397`,
-`skills/running-a-software-workflow/lib/sensitive-areas.cjs:86-112`).
+`skills/running-a-software-workflow/lib/sensitive-areas.cjs:85-111`).
 
 The verb exits 3 and writes no outbox file when the outbox folder, its parent or the
 folder of the type is a link. A link above those three folders is followed
@@ -509,7 +510,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:278-292`, `:521-543`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:294-308`, `:707-729`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. HEAD descends
@@ -573,8 +574,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:321-344`, `:360-362`, `:376`,
-`:1289-1299`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:343-366`, `:382-384`, `:398`,
+`:1486-1496`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
@@ -623,7 +624,7 @@ unknown: `matrix` writes nothing and exits 3 with "End the run: the sensitive ar
 change are unknown." and the cause on the next line. It is a fault of the run: the session
 stops the run with "The run could not list the sensitive areas of the change."
 (`skills/workflow-verify-implementation/SKILL.md`, step 6,
-`skills/running-a-software-workflow/lib/sensitive-areas.cjs:34-84`,
+`skills/running-a-software-workflow/lib/sensitive-areas.cjs:34-83`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:244-253`). `check verification` refuses
 `sensitive_areas` other than the record's, so that no area or file is left out or added. The
 push has neither the record nor the checkout, so it checks only the schema
