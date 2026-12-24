@@ -1457,6 +1457,23 @@ test('ledger: resume lists a done deliverable as built only when its commit is o
   assert.deepEqual([builtLines(w), builtLines(w, review)], [all, all]);
 });
 
+// Catches a round that builds each earlier deliverable again in a checkout with no history, as
+// qory makes another folder of the run.
+test('ledger: in a checkout of depth 1, resume lists each earlier deliverable as built', () => {
+  const w = work();
+  const first = resumed(w);
+  deliver(first, w, 'deliverable:d-1');
+  const pushed = headOf(w);
+  deliver(first, w, 'deliverable:d-2');
+  const from = w.repo;
+  shallow(w, headOf(w));
+  assert.deepEqual(builtLines(w), ['Built: d-1, d-2.']);
+  // The branch has only the commit of d-1, where d-2 began.
+  w.repo = from;
+  shallow(w, pushed);
+  assert.deepEqual(builtLines(w), ['Built: d-1.', 'Not on the branch: d-2.']);
+});
+
 test('ledger: resume lists no deliverable as built that a later revert took back', () => {
   const w = work();
   deliver(resumed(w), w, 'deliverable:d-1');
@@ -3871,6 +3888,73 @@ test('ledger: a step begins in the folder of a named change request', () => {
     ['r-2', headOf(f)]);
 });
 
+// feedbackOf writes a feedback of one note with a fix point for each [id, text] of points into
+// the artifact folder of call.
+function feedbackOf(call, points) {
+  const index = path.join(call.artifacts, 'index.json');
+  const pulled = JSON.parse(fs.readFileSync(index, 'utf8'));
+  pulled.artifacts.push({ type: 'feedback', name: 'main', approved_version: null,
+    newest_version: 1, versions: [{ id: 'av_feedback1', number: 1,
+      writer: { kind: 'run', run_id: 'run-0' }, files: [] }] });
+  fs.writeFileSync(index, JSON.stringify(pulled));
+  const sorted = path.join(call.artifacts, 'feedback', 'main', 'v1', 'feedback.json');
+  fs.mkdirSync(path.dirname(sorted), { recursive: true });
+  fs.writeFileSync(sorted, JSON.stringify({ sources: [{ kind: 'note', id: 'gd_1', at: T,
+    text: points.map(([, text]) => text).join(' ') }], points: points.map(([id, text]) => ({ id,
+    source: 'gd_1', quote: text, sort: 'fix', change: text })) }));
+}
+
+// submission writes the text of the change that report-build reads into the artifact folder.
+const submission = (call) => fs.writeFileSync(path.join(call.artifacts, '.reports',
+  'submission.md'), ['# Write Okay on the button', '', '## Problem', '', 'The button reads Send.',
+  '', '## Change', '', 'The button reads Okay.', '', '## Tests', '', 'None.', '', '## Disclosed',
+  '', 'Nothing.', ''].join('\n'));
+
+// Catches a next round that skips a point of feedback whose commit qory did not push, a review
+// that counts it as built, and a build report that shows it as fixed.
+test('ledger: a done fix of a point is built only when its commit is on the branch', () => {
+  const w = work();
+  const options = { qory: { outbox: fresh('outbox') } };
+  const fix = (id) => {
+    const call = resumed(w, options);
+    assert.equal(begin(call, w, id).status, 0);
+    commit(w, `${slug(id)}.txt`, `The change of ${id}.\n`);
+    assert.equal(call('step', 'end', id, 'done', '--report', report(call,
+      `software-developer-${slug(id)}`, 'Reply: fixed: done.\n\ndone\n')).status, 0);
+    return headOf(w);
+  };
+  // open returns the points that feedback points lists as open in a new session.
+  const open = (more = {}) => {
+    const call = resumed(w, { ...options, ...more });
+    feedbackOf(call, [['p1', 'Write Okay on the button.'], ['p2', 'Show the total.']]);
+    const points = call('feedback', 'points');
+    assert.equal(points.status, 0, points.out);
+    return { call, ids: points.lines.map((line) => (/^Fix first: (p\d):/.exec(line) || [])[1])
+      .filter(Boolean) };
+  };
+  const review = () => open({ cwd: fresh('empty') }).ids;
+  const pushed = fix('fix:p1');
+  fix('fix:p2');
+  assert.deepEqual([open().ids, review()], [[], []]);
+  // The branch has only the commit of p1.
+  git(w, 'reset', '-q', '--hard', pushed);
+  const { call, ids } = open();
+  assert.deepEqual(ids, ['p2']);
+  submission(call);
+  const inputs = path.join(pluginHome(call.plugin), 'inputs.json');
+  assert.equal(call('report-build', '--inputs', inputs).status, 0);
+  const text = fs.readFileSync(path.join(call.artifacts, 'build-report.md'), 'utf8');
+  assert.ok(text.includes('\n- p1, "Write Okay on the button", fixed: done.\n'), text);
+  assert.ok(text.includes('\n- p2, "Show the total", not built: Show the total.\n'), text);
+  // Build stops at a step before p2: the review counts p2 as not built.
+  const stopped = resumed(w, options);
+  assert.equal(begin(stopped, w, 'deliverable:d-1').status, 0);
+  assert.equal(stopped('step', 'end', 'deliverable:d-1', 'failed').status, 0);
+  assert.deepEqual(review(), ['p2']);
+  fix('fix:p2');
+  assert.deepEqual([open().ids, review()], [[], []]);
+});
+
 // Catches feedback points and report-build that read a revert of another folder with the head
 // of the working folder: a revert of r-2 that made a commit while the head of r-2 is still at its base takes
 // nothing back, so the fix of r-2 before it stays built.
@@ -3885,21 +3969,8 @@ test('ledger: feedback points and report-build read a revert of a folder with it
   escalations: [] });
   const outbox = fresh('outbox');
   const call = resumed(w, { qory: { ...FOLDERS(), outbox } });
-  fs.writeFileSync(path.join(call.artifacts, '.reports', 'submission.md'),
-    ['# Write Okay on the button', '', '## Problem', '', 'The button reads Send.', '',
-      '## Change', '', 'The button reads Okay.', '', '## Tests', '', 'None.', '',
-      '## Disclosed', '', 'Nothing.', ''].join('\n'));
-  const index = path.join(call.artifacts, 'index.json');
-  const pulled = JSON.parse(fs.readFileSync(index, 'utf8'));
-  pulled.artifacts.push({ type: 'feedback', name: 'main', approved_version: null,
-    newest_version: 1, versions: [{ id: 'av_feedback1', number: 1,
-      writer: { kind: 'run', run_id: 'run-0' }, files: [] }] });
-  fs.writeFileSync(index, JSON.stringify(pulled));
-  const sorted = path.join(call.artifacts, 'feedback', 'main', 'v1', 'feedback.json');
-  fs.mkdirSync(path.dirname(sorted), { recursive: true });
-  fs.writeFileSync(sorted, JSON.stringify({ sources: [{ kind: 'note', id: 'gd_1', at: T,
-    text: 'Write Okay on the button.' }], points: [{ id: 'p1', source: 'gd_1',
-    quote: 'Write Okay on the button.', sort: 'fix', change: 'The button reads Okay.' }] }));
+  submission(call);
+  feedbackOf(call, [['p1', 'Write Okay on the button.']]);
   const points = call('feedback', 'points');
   assert.equal(points.status, 0, points.out);
   assert.deepEqual(points.lines, ['Open points: 0 to fix; 0 groups of criterion changes.']);

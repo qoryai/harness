@@ -318,12 +318,13 @@ module.exports = (lib) => {
   // feedback, in its order, each { id, words, word, text }, with words of the point's quote. A
   // fix is fixed, with the reply of its row fix:<id> of the highest pass after the newest
   // revert that counts, as standing of lib/feedback.cjs reads the rows with heads, when that row
-  // is done, else not built. A point of the sort OUTSIDE_SORT has no row: only the report of
-  // the fast track that sorted it lists it, and on Standard, Shape and the criteria take the
-  // request. A criterion change is criterion changed or scenario changed when it ended, as
-  // changeEnded of lib/amended.cjs reads it, else not changed. A question is answered when the
-  // newest questions have its question answered or decided, else not answered. Each row but
-  // fixed has the reply that the reply writer wrote for the point, else its change.
+  // is done with its commit on the branch (doneRows there), else not built. A point of the sort
+  // OUTSIDE_SORT has no row: only the report of the fast track that sorted it lists it, and on
+  // Standard, Shape and the criteria take the request. A criterion change is criterion changed
+  // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
+  // changed. A question is answered when the newest questions have its question answered or
+  // decided, else not answered. Each row but fixed has the reply that the reply writer wrote
+  // for the point, else its change.
   function pointRows(context, steps, heads) {
     const data = lib.storedFeedback(context);
     if (!data.points.length) return [];
@@ -331,6 +332,7 @@ module.exports = (lib) => {
     const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
       'questions').questions.filter(isObject) : [];
     const rows = lib.standing(steps, heads);
+    const done = lib.doneRows(steps, heads);
     return data.points.filter((point) => isObject(point) &&
       point.sort !== lib.OUTSIDE_SORT).map((point) => {
       const id = point.id;
@@ -340,7 +342,7 @@ module.exports = (lib) => {
       if (point.sort === 'fix') {
         const top = rows.filter((row) => row.id === `fix:${point.id}`)
           .reduce((most, row) => (!most || row.pass > most.pass ? row : most), null);
-        return top && top.state === 'done' && top.reply
+        return done.includes(top) && top.reply
           ? { id, words, word: 'fixed', text: top.reply.reason }
           : { id, words, word: 'not built', text };
       }

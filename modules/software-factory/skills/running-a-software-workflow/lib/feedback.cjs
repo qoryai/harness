@@ -188,7 +188,7 @@ module.exports = (lib) => {
 
   // standing returns the rows of steps, in their order, after the newest step revert of their
   // folder that counts, as revertAt finds it with heads. A row with no folder is of the working
-  // folder. A point closes, and a step counts as built, only with a row of these.
+  // folder. A point closes, and a step counts as built, only with a row of these (doneRows).
   const standing = (steps, heads) => {
     const since = new Map();
     for (const name of new Set(steps.map(folderOf))) {
@@ -199,15 +199,35 @@ module.exports = (lib) => {
     return steps.filter((row, at) => at > since.get(folderOf(row)));
   };
 
+  // lost reports whether the commit of row, a done row of steps, is not on the branch: the
+  // checkout does not have it in the history of its head, and has there a commit where row or a
+  // row before it in its folder began. With neither, the checkout is one of depth 1, as qory
+  // makes another folder of the run, or a review session, which has none. Then the commit is
+  // lost when a later row of the folder began on such a commit again.
+  // shortcut: there, a commit that someone pushed after the loss hides it until the next row;
+  // replace it when qory fetches the history of each folder and gives it to a review.
+  const lost = (row, steps, heads) => {
+    const has = (commit) => heads.has(folderOf(row), commit);
+    if (has(row.commit)) return false;
+    const rows = steps.filter((one) => folderOf(one) === folderOf(row));
+    const at = rows.indexOf(row);
+    const bases = new Set(rows.slice(0, at + 1).map((one) => one.base));
+    return [...bases].some(has) || rows.slice(at + 1).some((one) =>
+      one.base !== row.commit && bases.has(one.base));
+  };
+
+  // doneRows returns the done rows of steps that stand and whose commit is on the branch: the
+  // steps that count as built. heads is what headsOf of lib/start.cjs returns.
+  const doneRows = (steps, heads) => standing(steps, heads).filter((row) =>
+    row.state === 'done' && !lost(row, steps, heads));
+
   // openFixes returns the fix points of data, a feedback, that Build has not built: each with
-  // no done row fix:<id> among the rows of the newest build ledger that stand at heads, the
-  // heads of the folders as headsOf of lib/start.cjs returns them.
+  // no row fix:<id> among doneRows of the newest build ledger with heads.
   function openFixes(context, data, heads) {
     const newest = context.newest('build-ledger', 'build-ledger.json');
     const steps = newest ? lib.parseJson(newest.text, `build-ledger version ${newest.number}`,
       'steps').steps.filter(isObject) : [];
-    const done = new Set(standing(steps, heads).filter((step) => step.state === 'done')
-      .map((step) => step.id));
+    const done = new Set(doneRows(steps, heads).map((step) => step.id));
     return data.points.filter((point) => point.sort === 'fix' && !done.has(`fix:${point.id}`));
   }
 
@@ -292,7 +312,7 @@ module.exports = (lib) => {
     return finds;
   }
 
-  return { OUTSIDE_SORT, attemptBase, commentKey, kindOf, lists, openFixes, pairingOrder,
-    pointQuestion, questionsOf, pointNumber, readableFeedback, revertAt, revertCounts, sourcesOf,
-    standing, storedFeedback, wordsOf };
+  return { OUTSIDE_SORT, attemptBase, commentKey, doneRows, kindOf, lists, openFixes,
+    pairingOrder, pointQuestion, questionsOf, pointNumber, readableFeedback, revertAt,
+    revertCounts, sourcesOf, standing, storedFeedback, wordsOf };
 };

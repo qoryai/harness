@@ -447,8 +447,8 @@ module.exports = (lib) => {
     const data = lib.storedFeedback(context);
     const fixes = data.points.filter((point) => point.sort === 'fix');
     if (!fixes.length) return [];
-    const done = new Set(lib.standing(ledgerSteps(context, root), starts.headsOf(io, verb))
-      .filter((step) => step.state === 'done').map((step) => step.id));
+    const done = new Set(lib.doneRows(ledgerSteps(context, root), starts.headsOf(io, verb))
+      .map((step) => step.id));
     const questions = storedList(context, 'questions', 'questions');
     const answers = lib.questionsOf(data.sources, questions);
     const kinds = lib.changeKindsOf(io.plugin, OWN_KINDS);

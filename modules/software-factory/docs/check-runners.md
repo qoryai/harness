@@ -74,10 +74,12 @@ stops it.
 
 `resume` prints `Built: <ids>.`, the deliverables whose newest pass is done with its commit
 on the branch, and `Not on the branch: <ids>.` for the other done ones, when the ledger has a
-row of a deliverable. `step begin` replays a done step by the same rule. A review session has
-no checkout, so there `resume` reads the rows: a commit is not on the branch when a later row
-of `implement-plan` in the folder began where that step, or a step before it, began (`built`
-and `wentBack` of `skills/running-a-software-workflow/lib/ledger.cjs`).
+row of a deliverable (`built` of `skills/running-a-software-workflow/lib/ledger.cjs`).
+`feedback points` and the build report count a done fix of a point by the same rule
+(`doneRows` of `skills/running-a-software-workflow/lib/feedback.cjs`). A review session has no
+checkout, and another folder of the run has only its head commit. There, a commit counts as
+not on the branch when the folder's head, or a later row of the folder, is where that step, or
+a step before it, began (`lost` of the same file).
 
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
@@ -91,9 +93,9 @@ of its folder, else on the head of that folder that `resume` recorded, and a `re
 back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:146-200`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:146-222`,
 `skills/running-a-software-workflow/verbs/feedback.cjs:190`,
-`skills/running-a-software-workflow/lib/start.cjs:565-583`). A row with no `folder` is of
+`skills/running-a-software-workflow/lib/start.cjs:565-589`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
 (`skills/running-a-software-workflow/lib/ledger.cjs:696-703`). After a failed step in
@@ -452,7 +454,7 @@ in the checkout of that folder
 ## The build report
 
 `report-build` writes these sections of `build-report.md` of the standard track from
-records (`skills/running-a-software-workflow/lib/report-build.cjs:418-487`):
+records (`skills/running-a-software-workflow/lib/report-build.cjs:420-489`):
 
 - `## Summary`: one line for a person, from the records alone, such as "**3 of 4 steps**
   done. **2 of 3 acceptance checks** green.": the steps whose newest pass is done, and the
@@ -460,7 +462,7 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:418-487`):
   locked check, the second sentence is "The work item has no acceptance criteria." or "The
   build has no acceptance check.". Each other folder of the run with a row of the build
   ledger adds a column `Folder` to `## Steps`, empty for the working folder
-  (`skills/running-a-software-workflow/lib/report-build.cjs:401-416`, `:432-462`). `steps` of
+  (`skills/running-a-software-workflow/lib/report-build.cjs:403-418`, `:434-464`). `steps` of
   `pull-request.json` lists the commits of each folder from its rows in its checkout, the
   working folder first, and an entry of another folder has `folder`, its name
   (`skills/running-a-software-workflow/verbs/report-build.cjs:149-176`). qory maps each
@@ -478,12 +480,12 @@ records (`skills/running-a-software-workflow/lib/report-build.cjs:418-487`):
 - A section with nothing to list has one short line, such as `No reply.` or `Nothing.`.
 - `## Review rounds`: the rounds of the previous report whose number is below the current
   round, then the current round. With no `open-findings.json`, every round of the previous
-  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:421-427`).
+  report stays (`skills/running-a-software-workflow/lib/report-build.cjs:423-429`).
 
 A list `Left out:` in the report of a ledger row ends at the next line that starts with `#`.
 A line after its items that is no item makes the list unreadable, and `## Left out` then
 shows a placeholder line for that row and none of the items of that list
-(`skills/running-a-software-workflow/lib/report-build.cjs:217-233`, `:385-398`).
+(`skills/running-a-software-workflow/lib/report-build.cjs:217-233`, `:387-400`).
 
 In a session, `check build-report` renders the report again from the same records and
 finds each part that differs. On the fast track it takes the kind from `## Track` of the
@@ -554,7 +556,7 @@ the record then has `folders`, one `{ name, folder, base, head }` each
 (`skills/running-a-software-workflow/verbs/files.cjs:51-68`, `:187-211`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
-(`skills/running-a-software-workflow/lib/start.cjs:585-598`). `scope`, `freeze`,
+(`skills/running-a-software-workflow/lib/start.cjs:591-604`). `scope`, `freeze`,
 `revert-attempt` and `probe` take `--folder <name>` with `--inputs`, and read
 `qory.branch_base` of that folder's entry
 (`skills/running-a-software-workflow/lib/start.cjs`, `membersOf`). `scope` and `freeze` then

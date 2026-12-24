@@ -858,37 +858,21 @@ module.exports = (lib) => {
       already_met: [...states].filter(([, one]) => one).map(([id]) => id).sort() } };
   }
 
-  // wentBack reports whether a later row of Build in steps shows that the branch lost the commit
-  // of row, a done row: the later row began on a commit where row or a row before it in its
-  // folder began, so the commit of row was not on the branch then. It reads no history, for a
-  // review session, whose working folder has no checkout.
-  // shortcut: a commit that someone pushed between the loss and the next Build hides the loss
-  // from the review, not from Build; replace it when the review session can read the history.
-  function wentBack(row, steps) {
-    const rows = steps.filter((one) => folderOf(one) === folderOf(row));
-    const at = rows.indexOf(row);
-    const bases = new Set(rows.slice(0, at + 1).map((one) => one.base));
-    return at < lib.revertAt(rows, null) || rows.slice(at + 1).some((one) =>
-      one.workflow === 'implement-plan' && one.base !== row.commit && bases.has(one.base));
-  }
-
   // built returns the lines of resume on the deliverables of steps, or none when steps has no
   // row of one: the ids that are built, and those whose newest pass is done with a commit that
-  // is not on the branch. The commit counts as step begin counts it for a replay (replay), or,
-  // in a folder with no head in origin, what origin returned, by the rows alone (wentBack).
-  function built(io, { steps, origin: first }) {
+  // is not on the branch, as doneRows of lib/feedback.cjs reads them.
+  function built(io, { steps }) {
     const newest = new Map();
     for (const row of steps.filter((one) => one.kind === 'deliverable')) {
       const top = newest.get(row.id);
       if (!top || row.pass > top.pass) newest.set(row.id, row);
     }
     if (!newest.size) return [];
-    const on = (row) => (originOf(first, folderOf(row)) === undefined ? !wentBack(row, steps)
-      : replay(io, row, steps, folderOf(row)));
+    const kept = lib.doneRows(steps, starts.headsOf(io, 'resume'));
     const done = [...newest.values()].filter((row) => row.state === 'done');
     const ids = (rows) => rows.map((row) => row.id.slice('deliverable:'.length)).join(', ');
-    const lost = done.filter((row) => !on(row));
-    return [`Built: ${ids(done.filter((row) => !lost.includes(row))) || 'none'}.`,
+    const lost = done.filter((row) => !kept.includes(row));
+    return [`Built: ${ids(done.filter((row) => kept.includes(row))) || 'none'}.`,
       ...(lost.length ? [`Not on the branch: ${ids(lost)}.`] : [])];
   }
 

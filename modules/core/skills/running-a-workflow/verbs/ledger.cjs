@@ -23,9 +23,9 @@
 //   and folder the argument --folder, or undefined;
 // - replay(io, row, steps, folder): whether a done row with the same inputs replays, where
 //   steps is the rows of the ledger and folder the argument --folder, or undefined;
-// - built(io, { steps, origin }): at resume, the lines on the steps that count as built, which
-//   resume prints before its last line, where steps is the rows of the ledger and origin what
-//   origin returned; without it, resume prints none;
+// - built(io, { steps }): at resume, the lines on the steps that count as built, which resume
+//   prints before its last line, where steps is the rows of the ledger; without it, resume
+//   prints none;
 // - files(io, { id, workflow }): the files of the harness that rule the step id of workflow,
 //   such as its skill and the agent files of its roles, which the session may not be allowed
 //   to read: step begin adds their hashes to the inputs after the files that the call lists;
@@ -736,7 +736,7 @@ function resumeLocked(io, root, ledger, id, origin) {
   writeMark(root, { ...id, origin, rows: [], replayed: [], crashed: stopped }, 'resume');
   const lines = crashed.map((row) => `Run ${short(row.id)} again.\nIts pass ${row.pass} of ` +
     `${row.id} stopped while it ran, so step begin starts pass ${row.pass + 1}.`);
-  if (ledger.built) lines.push(...ledger.built(io, { steps: rows.steps, origin }));
+  if (ledger.built) lines.push(...ledger.built(io, { steps: rows.steps }));
   const done = rows.steps.filter((row) => row.state === 'done').length;
   const read = newest ? `version ${newest.number} of the ledger` : 'no ledger';
   return { lines, last: `Read ${read}: ${plural(rows.steps.length, 'row')}, ${done} done, ` +

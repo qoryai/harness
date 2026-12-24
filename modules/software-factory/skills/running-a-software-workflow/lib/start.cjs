@@ -565,21 +565,27 @@ module.exports = (lib) => {
   // headsOf returns a function of the name of a folder of the run, '.' for the working folder,
   // that returns the head of its checkout, as homeFolder finds it for verb, or null where it
   // has none, such as outside a run, for a name that the run lacks or for a checkout that is
-  // gone. It reads each head once.
+  // gone. It reads each head once. Its member has reports whether that head is commit or
+  // descends from it, false with no head.
   function headsOf(io, verb) {
     const known = new Map();
-    return (name) => {
+    const read = (name) => {
       if (!known.has(name)) {
-        let head = null;
+        let found = { head: null };
         try {
-          head = git.head(homeFolder(io, name, verb).cwd, io.env) || null;
+          const { cwd } = homeFolder(io, name, verb);
+          found = { cwd, head: git.head(cwd, io.env) || null };
         } catch (error) {
           if (!(error instanceof Missing)) throw error;
         }
-        known.set(name, head);
+        known.set(name, found);
       }
       return known.get(name);
     };
+    return Object.assign((name) => read(name).head, { has: (name, commit) => {
+      const { cwd, head } = read(name);
+      return head !== null && git.descends(cwd, io.env, commit, head);
+    } });
   }
 
   // folderTop returns the path of folder, a folder of homeFolders, in top, the top of the
