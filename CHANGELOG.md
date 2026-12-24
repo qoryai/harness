@@ -4872,6 +4872,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `checks.cjs lock` keeps no check of a lock whose commit HEAD does not descend from, as
+  `checks.cjs changes` and the tool guard count such a lock as none. Before, `changes` gave a
+  full run, where every criterion is new, and `lock` refused the new checks with "Restore
+  check 2 of acceptance-lock.json as acceptance-lock version 4 has it."
 - `checks.cjs files` reads the base and head commits of the pull request from the path of
   their address, as the pull-request schema has them and qory fills them. It read them as
   commit ids, so it stopped with "pull-request version <n> has no full base commit." and

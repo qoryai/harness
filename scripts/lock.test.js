@@ -2054,7 +2054,7 @@ test('lock refuses a locked path that is a folder', () => {
 
 test('lock pushes nothing when the check of the draft finds something', () => {
   const root = stored(artifacts(), 1, LOCK, { at: LOCKED });
-  const result = lock(root, working(), SECOND);
+  const result = lock(root, withLockCommit(working()), SECOND);
   exitsWith(result, 0, /^Restore check 1 of acceptance-lock\.json as acceptance-lock version 1 has it\.$/);
   assert.match(result.lines.at(-1), /^Locked nothing: Checked acceptance-lock/);
   assert.deepEqual(result.calls, []);
@@ -2850,13 +2850,15 @@ function pushStore(root, byNumber = false, plan = PLAN) {
   return store;
 }
 
-// both runs the check and the push of doc on a new folder that make returns. byNumber is the
-// push store of pushStore.
+// both runs the check and the push of doc on a new folder that make returns, the check in a
+// working folder whose HEAD is C2, the commit of the locks. byNumber is the push store of
+// pushStore.
 function both(make, doc, byNumber = false) {
   const checkRoot = make();
   const file = path.join(checkRoot, 'acceptance-lock.json');
   writeJson(file, doc);
-  const checked = call({ cwd: tmp, artifacts: [checkRoot] }, ['check', 'acceptance-lock', file]);
+  const checked = call({ cwd: withLockCommit(working()), artifacts: [checkRoot] },
+    ['check', 'acceptance-lock', file]);
   const files = next('files');
   writeJson(path.join(files, 'acceptance-lock.json'), doc);
   const pushed = call({ cwd: pushStore(make(), byNumber), artifacts: [] },
@@ -4478,7 +4480,7 @@ test('a new lock keeps the check of each criterion that did not change', () => {
       ['ac-2']);
     const file = path.join(root, 'acceptance-lock.json');
     writeJson(file, doc);
-    const checked = (run) => call({ cwd: tmp, artifacts: [root],
+    const checked = (run) => call({ cwd: withLockCommit(working()), artifacts: [root],
       env: { ...process.env, QORY_RUN_ID: run } }, ['check', 'acceptance-lock', file]);
     const caused = checked('run-1');
     assert.ok(!caused.lines.some((line) => line.startsWith('Restore check')), caused.out);
@@ -4927,6 +4929,28 @@ test('changes is a full run when the checkout lacks the commit of the lock', () 
   assert.deepEqual(lacks.lines, [`Full run: ${reason}.`]);
   assert.deepEqual(lacks.record, { mode: 'full', reason, target: 2 });
   assert.equal(changes(planned(twoRoot(MIXED))).record.mode, 'changes');
+});
+
+test('lock keeps no check of a lock whose commit HEAD does not descend from, as changes', () => {
+  // Catches: changes that gives a full run while lock holds the checks of the same lock, so
+  // that the writer gets "every criterion is new" and "Restore check 1" for one draft.
+  const kept = 'Restore check 1 of acceptance-lock.json as acceptance-lock version 1 has it.';
+  // HEAD is another commit after C2 is made, as in a checkout after a push that failed.
+  const off = withLockCommit(working());
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'Sam Example', GIT_AUTHOR_EMAIL:
+    'sam@example.com', GIT_COMMITTER_NAME: 'Sam Example', GIT_COMMITTER_EMAIL: 'sam@example.com' };
+  const other = childProcess.execFileSync('git', ['-C', off, '-c', 'commit.gpgSign=false',
+    'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'Another line of work'],
+  { env, encoding: 'utf8' }).trim();
+  childProcess.execFileSync('git', ['-C', off, 'update-ref', 'HEAD', other]);
+  for (const [work, holds] of [[off, false], [withLockCommit(working()), true]]) {
+    const root = planned(stored(artifacts(), 1, LOCK, { at: LOCKED }));
+    const listed = call({ cwd: work, artifacts: [root] }, ['changes']);
+    assert.equal(listed.lines[0].startsWith('Full run: HEAD does not descend'), !holds,
+      listed.out);
+    const result = lock(root, work, SECOND);
+    assert.equal(result.lines.includes(kept), holds, result.out);
+  }
 });
 
 test('changes in a run pulls the criteria version of the lock', () => {
