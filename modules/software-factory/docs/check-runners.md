@@ -76,10 +76,8 @@ stops it.
 on the branch, and `Not on the branch: <ids>.` for the other done ones, when the ledger has a
 row of a deliverable (`built` of `skills/running-a-software-workflow/lib/ledger.cjs`).
 `feedback points` and the build report count a done fix of a point by the same rule
-(`builtRows` of `skills/running-a-software-workflow/lib/feedback.cjs`). A review session has no
-checkout, and another folder of the run has only its head commit. There, a commit counts as
-not on the branch when the folder's head, or a later row of the folder, is where that step, or
-a step before it, began (`lost` of the same file).
+(`builtRows` of `skills/running-a-software-workflow/lib/feedback.cjs`). With no checkout, as in
+a review session, or with only the head commit of a folder, a done step counts as built.
 
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting

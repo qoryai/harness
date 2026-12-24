@@ -401,12 +401,13 @@ module.exports = (lib) => {
   }
 
   // summaryText returns the paragraph of ## Summary, from the records alone: the steps whose
-  // newest pass is done, out of the steps of the ledger, and the locked checks green on the
-  // head, as the column Head of ## Checks has them. described is true for a work item with
-  // no acceptance criteria.
-  function summaryText({ rows, results, described }) {
+  // newest pass is in built, the rows that builtRows of lib/feedback.cjs returns, out of the
+  // steps of rows, those that standing there returns, and the locked checks green on the head,
+  // as the column Head of ## Checks has them. described is true for a work item with no
+  // acceptance criteria.
+  function summaryText({ rows, built, results, described }) {
     const newest = new Map(rows.map((row) => [row.id, row]));
-    const done = [...newest.values()].filter((row) => row.state === 'done').length;
+    const done = [...newest.values()].filter((row) => built.includes(row)).length;
     const steps = newest.size ? `**${done} of ${plural(newest.size, 'step')}** done.`
       : '**No step** ran.';
     const green = results.filter((one) => one.head === 'green').length;
@@ -448,7 +449,9 @@ module.exports = (lib) => {
         : check.failed_with > 0 ? 'red' : 'unknown',
       head: stateAt(records, head, check) }));
     const returns = rounds.filter((one) => one.blocking).length;
-    out.push(['Summary', [summaryText({ rows, results, described: data.described })]]);
+    const built = lib.builtRows(rows, heads);
+    out.push(['Summary', [summaryText({ rows: lib.standing(rows, heads), built, results,
+      described: data.described })]]);
     // Role, Tier and Model have one value per agent start of the row, in the order of the
     // starts, or none. A model that fails the check of the report, such as a link that is
     // not https://, is unknown: a done row never changes, so the check would fail each run.
@@ -465,10 +468,10 @@ module.exports = (lib) => {
     out.push(['Review rounds', [
       ...(rounds.length ? rounds.flatMap((one) => [one.text, ''])
         : ['No review round.', '']), CLOSING]]);
-    // A done row of a fix of a finding after the newest revert that counts has the builder's
-    // reply, which qory posts. The points of feedback follow, each with the word of its end.
-    out.push(['Replies', repliesText([...lib.standing(rows, heads).filter((row) =>
-      row.state === 'done' && row.reply && /^fix:f/.test(row.id)).map((row) => ({
+    // A row of built of a fix of a finding has the builder's reply, which qory posts. The
+    // points of feedback follow, each with the word of its end.
+    out.push(['Replies', repliesText([...built.filter((row) =>
+      row.reply && /^fix:f/.test(row.id)).map((row) => ({
       id: row.id.replace(/^fix:/, ''),
       word: row.reply.kind, text: row.reply.reason })), ...(data.points || [])],
     data.machine)]);

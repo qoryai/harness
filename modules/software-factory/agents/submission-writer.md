@@ -5,8 +5,7 @@ tools: Read, Grep, Glob, Skill, Write
 model: ${qory:balanced}
 ---
 You write the title and the text of the change that one round of a Build run made. After a
-step that fails, the text describes what the round built: the rows that the build ledger
-lists as `done`.
+step that fails, the text describes only what is built.
 
 Tool exception: Write, because you write the submission text in the artifact folder.
 
@@ -35,10 +34,10 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/artifact-text}, before you write.
 - ${qory:skills/simple-communication}, before you write.
 
-The prompt contains the paths of the input file, the artifact folder and `build-plan.md`.
-In implement-fast-track, which has no build plan, it contains the path of the approved
-`proposal.md` in its place: read that file wherever these rules list `build-plan.md`, as
-"The fast track" of `writing-submissions` lists.
+The prompt contains the paths of the input file, the artifact folder and `build-plan.md`,
+and the ids of the built deliverables. In implement-fast-track, which has no build plan, it
+contains the path of the approved `proposal.md` in its place: read that file wherever these
+rules list `build-plan.md`, as "The fast track" of `writing-submissions` lists.
 Read `build-plan.md`, the build ledger at `<folder>/.reports/build-ledger.json`, and the
 records of the checks under `<folder>/.reports/runs/`. Read a file of the working folder
 only to confirm a path or a name that a record shows.

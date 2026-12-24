@@ -201,19 +201,13 @@ module.exports = (lib) => {
 
   // lost reports whether the commit of row, a done row of steps, is not on the branch: the
   // checkout does not have it in the history of its head, and has there a commit where row or a
-  // row before it in its folder began. With neither, the checkout is one of depth 1, as qory
-  // makes another folder of the run, or a review session, which has none. Then the commit is
-  // lost when a later row of the folder began on such a commit again.
-  // shortcut: there, a commit that someone pushed after the loss hides it until the next row;
-  // replace it when qory fetches the history of each folder and gives it to a review.
+  // row before it in its folder began. A review session has no checkout, and another folder of
+  // the run can have only its head commit, so there a done row counts as built.
   const lost = (row, steps, heads) => {
     const has = (commit) => heads.has(folderOf(row), commit);
-    if (has(row.commit)) return false;
     const rows = steps.filter((one) => folderOf(one) === folderOf(row));
-    const at = rows.indexOf(row);
-    const bases = new Set(rows.slice(0, at + 1).map((one) => one.base));
-    return [...bases].some(has) || rows.slice(at + 1).some((one) =>
-      one.base !== row.commit && bases.has(one.base));
+    const bases = new Set(rows.slice(0, rows.indexOf(row) + 1).map((one) => one.base));
+    return !has(row.commit) && [...bases].some(has);
   };
 
   // builtRows returns the done rows of steps that stand and whose commit is on the branch: the

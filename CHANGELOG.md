@@ -4910,13 +4910,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Build builds a planned change again when the commit of its done step is not on the branch,
-  such as after a refused push, and the review of Build counts it as not built. `checks.cjs
-  resume` prints `Built: d-1, d-2.` and, for such steps, `Not on the branch: d-3.`, and
-  `implement-plan` and `review-implementation` read these lines. When the branch already has
-  the files under another commit, the step ends done with no new commit. Before, both skills
-  read only the state in the build ledger, so the next round left the lost changes out. A
-  point of feedback whose fix is not on the branch is open again in the same way: `feedback
-  points` prints it, and the build report shows it as not built.
+  such as after a refused push. `checks.cjs resume` prints `Built: d-1, d-2.` and, for such
+  steps, `Not on the branch: d-3.`, and `implement-plan` and `review-implementation` read the
+  line `Built:`. When the branch already has the files under another commit, the step ends done
+  with no new commit. Before, both skills read only the state in the build ledger, so the next
+  round left the lost changes out. A point of feedback whose fix is not on the branch is open
+  again in the same way: `feedback points` prints it. On the fast track, `film pages --way
+  start` prints `Way: build` for such a change. The build report and the text of the pull
+  request list no such change as done.
 - An open point about a locked acceptance check starts the check writer, also when it names the
   file of the check and no criterion: a blocking finding, a `run_again` point, and a fix point of
   a person's feedback, such as from the comment "The export test hardcodes the version".

@@ -1340,8 +1340,7 @@ module.exports = (lib) => {
     const context = new Context(artifactFolder(io), 'check', io.home);
     context.spawn = io.spawn || null;
     context.fetch = fetcher(io, verb);
-    const built = lib.standing(steps, heads).some((one) => one.id === 'small-change' &&
-      one.state === 'done');
+    const built = lib.builtRows(steps, heads).some((one) => one.id === 'small-change');
     if (!built || lib.openFixes(context, lib.storedFeedback(context), heads).length) {
       return tell('build');
     }
