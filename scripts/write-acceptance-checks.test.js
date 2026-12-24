@@ -1902,6 +1902,10 @@ test('the text of a check file tells whether the tests of one criterion are the 
       'as AC-2, the export of no order has no line'),
     'a test of ac-1 on one line': changed(SHARED_2,
       `${SHARED_2}test('AC-1: one', () => go());\n`),
+    'more code after the test of ac-1': changed('length, 3);\n});',
+      'length, 3);\n}); globalThis.total = () => 5;'),
+    'a mock of a module in the test of ac-1': changed('  assert.equal(exportOrders([])',
+      "  vi.mock('../src/orders.cjs');\n  assert.equal(exportOrders([])"),
     'a value with the id of ac-1': changed("const HEADER = 'id'",
       "const LIMITS = ['AC-1: 4'];\nconst HEADER = 'id'"),
   })) assert.ok(!same(SHARED, after), name);

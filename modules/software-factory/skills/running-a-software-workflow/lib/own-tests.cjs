@@ -31,6 +31,10 @@ const ONLY = /\.only\b|\bonly\s*:|\b(?:fit|fdescribe|fcontext)\b|\bfocus/i;
 const AROUND = new RegExp('^\\s*(?:@?[\\w.$]+\\s*\\(?\\s*["\'`]|' +
   '(?:\\w+\\s+)*(?:func|function|fun|def)\\s+test|(?:\\w+\\s+)*class\\s)', 'i');
 const CLOSER = /^\s*(?:[)\]}]|end\b)/;
+// The last line of a call with no more code after it.
+const CLOSED = /^[\s)\]};,]*$/;
+// A mock of a module, which a test tool such as vitest moves to the top of the file.
+const MOCK = /\.mock\s*\(/;
 const STRINGS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g;
 
 const indentOf = (line) => /^\s*/.exec(line)[0].length;
@@ -53,7 +57,7 @@ function endOf(lines, at) {
 }
 
 // whole reports whether lines are one call: the brackets that the first line leaves open close
-// on the last line and not before, or a block of do and end.
+// on the last line, with no other code there, and not before, or a block of do and end.
 function whole(lines) {
   if (lines.length < 2) return false;
   let open = 0;
@@ -63,7 +67,7 @@ function whole(lines) {
     if (at === 0 && open === 0 && /\bdo(?:\s*\|[^|]*\|)?$/.test(code)) {
       return /^\s*end$/.test(lines.at(-1));
     }
-    if (open <= 0) return open === 0 && at === lines.length - 1;
+    if (open <= 0) return open === 0 && at === lines.length - 1 && CLOSED.test(line);
   }
   return false;
 }
@@ -99,7 +103,7 @@ function sharedText(text, id) {
       if (!AROUND.test(lines[above])) return null;
       indent = indentOf(lines[above]);
     }
-    if (!whole(block) || block.some((line) => own.test(line) ||
+    if (!whole(block) || block.some((line) => own.test(line) || MOCK.test(line) ||
       ONLY.test(line.replace(STRINGS, '')))) return null;
     at = end;
   }
