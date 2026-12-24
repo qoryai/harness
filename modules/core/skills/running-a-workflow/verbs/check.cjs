@@ -63,10 +63,14 @@ module.exports = {
       run(io, what, rest) {
         const def = typeOf(io, 'check', what);
         const reports = def === pointsType ? reportsOf(io) : null;
-        const { findings, last, told } = checkFiles('check', rootOf(io, def, rest[0], reports),
-          def, rest, io.home, io.plugin, undefined, null,
-          { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env,
-            spawn: io.spawn, walled: io.walled, reports });
+        const root = rootOf(io, def, rest[0], reports);
+        // What a module finds that the questions lack: the end check finds it again, so here
+        // the session writes it before the review.
+        const rule = what === 'questions' && io.registry().questions_due;
+        const due = rule ? rule({ ...io, root }) : [];
+        const { findings, last, told } = checkFiles('check', root, def, rest, io.home,
+          io.plugin, undefined, null, { workingFolder: path.resolve(io.cwd), inputs: io.inputs,
+            env: io.env, spawn: io.spawn, walled: io.walled, reports, due });
         io.print(findings, last);
         // io.print wrote the findings to stdout and the line of what the script checked to
         // stderr. The lines that the check of the type tells follow that line on stderr.

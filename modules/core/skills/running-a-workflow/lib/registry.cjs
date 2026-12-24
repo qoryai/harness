@@ -70,6 +70,10 @@ const reviewComments = require('../types/review-comments.cjs');
 //   them, where io is the io of end with root, the artifact folder, points, the path of the
 //   session's points.json, and failed, the count of the failed checks before this one. One
 //   skill at most adds it;
+// - questions_due(io): the findings of `check questions` that rest on other stored versions,
+//   such as a change with no record, each text of two lines, the fix first. io is the io of
+//   check with root, the artifact folder. The end check finds each of them again (end). One
+//   skill at most adds it;
 // - ends_without_verdict: the names of the workflows whose session ends with no verdict at
 //   the third failed end check, when it recorded no verdict and wrote no points.json, in a
 //   round of its loop before the last: the end check then writes no points.json and sends no
@@ -374,8 +378,8 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
   const registry = {
     types: [], verbs: {}, items: [],
     questionRules: [], changeKinds: [], points: [], ledger: null, suite: null, trees: [],
-    end: null, inputs: null, hook_program: null, finding_kinds: null, ends_without_verdict: [],
-    unfinished: {}, loop_ends_with: {}, writes_in_any_stage: [],
+    end: null, questions_due: null, inputs: null, hook_program: null, finding_kinds: null,
+    ends_without_verdict: [], unfinished: {}, loop_ends_with: {}, writes_in_any_stage: [],
   };
   const kinds = [];
   const seen = new Set();
@@ -455,6 +459,12 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
         'adds a second check or no function.');
     }
     if (added.end) registry.end = added.end;
+    if (added.questions_due && (registry.questions_due ||
+      typeof added.questions_due !== 'function')) {
+      throw new base.Missing('Give the registry one rule of the due questions, as a function: ' +
+        'a skill adds a second rule or no function.');
+    }
+    if (added.questions_due) registry.questions_due = added.questions_due;
     if (added.inputs && (registry.inputs || typeof added.inputs !== 'function')) {
       throw new base.Missing('Give the registry one reader of inputs.json, as a function: a ' +
         'skill adds a second reader or no function.');

@@ -313,10 +313,16 @@ check again, or keep a check of a criterion that is already met, the run records
   that it wrote again as a decided question of the kind `check`, which the member reads in
   the work item's decisions; the end check compares the lock of the run with the lock
   that the newest stored verification ran on, and stops a session that has no record of a
-  check that changed since. It finds that lock from what Qory Apiary stored: the newest
-  lock that a run stored before that verification, for the criteria version that the
-  verification judged. With no verification, no record is due: a lock of an earlier round
-  of the same Build is the run's own work, so a fix of its check is the run's own redo
+  check that changed since. `check questions` gives the same finding before the review. When
+  criteria share a check file, a criterion whose own tests and shared code did not change
+  needs no record. Its own tests are those whose title starts with its id, such as
+  `AC-2: ...`. When the checks cannot tell, such as after a change of a helper, or of another
+  check file that the shared file names, they ask for the record
+  (`skills/running-a-software-workflow/lib/own-tests.cjs`). They find the older lock from what
+  Qory Apiary stored: the newest lock that a run stored before that verification, for the
+  criteria version that the verification judged. With no verification, no record is due: a lock
+  of an earlier round of the same Build is the run's own work, so a fix of its check is the
+  run's own redo
   (`skills/running-a-software-workflow/SKILL.md`, "A change an agent made"). Without a cause,
   `lock` refuses a changed check of an unchanged criterion, unless HEAD does not descend from
   the commit of the newest lock: then, as for `changes`, every criterion is new. It refuses
