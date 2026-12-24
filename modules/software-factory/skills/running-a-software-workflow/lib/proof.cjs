@@ -341,10 +341,13 @@ module.exports = (lib) => {
   }
 
   // parsedProof returns the proof of one of the three kinds that a parser proves: each changed
-  // file by the parser plugin that reads it in the mode of the kind, and a file that no plugin
-  // reads is a finding that says to propose the standard track.
+  // file by the parser plugin that reads it in the mode of the kind. A file that no plugin reads,
+  // or that a grammar cannot read at the start commit, is a finding that says to propose the
+  // standard track.
   function parsedProof(kind) {
     const mode = MODE_OF[kind];
+    const unproven = (name) =>
+      `Propose the standard track: ${name} has no ${NOUN[mode]} proof yet.`;
     return (ctx, found) => {
       const list = ctx.lists.plugins;
       const look = ctx.lists.kindData['a look-only change'];
@@ -360,9 +363,8 @@ module.exports = (lib) => {
           tokenFiles.some((pattern) => pattern.test(change.file)), languages);
         // Without grammars.json, the proof cannot tell whether the file has a grammar.
         if (!chosen && !unread) {
-          found.push(finding(fitted(shown(ctx, change.file), (name) =>
-            `Propose the standard track: ${name} has no ${NOUN[mode]} proof yet.`),
-          `The proof of ${quote(kind)} reads only ` +
+          found.push(finding(fitted(shown(ctx, change.file), unproven),
+            `The proof of ${quote(kind)} reads only ` +
             `${parsers.extensionsOf(list, mode, languages).join(', ')} ` +
             `files${mode === 'look' ? ' and design token files' : ''}.`));
           continue;
@@ -402,8 +404,9 @@ module.exports = (lib) => {
           given, deadline: ctx.deadline });
         for (const problem of problems) {
           const key = problem.closes ? 'closes' : problem.deep ? 'deep' : problem.fix;
-          found.push(finding(fitted(shown(ctx, change.file),
-            (name) => PARSED_FIXES[key](name, problem, WHAT[mode])), problem.cause));
+          const fix = problem.start && chosen.grammar ? unproven
+            : (name) => PARSED_FIXES[key](name, problem, WHAT[mode]);
+          found.push(finding(fitted(shown(ctx, change.file), fix), problem.cause));
         }
       }
     };

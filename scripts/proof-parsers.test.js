@@ -1231,6 +1231,9 @@ for (const [language, [file, base, comment, code, directive, broken]] of
       assert.deepEqual(first(swap(base, directive)),
         [`Take the change to a directive out of "${file}": a tool reads it.`]);
       assert.deepEqual(first(broken), [`Make "${file}" parse at both commits.`]);
+      const [unread] = run(COMMENT, { [file]: broken }, { [file]: base });
+      assert.match(unread, new RegExp(String.raw`^Propose the standard track: "${file}" has no ` +
+        String.raw`comment proof yet\.\nAt the start commit, parse error: `));
     });
 }
 

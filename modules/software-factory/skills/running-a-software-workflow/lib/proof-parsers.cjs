@@ -452,16 +452,17 @@ module.exports = (lib) => {
   const LEFT_OUT_OF = { comment: 'the comments', text: 'the text values',
     look: 'the look values' };
 
-  // compare returns the problems of one changed file as a list of { fix, cause }, or [] for a
-  // file whose two dumps are the same: dumpOf(bytes) returns { dump } or { problem, closes,
-  // note }, and note is added to the cause of a file that does not parse.
+  // compare returns the problems of one changed file as a list of { fix, cause }, with start true
+  // for a file that does not parse at the start commit, or [] for a file whose two dumps are the
+  // same: dumpOf(bytes) returns { dump } or { problem, closes, note }, and note is added to the
+  // cause of a file that does not parse.
   function compare(before, after, dumpOf, mode) {
     const dumps = [];
     for (const [name, bytes] of [['the start commit', before], ['HEAD', after]]) {
       const got = dumpOf(bytes);
       if (got.problem) {
         return [{ fix: 'parse', cause: `At ${name}, ${got.problem}.${got.note || ''}`,
-          closes: got.closes, deep: got.deep }];
+          closes: got.closes, deep: got.deep, start: !dumps.length }];
       }
       dumps.push(got.dump);
     }
