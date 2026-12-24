@@ -318,7 +318,7 @@ module.exports = (lib) => {
   // feedback, in its order, each { id, words, word, text }, with words of the point's quote. A
   // fix is fixed, with the reply of its row fix:<id> of the highest pass after the newest
   // revert that counts, as standing of lib/feedback.cjs reads the rows with heads, when that row
-  // is done with its commit on the branch (doneRows there), else not built. A point of the sort
+  // is done with its commit on the branch (builtRows there), else not built. A point of the sort
   // OUTSIDE_SORT has no row: only the report of the fast track that sorted it lists it, and on
   // Standard, Shape and the criteria take the request. A criterion change is criterion changed
   // or scenario changed when it ended, as changeEnded of lib/amended.cjs reads it, else not
@@ -332,7 +332,7 @@ module.exports = (lib) => {
     const questions = newest ? parseJson(newest.text, `questions version ${newest.number}`,
       'questions').questions.filter(isObject) : [];
     const rows = lib.standing(steps, heads);
-    const done = lib.doneRows(steps, heads);
+    const done = lib.builtRows(steps, heads);
     return data.points.filter((point) => isObject(point) &&
       point.sort !== lib.OUTSIDE_SORT).map((point) => {
       const id = point.id;

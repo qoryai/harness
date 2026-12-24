@@ -188,7 +188,7 @@ module.exports = (lib) => {
 
   // standing returns the rows of steps, in their order, after the newest step revert of their
   // folder that counts, as revertAt finds it with heads. A row with no folder is of the working
-  // folder. A point closes, and a step counts as built, only with a row of these (doneRows).
+  // folder. A point closes, and a step counts as built, only with a row of these (builtRows).
   const standing = (steps, heads) => {
     const since = new Map();
     for (const name of new Set(steps.map(folderOf))) {
@@ -216,18 +216,18 @@ module.exports = (lib) => {
       one.base !== row.commit && bases.has(one.base));
   };
 
-  // doneRows returns the done rows of steps that stand and whose commit is on the branch: the
+  // builtRows returns the done rows of steps that stand and whose commit is on the branch: the
   // steps that count as built. heads is what headsOf of lib/start.cjs returns.
-  const doneRows = (steps, heads) => standing(steps, heads).filter((row) =>
+  const builtRows = (steps, heads) => standing(steps, heads).filter((row) =>
     row.state === 'done' && !lost(row, steps, heads));
 
   // openFixes returns the fix points of data, a feedback, that Build has not built: each with
-  // no row fix:<id> among doneRows of the newest build ledger with heads.
+  // no row fix:<id> among builtRows of the newest build ledger with heads.
   function openFixes(context, data, heads) {
     const newest = context.newest('build-ledger', 'build-ledger.json');
     const steps = newest ? lib.parseJson(newest.text, `build-ledger version ${newest.number}`,
       'steps').steps.filter(isObject) : [];
-    const done = new Set(doneRows(steps, heads).map((step) => step.id));
+    const done = new Set(builtRows(steps, heads).map((step) => step.id));
     return data.points.filter((point) => point.sort === 'fix' && !done.has(`fix:${point.id}`));
   }
 
@@ -312,7 +312,7 @@ module.exports = (lib) => {
     return finds;
   }
 
-  return { OUTSIDE_SORT, attemptBase, commentKey, doneRows, kindOf, lists, openFixes,
+  return { OUTSIDE_SORT, attemptBase, commentKey, builtRows, kindOf, lists, openFixes,
     pairingOrder, pointQuestion, questionsOf, pointNumber, readableFeedback, revertAt,
     revertCounts, sourcesOf, standing, storedFeedback, wordsOf };
 };

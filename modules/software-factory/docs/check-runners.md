@@ -76,7 +76,7 @@ stops it.
 on the branch, and `Not on the branch: <ids>.` for the other done ones, when the ledger has a
 row of a deliverable (`built` of `skills/running-a-software-workflow/lib/ledger.cjs`).
 `feedback points` and the build report count a done fix of a point by the same rule
-(`doneRows` of `skills/running-a-software-workflow/lib/feedback.cjs`). A review session has no
+(`builtRows` of `skills/running-a-software-workflow/lib/feedback.cjs`). A review session has no
 checkout, and another folder of the run has only its head commit. There, a commit counts as
 not on the branch when the folder's head, or a later row of the folder, is where that step, or
 a step before it, began (`lost` of the same file).

@@ -860,7 +860,7 @@ module.exports = (lib) => {
 
   // built returns the lines of resume on the deliverables of steps, or none when steps has no
   // row of one: the ids that are built, and those whose newest pass is done with a commit that
-  // is not on the branch, as doneRows of lib/feedback.cjs reads them.
+  // is not on the branch, as builtRows of lib/feedback.cjs reads them.
   function built(io, { steps }) {
     const newest = new Map();
     for (const row of steps.filter((one) => one.kind === 'deliverable')) {
@@ -868,7 +868,7 @@ module.exports = (lib) => {
       if (!top || row.pass > top.pass) newest.set(row.id, row);
     }
     if (!newest.size) return [];
-    const kept = lib.doneRows(steps, starts.headsOf(io, 'resume'));
+    const kept = lib.builtRows(steps, starts.headsOf(io, 'resume'));
     const done = [...newest.values()].filter((row) => row.state === 'done');
     const ids = (rows) => rows.map((row) => row.id.slice('deliverable:'.length)).join(', ');
     const lost = done.filter((row) => !kept.includes(row));
