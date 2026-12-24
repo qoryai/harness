@@ -206,8 +206,8 @@ function workflowChecks(core) {
     finding_kinds: FINDING_KINDS,
     // analyze-request runs in a loop: a draft or a report that still fails at the end is work
     // of the agents, which the next round does again, and a member sees it only after the last
-    // round. The stages of resolve-conflicts, analyze-feedback and fix-failed-checks have no
-    // loop, so their sessions escalate there with their line under unfinished.
+    // round. No loop runs resolve-conflicts, analyze-feedback or fix-failed-checks, so their
+    // sessions escalate there with their line under unfinished.
     ends_without_verdict: ['analyze-request'],
     // Qory Apiary leaves Explore's loop once the take in has a proposal, so no round follows
     // an Explore run of a work item that has one.
@@ -240,6 +240,8 @@ function workflowChecks(core) {
     // end check looks for changes outside a commit in each of their sessions
     // (lib/uncommitted.cjs).
     writes_in_any_stage: ['resolve-conflicts', 'fix-failed-checks'],
+    // The workflows that build none of the points of a verdict of Build before theirs.
+    keeps_points: ['analyze-feedback', 'resolve-conflicts', 'fix-failed-checks'],
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows, and folder, which takes a name.
     ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check' &&

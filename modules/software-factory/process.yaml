@@ -101,6 +101,8 @@ process:
             - type: demo-scenarios
               required: false
           sequence:
+            - workflow: analyze-feedback
+              when: {feedback: new}
             - loop:
                 rounds: 2
                 body:
@@ -1736,6 +1738,20 @@ artifact_types:
                 "$ref": "#/$defs/line",
                 "minLength": 1,
                 "maxLength": 500
+              },
+              "acted_by": {
+                "description": "Only on a comment on a change request: the member who clicked it, or null when no member did.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "$ref": "#/$defs/line",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "text": {
                 "type": "string",

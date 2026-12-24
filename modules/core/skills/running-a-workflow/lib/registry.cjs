@@ -91,6 +91,9 @@ const reviewComments = require('../types/review-comments.cjs');
 // - writes_in_any_stage: the names of the workflows whose session writes the work item's
 //   place in any stage, whatever outputs its stage has. Only the end checks of the skills,
 //   end(io), read it;
+// - keeps_points: the names of the workflows whose verdict leaves the points of the verdicts
+//   before it to fix, such as one that sorts feedback. newestVerdict of lib/verdicts.cjs
+//   leaves out their verdicts;
 // - inputs(io): the fix and the cause, as a list of lines, of an inputs.json of the harness
 //   home of io that the skill cannot read, or null. runId of lib/run-id.cjs prints them before
 //   its other reasons, so that every verb has the same lines for that file. One skill at
@@ -109,6 +112,7 @@ const LIBRARY = Object.freeze({
   changeKindsOf,
   lockReader: require('../verbs/lock.cjs').lockReader,
   lockCache: require('./lock-cache.cjs'),
+  newestVerdict: require('./verdicts.cjs').newestVerdict,
   readOpen: require('./findings.cjs').readOpen,
   reviewerFindings: require('../verbs/findings.cjs').reviewerFindings,
   readLimited: require('../verbs/findings.cjs').readLimited,
@@ -380,6 +384,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
     questionRules: [], changeKinds: [], points: [], ledger: null, suite: null, trees: [],
     end: null, questions_due: null, inputs: null, hook_program: null, finding_kinds: null,
     ends_without_verdict: [], unfinished: {}, loop_ends_with: {}, writes_in_any_stage: [],
+    keeps_points: [],
   };
   const kinds = [];
   const seen = new Set();
@@ -426,7 +431,7 @@ function loadRegistry(pluginFolder, trusted = readTrusted()) {
       }
     }
     if (Array.isArray(added.points)) registry.points.push(...added.points);
-    for (const key of ['ends_without_verdict', 'writes_in_any_stage']) {
+    for (const key of ['ends_without_verdict', 'writes_in_any_stage', 'keeps_points']) {
       if (Array.isArray(added[key])) {
         registry[key].push(...added[key].filter((name) => typeof name === 'string' && name));
       }

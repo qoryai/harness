@@ -257,7 +257,9 @@
 // module". surfaces writes no file.
 //
 // fixes runs `work-item show` with /qory/qory or qory, as end does, and reads `verdict`, the
-// work item's newest verdict, which may come from an earlier run or stage. When that verdict
+// work item's newest verdict, which may come from an earlier run or stage. When a workflow of
+// keeps_points of the registry wrote it, fixes takes the newest one before it that no such
+// workflow wrote, from index.json, and pulls it when needed. When that verdict
 // is changes-requested, and index.json of the artifact folder lists its version under the
 // type verdict with the `stage.id` of the work item, it prints each point with the action
 // run_again as "Fix first: <text>", in the order of the verdict. A verdict that is null or
@@ -442,8 +444,9 @@ function main(argv, deps = {}) {
   const [verb, what, ...given] = argv;
   const offline = verb === 'end' && what === '--offline';
   io.summaryToErr = ['check', 'push', 'end', 'destinations'].includes(verb);
-  // Only a verb that is none of VERBS, and a usage, read the registry here: starts, begin and
-  // fixes never load it, and panel loads it only with --previous. A verb that the registry
+  // Only a verb that is none of VERBS, and a usage, read the registry here: starts and begin
+  // never load it, fixes loads it only when index.json lists the work item's newest verdict,
+  // and panel only with --previous. A verb that the registry
   // may add fails with the registry's error, exit 3, because a usage would hide that error.
   let verbs = VERBS;
   if (verb && !Object.hasOwn(VERBS, verb)) {

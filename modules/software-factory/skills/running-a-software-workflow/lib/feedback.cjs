@@ -38,9 +38,13 @@ module.exports = (lib) => {
 
   // sourcesOf returns the source of each note of notes, the list notes[] of `work-item show`,
   // that a person wrote and that has a text, once each, oldest first. An answer to a question
-  // is a source with its id an_.
+  // is a source with its id an_. The source of a note of the kind comment, which can be of
+  // anyone, has acted_by: the name of the member who clicked it, or null when the note names
+  // none. The words of every other note are a member's.
   function sourcesOf(notes) {
     const out = new Map();
+    const nameOf = (person) => (isObject(person) && typeof person.name === 'string'
+      ? clean(person.name).replace(/\s+/g, ' ').trim() : '');
     for (const note of notes) {
       if (!isObject(note) || !WRITTEN.includes(note.kind) || typeof note.note !== 'string' ||
         typeof note.at !== 'string') continue;
@@ -48,9 +52,9 @@ module.exports = (lib) => {
       const known = typeof note.id === 'string' && NOTE_ID.test(note.id);
       const id = known ? note.id : commentKey(note.at, text);
       if (!text.trim()) continue;
-      const name = isObject(note.by) && typeof note.by.name === 'string'
-        ? clean(note.by.name).replace(/\s+/g, ' ').trim() : '';
-      out.set(id, { kind: kindOf(id), id, at: note.at, ...(name ? { by: name } : {}), text });
+      const name = nameOf(note.by);
+      out.set(id, { kind: kindOf(id), id, at: note.at, ...(name ? { by: name } : {}),
+        ...(note.kind === 'comment' ? { acted_by: nameOf(note.acted_by) || null } : {}), text });
     }
     return [...out.values()];
   }
