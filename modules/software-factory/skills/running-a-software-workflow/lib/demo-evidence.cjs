@@ -222,32 +222,45 @@ module.exports = (lib) => {
   const pagesIn = (text) => [...String(text || '').matchAll(/(?:^|[\s,(["'`])(\/[^\s,)\]"'`]*)/g)]
     .map((match) => match[1].replace(/[.:;]+$/, '')).filter(Boolean);
 
+  // pagesOf returns the address paths in the title and the text of a criterion. A / alone is
+  // a page only as the whole title, as "3 / 4 done" has one too.
+  const pagesOf = (one) => (one.check === 'Demo: /' ? ['/'] : [])
+    .concat(pagesIn(`${one.check}\n${one.text}`).filter((page) => page !== '/'));
+
   // pagesDue returns { shown, due, paths } for live, the live approved criteria on the fast
-  // track. shown is each criterion with the check Demo or Person. due is those with no picture
-  // for commit, as byPages finds it: all of them with commit null, for a change that no commit
-  // has yet. paths is the pages to film, each once, at most MOST_PAGES, the criteria's pages
-  // first: a criterion names its page in words, so its address is the one in the title or the
-  // text of the criterion, then those of the line Pages: of the developer's reports of the
-  // steps small-change, oldest first, as they build the change that the criteria rest on. The
-  // pages of the steps of the points come after them. report is the report of the running
-  // step, or null, and heads is as standing of lib/feedback.cjs takes it. With no criterion in
-  // shown, paths has the pages of the reports, newest first.
-  function pagesDue(context, ledger, { live, commit, report, heads }) {
+  // track. shown is each criterion with the check Demo or Person. due is shown when it needs new
+  // pictures, else empty: when byPages finds none for commit, with commit null, for a change
+  // that no commit has yet, or when findings, the open findings of readRound of
+  // lib/report-build.cjs, have one of verification-reviewer or on a criterion of shown, and
+  // another run than run took the pictures. The pictures show all criteria together, so one
+  // finding makes them all due. paths is the pages to film that inside takes, a function of a
+  // path, each once, at most MOST_PAGES, the criteria's pages first: a criterion names its page
+  // in words, so its address is the one in the title or the text of the criterion, then those
+  // of the line Pages: of the developer's reports of the steps small-change, which build the
+  // change that the criteria rest on. The pages of the steps of the points come after them.
+  // Of each, the newest report comes first, as a later one corrects an address. report is the
+  // report of the running step, or null, and heads is as standing of lib/feedback.cjs takes it.
+  // With no criterion in shown, paths has the pages of the reports, newest first.
+  function pagesDue(context, ledger, { live, commit, report, heads, findings, run, inside }) {
     const shown = live.filter((one) => one.check === 'Person' || /^Demo: /.test(one.check));
-    const due = commit !== null && byPages(context, ledger, commit).state === 'met' ? [] : shown;
+    const version = counted(context, 'screenshot', 'pages');
+    const again = findings.some(({ source }) => (source.kind === 'criterion'
+      ? shown.some((one) => one.id === source.name)
+      : source.kind === 'reviewer' && source.name === 'verification-reviewer')) &&
+      !(version && isObject(version.writer) && version.writer.run_id === run);
+    const met = commit !== null && byPages(context, ledger, commit).state === 'met';
     const steps = lib.standing(stepsOf(ledger), heads)
       .filter((one) => one.workflow === FAST_BUILD);
     const running = steps.findLast((one) => one.state === 'running');
-    const rows = steps.filter((one) => one.state === 'done');
-    if (report !== null) rows.push({ id: running ? running.id : null, report });
-    const listed = (some) => some.flatMap((one) =>
-      pagesIn((/^Pages:(.*)$/m.exec(one.report || '') || [])[1]));
+    const rows = steps.filter((one) => one.state === 'done').reverse();
+    if (report !== null) rows.unshift({ id: running ? running.id : null, report });
     const change = (one) => one.id === 'small-change';
     const ordered = shown.length ? [...rows.filter(change), ...rows.filter((one) => !change(one))]
-      : rows.reverse();
-    const paths = new Set([...shown.flatMap((one) => pagesIn(`${one.check}\n${one.text}`)),
-      ...listed(ordered)]);
-    return { shown, due, paths: [...paths].slice(0, MOST_PAGES) };
+      : rows;
+    const paths = new Set([...shown.flatMap(pagesOf), ...ordered.flatMap((one) =>
+      pagesIn((/^Pages:(.*)$/m.exec(one.report || '') || [])[1]))]);
+    return { shown, due: met && !again ? [] : shown,
+      paths: [...paths].filter(inside).slice(0, MOST_PAGES) };
   }
 
   return { MEDIA, RECORD_DEMOS, byDemo, byPages, failedScenarios, forPerson, pagesDue,

@@ -52,7 +52,7 @@ Give the line "Working folder: read" at each start of the developer.
    `cancelled` set to `true`.
 5. Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`. With 2 or 3, end as
    "Failures" lists for the checks script. A picture is due when its first line starts with
-   "No picture yet:" and its last line, `Pages:`, lists a page. When
+   "Picture due:" and its last line, `Pages:`, lists a page. When
    `<folder>/.reports/build-ledger.json` has a row `small-change` with the `state` `done`
    after its newest done row `revert` that qory pushed, and step 4 found nothing open:
    - With a picture due, and no finding in step 3 but those `from criterion <ac-N>` with an
@@ -147,9 +147,9 @@ Start no agent, change no file, and do this section once.
 No exit of a call of this section ends the run or fails the step.
 
 1. At the first step of this session, remove `<folder>/.film/pages/`. Run `<skill
-   folder>/checks.cjs film pages --due --inputs <inputs>`, with `--report <file>` for the
-   report of the developer.
-   - With a first line that starts with "No picture yet:", go on with step 3.
+   folder>/checks.cjs film pages --due --inputs <inputs>` and, when a developer ran in this
+   step, `--report <file>` for its report.
+   - With a first line that starts with "Picture due:", go on with step 3.
    - With one that starts with "Pictured:", skip the rest of this section.
    - With an exit other than 0, write "The run took no picture of the changed pages: " and
      the first line in your output, and skip the rest of this section.
@@ -174,7 +174,8 @@ No exit of a call of this section ends the run or fails the step.
    with those pages, such as `film pages /orders /settings --inputs <inputs>`, and a tool
    timeout of at least 600 s. With an exit other than 0, write "The run took no picture of
    the changed pages: " and the first line of `film pages` in your output, and skip the rest
-   of this section.
+   of this section. With 0, write each line on a page that answered with an error in your
+   output.
 5. Push the pictures with
    `<qory> artifact push screenshot --name pages <folder>/.film/pages/pages-*.png`. With 4,
    push no more; with another failure, push again, at most twice more. After a push that

@@ -281,7 +281,8 @@ test('a change that shows on a screen never stops the run, and the session takes
   inOrder(text, 'At the first step of this session, remove `<folder>/.film/pages/`.',
     // A criterion with no picture needs no screen file: the script lists it and its pages.
     'Run `<skill folder>/checks.cjs film pages --due --inputs <inputs>`',
-    'With a first line that starts with "No picture yet:", go on with step 3.',
+    'and, when a developer ran in this step, `--report <file>` for its report.',
+    'With a first line that starts with "Picture due:", go on with step 3.',
     'With one that starts with "Pictured:", skip the rest of this section.',
     '`git -c core.quotePath=false diff --name-only --no-renames <base>`',
     // The pictures show the whole change, so a later step that changes no page keeps them.
@@ -1723,7 +1724,7 @@ function screenPlugin(screen, address) {
 // and writes a small file for each picture that the runner names, at each width of the capture.
 // As an app may do, it writes in the checkout: a new dev.log, a changed README.md, and a
 // change to locales/en.json, which the developer changed before. The page /broken fails to
-// load, so the run fails in its step.
+// load, so the run fails in its step, and the page /gone answers with 404.
 const PAGES_RUNNER = path.join(tmp, 'pages-runner.cjs');
 fs.writeFileSync(PAGES_RUNNER, `const fs = require('fs');
 const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -1738,12 +1739,14 @@ fs.writeFileSync(top + '/dev.log', 'started');
 fs.appendFileSync(top + '/README.md', 'Served.');
 fs.appendFileSync(top + '/locales/en.json', ' ');
 const { capture, steps } = spec.runs[0];
-const files = steps.flatMap((step, at) => capture.widths.map((width) =>
-  'pages-' + (at + 1) + '-' + width + '.png'));
+const gone = steps.findIndex((step) => JSON.stringify(step).includes('/gone'));
+const files = steps.filter((step, at) => at !== gone).flatMap((step, at) =>
+  capture.widths.map((width) => 'pages-' + (at + 1) + '-' + width + '.png'));
+const refused = gone < 0 ? [] : [{ step: gone + 1, status: 404 }];
 for (const file of files) fs.writeFileSync(capture.dir + '/' + file, 'png');
 const broken = steps.findIndex((step) => JSON.stringify(step).includes('/broken'));
 const run = broken < 0
-  ? { ok: true, step: null, why: null, outside: null, capture: { kind: 'pages', files } }
+  ? { ok: true, step: null, why: null, outside: null, capture: { kind: 'pages', files, refused } }
   : { ok: false, step: broken + 1, why: 'action 1 (open /broken) failed: no page',
     outside: null };
 fs.writeFileSync(spec.resultFile, JSON.stringify({ app: { started: true, ran: true, why: null },
@@ -1761,7 +1764,7 @@ function pictures(w, call, written) {
     ...(written ? ['--report', written] : [])) };
   assert.equal(got.due.status, 0, got.due.out + got.due.err);
   if (got.due.lines[0].startsWith('Pictured:')) return got;
-  if (!got.due.lines[0].startsWith('No picture yet:')) {
+  if (!got.due.lines[0].startsWith('Picture due:')) {
     const ledger = JSON.parse(read(w.artifacts, '.reports', 'build-ledger.json'));
     const quoted = ['-c', 'core.quotePath=false'];
     const listed = [git(w.repo, w.env, ...quoted, 'diff', '--name-only', '--no-renames',
@@ -2370,7 +2373,7 @@ test('a changed file that no screen rule matches still gets the picture of a cri
   assert.equal(begin(w, call).status, 0);
   const written = changed(w, call, LABELS, '/orders');
   const got = pictures(w, call, written);
-  assert.deepEqual(got.due.lines, ['No picture yet: ac-1.', 'Pages: /orders']);
+  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', 'Pages: /orders']);
   assert.equal(got.screens, undefined);
   assert.deepEqual(got.pushed, ['--pushed', 'screenshot/pages/1']);
   finish(w, call, written, got.pushed);
@@ -2381,7 +2384,7 @@ test('with the change there and nothing open, a session takes only the missing p
   const w = shop(DEMO, ['Tests'], ['Person', 'The label is easy to read.']);
   const call = built(w);
   assert.equal(begin(w, call).status, 0);
-  assert.deepEqual(due(w, call), ['No picture yet: ac-1, ac-3.', 'Pages: /orders']);
+  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-3.', 'Pages: /orders']);
   const commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
   assert.equal(alone(w, call).push.status, 0);
   // The new row has no agent and no report, and the version of the pictures at the commit.
@@ -2400,7 +2403,7 @@ test('with the change there and nothing open, a session takes only the missing p
   assert.deepEqual(Object.keys(pictures(w, next)), ['pushed', 'due']);
   // A change that no commit has yet needs a new picture.
   writeFile(w, 'locales/en.json', EN('Okay'));
-  assert.equal(due(w, next)[0], 'No picture yet: ac-1, ac-3.');
+  assert.equal(due(w, next)[0], 'Picture due: ac-1, ac-3.');
 });
 
 test('with the change there and its criterion open for want of a picture, a session takes ' +
@@ -2425,7 +2428,7 @@ test('with the change there and its criterion open for want of a picture, a sess
   const lines = call('findings', 'open', open).lines.filter((line) => /^Fix first/.test(line));
   assert.match(lines[0], /^Fix first: f1 \(blocking, from report-tamper-reviewer\): /);
   assert.match(lines[1], /^Fix first: f2 \(blocking, from criterion ac-1\): /);
-  assert.deepEqual(due(w, call), ['No picture yet: ac-1.', 'Pages: /orders']);
+  assert.deepEqual(due(w, call), ['Picture due: ac-1.', 'Pages: /orders']);
   assert.equal(alone(w, call, open).push.status, 0);
   assert.equal(call('report-build', '--fast', ...I(w)).lines[0], NO_COMMIT);
   const ready = call('end', w.artifacts, '--inputs', withOutput(w));
@@ -2458,6 +2461,62 @@ test('a picture that fails leaves its criterion not met, and the step ends once'
   assert.deepEqual(states(w), ['not_met']);
 });
 
+test('an open finding on what the pictures show makes a session film again, once', () => {
+  const w = shop(DEMO);
+  const call = built(w);
+  assert.equal(begin(w, call).status, 0);
+  alone(w, call);
+  const open = openFinding(w);
+  const from = (source) => {
+    const data = JSON.parse(read(open));
+    data.findings[0].source = source;
+    fs.writeFileSync(open, JSON.stringify(data));
+  };
+  const next = laterSession(w);
+  // The finding of a review of the code, or on another criterion, leaves the pictures.
+  for (const source of [{ kind: 'reviewer', name: 'code-reviewer' },
+    { kind: 'criterion', name: 'ac-7' }]) {
+    from(source);
+    assert.deepEqual(due(w, next), ['Pictured: ac-1.', 'Pages: /orders'], source.name);
+  }
+  for (const source of [{ kind: 'criterion', name: 'ac-1' },
+    { kind: 'reviewer', name: 'verification-reviewer' }]) {
+    from(source);
+    assert.deepEqual(due(w, next), ['Picture due: ac-1.', 'Pages: /orders'], source.name);
+  }
+  assert.equal(begin(w, next, [open]).status, 0);
+  const written = report(w, 'software-developer', developerReport(w, ['none'], '/orders/1'));
+  assert.equal(next('report', 'software-developer', written).status, 0);
+  const got = pictures(w, next, written);
+  // The newest report of the change gives the first page.
+  assert.deepEqual(got.due.lines, ['Picture due: ac-1.', 'Pages: /orders/1 /orders']);
+  assert.deepEqual(got.pushed, ['--pushed', 'screenshot/pages/2']);
+  assert.equal(next('step', 'end', 'small-change', 'done', '--report', written, '--attempt',
+    DEVELOPER, ...got.pushed).status, 0);
+  // The pictures of this run count until Verify judges them.
+  assert.equal(due(w, next)[0], 'Pictured: ac-1.');
+  assert.deepEqual(states(w), ['met']);
+});
+
+test('film pages --due lists only pages of the app, and an error page is no picture', () => {
+  // Each criterion has an address that is no page of the app, or a / that is no address.
+  const w = shop(['Demo: Order page', 'The page shows "3 / 4 done" and links to /../../x\\y.'],
+    ['Demo: Settings page', 'The page /settings shows "OK".']);
+  const call = built(w, '/gone, /orders');
+  assert.equal(begin(w, call).status, 0);
+  assert.deepEqual(due(w, call), ['Picture due: ac-1, ac-2.', 'Pages: /settings /gone /orders']);
+  const got = alone(w, call);
+  assert.equal(got.film.lines[0], 'Check "/gone" against the app: it answered 404.');
+  assert.deepEqual(JSON.parse(read(w.artifacts, '.film', 'pages', 'pages.json')),
+    { paths: ['/settings', '/orders'] });
+  assert.equal(fs.readdirSync(path.join(w.store, 'screenshot', 'pages', 'v1')).length, 6);
+  // A / that is the whole title is the first page of the app.
+  const home = shop(['Demo: /']);
+  const first = session(home);
+  assert.equal(begin(home, first).status, 0);
+  assert.deepEqual(due(home, first), ['Picture due: ac-1.', 'Pages: /']);
+});
+
 test('the pages of the criteria come before the added pages, at the limit', () => {
   // The address in the criterion comes first, then the pages of the change, then of a point.
   const w = shop(DEMO, ['Demo: Settings page', 'The page `/settings` shows "OK".']);
@@ -2469,7 +2528,7 @@ test('the pages of the criteria come before the added pages, at the limit', () =
   assert.equal(call('step', 'begin', 'fix:p1', 'implement-fast-track', ...I(w), feedback).status, 0);
   const written = report(w, 'software-developer', developerReport(w, ['none'],
     '/help, /about, /orders'));
-  assert.deepEqual(due(w, call, '--report', written), ['No picture yet: ac-1, ac-2.',
+  assert.deepEqual(due(w, call, '--report', written), ['Picture due: ac-1, ac-2.',
     'Pages: /settings /orders /help']);
   assert.equal(due(w, call, '--report', written)[1].split(' ').length - 1, MOST_PAGES);
   assert.equal(git(w.repo, w.env, 'rev-parse', 'HEAD'), commit);
@@ -2490,7 +2549,7 @@ test('film pages --due with no criterion that a picture shows, and with no addre
   const named = shop(DEMO);
   const third = session(named);
   assert.equal(begin(named, third).status, 0);
-  assert.deepEqual(due(named, third), ['No picture yet: ac-1.', 'Pages: none']);
+  assert.deepEqual(due(named, third), ['Picture due: ac-1.', 'Pages: none']);
   assert.equal(third('film', 'pages', '--due').status, 2);
   assert.equal(third('film', 'pages', '--due', '/orders', ...I(named)).status, 2);
   // The standard track films its scenarios.

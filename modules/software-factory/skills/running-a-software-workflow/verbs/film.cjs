@@ -81,10 +81,13 @@
 //                         with qory's line and "Kind: setup". With no step film, it exits 3
 //                         with the line of a build plan with no serve command.
 //   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
-//                         takes pictures of the pages that the paths open, for the two screen
-//                         reviewers and for the build report of the fast track:
-//                         pages-<N>-<width>.png in <folder>/.film/pages/ for the Nth path, at
-//                         the widths PAGE_WIDTHS of lib/capture.cjs. The setup of the first
+//                         takes pictures of the pages that the paths open, each from its top
+//                         to its end, for the two screen reviewers and for the build report of
+//                         the fast track: pages-<N>-<width>.png in <folder>/.film/pages/ for
+//                         the Nth path, at the widths PAGE_WIDTHS of lib/capture.cjs. A page
+//                         that answers with a status of 400 or more gets no picture and a line
+//                         with its path and status, and the others are numbered without it;
+//                         with no other, the call exits 1. The setup of the first
 //                         demo script that counts is the sign-in, if there is one. On the fast
 //                         track, which has no build plan, the serve row and the line "App
 //                         address: <url>" come from ## Commands of the approved proposal, and
@@ -100,13 +103,14 @@
 //                         <name>, on the fast track only, the app is that of ## Commands in
 //                         <name>, started in the checkout of that folder, which is put back.
 //   film pages --due --inputs <path> [--report <file>]
-//                         takes no picture, on the fast track only. Its first line has each
-//                         approved criterion with the check Demo or Person that has no picture
-//                         for the commit of HEAD, "No picture yet: ac-1, ac-2.", all of them when
-//                         a checkout of the run has a change that no commit has; or "Pictured:
-//                         ac-1, ac-2."; or "No criterion with the check Demo or Person.". Its
-//                         last line has the pages to film, "Pages: /orders /settings" or "Pages:
-//                         none" (pagesDue of lib/demo-evidence.cjs). --report is the report of
+//                         takes no picture, on the fast track only. Its first line has the
+//                         approved criteria with the check Demo or Person: "Picture due: ac-1,
+//                         ac-2." with no picture for the commit of HEAD, with a change that no
+//                         commit has, or with an open finding that asks for new pictures; or
+//                         "Pictured: ac-1, ac-2."; or "No criterion with the check Demo or
+//                         Person.". Its last line has the pages to film, "Pages: /orders
+//                         /settings" or "Pages: none" (pagesDue of lib/demo-evidence.cjs). It
+//                         reads the open-findings.json beside --inputs. --report is the report of
 //                         the developer in the running step. It pulls the build ledger, and with
 //                         it index.json.
 //
@@ -1245,14 +1249,25 @@ module.exports = (lib) => {
       return work.changed.some((file) => !work.ignores.has(file));
     });
     const commit = git.head(git.top(Missing, io.cwd, io.env), io.env);
+    // A page outside the App address would fail the whole film. With no serve row or no
+    // address, film pages gives the cause.
+    let address = null;
+    try {
+      const serve = fastServe(io, given, verb);
+      if (serve) address = serve.url;
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const round = lib.readRound(path.resolve(io.cwd, given.inputs), io.registry().finding_kinds);
     const context = new Context(pull(io, 'build-ledger', null, verb), 'check', io.home);
     const { shown, due, paths } = lib.pagesDue(context, context, {
       live: launched ? lib.liveIn(launched.text) : [], commit: changed ? null : commit,
       report: report === undefined ? null
         : readFile(path.resolve(io.cwd, report), 'the report of the developer'),
-      heads: starts.headsOf(io, verb) });
+      heads: starts.headsOf(io, verb), findings: round ? round.findings : [],
+      run: lib.runId(io, verb), inside: (page) => address === null || within(page, address) });
     const ids = (list) => list.map((one) => one.id).join(', ');
-    io.out.write(due.length ? `No picture yet: ${ids(due)}.\n`
+    io.out.write(due.length ? `Picture due: ${ids(due)}.\n`
       : shown.length ? `Pictured: ${ids(shown)}.\n`
         : 'No criterion with the check Demo or Person.\n');
     io.print([], `Pages: ${paths.join(' ') || 'none'}`);
@@ -1319,12 +1334,25 @@ module.exports = (lib) => {
         fs.rmSync(dir, { recursive: true, force: true });
         return failure(io, run, 'pictures of pages', 'film pages', restored);
       }
+      // A page that answers with an error is no proof: it has no picture and one line.
+      const refused = run.capture.refused || [];
+      const errors = refused.map((one) => `Check ${short(paths[one.step - 1], 50)} against the ` +
+        `app: it answered ${one.status}.`);
+      const taken = paths.filter((one, at) => !refused.some(({ step }) => step === at + 1));
+      if (!taken.length) {
+        fs.rmSync(dir, { recursive: true, force: true });
+        if (restored) errors.push(restored);
+        io.print(errors, 'Took no pictures of pages.');
+        return 1;
+      }
       // On the fast track, report-build --fast lists the pages of this file whose pictures
       // exist.
-      if (serve.fast) writeJson(path.join(dir, PAGES_FILE), { paths });
+      if (serve.fast) writeJson(path.join(dir, PAGES_FILE), { paths: taken });
       const took = `Took ${plural(run.capture.files.length, 'picture')} of ` +
-        `${plural(paths.length, 'page')} in ${path.join(FOLDER, 'pages')}/ at ` +
-        `${WIDTHS.join(', ')} px: pages-<N>-<width>.png is the Nth path.`;
+        `${plural(taken.length, 'page')} in ${path.join(FOLDER, 'pages')}/ at ` +
+        `${WIDTHS.join(', ')} px: pages-<N>-<width>.png is the Nth path` +
+        `${errors.length ? ` of ${taken.join(' ')}` : ''}.`;
+      io.out.write(errors.map((line) => `${line}\n`).join(''));
       if (restored) io.out.write(`${restored}\n`);
       io.print([], took);
       return 0;
