@@ -121,27 +121,33 @@ const form = (wrong) => page('<form method="post" action="/session">' +
   '<input id="password" name="password" type="password">' +
   '<button type="submit">Sign in</button></form>');
 // The page /images-<kind> has a header that slides away below the top of the page, and three
-// red images far apart, at the tops of IMAGE_TOPS. The kind is how the images load.
-const RED = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">' +
-  '<rect width="300" height="200" fill="#ff0000"/></svg>';
+// red images far apart, or with the kind bare eleven tall ones with no size in the page. The
+// kind is how the images load, and what the page does on a scroll.
+const red = (height) => '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="' + height +
+  '"><rect width="300" height="' + height + '" fill="#ff0000"/></svg>';
 const answered = new Set();
 const images = (kind) => '<!doctype html><html><body style="margin: 0"><div id="head" style="' +
   'position: fixed; top: 0; width: 100%; height: 40px; background: #0000ff; ' +
-  'transition: top 0.3s"></div>' + [1, 2, 3].map((n) => '<div style="height: 1300px"></div>' +
-  '<img alt="" width="300" height="200" style="display: block" ' + (kind === 'script' ? 'data-' +
-    'src' : 'loading="lazy" src') + '="/image-' + kind + '-' + n + '">').join('') +
+  'transition: top 0.3s"></div>' + Array.from({ length: kind === 'bare' ? 11 : 3 }, (_, n) =>
+  '<div style="height: ' + (kind === 'bare' ? 600 : 1300) + 'px"></div><img alt="" ' +
+  (kind === 'bare' ? '' : 'width="300" height="200" ') + 'style="display: block" ' +
+  (kind === 'script' ? 'data-src' : 'loading="lazy" src') + '="/image-' + kind + '-' + (n + 1) +
+  '">').join('') +
   '<div style="height: 1300px"></div><script>const head = document.getElementById("head");' +
   'addEventListener("scroll", () => { head.style.top = scrollY > 0 ? "-40px" : "0"; });' +
   (kind === 'script' ? 'const seen = new IntersectionObserver((all) => all.forEach((one) => {' +
     'if (one.isIntersecting) one.target.src = one.target.dataset.src; }));' +
     'document.querySelectorAll("img").forEach((one) => seen.observe(one));' : '') +
-  (kind === 'grow' ? 'addEventListener("scroll", () => { const more = document.createElement(' +
-    '"div"); more.style.height = "500px"; document.body.append(more); });' : '') +
+  (kind === 'grow' ? 'addEventListener("scroll", () => { if (scrollY + 2 * innerHeight < ' +
+    'document.body.scrollHeight) return; const more = document.createElement("div"); ' +
+    'more.style.height = "1500px"; document.body.append(more); });' : '') +
+  (kind === 'busy' ? 'addEventListener("scroll", () => { const end = Date.now() + 1500; ' +
+    'while (Date.now() < end); }, { once: true });' : '') +
   '</script></body></html>';
 const image = (url, res) => {
   const send = () => {
     res.writeHead(200, { 'content-type': 'image/svg+xml' });
-    res.end(RED);
+    res.end(red(url.startsWith('/image-bare') ? 800 : 200));
   };
   if (url === '/image-never-2') return;
   if (!url.startsWith('/image-slow') || answered.has(url)) send();
@@ -2681,19 +2687,44 @@ test('film pages: a picture shows the images far down the page, which load late 
   }
 });
 
+test('film pages: a picture shows each image of a page that images with no size make longer', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const done = call(['film', 'pages', '/images-bare', '--artifacts', here.plan], here.deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  for (const width of [360, 768, 1280]) {
+    const { at } = pixels(path.join(here.root, '.film', 'pages', `pages-1-${width}.png`));
+    assert.deepEqual(Array.from({ length: 11 }, (_, n) => at(150, 1000 + 1400 * n)),
+      Array(11).fill('ff0000'), `${width} px`);
+  }
+});
+
+test('film pages: a page that is busy for over 1 s as it scrolls still shows its images and header', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const done = call(['film', 'pages', '/images-busy', '--artifacts', here.plan], here.deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  for (const width of [360, 768, 1280]) {
+    assert.deepEqual(shownAt(here, 1, width), { images: ['ff0000', 'ff0000', 'ff0000'],
+      header: '0000ff', height: 5800 }, `${width} px`);
+  }
+});
+
 test('film pages: an image that never answers and a page that grows as it scrolls hold up no picture', { skip: NO_BROWSER }, async () => {
   const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
-  const began = Date.now();
-  const done = call(['film', 'pages', '/images-never', '/images-grow', '--artifacts', here.plan],
-    { ...here.deps, preflight: { ...here.deps.preflight, imagesMs: 18000 } });
-  assert.equal(done.status, 0, done.out + done.err);
-  assert.ok(Date.now() - began < 40000);
+  const never = call(['film', 'pages', '/images-never', '--artifacts', here.plan],
+    { ...here.deps, preflight: { ...here.deps.preflight, imagesMs: 9000 } });
+  assert.equal(never.status, 0, never.out + never.err);
   for (const width of [360, 768, 1280]) {
     assert.deepEqual(shownAt(here, 1, width), { images: ['ff0000', 'ffffff', 'ff0000'],
       header: '0000ff', height: 5800 });
-    const grown = shownAt(here, 2, width);
-    assert.deepEqual(grown.images, ['ff0000', 'ff0000', 'ff0000']);
-    assert.ok(grown.height < 40000, `${grown.height}`);
+  }
+  const grow = call(['film', 'pages', '/images-grow', '--artifacts', here.plan], here.deps);
+  assert.equal(grow.status, 0, grow.out + grow.err);
+  for (const width of [360, 768, 1280]) {
+    const { images, height } = shownAt(here, 1, width);
+    assert.deepEqual(images, ['ff0000', 'ff0000', 'ff0000']);
+    // The scroll stops at 4 times the first height, 23,200 px, and a scroll there adds the last
+    // part: no width goes further.
+    assert.ok(height > 23200 && height < 27000, `${width} px: ${height}`);
   }
 });
 
@@ -2804,11 +2835,11 @@ test('film pages: three pages that open as late as a page may still fit in a too
   const budget = require(path.join(SKILL, 'lib/budget.cjs'));
   const pages = (count) => preflight.scriptLimitMs({}, Array(count).fill({ do: 'open', url: '/' }),
     budget.IMAGES_MS);
-  // The start and three opens take 480 s, the images of the 9 pictures 72 s, and 18 s are left
-  // to take the pictures.
+  // The start and three opens take 480 s, the images of the 9 pictures 54 s and up to 2 s more
+  // for each picture, and 18 s are left to take the pictures.
   assert.equal(OPEN_MS, 120000);
   assert.equal(pages(1), 120000 + 30000 + 25000 + OPEN_MS + budget.IMAGES_MS);
-  assert.equal(pages(3) - budget.START_MS - 3 * OPEN_MS - budget.IMAGES_MS, 18000);
+  assert.equal(pages(3) - budget.START_MS - 3 * OPEN_MS - budget.IMAGES_MS - 9 * 2000, 18000);
   assert.ok(pages(20) + budget.STOP_MS <= budget.CALL_MS && budget.CALL_MS < 600000);
 });
 

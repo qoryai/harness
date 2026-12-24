@@ -42,6 +42,8 @@ const OPEN_MS = 120000;
 // images to be decoded and for the transitions that end to end.
 const LINGER_MS = 150;
 const SETTLE_MS = 1000;
+// How many times its first height a page may reach while showImages scrolls it.
+const GROWTH = 4;
 // The most time for the browser to start, and for the browser to return the result of one
 // call of the protocol.
 const START_MS = 15000;
@@ -545,6 +547,8 @@ class Page {
     this.loads = 0;
     // The ids of the image requests that have no end yet, after watchImages, or null before.
     this.images = null;
+    // The y at which showImages stops its scroll, set by the first call after watchImages.
+    this.scrollEnd = null;
     // The colour of the marks of a film, which showMarks sets, or null for no marks; and the
     // place of the last click, where a new document gets the cursor.
     this.marks = null;
@@ -656,10 +660,10 @@ class Page {
   }
 
   // evaluate returns the value of expression in the page. A page that is loading has no
-  // context to run it in, and then evaluate rejects.
-  async evaluate(expression) {
+  // context to run it in, and then evaluate rejects, as it does after ms.
+  async evaluate(expression, ms) {
     const { result, exceptionDetails } = await this.send('Runtime.evaluate',
-      { expression, returnByValue: true, awaitPromise: true });
+      { expression, returnByValue: true, awaitPromise: true }, ms);
     if (exceptionDetails) {
       throw new Error((exceptionDetails.exception && exceptionDetails.exception.description) ||
         exceptionDetails.text);
@@ -789,44 +793,58 @@ class Page {
   // watchImages counts the image requests of the page from then on, for showImages.
   async watchImages() {
     this.images = new Set();
+    this.scrollEnd = null;
     await this.send('Network.enable');
   }
 
   // showImages makes the images of the whole page load, as a visit does: many load only once
-  // they come near the window. It scrolls from the top to the end that the page has at the
-  // start, so that a page that grows as it scrolls ends too, and back to where the page was.
-  // Then it waits until each image request has an answer or failed. It takes at most about ms,
-  // and never rejects: an image that has no answer by then stays as it is. watchImages comes
-  // first.
+  // they come near the window. It scrolls from the top to the end, also to an end that moves
+  // down as images with no size load, and back to where the page was. For a page that grows
+  // without end, it stops at half of ms, or at GROWTH times the height that the page had after
+  // watchImages, which comes first. Then it waits until each image request has an answer or
+  // failed. It takes at most ms, and up to SETTLE_MS each for the way back and for what moves.
+  // It never rejects: an image that has no answer by then stays as it is.
   async showImages(ms) {
     const until = Date.now() + ms;
-    const ask = (expression) => limited(this.evaluate(expression), SETTLE_MS, 'late');
-    const go = (x, y) => ask(`scrollTo({ left: ${x}, top: ${y}, behavior: 'instant' })`);
+    const half = until - ms / 2;
+    const left = () => Math.max(until - Date.now(), SETTLE_MS);
+    const height = '(document.scrollingElement || document.documentElement).scrollHeight';
+    const go = (x, y) => this.evaluate(
+      `scrollTo({ left: ${x}, top: ${y}, behavior: 'instant' }), ${height}`, left());
+    let from = null;
     try {
       // The frame lets the page take a new width first.
-      const { x, y, end, step } = await ask('new Promise((done) => requestAnimationFrame(() => ' +
-        'done({ x: scrollX, y: scrollY, step: innerHeight, ' +
-        'end: (document.scrollingElement || document.documentElement).scrollHeight })))');
-      const parts = Math.ceil(end / step);
-      const linger = Math.min(LINGER_MS, ms / 2 / parts);
-      for (let part = 0; part < parts && Date.now() < until; part += 1) {
-        await go(x, part * step);
-        await sleep(linger);
+      from = await this.evaluate('new Promise((done) => requestAnimationFrame(() => done({ ' +
+        `x: scrollX, y: scrollY, step: innerHeight, end: ${height} })))`, left());
+      this.scrollEnd = this.scrollEnd || from.end * GROWTH;
+      let { end } = from;
+      for (let at = 0; at < this.scrollEnd && Date.now() < half;) {
+        if (at < end) {
+          end = await go(from.x, at);
+          const parts = Math.ceil((end - at) / from.step);
+          await sleep(Math.min(LINGER_MS, (half - Date.now()) / parts));
+          at += from.step;
+        } else {
+          end = await this.evaluate(height, left());
+          if (at >= end && !this.images.size) break;
+          if (at >= end) await sleep(POLL_MS);
+        }
       }
-      await go(x, y);
-      // An answer can start the next request, so none is open twice in a row.
-      for (let quiet = 0; quiet < 2 && Date.now() < until; quiet += 1) {
-        await sleep(POLL_MS);
-        if (this.images.size) quiet = -1;
-      }
-      // A header can move on the way back, and an image can fade in. An endless one stays out.
-      await ask('Promise.all([...Array.from(document.images, (one) => one.complete && ' +
-        'one.decode()), ...document.getAnimations().filter((one) => one.playState === ' +
-        '"running" && Number.isFinite(one.effect.getComputedTiming().endTime)).map((one) => ' +
-        'one.finished)].map((one) => Promise.resolve(one).catch(() => {}))).then(() => {})');
     } catch {
-      // The page is busy or still moves: the picture shows what it has.
+      // The page is busy: the picture shows what it has.
     }
+    if (from) await go(from.x, from.y).catch(() => {});
+    // An answer can start the next request, so none is open twice in a row.
+    for (let quiet = 0; quiet < 2 && Date.now() < until; quiet += 1) {
+      await sleep(POLL_MS);
+      if (this.images.size) quiet = -1;
+    }
+    // A header can move on the way back, and an image can fade in. An endless one stays out.
+    await this.evaluate('Promise.all([...Array.from(document.images, (one) => one.complete && ' +
+      'one.decode()), ...document.getAnimations().filter((one) => one.playState === ' +
+      '"running" && Number.isFinite(one.effect.getComputedTiming().endTime)).map((one) => ' +
+      'one.finished)].map((one) => Promise.resolve(one).catch(() => {}))).then(() => {})',
+    SETTLE_MS).catch(() => {});
   }
 
   // whole returns the parameters of Page.captureScreenshot for the page from its top to its

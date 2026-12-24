@@ -726,13 +726,13 @@ module.exports = (lib) => {
   // setup as a sign-in, then each step. It returns { missing } when the machine lacks the tool
   // of the surface, as the program has it, else { app, run, log }: run is
   // { ok, step, why, outside } as lib/preflight-run.cjs has it, with no typed value in it, or
-  // null when the runner returned none. The time is that of preflight for the same actions.
+  // null when the runner returned none. The time is that of preflight for the same actions,
+  // and IMAGES_MS more for the pictures of pages, which share it for their images to load.
   // With capture, { kind, dir, name, widths } of lib/capture.cjs, the runner stores what that
-  // file lists in dir, and run has capture, what it returns, besides. The pictures of pages
-  // share IMAGES_MS for their images to load. A script that types a variable of the run's
-  // credentials throws, before the app starts, the Missing of typedKey. A call without keyFix
-  // is a fault of the code, and throws an Error. A film puts no file back: it runs outside the
-  // session, on a checkout that nobody commits.
+  // file lists in dir, and run has capture, what it returns, besides. A script that types a
+  // variable of the run's credentials throws, before the app starts, the Missing of typedKey.
+  // A call without keyFix is a fault of the code, and throws an Error. A film puts no file
+  // back: it runs outside the session, on a checkout that nobody commits.
   function runScript(io, root, { serve, script, capture, keyFix, replay }) {
     if (typeof keyFix !== 'string' || !keyFix) throw new Error('runScript needs keyFix');
     typedKey(io, script, keyFix);

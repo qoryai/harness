@@ -416,7 +416,7 @@ file (`skills/running-a-software-workflow/verbs/film.cjs:1146-1187`). In `record
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:450-525`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:452-527`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
@@ -720,9 +720,10 @@ pages are the addresses in the criteria, then those that the developer listed, t
 report first, at most 3 and only pages of the app. Each picture shows the whole page, also
 below the window, with the images that a page loads only near the window: before each
 picture, `film pages` scrolls to the end of the page and back, and waits for the images that
-still load. The pictures of a call share 72 s for that, and an image with no answer by then
-stays blank (`skills/running-a-software-workflow/lib/browser.cjs:789-830`,
-`skills/running-a-software-workflow/lib/budget.cjs:34-37`). A page has 120 s to answer and
+still load. The scroll goes on as images make the page longer, to at most 4 times its first
+height. The pictures of a call share 54 s for that, and an image with no answer by then
+stays blank (`skills/running-a-software-workflow/lib/browser.cjs:793-848`,
+`skills/running-a-software-workflow/lib/budget.cjs:34-38`). A page has 120 s to answer and
 load, as has each `open` of a demo script or a sign-in, because a dev server may build a
 page on its first request (`skills/running-a-software-workflow/lib/browser.cjs:37-39`).
 Three such pages and the start of the app fit in one call. A page that answers with a status

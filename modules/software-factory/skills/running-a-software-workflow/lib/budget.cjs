@@ -32,9 +32,10 @@ const START_MS = 120000;
 // The time of the waits of the setup and the steps of a script.
 const WAITS_MS = RUN_BUDGET_MS - START_MS;
 // The time for the images of all pictures of a film pages call to load, which the pictures
-// share. With the start and three pages that take OPEN_MS of lib/browser.cjs each, 18 s of the
-// runner are left to take the 9 pictures.
-const IMAGES_MS = 72000;
+// share. Each picture may take up to 2 s more, SETTLE_MS of lib/browser.cjs for the way back
+// and for what moves. With the start, 120 s, three pages that take OPEN_MS each, 360 s, and
+// those 18 s for 9 pictures, 18 s of the runner's 570 s are left to take the pictures.
+const IMAGES_MS = 54000;
 
 module.exports = { CALL_MS, ENCODE_MS, IMAGES_MS, MARGIN_MS, RUN_BUDGET_MS, START_MS,
   STOP_MS, TOOL_CALL_MS, WAITS_MS };
