@@ -4331,7 +4331,6 @@ test('acceptance-lock: a stored lock that index.json does not list exits 3', () 
 });
 
 test('acceptance-lock: a lock in index.json that the store does not have exits 3', () => {
-  // A check reads every lock in index.json, and a push the newest one.
   const absent = (fields) => () => {
     const folder = fields ? criteriaVersion(fixture(), 2, fields) : fixture();
     listed(folder, 'acceptance-lock', 1, 'av_lock1', { at: LOCKED });
@@ -4340,21 +4339,22 @@ test('acceptance-lock: a lock in index.json that the store does not have exits 3
   both(absent(), WEAK, pullsEither(1));
   both(absent(), LOCK_DOC, pullsEither(1));
   both(absent({ writer: PERSON, at: LATER }), LOCK_2, pullsEither(1));
-  // A check exits 3 when an older lock is missing, and a push reads only the newest lock.
-  const older = () => {
+  // A check and a push read the newest lock alone, as a pull leaves it: without lock 1 both pass,
+  // and a check without lock 2 exits 3 with its pull, never as with no lock.
+  const lacks = (number) => () => {
     const folder = servedVersion(locked(), 2, LATER);
     version(folder, 'acceptance-lock', 'main', 2, 'acceptance-lock.json', LOCK_2);
     listed(folder, 'acceptance-lock', 2, 'av_lock2', { at: LATEST });
-    fs.rmSync(path.join(folder, 'acceptance-lock', 'main', 'v1'), { recursive: true });
+    fs.rmSync(path.join(folder, 'acceptance-lock', 'main', `v${number}`), { recursive: true });
     return folder;
   };
-  pullsLock(check(older(), 'acceptance-lock', lockFile(LOCK_2)), 1);
-  passes(push(older(), 'acceptance-lock', lockFile(LOCK_2)), 'acceptance-lock');
+  both(lacks(1), LOCK_2, (result) => passes(result, 'acceptance-lock'));
+  pullsLock(check(lacks(2)(), 'acceptance-lock', lockFile(LOCK_2)), 2);
 });
 
-test('acceptance-lock: while the lock is withdrawn, only the newest lock that counts has the line before the withdrawal', () => {
+test('acceptance-lock: while the lock is withdrawn, the newest lock that counts has the line before the withdrawal', () => {
   // Lock 1 and lock 2 count, and version 3 is the withdrawal. Lock 2 is the version before
-  // the withdrawal; lock 1 is only a lock that the store lacks.
+  // the withdrawal, and no check reads lock 1.
   const make = (...gone) => () => {
     const folder = servedVersion(locked(), 2, LATER);
     version(folder, 'acceptance-lock', 'main', 2, 'acceptance-lock.json', LOCK_2);
@@ -4371,11 +4371,7 @@ test('acceptance-lock: while the lock is withdrawn, only the newest lock that co
   assert.deepEqual(before.lines.slice(0, 2), ['Run `qory artifact pull acceptance-lock ' +
     '--version 2`, then check again.', '  The store lacks acceptance-lock version 2, the ' +
     'version before the withdrawal.'], before.out);
-  const older = check(make(1)(), 'acceptance-lock', lockFile(LOCK_2));
-  assert.equal(older.status, 3, older.out);
-  assert.equal(older.lines[0], 'Run `qory artifact pull acceptance-lock --version 1`, then ' +
-    'check the lock again.', older.out);
-  assert.ok(!older.out.includes('before the withdrawal'), older.out);
+  passes(check(make(1)(), 'acceptance-lock', lockFile(LOCK_2)), 'acceptance-lock');
 });
 
 test('acceptance-lock: a lock of an older criteria version than a stored lock is a finding', () => {

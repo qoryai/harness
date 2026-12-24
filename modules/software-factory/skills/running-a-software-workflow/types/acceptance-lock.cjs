@@ -126,23 +126,23 @@ module.exports = (lib) => {
   }
 
   // history returns `all`, the locks in index.json that count, each with its number, its
-  // time and the criteria version that it locks, or NaN when the check does not read its
-  // file; and `locks`, the locks that the lock replaces. A lock that a cancelled run wrote
+  // time and the criteria version that it locks, or NaN when no file of it is read; and
+  // `locks`, the locks that the lock replaces. A lock that a cancelled run wrote
   // counts for nothing: the run API (docs/contract/run-api.md of Qory Apiary, "GET
   // artifacts") sets its `cancelled` to true. A withdrawal is no lock, and the locks before it
   // still count, also while acceptance-lock is withdrawn: a lock protects approved checks, so
   // a withdrawal never opens a second lock of the same approval. A lock with the
   // JSON value of the newest lock that counts is that lock, and replaces only the locks before
-  // it. A check reads each lock that counts: a plain `qory artifact pull` fetches one
-  // version, so a check whose store lacks a lock exits 3 with the pull of that lock by its
-  // number. The store of a push has one lock: the newest lock that counts, when the push
-  // folder of qory has the newest version that no cancelled run wrote, and with an older
-  // qory, whose push folder has the newest version by number, the newest lock by number,
-  // cancelled or not.
-  // A push reads the newest lock that counts when its store has it. That lock has the highest
-  // criteria version of all locks, because each lock before it passed this check. When a
-  // newer lock of a cancelled run is the one in the store, its criteria version is NaN, and
-  // facts opens no lock by the approval beside it.
+  // it. A check and a push read the file of the newest lock that counts alone, as a plain
+  // `qory artifact pull` and the store of a push have one version. That lock has the highest
+  // criteria version of all locks, because each lock before it passed this check, and the
+  // kept checks are those of that lock. A check whose store lacks it exits 3 with its pull by
+  // its number, never as a work item with no lock. The store of a push has it when the push
+  // folder of qory has the newest version that no cancelled run wrote; with an older qory,
+  // whose push folder has the newest version by number, it has the newest lock by number,
+  // cancelled or not. When a newer lock of a cancelled run is the one in the store, the
+  // criteria version of the newest lock that counts is NaN, and facts opens no lock by the
+  // approval beside it.
   function history(context, text) {
     const listed = versionsOf(context.index, 'acceptance-lock');
     const numbers = new Set(listed.map((one) => one.number));
@@ -155,36 +155,34 @@ module.exports = (lib) => {
     const pushed = text.replace(/\r\n?/g, '\n');
     // While the lock is withdrawn, qory mounts the lock before the withdrawal in a push
     // store, and a pull with no --version fetches none: that lock, when the store still lacks
-    // it, gets the line of lacksBefore, and a push never reads the newest lock as NaN. A check or
-    // end --offline that lacks another lock gets the pull of that lock by its number,
-    // because a plain pull fetches one version; a push has no pull to give.
+    // it, gets the line of lacksBefore, and a push never reads the newest lock as NaN. Any
+    // other check or end --offline that lacks the newest lock gets its pull by its number,
+    // because a plain pull can fetch another version; a push has no pull to give.
     const withdrawn = context.withdrawn('acceptance-lock');
-    const lacking = (number) => {
-      // The line of lacksBefore is true only for the newest lock that counts, which is the
-      // version before the withdrawal.
-      if (withdrawn && number === newest) return context.lacksBefore('acceptance-lock', number);
+    const lacking = () => {
+      if (withdrawn) return context.lacksBefore('acceptance-lock', newest);
       if (context.mode === 'push') return new Missing(PULL);
-      return new Missing(`Run \`qory artifact pull acceptance-lock --version ${number}\`, ` +
+      return new Missing(`Run \`qory artifact pull acceptance-lock --version ${newest}\`, ` +
         `then ${context.offline ? 'end' : 'check the lock'} again.`);
     };
     if (withdrawn && context.mode === 'push' && newest !== null && !stored.includes(newest)) {
-      throw lacking(newest);
+      throw lacking();
     }
     let same = false;
     const all = live.map((one) => {
       const lock = { number: one.number, at: one.at, time: time(one.at), criteria: NaN,
         doc: null };
-      // A push reads the newest lock that counts, which its store must have when no newer
-      // lock of a cancelled run exists, and the store of an older qory may lack it when one does.
-      if (context.mode === 'push' && (one.number !== newest ||
-        (one.number !== mounted && !stored.includes(newest)))) {
+      // The store must have the newest lock that counts. Only the push store of an older qory
+      // may lack it, when a newer lock of a cancelled run exists.
+      if (one.number !== newest || (context.mode === 'push' && one.number !== mounted &&
+        !stored.includes(newest))) {
         return lock;
       }
       const file = path.join(context.store, 'acceptance-lock', 'main', `v${one.number}`, FILE);
-      if (!stored.includes(one.number) || !fs.existsSync(file)) throw lacking(one.number);
+      if (!stored.includes(one.number) || !fs.existsSync(file)) throw lacking();
       const lockText = readFile(file, `acceptance-lock version ${one.number}`)
         .replace(/\r\n?/g, '\n');
-      if (one.number === newest && sameLock(lockText, pushed)) same = true;
+      if (sameLock(lockText, pushed)) same = true;
       const doc = parseJson(lockText, `acceptance-lock version ${one.number}`);
       if (isObject(doc.criteria) && Number.isInteger(doc.criteria.version)) {
         lock.criteria = doc.criteria.version;
@@ -996,18 +994,9 @@ module.exports = (lib) => {
   function unreviewed(data, folder, io) {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
-    let before = [];
-    if (context.index) {
-      try {
-        const last = newestOf(history(context, JSON.stringify(data)).all);
-        if (last && isObject(last.doc) && Array.isArray(last.doc.checks)) {
-          before = last.doc.checks.filter(isObject);
-        }
-      } catch (error) {
-        // The check of the draft reports a store that lacks a lock.
-        if (!(error instanceof Missing)) throw error;
-      }
-    }
+    const last = context.index ? newestOf(history(context, JSON.stringify(data)).all) : null;
+    const before = last && isObject(last.doc) && Array.isArray(last.doc.checks)
+      ? last.doc.checks.filter(isObject) : [];
     const causes = rewrites.causes(folder, io.env);
     if (data.checks.every((check) => isObject(check) && !causes.has(check.criterion) &&
       before.some((old) => old.criterion === check.criterion && keeps(old, check) &&
@@ -1029,14 +1018,7 @@ module.exports = (lib) => {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return none;
     const context = new Context(folder, 'check', io.home);
     if (!context.index) return none;
-    let last;
-    try {
-      last = newestOf(history(context, JSON.stringify(data)).all);
-    } catch (error) {
-      // The check of the draft reports a store that lacks a lock.
-      if (error instanceof Missing) return none;
-      throw error;
-    }
+    const last = newestOf(history(context, JSON.stringify(data)).all);
     const doc = last && isObject(last.doc) ? last.doc : null;
     if (!doc || !Array.isArray(doc.checks)) return none;
     return { last, doc, ids: new Set(rewrittenChecks(doc.checks, data.checks)) };
@@ -1097,14 +1079,7 @@ module.exports = (lib) => {
     if (!io || !isObject(data) || !Array.isArray(data.checks)) return [];
     const context = new Context(folder, 'check', io.home);
     if (!context.index) return [];
-    let last;
-    try {
-      last = newestOf(history(context, JSON.stringify(data)).all);
-    } catch (error) {
-      // The check of the draft reports a store that lacks a lock.
-      if (error instanceof Missing) return [];
-      throw error;
-    }
+    const last = newestOf(history(context, JSON.stringify(data)).all);
     const before = last && isObject(last.doc) && Array.isArray(last.doc.checks)
       ? last.doc.checks.filter(isObject) : [];
     const changed = data.checks.filter((check) => isObject(check) &&

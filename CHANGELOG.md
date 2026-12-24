@@ -4909,6 +4909,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `lock` works on a work item with older versions of the lock: it reads the newest
+  `acceptance-lock` alone, the one version that `qory artifact pull` fetches. Before, it took
+  each kept check as new when the artifact folder lacked an older version, so "Commands to lock
+  again: app start." asked for a check review and the run ended for a person. When the newest
+  version is missing, `lock` stops with its pull.
 - In Verify, the app of the locked checks starts with its packages installed. When
   `qory.yaml` has `commands.install`, `start.command` of the step manifest runs it before the
   serve command, and `start.minutes` is the full-suite limit. Before, qory started
