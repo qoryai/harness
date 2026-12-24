@@ -240,6 +240,8 @@ function workflowChecks(core) {
     // end check looks for changes outside a commit in each of their sessions
     // (lib/uncommitted.cjs).
     writes_in_any_stage: ['resolve-conflicts', 'fix-failed-checks'],
+    // The workflows that build none of the points of a verdict of Build before theirs.
+    keeps_points: ['analyze-feedback', 'resolve-conflicts', 'fix-failed-checks'],
     // The rules of the ledger, which the verbs step and resume of core call with io first, but
     // check, which takes the rows, and folder, which takes a name.
     ledger: wrapped(ledger, Object.keys(ledger).filter((name) => name !== 'check' &&

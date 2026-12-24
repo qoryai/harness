@@ -1,16 +1,17 @@
-// fixes: the points of the newest verdict that a round fixes first, and, after a return of the
-// work item to the start of its stage, the points of the verdict that returned it.
+// fixes: the points that a round fixes first: those of the newest verdict, as newestVerdict of
+// lib/verdicts.cjs finds it, and, after a return of the work item to the start of its stage,
+// those of the verdict that returned it.
 'use strict';
 
-const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  CONTROL_ALL, Missing, NAME, QORY_READ_MS, REFUSED_ALL, artifactFolder, cut, isObject,
+  CONTROL_ALL, Missing, NAME, REFUSED_ALL, artifactFolder, cut, isObject,
   plainLine, plural, qoryPath, workItemShow,
 } = require('../lib/base.cjs');
 const lockCache = require('../lib/lock-cache.cjs');
+const { newestVerdict, readVerdict } = require('../lib/verdicts.cjs');
 const { POINT_TEXT } = require('../types/points.cjs');
 
 // Each point that fixes prints starts with this.
@@ -108,50 +109,19 @@ function returned(io, qory, all, stage) {
   const own = all.find(({ listed }) => typeof stage === 'string' && stage &&
     listed.found.stage_id === stage);
   if (!own) return null;
-  const stop = stopOf('fixes');
-  const folder = artifactFolder(io);
-  // read returns { file, body } of the verdict of one entry.
-  const read = ({ version, listed }) => {
-    const inStore = (store) => path.join(store, 'verdict', listed.name, `v${version.number}`,
-      'verdict.json');
-    let file = inStore(folder);
-    if (!fs.existsSync(file)) {
-      // A pull with no --version fetches one version of each artifact, which can be another one,
-      // so fixes pulls this version, and reads it in the directory that the pull prints.
-      const pull = (io.spawn || childProcess.spawnSync)(qory,
-        ['artifact', 'pull', 'verdict', '--version', String(version.number)],
-        { env: io.env, encoding: 'utf8', timeout: QORY_READ_MS });
-      const store = pull && !pull.error && pull.status === 0
-        ? (pull.stdout || '').trim().split('\n').at(-1).trim() : '';
-      if (!path.isAbsolute(store)) {
-        throw stop(`cannot be read: the pull of version ${version.number} of verdict failed`);
-      }
-      file = inStore(store);
-    }
-    let body;
-    try {
-      body = JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch {
-      throw stop(`cannot be read: version ${version.number} of verdict has no verdict.json ` +
-        'that is JSON');
-    }
-    if (!isObject(body) || typeof body.verdict !== 'string' ||
-        !(body.points === undefined || Array.isArray(body.points))) {
-      throw stop('is no object with a verdict and a list of points');
-    }
-    return { id: version.id, file, body };
-  };
-  const { id, file, body } = read(own);
+  const { id, number } = own.version;
+  const { file, body } = readVerdict(io, qory, artifactFolder(io),
+    { name: own.listed.name, number }, stopOf('fixes'));
   if (body.verdict !== 'changes-requested') return null;
   return { id, file, lines: RETURN_ACTIONS.flatMap((action) => linesOf(body.points, action)) };
 }
 
-// fixes returns each point run_again of the work item's newest verdict when that verdict is
-// changes-requested and its version has the stage id of the work item, as a line, and the
-// last line; see the top of the script. After a return, the lines of the verdict that returned
-// the work item come first, as returned lists them, then the line WENT_BACK with the path of
-// its file, and after it the lines of the newest verdict: only the planning workflow of the
-// stage takes the lines above WENT_BACK.
+// fixes returns each point run_again of the work item's newest verdict, as newestVerdict finds
+// it, when that verdict is changes-requested and its version has the stage id of the work item,
+// as a line, and the last line; see the top of the script. After a return, the lines of the
+// verdict that returned the work item come first, as returned lists them, then the line
+// WENT_BACK with the path of its file, and after it the lines of the newest verdict: only the
+// planning workflow of the stage takes the lines above WENT_BACK.
 // io.spawn, when a caller sets it, replaces spawnSync. In a run, it reads the work item through
 // the cache of lib/lock-cache.cjs.
 function fixes(io) {
@@ -166,7 +136,8 @@ function fixes(io) {
         `back:", and ${plural(lines.length, 'point')} below it.` : last };
   };
   // A work item of .qory/work-item.json outside a run may have no verdict.
-  const newest = Object.hasOwn(item, 'verdict') ? item.verdict : null;
+  const newest = newestVerdict(io, qory, () => artifactFolder(io), item, (reason) =>
+    new Missing(`${skip}\nThe newest verdict that has points for the round ${reason}.`));
   const what = 'Checked the newest verdict of the work item:';
   if (newest === null) return sum([], `${what} it has none, so no point comes first.`);
   if (!isObject(newest) || typeof newest.verdict !== 'string' ||

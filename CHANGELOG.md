@@ -2961,6 +2961,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   - Build starts with `analyze-feedback` on new feedback, on both tracks. It ends `passed`
     there, and the workflows after it build the fixes: `checks.cjs feedback build` prints
     "Build: not needed" in a stage with the output `build-report`.
+  - The points of a `changes-requested` round of Build stay until a later round of Build does
+    them: `checks.cjs fixes`, `checks.cjs changes` and the causes of `step begin checks`
+    leave out the verdicts of the workflows that a skill lists under `keeps_points`, which
+    are `analyze-feedback`, `resolve-conflicts` and `fix-failed-checks`.
   - The source of such a comment in `feedback` has `acted_by`: the member who clicked it, or
     null. A note with no `acted_by` counts as null.
   - A comment that no member clicked changes no criterion by itself. The check of `feedback`

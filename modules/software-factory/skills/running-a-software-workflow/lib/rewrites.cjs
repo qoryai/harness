@@ -191,24 +191,28 @@ module.exports = (lib) => {
   const openIds = (io, inputs) => openCauses(io, inputs).flatMap((one) => one.ids);
 
   // pointCauses returns { ids, line } for each run_again point of the work item's newest
-  // verdict that names a criterion, when that verdict is changes-requested and index.json of
-  // root lists its version with the stage id of the work item, else []: the criteria, and a
-  // "Fix first:" line as `fixes` of the core checks prints it. It reads the work item only
-  // inside the wall of a run, as walled of the core checks or io.walled reports it, through
-  // the cache of lib/lock-cache.cjs of the core checks; io.spawn replaces spawnSync, as for
-  // `fixes`. With every, it returns each run_again point, one that names no criterion with
-  // no ids.
+  // verdict, as newestVerdict of the core checks finds it, that names a criterion, when that
+  // verdict is changes-requested and index.json of root lists its version with the stage id
+  // of the work item, else []: the criteria, and a "Fix first:" line as `fixes` of the core
+  // checks prints it. It reads the work item only inside the wall of a run, as walled of the
+  // core checks or io.walled reports it, through the cache of lib/lock-cache.cjs of the core
+  // checks; io.spawn replaces spawnSync, as for `fixes`. With every, it returns each
+  // run_again point, one that names no criterion with no ids.
   function pointCauses(io, root, every = false) {
     if (!(io.walled || lib.walled)()) return [];
     let item;
+    let verdict;
     try {
+      const qory = lib.qoryPath();
       ({ item } = lib.lockCache.workItem(io, 'step begin',
-        () => lib.workItemShow(lib.qoryPath(), io.env || process.env, io.spawn)));
+        () => lib.workItemShow(qory, io.env || process.env, io.spawn)));
+      verdict = lib.newestVerdict(io, qory, () => root, item,
+        (reason) => new lib.Missing(reason));
     } catch {
       return [];
     }
-    const verdict = isObject(item) && isObject(item.verdict) ? item.verdict : null;
-    if (!verdict || verdict.verdict !== 'changes-requested' || !Array.isArray(verdict.points)) {
+    if (!isObject(verdict) || verdict.verdict !== 'changes-requested' ||
+        !Array.isArray(verdict.points)) {
       return [];
     }
     const stage = isObject(item.stage) ? item.stage.id : null;

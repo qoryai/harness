@@ -131,8 +131,10 @@ begin` gets the feedback as one more file, so a done plan does not replay.
 "Fix first:" line to the planner and the plan reviewer
 (`skills/workflow-plan-implementation/SKILL.md`, step 1). Those lines are the `run_again`
 points of the newest verdict when it is `changes-requested` of Build, such as the review
-findings that stopped the push of the plan. `analyze-feedback` ends `passed` in Build, so a
-point of the feedback reaches the planner through `changes`, not through `fixes`.
+findings that stopped the push of the plan. `fixes` and `changes` leave out the verdicts of
+`analyze-feedback`, `resolve-conflicts` and `fix-failed-checks`, which build none of those
+points. `analyze-feedback` ends `passed` in Build, so a point of the feedback reaches the
+planner through `changes`, not through `fixes`.
 
 A member who picks "Undo this change" on such a record gets the approved words back. In the
 next run, `analyze-feedback` sorts the pick as a change of that criterion, when the run of
