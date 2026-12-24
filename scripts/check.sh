@@ -3360,7 +3360,8 @@ expect "the proof tests pass" 0 "$ROOT" node --test scripts/proof.test.js
 # where a user other than root can change the interpreter.
 expect "the comment proof tests pass" 0 "$ROOT" node --test scripts/proof-comments.test.js
 # The tests of the proofs that need a parser, which skip when the pinned parsers are not in
-# /opt/qory/parsers/node_modules or in PROOF_TEST_PARSERS.
+# /opt/qory/parsers/node_modules or in PROOF_TEST_PARSERS. Those of the languages with a grammar
+# also skip without web-tree-sitter there and the folder grammars beside it.
 expect "the parser proof tests pass" 0 "$ROOT" node --test scripts/proof-parsers.test.js
 # The tests of the text formats of translation files.
 expect "the text format tests pass" 0 "$ROOT" node --test scripts/text-formats.test.js
