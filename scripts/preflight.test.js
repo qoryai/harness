@@ -3187,6 +3187,8 @@ function fakePage() {
   };
   page.showMarks = (colour) => { page.calls.push(`marks ${colour}`); };
   page.resize = async (width) => { page.calls.push(`resize ${width}`); };
+  page.watchImages = async () => { page.calls.push('watch images'); };
+  page.showImages = async (ms) => { page.calls.push(`show images ${ms}`); };
   page.screencast = async (onFrame) => {
     page.frame = onFrame;
     page.calls.push('screencast');
@@ -3273,10 +3275,12 @@ test('capture: pictures take the page after each step, and pages at each width',
   const other = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const wide = fakePage();
   const pages = await capture(wide, { kind: 'pages', dir: other, name: 'pages',
-    widths: [360, 1280] });
+    widths: [360, 1280], imagesMs: 8000 });
+  await pages.begin(0);
   await pages.end(0);
-  assert.deepEqual(wide.calls, ['resize 360', 'screenshot png whole', 'resize 1280',
-    'screenshot png whole', 'resize 1280']);
+  assert.deepEqual(wide.calls, ['watch images', 'resize 360', 'show images 8000',
+    'screenshot png whole', 'resize 1280', 'show images 8000', 'screenshot png whole',
+    'resize 1280']);
   // A page that answers with an error gets no picture, and the next one its number.
   wide.status = async () => 404;
   await pages.end(1);
