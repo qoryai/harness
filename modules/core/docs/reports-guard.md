@@ -43,6 +43,9 @@ with `./` is relative to the current folder
 - Gemini CLI, Cursor and Copilot CLI run `reports-guard.cjs` without the tool guard, so
   `decide` loads `writesInto` from `hooks/tool-guard.cjs` when the command contains
   `.reports`. All five runtimes read a command with one parser.
+- On Claude Code and Codex, the tool guard also denies a write into `.step-reports/`, other
+  than a reviewer's write of its step report. It denies no script that names the folder, such
+  as `node -e`, so that a script can read it.
 - As for a locked file, a path that a variable builds passes, as in `D=.reports;
   rm $D/a.json` and `for f in .reports/*.json; do rm "$f"; done`: the guard reads the text
   of the command and runs no shell.
