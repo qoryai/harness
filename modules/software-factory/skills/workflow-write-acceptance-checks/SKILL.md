@@ -184,11 +184,12 @@ Each locked check must fail on the start commit, unless the lock has it with
    `<skill folder>/checks.cjs run locked <criterion>... --inputs <inputs>` with the criteria
    of "Checks to write:" instead, and with no such line, go to step 10. When the first line
    of the call is "Run no check on this checkout: Verify runs the locked checks first.", no
-   check ran: go to step 10. The findings of the call are the lines before the line "The
-   output and the record are in". A check is right when no finding names its criterion, or
-   when it is green with the line "Keep the check of <criterion>: it passed, and it is locked
-   as already met on the start commit." Every other result is wrong. When the call exits with
-   1 and a finding names no criterion, each check of the call is wrong.
+   check ran: go to step 10. The findings of the call stand before the line "The output and
+   the record are in"; an indented line is part of the finding above it. A check is right
+   when no finding names its criterion, or when it is green with the line "Keep the check of
+   <criterion>: it passed, and it is locked as already met on the start commit." Every other
+   result is wrong. When the call exits with 1 and a finding names no criterion, each check
+   of the call is wrong.
    For a check that is right and green, record its criterion before step 10, as "A change an
    agent made" of `running-a-software-workflow` lists for the kind `already_met`, none on a
    change request.

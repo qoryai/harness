@@ -245,6 +245,9 @@ A tool can change a tracked file on its own, such as a dev server that adds line
   because it was changed before the check or is in the Files of the step. Keep the change if
   the step needs it, or else undo it.
 
+On the fast track, `film pages` prints "Restored <n> paths that the app changed: <paths>."
+instead, and keeps no changed content.
+
 ### The paths of a run
 
 `run targeted` runs each path with the `targeted` row of the plan whose Test files match

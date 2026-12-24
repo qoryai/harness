@@ -4904,10 +4904,13 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   it is: it changed during this check and was put back." and keep the changed content in
   `.reports/runs/<id>-changed/`. A file that was changed before the check, or that is in the
   Files of the running step, stays, and the line "Look at this file: it changed during this
-  check." names it. Before, the change stayed, and `freeze` refused the step.
+  check." names it. On the fast track, `film pages` keeps its own restore, with the line
+  "Restored <n> paths that the app changed: <paths>." and no copy of the changed content.
+  Before, the change stayed, and `freeze` refused the step.
 - `run locked` names the fix for a locked file that changes during the call: "Fix the code that
   changes "<file>" during the check." Before, it asked to restore the file, which `run locked`
-  now puts back itself.
+  now puts back itself, except a file in the Files of the running step, such as a check file in
+  the step `checks`.
 - `run targeted` no longer goes red for a test that was skipped before the work. After a run
   with skipped tests, it runs their files once more in a copy of the start commit. For each test
   that is skipped there too, it prints "Name these files in your report: 31 tests are skipped, as
