@@ -4913,7 +4913,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `changes` reads `open-findings.json` in the run's inputs folder, where qory writes it. Before,
   it looked in the harness home, found no file, and printed "No criterion changed since". The
   end check of `build-report.md` reads the same folder: before, the end hook found no round in
-  the home, and asked to write `## Review rounds` and `## Counts` again.
+  the home, and asked to write `## Review rounds` and `## Counts` again. In
+  `plan-implementation`, such a finding alone starts no planner, and after a go-back it limits
+  no row of the plan.
 - In Verify, the app of the locked checks starts with its packages installed. When
   `qory.yaml` has `commands.install`, `start.command` of the step manifest runs it before the
   serve command, and `start.minutes` is the full-suite limit. Before, qory started

@@ -4017,6 +4017,47 @@ test('changes reads the open findings of the run\'s inputs folder, not of the ha
   assert.deepEqual(call('changes').lines, caused);
 });
 
+test('a return with an open finding keeps the plan, then has its check written again', () => {
+  // Catches: a plan-implementation that an open finding on a check stops, or that may not make
+  // the change of the plan that the return asks for.
+  const w = work();
+  const { next } = keptSession(w);
+  putOpen(next.inputs, [{ id: 'f1', stage: 'build', severity: 'blocking', state: 'open',
+    disputed: false, replies: [], source: { kind: 'reviewer', name: 'acceptance-reviewer' },
+    quote: 'the export', point: 'AC-2 is not met.', problem: 'The export has no header line.',
+    fix: 'Write the header line.', proof: 'failing input: an export of 1 order.' }]);
+  // sessionOf returns the call of a session of the workflow name, as qory writes its inputs.
+  const sessionOf = (name) => {
+    const { qory: members } = JSON.parse(read(next.inputs));
+    fs.writeFileSync(next.inputs, JSON.stringify({ qory: { ...members,
+      workflow: { name, judges: false } } }));
+    return session(next);
+  };
+  const caused = ['Causes of the run: ac-2.',
+    'Fix first: f1 (blocking, from acceptance-reviewer): AC-2 is not met.',
+    'Checks to write: ac-2.',
+    'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.'];
+  const plan = sessionOf('plan-implementation');
+  assert.equal(plan('resume').status, 0);
+  assert.deepEqual(plan('changes').lines, caused);
+  const draft = path.join(next.artifacts, 'build-plan.md');
+  const check = () => plan('check', 'build-plan', '--inputs', next.inputs, draft);
+  fs.writeFileSync(draft, PLAN.replace('| d-2 | Start', '| d-4 | Start')
+    .replace(`\`src/orders.cjs\`, ${H} |`, `\`src/orders.cjs\`, \`src/header.cjs\`, ${H} |`));
+  assert.match(read(draft), /`src\/header\.cjs`/);
+  const moved = check();
+  assert.equal(moved.status, 0, moved.out + moved.err);
+  assert.doesNotMatch(moved.out, /No criterion of it changed/);
+  fs.writeFileSync(draft, PLAN);
+  assert.equal(check().status, 0);
+  const ended = plan('end', next.artifacts, '--inputs', next.inputs);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  fs.rmSync(draft);
+  const checks = sessionOf('write-acceptance-checks');
+  assert.equal(checks('resume').status, 0);
+  assert.deepEqual(checks('changes').lines, caused);
+});
+
 test('a second return with the same finding runs the step checks again, and a stop does not', () => {
   // Catches: a check that still has the problem after the writer wrote it again, whose second
   // return replays the done step, so that no writer starts and Build comes to its limit.

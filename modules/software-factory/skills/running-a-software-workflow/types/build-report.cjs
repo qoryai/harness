@@ -21,7 +21,7 @@
 module.exports = (lib) => {
   const {
     Context, NOT_SENT, cut, escalationTitle, gatherReport, headings, lines, markdownText,
-    personRun, picturedPages, registryOf, renderFast, renderReport, same, sectionTitles,
+    picturedPages, registryOf, renderFast, renderReport, same, sectionTitles,
     sections, splitReport, whyHeading,
   } = lib;
   const starts = require('../lib/start.cjs')(lib);
@@ -42,12 +42,10 @@ module.exports = (lib) => {
   // --inputs names (runInputs of lib/start.cjs): the end hook gives the inputs.json of the
   // harness home, which has no such file beside it. Without --inputs, Summary, Review rounds
   // and Counts are left out, and the check prints that. A run with no store, such as a person's
-  // run (personRun), has no records of its rounds: they are left out too.
+  // run, has no records of its rounds: they are left out too.
   function rendered(run) {
     const { context } = run;
     if (context.mode !== 'check' || context.offline || !context.workingFolder) return;
-    const person = Boolean(context.inputs) && personRun(context.inputs, context.env,
-      context.workingFolder);
     const inputs = context.inputs ? starts.runInputs(
       starts.readStart(context.workingFolder, context.inputs, context.env)) : null;
     const data = gatherReport({ context, cwd: context.workingFolder, env: context.env,
@@ -59,7 +57,7 @@ module.exports = (lib) => {
     }
     if (inputs) {
       run.did('tables from the records');
-    } else if (person) {
+    } else if (context.inputs) {
       run.tell('Summary, Review rounds and Counts were not checked: a run that a person starts ' +
         'has no records of review rounds.');
     } else {
