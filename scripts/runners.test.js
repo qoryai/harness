@@ -6785,9 +6785,9 @@ test('run locked prints its findings in the order and number of the record', () 
   const got = call(dir, ['run', 'locked']);
   assert.equal(got.status, 1, got.out);
   // The lines at column 0 are the first lines of the findings, then the line of the record,
-  // the line of the file that was put back, and the last line. Before the first lines of findings were shortened, the print had these
-  // findings at column 0 in this order: the file that differs, the red check, and last the
-  // checks that did not run.
+  // the line of the file that was put back, and the last line. Before the first lines of
+  // findings were shortened, the print had these findings at column 0 in this order: the file
+  // that differs, the red check, and last the checks that did not run.
   assert.deepEqual(got.lines.filter((one) => !one.startsWith(' ')).slice(0, -3), [
     'Restore "tests/ac2.test.js".',
     'Fix the code until the locked check of ac-1 passes.',
