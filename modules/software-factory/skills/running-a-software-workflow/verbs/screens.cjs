@@ -69,6 +69,9 @@
 // file that is not covered, as screens prints it, then one line "no screen rule matches:
 // <path>" per path that no rule matches, each list whole, so that a reader gets the paths
 // after the first MOST. It writes the file at each exit 0, empty when there is no such path.
+//
+// film pages --due asks changeScreens of facts, below, for the screen files of the whole change
+// of the fast track, with the same rules.
 'use strict';
 
 const fs = require('node:fs');
@@ -140,7 +143,7 @@ function options(args, STEP) {
     list: got['--list'], step: got.step };
 }
 
-module.exports = (lib) => {
+const make = (lib) => {
   const {
     Context, Missing, STEP, artifactFolder, brief, changeDescription, covers, filesCell,
     folderEntry, folderTest, isObject, listedPaths, liveCriteria, plainText, plural, reach,
@@ -378,6 +381,63 @@ module.exports = (lib) => {
     }
   }
 
+  // inTree returns the test of an entry, as entryOf returns it, that is a folder of the checkout
+  // of its folder, for folders, what runFolders returns.
+  function inTree(io, folders) {
+    const top = workingTop(io.cwd);
+    return (one) => folderTest(new Set(), one.name === '.' ? top
+      : path.join(top, folders.get(one.name)))(one.inside);
+  }
+
+  // The causes that count files with no screen among them.
+  const noRule = (files) => `no screen rule matches ${plural(files.length, 'changed file')}`;
+  const noScreen = (files) => `no screen file among ${plural(files.length, 'changed file')}`;
+
+  // changedEntries returns the changed files of the whole change of the fast track in each
+  // folder of the run, each once as entryOf returns it: those that differ from the base of the
+  // folder, and those that no commit has. The base is that of the first row of steps, the rows
+  // of the build ledger, that began in the folder or lists it in folder_bases, else the start
+  // commit of its checkout in commits, as readStart of lib/start.cjs returns them.
+  function changedEntries(io, steps, commits, verb) {
+    const real = (dir) => (fs.existsSync(dir) ? fs.realpathSync(dir) : dir);
+    return ['.', ...starts.homeFolders(io, verb).map((one) => one.name)].flatMap((name) => {
+      const work = git.checkout(Missing, { cwd: starts.homeFolder(io, name, verb).cwd,
+        env: io.env });
+      const bases = steps.flatMap((row) => ((row.folder || '.') === name ? [row.base]
+        : (row.folder_bases || []).filter((one) => one.folder === name).map((one) => one.base)));
+      const start = commits.find((one) => real(one.path) === real(work.top));
+      const base = bases.find(Boolean) || (start ? start.commit : null);
+      const since = base === null ? [] : git.ok(Missing, work.top, ['diff', '--name-only',
+        '--no-renames', '-z', base, '--'], `Make git diff work in the checkout, then run ${verb} ` +
+        'again', { env: io.env }).split('\0').filter(Boolean);
+      return [...new Set([...since, ...work.changed.filter((file) => !work.ignores.has(file))])]
+        .filter((file) => !git.isQory(file)).map((file) => entryOf(name, file));
+    });
+  }
+
+  // changeScreens returns { screens, why } of the whole change of the fast track, for the
+  // arguments of changedEntries and inputs, the path of --inputs: screens is the entries that
+  // are screen files, as screens --files finds them, and why the cause when there is none.
+  function changeScreens(io, inputs, steps, commits, verb) {
+    const none = (why) => ({ screens: [], why });
+    const rules = readRules(io.plugin);
+    if (!rules.some((one) => one.screens.length)) {
+      return none('no module has rules that find screens');
+    }
+    if (changeDescription(new Context(artifactFolder(io), 'check', io.home)) !== null) {
+      return none('the work item has no acceptance criteria');
+    }
+    const entries = changedEntries(io, steps, commits, verb);
+    const folders = new Map(starts.homeFolders(io, verb).map((one) => [one.name, one.folder]));
+    const isFolder = inTree(io, folders);
+    const found = screenFiles(rules, entries, isFolder);
+    const same = unchanged(io, inputs, found.screens.filter((one) => !isFolder(one)), folders);
+    const screens = found.screens.filter((one) => !same.has(one));
+    if (screens.length) return { screens, why: null };
+    return none(entries.length && found.unknown.length === entries.length ? noRule(entries)
+      : noScreen(entries));
+  }
+
   function run(io, given) {
     // inputs.json is read in both forms, so that a wrong file exits 3 before any rule counts.
     // For a step, the build plan comes from --inputs, so in a run it follows the start rule
@@ -409,10 +469,9 @@ module.exports = (lib) => {
         const { name, inside } = folderEntry(one, folders);
         return entryOf(name, inside);
       });
-    const top = given.plan ? null : workingTop(io.cwd);
-    const isFolder = given.plan ? () => false : (one) => listed.folders.has(one.shown) ||
-      folderTest(new Set(), one.name === '.' ? top : path.join(top, folders.get(one.name)))(
-        one.inside);
+    const below = given.plan ? null : inTree(io, folders);
+    const isFolder = given.plan ? () => false
+      : (one) => listed.folders.has(one.shown) || below(one);
     if (!finds) {
       writeList(io, given, [], []);
       io.print([], `${REVIEW}no module has rules that find screens.`);
@@ -426,7 +485,7 @@ module.exports = (lib) => {
     const screens = found.screens.filter((one) => !same.has(one));
     if (paths.length && unknown.length === paths.length) {
       writeList(io, given, [], unknown);
-      io.print([], `${REVIEW}no screen rule matches ${plural(paths.length, 'changed file')}.`);
+      io.print([], `${REVIEW}${noRule(paths)}.`);
       return 0;
     }
     const { missing, words } = given.plan
@@ -445,7 +504,7 @@ module.exports = (lib) => {
       io.print([], screens.length
         ? `Passed: ${plural(screens.length, 'screen file')} of ` +
           `${plural(paths.length, 'changed file')}, ${each}.`
-        : `Passed: no screen file among ${plural(paths.length, 'changed file')}.`);
+        : `Passed: ${noScreen(paths)}.`);
       return 0;
     }
     // The lines are no findings, whose lines are cut at 200 characters, so a long path stays
@@ -460,7 +519,7 @@ module.exports = (lib) => {
     return 0;
   }
 
-  return {
+  return { changeScreens, verbs: {
     screens: {
       usage: ['screens [<step>] --inputs <path> --files <file> | --inputs <path> --plan'],
       args: (io, what, rest) => options([what, ...rest].filter((one) => one !== undefined),
@@ -468,5 +527,9 @@ module.exports = (lib) => {
       run: (io, what, rest) => run(io, options([what, ...rest]
         .filter((one) => one !== undefined), STEP)),
     },
-  };
+  } };
 };
+
+module.exports = (lib) => make(lib).verbs;
+// changeScreens, for film pages --due (verbs/film.cjs).
+module.exports.facts = (lib) => ({ changeScreens: make(lib).changeScreens });
