@@ -43,6 +43,23 @@ module.exports = (lib) => {
       : [];
   }
 
+  // storeOf returns the folder that has version number of type: in a run that of a pull of the
+  // version by its number, else the artifact folder. A plain pull fetches one version of a
+  // type, so an older one is there only after such a pull.
+  const storeOf = (io, type, number, verb) => (lib.runId(io, verb)
+    ? lib.lockReader.pull(io, type, number, verb) : lib.artifactFolder(io));
+
+  // fetcher returns the member fetch of a context of verb, with which storedFile of
+  // lib/build.cjs gets a version that the store lacks: a function that returns the path of
+  // file in version number of type, or null when that version has none, or outside a run. A
+  // pull that fails exits 3 with the pull to run. The file is held to no SHA-256, as the
+  // others of the store: qory writes a hidden character of a text as <U+XXXX>, so the file of
+  // a person's words can differ from index.json.
+  const fetcher = (io, verb) => (type, number, file) => {
+    const place = path.join(storeOf(io, type, number, verb), type, 'main', `v${number}`, file);
+    return fs.existsSync(place) ? place : null;
+  };
+
   // docOf returns { entry, data } of version number of type: entry as index.json lists it,
   // and data its parsed file. In a run it pulls that version by its number first. A version
   // that the index does not list, a file that is missing, a link or no JSON object, and a
@@ -51,7 +68,7 @@ module.exports = (lib) => {
     const inRun = Boolean(lib.runId(io, verb));
     const what = `${type} version ${number}`;
     const fix = `Run \`qory artifact pull ${type} --version ${number}\`, then ${verb} again.`;
-    const store = inRun ? lib.lockReader.pull(io, type, number, verb) : lib.artifactFolder(io);
+    const store = storeOf(io, type, number, verb);
     const entry = versionsOf(store, type, verb).find((one) => one.number === number);
     if (!entry) throw new Missing(`${fix}\nindex.json lists no ${what}.`);
     const place = path.join(store, type, 'main', `v${number}`, file);
@@ -212,5 +229,5 @@ module.exports = (lib) => {
     return newest ? docOf(io, type, file, newest.number, verb).data : null;
   }
 
-  return { counted, docOf, older, baseline, lost, newestDoc, fits };
+  return { counted, docOf, fetcher, older, baseline, lost, newestDoc, fits };
 };

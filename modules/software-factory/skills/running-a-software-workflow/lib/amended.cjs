@@ -71,12 +71,12 @@ module.exports = (lib) => {
   }
 
   // rawVersion returns the text of the file of type in version number as stored, with its
-  // line endings.
+  // line endings. storedFile of lib/build.cjs pulls a version that the store lacks.
   function rawVersion(context, type, number) {
-    const file = path.join(context.store, type, 'main', `v${number}`, FILES[type]);
-    if (!fs.existsSync(file)) {
-      throw new Missing(`Pull the artifacts again.\n${type}/main/v${number} has no ` +
-        `${FILES[type]}.`);
+    const file = lib.storedFile(context, type, number, FILES[type]);
+    if (file === null) {
+      throw new Missing(`Run \`qory artifact pull ${type} --version ${number}\`, then run ` +
+        `the command again.\nThe store lacks ${FILES[type]} of ${type} version ${number}.`);
     }
     return readFile(file, `${type} version ${number}`);
   }

@@ -83,7 +83,7 @@ const idsIn = (texts) => [...new Set(texts.filter((one) => typeof one === 'strin
 // The factory takes the library of the core checks.
 module.exports = (lib) => {
   const { isObject, writeJson } = lib;
-  const { fits } = require('./stored-locks.cjs')(lib);
+  const { fetcher, fits } = require('./stored-locks.cjs')(lib);
   const starts = require('./start.cjs')(lib);
 
   // fixLine returns text as one "Fix first:" line, each run of white space as one space. The
@@ -301,7 +301,7 @@ module.exports = (lib) => {
   // end writes also for a step that kept the lock and pushed none, else the lock that it
   // pushed. ids has the criterion of each check of that
   // lock that the older lock does not have with the same path and SHA-256, and of every check
-  // with no older lock, or when the store lacks it. The step failed on work of the agents,
+  // with no older lock, or when it cannot be read. The step failed on work of the agents,
   // such as a review finding left or a check that does not fail on the start commit, and no
   // criterion changed since the stored lock, so without this cause the next round would end
   // with nothing done. A failed row whose escalation a member accepted (accepted) is no
@@ -331,8 +331,11 @@ module.exports = (lib) => {
     if (!(lock.number > done)) return [];
     let before = [];
     try {
-      const older = JSON.parse(fs.readFileSync(path.join(root, 'acceptance-lock', 'main',
-        `v${done}`, 'acceptance-lock.json'), 'utf8'));
+      // A plain pull fetches one version of the lock, so the older one is pulled by its number.
+      const name = 'acceptance-lock.json';
+      const stored = path.join(root, 'acceptance-lock', 'main', `v${done}`, name);
+      const older = JSON.parse(fs.readFileSync(fs.existsSync(stored) ? stored
+        : fetcher(io, 'step begin')('acceptance-lock', done, name), 'utf8'));
       if (fits(io, older)) before = older.checks.filter(isObject);
     } catch {
       // No older lock to compare with: every check is a cause.
