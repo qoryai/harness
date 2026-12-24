@@ -77,9 +77,11 @@ reviewer and the questions writer.
 3. Run `step begin checks write-acceptance-checks` with the `acceptance-criteria.json` and
    the build plan of step 2, or on the fast track the `proposal.md`, as its files. When
    `changes` printed "Causes of the run:", write that line and the "Fix first:" lines under
-   it to `<folder>/.notes/check-causes.txt`, and add it to the files, so that a new cause
-   runs a done step again. With "Replay checks", start no agent, push nothing, and go to
-   "The end".
+   it to `<folder>/.notes/check-causes.txt`. After them, for each entry of `inputs` of
+   `work-item show` whose `from` is `return`, in their order, write the line `Went back: <id>`,
+   with the `id` of its `version`. Add this file to the files, so that a new cause or a new
+   return runs a done step again. With "Replay checks", start no agent, push nothing, and go
+   to "The end".
 4. Write the check paths of step 2, then its other Files, to
    `<folder>/.notes/acceptance-check-writer-files.txt`, and run `notes` for the writer with
    `--files <that file> --ranked`.

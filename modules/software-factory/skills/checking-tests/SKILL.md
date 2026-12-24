@@ -72,8 +72,9 @@ or loosens a failing test, write that test, not the bug under it.
   result of the check. Also `blocking`: a locked check that is a finding of step 5, except for
   a call of the code to an outside host that the files of the check cannot stub, with a
   `failing input`: the same code at a later time, or with another answer of the host, traced
-  to the red result. Its `problem` has the id of the criterion of the check, such as `ac-4`,
-  outside double quotes, and its `fix` is to write the check again: Build then does.
+  to the red result. Its `problem` has the id of each criterion with a check in that file, such
+  as `ac-4`, outside double quotes, and its `fix` is to write the check again: Build then
+  does.
 - `non-blocking`: a call of the code to an outside host that the files of a locked check
   cannot stub; a test of step 2 that still passes on the new code; steps 3 and 4; step 5
   for any other test, unless a `failing input` shows it failing on the change; any other

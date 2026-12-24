@@ -3614,14 +3614,67 @@ test('a blocking test review of a locked check that reads the clock opens it in 
   }
   says(oneLine(section(WORKFLOW, 'The order of the run')), 'When `changes` printed "Causes of ' +
     'the run:", write that line and the "Fix first:" lines under it to ' +
-    '`<folder>/.notes/check-causes.txt`, and add it to the files');
+    '`<folder>/.notes/check-causes.txt`.');
   const checking = oneLine(skill('checking-tests'));
   says(checking, 'Also `blocking`: a locked check that is a finding of step 5');
-  says(checking, 'Its `problem` has the id of the criterion of the check, such as `ac-4`, ' +
-    'outside double quotes, and its `fix` is to write the check again');
+  says(checking, 'Its `problem` has the id of each criterion with a check in that file, such ' +
+    'as `ac-4`, outside double quotes, and its `fix` is to write the check again');
   // The writer keeps the check of a cause only when the finding is about the code.
   says(oneLine(skill('writing-acceptance-checks')), 'When the line is about the code, and the ' +
     'check tests what its criterion asks, keep it');
+});
+
+test('a second return with the same finding runs the step checks again, and a stop does not', () => {
+  // Catches: a check that still has the problem after the writer wrote it again, whose second
+  // return replays the done step, so that no writer starts and Build comes to its limit.
+  const order = oneLine(section(WORKFLOW, 'The order of the run'));
+  const rule = /After them, for each entry of `inputs` of `work-item show` whose `from` is `return`, in their order, write the line `(Went back: )<id>`, with the `id` of its `version`\. Add this file to the files/
+    .exec(order);
+  assert.ok(rule, order);
+  const w = work();
+  const { next, call } = keptSession(w);
+  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
+    path.join(folder, 'open-findings.json'));
+  for (const file of opens) {
+    fs.writeFileSync(file, JSON.stringify({ round: 1, findings: [{ id: 'f8', stage: 'build',
+      severity: 'blocking', state: 'open', disputed: false, replies: [],
+      source: { kind: 'reviewer', name: 'test-reviewer' }, quote: 'now()',
+      point: 'A locked check fails later by itself.',
+      problem: 'The check of ac-2 reads the clock.', fix: 'Write the check again.',
+      proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs' }] }));
+  }
+  const causes = path.join(next.artifacts, '.notes', 'check-causes.txt');
+  // start does steps 1 and 3 of the skill, with the ids of the versions of the returns.
+  const start = (...ids) => {
+    assert.equal(call('resume').status, 0);
+    const lines = call('changes').lines.slice(0, 2);
+    assert.equal(lines[0], 'Causes of the run: ac-2.');
+    assert.match(lines[1], /^ *Fix first: f8 /);
+    fs.mkdirSync(path.dirname(causes), { recursive: true });
+    fs.writeFileSync(causes, `${[...lines, ...ids.map((id) => rule[1] + id)].join('\n')}\n`);
+    return call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', next.inputs,
+      path.join(next.artifacts, 'acceptance-criteria/main/v1/acceptance-criteria.json'),
+      path.join(next.artifacts, 'build-plan/main/v1/build-plan.md'), causes).lines.at(-1);
+  };
+  try {
+    assert.equal(start('av_21'), 'Run checks as pass 2: start its agent, then run step end.');
+    writeFile(next, 'tests/header.check.cjs', `${CHECK_2}// again\n`);
+    const writer = report(next, 'acceptance-check-writer-1',
+      writerReport([], ['tests/header.check.cjs']));
+    const { locked } = lockChecks(next, call);
+    assert.equal(locked.status, 0, locked.out);
+    call('run', 'locked', 'ac-2', '--inputs', next.inputs);
+    const ended = call('step', 'end', 'checks', 'done', '--report', writer, '--attempt',
+      'acceptance-check-writer,check-writer,thinking', '--pushed', 'acceptance-lock/main/2');
+    assert.equal(ended.status, 0, ended.out);
+    fs.cpSync(w.store, next.artifacts, { recursive: true });
+    // The session starts again with no new return: the done step replays.
+    assert.match(start('av_21'), /^Replay checks from pass 2: /);
+    // The second return has the same finding and another version.
+    assert.equal(start('av_34'), 'Run checks as pass 3: start its agent, then run step end.');
+  } finally {
+    for (const file of opens) fs.rmSync(file, { force: true });
+  }
 });
 
 // ---- The lock refusal ----------------------------------------------------------------------

@@ -14,9 +14,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   release of a package. A check whose result can change with no change to the code is a
   blocking finding of `checking-acceptance-checks`, and for a locked check also of
   `checking-tests`, so that the next Build writes it again.
-- `write-acceptance-checks` gives `step begin checks` the causes of the run as one more file.
-  Before, a new finding on a locked check did not run the step again when the criteria and
-  the build plan were the same.
+- `write-acceptance-checks` gives `step begin checks` one more file: the causes of the run and
+  the version of each return of the work item. Before, a new finding on a locked check, or a
+  second return with the same finding, did not run the step again when the criteria and the
+  build plan were the same.
 - When a blocking review finding asks to write a locked check again, the developer or the
   debugger reports `Blocked: needs the acceptance checks written again`, and Build starts
   again, so that the check writer gets the finding. Before, the step asked for a change to
