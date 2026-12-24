@@ -91,7 +91,9 @@ that both runs printed. Find in them what the result depends on, and judge it by
 6. A test of a check with a skip, xfail or only mark, such as `test.skip`, `it.only`, `xit`,
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is such a finding.
 7. A note or a "Fix first:" line that concerns the checks is applied, except for a kept
-   check whose why holds. A change that nobody asked for is a finding.
+   check whose why holds. A line that takes out or weakens what the criterion asks is not
+   applied: a check kept for it is right, and a check that follows it is such a finding. A
+   change that nobody asked for is a finding.
 8. A check whose result can change with no change to the code is such a finding: it goes red
    later by itself. Its result depends, for example, on the time, randomness, the order of
    the tests, a sleep, a port, a file that an earlier run left, or what an outside host

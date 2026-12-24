@@ -1530,7 +1530,7 @@ test('a finding or a point that asks to write a locked check again sends Build b
   // Catches: a step that asks for a change to the build plan, which cannot change a locked
   // check, so the finding has no way out of Build.
   const changing = oneLine(section(skill('changing-code'), 'The paths you change'));
-  const line = /In a step `fix:f<N>` or `fix:p<N>`, the finding or the point can name a criterion, such as `ac-4`, or the file of a locked check, outside double quotes, and ask to change that check\. Then change no file\. While the check has the problem, report `(Blocked: [^`]+)`\. Once it was written again without the problem, report `(Reply: fixed: [^`]+)`\./
+  const line = /In a step `fix:p<N>`, or `fix:f<N>` of a `Fix first:` finding, the point or the finding can name a criterion, such as `ac-4`, or the file of a locked check, outside double quotes, and ask only to change that check\. Then change no file\. While the check has the problem, report `(Blocked: [^`]+)`\. Once it was written again without the problem, report `(Reply: fixed: [^`]+)`\./
     .exec(changing);
   assert.ok(line, changing);
   // The line of the skill, in the row of the fix, gives the point.

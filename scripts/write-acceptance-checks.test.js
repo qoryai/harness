@@ -4067,7 +4067,9 @@ test('no rule of check-reviewer or of the writer asks to list a helper in the lo
   says(oneLine(section(skill('writing-acceptance-checks'), 'The helpers')), 'The lock holds ' +
     'only the files of the checks, so list no helper in the draft.');
   says(text, '7. A note or a "Fix first:" line that concerns the checks is applied, except ' +
-    'for a kept check whose why holds.');
+    'for a kept check whose why holds. A line that takes out or weakens what the criterion ' +
+    'asks is not applied: a check kept for it is right, and a check that follows it is such a ' +
+    'finding.');
   says(text, 'A check whose command or files change the setup of the tests, such as a flag or ' +
     'a variable in the command that the targeted row lacks, is such a finding.');
   // A finding marked break fails the push, so the run locks nothing.

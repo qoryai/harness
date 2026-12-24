@@ -1624,8 +1624,7 @@ test('the session passes the replies of a finding and counts the fixed and dispu
     contains(text, 'A fix of a point of feedback, a step `fix:p<N>`, has the line ' +
       '`Reply: fixed: <what changed>` too. A person\'s point has no dispute: when you ' +
       'cannot build it in the paths of the build plan, report the "Blocked:" line of a change ' +
-      'to the build plan, or, for the file of a locked check, the line that `changing-code` ' +
-      'lists.');
+      'to the build plan, or the one that `changing-code` lists for a locked check.');
     assert.doesNotMatch(text, /`fix:p<N>`, has none/);
   }
 });

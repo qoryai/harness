@@ -442,7 +442,8 @@ A run goes back only for work that the plan must do again:
   "`tests/export.spec.ts` contains the version". The point is a cause of
   `write-acceptance-checks` in the round that sorted it, before a developer starts: its
   `change` names the file. The developer then replies that the check was written again, and
-  reports the same line as for a finding only when the check still has the problem.
+  reports the same line as for a finding only when the check still has the problem. The Fast
+  track has no such way: `scope checks` takes only new files there.
 - No lock counts, and the approved criteria have a live Tests criterion: for example, the
   only lock is of a cancelled run, or no lock was pushed. Verify runs only a lock of the
   approved criteria. `run locked` exits with 3 and "Write the acceptance checks again", and
