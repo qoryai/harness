@@ -4915,7 +4915,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   end check of `build-report.md` reads the same folder: before, the end hook found no round in
   the home, and asked to write `## Review rounds` and `## Counts` again. In
   `plan-implementation`, such a finding alone starts no planner, and after a go-back it limits
-  no row of the plan.
+  no row of the plan. The check writer and the check reviewer get the finding's problem and
+  proof with it.
 - `lock` works on a work item with older versions of the lock: it reads the newest
   `acceptance-lock` alone, the one version that `qory artifact pull` fetches. Before, it took
   each kept check as new when the artifact folder lacked an older version, so "Commands to lock

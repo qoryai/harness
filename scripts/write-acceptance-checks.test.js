@@ -3178,6 +3178,9 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
   // Catches: a writer that gets a caused criterion with no word of what is wrong with its
   // check.
   says(order, '"Causes of the run:" with the "Fix first:" lines under it');
+  // Catches: a writer that judges a check by a finding cut to one line.
+  says(order, 'and below the line of each finding its `Problem:` and `Proof:` lines of ' +
+    '`findings open`.');
   const run = oneLine(section(WORKFLOW, 'The run on the start commit'));
   says(run, 'In change mode, run `<skill folder>/checks.cjs run locked <criterion>... ' +
     '--inputs <inputs>` with the criteria of "Checks to write:" instead');
@@ -4868,7 +4871,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // newest report.
   says(order, 'the writer\'s newest report, unchanged, the two git outputs under "Changed ' +
     'paths:", the path that `diff` printed under "Diff:", in change mode the line "Causes of ' +
-    'the run:" and the "Fix first:" lines under it, quoted, and the lines');
+    'the run:" and the "Fix first:" lines under it, as step 4 gives them to the writer, and ' +
+    'the lines');
   assert.ok(!WORKFLOW.includes('Writer reports:'));
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
     'review, with no line of a path under `.qory/`.');

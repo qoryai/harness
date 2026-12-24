@@ -94,9 +94,10 @@ reviewer and the questions writer.
 
    In change mode, give the writer only the criteria of "Checks to write:" and the check
    paths of their rows, and the lines "Changed:", "Added:", "Removed:", "Causes of the run:"
-   with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted. Write
-   to `acceptance-check-writer-files.txt` only the check paths, then the Files, of the rows
-   that list a criterion of "Checks to write:". After a blocking finding of the check
+   with the "Fix first:" lines under it, and "Checks to drop:" of `changes`, quoted, and
+   below the line of each finding its `Problem:` and `Proof:` lines of `findings open`.
+   Write to `acceptance-check-writer-files.txt` only the check paths, then the Files, of the
+   rows that list a criterion of "Checks to write:". After a blocking finding of the check
    reviewer on a check, each criterion with a check in the same file counts as one of
    "Checks to write:" for the rest of the session, also with no such line.
 5. Run `<skill folder>/checks.cjs scope checks --inputs <inputs>`. When its last line
@@ -119,8 +120,8 @@ reviewer and the questions writer.
    Start ${qory:agents/check-reviewer} with the same first four, the path of the report
    file, the writer's newest report, unchanged, the two git outputs under "Changed paths:",
    the path that `diff` printed under "Diff:", in change mode the line "Causes of the run:"
-   and the "Fix first:" lines under it, quoted, and the lines that step 2 of "The run on the
-   start commit" lists. Run no `check` on the draft.
+   and the "Fix first:" lines under it, as step 4 gives them to the writer, and the lines
+   that step 2 of "The run on the start commit" lists. Run no `check` on the draft.
    After each review, run the same `step end` for the report that the reviewer wrote, and
    do no step 7 or 8 while it prints a line that starts with "Start check-reviewer" or "Fix
    the blocking findings". Decide on each report as "Findings" lists. After a start of the
