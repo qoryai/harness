@@ -54,7 +54,7 @@ last line says which. The last line of a `run` says red with `: red`, or for `ru
 a count of red other than 0. A `run` whose last line is "Ran no check, so nothing passed or
 failed." also exits with 0: no check ran, so it is never green. `run` and `probe` exit with 1
 only when a check gave no result, such as a missing tool, a time-out, no result file, zero
-tests, a skipped test with no failed test, or a changed locked file. `scope <step>` and `freeze
+tests, a new skipped test with no failed test, or a changed locked file. `scope <step>` and `freeze
 <step>` exit with 0 also with findings: their last line then starts with "Checked" or "Froze
 nothing". `demo run` exits with 0 also when the script failed: its last line then says "it
 failed in". `prove` exits with 0 when its first line starts with "Commit the change of the

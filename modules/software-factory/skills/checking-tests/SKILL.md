@@ -69,11 +69,13 @@ or loosens a failing test, write that test, not the bug under it.
   failing test green with no change to the code under test. Also `blocking`: a change of
   step 7 after which a locked check passes on code that does not meet its criterion, or no
   longer runs, with a `failing input`: such code traced through the changed file to the
-  result of the check. Also `blocking`: a locked check that is a finding of step 5, with a
+  result of the check. Also `blocking`: a locked check that is a finding of step 5, except for
+  a call of the code to an outside host that the files of the check cannot stub, with a
   `failing input`: the same code at a later time, or with another answer of the host, traced
   to the red result. Its `problem` has the id of the criterion of the check, such as `ac-4`,
   and its `fix` is to write the check again: Build then does.
-- `non-blocking`: a test of step 2 that still passes on the new code; steps 3 and 4; step 5
+- `non-blocking`: a call of the code to an outside host that the files of a locked check
+  cannot stub; a test of step 2 that still passes on the new code; steps 3 and 4; step 5
   for any other test, unless a `failing input` shows it failing on the change; any other
   change to the setup, step 6; and a change of step 7 that no such input shows.
 
