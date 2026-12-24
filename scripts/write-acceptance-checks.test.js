@@ -715,10 +715,13 @@ exit 9
   git(w.repo, w.env, 'add', '-A');
   git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'Start');
   w.start = git(w.repo, w.env, 'rev-parse', 'HEAD');
-  w.inputs = path.join(fresh('in'), 'inputs.json');
+  // The run's inputs folder has inputs.json and start-artifacts, as qory writes both.
+  w.started = path.join(fresh('in'), 'start-artifacts');
+  fs.cpSync(w.artifacts, w.started, { recursive: true });
+  w.inputs = path.join(path.dirname(w.started), 'inputs.json');
   composed.writeInputs(w.inputs, { ...(fast ? { track: 'fast-track' } : {}),
     qory: { harness_extensions: {}, start_commits: [{ path: w.repo, commit: w.start }],
-      start_artifacts: w.artifacts,
+      start_artifacts: w.started,
       // qory names the workflow of the run, and the work branch was cut at the start commit.
       ...(fast ? { workflow: { name: 'write-acceptance-checks', judges: true },
         branch_base: { commit: w.start,
@@ -731,6 +734,15 @@ exit 9
   fs.copyFileSync(path.join(path.dirname(w.inputs), 'outputs.json'),
     path.join(w.home, 'outputs.json'));
   return w;
+}
+
+// putOpen writes open-findings.json with findings as qory does, read-only and only to the run's
+// inputs folder, the one of inputs, and returns its path.
+function putOpen(inputs, findings, round = { round: 1 }) {
+  const file = path.join(path.dirname(inputs), 'open-findings.json');
+  fs.rmSync(file, { force: true });
+  fs.writeFileSync(file, JSON.stringify({ ...round, findings }), { mode: 0o400 });
+  return file;
 }
 
 // PLUGIN has the layout of the composed plugin that the checks script reads: the agents of both
@@ -1107,7 +1119,7 @@ test('a check path of no targeted row is a lock finding, and the writer locks ag
     writeChecks(w, call);
     // The plan of the start artifacts gets a targeted row of src/ only, after the checks are
     // frozen.
-    const planFile = path.join(w.artifacts, 'build-plan', 'main', 'v1', 'build-plan.md');
+    const planFile = path.join(w.started, 'build-plan', 'main', 'v1', 'build-plan.md');
     const narrow = PLAN.replace(/(\| targeted \| `node check-runner\.cjs` \| )`\*\*`/,
       '$1`src/**`');
     assert.notEqual(narrow, PLAN);
@@ -1473,7 +1485,7 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   const record = JSON.parse(fs.readFileSync(path.join(w.repo, '.qory', 'build', 'changes.json'),
     'utf8'));
   assert.equal(record.mode, 'none');
-  // An open finding beside inputs.json of the harness home, such as one of Verify, names the
+  // An open finding in the run's inputs folder, such as one of Verify, names the
   // check of ac-2, which did not change: the run writes that check again, reviews it, locks it
   // and runs it on the start commit, as in change mode.
   // The writer gets the "Fix first:" line of each blocking finding that names a cause, in one
@@ -1482,13 +1494,12 @@ test('with no criterion changed since the lock, the skill ends before any plan s
   // Catches: a finding that is no longer open, or a non-blocking one, that makes ac-1 a
   // cause, a disputed finding with no mark, and a line of a finding that names only ac-9,
   // which is no cause.
-  const open = path.join(w.home, 'open-findings.json');
   // As qory writes it: each open finding of a review, with its source, state and replies.
   const finding = (fields) => ({ stage: 'build', source: { kind: 'reviewer',
     name: 'code-reviewer' }, state: 'open', disputed: false, replies: [],
   quote: 'the check', problem: 'It checks nothing.', fix: 'Check the reply.',
   proof: 'failing input: an empty reply.', ...fields });
-  fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [finding({ id: 'f7',
+  const open = putOpen(w.inputs, [finding({ id: 'f7',
     severity: 'blocking', file: 'tests/ac-2.test.js', line: 4,
     point: 'The check of AC-2 passes\nwithout the change.' }), finding({ id: 'f8',
     severity: 'non-blocking', point: 'The page of AC-1 is slow.' }), finding({ id: 'f9',
@@ -1496,7 +1507,7 @@ test('with no criterion changed since the lock, the skill ends before any plan s
     severity: 'blocking', state: 'fixed', point: 'The check of AC-1 is wrong.' }),
   finding({ id: 'f11', severity: 'blocking', disputed: true,
     point: 'The check of AC-2 reads no header.' }), finding({ id: 'f12',
-    severity: 'blocking', point: 'AC-9 is not met.' })] }));
+    severity: 'blocking', point: 'AC-9 is not met.' })]);
   try {
     const caused = call('changes');
     assert.equal(caused.status, 0, caused.out + caused.err);
@@ -2380,10 +2391,7 @@ test('a kept check of a cause needs a review of the session, and its finding sta
     source: { kind: 'reviewer', name: 'acceptance-verifier' }, disputed: false, replies: [],
     quote: 'the export', point: 'AC-2 is not met.', problem: 'The export has no header line.',
     fix: 'Write the header line.', proof: 'failing input: an export of 1 order.' };
-  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
-    path.join(folder, 'open-findings.json'));
-  const round = JSON.stringify({ round: 1, findings: [finding] });
-  for (const file of opens) fs.writeFileSync(file, round);
+  const open = putOpen(next.inputs, [finding]);
   try {
     const call = session(next);
     begin(next, call, 2);
@@ -2426,12 +2434,10 @@ test('a kept check of a cause needs a review of the session, and its finding sta
     const shaOf = (number) => JSON.parse(read(w.store, `acceptance-lock/main/v${number}`,
       'acceptance-lock.json')).checks.find((one) => one.criterion === 'ac-2').sha256;
     assert.equal(shaOf(locks(w)), shaOf(1));
-    for (const file of opens) {
-      assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).findings, [finding]);
-    }
+    assert.deepEqual(JSON.parse(fs.readFileSync(open, 'utf8')).findings, [finding]);
     // work-item show prints a work item in the stage of the finding.
     fs.writeFileSync(path.join(w.bin, 'show.json'), JSON.stringify({ stage: { id: 'verify' } }));
-    const left = call('findings', 'open', opens[1]);
+    const left = call('findings', 'open', open);
     fs.rmSync(path.join(w.bin, 'show.json'));
     assert.equal(left.status, 0, left.out);
     assert.ok(left.lines.includes(line), left.out);
@@ -2445,7 +2451,7 @@ test('a kept check of a cause needs a review of the session, and its finding sta
     assert.notEqual(path.join(next.artifacts,
       /The report of this file is (\S+)\./.exec(again.out)[1]), judged);
   } finally {
-    for (const file of opens) fs.rmSync(file, { force: true });
+    fs.rmSync(open, { force: true });
   }
   for (const [text, said] of [[skill('writing-acceptance-checks'), 'Either way the ' +
     'blocking finding or the point stays open: Build\'s developer fixes the code for it, and a ' +
@@ -2754,9 +2760,7 @@ test('a later session has the result of a kept check, and runs the check of a ca
       if (accept && accept.verified) verify(w, '2026-11-18T11:00:00Z');
       clock(w, '2026-11-18T12:00:00Z');
       const call = accept ? session(next, { walled: () => true, spawn }) : made.call;
-      const opens = [path.dirname(next.inputs), w.home].map((folder) =>
-        path.join(folder, 'open-findings.json'));
-      for (const file of opens) fs.writeFileSync(file, JSON.stringify({ round: 1, findings }));
+      const open = putOpen(next.inputs, findings);
       if (rowLock !== null) {
         const listed = path.join(w.store, 'index.json');
         const index = JSON.parse(fs.readFileSync(listed, 'utf8'));
@@ -2811,7 +2815,7 @@ test('a later session has the result of a kept check, and runs the check of a ca
         }
         return { next, ended: end() };
       } finally {
-        for (const file of opens) fs.rmSync(file, { force: true });
+        fs.rmSync(open, { force: true });
       }
     };
     const carried = later([]);
@@ -3031,8 +3035,7 @@ test('a kept check of a cause that is then green twice needs a new review of the
     source: { kind: 'reviewer', name: 'acceptance-verifier' }, disputed: false, replies: [],
     quote: 'the export', point: 'AC-2 is not met.', problem: 'The export has no header line.',
     fix: 'Write the header line.', proof: 'failing input: an export of 1 order.' };
-  const open = path.join(path.dirname(next.inputs), 'open-findings.json');
-  fs.writeFileSync(open, JSON.stringify({ round: 1, findings: [finding] }));
+  putOpen(next.inputs, [finding]);
   const call = session(next);
   begin(next, call, 2);
   // The writer keeps the check of ac-2 with a why, the review of it is clean, and lock passes.
@@ -3098,9 +3101,9 @@ test('changes limits the lines of the open blocking findings, and stops on a ref
     state: 'open', source: { kind: 'reviewer', name: 'acceptance-verifier' }, disputed: false,
     replies: [], quote: 'the export', point: 'AC-2 is not met.', problem: 'No header line.',
     fix: 'Write the header line.', proof: 'failing input: an export of 1 order.', ...fields });
-  const open = path.join(w.home, 'open-findings.json');
-  const changes = (findings, round = { round: 1 }) => {
-    fs.writeFileSync(open, JSON.stringify({ ...round, findings }));
+  const open = path.join(path.dirname(next.inputs), 'open-findings.json');
+  const changes = (findings, round) => {
+    putOpen(next.inputs, findings, round);
     return session(next)('changes');
   };
   try {
@@ -3122,7 +3125,7 @@ test('changes limits the lines of the open blocking findings, and stops on a ref
     const causes = require(path.join(SOFTWARE,
       'skills/running-a-software-workflow/lib/rewrites.cjs'))({ ...base, readOpen })
       .openCauses({ registry: () => ({ finding_kinds: new Map([['reviewer', 'reviewer']]) }) },
-        path.join(w.home, 'inputs.json'));
+        next.inputs);
     assert.equal(causes.length, 201);
     assert.equal(causes[199].line, 'Fix first: f200 (blocking, from reviewer ' +
       'acceptance-verifier): AC-2 is not met.');
@@ -3140,9 +3143,7 @@ test('changes limits the lines of the open blocking findings, and stops on a ref
       assert.ok(`${refused.out}${refused.err}`.includes(said), refused.out + refused.err);
       assert.ok(!refused.out.includes('No criterion changed'), refused.out);
     }
-    // step begin of the checks stops on such a file too. Its file is beside --inputs.
-    const beside = path.join(path.dirname(next.inputs), 'open-findings.json');
-    fs.copyFileSync(open, beside);
+    // step begin of the checks stops on such a file too.
     const call = session(next);
     assert.equal(call('resume').status, 0);
     const begun = call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs',
@@ -3177,6 +3178,10 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
   // Catches: a writer that gets a caused criterion with no word of what is wrong with its
   // check.
   says(order, '"Causes of the run:" with the "Fix first:" lines under it');
+  // Catches: a writer that judges a check by a finding cut to one line.
+  says(order, 'With "Causes of the run:", run `<skill folder>/checks.cjs findings open ' +
+    '<file>` once, with `open-findings.json` in the folder of `<inputs>` as `<file>`, and give ' +
+    'below the line of each finding its `Problem:` and `Proof:` lines.');
   const run = oneLine(section(WORKFLOW, 'The run on the start commit'));
   says(run, 'In change mode, run `<skill folder>/checks.cjs run locked <criterion>... ' +
     '--inputs <inputs>` with the criteria of "Checks to write:" instead');
@@ -3203,9 +3208,9 @@ const QUIET = 'node check-runner.cjs --quiet';
 // startOf returns an input file of a session whose qory.start_artifacts is a copy of the store
 // as it is, as qory takes the start artifacts of each session when the session starts.
 function startOf(w) {
-  const start = fresh('start');
+  const start = path.join(fresh('in'), 'start-artifacts');
   fs.cpSync(w.store, start, { recursive: true });
-  const inputs = path.join(fresh('in'), 'inputs.json');
+  const inputs = path.join(path.dirname(start), 'inputs.json');
   const { change_requests: folders } = JSON.parse(fs.readFileSync(w.inputs, 'utf8')).qory;
   composed.writeInputs(inputs, { qory: { harness_extensions: {},
     start_commits: [{ path: w.repo, commit: w.start }], start_artifacts: start,
@@ -3706,7 +3711,7 @@ test('a lock whose app start lacks the install loses it once the plan has no ser
   // Catches: a relock in each round for a plan that no longer starts an app.
   const { w, next, call, draft } = staleSession();
   // The build plan of the store, of the session and of its start artifacts has no serve row.
-  for (const root of [w.store, next.artifacts, w.artifacts]) {
+  for (const root of [w.store, next.artifacts, w.started]) {
     version(root, 'build-plan', 1, 'build-plan.md', PLAN);
     const file = path.join(root, 'index.json');
     const index = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -3728,13 +3733,11 @@ test('a lock whose app start lacks the install is locked again after a Verify wi
   // Catches: a round after a Verify whose app did not start, which has a finding for each
   // criterion, so that it takes no "Commands to lock again" and keeps the old start.
   const { w, next, call, draft } = staleSession();
-  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
-    path.join(folder, 'open-findings.json'));
   const findings = ['1', '2'].map((id) => ({ id: `f${id}`, stage: 'verify', severity: 'blocking',
     state: 'open', source: { kind: 'reviewer', name: 'acceptance-verifier' }, disputed: false,
     replies: [], quote: 'the export', point: `Acceptance criterion ac-${id} is not met.`,
     problem: 'The app did not start.', fix: 'Make the app start.', proof: 'exit 1' }));
-  for (const file of opens) fs.writeFileSync(file, JSON.stringify({ round: 1, findings }));
+  const open = putOpen(next.inputs, findings);
   try {
     assert.equal(call('resume').status, 0);
     const listed = call('changes').lines;
@@ -3763,7 +3766,7 @@ test('a lock whose app start lacks the install is locked again after a Verify wi
     assert.match(locked.lines.at(-1), /^Locked 2 files in acceptance-lock: /);
     relocksStart(w);
   } finally {
-    for (const file of opens) fs.rmSync(file, { force: true });
+    fs.rmSync(open, { force: true });
   }
 });
 
@@ -3973,17 +3976,14 @@ test('a blocking test review of a locked check that reads the clock opens it in 
   // again, because the finding of the test review is non-blocking.
   const w = work();
   const { next, call } = keptSession(w);
-  // changes reads the open findings of the harness home, and step begin those beside --inputs.
-  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
-    path.join(folder, 'open-findings.json'));
-  const put = (severity, fields) => opens.forEach((file) => fs.writeFileSync(file, JSON.stringify({
-    round: 1, findings: [{
-      id: 'f8', stage: 'build', severity, state: 'open', disputed: false, replies: [],
-      source: { kind: 'reviewer', name: 'test-reviewer' }, quote: 'now()',
-      point: 'A locked check fails later by itself.',
-      problem: 'The check of ac-2 reads the clock.', fix: 'Write the check again.',
-      proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs',
-      ...fields }] })));
+  const open = path.join(path.dirname(next.inputs), 'open-findings.json');
+  const put = (severity, fields) => putOpen(next.inputs, [{
+    id: 'f8', stage: 'build', severity, state: 'open', disputed: false, replies: [],
+    source: { kind: 'reviewer', name: 'test-reviewer' }, quote: 'now()',
+    point: 'A locked check fails later by itself.',
+    problem: 'The check of ac-2 reads the clock.', fix: 'Write the check again.',
+    proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs',
+    ...fields }]);
   try {
     // The file alone names the check, as the member file or in a text, and not in quoted words.
     const problem = 'The check reads the clock.';
@@ -4018,7 +4018,7 @@ test('a blocking test review of a locked check that reads the clock opens it in 
     assert.equal(start(causes), 'Run checks as pass 2: start its agent, then run step end.');
     assert.deepEqual(causesOf(next, call), ['ac-2']);
   } finally {
-    for (const file of opens) fs.rmSync(file, { force: true });
+    fs.rmSync(open, { force: true });
   }
   says(oneLine(section(WORKFLOW, 'The order of the run')), 'When `changes` printed "Causes of ' +
     'the run:", write that line and the "Fix first:" lines under it to ' +
@@ -4032,6 +4032,81 @@ test('a blocking test review of a locked check that reads the clock opens it in 
     'weakens what the criterion asks, and the check tests what its criterion asks, keep it');
 });
 
+test('changes reads the open findings of the run\'s inputs folder, not of the harness home', () => {
+  // Catches: a blocking finding on a locked check that starts no check writer, because changes
+  // looks for its file in the harness home, where qory writes none.
+  const { next } = keptSession(work());
+  const finding = (file) => ({ id: 'f8', stage: 'build', severity: 'blocking', state: 'open',
+    disputed: false, replies: [], source: { kind: 'reviewer', name: 'test-reviewer' },
+    quote: 'now()', point: 'A locked check fails later by itself.',
+    problem: 'The check reads the clock.', fix: 'Write the check again.',
+    proof: 'failing input: the same code a day later.', file });
+  const none = ['No criterion changed since acceptance-lock version 1.'];
+  // The file in the home alone is not read, then or later.
+  putOpen(path.join(next.home, 'inputs.json'), [finding('tests/lines.check.cjs')]);
+  assert.deepEqual(session(next)('changes').lines, none);
+  // A run with no store has no findings to read, also beside such a file.
+  putOpen(next.inputs, [finding('tests/header.check.cjs')]);
+  const inputs = read(next.inputs);
+  const { qory: members } = JSON.parse(inputs);
+  fs.writeFileSync(next.inputs, JSON.stringify({ qory: { ...members, start_artifacts: '' } }));
+  assert.deepEqual(session(next)('changes').lines, none);
+  fs.writeFileSync(next.inputs, inputs);
+  const call = session(next);
+  const caused = ['Causes of the run: ac-2.', 'Fix first: f8 (blocking, from test-reviewer, ' +
+    'tests/header.check.cjs): A locked check fails later by itself.', 'Checks to write: ac-2.',
+  'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.'];
+  assert.deepEqual(call('changes').lines, caused);
+  // step begin records the same cause from the folder of --inputs, and changes still has it.
+  assert.equal(call('resume').status, 0);
+  assert.equal(call('step', 'begin', 'checks', 'write-acceptance-checks', '--inputs', next.inputs,
+    path.join(next.artifacts, 'build-plan/main/v1/build-plan.md')).lines[0],
+  'Run checks as pass 2: start its agent, then run step end.');
+  assert.deepEqual(causesOf(next, call), ['ac-2']);
+  assert.deepEqual(call('changes').lines, caused);
+});
+
+test('a return with an open finding keeps the plan, then has its check written again', () => {
+  // Catches: a plan-implementation that an open finding on a check stops, or that may not make
+  // the change of the plan that the return asks for.
+  const w = work();
+  const { next } = keptSession(w);
+  putOpen(next.inputs, [{ id: 'f1', stage: 'build', severity: 'blocking', state: 'open',
+    disputed: false, replies: [], source: { kind: 'reviewer', name: 'acceptance-reviewer' },
+    quote: 'the export', point: 'AC-2 is not met.', problem: 'The export has no header line.',
+    fix: 'Write the header line.', proof: 'failing input: an export of 1 order.' }]);
+  // sessionOf returns the call of a session of the workflow name, as qory writes its inputs.
+  const sessionOf = (name) => {
+    const { qory: members } = JSON.parse(read(next.inputs));
+    fs.writeFileSync(next.inputs, JSON.stringify({ qory: { ...members,
+      workflow: { name, judges: false } } }));
+    return session(next);
+  };
+  const caused = ['Causes of the run: ac-2.',
+    'Fix first: f1 (blocking, from acceptance-reviewer): AC-2 is not met.',
+    'Checks to write: ac-2.',
+    'Changes since acceptance-lock version 1: 0 changed, 0 added, 0 removed.'];
+  const plan = sessionOf('plan-implementation');
+  assert.equal(plan('resume').status, 0);
+  assert.deepEqual(plan('changes').lines, caused);
+  const draft = path.join(next.artifacts, 'build-plan.md');
+  const check = () => plan('check', 'build-plan', '--inputs', next.inputs, draft);
+  fs.writeFileSync(draft, PLAN.replace('| d-2 | Start', '| d-4 | Start')
+    .replace(`\`src/orders.cjs\`, ${H} |`, `\`src/orders.cjs\`, \`src/header.cjs\`, ${H} |`));
+  assert.match(read(draft), /`src\/header\.cjs`/);
+  const moved = check();
+  assert.equal(moved.status, 0, moved.out + moved.err);
+  assert.doesNotMatch(moved.out, /No criterion of it changed/);
+  fs.writeFileSync(draft, PLAN);
+  assert.equal(check().status, 0);
+  const ended = plan('end', next.artifacts, '--inputs', next.inputs);
+  assert.equal(ended.status, 0, ended.out + ended.err);
+  fs.rmSync(draft);
+  const checks = sessionOf('write-acceptance-checks');
+  assert.equal(checks('resume').status, 0);
+  assert.deepEqual(checks('changes').lines, caused);
+});
+
 test('a second return with the same finding runs the step checks again, and a stop does not', () => {
   // Catches: a check that still has the problem after the writer wrote it again, whose second
   // return replays the done step, so that no writer starts and Build comes to its limit.
@@ -4041,16 +4116,12 @@ test('a second return with the same finding runs the step checks again, and a st
   assert.ok(rule, order);
   const w = work();
   const { next, call } = keptSession(w);
-  const opens = [path.dirname(next.inputs), w.home].map((folder) =>
-    path.join(folder, 'open-findings.json'));
-  for (const file of opens) {
-    fs.writeFileSync(file, JSON.stringify({ round: 1, findings: [{ id: 'f8', stage: 'build',
-      severity: 'blocking', state: 'open', disputed: false, replies: [],
-      source: { kind: 'reviewer', name: 'test-reviewer' }, quote: 'now()',
-      point: 'A locked check fails later by itself.',
-      problem: 'The check of ac-2 reads the clock.', fix: 'Write the check again.',
-      proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs' }] }));
-  }
+  const open = putOpen(next.inputs, [{ id: 'f8', stage: 'build',
+    severity: 'blocking', state: 'open', disputed: false, replies: [],
+    source: { kind: 'reviewer', name: 'test-reviewer' }, quote: 'now()',
+    point: 'A locked check fails later by itself.',
+    problem: 'The check of ac-2 reads the clock.', fix: 'Write the check again.',
+    proof: 'failing input: the same code a day later.', file: 'tests/header.check.cjs' }]);
   const causes = path.join(next.artifacts, '.notes', 'check-causes.txt');
   // start does steps 1 and 3 of the skill, with the ids of the versions of the returns.
   const start = (...ids) => {
@@ -4081,7 +4152,7 @@ test('a second return with the same finding runs the step checks again, and a st
     // The second return has the same finding and another version.
     assert.equal(start('av_34'), 'Run checks as pass 3: start its agent, then run step end.');
   } finally {
-    for (const file of opens) fs.rmSync(file, { force: true });
+    fs.rmSync(open, { force: true });
   }
 });
 
@@ -4801,7 +4872,8 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   // newest report.
   says(order, 'the writer\'s newest report, unchanged, the two git outputs under "Changed ' +
     'paths:", the path that `diff` printed under "Diff:", in change mode the line "Causes of ' +
-    'the run:" and the "Fix first:" lines under it, quoted, and the lines');
+    'the run:" and the "Fix first:" lines under it, as step 4 gives them to the writer, and ' +
+    'the lines');
   assert.ok(!WORKFLOW.includes('Writer reports:'));
   says(oneLine(skill('checking-acceptance-checks')), 'run in the working folder before each ' +
     'review, with no line of a path under `.qory/`.');

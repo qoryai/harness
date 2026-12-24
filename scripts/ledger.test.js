@@ -3342,10 +3342,12 @@ test('ledger: each finding line has at most 196 characters with ids of 44 charac
 test('ledger: step begin of the checks records the criteria of the open findings as causes', () => {
   const w = work();
   const call = resumed(w);
-  const open = path.join(pluginHome(PLUGIN), 'open-findings.json');
+  const inputs = path.join(fresh('in'), 'inputs.json');
+  const open = path.join(path.dirname(inputs), 'open-findings.json');
   const record = path.join(call.artifacts, '.reports', 'rewrites', call.run, '0', 'input.json');
   try {
-    // qory writes the open findings beside inputs.json; a finding of Verify names AC-4, and a
+    // qory writes the open findings to the run's inputs folder, not to the harness home, whose
+    // inputs.json has the bytes of the one there; a finding of Verify names AC-4, and a
     // review finding ac-2 in its fix.
     // The file has the form that qory writes: readOpen of the core checks reads it.
     const finding = (id, fields) => ({ id, stage: 'verify', severity: 'blocking', state: 'open',
@@ -3360,10 +3362,15 @@ test('ledger: step begin of the checks records the criteria of the open findings
       // A finding that is no longer open is no cause.
       finding('f4', { state: 'fixed', point: 'AC-7 is not met.' })] }));
     // A step of another id records nothing.
-    assert.equal(call('step', 'begin', 'plan', 'implement-plan', ...w.inputs).status, 0);
+    const homeInputs = path.join(pluginHome(PLUGIN), 'inputs.json');
+    fs.copyFileSync(homeInputs, inputs);
+    assert.equal(call('step', 'begin', 'plan', 'implement-plan', '--inputs', inputs,
+      ...w.inputs).status, 0);
     assert.equal(fs.existsSync(record), false);
     const session = resumed(w);
-    assert.equal(session('step', 'begin', 'checks', 'implement-plan', ...w.inputs).status, 0);
+    fs.copyFileSync(homeInputs, inputs);
+    assert.equal(session('step', 'begin', 'checks', 'implement-plan', '--inputs', inputs,
+      ...w.inputs).status, 0);
     const caused = path.join(session.artifacts, '.reports', 'rewrites', session.run, '0',
       'input.json');
     assert.deepEqual(JSON.parse(fs.readFileSync(caused, 'utf8')), ['ac-2', 'ac-4']);

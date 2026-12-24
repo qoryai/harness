@@ -614,9 +614,16 @@ module.exports = (lib) => {
     return dir;
   }
 
+  // runInputs returns the path of inputs.json in the run's inputs folder, or null when start,
+  // as readStart returns it, has no start artifacts. qory writes start_artifacts as
+  // <in>/start-artifacts (qory docs/run.md) and open-findings.json only to <in>, never to the
+  // harness home, whose inputs.json has the same bytes.
+  const runInputs = (start) => (start.artifacts === null ? null
+    : path.join(path.dirname(start.artifacts), HOME_FILE));
+
   return { readStart, baseMembers, startOnly, planIo, baseOf, homeInputs, homeQory, homeTrack,
-    homeHighlight, runTrack, homeStart, sessionOf, reviewOf, runId, inReview, homeFolders,
-    foldersOf, namedFolder, homeFolder, headsOf, folderTop };
+    homeHighlight, runTrack, homeStart, runInputs, sessionOf, reviewOf, runId, inReview,
+    homeFolders, foldersOf, namedFolder, homeFolder, headsOf, folderTop };
 };
 
 module.exports.ARTIFACTS_USAGE = ARTIFACTS_USAGE;

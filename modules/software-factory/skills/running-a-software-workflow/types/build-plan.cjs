@@ -257,7 +257,8 @@ module.exports = (lib) => {
   // so only a check of a session reads it. A changed deliverable has a new id, so a row with
   // no row of its id in the newest plan also counts the criteria of the rows of that plan that
   // the draft lacks: the row of d-4 that replaces d-3 after a criterion of d-3 was withdrawn
-  // lists none of the changed criteria.
+  // lists none of the changed criteria. A record that lists none of the three, only causes of
+  // the run (caused), limits no row, as with mode none: a go-back asks for the changed row.
   // It returns the ids of the rows with such a finding.
   // shortcut: a row that lists a changed criterion may change in any cell, and a deliverable
   // that the planner removes is not found; replace it when a row of the plan has its reason.
@@ -280,7 +281,7 @@ module.exports = (lib) => {
     }
     const ids = record && record.mode === 'changes'
       ? new Set(['changed', 'added', 'removed'].flatMap((key) => record[key])) : null;
-    const newest = ids && context.newest('build-plan', FILE);
+    const newest = ids && ids.size && context.newest('build-plan', FILE);
     if (!newest) return told;
     let before;
     try {

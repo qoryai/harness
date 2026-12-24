@@ -4918,6 +4918,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   again in the same way: `feedback points` prints it. On the fast track, `film pages --way
   start` prints `Way: build` for such a change. The build report and the text of the pull
   request list no such change as done.
+- A reviewer's open blocking finding on a locked check starts the check writer in a run.
+  `changes` reads `open-findings.json` in the run's inputs folder, where qory writes it. Before,
+  it looked in the harness home, found no file, and printed "No criterion changed since". The
+  end check of `build-report.md` reads the same folder: before, the end hook found no round in
+  the home, and asked to write `## Review rounds` and `## Counts` again. In
+  `plan-implementation`, such a finding alone starts no planner, and after a go-back it limits
+  no row of the plan. The check writer and the check reviewer get the finding's problem and
+  proof with it.
 - `lock` works on a work item with older versions of the lock: it reads the newest
   `acceptance-lock` alone, the one version that `qory artifact pull` fetches. Before, it took
   each kept check as new when the artifact folder lacked an older version, so "Commands to lock

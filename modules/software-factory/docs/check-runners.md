@@ -93,7 +93,7 @@ of its folder, else on the head of that folder that `resume` recorded, and a `re
 back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
-(`skills/running-a-software-workflow/lib/feedback.cjs:146-221`,
+(`skills/running-a-software-workflow/lib/feedback.cjs:146-222`,
 `skills/running-a-software-workflow/verbs/feedback.cjs:190`,
 `skills/running-a-software-workflow/lib/start.cjs:565-600`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
@@ -493,7 +493,7 @@ finds each part that differs. On the fast track it takes the kind from `## Track
 approved proposal in `qory.start_artifacts`, so without `--inputs` it compares nothing. A
 report of the fast track that went to a member has only `## Not run` and `## Left out`
 compared: the check runs no proof of the kind
-(`skills/running-a-software-workflow/types/build-report.cjs:45-98`, `:100-147`).
+(`skills/running-a-software-workflow/types/build-report.cjs:46-98`, `:100-147`).
 
 The text of `pull-request.json` is the part of the sensitive areas that the change touches,
 as `matrix` finds them, then the text of `submission.md`: the part comes first, so that no
