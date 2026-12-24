@@ -2233,7 +2233,8 @@ test('the second option of a kind of a change that another module adds gets one 
 // artifact pull` leaves them: the newest version of each type, with every version in
 // index.json. A pull with --version copies that version, or fails when broken is set. It
 // returns the result with pulled, the arguments of each pull.
-function pullOnly(full, notes, argv, { broken = false } = {}) {
+function pullOnly(full, notes, argv, { broken = false, cwd = tmp,
+  plugin = trackHome('standard') } = {}) {
   const root = fresh('newest');
   fs.cpSync(full, root, { recursive: true });
   const { artifacts } = JSON.parse(fs.readFileSync(path.join(full, 'index.json'), 'utf8'));
@@ -2256,8 +2257,7 @@ function pullOnly(full, notes, argv, { broken = false } = {}) {
     fs.cpSync(path.join(full, at), path.join(root, at), { recursive: true });
     return { status: 0, stdout: `${root}/\n`, stderr: '' };
   };
-  return { ...call({ cwd: tmp, artifacts: [root], spawn, plugin: trackHome('standard') }, argv),
-    pulled };
+  return { ...call({ cwd, artifacts: [root], spawn, plugin }, argv), pulled };
 }
 
 test('feedback points pulls the criteria version before the linked one by its number', () => {
@@ -2275,6 +2275,25 @@ test('feedback points pulls the criteria version before the linked one by its nu
   assert.equal(away.status, 3);
   assert.deepEqual(away.lines.slice(0, 2), ['Run `qory artifact pull acceptance-criteria --version 1`, then ' +
     'feedback points again.', '  The pull exited with 1.']);
+});
+
+test('feedback points pulls an older criteria version in a review session', () => {
+  // Catches: a pull that needs what only a coding session has. The checkout is read-only, and
+  // the artifact folder lies outside it.
+  const full = scenarioStore({ feedback: [{ data: CASE }], 'acceptance-criteria': [
+    { data: CRITERIA }, { data: edit(CRITERIA, [AC2, AC2_NEW]), decision: 'gd_1' }] });
+  const home = fresh('home');
+  const plugin = homes.runHome(home, { start_artifacts: full, review_session: {
+    commit: 'a'.repeat(40), diff: path.join(home, 'change.diff'), reports: fresh('reports') } });
+  const file = path.join(home, 'inputs.json');
+  write(file, { ...JSON.parse(fs.readFileSync(file, 'utf8')), track: 'standard' });
+  const cwd = fresh('checkout');
+  fs.chmodSync(cwd, 0o555);
+  const got = pullOnly(full, [], ['feedback', 'points'], { cwd, plugin });
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual(got.pulled, ['artifact pull acceptance-criteria --version 1']);
+  assert.equal(sourcesIn(got)[0].output, 'demo-scenarios');
+  assert.deepEqual(fs.readdirSync(cwd), []);
 });
 
 // ---- The undo of a run's change of the words of a criterion ---------------------------------

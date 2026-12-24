@@ -245,8 +245,9 @@ module.exports = (lib) => {
   // folder does not have yet: then the rows are those of .reports/build-ledger.json, which
   // that call wrote. With neither, it throws the Missing of the stored version.
   // shortcut: this read, causes and unfinished take the artifact folder as it is, with no pull
-  // of their call, which holds while resume writes the ledger from its pull and no agent can
-  // write .reports/**.json; replace it when these reads pull the build ledger themselves.
+  // of their call but for the older lock of unfinished, which holds while resume writes the
+  // ledger from its pull and no agent can write .reports/**.json; replace it when these reads
+  // pull the build ledger themselves.
   function ledgerSteps(context, root) {
     try {
       return storedList(context, 'build-ledger', 'steps');
@@ -329,16 +330,20 @@ module.exports = (lib) => {
         : (Array.isArray(row.pushed) ? row.pushed : []).filter((one) => isObject(one) &&
           one.type === 'acceptance-lock').map((one) => one.version))));
     if (!(lock.number > done)) return [];
+    // With no older lock to compare with, every check is a cause.
     let before = [];
-    try {
-      // A plain pull fetches one version of the lock, so the older one is pulled by its number.
-      const name = 'acceptance-lock.json';
-      const stored = path.join(root, 'acceptance-lock', 'main', `v${done}`, name);
-      const older = JSON.parse(fs.readFileSync(fs.existsSync(stored) ? stored
-        : fetcher(io, 'step begin')('acceptance-lock', done, name), 'utf8'));
-      if (fits(io, older)) before = older.checks.filter(isObject);
-    } catch {
-      // No older lock to compare with: every check is a cause.
+    if (done > 0) {
+      try {
+        // A plain pull fetches one version of the lock, so the older one is pulled by its
+        // number.
+        const name = 'acceptance-lock.json';
+        const stored = path.join(root, 'acceptance-lock', 'main', `v${done}`, name);
+        const older = JSON.parse(fs.readFileSync(fs.existsSync(stored) ? stored
+          : fetcher(io, 'step begin')('acceptance-lock', done, name), 'utf8'));
+        if (fits(io, older)) before = older.checks.filter(isObject);
+      } catch {
+        // The older lock cannot be read.
+      }
     }
     const ids = idsIn(lock.data.checks.filter((check) => isObject(check) &&
       !before.some((old) => old.criterion === check.criterion && old.path === check.path &&
