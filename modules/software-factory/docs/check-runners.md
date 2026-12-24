@@ -78,7 +78,7 @@ folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:476`, `:635-639`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:296-300`, `:310-322`, `:454`, `:691`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:296-300`, `:310-322`, `:454`, `:694`).
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
 back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
@@ -89,7 +89,7 @@ points`, `feedback build`, `changes`, the build report and the rewrites of a loc
 `skills/running-a-software-workflow/lib/start.cjs:565-583`). A row with no `folder` is of
 the working folder, so a run with one folder is unchanged. `step end` with a `--folder`
 other than that of its row, or with none for a row that has one, records nothing
-(`skills/running-a-software-workflow/lib/ledger.cjs:664-670`). After a failed step in
+(`skills/running-a-software-workflow/lib/ledger.cjs:667-673`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
 <folder>`, since the path would make the first line too long (`:432-438`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
@@ -114,12 +114,12 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:457`, `:483-516`, `:683-689`, `:746`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:457`, `:483-516`, `:686-692`, `:750`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:148-168`, `:424`, `:701`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:148-168`, `:424`, `:704`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:187-190`).
 
@@ -509,7 +509,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:293-307`, `:675-697`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:293-307`, `:684-706`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. HEAD descends
@@ -574,7 +574,7 @@ folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and t
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
 `--folder` (`skills/running-a-software-workflow/verbs/run.cjs:342-365`, `:381-383`, `:397`,
-`:1454-1464`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`:1463-1473`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
