@@ -4491,7 +4491,14 @@ test('a read-only search with a quoted pattern passes, whatever text the quotes 
     `echo "== a; b =="; cat ${file} | grep -v "a|b" | sort -u | wc -l`,
     `git grep -nE "[a-z]+|b" -- checks`, `git log --oneline --grep="a|b" -- ${file}`,
     `sed -n '/a|b/p; 1,5p' ${file}`, `jq '.a | .b' .qory/build/ledger.json`,
-    `find checks -name "*.ts" -o -name 'a;b'`, `grep "=> ${reports}/a.json|x" ${reports}/b.log`];
+    `find checks -name "*.ts" -o -name 'a;b'`,
+    // A $ that starts no expansion, an echo of dashes, and what find -exec, sed and a redirect
+    // of another stream read as the denied calls of the next test do.
+    `grep -nE "(a|b$)" ${file}`, `grep -n "a$\\|b$" ${file}`, `grep -nE "a$ |b" ${file}`,
+    `echo "---"; grep -n "a|b" ${file}; echo '-- x|y'`,
+    `find checks -name a.ts -exec sort -t + '{}' ';'`,
+    `find checks -name "a|b" -exec grep -n '+' '{}' ';'`,
+    `sed -n '/a|b/p' 3 ${file}`, `sed 'sbab|b;p' ${file}`, `sed 's/a|b\\\\/c/;p' ${file}`, `grep "=> ${reports}/a.json|x" ${reports}/b.log`];
   for (const command of [...searches, ...more]) {
     for (const agent of [undefined, 'implementer']) {
       for (const input of [claude('Bash', { command }, agent), codex('Bash', { command }, agent)]) {
@@ -4547,6 +4554,19 @@ test('a command that can write stays denied beside or inside the quotes of a sea
     `sed -n 's/a|b/c/w ${file}' src`, `sed -e'w ${file}|x' 1p src`,
     `sed -n '/a|b/p;w ${file}' src`, `sed "s/a|b/rm x/e" ${file}`,
     `rg --pre rm "a|b" ${file}`, `rg "--pre=rm" "a|b" ${file}`, `rg '--pre' rm "a|b" ${file}`,
+    // find ends an -exec at a + only after {}.
+    `find checks -name a.ts -exec sort -t + -o ${file} '{}' ';'`,
+    `find checks -name "a|b" -exec sort -t + -o ${file} '{}' ';'`,
+    // A redirect of another stream, whose digits are no word of the command.
+    `sed -n 3>/dev/null 'w ${file}' src/b.ts`, `sed -n 3</dev/null 'w ${file}' src/b.ts`,
+    `sed -n 12>/dev/null 'w ${file}' src/b.ts`,
+    // An escaped delimiter of sed, or one in [ ] of BSD sed, ends no part of the script.
+    `sed 'ssasx\\s;ssw ${file}' src/b.ts`, `sed '/a\\/;ssx/w ${file}' src/b.ts`,
+    `sed 'ss[s]s;ssw ${file}' src/b.ts`, `sed -e 'ss[s]s' -e 'ssw ${file}' src/b.ts`,
+    // A $ and an escape in double quotes, and an echo that a redirect or a pipe takes.
+    `grep -n "a$\\\\$(rm ${file})|b" src`, `grep -n "a$ $(rm ${file})|b" src`,
+    `grep -n "a$)|$(rm ${file})" src`, `grep -n "a$\\"; rm ${file}; echo "x"`,
+    `echo "---|" > ${file}`, `echo "---|x" | tee ${file}`, `echo "---|$(rm ${file})"`,
     `rg --regexp -- --pre=rm "a|b" ${file}`, `git grep -Orm "a|b" -- ${file}`, `git diff --output=${file} "a|b"`,
     `git -c "core.pager=rm|x" log ${file}`, `git checkout "a|b" -- ${file}`,
     // A wildcard at the start of a word can match a file with the name of an option.
@@ -4567,7 +4587,7 @@ test('a command that can write stays denied beside or inside the quotes of a sea
 });
 
 test('run targeted takes the path of a locked file, and no other verb or call does', () => {
-  const { home, call } = sessionSetup(() => ({}));
+  const { env, home, runFolder, call } = sessionSetup(() => ({}));
   const inputs = path.join(home, 'inputs.json');
   const checks = `node ${SESSION_CHECKS}`;
   const type = 'harness:software-developer';
@@ -4577,7 +4597,29 @@ test('run targeted takes the path of a locked file, and no other verb or call do
     assert.equal(call(bashAs(command, type)), null, command);
     assert.equal(call(bashAs(command)), null, command);
   }
+  // --start, and --folder with a locked file of that folder of a change request.
+  const further = path.join(WORK, '.qory', 'change-requests', 'api');
+  const inFolder = (command) => decide({ input: bashAs(command, type), env, root: WORK, runFolder,
+    script: SESSION_SCRIPT, runtime: 'claude', locked: () => ({ what: 'acceptance-lock version 1',
+      files: [LOCKED, path.join(further, 'tests', 'a.test.ts')] }) });
+  const run = `${checks} run targeted`;
+  for (const command of [`${run} --start '${CHECK_PATH}' --inputs ${inputs}`,
+    `${run} 'tests/a.test.ts' --inputs ${inputs} --folder api`,
+    `${run} --start 'tests/a.test.ts' --inputs ${inputs} --folder api`]) {
+    assert.equal(inFolder(command), null, command);
+  }
   const opaque = 'Run the checks with no file path or `checks.cjs run locked`';
+  for (const command of [`${run} 'tests/a.test.ts' --inputs ${inputs}`,
+    `${run} '${CHECK_PATH}' --inputs ${inputs} --folder api`,
+    ...['../api', 'api/x', '.', '..', '-x', "''", '*'].map((name) =>
+      `${run} 'tests/a.test.ts' --inputs ${inputs} --folder ${name}`),
+    `${run} 'tests/a.test.ts' --inputs ${inputs} --folder`,
+    `${run} 'tests/a.test.ts' --folder api --folder api`,
+    `${run} 'tests/a.test.ts' --folder=api`, `${run} tests --folder api`,
+    `${run} --start '${CHECK_PATH}' --artifacts x`, `${run} --start '${CHECK_PATH}'; node x.js`,
+    `${checks} run lint --start '${CHECK_PATH}'`]) {
+    firstLine(inFolder(command), opaque);
+  }
   const targeted = `${checks} run targeted '${CHECK_PATH}'`;
   for (const command of [
     // Other verbs and kinds, and another script.

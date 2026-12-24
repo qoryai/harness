@@ -4882,10 +4882,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- The tool guard lets a read-only command run whatever text its quotes contain, such as
-  `grep -E "a|b; c" <locked file>`. Before, it cut the command inside the quotes and denied
-  it. It also lets `checks.cjs run targeted` take the path of a locked file, and an agent
-  edit the report file that it may write.
+- The tool guard lets a read-only command run whatever text its quotes contain, unless the
+  shell expands it, such as `grep -E "a|b; c" <locked file>`. Before, it cut the command
+  inside the quotes and denied it. It also lets `checks.cjs run targeted` take the path of a
+  locked file, and an agent edit the report file that it may write. In a `find`, only a `+`
+  after `{}` ends an `-exec`, so a `sort -t + -o <locked file>` there is denied.
 - Verify starts the writer of the walkthrough up to 3 times and its reviewer up to 2 times,
   and `workflow-verify-implementation` gives both limits. Before, it gave none, so a run
   took 2 for the writer too, had no start left to remove false claims, and stored no

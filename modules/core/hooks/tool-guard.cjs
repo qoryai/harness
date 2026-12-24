@@ -409,11 +409,16 @@ function quotedReads(command) {
   return calls !== null && calls.every((words) => {
     const [name] = words;
     if (name === 'sed') {
-      if (plainWords(words).some((word) => word.startsWith('-') && !SED_OPTION.test(word))) {
-        return false;
-      }
+      const plain = plainWords(words);
+      if (plain.some((word) => word.startsWith('-') && !SED_OPTION.test(word))) return false;
+      // BSD sed reads a delimiter between [ and ] as text, so a command there can go on after
+      // the ; or into the next -e.
+      if (plain.some((word) => word.includes('[')) && (plain.some((word) => word.includes(';')) ||
+        plain.filter((word) => /^-[a-zA-Z]*e|^--expression/.test(word)).length > 1)) return false;
     } else if (name !== 'git' && !(READ_ONLY.has(name) &&
       (!SHELL_WORDS.has(name) || TEXT_BUILTINS.has(name)))) return false;
+    // echo prints each option that it does not know.
+    if (name === 'echo') return true;
     // rg takes a -- after --regexp as its value, so an option such as --pre can follow the --.
     if (name !== 'grep' && name !== 'git' && plainWords(words).some((word, at, all) =>
       word === '--' && /^--[^=]+$/.test(all[at - 1]))) return false;
@@ -426,7 +431,8 @@ function quotedReads(command) {
 // a word, group 2, of plain characters, wildcards and quotes. In double quotes, a $ that can
 // start an expansion and a backtick match nothing, and a backslash takes the next character.
 const PLAIN_TOKEN = new RegExp('[ \\t]+|(?:[12]?>[ \\t]*/dev/null|2>&1)(?=[ \\t;|&]|$)|' +
-  '(;|&&|\\|\\|?)|((?:[\\w./,:=@%+*?[\\]-]|\'[^\']*\'|"(?:[^"\\\\$`]|\\\\.|\\$(?=["|]))*")+)', 'y');
+  '(;|&&|\\|\\|?)|((?:[\\w./,:=@%+*?[\\]-]|\'[^\']*\'|' +
+  '"(?:[^"\\\\$`]|\\\\.|\\$(?=["|) \\\\]))*")+)', 'y');
 
 // plainCalls returns the words, with their quotes, of each simple command of command, split at
 // ; && || and | outside quotes. It returns null when it cannot tell each word that the shell
@@ -444,6 +450,8 @@ function plainCalls(command) {
     const [, operator, word] = match;
     if (operator !== undefined) calls.push([]);
     if (word === undefined) continue;
+    // The digits right before a redirect are its file descriptor, and no word of the command.
+    if (/^\d+$/.test(word) && /[<>]/.test(command[PLAIN_TOKEN.lastIndex] || '')) return null;
     if (/[*?[]/.test(word.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '')) &&
       !/^(?:--[\w-]+=|[\w./])/.test(word)) return null;
     calls.at(-1).push(word);
@@ -2659,8 +2667,10 @@ function decideCall({ input, env = process.env, script = process.argv[1], locked
 }
 
 // A sed script that only prints, deletes or substitutes in its output, as in 1,20p, /x/p or
-// s/a/b/g: no w, W, e or r command and no w or e flag.
-const SED_READS = /^(?:[\d,$]*[pdq=]?|\/[^/]*\/[pd]?|s(.)(?:(?!\1).)*\1(?:(?!\1).)*\1[gpI\d]*)$/;
+// s/a/b/g: no w, W, e or r command and no w or e flag. An escaped delimiter, which ends no part
+// of the script, matches nothing.
+const SED_READS = new RegExp('^(?:[\\d,$]*[pdq=]?|/(?:\\\\[^/]|[^/\\\\])*/[pd]?|' +
+  's([^\\\\])(?:\\\\(?!\\1).|(?!\\1)[^\\\\])*\\1(?:\\\\(?!\\1).|(?!\\1)[^\\\\])*\\1[gpI\\d]*)$');
 
 // opaque reports whether segment, a simple command, can write files that the guard does not
 // read: a command with a prefix option that commandWords marks blind is; otherwise it is no
@@ -2707,14 +2717,22 @@ function opaque(segment) {
   if (name === 'find') {
     for (let one = 1; one < rest.length; one += 1) {
       if (!/^-(?:exec|execdir|ok|okdir)$/.test(rest[one])) continue;
-      let end = one + 1;
-      while (end < rest.length && rest[end] !== ';' && rest[end] !== '+') end += 1;
+      const end = execEnd(rest, one);
       const exec = rest.slice(one + 1, end);
       if (exec.length && opaque({ words: exec, text: exec.join(' '), outputs: [] })) return true;
       one = end;
     }
   }
   return !readsOnly(name, rest);
+}
+
+// execEnd returns the index in words, a find command, of the word that ends the -exec at index
+// at: a ;, or a + right after {}, as find reads them, or the length of words with neither.
+function execEnd(words, at) {
+  let end = at + 1;
+  while (end < words.length && words[end] !== ';' &&
+    !(words[end] === '+' && words[end - 1] === '{}')) end += 1;
+  return end;
 }
 
 // readsOnly reports whether words, a command of READ_ONLY named name and its words, have only
@@ -2730,7 +2748,7 @@ function readsOnly(name, words, list = READ_ONLY.get(name)) {
     if (!word.startsWith('-') || word === '-') continue;
     if (name === 'find') {
       if (/^-(?:exec|execdir|ok|okdir)$/.test(word)) {
-        while (at < words.length && words[at] !== ';' && words[at] !== '+') at += 1;
+        at = execEnd(words, at);
         continue;
       }
       const primary = word.slice(1);
@@ -3010,9 +3028,9 @@ function darkOf(command, all, cwd, skip = null) {
 // readShell returns the reason to deny a shell command: it writes .qory/build/, home, the
 // harness home below the working folder, or a file of the lock, as its text shows, or an
 // opaque command of it reaches one of them. lockOf returns the files of the lock; with nocase,
-// a name matches in any case. It spends a unit of spend for each comparison. targeted has the
-// words of a run targeted, as targetedWords returns them, or null: a word that is the path of
-// a locked file passes there.
+// a name matches in any case. It spends a unit of spend for each comparison. targeted is
+// what targetedWords returns: a word there that is the path of a locked file, from the folder
+// of --folder or else from cwd, passes.
 function readShell(command, { cwd, root, lockOf, nocase, home, spend, targeted = null }) {
   spend(command.length >> 10);
   const all = segments(command, cwd);
@@ -3059,9 +3077,11 @@ function readShell(command, { cwd, root, lockOf, nocase, home, spend, targeted =
   // plain call has quiet reads: one with a $, a backtick, a pipe, a here-document, coproc or
   // a redirect to a file descriptor above 2 keeps every command, as each can pass a word of
   // one command on to another, and so does one with an oddHead or a function definition.
-  const read = targeted === null ? readOf() : [{ text: '', cwds: [cwd], words: ['run',
-    ...targeted.filter((word) => !files.some((full) =>
-      fold(full) === fold(realOf(joined(cwd, unquote(word))))))] }];
+  const from = targeted && targeted.folder !== null
+    ? path.join(root, '.qory', 'change-requests', targeted.folder) : cwd;
+  const read = targeted === null ? readOf() : [{ text: '', cwds: [cwd, from], words: ['run',
+    ...targeted.words.filter((word) => !files.some((full) =>
+      fold(full) === fold(realOf(joined(from, unquote(word))))))] }];
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {
     const shown = under(reached.file, root) ? path.relative(root, reached.file) : reached.file;
@@ -3515,15 +3535,25 @@ function checksVerb(command, env, script) {
   return words.slice(words[0] === 'node' ? 2 : 1);
 }
 
-// targetedWords returns the words, with their quotes, after `run targeted` in command, a call of
-// the checks script alone with paths, --inputs and its path, or null for any other command. The
-// verb runs the commands of the build plan on the paths and writes none of them.
+// The name of a folder of .qory/change-requests, as qory writes it.
+const CHANGE_FOLDER = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+// targetedWords returns { words, folder } for command, a call of the checks script alone with
+// `run targeted`, paths, and of the options only --start, --inputs <path> and --folder <name>,
+// or null for any other command: words are the paths, with their quotes, and the path of
+// --inputs, and folder the name of --folder, or null. The verb runs only the commands of the
+// build plan.
 function targetedWords(command, env, script) {
   const [verb, kind, ...rest] = checksVerb(command, env, script) || [];
   if (verb !== 'run' || kind !== 'targeted') return null;
   const calls = plainCalls(rest.join(' ').replace(HOME_WORD, ''));
-  return calls !== null && calls.length === 1 && calls[0].every((word) =>
-    word === '--inputs' || !unquote(word).startsWith('-')) ? calls[0] : null;
+  if (calls === null || calls.length !== 1) return null;
+  const words = calls[0].filter((word) => word !== '--start' && word !== '--inputs');
+  const at = words.indexOf('--folder');
+  const [, folder = null] = at < 0 ? [] : words.splice(at, 2);
+  if ((at >= 0 && !CHANGE_FOLDER.test(folder || '')) ||
+    words.some((word) => unquote(word).startsWith('-'))) return null;
+  return { words, folder };
 }
 
 // reportPath returns the path that call writes, in the three forms that write a report: a write
