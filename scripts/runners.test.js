@@ -1652,6 +1652,25 @@ test('run locked: on the fast track, it runs the checks of a lock with no build 
   assert.match(swapped.lines.at(-1),
     /: 1 green, 0 red, and 1 finding on the files of acceptance-lock version 1\.$/);
   assert.equal(lastRecord(dir).state, 'red');
+  // The locked file is put back, and the run stays red.
+  assert.equal(sh(dir, 'status', '--porcelain', 'tests/ac1.test.js'), '');
+});
+
+test('run: on the fast track, a file of the exact change stays, and another is put back', () => {
+  const dir = checkout();
+  commitFiles(dir, 'files', { 'AGENTS.md': 'one\n', 'locales/en.json': '{}\n',
+    'tool/change.js': "for (const one of ['AGENTS.md', 'locales/en.json']) " +
+      "require('fs').writeFileSync(one, 'made\\n');\n" });
+  ledgerAt(dir, sh(dir, 'rev-parse', 'HEAD'));
+  const ledger = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+  const data = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+  Object.assign(data.steps[0], { id: 'small-change', state: 'running' });
+  fs.writeFileSync(ledger, JSON.stringify(data));
+  const got = call(dir, ['run', 'lint', '--inputs', proposed(dir,
+    proposalText(FAST_TRACK, COMMAND_ROWS), { commands: { lint: 'node tool/change.js' } })]);
+  assert.equal(got.status, 0, got.out);
+  assert.equal(sh(dir, 'status', '--porcelain').trim(), 'M locales/en.json');
+  assert.ok(got.lines.includes('  "locales/en.json"'), got.out);
 });
 
 test('run targeted: on the fast track, the test command has the limit of full_suite', () => {
@@ -6765,15 +6784,17 @@ test('run locked prints its findings in the order and number of the record', () 
   ].join('\n'));
   const got = call(dir, ['run', 'locked']);
   assert.equal(got.status, 1, got.out);
-  // The lines at column 0 are the first lines of the findings, then the line of the record
-  // and the last line. Before the first lines of findings were shortened, the print had these
+  // The lines at column 0 are the first lines of the findings, then the line of the record,
+  // the line of the file that was put back, and the last line. Before the first lines of findings were shortened, the print had these
   // findings at column 0 in this order: the file that differs, the red check, and last the
   // checks that did not run.
-  assert.deepEqual(got.lines.filter((one) => !one.startsWith(' ')).slice(0, -2), [
+  assert.deepEqual(got.lines.filter((one) => !one.startsWith(' ')).slice(0, -3), [
     'Restore "tests/ac2.test.js".',
     'Fix the code until the locked check of ac-1 passes.',
     'Run locked again: 2 checks did not run, because a locked file changed during the call.',
   ]);
+  assert.ok(got.lines.includes('Leave this file as it is: it changed during this check and was ' +
+    'put back.'), got.out);
   assert.deepEqual(lastRecord(dir).reasons.at(-1),
     'Run locked again: 2 checks did not run, because a locked file changed during the call.');
   assert.match(got.lines.at(-1), /: 0 green, 3 red, and 1 finding on the files of acceptance-lock version 1\.$/);
@@ -12971,6 +12992,115 @@ test('run --folder: on the fast track, a path for run targeted names the folder\
     'only its full suite.', '  ## Commands in r-2 of the approved proposal has no targeted row.']);
 });
 
+// ---- the files that a check changes ----------------------------------------------------------
+
+// changedRepo returns { dir, status, run } of a checkout with the tracked files AGENTS.md,
+// src/a.js and docs/old.md. run runs lint with command, a program of node.
+function changedRepo() {
+  const dir = checkout();
+  commitFiles(dir, 'files', { 'AGENTS.md': 'one\ntwo\n', 'src/a.js': 'exports.a = 1;\n',
+    'docs/old.md': 'old\n' });
+  const status = () => sh(dir, 'status', '--porcelain').split('\n').filter(Boolean)
+    .map((line) => line.trim());
+  const run = (source) => {
+    write(dir, '.qory/change.js', `const fs = require('fs');\n${source}\n`);
+    return call(dir, ['run', 'lint', '--inputs', inputsFile(commandsIn({
+      lint: 'node .qory/change.js' }))]);
+  };
+  return { dir, status, run };
+}
+
+// savedIn returns the text of file in the folder that a line of got says has the changed content.
+const savedIn = (dir, got, file) => {
+  const line = got.lines.find((one) => one.startsWith('  The changed content is in '));
+  const folder = /in (\S+)\/\.$/.exec(line)[1];
+  return fs.readFileSync(path.join(dir, '.qory/artifacts', folder, file), 'utf8');
+};
+
+test('run: a tracked file that a check changes or deletes is put back, and its content kept', () => {
+  // Catches: a block that a dev server adds to AGENTS.md, for which freeze refuses the step.
+  const { dir, status, run } = changedRepo();
+  const got = run("fs.appendFileSync('AGENTS.md', 'three\\n'); fs.rmSync('docs/old.md');");
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /: green\.$/);
+  const at = got.lines.indexOf('Leave these 2 files as they are: they changed during this check ' +
+    'and were put back.');
+  assert.deepEqual(got.lines.slice(at + 1, at + 3), ['  "AGENTS.md"', '  "docs/old.md"'], got.out);
+  assert.deepEqual(status(), []);
+  assert.equal(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), 'one\ntwo\n');
+  assert.equal(savedIn(dir, got, 'AGENTS.md'), 'one\ntwo\nthree\n');
+  // A check that removes lines, and that is red, does the same.
+  const red = run("fs.writeFileSync('AGENTS.md', 'one\\n'); process.exit(1);");
+  assert.match(red.lines.at(-1), /: red\.$/);
+  assert.ok(red.lines.includes('Leave this file as it is: it changed during this check and was put ' +
+    'back.'), red.out);
+  assert.equal(savedIn(dir, red, 'AGENTS.md'), 'one\n');
+  assert.deepEqual(status(), []);
+  // A deleted file has no content to keep.
+  const gone = run("fs.rmSync('docs/old.md');");
+  assert.ok(gone.lines.includes('  "docs/old.md"'), gone.out);
+  assert.ok(!gone.out.includes('The changed content'), gone.out);
+  assert.deepEqual(status(), []);
+});
+
+test('run: a file changed before, in the Files of the step or by a commit stays, and is named', () => {
+  // Catches: a put-back that loses work: an edit from before the check, or a generated file that
+  // belongs in the commit of the step.
+  const { dir, status, run } = changedRepo();
+  fs.writeFileSync(path.join(dir, 'AGENTS.md'), 'mine\n');
+  const look = 'Look at this file: it changed during this check.';
+  const edited = run("fs.appendFileSync('AGENTS.md', 'three\\n');");
+  assert.deepEqual(edited.lines.slice(1, 3), [look, '  "AGENTS.md"'], edited.out);
+  assert.equal(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), 'mine\nthree\n');
+  // An edit that the check does not touch, and a new file, have no line.
+  const other = run("fs.writeFileSync('new.md', 'x');");
+  assert.equal(other.lines.length, 2, other.out);
+  assert.deepEqual(status(), ['M AGENTS.md', '?? new.md']);
+  // d-1 has src/a.js in its Files.
+  ledgerAt(dir, sh(dir, 'rev-parse', 'HEAD'));
+  const ledger = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+  const data = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+  const running = (id) => {
+    data.steps[0] = { ...data.steps[0], id, state: 'running' };
+    fs.writeFileSync(ledger, JSON.stringify(data));
+  };
+  running('deliverable:d-1');
+  const step = run("fs.writeFileSync('src/a.js', 'made\\n'); fs.writeFileSync('docs/old.md', 'x');");
+  assert.deepEqual(step.lines.slice(1, 3), ['Leave this file as it is: it changed during this ' +
+    'check and was put back.', '  "docs/old.md"'], step.out);
+  assert.ok(step.lines.includes('  "src/a.js"'), step.out);
+  assert.equal(fs.readFileSync(path.join(dir, 'src/a.js'), 'utf8'), 'made\n');
+  assert.equal(fs.readFileSync(path.join(dir, 'docs/old.md'), 'utf8'), 'old\n');
+  // With a step that the plan does not have, the Files are not known, so nothing goes back.
+  running('deliverable:d-9');
+  const lost = run("fs.writeFileSync('docs/old.md', 'y');");
+  assert.deepEqual(lost.lines.slice(1, 3), [look, '  "docs/old.md"'], lost.out);
+  sh(dir, 'checkout', '-q', 'docs/old.md');
+  fs.rmSync(ledger);
+  const moved = run("fs.writeFileSync('docs/old.md', 'z');\nrequire('child_process').execFileSync(" +
+    "'git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'x', " +
+    "'src/a.js']);");
+  assert.ok(moved.lines.includes('  "docs/old.md"'), moved.out);
+  assert.ok(!moved.lines.some((line) => line.startsWith('Leave ')), moved.out);
+  assert.equal(fs.readFileSync(path.join(dir, 'docs/old.md'), 'utf8'), 'z');
+});
+
+test('run targeted and run locked put back a file that a test changes', () => {
+  const dir = checkout();
+  commitFiles(dir, 'files', { 'AGENTS.md': 'one\n', 'tests/a.test.js':
+    "require('fs').appendFileSync('AGENTS.md', 'two\\n');\n" });
+  const line = 'Leave this file as it is: it changed during this check and was put back.';
+  const got = call(dir, ['run', 'targeted', 'tests/a.test.js']);
+  assert.ok(got.lines.includes(line), got.out);
+  assert.match(got.lines.at(-1), /: green, 1 test\.$/);
+  lockOf(dir, [{ checks: [{ criterion: 'ac-1', path: 'tests/a.test.js',
+    command: 'node tool/runner.js tests/a.test.js' }] }]);
+  const locked = call(dir, ['run', 'locked']);
+  assert.ok(locked.lines.includes(line), locked.out);
+  assert.equal(lastRecord(dir).checks[0].state, 'green');
+  assert.equal(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), 'one\n');
+});
+
 // ---- the app of the checks -------------------------------------------------------------------
 
 // SERVE is the program of a serve command: an app that answers each GET with ok, on the port
@@ -13081,6 +13211,25 @@ test('run targeted: the app also runs in the copy of the start commit, for the s
       await daemon.close();
     }
   });
+
+test('run targeted: a file that the app changes, also as it stops, is put back', async () => {
+  // Catches: a put-back before the app has ended, which the app then undoes.
+  const port = await freePort();
+  const dir = appCheckout(port);
+  commitFiles(dir, 'app', { 'AGENTS.md': 'one\n', 'tool/serve.js': `${SERVE}` +
+    "const add = (text) => require('fs').appendFileSync('AGENTS.md', text);\nadd('two\\n');\n" +
+    "process.on('SIGTERM', () => { add('three\\n'); process.exit(0); });\n" });
+  const daemon = await standIn();
+  try {
+    const got = call(dir, ['run', 'targeted', 'tests/app.test.js'], { env: daemon.env });
+    assert.equal(got.status, 0, got.out);
+    assert.ok(got.lines.includes('  "AGENTS.md"'), got.out);
+    assert.equal(savedIn(dir, got, 'AGENTS.md'), 'one\ntwo\nthree\n');
+    assert.equal(sh(dir, 'status', '--porcelain', 'AGENTS.md'), '');
+  } finally {
+    await daemon.close();
+  }
+});
 
 test('run targeted uses an app that already answers, and stops on an app that does not start',
   async () => {

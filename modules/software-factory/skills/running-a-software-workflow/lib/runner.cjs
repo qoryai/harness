@@ -287,8 +287,8 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
     return found;
   };
 
-  // judge returns { state, findings, reasons, counts, unknown, skips } for one run of a command with a
-  // result file of format: green or red, with the finding of words for each reason, each fix
+  // judge returns { state, findings, reasons, counts, unknown, skips } for one run of a command
+  // with a result file of format: green or red, with the finding of words for each reason, each fix
   // first. unknown is true for a red with no result of the tests: an exit that exitReason
   // finds, no reader, no fresh Result file, no suite in it, a mismatch, a testcase with no file
   // under only, zero tests or a skipped test.

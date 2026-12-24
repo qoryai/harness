@@ -10,11 +10,11 @@ const assert = require('node:assert/strict');
 // The verbs that start a first line. Add the verb when a new finding starts with another one.
 const VERBS = new Set(['Add', 'Ask', 'Build', 'Check', 'Choose', 'Cite', 'Change', 'Close',
   'Commit', 'Compose', 'Cut', 'Delete', 'Empty', 'End', 'Find', 'Fix', 'Freeze', 'Give', 'Go',
-  'Install', 'Judge', 'Keep', 'Leave', 'List', 'Lock', 'Make', 'Name', 'Number', 'Open', 'Pass',
-  'Plan', 'Plant', 'Probe', 'Propose', 'Prove', 'Pull', 'Push', 'Put', 'Quote', 'Raise', 'Read',
-  'Record', 'Remove', 'Register', 'Rename', 'Replace', 'Report', 'Restore', 'Return', 'Rewrite',
-  'Round', 'Run', 'Save', 'Send', 'Set', 'Shorten', 'Split', 'Start', 'Store', 'Take', 'Undo',
-  'Use', 'Verify', 'Wait', 'Write']);
+  'Install', 'Judge', 'Keep', 'Leave', 'List', 'Lock', 'Look', 'Make', 'Name', 'Number', 'Open',
+  'Pass', 'Plan', 'Plant', 'Probe', 'Propose', 'Prove', 'Pull', 'Push', 'Put', 'Quote', 'Raise',
+  'Read', 'Record', 'Remove', 'Register', 'Rename', 'Replace', 'Report', 'Restore', 'Return',
+  'Rewrite', 'Round', 'Run', 'Save', 'Send', 'Set', 'Shorten', 'Split', 'Start', 'Store', 'Take',
+  'Undo', 'Use', 'Verify', 'Wait', 'Write']);
 
 // Lines that the rule does not cover. A point of fixes keeps the text of the verdict, up to
 // 500 characters: the run that wrote the verdict wrote the fix. A line of findings open that

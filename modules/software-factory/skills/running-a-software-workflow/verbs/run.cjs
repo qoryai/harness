@@ -33,6 +33,9 @@
 // test has the state none, which is neither green nor red. Every skipped test stays red with
 // --start, in the step checks, for lock (io.everySkip), and with no start commit.
 //
+// After the commands of a call, with the install, the fetch and the app, guard of lib/put-back.cjs
+// puts back the tracked files that they changed.
+//
 // run locked is an early warning in Build: it reads the lock from a store that the agent can
 // change, as checks.cjs lock --verify does in Build. In Verify, qory runs each locked check in
 // a step container before the session, and again in a copy with the unlisted files beside the
@@ -133,6 +136,7 @@ module.exports = (lib) => {
   const rewrites = require('../lib/rewrites.cjs')(lib);
   const preflights = require('../lib/preflight.cjs')(lib);
   const locks = require('../lib/stored-locks.cjs')(lib);
+  const putBack = require('../lib/put-back.cjs')(lib);
 
   // hasDaemon reports whether the session of env has a Docker daemon: whether its socket, the
   // unix:// path of DOCKER_HOST or DOCKER_SOCKET, takes a connection within PROBE_MS. Only a
@@ -423,6 +427,14 @@ module.exports = (lib) => {
     }
     const minutes = limit.minutes[full ? FULL : KINDS[kind]];
     const extra = { limit_minutes: minutes, limit_source: limit.source };
+    // guarded runs the commands of the call and puts back what they change in the checkout of
+    // the folder, and in the run's checkout, where the install and the app run. The copy of
+    // --start is removed after the call.
+    const main = git.top(Missing, io.cwd, io.env);
+    const guarded = (body) => putBack.guard(io, [
+      ...(toStart ? [] : [{ top: work.top, name: place.name }]),
+      ...(main === work.top ? [] : [{ top: main, name: '.' }]),
+    ].map((one) => ({ ...one, files: putBack.stepFiles(io, plan, one.name) })), body);
     let result;
     // In the step checks, a run of one new check on the start commit must fail a test.
     let designed = false;
@@ -456,22 +468,23 @@ module.exports = (lib) => {
         : git.top(Missing, io.cwd, io.env));
       const base = toStart || io.everySkip || checksRunning(io) ? null
         : startOrNone(io, read, here, place.name);
-      let ran = withApp(io, app, top, minutes, `run ${kind}`, (env) =>
-        groups.map((one, at) => runner.targeted({ cwd: work.top, skipsLater: base !== null,
-          command: one.row.command, values: one.values, resultFile: files[at],
-          format: one.row.format || 'none', rerun: one.row.rerun, minutes,
-          logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
-          allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, words,
-          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin })),
-      work.top, limit.minutes[FULL]);
-      if (ran.some((one) => one.skips.length)) {
+      const ran = guarded(() => {
+        const all = withApp(io, app, top, minutes, `run ${kind}`, (env) =>
+          groups.map((one, at) => runner.targeted({ cwd: work.top, skipsLater: base !== null,
+            command: one.row.command, values: one.values, resultFile: files[at],
+            format: one.row.format || 'none', rerun: one.row.rerun, minutes,
+            logOf: several ? (run) => record.log(`${at + 1}-${run}`) : record.log, env,
+            allowed, tests: tracked ? [...tracked] : paths, repeat: !inStep, words,
+            minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc, plugin: io.plugin })),
+        work.top, limit.minutes[FULL]);
+        if (!all.some((one) => one.skips.length)) return all;
         const known = skippedAtStart(io, { top: work.top, commit: base, name: place.name, record,
-          minutes, full: limit.minutes[FULL], ran, paths, allowed, shown, app,
+          minutes, full: limit.minutes[FULL], ran: all, paths, allowed, shown, app,
           appTop: folder === undefined ? null : top,
           rows: groups.map((one, at) => ({ ...one.row, resultFile: files[at] })) });
         extra.start_skips = known.runs;
-        ran = ran.map((one, at) => withSkips(one, known.skipped[at], words));
-      }
+        return all.map((one, at) => withSkips(one, known.skipped[at], words));
+      });
       result = several ? together(ran) : ran[0];
       designed = inStep && result.state === 'red' && failedRight(ran[0], paths[0], work.top,
         groups[0].values);
@@ -480,12 +493,14 @@ module.exports = (lib) => {
     } else {
       // On the fast track, run targeted runs the test command, with the limit of the full
       // suite: its exit status is the result. Lint, types and build run only the install.
-      if (full) prepareOnce(io, work.top, minutes, `run ${kind}`, minutes);
-      else installOnce(io, limit.minutes[FULL], `run ${kind}`);
-      result = runner.fast({ cwd: work.top, kind: full ? 'test' : kind, verb: kind,
-        command: row.command, minutes, logOf: record.log, env: io.env,
-        words: full ? runner.planWords('test', { key: FULL }) : undefined,
-        minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
+      result = guarded(() => {
+        if (full) prepareOnce(io, work.top, minutes, `run ${kind}`, minutes);
+        else installOnce(io, limit.minutes[FULL], `run ${kind}`);
+        return runner.fast({ cwd: work.top, kind: full ? 'test' : kind, verb: kind,
+          command: row.command, minutes, logOf: record.log, env: io.env,
+          words: full ? runner.planWords('test', { key: FULL }) : undefined,
+          minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
+      });
     }
     const { counts } = result;
     const green = result.reruns.filter((one) => one.state === 'green');
@@ -745,8 +760,8 @@ module.exports = (lib) => {
   }
 
   // together returns the result of a run of two targeted rows or more from ran, the result of
-  // each row as runner.targeted returns it: green only when no row is red and one is green, with the
-  // findings, the reruns and the logs of every row, the sum of the counts of the rows that
+  // each row as runner.targeted returns it: green only when no row is red and one is green, with
+  // the findings, the reruns and the logs of every row, the sum of the counts of the rows that
   // have counts, the exit and the signal of the first row that is not green, and unknown when
   // a row has no result.
   function together(ran) {
@@ -926,7 +941,8 @@ module.exports = (lib) => {
       serve: plan && appOf(io, plan) };
     if (again) return runAgain({ ...ran, work, where, folders, done });
     const { results, byCheck, swapped, lost } = steps ? readChecks(ran, 'first', checks)
-      : runChecks(ran, work.top, checks);
+      : putBack.guard(io, guardedOf(io, plan, work.top, places),
+        () => runChecks(ran, work.top, checks));
     const red = results.filter((one) => one.state !== 'green');
     const notRun = (reason) => red.filter((one) => one.reasons[0] === reason)
       .map((one) => one.criterion);
@@ -985,6 +1001,15 @@ module.exports = (lib) => {
         ...(swapped.length ? { changed: swapped.flat() } : {}) },
       swapped.length > 0 || lost.some(Boolean));
   }
+
+  // guardedOf returns the places of guard for run locked: the checkout at top, and that of each
+  // folder of places, a repository of a locked file.
+  const guardedOf = (io, plan, top, places) =>
+    [...new Set(['', ...[...places.values()].map((one) => one.folder)])].map((folder) => {
+      const name = folder.startsWith(`${FOLDERS}/`) ? folder.slice(FOLDERS.length + 1)
+        : folder || '.';
+      return { top: path.join(top, folder), name, files: putBack.stepFiles(io, plan, name) };
+    });
 
   // placesOf returns a Map from each check of lock to { folder, file, command, problem }:
   // folder is the folder of its repository below top, '' for the run's repository, as the
