@@ -208,9 +208,15 @@ modules read. Two modules that ship one format stop the run with exit 3.
 
 The proofs of "a comment", "a text value in a code file" and "a look-only change" read each
 changed file with the parser plugin of its extension. `software-factory` ships the plugins
-of TypeScript and JavaScript, SQL, HTML, CSS and SCSS, design tokens, shell and Python. A
-file that no plugin reads has the finding "Propose the standard track". Another language
-needs a plugin in a module of the harness:
+of TypeScript and JavaScript, SQL, HTML, CSS and SCSS, design tokens, shell and Python, and
+the plugin `lexer`, which proves "a comment" for each language in `grammars.json` of qory's
+agent image: Go, Rust, Java, C#, Ruby, PHP, Kotlin and Swift. A file that no plugin reads
+has the finding "Propose the standard track".
+
+For "a comment", a language needs a grammar in qory and no change here. When its tools read
+comments that the general list of `parsers/lexer.cjs` lacks, add them to `RULES` there: such
+a comment is code. For the other two kinds, a language needs a plugin in a module of the
+harness. For "a comment", such a plugin replaces the grammar if it has the mode `comment`:
 
 1. Write `parsers/<id>.cjs` at the top of the module folder. Code that two plugins share
    goes in `parsers/lib/`.
@@ -225,13 +231,14 @@ needs a plugin in a module of the harness:
    `lib/registry.cjs` of core computes it. The checks script loads no plugin of a folder that
    the list lacks, so a module of a repository adds none: a plugin judges the change.
 
-A plugin with `needs.packages` loads its packages from `/opt/qory/parsers/node_modules` of
-qory's agent image; a machine without them has the finding "Propose the standard track:
-the parsers are not installed.". A plugin with `needs.program` runs an interpreter, such as
-`python3`, of the version that it names or later: the first on the `PATH` for a name. The
-real file of the interpreter and each folder above it must belong to root, and no group or
-other user can write them. A machine without such an interpreter stops the check with exit
-3. Two plugins that claim one id, extension or call table stop the checks with exit 3.
+A plugin with `needs.packages` or `needs.grammars` loads its packages from
+`qory.parsers_path`, and the grammars from `qory.code_grammars`, of `inputs.json` of the
+harness home. Without them, the finding is "Propose the standard track: the parsers are not
+installed.". A plugin with `needs.program` runs an interpreter, such as `python3`, of the
+version that it names or later: the first on the `PATH` for a name. The real file of the
+interpreter and each folder above it must belong to root, and no group or other user can
+write them. A machine without such an interpreter stops the check with exit 3. Two plugins that
+claim one id, extension or call table stop the checks with exit 3.
 
 [parsers]: ../modules/software-factory/skills/running-a-software-workflow/lib/proof-parsers.cjs
 
