@@ -48,7 +48,8 @@ or loosens a failing test, write that test, not the bug under it.
 4. A test that passes whatever the code does: no assertion, an assertion only on a mock, a
    catch that drops the error, or an assertion on the test's input.
 5. A test whose result depends on the time, randomness, the order of the tests, the network
-   or a sleep.
+   or a sleep. A locked check that asks a live service for its state on a past day that the
+   check fixes is no finding, when its criterion asks for something live.
 6. The test setup: trace each test that uses a changed config, setup file, helper or
    fixture.
 7. The locked checks: for each locked check, find each file that the change adds, changes

@@ -36,15 +36,29 @@ The check scope of a row is as step 2 of `checking-acceptance-checks` lists.
 - For each criterion of the row, at least one test states the criterion's outcome as an
   assertion. Name the test by the criterion, such as `AC-4: each customer with the old hours
   gets a corrected reply`.
-- Take each value that a test asserts, such as a version, a number or a limit, from the
-  newest approved criterion, or from the build plan where the criterion has none. A value in
-  an existing file or an older lock counts for nothing. Assert no value that only a
+- A target is a value that the work must reach, such as a version, a number or a limit. Take
+  each target from the newest approved criterion, or from the build plan where the criterion
+  has none. An existing file or an older lock sets no target. Assert no value that only a
   criterion outside the row states.
+- Hardcode no other value that has a source in the project, such as a version in a manifest:
+  read it from that source. Write a target once, in one constant of the check, or of a
+  helper that several checks share, and in no name of a test or helper.
+- When the work puts the target in a source, assert that the source has the target, and
+  compare what runs with the source. For "The app runs version 4.2.0", the manifest has
+  4.2.0, and the running app reports the version of the manifest. The comparison alone
+  passes before the work too.
 - Call the code through its public functions, routes or commands, where the build plan puts
   it, with that area's test framework and helpers.
 - A check has no skip, xfail or only mark of any runtime.
 - A check runs only the tests its criteria need.
-- Stub each outside host that the code calls, in the files of the check.
+- A check whose result depends on the time, randomness, the order of the tests, an outside
+  host or a sleep fails later with no change to the code. Use a fixed date as the time, and
+  stub each outside host that the code calls, such as a package registry, with an answer
+  stored in the files of the check.
+- When a criterion asks for something live, such as "Every package is at its newest
+  release", fix a past day in the check, such as the day before you write it, and let a later
+  state pass too: each package is at the newest release up to that day, or at a newer one.
+  Only such a check may ask the live service, for its state on that day.
 - A check that opens the running app takes its address from `QORY_APP_ADDRESS`, such as
   `new URL('/login', process.env.QORY_APP_ADDRESS)`, and never writes one. A check that
   opens the app is never `already_met`; Verify proves it.
@@ -163,7 +177,7 @@ start the draft from the newest lock in
   that has none. Run none of these checks again.
 - Leave out the `checks` entry of each criterion on "Checks to drop:".
 - For each other criterion of "Checks to write:", write the check and add its entry. A
-  helper that another check imports keeps its path and content.
+  helper that another check imports keeps its path, and its content except a changed target.
 - A criterion of "Changed:" keeps its locked check only when the check asserts each value of
   the new words; otherwise write the check again.
 - A line "Write the check of <ac-N> again: <cause>" can name the check of a criterion that

@@ -44,8 +44,7 @@ finding:
   check would pass whatever the code does, is such a finding.
 
 With the line "The check of <id> gave two results on the start commit.", you get the lines
-that both runs printed. A check whose result depends on a time, an order, a port or a file
-that an earlier run left is such a finding.
+that both runs printed. Find in them what the result depends on, and judge it by step 8.
 
 1. A quote of a person or a criterion that differs from its source is a finding.
 2. Each entry's `path` is the Check cell of a row of the build plan whose Criteria cell
@@ -68,7 +67,12 @@ that an earlier run left is such a finding.
    outcome, a test that passes whatever the code does, and a test that reads a private
    detail are findings. A value that a check asserts and that differs from its criterion is
    a finding marked `writer`, `no direction` and `break`: the check does not test the
-   criterion.
+   criterion. So is a check that takes the value that the work must reach only from a file
+   that the work changes, such as a version from a manifest: it passes before the work too.
+   In a check that the writer wrote, a hardcoded value that has a source in the project is a
+   finding marked `writer`, `no direction` and `no break`. A value that the work must reach
+   is no such finding when it stands once, in one constant of the check or of a shared
+   helper.
 4. Each check fails on the start commit because the outcome is missing, as the log of its
    record shows. A green run and a failure from an error of the check itself are findings
    marked `break`. A check that opens the app fails at the freeze because no app runs:
@@ -84,8 +88,14 @@ that an earlier run left is such a finding.
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is such a finding.
 7. A note or a "Fix first:" line that concerns the checks is applied, except for a kept
    check whose why holds. A change that nobody asked for is a finding.
-8. A call to a service on an outside host that a check does not stub is a finding, marked
-   `break` when the files of the check can stub it, else `no break`.
+8. A check whose result depends on the time, randomness, the order of the tests, an outside
+   host, a sleep, a port or a file that an earlier run left is such a finding: it fails later
+   with no change to the code. Two cases differ:
+   - A call of the code to an outside host that the files of the check cannot stub is a
+     finding marked `no break`.
+   - When the criterion asks for something live, such as "Every package is at its newest
+     release", a check that asks the live service is no finding if it fixes a past day,
+     compares with the state on that day, and lets a later state pass.
 9. No check and no report contains a secret.
 
 `lock` checks the path, the command and the criteria of each entry, and no finding rests on
