@@ -2235,7 +2235,7 @@ function madeAt(segment) {
   } else if (tool === 'cp' && !cpKeepsLinks(words)) {
     return [];
   } else {
-    const { dest, sources } = copyParts(segment.words);
+    const { dest, sources } = copyParts(copyWords(segment).words);
     made = [sources.length || !['ln', 'link'].includes(tool) ? dest : path.basename(dest || '')];
   }
   if (made.some((one) => one === undefined || vague(one) || wild(one))) return null;
@@ -2384,51 +2384,78 @@ function archives(words) {
     /^-[^-]/.test(word) && [...word.slice(1)].some((one) => archive.includes(one)));
 }
 
-// moveWords returns the words of an mv or a <tool> mv of segment from mv on, with no redirect
-// and no comment, or null for any other command, for one with no source, and for one with -T,
-// a long form of it or --exchange, which replaces its destination.
-function moveWords(segment) {
-  const words = plainWords(segment.words);
-  const from = path.basename(words[0]) === 'mv' ? 0 : subIndex(words);
-  if (path.basename(words[from] || '') !== 'mv') return null;
-  const out = [];
+// redirectAt returns the index in word of its first > or < outside quotes, or -1.
+function redirectAt(word) {
+  for (const { index } of word.matchAll(/[<>]/g)) {
+    const before = word.slice(0, index);
+    if (!quoteAfter(before, null) && !/(?:^|[^\\])\\(?:\\\\)*$/.test(before)) return index;
+  }
+  return -1;
+}
+
+// copyWords returns { words, cut } of segment, a copy or a move, for copyParts: its words from
+// index from on, with no redirect and no comment. cut reports that the quotes of a redirect
+// file stay open, so that the command can go on after segment.
+function copyWords(segment, from = 0) {
+  const words = [];
+  let quote = null;
   for (let at = from; at < segment.words.length; at += 1) {
     const word = segment.words[at];
-    if (word.startsWith('#')) break;
-    if (!/^(?:\d*|&)[<>]/.test(word)) {
-      out.push(word);
+    if (!quote && word.startsWith('#')) break;
+    const to = quote ? -1 : redirectAt(word);
+    if (to < 0) {
+      quote = quoteAfter(word, quote);
+      words.push(word);
       continue;
     }
+    const before = word.slice(0, to);
+    if (!/^(?:\d*|&)$/.test(before)) words.push(before);
     // The words are cut at each space, also inside the quotes of the file.
-    let file = word.replace(/^(?:\d*|&)[<>]+[|&]?/, '') || segment.words[(at += 1)] || '';
+    let file = word.slice(to).replace(/^[<>]+[|&]?/, '') || segment.words[(at += 1)] || '';
     while (quoteAfter(file, null) && at + 1 < segment.words.length) {
       file += ` ${segment.words[(at += 1)]}`;
     }
-    if (quoteAfter(file, null)) return null;
+    if (quoteAfter(file, null)) return { words, cut: true };
   }
-  return out.some((word) => /^(?:-[a-zA-Z]*T|--(?:no-t|e))/.test(unquote(word))) ||
-    copyParts(out).sources.length === 0 ? null : out;
+  return { words, cut: false };
 }
 
-// copyReads returns segment with its destination as its one path when it is a cp that only
-// reads its sources, as cpKeepsLinks reads its options, and that plainCalls reads whole; else
-// segment. A destination with a wildcard can be more than one word.
-function copyReads(segment) {
-  const [words, more] = plainCalls(segment.text.trim()) || [];
-  if (!words || more || words[0] !== 'cp' || cpKeepsLinks(plainWords(words))) return segment;
-  const { dest, sources } = copyParts(words);
-  if (!dest || !sources.length || wild(dest) || keepsPaths(plainWords(words))) return segment;
-  // As written, since pathHits removes its quotes.
-  const word = words.find((one) => patternOf(one) === dest);
-  return word ? { ...segment, words: ['cp', word], text: `cp ${word}`, outputs: [] } : segment;
+// moveWords returns the words of an mv or a <tool> mv of segment from mv on, as copyWords reads
+// them, or null for any other command, for one that is cut or has no source, and for one with
+// -T, a long form of it or --exchange, which replaces its destination.
+function moveWords(segment) {
+  const plain = plainWords(segment.words);
+  const from = path.basename(plain[0]) === 'mv' ? 0 : subIndex(plain);
+  if (path.basename(plain[from] || '') !== 'mv') return null;
+  const { words, cut } = copyWords(segment, from);
+  return cut || words.some((word) => /^(?:-[a-zA-Z]*T|--(?:no-t|e))/.test(unquote(word))) ||
+    copyParts(words).sources.length === 0 ? null : words;
 }
 
-// keepsPaths reports whether words, a copy, writes each source by its whole path below the
-// destination, as cp --parents and rsync -R do.
-function keepsPaths(words) {
-  const tool = path.basename(words[0]);
-  return words.some((word) => (tool === 'cp' && word.length > 3 && '--parents'.startsWith(word)) ||
-    (tool === 'rsync' && (/^-[^-]*R/.test(word) || word === '--relative')));
+// copyReads reports whether words, a cp with the destination dest of copyParts, only reads its
+// sources: it makes no link to one, and dest is one word, also after the shell expands it. An
+// expansion that can be empty makes the last source the destination.
+function copyReads(words, dest) {
+  if (plainWords(words).some((word) => /^(?:-[^-]*[ls]|--(?:l|sy))/.test(word))) return false;
+  const word = words.findLast((one) => patternOf(one) === dest);
+  if (word === undefined || wild(dest)) return false;
+  if (/[`({]/.test(word.replace(/\$\{\w+\}/g, ''))) return false;
+  return /^"\$(?:\w+|\{\w+\})"$/.test(word) ||
+    word.replace(/\$(?:\w+|\{\w+\}|[^\w/])|["'\\\s]|\$$/g, '') !== '';
+}
+
+// bringsPart reports whether source, a source of a copy or a move into a folder, run in
+// cwd, can write rest, a path below that folder: by its name, when a part of its
+// name is unknown, or, when it stands for its contents, as with into, a / or a /. at the end,
+// by an entry rest of its folder. made tells that the call can make that entry.
+function bringsPart(source, { cwd, rest, into, made, realOf, match }) {
+  if (match(path.basename(source))) return true;
+  if (into || /(?:^|\/)\.{0,2}$/.test(source)) {
+    return made || vague(source) || wild(source) ||
+      disk.exists(path.join(realOf(joined(cwd, literal(source))), rest));
+  }
+  // The / in ${X:-a/b} ends no folder of the source.
+  return /[$`(){}]/.test(path.basename(source.replace(/\$\{[^{}]*\}|`[^`]*`/g, '$')));
 }
 
 // pathHits reports whether a simple command that writes changes full, as its words read once
@@ -2436,9 +2463,10 @@ function keepsPaths(words) {
 // when folder is true, or a folder above full for a command of REMOVERS or, when full is a
 // file, a restore or a checkout of a path. A checkout with no `--` reads a word as a path only
 // when it exists, so `checkout .` is one and `checkout <name>` of a name that is no path is
-// not. fold and realOf compare and resolve paths. With how.moves, a move into a folder above
-// full counts as a copy of its sources, and not as a removal of that folder, and a source that
-// keepsPaths writes by its path counts by each folder of that path.
+// not. fold and realOf compare and resolve paths. how.steps, for the folder
+// of the step reports, is { made }, as bringsPart reads it: a move into a folder above full
+// counts as a copy of its sources, bringsPart judges each source, and a cp that copyReads
+// finds only reads them.
 function pathHits(segment, full, folder, how) {
   const { fold, realOf, spend } = how;
   const words = plainWords(segment.words);
@@ -2469,37 +2497,48 @@ function pathHits(segment, full, folder, how) {
   // /... A recursive cp with -T or --no-target-directory and a command whose form copies the
   // contents of a folder write the contents of a source into that folder.
   // The sources that find or xargs add are vague: find's {} and each word that xargs adds.
-  const moved = how.moves ? moveWords(segment) : null;
-  const tool = moved ? 'mv' : path.basename(words[0]);
-  const copies = moved !== null || (LAST_WRITTEN.has(tool) && !archives(words));
-  const parts = copies ? copyParts(moved || segment.words) : {};
+  const moved = how.steps ? moveWords(segment) : null;
+  const args = moved || copyWords(segment).words;
+  const tool = moved ? 'mv' : path.basename(unquote(args[0] || ''));
+  const copies = moved !== null || (LAST_WRITTEN.has(tool) && !archives(plainWords(args)));
+  const parts = copies ? copyParts(args) : {};
   const { dest } = parts;
   const fed = segment.found || FED.test(fedText(segment.text));
   const sources = parts.sources && fed ? [...parts.sources, ''] : parts.sources;
   if (copies) {
-    const into = contentsInto(words) || COPY_FORMS[tool].contents === true;
-    const named = (first) => into || sources.some((source) => vague(source) ||
-      /(?:^|\/)\.{0,2}$/.test(source) ||
-      (how.moves && keepsPaths(words) ? source.split('/') : [path.basename(source)])
-        .some((part) => globMatch(part, first, { nocase, dots: segment.dots })));
+    const into = contentsInto(plainWords(args)) || COPY_FORMS[tool].contents === true;
+    const matches = (first) => (name) => globMatch(name, first, { nocase, dots: segment.dots });
+    const named = (rest, cwd) => {
+      const match = matches(rest.split(path.sep)[0]);
+      if (how.steps) {
+        return sources.some((source) => bringsPart(source, { cwd, rest, into, match, realOf,
+          made: how.steps.made }));
+      }
+      return into || sources.some((source) => vague(source) ||
+        /(?:^|\/)\.{0,2}$/.test(source) || match(path.basename(source)));
+    };
     if (dest && !vague(dest) && wild(dest) && segment.cwds.some((cwd) => {
       spend();
       const pattern = path.resolve(cwd, dest);
       const depth = pattern.split(path.sep).filter(Boolean).length;
-      return globReach(pattern, full, fold, segment.dots) === 'above' &&
-        named(target.split(path.sep).filter(Boolean)[depth]);
+      const reach = globReach(pattern, full, fold, segment.dots);
+      return reach === 'equal' || (reach === 'below' && folder) || (reach === 'above' &&
+        named(target.split(path.sep).filter(Boolean).slice(depth).join(path.sep), cwd));
     })) return true;
     if (dest && !vague(dest) && !wild(dest) && segment.cwds.some((cwd) => {
       spend();
       const resolved = realOf(joined(cwd, literal(dest)));
       const at = fold(resolved);
-      if (at === target || !under(target, at)) return false;
+      if (at === target || (folder && under(at, target))) return true;
+      if (!under(target, at)) return false;
       const stat = disk.stat(resolved);
       if (!dest.endsWith('/') && !(stat && stat.isDirectory())) return false;
-      return named(path.relative(at, target).split(path.sep)[0]);
+      return named(path.relative(at, target), cwd);
     })) return true;
   }
-  return pathWords(segment).some((shown) => segment.cwds.some((cwd) => {
+  const reads = how.steps && tool === 'cp' && !fed && dest && copyReads(args, dest);
+  const written = reads ? redirectTargets(segment) : pathWords(segment);
+  return written.some((shown) => segment.cwds.some((cwd) => {
     spend(1 + (shown.length >> 8));
     const removes = remover && !(moved && shown === dest);
     if (wild(shown)) {
@@ -3088,11 +3127,46 @@ function darkOf(command, all, cwd, skip = null) {
   return { dark: dark || null, read };
 }
 
+// stepsHit reports whether a command of all, the segments of a call, can write a folder of
+// steps: by the paths that it writes, or as a sed, a git or a command of READ_ONLY that names
+// a path there and that opaque does not read as read-only, as sort -o <file>. how is as in
+// readShell. Any other command that the guard cannot read passes, as node -e.
+function stepsHit(all, steps, how) {
+  const { fold, realOf } = how;
+  const texts = fold(all.map((one) => one.text).join('\n').replace(/['"\\]/g, ''));
+  return steps.some((dir) => {
+    const made = texts.includes(path.basename(dir));
+    // segments also cuts a command inside its quotes, as echo "a|b" > <file>, so a redirect
+    // counts without quotes too.
+    const loose = (one) => looseTargets(one.text).some((word) => one.cwds.some((from) =>
+      under(fold(realOf(joined(from, word))), fold(dir))));
+    // A redirect makes no command read-only.
+    const blind = (one) => {
+      const { words } = one;
+      const name = path.basename(unquote(words[0] || ''));
+      // The value of a short option can stand in its word, as in -uo<file>.
+      const glued = words.flatMap((word) => [...(/^-([A-Za-z]+)/.exec(word) || ['', ''])[1]]
+        .map((_, at) => word.slice(at + 2)));
+      return (READ_ONLY.has(name) || name === 'sed' || name === 'git') &&
+        opaque({ ...one, words, text: words.join(' '), outputs: [] }) &&
+        reaches([{ ...one, words: [...one.words, ...glued] }], [], dir, path.dirname(dir),
+          how) !== null;
+    };
+    return all.some((each) => {
+      const { words } = copyWords(each);
+      // A redirect can stand before the command, as in 2>/dev/null cp a b.
+      const one = words.length ? { ...each, words } : each;
+      return (segmentWrites(one) && pathHits(one, dir, true, { ...how, steps: { made } })) ||
+        loose(one) || blind(one);
+    });
+  });
+}
+
 // readShell returns the reason to deny a shell command: it writes .qory/build/, home, the
 // harness home below the working folder, a folder of steps, the .step-reports/ of the artifact
-// folder, or a file of the lock, as its text shows, or an opaque command of it reaches
-// .qory/build/ or a file of the lock. lockOf returns the files of the lock; with nocase,
-// a name matches in any case. It spends a unit of spend for each comparison. targeted is
+// folder, as stepsHit reads it, or a file of the lock, as its text shows, or an opaque command
+// of it reaches .qory/build/ or a file of the lock. lockOf returns the files of the lock; with
+// nocase, a name matches in any case. It spends a unit of spend for each comparison. targeted is
 // what targetedWords returns: a word there that is the path of a locked file, from the folder
 // of --folder or else from cwd, passes.
 function readShell(command, { cwd, root, lockOf, nocase, home, steps, spend, targeted = null }) {
@@ -3128,16 +3202,9 @@ function readShell(command, { cwd, root, lockOf, nocase, home, steps, spend, tar
   if (hit(path.join(root, BUILD), true) || parts.some((one) => writes(one, BUILD, nocase))) {
     return `${BUILT}The command writes .qory/build/.`;
   }
-  // segments also cuts a command inside its quotes, as echo "a|b" > <file> and cp "a;b" <file>:
-  // a redirect of a part counts without quotes, and a cut writer with the name of the folder.
-  const step = (full) => steps.some((dir) => under(fold(realOf(full)), fold(dir)));
-  // A plain cp of a report out of the folder reads it.
-  if (steps.some((dir) => parts.some((one) => pathHits(copyReads(one), dir, true,
-    { ...how, moves: true }))) || all.some((one) => looseTargets(one.text).some((word) =>
-      one.cwds.some((from) => step(joined(from, word))))) ||
-    (parts.some((one) => one.quoted) && all.some((one) => one.quoted &&
-      fold(one.text.replace(/['"\\]/g, '')).includes('.step-reports')))) {
-    return `${STEPS}The command writes in it.`;
+  if (stepsHit(all, steps, how)) {
+    return `${STEPS}The command can write there. Name each file that you copy or move, ` +
+      'with no variable.';
   }
   if (home && hit(home, true)) return `${HOMED}${home}; the command writes in it.`;
   const { files = [], what, problem, type, retry, fix } = lockOf();

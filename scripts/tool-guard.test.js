@@ -4654,16 +4654,13 @@ test('only a reviewer writes a step report, and only its own', () => {
     codex('apply_patch', { command: add(file) }, type && type.replace('harness:', '')),
     bashAs(`echo '{}' > ${file}`, type), bashAs(`echo "a|b" >> ${file}`, type),
     bashAs(`cp a.json ${file}`, type), bashAs(`cp a.json ${path.dirname(file)}/`, type),
-    bashAs(`cp "a;b" ${file}`, type), bashAs(`mv a.json ${file}`, type),
-    bashAs(`echo '{}' | tee ${file}`, type),
+    bashAs(`mv a.json ${file}`, type), bashAs(`echo '{}' | tee ${file}`, type),
     bashAs(`rm ${file}`, type), bashAs(`rm -rf ${steps}`, type),
     bashAs(`cp -r x/.step-reports ${runFolder}/`, type),
     bashAs(`mv x/.step-reports ${runFolder}/`, type), bashAs(`mv x/.st* ${runFolder}`, type),
     bashAs(`git mv x/{a,.step-reports} ${runFolder} 2>/dev/null`, type),
     bashAs(`mv -t ${runFolder} x/.step-reports`, type), bashAs(`mv ${runFolder} x`, type),
     bashAs(`mv -T x ${runFolder}`, type), bashAs(`ls x | xargs mv -t ${runFolder}`, type),
-    bashAs(`cp --parents x/.step-reports/a.json ${runFolder}`, type),
-    bashAs(`rsync -R x/.step-reports/a.json ${runFolder}`, type),
     // A copy that names a report as its source and can still write it.
     bashAs(`cp x ${file} $X`, type), bashAs(`cp x ${file} # y`, type),
     bashAs(`cp x ${file} > y`, type), bashAs(`cp x y > ${file}`, type),
@@ -4705,6 +4702,72 @@ test('only a reviewer writes a step report, and only its own', () => {
   const other = path.join(steps, 'spec-reviewer', name);
   for (const input of all(other, REVIEWER)) assert.equal(typeof call(input), 'string');
   firstLine(call(writeAs(other, REVIEWER)), REPORT_ONLY);
+});
+
+test('a command that can write a step report is denied, and one that only reads it passes', () => {
+  const { runFolder: to, call } = reportSetup();
+  const steps = path.join(to, '.step-reports');
+  const dir = path.join(steps, 'code-reviewer');
+  const report = path.join(dir, `${'a'.repeat(64)}.json`);
+  fs.mkdirSync(dir, { recursive: true });
+  const from = next('step-sources');
+  const docs = path.join(from, 'docs');
+  const x = path.join(from, 'x');
+  fs.mkdirSync(docs, { recursive: true });
+  fs.mkdirSync(path.join(x, '.step-reports'), { recursive: true });
+  // Each line has denied commands, then their neighbours that pass.
+  for (const [denied, passed] of [
+    // A redirect or a comment after a copy is no word of it.
+    [[' 2>/dev/null', ' 2>&1', ' > log.txt', ' # note', ' > "a b"', ' > "a;b"', '>log.txt']
+      .map((end) => `cp -r ${x}/.step-reports ${to}/${end}`)
+      .concat(`rsync -a ${x}/.step-reports ${to}/ 2>/dev/null`,
+        `install ${x}/.step-reports ${to}/ 2>&1`, `ln -s ${x}/.step-reports ${to}/ # note`,
+        `2>/dev/null cp -r ${x}/.step-reports ${to}`, `cp "a >b" ${x}/.step-reports ${to}/`),
+    [`cp a.md ${to}/ 2>/dev/null`, `rsync a.md ${to}/ > log.txt`, `ln -s a.md ${to}/ # note`]],
+    // A command that only reads by most of its options.
+    [[`sort -o ${report} a`, `sort -uo${report} a`, `sort -o ${report} a > log.txt`,
+      `sed -n 'w ${report}' a`, `git show HEAD:a --output=${report}`,
+      `cd ${dir} && sort -o a.json b`],
+    [`sort ${report}`, `sort -o ${to}/a b`, `sed -n 1,3p ${report}`, `sed -n 'w ${to}/a' b`,
+      `git show HEAD:a --output=${to}/a`, `git log -- ${report}`,
+      `node -e "require('fs').readFileSync('${report}')"`,
+      'git commit -m "Keep .step-reports; mv later"']],
+    // The value of -t in its word.
+    [[`cp -t${dir} a`, `cp -rt${to} ${x}/.step-reports`], [`cp -t${to} a`]],
+    // The contents of a folder, which the disk or the call shows.
+    [[`cp -r ${x}/. ${to}/`, `cp -r ${x}/ ${to}`, `rsync -a ${x}/ ${to}/`, `cp -rT ${x} ${to}`,
+      `mkdir ${docs}/.step-reports && cp -r ${docs}/. ${to}/`, `cp -r "$D/." ${to}/`,
+      `cp -r ${docs}/*/ ${to}/`],
+    [`cp -r ${docs}/. ${to}/`, `cp -r ${docs}/ ${to}`, `rsync -a ${docs}/ ${to}/`,
+      `cp -rT ${docs} ${to}`]],
+    // The last part of a source with a variable.
+    [[`cp "$f" ${to}/`, `mv "$f" ${to}/`, `cp "$D/$f" ${to}/`, `cp "$D/.step-reports" ${to}/`,
+      `cp -r \${D:-a/.step-reports} ${to}/`],
+    [`cp "$TMPDIR/points.json" ${to}/`, `mv "$TMPDIR/points.json" ${to}/`,
+      `cp \${TMPDIR}/points.json ${to}/`]],
+    // A copy out of the folder, and one whose destination can be empty.
+    [[`cp -al ${dir} a`, `cp --link ${report} a`, `cp a ${report} \${X}`, `cp a ${report} "$@"`,
+      `cp a ${report} $(true)`, `cp a ${report} \`true\``, `cp a {b,${report}}`,
+      `cp -r a ${dir}`, `ls a | xargs cp a ${report}`],
+    [`cp -r ${steps} a`, `cp -a ${dir}/. a/ 2>&1`, `cp ${report} $TMPDIR/`,
+      `cp ${report} "$TMPDIR"`, `cp ${report} a > log.txt`]],
+  ]) {
+    for (const command of denied) firstLine(call(bashAs(command)), 'Leave .step-reports/ as it is');
+    for (const command of passed) assert.equal(call(bashAs(command)), null, command);
+  }
+  assert.match(call(bashAs(`cp "$f" ${to}/`)), /with no variable\.$/);
+});
+
+test('a redirect or a comment after a copy hides no locked file', () => {
+  const name = path.basename(CHECK_PATH);
+  const folder = path.dirname(CHECK_PATH);
+  for (const end of ['', ' 2>/dev/null', ' 2>&1', ' > log.txt', ' # note', ' > "a b"']) {
+    for (const tool of ['cp', 'rsync -a', 'install', 'ln -s']) {
+      const command = `${tool} src/${name} ${folder}/${end}`;
+      assert.equal(typeof guard(bashAs(command, 'implementer')), 'string', command);
+    }
+    assert.equal(guard(bashAs(`cp src/b.ts ${folder}/${end}`, 'implementer')), null, end);
+  }
 });
 
 test('no agent writes the report file of another agent', () => {
