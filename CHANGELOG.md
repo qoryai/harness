@@ -4889,6 +4889,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `check-commands.json` matches the line of a tool for such a file; `vitest` has it. For a
   tool whose output does not show which files passed, such as Playwright, it lists none.
   Before, the first line said to make the command faster. A run of one file still says so.
+- `run targeted`, `run locked`, `run lint`, `run types` and `run build` exit 0 when the
+  workflow expects that they run nothing, because Verify runs the locked checks first. Their
+  last line is "Ran no check, so nothing passed or failed.", and they write no record. Before,
+  they exited 3, so the run page showed a failed step. A workflow with no name, and `probe`,
+  `preflight`, `demo run` and `film`, still exit 3.
 - Verify starts the writer of the walkthrough up to 3 times and its reviewer up to 2 times,
   and `workflow-verify-implementation` gives both limits. Before, it gave none, so a run
   took 2 for the writer too, had no start left to remove false claims, and stored no

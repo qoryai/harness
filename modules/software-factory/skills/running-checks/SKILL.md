@@ -51,13 +51,15 @@ commit id. Run each verb as the user that owns the checkout, and as the only com
 Bash call. Each verb prints each finding as a line with its fix, then one line that states
 what it did. `run` and `probe` exit with 0 when their checks gave a result, red or green: the
 last line says which. The last line of a `run` says red with `: red`, or for `run locked` with
-a count of red other than 0. They exit with 1 only when a check gave no result, such as a missing
-tool, a time-out, no result file, zero tests, a skipped test with no failed test, or a changed
-locked file. `scope <step>` and `freeze <step>` exit with 0 also with findings: their last line
-then starts with "Checked" or "Froze nothing". `demo run` exits with 0 also when the script
-failed: its last line then says "it failed in". `prove` exits with 0 when its first line starts
-with "Commit the change of the fast track". The other verbs, `--plan` included, exit with 0
-when the check passed, and with 1 when it is red or found something.
+a count of red other than 0. A `run` whose last line is "Ran no check, so nothing passed or
+failed." also exits with 0: no check ran, so it is never green. `run` and `probe` exit with 1
+only when a check gave no result, such as a missing tool, a time-out, no result file, zero
+tests, a skipped test with no failed test, or a changed locked file. `scope <step>` and `freeze
+<step>` exit with 0 also with findings: their last line then starts with "Checked" or "Froze
+nothing". `demo run` exits with 0 also when the script failed: its last line then says "it
+failed in". `prove` exits with 0 when its first line starts with "Commit the change of the
+fast track". The other verbs, `--plan` included, exit with 0 when the check passed, and with
+1 when it is red or found something.
 Each verb exits with 2 for wrong arguments, and with 3 when an input is missing. While the
 step `checks` of the build ledger runs, the last line of a `run targeted` of one path on the
 start commit ends with "The check failed a test, as a new check must before the build." when
@@ -133,12 +135,13 @@ command", the main session ends the run as "A failed install" of
 qory.yaml failed`.
 
 In a later round of a workflow that `branch-commits.json` of `running-a-software-workflow`
-lists, the checkout can have Build's commits. Then `run targeted` and `probe` exit 3 with
-"Write each check with "not_run": "branch-commits", and run none: Verify runs each check
-first.", the other kinds of `run` with "Run no lint on this checkout: Verify runs the locked
-checks first.", `run locked` with "Run no check on this checkout: Verify runs the locked
-checks first.", and `preflight`, `demo run` and `film` with "Run no preflight on this
-checkout: Verify runs the locked checks first.". Follow the line.
+lists, the checkout can have Build's commits. Then no check runs. Each `run` exits 0 with
+the last line "Ran no check, so nothing passed or failed.", and its first line is for
+`run targeted` "Write each check with "not_run": "branch-commits", and run none: Verify runs
+each check first.", for `run locked` "Run no check on this checkout: Verify runs the locked
+checks first.", and for the other kinds "Run no lint on this checkout: Verify runs the locked
+checks first.". `probe`, `preflight`, `demo run` and `film` exit 3 with such a line. Follow
+the line.
 
 ## Preflight
 
@@ -239,12 +242,12 @@ under `command_limits_minutes` in `harness.extensions.software-factory` of its `
 each from 1 to 60. The script reads them from `--inputs`; a key in the `qory.yaml` of the
 checkout sets no limit.
 
-The two runs of `probe` share the limit of the targeted checks. When the probe exits 4 for
-time, probe a test file that runs faster, or raise `command_limits_minutes.targeted_checks`.
-
 When `run targeted` stops at its limit, run it again with fewer files. Leave out each file
 that its lines list as passed. They list none when the output of the test tool does not show
 which files passed.
+
+The two runs of `probe` share the limit of the targeted checks. When the probe exits 4 for
+time, probe a test file that runs faster, or raise `command_limits_minutes.targeted_checks`.
 
 ### Tool timeouts
 

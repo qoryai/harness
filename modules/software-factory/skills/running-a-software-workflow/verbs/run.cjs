@@ -39,8 +39,9 @@
 // session with no run ID. QORY_RUN_ID counts for nothing. A session whose
 // inputs.json has qory.review_session and no qory.step_results exits 3, and
 // in a review session run targeted, lint, types and build exit 3. Under the rule of
-// lib/branch-commits.cjs, every kind exits 3 off the base, after the stops of a review
-// session and before any command runs.
+// lib/branch-commits.cjs, every kind stops off the base, after the stops of a review session
+// and before any command runs: it writes no record, and exits 0 with NOTHING_RAN as its last
+// line in a workflow that the rule lists, which expects the stop, else 3.
 'use strict';
 
 const childProcess = require('node:child_process');
@@ -93,6 +94,10 @@ function takeAgain(args) {
 
 // The line of an --inputs without a path, or given twice.
 const INPUTS_USAGE = 'Give --inputs once, with the path of inputs.json from the prompt.';
+
+// The last line of a stop that the workflow expects. It has neither "green" nor ": red", so no
+// reader takes the exit 0 for a check that passed.
+const NOTHING_RAN = 'Ran no check, so nothing passed or failed.';
 
 // The fix and the cause of a call of run locked in Verify with no step results.
 const NO_STEPS = ['Run Verify on a qory that runs the locked checks before the session.',
@@ -304,7 +309,13 @@ module.exports = (lib) => {
     if (member === 'review_session' && !starts.sessionOf(io, 'run locked').folder) {
       throw new Missing(NO_STEPS[0], [NO_STEPS[1]]);
     }
-    branches.stopOff(io, `run ${kind}`);
+    try {
+      branches.stopOff(io, `run ${kind}`);
+    } catch (error) {
+      if (!error.expected) throw error;
+      io.print([[error.message, ...error.more].join('\n')], NOTHING_RAN);
+      return 0;
+    }
     // run locked in a run reads the home copy; any other kind reads the build plan of --inputs.
     if (!fromHome) starts.startOnly(io, given, `run ${kind}`);
     const home = fromHome || (read && read.review) ? starts.homeStart(io, given, artifacts)

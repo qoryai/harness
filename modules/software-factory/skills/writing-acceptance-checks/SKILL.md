@@ -104,11 +104,11 @@ of how a check ran: state no result of it.
 
 ## When the checkout can have Build's commits
 
-When `run targeted` exits with 3 and its first line is "Write each check with "not_run":
-"branch-commits", and run none: Verify runs each check first.", run no check again, and
-when your start has the line "Run no check: the checkout can have Build's commits.", run
-none. Write each check as above, and draft its entry with
-`"not_run": "branch-commits"` in place of `failed_with`.
+When the first line of `run targeted` is "Write each check with "not_run": "branch-commits",
+and run none: Verify runs each check first.", no check ran: run no check again. When your
+start has the line "Run no check: the checkout can have Build's commits.", run none. In both
+cases, write each check as above, and draft its entry with `"not_run": "branch-commits"` in
+place of `failed_with`.
 
 ## The helpers
 

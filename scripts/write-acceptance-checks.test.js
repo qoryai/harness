@@ -1306,9 +1306,9 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
   // Catches: a check that runs code of Build's commits before the lock exists, and a lock or a
   // push check that takes only failed_with.
   const step = oneLine(WORKFLOW);
-  says(oneLine(section(WORKFLOW, 'The run on the start commit')), 'When it exits with 3 and ' +
-    'its first line is "Run no check on this checkout: Verify runs the locked checks first.", ' +
-    'go to step 10');
+  says(oneLine(section(WORKFLOW, 'The run on the start commit')), 'When the first line of the ' +
+    'call is "Run no check on this checkout: Verify runs the locked checks first.", no check ' +
+    'ran: go to step 10.');
   const writing = oneLine(section(read(SOFTWARE, 'skills/writing-acceptance-checks/SKILL.md'),
     'When the checkout can have Build\'s commits'));
   says(writing, 'draft its entry with `"not_run": "branch-commits"` in place of `failed_with`');
@@ -1332,11 +1332,11 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
     ['ac-2', 'tests/header.check.cjs', CHECK_2]]) {
     writeFile(w, file, text);
     const ran = call('run', 'targeted', file, '--inputs', w.inputs);
-    assert.equal(ran.status, 3, ran.out);
-    assert.deepEqual(ran.lines.slice(0, 2), ['Write each check with "not_run": ' +
+    assert.equal(ran.status, 0, ran.out);
+    assert.deepEqual(ran.lines, ['Write each check with "not_run": ' +
       '"branch-commits", and run none: Verify runs each check first.', `  The start commit is ` +
       `${w.start.slice(0, 12)}, and the commit where the work branch was cut is bbbbbbbbbbbb: ` +
-      'the checkout can have Build\'s commits.']);
+      'the checkout can have Build\'s commits.', 'Ran no check, so nothing passed or failed.']);
     entries.push({ criterion, path: file, command: `node check-runner.cjs ${file}`,
       not_run: 'branch-commits', observed: 'The reply shows the new hours.' });
     items.push(`- ${criterion}: ${file}; command: node check-runner.cjs ${file}; not run: ` +
@@ -1368,9 +1368,10 @@ test('with Build\'s commits in the checkout, the writer runs no check and locks 
     .map((one) => [one.criterion, one.not_run, one.failed_with]),
   [['ac-1', 'branch-commits', undefined], ['ac-2', 'branch-commits', undefined]]);
   const ran = call('run', 'locked', '--inputs', w.inputs);
-  assert.equal(ran.status, 3, ran.out);
+  assert.equal(ran.status, 0, ran.out);
   assert.equal(ran.lines[0], 'Run no check on this checkout: Verify runs the locked checks ' +
     'first.');
+  assert.equal(ran.lines.at(-1), 'Ran no check, so nothing passed or failed.');
 });
 
 test('with no criterion changed since the lock, the skill ends before any plan stop and pushes nothing', () => {

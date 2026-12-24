@@ -979,12 +979,12 @@ test('run: a missing tool and a timeout are red', () => {
   assert.equal(slow.status, 1);
   assert.equal(slow.lines[0], 'Give run targeted fewer files, or raise command_limits_minutes.targeted_checks in qory.yaml.');
   assert.match(slow.lines[1], /^  It ran past its limit of 5 minutes/);
+  // A run of one file cannot take fewer.
+  const one = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env: { FAKE_MODE: 'sleep' }, minuteMs: 300 });
+  assert.equal(one.lines[0], 'Make the targeted command faster, or raise command_limits_minutes.targeted_checks in qory.yaml.');
   assert.equal(lastRecord(dir).timed_out, true);
 });
 
-test('run and probe: at the limit of 60 minutes, a timeout gives a step other than a higher limit', () => {
-  const dir = checkout();
-  const most = inputsFile(commandsIn(LINT, { targeted_checks: 60, fast_checks: 60 }));
 test('run targeted: a run stopped at its limit names each file whose tests all passed', () => {
   // The command is the npm row of vitest, and npx here prints the lines of vitest 5.1.2 with
   // colours, then never ends. Catches: a file with a failed or a skipped test, a file of one
@@ -1021,6 +1021,9 @@ test('run targeted: a run stopped at its limit names each file whose tests all p
   assert.deepEqual(stopped(`${command} --bail=1`).lines.slice(0, -2), fewer);
 });
 
+test('run and probe: at the limit of 60 minutes, a timeout gives a step other than a higher limit', () => {
+  const dir = checkout();
+  const most = inputsFile(commandsIn(LINT, { targeted_checks: 60, fast_checks: 60 }));
   // A minute lasts 5 ms here, so the limit of 60 minutes lasts 300 ms.
   const slow = call(dir, ['run', 'targeted', '--inputs', most], { env: { FAKE_MODE: 'sleep' }, minuteMs: 5 });
   assert.equal(slow.status, 1, slow.out);
@@ -11558,6 +11561,8 @@ const homeInputs = (env) => ['--inputs', path.join(env.QORY_HARNESS_HOME, 'input
 const OFF_TARGETED = 'Write each check with "not_run": "branch-commits", and run none: Verify ' +
   'runs each check first.';
 const OFF_LOCKED = 'Run no check on this checkout: Verify runs the locked checks first.';
+// The last line of such a stop in a workflow that branch-commits.json lists, which expects it.
+const RAN_NOTHING = 'Ran no check, so nothing passed or failed.';
 const offCause = (start, base) => `  The start commit is ${start}, and the commit where the ` +
   `work branch was cut is ${base}: the checkout can have Build's commits.`;
 
@@ -11616,15 +11621,22 @@ test('run targeted and run locked: off the base, the workflows of branch-commits
   };
   for (const [what, qory, off] of cases) {
     const env = off ? branchHome(qory) : served(qory);
+    const hadRuns = fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs'));
     // A stop of the rule comes before the stop of no --inputs.
     const targeted = call(dir, ['run', 'targeted', 'tests/ac1.test.js',
       ...(off ? [] : homeInputs(env))], { env });
     const locked = call(dir, ['run', 'locked'], { env });
     if (off) {
-      assert.equal(targeted.status, 3, `${what}: ${targeted.out}`);
-      assert.deepEqual(targeted.lines.slice(0, 2), [OFF_TARGETED, offCause(...off)], what);
-      assert.equal(locked.status, 3, `${what}: ${locked.out}`);
-      assert.deepEqual(locked.lines.slice(0, 2), [OFF_LOCKED, offCause(...off)], what);
+      // Catches: an expected stop that the run page shows as a failed step, an exit 0 whose
+      // text does not say that nothing ran, and an exit 0 in a workflow with no name, whose
+      // session can read it as a check that passed.
+      const expected = qory.workflow === named;
+      const end = expected ? [RAN_NOTHING] : [];
+      assert.equal(targeted.status, expected ? 0 : 3, `${what}: ${targeted.out}`);
+      assert.deepEqual(targeted.lines, [OFF_TARGETED, offCause(...off), ...end], what);
+      assert.equal(locked.status, expected ? 0 : 3, `${what}: ${locked.out}`);
+      assert.deepEqual(locked.lines, [OFF_LOCKED, offCause(...off), ...end], what);
+      assert.equal(fs.existsSync(path.join(dir, '.qory/artifacts/.reports/runs')), hadRuns, what);
     } else {
       assert.equal(targeted.status, 0, `${what}: ${targeted.out}`);
       assert.equal(locked.status, 0, `${what}: ${locked.out}`);
@@ -11684,10 +11696,11 @@ test('run targeted and run locked: off the base, the build ledger decides whethe
       assert.equal(locked.status, 0, `${what}: ${locked.out}`);
     } else {
       const cause = offCause(head.slice(0, 12), other.slice(0, 12));
-      assert.equal(targeted.status, 3, `${what}: ${targeted.out}`);
-      assert.deepEqual(targeted.lines, [OFF_TARGETED, cause], what);
-      assert.equal(locked.status, 3, `${what}: ${locked.out}`);
-      assert.deepEqual(locked.lines, [OFF_LOCKED, cause], what);
+      assert.equal(targeted.status, 0, `${what}: ${targeted.out}`);
+      assert.deepEqual(targeted.lines, [OFF_TARGETED, cause, RAN_NOTHING], what);
+      assert.equal(locked.status, 0, `${what}: ${locked.out}`);
+      assert.deepEqual(locked.lines, [OFF_LOCKED, cause, RAN_NOTHING], what);
+      assert.equal(fs.existsSync(path.join(reports, 'runs')), false, what);
     }
   }
 });
@@ -11734,9 +11747,9 @@ test('run lint, run types, run build and probe: off the base, the rule runs noth
     start_commits: entry });
   for (const kind of ['lint', 'types', 'build']) {
     const stopped = call(dir, ['run', kind], { env: off });
-    assert.equal(stopped.status, 3, `${kind}: ${stopped.out}`);
-    assert.deepEqual(stopped.lines.slice(0, 2), [OFF_KIND(kind),
-      offCause(head.slice(0, 12), other.slice(0, 12))], kind);
+    assert.equal(stopped.status, 0, `${kind}: ${stopped.out}`);
+    assert.deepEqual(stopped.lines, [OFF_KIND(kind),
+      offCause(head.slice(0, 12), other.slice(0, 12)), RAN_NOTHING], kind);
     const ran = call(dir, ['run', kind, ...homeInputs(on)], { env: on });
     assert.equal(ran.status, 0, `${kind}: ${ran.out}`);
   }
@@ -11817,8 +11830,8 @@ test('run targeted: two commits for the checkout in start_commits are off the ba
     branch_base: { commit: head, tree: 'c'.repeat(40) },
     start_commits: [{ path: dir, commit: head }, { path: dir, commit: 'b'.repeat(40) }] });
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
-  assert.equal(got.status, 3, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', head.slice(0, 12))]);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines, [OFF_TARGETED, offCause('unknown', head.slice(0, 12)), RAN_NOTHING]);
 });
 
 test('run targeted: an entry of start_commits counts by its real path, only when absolute', () => {
@@ -11843,8 +11856,8 @@ test('run targeted: an entry of start_commits counts by its real path, only when
   const env = branchHome({ workflow: named, branch_base: base,
     start_commits: [{ path: relative, commit: head }] });
   const got = call(dir, ['run', 'targeted', 'tests/a.test.js'], { env });
-  assert.equal(got.status, 3, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), [OFF_TARGETED, offCause('unknown', head.slice(0, 12))]);
+  assert.equal(got.status, 0, got.out);
+  assert.deepEqual(got.lines, [OFF_TARGETED, offCause('unknown', head.slice(0, 12)), RAN_NOTHING]);
 });
 
 // The fix of run locked in Verify when the rule applies because qory.workflow has no name.
@@ -11859,7 +11872,7 @@ test('run locked in Verify: a workflow off the list reads its step results off t
   const head = sh(dir, 'rev-parse', 'HEAD');
   for (const [workflow, status, fix] of [[{ name: 'verify-implementation', judges: true }, 0],
     [{ judges: true }, 3, UNNAMED], [null, 3, UNNAMED],
-    [{ name: 'write-acceptance-checks' }, 3, OFF_LOCKED]]) {
+    [{ name: 'write-acceptance-checks' }, 0, OFF_LOCKED]]) {
     const run = verifyRun(dir);
     const file = path.join(run.home, 'inputs.json');
     const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -11869,7 +11882,7 @@ test('run locked in Verify: a workflow off the list reads its step results off t
     stepResults(dir, run.folder);
     const got = call(dir, ['run', 'locked'], run);
     assert.equal(got.status, status, got.out + got.err);
-    if (status === 0) {
+    if (!fix) {
       assert.deepEqual(lastRecord(dir).checks.map((one) => [one.state, one.step]),
         [['green', 'ac-1-1'], ['green', 'ac-2-1']]);
     } else {
