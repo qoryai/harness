@@ -4899,6 +4899,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The fast track takes the picture of each criterion with the check `Demo` or `Person` that
+  has none on the current commit, also when no screen rule matches a changed file or when the
+  change is already there. `film pages --due` lists these criteria and their pages. With only
+  a picture missing, Build starts no developer. Build also films again when a review found
+  that a picture does not show its criterion.
+- `film pages` takes the whole page. Before, a text below the first 720 px was on no picture.
+  A page that answers with a status of 400 or more gets no picture, and the line of `film
+  pages` names it and its status.
+- The review of a verification can finish when no criterion has the check `Tests`. `matrix
+  --tests` tells the two reviewers so, and they need no lock and no step results.
 - `lock` no longer refuses an `observed` line of `acceptance-lock.json` with more than 300
   characters: it cuts the line, and the review of the checks still counts. `step end checks`
   finds each other fault in the form of a check before each review. Before, `lock` found both

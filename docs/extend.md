@@ -305,8 +305,9 @@ A changed file that the rules map to a screen counts at four places:
 3. `review-implementation`: the acceptance reviewer judges from the diff only the paths that
    no row matches, and reports each such screen change with no demo as a `blocking` finding.
 4. The fast track: the session takes pictures of the changed pages with `film pages`, when
-   the proposal has a `serve` row and the line `App address: <url>`. Verify shows them as
-   the proof of each Demo criterion.
+   the proposal has a `serve` row and the line `App address: <url>`. A page of a Demo or
+   Person criterion needs no screen rule. Verify shows them as the proof of each Demo
+   criterion.
 
 At the first two places, a screen file with no demo ends the run with a question to a
 member: add a `Demo:` criterion and its demo scenario, or undo the change to the screen.

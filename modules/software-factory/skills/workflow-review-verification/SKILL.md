@@ -18,7 +18,8 @@ skill. `<inputs>` is the path of the input file. `<reports>` is
 `qory.review_session.reports`. `<previous>` is
 `--previous <qory.review_session.previous_findings>` when the input file has that member,
 else nothing. `<lines>` is the lines of "A work item with no acceptance criteria" of
-`running-a-software-workflow` for such a work item, else nothing.
+`running-a-software-workflow` for such a work item, else the line "No criterion with the
+check Tests." when step 1 prints it, else nothing.
 
 Write `points.json` only for an end through "Points" of `running-a-workflow`, and no other
 file. Start no agent but the two reviewers.
@@ -26,7 +27,8 @@ file. Start no agent but the two reviewers.
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`, then `<skill folder>/checks.cjs resume` once. Run
-   no `step begin` and no `step end`.
+   no `step begin` and no `step end`. For a work item with acceptance criteria, also run
+   `<skill folder>/checks.cjs matrix --tests`.
 2. When the input file has no `qory.review_session`, or `<reports>`,
    `qory.review_session.commit`, `qory.review_session.diff`, `qory.step_results` or
    `qory.start_artifacts` is missing, start nothing and end as "Failures" lists, with "The
@@ -41,9 +43,9 @@ missing, or that file's `target_version` is not `qory.review_session.commit` or 
 Go on.
 
 For a work item with no acceptance criteria, a missing `qory.step_results` is no reason to
-end in step 2, and no `criteria_version` is compared: the work item has no lock. For one
-whose approved criteria have no criterion with the check `Tests`, a missing
-`qory.step_results` is no reason to end in step 2 either.
+end in step 2, and no `criteria_version` is compared: the work item has no lock. With the
+line "No criterion with the check Tests.", a missing `qory.step_results` is no reason to end
+in step 2 either.
 
 ## The reviewers
 
