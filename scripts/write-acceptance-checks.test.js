@@ -3617,7 +3617,8 @@ test('a blocking test review of a locked check that reads the clock opens it in 
     '`<folder>/.notes/check-causes.txt`, and add it to the files');
   const checking = oneLine(skill('checking-tests'));
   says(checking, 'Also `blocking`: a locked check that is a finding of step 5');
-  says(checking, 'Its `problem` has the id of the criterion of the check, such as `ac-4`');
+  says(checking, 'Its `problem` has the id of the criterion of the check, such as `ac-4`, ' +
+    'outside double quotes, and its `fix` is to write the check again');
   // The writer keeps the check of a cause only when the finding is about the code.
   says(oneLine(skill('writing-acceptance-checks')), 'When the line is about the code, and the ' +
     'check tests what its criterion asks, keep it');

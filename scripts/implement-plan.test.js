@@ -1665,6 +1665,44 @@ test('the session fixes a finding of open-findings.json in the inputs folder', (
     reason: 'The export writes one line per order.' }]);
 });
 
+test('after the acceptance checks were written again, the step of the finding ends with no change',
+  () => {
+  // Catches: a step that needs a change of a file, so that a finding that only the check
+  // writer fixes never ends its step and sends Build back again.
+  const w = work();
+  const call = session(w);
+  lockFirst(w, call);
+  assert.equal(call('resume').status, 0);
+  const file = path.join(path.dirname(w.inputs), 'open-findings.json');
+  fs.writeFileSync(file, JSON.stringify({ round: 2, findings: [{ id: 'f3', stage: 'review',
+    source: { kind: 'reviewer', name: 'test-reviewer' }, severity: 'blocking', state: 'open',
+    quote: 'now()', problem: 'The check of ac-1 reads the clock.', fix: 'Write the check again.',
+    proof: 'failing input: the same code a day later.', disputed: false, replies: [],
+    point: 'A locked check fails later by itself.' }] }));
+  const id = 'fix:f3';
+  const begin = () => call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w), file);
+  assert.equal(begin().status, 0);
+  const blocked = report(w, 'software-developer',
+    'Blocked: needs the acceptance checks written again\nblocked\n');
+  assert.equal(call('report', 'software-developer', blocked).status, 0);
+  assert.equal(call('step', 'end', id, 'failed', '--report', blocked, '--attempt', DEVELOPER)
+    .status, 0);
+  const again = begin();
+  assert.match(again.lines.at(-1), /^Run fix:f3 as pass 2: /);
+  const written = report(w, 'software-developer', writerReport([], 'none\n' +
+    'Reply: fixed: the check was written again'));
+  assert.equal(call('report', 'software-developer', written).status, 0);
+  const frozen = call('freeze', id, '--inputs', w.inputs);
+  assert.equal(frozen.status, 0, frozen.out);
+  assert.match(frozen.lines.at(-1), /^Froze no new commit for fix:f3: no change; /);
+  assert.equal(call('step', 'end', id, 'done', '--report', written, '--attempt', DEVELOPER)
+    .status, 0);
+  const row = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
+  assert.deepEqual([row.id, row.state, row.reply], [id, 'done', { kind: 'fixed',
+    reason: 'the check was written again' }]);
+});
+
 test('a fix of a non-blocking finding that needs a change to the build plan fails, and the ' +
   'session goes on with the next step and changes no plan', () => {
   inOrder(section(WORKFLOW, 'A change to the build plan'), '1. Run `step end <id> failed',
