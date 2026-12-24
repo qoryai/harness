@@ -655,6 +655,129 @@ test('a comment that changes the words of a criterion that tests check is a fix 
   passes(check(kept, { notes, types: { feedback: [{ data: kept }] } }));
 });
 
+// ---- A comment on a change request that no member clicked ---------------------------------------
+
+// said returns the note of a comment on a change request, as qory hands it on, with more its
+// other members; told its source in feedback, with acted_by as `feedback open` prints it.
+const ALEX = { name: 'Alex Example' };
+const said = (text, more = {}) => ({ ...note(null, 'comment', text), stage_id: null, by: ALEX,
+  ...more });
+const told = (text, actedBy) => ({ kind: 'comment', id: commentKey(AT, text), at: AT,
+  by: 'Alex Example', acted_by: actedBy, text });
+const TO_ASK = 'Set the sort of point p1 to question.';
+const NO_CLICK = '  No note shows that a member clicked its comment, so a member decides each ' +
+  'change of the criteria.';
+// The three requests on the criteria, each as the fix that a clicked comment gets.
+const REQUESTS = [
+  { text: 'Send the corrected reply within one day.', item: 'ac-4' },
+  { text: 'List the hours of the phone line too.', item: 'ac-9', criterion: 'add' },
+  { text: 'Drop the corrected reply.', item: 'ac-4', criterion: 'remove' },
+];
+const request = ({ text, ...more }, actedBy, point = {}) => ({ sources: [told(text, actedBy)],
+  points: [{ id: 'p1', source: commentKey(AT, text), quote: text, sort: 'fix',
+    output: 'acceptance-criteria', change: text, ...more, ...point }] });
+
+test('feedback open prints the member who clicked a comment, or null', () => {
+  const text = 'Add a header row.';
+  for (const [more, actedBy] of [[{ acted_by: SAM }, 'Sam Example'], [{ acted_by: null }, null],
+    [{}, null], [{ acted_by: {} }, null], [{ acted_by: { name: ' ' } }, null]]) {
+    assert.deepEqual(sourcesIn(open(store(), [said(text, more)])), [told(text, actedBy)]);
+  }
+  // The words of any other note are a member's, so its source has no such member.
+  const [take] = sourcesIn(open(store(), [{ ...said(text), kind: 'take_in' }]));
+  assert.ok(!Object.hasOwn(take, 'acted_by'));
+});
+
+test('a comment that no member clicked changes, adds and removes no criterion: a member is ' +
+  'asked', () => {
+  for (const one of REQUESTS) {
+    // A clicked comment is a fix, as before.
+    const clicked = { notes: [said(one.text, { acted_by: SAM })] };
+    passes(check(request(one, 'Sam Example'), clicked));
+    passes(push(request(one, 'Sam Example'), clicked));
+    for (const more of [{ acted_by: null }, {}]) {
+      const notes = [said(one.text, more)];
+      for (const result of [check(request(one, null), { notes }),
+        push(request(one, null), { notes })]) {
+        fails(result, TO_ASK);
+        assert.ok(result.lines.includes(NO_CLICK), result.out);
+      }
+      // Nor is it a criterion change, of the criteria or of a demo scenario.
+      for (const [output, item] of [['acceptance-criteria', 'ac-4'],
+        ['demo-scenarios', 'scenario-1']]) {
+        fails(push(request(one, null, { sort: 'criterion-change', output, item,
+          criterion: undefined }), { notes }), TO_ASK);
+      }
+      // As a question it passes, about the criterion, or about the point for a new one.
+      const about = one.criterion === 'add' ? { output: undefined, item: undefined } : {};
+      const asks = request(one, null, { sort: 'question', question: 'q5', criterion: undefined,
+        ...about });
+      const words = wordsOf(one.text);
+      const q = { ...clone(Q5), question: `Do you want to change the approved criteria for ` +
+        `"${words}"?`, context: `"${words}" changes the criterion "Each customer gets a ` +
+        'corrected reply". The comment has no id that a new version can link to, so your ' +
+        'answer approves the change. Nothing more is built until you pick.',
+      about: one.criterion === 'add' ? { type: 'feedback', name: 'main', item: 'p1' }
+        : { type: 'acceptance-criteria', name: 'main', item: 'ac-4' } };
+      passes(check(asks, { notes, questions: [q] }));
+      passes(push(asks, { notes }));
+      // Any other change that it asks for is a fix.
+      passes(push(request({ text: one.text }, null, { output: undefined }), { notes }));
+    }
+  }
+  assert.ok(flat(SORTING).includes('adds, changes or removes a criterion, or asks for other ' +
+    'evidence, when its source has `"acted_by": null`: no member clicked that comment.'));
+});
+
+test('a draft that claims a click is refused: the check reads the member from the note', () => {
+  for (const one of REQUESTS) {
+    const claimed = request(one, 'Sam Example');
+    const left = clone(claimed);
+    delete left.sources[0].acted_by;
+    for (const data of [claimed, left]) {
+      for (const run of [check, push]) {
+        const result = run(data, { notes: [said(one.text)] });
+        fails(result, `Write source ${data.sources[0].id} as \`feedback open\` prints it.`);
+        fails(result, TO_ASK);
+      }
+    }
+    // With no notes to read, the click is unknown, and the push refuses the point too.
+    fails(push(claimed, { notes: null }), TO_ASK);
+  }
+});
+
+test('notes.json of a push check, with the bytes that qory got, has the click', () => {
+  // qory writes the notes of the work item to notes.json as the run API returned them
+  // (checkNotes of its cmd/pushcheck.go).
+  const [one] = REQUESTS;
+  const raw = (actedBy) => '[{"id":null,"kind":"comment","stage_id":null,"by":{"name":' +
+    `"Alex Example"},"acted_by":${actedBy},"note":"${one.text}","artifact_version_id":null,` +
+    `"at":"${AT}"}]`;
+  passes(push(request(one, 'Sam Example'), { notes: raw('{"name":"Sam Example"}') }));
+  fails(push(request(one, null), { notes: raw('null') }), TO_ASK);
+});
+
+test('a comment that a member clicks after it was sorted stays sorted, and its question waits',
+  () => {
+    const [one] = REQUESTS;
+    const before = request(one, null, { sort: 'question', question: 'q5' });
+    const clicked = said(one.text, { acted_by: SAM });
+    const types = { feedback: [{ data: before }], questions: [{ data: { questions: [Q5] } }] };
+    const result = open(store(types), [clicked]);
+    assert.deepEqual(sourcesIn(result), []);
+    assert.ok(result.lines.includes('Waiting for an answer: p1, q5'), result.out);
+    // A later version keeps the source as it is. A new point of it changes a criterion only
+    // while the note has the click.
+    const later = clone(before);
+    later.points.push({ ...request(one, null).points[0], id: 'p2' });
+    passes(push(later, { notes: [clicked], before }));
+    for (const notes of [[said(one.text)], []]) {
+      fails(push(later, { notes, before }), 'Set the sort of point p2 to question.');
+    }
+    // A click between the triager's start and the push refuses no draft.
+    passes(push(before, { notes: [clicked] }));
+  });
+
 test('the comment of Run another round is a note by its id rc_, which a version can link to', () => {
   const text = 'Raise the row limit of AC-2 from 50 to 100.';
   const rc1 = note('rc_1', 'answer', text);
@@ -2741,8 +2864,8 @@ test('the notes of a take in are sources, also with no stage', () => {
   const open = start(takenIn(), ASKS, ['feedback', 'open']);
   passes(open);
   const found = sourcesIn(open);
-  assert.deepEqual(found, ASKS.map((one) => sourceOf(commentKey(one.at, one.note), 'comment',
-    one.note, one.at)));
+  assert.deepEqual(found, ASKS.map((one) => ({ ...sourceOf(commentKey(one.at, one.note),
+    'comment', one.note, one.at), ...(one.kind === 'comment' ? { acted_by: null } : {}) })));
   // Where the work needs more, each thing that a note asks for is a fix.
   const fixes = { sources: found, points: [{ ...P1, source: found[0].id,
     quote: 'add a header row.' }] };

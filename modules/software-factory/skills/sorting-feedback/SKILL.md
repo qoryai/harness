@@ -28,6 +28,9 @@ Read the newest approved `acceptance-criteria`, the `spec` and the `demo-scenari
 code that the feedback is about. Then pick the first sort that fits:
 
 1. `question`, for a point that:
+   - adds, changes or removes a criterion, or asks for other evidence, when its source has
+     `"acted_by": null`: no member clicked that comment. Ask also when the comment is clear,
+     and write no other point for that change;
    - can be read in two or more ways, each with a different result for a user;
    - cannot be built as written, for a cause that you can state;
    - removes a criterion with a built part that the note does not mention: also write a

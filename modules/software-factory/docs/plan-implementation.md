@@ -112,6 +112,11 @@ begin` gets the feedback as one more file, so a done plan does not replay.
   question to a member: this route changes no demo scenario. So does a comment on a criterion
   whose change by a run a member undid. A note with an id keeps `analyze-feedback`'s version
   with `--decision`.
+- A comment on the change request that no member clicked has `"acted_by": null` in its
+  source, and changes no criterion by itself: the check of `feedback` takes no `fix` and no
+  `criterion-change` of the criteria for it, only a `question` to a member (`strangers` in
+  `skills/running-a-software-workflow/types/feedback.cjs`). The check reads `acted_by` from
+  the note, never from the draft.
 - The line comes until Build built the point, or the newest questions have a later word on
   the criterion than the comment: a run's record of a change of its words, also one that a
   member undid, or a member's answer to a question about it. So an applied or undone

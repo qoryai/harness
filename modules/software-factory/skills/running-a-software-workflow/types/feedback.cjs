@@ -76,7 +76,8 @@ module.exports = (lib) => {
   // sources checks the ids and the kinds, and the new sources against the notes, in the order
   // of `feedback open`, because a later check pairs equal answers in the stored order. In a
   // check, each open note has a source. It returns the sources of the notes, or null when the notes
-  // cannot be read.
+  // cannot be read. A member can click a comment after the triager read it, so a source with
+  // acted_by null matches a note that a member clicked, never the other way round.
   function sources(run, data, before) {
     run.did('sources');
     const seen = new Set();
@@ -103,7 +104,8 @@ module.exports = (lib) => {
       const note = all.get(source.id);
       if (!note) {
         run.find(`Remove source ${source.id} from ${FILE}.\nNo open note has that id.`);
-      } else if (!isDeepStrictEqual(note, source)) {
+      } else if (!isDeepStrictEqual(note, source.acted_by === null
+        ? { ...source, acted_by: note.acted_by } : source)) {
         run.find(`Write source ${source.id} as \`feedback open\` prints it.\nIt differs ` +
           'from the note.');
       }
@@ -140,18 +142,34 @@ module.exports = (lib) => {
   const runTrack = (context) =>
     starts.runTrack({ plugin: context.plugin, env: context.env }, 'check feedback');
 
+  // strangers returns a function of the id of a source: whether it is of a comment that no
+  // member clicked, whose words change no criterion without a member's answer. It reads the
+  // sources of open, those of the notes, then those of before, the newest version, and never
+  // the draft, which an agent writes. A comment of neither counts as one that no member
+  // clicked, but for end --offline, which reads no notes: the push checked its sources.
+  function strangers(run, before, open) {
+    const known = new Map([...before.sources, ...(open || [])].map((one) => [one.id, one]));
+    return (id) => (known.has(id) ? known.get(id).acted_by === null
+      : id.startsWith('cm_') && !run.context.offline);
+  }
+
+  // NOBODY is the cause of the findings on a point of such a comment.
+  const NOBODY = 'No note shows that a member clicked its comment, so a member decides each ' +
+    'change of the criteria.';
+
   // wordsFix checks a new fix point, named which, that has an output or an item: a fix that
   // changes the words of one criterion, which the build planner of plan-implementation changes with
   // a record of the change (`changes` of verbs/changes.cjs lists the criterion). It is the
   // route of a comment or a reply, whose id no version can link to: any other source has an
-  // id, and its change of a criterion is a criterion-change, which this run writes. The
+  // id, and its change of a criterion is a criterion-change, which this run writes. With
+  // stranger, the comment is one that no member clicked, and a member decides. The
   // criterion is live and planned as Tests: for a criterion that a demo checks, a record
   // opens it only with the record of its demo scenario (lib/criteria-limit.cjs), which this
   // route does not write, so a member decides that change in a question, as for one that a
   // member judges. On the Fast
   // track, a change of a criterion is outside. With no criteria to read, the check of the
   // item in points finds a wrong id.
-  function wordsFix(run, point, which, source, fast, others) {
+  function wordsFix(run, point, which, source, fast, others, stranger) {
     if (point.output !== 'acceptance-criteria' || point.item === undefined) {
       run.find(`Give ${which} the output acceptance-criteria and its item, or neither.\nA ` +
         'fix has both only when it changes, adds or removes one criterion: the item is ' +
@@ -161,6 +179,10 @@ module.exports = (lib) => {
     if (fast) {
       run.find(`Set the sort of ${which} to outside.\nThe run is on the Fast track, which ` +
         'changes no criteria: such a change is outside.');
+      return;
+    }
+    if (stranger) {
+      run.find(`Set the sort of ${which} to question.\n${NOBODY}`);
       return;
     }
     if (source && !source.id.startsWith('cm_')) {
@@ -219,7 +241,8 @@ module.exports = (lib) => {
   // track, a change of a criterion is Shape's work on Standard, also when the work item has
   // criteria from an earlier switch to Standard. A point of an earlier version stays as it is.
   // Outside a run the track is unknown, and the check takes either sort.
-  function members(run, point, which, source, added, others = []) {
+  // stranger is true for a point of a comment that no member clicked, as strangers finds it.
+  function members(run, point, which, source, added, others, stranger) {
     for (const key of ['output', 'item', 'question', 'criterion']) {
       if (point[key] !== undefined && !MEMBERS[point.sort].includes(key)) {
         run.find(`Remove ${key} from ${which}.\nA point of the sort ${point.sort} has none.`);
@@ -245,7 +268,7 @@ module.exports = (lib) => {
       return;
     }
     if (added && point.sort === 'fix' && words) {
-      wordsFix(run, point, which, source, fast, others);
+      wordsFix(run, point, which, source, fast, others, stranger);
     }
     if (added && point.sort === lib.OUTSIDE_SORT && track !== undefined && !fast) {
       run.find(`Set the sort of ${which} to fix, criterion-change or question.\nThe run is on ` +
@@ -261,7 +284,9 @@ module.exports = (lib) => {
           'acceptance criteria to change.');
       }
       // Only a note with an id of Qory Apiary can be the decision of a version.
-      if (source && source.id.startsWith('cm_')) {
+      if (added && stranger) {
+        run.find(`Set the sort of ${which} to question.\n${NOBODY}`);
+      } else if (source && source.id.startsWith('cm_')) {
         run.find(`Set the sort of ${which} to question, or to fix when it only changes the ` +
           'criteria.\nIts source is a comment with no id, so no version can link ' +
           'to it: the answer to the question is the link, and a fix needs none.');
@@ -302,6 +327,7 @@ module.exports = (lib) => {
     // beside returns the note that the person wrote beside the option of an answer source.
     const beside = (source) => (asks.get(source.id) || {}).note;
     const byId = new Map(data.sources.map((source) => [source.id, source]));
+    const stranger = strangers(run, before, open);
     const fresh = data.points.slice(before.points.length);
     const items = fresh.some((point) => point.output === 'acceptance-criteria' && point.item)
       ? criterionItems.read(run.context, 'main') : null;
@@ -324,7 +350,8 @@ module.exports = (lib) => {
           `${note ? ' or the note of its answer' : ''}.\nThe text of ${source.id}` +
           `${note ? ' and the note beside its option do' : ' does'} not contain the quote.`);
       }
-      members(run, point, which, source, place >= before.points.length, data.points);
+      members(run, point, which, source, place >= before.points.length, data.points,
+        stranger(point.source));
       if (point.question !== undefined) {
         if (asked.has(point.question)) run.find(`Give ${which} a question of no other point.`);
         asked.add(point.question);

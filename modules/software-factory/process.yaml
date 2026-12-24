@@ -1737,6 +1737,20 @@ artifact_types:
                 "minLength": 1,
                 "maxLength": 500
               },
+              "acted_by": {
+                "description": "Only on a comment on a change request: the member who clicked it, or null when no member did.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "$ref": "#/$defs/line",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "text": {
                 "type": "string",
                 "$ref": "https://qory.dev/contracts/harness/v1/primitives.schema.json#/$defs/text",
