@@ -15,7 +15,7 @@ check shows only a change that is still on disk.
 The only guard against such a change in this repository is the stop at the end of each
 check. The supervisor of the command stops its process group and, on Linux, each process
 with the mark of the check. So a process left running by accident does not change a file
-during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-15`).
+during a later check (`skills/running-a-software-workflow/lib/supervise.cjs:1-19`).
 
 Before the lock, `check-reviewer` of `write-acceptance-checks` reviews the checks and
 their commands, as `skills/checking-acceptance-checks/SKILL.md:26-92` lists. It reads
@@ -103,7 +103,7 @@ another folder of the run is the head of that folder when the checks were locked
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
   temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:635`),
   and a step container of qory in Verify. Each check runs once, with no rerun
-  (`skills/running-a-software-workflow/lib/runner.cjs:550-555`), and a check whose state
+  (`skills/running-a-software-workflow/lib/runner.cjs:576-581`), and a check whose state
   differs from the first run is a finding
   (`skills/running-a-software-workflow/verbs/run.cjs:1237-1248`).
 - The files that the second run keeps come from the Files of the build plan that the lock

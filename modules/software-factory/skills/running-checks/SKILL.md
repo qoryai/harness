@@ -243,8 +243,8 @@ each from 1 to 60. The script reads them from `--inputs`; a key in the `qory.yam
 checkout sets no limit.
 
 When `run targeted` stops at its limit, run it again with fewer files. Leave out each file
-that its lines list as passed. They list none when the output of the test tool does not show
-which files passed.
+that its lines list as passed. They list none when the test tool does not
+show which files passed.
 
 The two runs of `probe` share the limit of the targeted checks. When the probe exits 4 for
 time, probe a test file that runs faster, or raise `command_limits_minutes.targeted_checks`.

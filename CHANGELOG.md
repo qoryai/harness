@@ -4885,10 +4885,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `run targeted` that is stopped at its time limit asks for fewer files first: "Give run
   targeted fewer files, or raise command_limits_minutes.targeted_checks in qory.yaml." It
   then lists the files whose tests all passed before the stop, under "Leave out these files:
-  each test passed before the stop." The new member `passed_file` of a `targeted` row of
-  `check-commands.json` matches the line of a tool for such a file; `vitest` has it. For a
-  tool whose output does not show which files passed, such as Playwright, it lists none.
-  Before, the first line said to make the command faster. A run of one file still says so.
+  each test passed before the stop." Two new members of a `targeted` row of
+  `check-commands.json` say how a tool shows them. With `unrun_listed`, which `playwright` has,
+  the stop sends `SIGINT` first and waits up to 5 seconds for the result file, which lists the
+  tests that did not run as skipped. With `passed_file`, which `vitest` has, a pattern matches
+  the line that the tool prints for such a file. For a tool with neither, it lists none. Before, the first line said to make the command faster. A run of one file still says so.
 - `run targeted`, `run locked`, `run lint`, `run types` and `run build` exit 0 when the
   workflow expects that they run nothing, because Verify runs the locked checks first. Their
   last line is "Ran no check, so nothing passed or failed.", and they write no record. Before,

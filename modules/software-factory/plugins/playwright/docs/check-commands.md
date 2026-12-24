@@ -41,11 +41,18 @@ The command sets the reporters and the result file, so the project needs no chan
   tests there, in place of `test-results/` beside the config. So a run adds no untracked
   `test-results/` folder to the checkout.
 
+## A run that is stopped at its limit
+
+The rows have `unrun_listed`. On `SIGINT`, Playwright ends the run and writes the result file,
+with each test that did not run as `<skipped>`. So the stop sends `SIGINT` first, and the finding
+lists the files whose tests all passed. Versions 1.44.0 and 1.66.1 did so with one worker and
+with several. On `SIGTERM`, Playwright writes no result file. It writes none either when the
+hooks of the tests take more than 5 seconds after `SIGINT`: `SIGTERM` comes then, and the finding
+lists no file. Version 1.30.0 writes the title of the test into the `classname`, so the finding
+lists no file.
+
 ## Limits
 
-- A run that is stopped at its limit lists no passed file: the rows have no `passed_file`.
-  The `list` reporter prints a line per test and none per file. The runner of Playwright
-  1.66.1 ends a run early, with its reports, on `SIGINT` only, and the stop sends `SIGTERM`.
 - A repository whose Vitest tests are named `*.spec.ts` gets them run by the `playwright`
   row. One whose Playwright tests are named `*.test.ts` gets them run by the `vitest` row.
   Rename such files to fit the `tests` of their tool.
@@ -63,5 +70,5 @@ The command sets the reporters and the result file, so the project needs no chan
   `file`, `run targeted` takes the file from the `classname`: the one path of the run that
   ends in it. When no path or more than one path ends in it, no failed test of the run runs
   once more alone. Code: `modules/software-factory/result-readers/lib/junit.cjs:175-176`,
-  and lines 442-448 and 477-479 of
+  and lines 444-450 and 503-505 of
   `modules/software-factory/skills/running-a-software-workflow/lib/runner.cjs`.

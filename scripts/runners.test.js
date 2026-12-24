@@ -1021,6 +1021,79 @@ test('run targeted: a run stopped at its limit names each file whose tests all p
   assert.deepEqual(stopped(`${command} --bail=1`).lines.slice(0, -2), fewer);
 });
 
+test('run targeted: a tool that lists its unrun tests stops with SIGINT and names the files that passed', () => {
+  // npx here writes, on SIGINT, the result file that Playwright 1.66.1 writes: a test that did
+  // not run is skipped. Catches: a file with an unrun test, a skipped test or a failed test named
+  // as passed; a result file that the run did not write; SIGINT for a tool whose row does not say
+  // that it lists unrun tests; and a process that ignores SIGINT and outlives the call.
+  const rowOf = (name) => JSON.parse(fs.readFileSync(path.join(composed.folderOf(name),
+    'check-commands.json'), 'utf8')).find((row) => row.when.includes('package-lock.json'));
+  const result = rowOf('playwright').result.file;
+  const files = ['a', 'b', 'c', 'd', 'e'].map((name) => `tests/${name}.spec.ts`);
+  const suite = (name, ...states) => `<testsuite tests="${states.length}">${states.map((state, at) =>
+    `<testcase name="${name}${at}" classname="${name}.spec.ts">${state}</testcase>`).join('')}</testsuite>`;
+  const xml = `<testsuites>${[suite('a', '', ''), suite('b', '', '<skipped/>'), suite('c', '<skipped/>'),
+    suite('d', '', '<failure message="x"/>'), suite('e', '')].join('')}</testsuites>`;
+  const stopped = (onInt, { name = 'playwright', given = files, before = null } = {}) => {
+    const dir = checkout(PLAN({ targeted: `| targeted | \`${rowOf(name).command}\` | \`**\` | ` +
+      `\`${result}\` | junit | none | module: ${name} |` }));
+    const pid = path.join(tmp, `npx-${count}`);
+    if (before) write(dir, result, before);
+    write(dir, 'result.xml', xml);
+    write(dir, 'npx.js', `const fs = require('fs');
+      fs.writeFileSync(${JSON.stringify(pid)}, String(process.pid));
+      const save = () => { fs.mkdirSync(${JSON.stringify(path.dirname(result))}, { recursive: true });
+        fs.copyFileSync('result.xml', ${JSON.stringify(result)}); };
+      process.on('SIGINT', () => { ${onInt} });
+      setInterval(() => {}, 1000);\n`);
+    write(dir, 'bin/npx', '#!/bin/sh\nexec node npx.js\n');
+    fs.chmodSync(path.join(dir, 'bin/npx'), 0o755);
+    const started = Date.now();
+    const got = call(dir, ['run', 'targeted', ...given], { minuteMs: 300,
+      env: { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` } });
+    assert.equal(got.status, 1, got.out);
+    assert.ok(!alive(Number(fs.readFileSync(pid, 'utf8'))), 'the tool outlived the call');
+    return { lines: got.lines.slice(0, -2), ms: Date.now() - started };
+  };
+  const fewer = ['Give run targeted fewer files, or raise command_limits_minutes.targeted_checks ' +
+    'in qory.yaml.', '  It ran past its limit of 5 minutes and was stopped.'];
+  assert.deepEqual(stopped('save(); process.exit(130);').lines, [...fewer, '  Leave out these ' +
+    'files: each test passed before the stop.', '  "tests/a.spec.ts"', '  "tests/e.spec.ts"']);
+  // With each file passed, no file is left for the next run.
+  assert.deepEqual(stopped('save(); process.exit(130);', { given: [files[0], files[4]] }).lines, fewer);
+  // The result file of an earlier run shows nothing of this one.
+  assert.deepEqual(stopped('process.exit(130);', { before: xml }).lines, fewer);
+  assert.deepEqual(stopped('save(); process.exit(130);', { name: 'vitest' }).lines, fewer);
+  const deaf = stopped('');
+  assert.deepEqual(deaf.lines, fewer);
+  assert.ok(deaf.ms < 12000, `the stop took ${deaf.ms} ms`);
+});
+
+test('run targeted: a shell that ends on SIGINT leaves the test tool time to write its result', () => {
+  // yarn 1 ends at once on SIGINT, and Playwright below it writes its result file later. Catches:
+  // a stop of the group as soon as the first process ends.
+  const row = JSON.parse(fs.readFileSync(path.join(composed.folderOf('playwright'),
+    'check-commands.json'), 'utf8')).find((one) => one.when.includes('yarn.lock'));
+  const dir = checkout(PLAN({ targeted: `| targeted | \`${row.command}\` | \`**\` | ` +
+    `\`${row.result.file}\` | junit | none | module: playwright |` }));
+  write(dir, 'tool.js', `const fs = require('fs');
+    process.on('SIGINT', () => setTimeout(() => {
+      fs.mkdirSync(${JSON.stringify(path.dirname(row.result.file))}, { recursive: true });
+      fs.writeFileSync(${JSON.stringify(row.result.file)}, '<testsuite tests="2"><testcase name="a" ' +
+        'classname="tests/a.spec.ts"/><testcase name="b" classname="tests/b.spec.ts"><skipped/></testcase></testsuite>');
+      process.exit(130);
+    }, 1000));
+    setInterval(() => {}, 1000);\n`);
+  write(dir, 'bin/yarn', `#!/usr/bin/env node
+    require('child_process').spawn('node', ['tool.js'], { stdio: 'inherit' });
+    process.on('SIGINT', () => process.exit(130));\n`);
+  fs.chmodSync(path.join(dir, 'bin/yarn'), 0o755);
+  const got = call(dir, ['run', 'targeted', 'tests/a.spec.ts', 'tests/b.spec.ts'], { minuteMs: 300,
+    env: { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}` } });
+  assert.deepEqual(got.lines.slice(2, -2), ['  Leave out this file: each test passed before the stop.',
+    '  "tests/a.spec.ts"'], got.out);
+});
+
 test('run and probe: at the limit of 60 minutes, a timeout gives a step other than a higher limit', () => {
   const dir = checkout();
   const most = inputsFile(commandsIn(LINT, { targeted_checks: 60, fast_checks: 60 }));
