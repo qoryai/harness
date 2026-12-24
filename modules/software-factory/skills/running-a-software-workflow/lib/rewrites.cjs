@@ -51,8 +51,9 @@ const OWN_KINDS = require('../change-kinds.json');
 const FOLDER = path.join('.reports', 'rewrites');
 // A criterion id in a text.
 const ID = /(?<![\w-])ac-[1-9][0-9]*(?![\w-])/gi;
-// Words in double quotes, to the end of the text when the last quote has no pair.
-const QUOTED = /["\u201c\u201d][^"\u201c\u201d]*(?:["\u201c\u201d]|$)/g;
+// Words in double quotes, to the end of the text when the last quote has no pair. Straight and
+// curly quotes pair only with their own kind, since the quoted words can have the other.
+const QUOTED = /"[^"]*(?:"|$)|\u201c[^\u201d]*(?:\u201d|$)/g;
 // The file of the open findings that qory writes beside inputs.json.
 const OPEN = 'open-findings.json';
 
