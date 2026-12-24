@@ -3180,9 +3180,8 @@ test('in change mode, the skill passes the writer the changed Tests criteria onl
   says(order, '"Causes of the run:" with the "Fix first:" lines under it');
   // Catches: a writer that judges a check by a finding cut to one line.
   says(order, 'With "Causes of the run:", run `<skill folder>/checks.cjs findings open ' +
-    '<in>/open-findings.json` once, and give below the line of each finding its `Problem:` ' +
-    'and `Proof:` lines.');
-  says(oneLine(WORKFLOW), '`<inputs>` is the input file, and `<in>` its folder.');
+    '<file>` once, with `open-findings.json` in the folder of `<inputs>` as `<file>`, and give ' +
+    'below the line of each finding its `Problem:` and `Proof:` lines.');
   const run = oneLine(section(WORKFLOW, 'The run on the start commit'));
   says(run, 'In change mode, run `<skill folder>/checks.cjs run locked <criterion>... ' +
     '--inputs <inputs>` with the criteria of "Checks to write:" instead');
