@@ -245,7 +245,9 @@ Otherwise start no writer, and end: for "Ask a member", as "Locked files" of
 step 8 lists; for "Keep acceptance-lock version", as "No criterion changed" lists; for any
 other line, as "Failures" lists. When the run is alone, run `<qory> run verdict passed`, and
 end with "No criterion changed. The plan's test command changed, so the run locked the
-checks again with it." Under a higher workflow, return that line as the report.
+checks again with it.", or after "Commands to lock again: app start." with "No criterion
+changed. The run locked the checks again with the app's new start command." Under a higher
+workflow, return that line as the report.
 
 ## No check to write
 
