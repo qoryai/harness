@@ -181,6 +181,8 @@ const COMMENT_CASES = [
   ['tsx-jsximportsource-lower', { 'a.tsx': '/** note */\nconst e = <div/>;\n' }, { 'a.tsx': '/** @jsximportsource preact */\nconst e = <div/>;\n' }, 1],
   ['ts-expect-error-spacing', { 'a.ts': `//note\n${E}` }, { 'a.ts': `//    @ts-expect-error\n${E}` }, 1],
   ['ts-expect-error-block', { 'a.ts': `/* note */\n${E}` }, { 'a.ts': `/* @ts-expect-error */\n${E}` }, 1],
+  ['vitest-environment', { 'a.test.ts': `// @vitest-environment jsdom\n${E}` }, { 'a.test.ts': `// @vitest-environment node\n${E}` }, 1],
+  ['jest-environment', { 'a.test.ts': `/** @jest-environment jsdom */\n${E}` }, { 'a.test.ts': `/** @jest-environment node */\n${E}` }, 1],
   ['ts-ignore-comment-text', { 'a.ts': `// @ts-ignore old\n${E}` }, { 'a.ts': `// @ts-ignore new reason\n${E}` }, 1],
   ['ts-triple-slash', { 'a.ts': '/// <reference path="b.ts" />\nlet x=1;\n' }, { 'a.ts': '/// <reference path="c.ts" />\nlet x=1;\n' }, 1],
   ['ts-join-tokens', { 'a.ts': 'let y = a/**/-/**/-b;\n' }, { 'a.ts': 'let y = a-/**/-b;\n' }, 0],

@@ -1946,7 +1946,7 @@ function sharing(checks, given) {
   // round writes the files of changes over those of lock 1, locks them again after Verify ran
   // lock 1, and returns the ids that check questions and end ask a record for. frozen are
   // files that an earlier session of the round committed.
-  return (changes, { frozen = {} } = {}) => {
+  return (changes, { frozen = {}, qory: more = {} } = {}) => {
     git(w.repo, w.env, 'checkout', '-q', '--detach', base);
     fs.rmSync(path.join(w.store, 'acceptance-lock', 'main', 'v2'),
       { recursive: true, force: true });
@@ -1969,7 +1969,11 @@ function sharing(checks, given) {
     clock(w, '2026-11-18T12:00:00Z');
     listVersion(path.join(w.store, 'index.json'), 'acceptance-lock', 2, 'run-0', text);
     verify(w, '2026-11-18T11:00:00Z');
-    const next = { ...w, artifacts: fresh('artifacts') };
+    const next = { ...w, artifacts: fresh('artifacts'), inputs: path.join(fresh('in'),
+      'inputs.json') };
+    const inputs = JSON.parse(fs.readFileSync(w.inputs, 'utf8'));
+    fs.writeFileSync(next.inputs, JSON.stringify({ ...inputs,
+      qory: { ...inputs.qory, ...more, run_id: 'run-0' } }));
     const call = session(next);
     assert.equal(qory(next, call, 'artifact', 'pull').status, 0);
     const draft = path.join(next.artifacts, 'questions.json');
@@ -2056,7 +2060,7 @@ test('another check file that changed counts only when the shared file names it'
   // A changed file beside them that is no check counts, as before.
   assert.deepEqual(round({ [file]: next, 'tests/rows.cjs': 'module.exports = 1;\n' }),
     ['ac-1', 'ac-2']);
-  // So does the header comment: a line of it can be a directive of the test tool.
+  // So does the header comment on a machine with no parser packages: no proof, so it asks.
   assert.deepEqual(round({ [file]: next.replace('format 2.5.2 (', 'format 2.5.3 (') }),
     ['ac-1', 'ac-2']);
   // The shared file takes code from the other check.
@@ -2064,6 +2068,32 @@ test('another check file that changed counts only when the shared file names it'
   assert.deepEqual(grouped(file, uses(GROUPED))({ [file]: uses(next),
     [FOOTER_FILE]: FOOTER_NEXT }), ['ac-3', 'ac-1', 'ac-2']);
 });
+
+const PARSERS = process.env.PROOF_TEST_PARSERS || '/opt/qory/parsers/node_modules';
+const NO_PARSERS = fs.existsSync(path.join(PARSERS, 'typescript', 'package.json')) ? false
+  : 'the parsers are not installed';
+
+test('a changed comment of the header needs no record for ac-2, and a directive does',
+  { skip: NO_PARSERS }, () => {
+    // Catches: a record asked for ac-2 because the header comment names both criteria, and no
+    // record for a comment that the test tool reads.
+    const file = 'tests/lines.check.cjs';
+    const packages = { qory: { parsers_path: PARSERS } };
+    const next = GROUPED.replaceAll('2.5.2', '2.5.3');
+    const round = grouped(file);
+    assert.deepEqual(round({ [file]: next, [FOOTER_FILE]: FOOTER_NEXT }, packages),
+      ['ac-3', 'ac-1']);
+    const all = ['ac-1', 'ac-2'];
+    for (const line of ['// @vitest-environment jsdom', '/** @jest-environment jsdom */',
+      '// @ts-nocheck']) {
+      assert.deepEqual(round({ [file]: `${line}\n${next}` }, packages), all, line);
+    }
+    // Code beside the comment, and a rest that does not parse.
+    assert.deepEqual(round({ [file]: next.replace('const tests = []', 'const tests = [1]') },
+      packages), all);
+    assert.deepEqual(round({ [file]: next.replace('const tests = []', 'const tests = [') },
+      packages), all);
+  });
 
 // CLEAN is a report of check-reviewer with no finding, and wrongCheck one with a blocking
 // finding on quote.

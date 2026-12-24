@@ -3,8 +3,9 @@
 // check file and no test names, and a result has the names of tests and no code, so the only
 // link from a criterion to its tests is their title, which starts with its id ("AC-4: each
 // ..."), as writing-acceptance-checks asks. The tests of other criteria are cut out as text, for
-// any language. The rest counts with its comments, which can hold a directive of the test tool.
-// Every doubt counts as changed, so that no change of a check goes unrecorded.
+// any language. A change of comments alone in the rest is no change, as the proof of the kind "a
+// comment" of the fast track shows it (lib/proof-parsers.cjs). Every doubt counts as changed, so
+// that no change of a check goes unrecorded.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -107,6 +108,8 @@ function sharedText(text, id) {
 
 // The factory takes the library of the core checks.
 module.exports = (lib) => {
+  const parsers = require('./proof-parsers.cjs')(lib);
+
   // support returns the files, other than file, that can change what the tests of file check
   // and that differ between the lock data old and now: each file in the folder of file, but a
   // file that the Files cells of the build plan name (put_back.keep), and each file that a
@@ -131,6 +134,26 @@ module.exports = (lib) => {
       (!checks.has(one) || named(one)));
   }
 
+  // sameCode reports whether before and after, two texts of file, differ in comments alone, by
+  // the parser plugin of the file, which keeps a directive such as `// @vitest-environment` as
+  // code. A file that no plugin reads or that does not parse, and a package that the machine
+  // lacks, tell nothing.
+  function sameCode(io, file, before, after) {
+    if (before === after) return true;
+    const mode = 'comment';
+    const list = parsers.plugins(io.plugin);
+    const { dir, grammars } = parsers.folders(io.env);
+    const given = { dir, env: io.env, programs: new Map() };
+    const { languages } = parsers.grammarsOf(list, mode, grammars);
+    const chosen = parsers.pluginFor(list, file, mode, false, languages);
+    if (!chosen || parsers.missing(chosen.plugin, chosen.variant, given, chosen.grammar)) {
+      return false;
+    }
+    return !parsers.change({ ...chosen, mode, before: Buffer.from(before),
+      after: Buffer.from(after), data: parsers.dataOf(chosen.plugin, mode, null), given,
+      deadline: io.until }).length;
+  }
+
   // textOf returns the text of the file of check in the commit of the lock data, or null when
   // the checkout lacks it, it has other bytes than the lock, or it is no valid UTF-8.
   function textOf(io, data, check) {
@@ -143,8 +166,9 @@ module.exports = (lib) => {
   }
 
   // sameTests reports whether check, of the lock data now, checks its criterion with the
-  // tests of was, a check of the lock data old: only tests of other criteria changed in their
-  // file. A file of a further repository, and a commit that the checkout lacks, tell nothing.
+  // tests of was, a check of the lock data old: only tests of other criteria and comments
+  // changed in their file. A file of a further repository, and a commit that the checkout
+  // lacks, tell nothing.
   function sameTests(io, old, now, was, check) {
     const [before, after] = [spelled(was), spelled(check)];
     if (after.repository !== undefined || !git.COMMIT.test(String(old.commit)) ||
@@ -154,9 +178,10 @@ module.exports = (lib) => {
     if (texts.includes(null)) return false;
     const id = String(check.criterion).toLowerCase();
     const [shared, later] = texts.map((text) => sharedText(text, id));
-    if (shared === null || shared !== later) return false;
+    if (shared === null || later === null) return false;
     try {
-      return !support(io, old, now, after.path, texts).length;
+      return !support(io, old, now, after.path, texts).length &&
+        sameCode(io, after.path, shared, later);
     } catch (error) {
       if (error instanceof lib.Missing) return false;
       throw error;

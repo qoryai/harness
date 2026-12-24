@@ -4886,8 +4886,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   in the check file that they share. The end check compared the hash of the file, so the run
   told a member of a change that nobody had made. It compares the tests whose title starts
   with the id of the criterion, and the shared code of the file. When it cannot tell, such as
-  after a change of a helper or of a comment outside a test, it still asks for the record.
+  after a change of a helper, it still asks for the record. A change of a comment outside a
+  test counts only without the parser packages, or when the comment is a directive.
   Another check file that changed counts only when the shared file names it.
+- The proof of the kind "a comment" of the fast track refuses a changed `@vitest-environment`
+  or `@jest-environment`, which it passed as a comment although it changes how the tests run.
 - `check questions` finds a changed check and a criterion already met that have no record, so
   the session records them before the review. Before, only the end check did, after the
   verdict.
