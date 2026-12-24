@@ -10,8 +10,10 @@
 //   takes the PNG <name>-step-<N>.png of the page after each step, without the marks, and
 //   finish returns them as files.
 // - pictures: the PNG <name>-step-<N>.png of the page after each step.
-// - pages: with widths, the PNG pages-<N>-<width>.png of the page after each step, at each
-//   width, then at the width of the window again.
+// - pages: with widths, the PNG pages-<N>-<width>.png of the whole page after each step, from
+//   its top to its end, at each width, then at the width of the window again. A page whose HTTP
+//   status is REFUSED or more gets no picture and no number <N>: finish returns it in refused,
+//   as { step, status }.
 // A capture throws for a file that cannot be written, or for a page that cannot take a picture.
 // Use diskFault to tell the first from the second.
 'use strict';
@@ -30,6 +32,7 @@ const PAGES_FILE = 'pages.json';
 const SCREENSHOT_MOST_FILES = 10;
 const MOST_PAGES = Math.floor(SCREENSHOT_MOST_FILES / PAGE_WIDTHS.length);
 const HOLD_MS = 1000;
+const REFUSED = 400;
 
 const frameName = (number) => `f${String(number).padStart(6, '0')}.jpg`;
 
@@ -84,21 +87,33 @@ async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
 
 function startPictures(page, dir, { kind, name: scenario, widths }) {
   const files = [];
+  const refused = [];
   return {
     async begin() {},
     async end(place) {
-      for (const width of kind === 'pages' ? widths : [WIDTH]) {
-        if (kind === 'pages') await page.resize(width);
-        const file = kind === 'pages' ? `pages-${place + 1}-${width}.png`
-          : `${scenario}-step-${place + 1}.png`;
+      if (kind !== 'pages') {
+        const file = `${scenario}-step-${place + 1}.png`;
         put(dir, file, await page.screenshot());
         files.push(file);
+        return;
       }
-      if (kind === 'pages') await page.resize(WIDTH);
+      const status = await page.status();
+      if (status >= REFUSED) {
+        refused.push({ step: place + 1, status });
+        return;
+      }
+      const number = place + 1 - refused.length;
+      for (const width of widths) {
+        await page.resize(width);
+        const file = `pages-${number}-${width}.png`;
+        put(dir, file, await page.screenshot('png', { whole: true }));
+        files.push(file);
+      }
+      await page.resize(WIDTH);
     },
     async stop() {},
     async finish() {
-      return { kind, files };
+      return { kind, files, ...(kind === 'pages' ? { refused } : {}) };
     },
   };
 }

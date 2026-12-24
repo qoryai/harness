@@ -81,10 +81,13 @@
 //                         with qory's line and "Kind: setup". With no step film, it exits 3
 //                         with the line of a build plan with no serve command.
 //   film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]
-//                         takes pictures of the pages that the paths open, for the two screen
-//                         reviewers and for the build report of the fast track:
-//                         pages-<N>-<width>.png in <folder>/.film/pages/ for the Nth path, at
-//                         the widths PAGE_WIDTHS of lib/capture.cjs. The setup of the first
+//                         takes pictures of the pages that the paths open, each from its top
+//                         to its end, for the two screen reviewers and for the build report of
+//                         the fast track: pages-<N>-<width>.png in <folder>/.film/pages/ for
+//                         the Nth path, at the widths PAGE_WIDTHS of lib/capture.cjs. A page
+//                         that answers with a status of 400 or more gets no picture and a line
+//                         with its path and status, and the others are numbered without it;
+//                         with no other, the call exits 1. The setup of the first
 //                         demo script that counts is the sign-in, if there is one. On the fast
 //                         track, which has no build plan, the serve row and the line "App
 //                         address: <url>" come from ## Commands of the approved proposal, and
@@ -99,6 +102,17 @@
 //                         artifact folder and .qory are left as they are. With --folder
 //                         <name>, on the fast track only, the app is that of ## Commands in
 //                         <name>, started in the checkout of that folder, which is put back.
+//   film pages --due --inputs <path> [--report <file>]
+//                         takes no picture, on the fast track only. Its first line has the
+//                         approved criteria with the check Demo or Person: "Picture due: ac-1,
+//                         ac-2." with no picture for the commit of HEAD, with a change that no
+//                         commit has, or with an open finding that asks for new pictures; or
+//                         "Pictured: ac-1, ac-2."; or "No criterion with the check Demo or
+//                         Person.". Its last line has the pages to film, "Pages: /orders
+//                         /settings" or "Pages: none" (pagesDue of lib/demo-evidence.cjs). It
+//                         reads the open-findings.json beside --inputs. --report is the report of
+//                         the developer in the running step. It pulls the build ledger, and with
+//                         it index.json.
 //
 // A call takes one scenario, and ends within CALL_MS of lib/budget.cjs, 585 s: the runner ends
 // within RUN_BUDGET_MS, 535 s, 15 s more at the latest, and the encode takes ENCODE_MS, 35 s.
@@ -283,6 +297,7 @@ module.exports = (lib) => {
     writeJson } = lib;
   const checks = require('../lib/preflight.cjs')(lib);
   const starts = startOf(lib);
+  const { pull } = lib.lockReader;
   const restorer = require('../lib/restore.cjs')(lib);
 
   // options returns { inputs, artifacts, folder, highlight, rest } of the arguments, each
@@ -1206,6 +1221,59 @@ module.exports = (lib) => {
     return one.status;
   }
 
+  // dueArgs returns { report } of the arguments of film pages --due after pages, or null for
+  // other arguments.
+  function dueArgs(given, args) {
+    const { value: report, rest } = takeValue(args, '--report');
+    return report !== null && rest.length === 1 && rest[0] === '--due' && given.inputs &&
+      given.artifacts === undefined && given.folder === undefined ? { report } : null;
+  }
+
+  // dueOf is film pages --due.
+  function dueOf(io, given, { report }) {
+    const verb = 'film pages';
+    if (starts.runTrack(io, verb) !== lib.TRACK_LISTS.track) {
+      throw new Missing('Give film pages --due only on the fast track.\nThe standard track ' +
+        'films its demo scenarios.');
+    }
+    const start = new Context(artifactFolder(starts.planIo(io, undefined,
+      starts.readStart(io.cwd, given.inputs, io.env))), 'check', io.home);
+    // A work item from before Explore wrote criteria on the fast track has none.
+    const launched = start.index && start.index.artifacts.some((one) =>
+      one.type === 'acceptance-criteria' && one.approved_version)
+      ? lib.launchCriteria(io, verb, 'any') : null;
+    const folders = ['.', ...starts.homeFolders(io, verb).map((one) => one.name)];
+    const changed = folders.some((name) => {
+      const work = git.checkout(Missing, { cwd: starts.homeFolder(io, name, verb).cwd,
+        env: io.env });
+      return work.changed.some((file) => !work.ignores.has(file));
+    });
+    const commit = git.head(git.top(Missing, io.cwd, io.env), io.env);
+    // A page outside the App address would fail the whole film. With no serve row or no
+    // address, film pages gives the cause.
+    let address = null;
+    try {
+      const serve = fastServe(io, given, verb);
+      if (serve) address = serve.url;
+    } catch (error) {
+      if (!(error instanceof Missing)) throw error;
+    }
+    const round = lib.readRound(path.resolve(io.cwd, given.inputs), io.registry().finding_kinds);
+    const context = new Context(pull(io, 'build-ledger', null, verb), 'check', io.home);
+    const { shown, due, paths } = lib.pagesDue(context, context, {
+      live: launched ? lib.liveIn(launched.text) : [], commit: changed ? null : commit,
+      report: report === undefined ? null
+        : readFile(path.resolve(io.cwd, report), 'the report of the developer'),
+      heads: starts.headsOf(io, verb), findings: round ? round.findings : [],
+      run: lib.runId(io, verb), inside: (page) => address === null || within(page, address) });
+    const ids = (list) => list.map((one) => one.id).join(', ');
+    io.out.write(due.length ? `Picture due: ${ids(due)}.\n`
+      : shown.length ? `Pictured: ${ids(shown)}.\n`
+        : 'No criterion with the check Demo or Person.\n');
+    io.print([], `Pages: ${paths.join(' ') || 'none'}`);
+    return 0;
+  }
+
   // pagesOf takes the pictures of the pages that paths open.
   function pagesOf(io, paths, given) {
     const root = artifactFolder(io);
@@ -1266,12 +1334,25 @@ module.exports = (lib) => {
         fs.rmSync(dir, { recursive: true, force: true });
         return failure(io, run, 'pictures of pages', 'film pages', restored);
       }
+      // A page that answers with an error is no proof: it has no picture and one line.
+      const refused = run.capture.refused || [];
+      const errors = refused.map((one) => `Check ${short(paths[one.step - 1], 50)} against the ` +
+        `app: it answered ${one.status}.`);
+      const taken = paths.filter((one, at) => !refused.some(({ step }) => step === at + 1));
+      if (!taken.length) {
+        fs.rmSync(dir, { recursive: true, force: true });
+        if (restored) errors.push(restored);
+        io.print(errors, 'Took no pictures of pages.');
+        return 1;
+      }
       // On the fast track, report-build --fast lists the pages of this file whose pictures
       // exist.
-      if (serve.fast) writeJson(path.join(dir, PAGES_FILE), { paths });
+      if (serve.fast) writeJson(path.join(dir, PAGES_FILE), { paths: taken });
       const took = `Took ${plural(run.capture.files.length, 'picture')} of ` +
-        `${plural(paths.length, 'page')} in ${path.join(FOLDER, 'pages')}/ at ` +
-        `${WIDTHS.join(', ')} px: pages-<N>-<width>.png is the Nth path.`;
+        `${plural(taken.length, 'page')} in ${path.join(FOLDER, 'pages')}/ at ` +
+        `${WIDTHS.join(', ')} px: pages-<N>-<width>.png is the Nth path` +
+        `${errors.length ? ` of ${taken.join(' ')}` : ''}.`;
+      io.out.write(errors.map((line) => `${line}\n`).join(''));
       if (restored) io.out.write(`${restored}\n`);
       io.print([], took);
       return 0;
@@ -1285,7 +1366,8 @@ module.exports = (lib) => {
         'film record <scenario> --review <file> [--media <N>] [--film]',
         'film record <scenario> --class <class> --cause <text> [--step <N>]',
         'film steps [--highlight <colour>]', 'film result <scenario>',
-        'film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]'],
+        'film pages <path>... [--inputs <path> [--folder <name>]] [--artifacts <folder>]',
+        'film pages --due --inputs <path> [--report <file>]'],
       args: (io, what, rest) => {
         const given = options([what, ...rest].filter((one) => one !== undefined));
         if (given.problem) return given.problem;
@@ -1293,6 +1375,10 @@ module.exports = (lib) => {
         if (given.highlight !== undefined && first !== 'steps') return USAGE;
         if (given.film && !(given.rest.length === 1 && ID.test(first)) && first !== 'record') {
           return USAGE;
+        }
+        if (first === 'pages' && paths.includes('--due')) {
+          return dueArgs(given, paths) ? null
+            : 'Give film pages --due only --inputs and --report, each once, with a path.';
         }
         if (first === 'pages' ? paths.length > 0 : given.rest.length === 1 && ID.test(first)) {
           return null;
@@ -1317,6 +1403,9 @@ module.exports = (lib) => {
         if (first === 'result') return resultOf(io, paths[0]);
         if (first === 'record') {
           return recordOf(io, paths[0], { ...recordOptions(paths.slice(1)), film: given.film });
+        }
+        if (first === 'pages' && paths.includes('--due')) {
+          return dueOf(io, given, dueArgs(given, paths));
         }
         return first === 'pages' ? pagesOf(io, paths, given) : filmOf(io, first, given);
       },

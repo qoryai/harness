@@ -401,7 +401,8 @@ test('each agent of Verify is an agent of the session: it writes <reports>/<agen
     assert.ok(!/in your prompt|in the prompt|from the prompt/.test(flat),
       `${name} reads the prompt`);
     assert.ok(flat.includes('The prompt contains the path of the input file, and for a work ' +
-      'item with no acceptance criteria, the lines of that item.'), name);
+      'item with no acceptance criteria, the lines of that item, or the line "No criterion ' +
+      'with the check Tests." Read `qory.review_session`'), name);
     assert.ok(flat.includes('Write it once, as your last step, at `<reports>/' + name + '.json`'),
       name);
     assert.ok(flat.includes('The working folder is empty; read the change in the read-only ' +
@@ -2261,6 +2262,54 @@ test('matrix --no-lock: criteria with a check Tests have a lock, so it asks for 
   }
 });
 
+// The line that the two reviewers of a verification get, as matrix --tests prints it.
+const NO_TESTS = 'No criterion with the check Tests.';
+
+test('matrix --tests prints the line for the reviewers only with no criterion of a locked check',
+  () => {
+  for (const wk of [work({ ...noSteps, served: unlocked }), fastWork()]) {
+    const got = call(wk, ['matrix', '--tests']);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.deepEqual(got.lines, [NO_TESTS]);
+    assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+  }
+  // One criterion with that check gives another line, with and without the lock's results.
+  for (const options of [{}, noSteps]) {
+    const got = call(work(options), ['matrix', '--tests']);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.deepEqual(got.lines, ['ac-4 has the check Tests.']);
+  }
+  // Criteria that cannot be read give no line.
+  const lost = work({ ...noSteps, served: (store) => fs.rmSync(path.join(store,
+    'acceptance-criteria'), { recursive: true }) });
+  const got = call(lost, ['matrix', '--tests']);
+  assert.equal(got.status, 3, got.out + got.err);
+  assert.ok(!got.out.includes(NO_TESTS));
+  assert.equal(call(lost, ['matrix', '--tests', '1']).status, 2);
+});
+
+test('the reviewers of a verification go on with no lock only with the line of the script', () => {
+  const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
+  const review = flat('skills', 'workflow-review-verification', 'SKILL.md');
+  assert.ok(review.includes(`else the line "${NO_TESTS}" when step 1 prints it, else nothing.`));
+  assert.ok(review.includes('also run `<skill folder>/checks.cjs matrix --tests`'));
+  for (const name of ['tamper-reviewer', 'verification-reviewer']) {
+    const text = flat('agents', `${name}.md`);
+    const at = text.indexOf('These cases are no reason to stop');
+    assert.ok(text.slice(at).includes(`"${NO_TESTS}"`), name);
+    // Without the line, a lock or a step result that is missing still stops the review.
+    assert.ok(!text.slice(text.indexOf('## Stop conditions'), at).includes(NO_TESTS), name);
+  }
+  assert.ok(flat('skills', 'checking-tampering', 'SKILL.md').includes(`With a line "${NO_TESTS}" ` +
+    'there is neither too: do only steps 6, 7 and 8.'));
+  const judging = flat('skills', 'judging-criteria', 'SKILL.md');
+  assert.ok(judging.includes(`With a line "${NO_TESTS}" in the prompt, there is no lock: read ` +
+    'none, and compare `criteria_version` with the `number` of the approved version of the ' +
+    'criteria.'));
+  // The pictures of Build are in the snapshot of the launch, as the matrix names them.
+  assert.ok(judging.includes('open it at `<start>/screenshot/pages/v<N>/<file>`'));
+});
+
 test('matrix --no-lock: criteria with no check Tests get their state with no lock', () => {
   const wk = work({ ...noSteps, served: unlocked, evidence: DEMO_1 });
   const got = noLock(wk);
@@ -2452,7 +2501,8 @@ test('with no lock, Verify runs matrix --no-lock; the fast track writes its crit
     'Skip steps 3 to 5, and in step 6 run `<skill folder>/checks.cjs matrix --no-lock`');
   inOrder(read('skills', 'workflow-review-verification', 'SKILL.md'),
     'or with no lock the approved version of `acceptance-criteria` there',
-    'a missing `qory.step_results` is no reason to end in step 2 either');
+    'With the line "No criterion with the check Tests.", a missing `qory.step_results` is no ' +
+    'reason to end in step 2 either');
   inOrder(read('skills', 'workflow-implement-fast-track', 'SKILL.md'),
     '`--pushed screenshot/pages/<N>`, with the version that the push printed');
   inOrder(read('skills', 'workflow-analyze-request', 'SKILL.md'),
@@ -2626,6 +2676,7 @@ test('review-verification: its name, its sections, short lines and the skills it
 test('review-verification: no review session or no step results starts nothing', () => {
   const steps = section(REVIEW, 'The order of the run');
   inOrder(steps, '1. Pull, then run `<qory> work-item show`', '`<skill folder>/checks.cjs resume`',
+    'For a work item with acceptance criteria, also run `<skill folder>/checks.cjs matrix --tests`.',
     '2. When the input file has no `qory.review_session`',
     '3. Do "The reviewers", then "The round".');
   assert.ok(oneLine(steps).includes('`qory.step_results` or `qory.start_artifacts` is missing, ' +
@@ -2648,7 +2699,7 @@ test('review-verification: no lock --verify, no write, no push and no verdict', 
   // Catches: a step that runs lock --verify in the copy of the commit, which has no git folder,
   // and a text that says the review checks the lock.
   assert.doesNotMatch(REVIEW, /lock --verify|acceptance lock|locked files? differ/);
-  assert.doesNotMatch(REVIEW, /run locked|checks\.cjs matrix|artifact push/);
+  assert.doesNotMatch(REVIEW, /run locked|checks\.cjs matrix (?!--tests)|artifact push/);
   assert.doesNotMatch(REVIEW, /<qory> run verdict/);
   assert.ok(oneLine(REVIEW).includes('It changes no file, pushes no artifact and records no ' +
     'verdict.'));
@@ -3225,7 +3276,7 @@ test('the texts of Verify take a work item with no acceptance criteria, and no o
   assert.ok(order.includes('"The work item has no acceptance lock, so the change was not ' +
     'verified."'));
   const review = oneLine(REVIEW);
-  for (const phrase of [lines, 'a missing `qory.step_results` is no reason to end in step 2, ' +
+  for (const phrase of [lines.replace(', else nothing.', ', else'), 'a missing `qory.step_results` is no reason to end in step 2, ' +
     'and no `criteria_version` is compared: the work item has no lock.',
   'Pass each reviewer `<inputs>` and `<lines>`, and nothing else.']) {
     assert.ok(review.includes(phrase), phrase);

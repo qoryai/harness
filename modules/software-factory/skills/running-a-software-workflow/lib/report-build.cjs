@@ -709,6 +709,6 @@ module.exports = (lib) => {
   return { BUILD_REPORT_FILE: FILE, NOT_SENT, answered, escalation,
     escalationTitle,
     gatherReport: gather, leftOut, newOutside, picturedPages, readLedger, readRecords, renderFast,
-    renderReport: render,
+    readRound, renderReport: render,
     repliesText, splitReport: split, whyHeading };
 };

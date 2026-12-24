@@ -758,17 +758,35 @@ class Page {
       { width, height: this.height, deviceScaleFactor: 1, mobile: false });
   }
 
-  // screenshot returns the PNG, or with format jpeg the JPEG, of the window of the page, as a
-  // Buffer. The marks of a film show only with marks true, as in a frame of the film.
-  // shortcut: the film can have a frame without the marks while a picture is taken; replace
-  // when a reviewer reports the flicker.
-  async screenshot(format = 'png', { marks = false } = {}) {
+  // status returns the HTTP status of the document that the page shows, or 0 when the browser
+  // gives none.
+  async status() {
+    return Number(await this.evaluate(
+      '(performance.getEntriesByType("navigation")[0] || {}).responseStatus')) || 0;
+  }
+
+  // whole returns the parameters of Page.captureScreenshot for the page from its top to its
+  // end, also below the window, at the width of the window.
+  async whole() {
+    const { cssContentSize: size, cssLayoutViewport: view } =
+      await this.send('Page.getLayoutMetrics');
+    const width = await this.evaluate('window.innerWidth');
+    return { captureBeyondViewport: true, clip: { x: 0, y: 0, width,
+      height: Math.max(view.clientHeight, Math.ceil(size.height)), scale: 1 } };
+  }
+
+  // screenshot returns the PNG, or with format jpeg the JPEG, of the window of the page, or
+  // with whole true of the whole page, as a Buffer. The marks of a film show only with marks
+  // true, as in a frame of the film. shortcut: the film can have a frame without the marks
+  // while a picture is taken; replace when a reviewer reports the flicker.
+  async screenshot(format = 'png', { marks = false, whole = false } = {}) {
     const hide = Boolean(this.marks) && !marks;
     const shown = (value) => this.evaluate(`(${MARKS})(...${JSON.stringify(
       [0, 0, null, null, false, value])})`).catch(() => {});
     if (hide) await shown(false);
     try {
-      const { data } = await this.send('Page.captureScreenshot', { format, quality: 80 });
+      const { data } = await this.send('Page.captureScreenshot',
+        { format, quality: 80, ...(whole ? await this.whole() : {}) });
       return Buffer.from(data, 'base64');
     } finally {
       if (hide) await shown(true);

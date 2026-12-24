@@ -105,8 +105,9 @@ const p03Text = (names) => 'The run could not sign in to the app: the workspace 
 // to the form of another origin, the port OTHER_PORT, /link and /framed show a link to it and
 // a frame of it, /clock shows "Start" and, 1.5 s after its load, "Done", /popup posts the
 // form to it in a new window, /popup-same opens /orders in a new window at the submit, /leak
-// sends the password as a host name of that port at the submit, and /alert shows the form
-// with an alert at its load and at each key. The other origin adds a line to the file
+// sends the password as a host name of that port at the submit, /alert shows the form with an
+// alert at its load and at each key, /long-<word> shows the word 3000 px down, and /gone
+// answers with 404. The other origin adds a line to the file
 // OTHER_LOG for each request.
 const APP = `
 const fs = require('fs');
@@ -137,8 +138,11 @@ http.createServer((req, res) => {
     res.end();
     return;
   }
-  res.writeHead(200, { 'content-type': 'text/html' });
-  if (req.url === '/link') res.end(page('<a id="go" href="' + other + '">Go</a>'));
+  res.writeHead(req.url === '/gone' ? 404 : 200, { 'content-type': 'text/html' });
+  if (req.url.startsWith('/long')) {
+    res.end(page('<div style="height: 3000px">Top</div><h1>' + req.url.slice(6) + '</h1>'));
+  }
+  else if (req.url === '/link') res.end(page('<a id="go" href="' + other + '">Go</a>'));
   else if (req.url === '/framed') res.end(page('<iframe src="' + other + '"></iframe>'));
   else if (req.url === '/popup-same') {
     res.end(form(false).replace('<form ', '<form onsubmit="event.preventDefault();' +
@@ -2556,6 +2560,33 @@ test('film pages: a picture of each page at each width, after the sign-in of the
     [360, 768, 1280]);
 });
 
+test('film pages: a picture shows the text below the window, and a page with an error status gets none', { skip: NO_BROWSER }, async () => {
+  const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
+  const done = call(['film', 'pages', '/gone', '/long-Old', '/long-New', '--artifacts',
+    here.plan], here.deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.deepEqual(done.out.trim().split('\n'), [
+    'Check "/gone" against the app: it answered 404.',
+    'Took 6 pictures of 2 pages in .film/pages/ at 360, 768, 1280 px: pages-<N>-<width>.png ' +
+      'is the Nth path of /long-Old /long-New.']);
+  const folder = path.join(here.root, '.film', 'pages');
+  assert.equal(fs.readdirSync(folder).length, 6);
+  for (const width of [360, 768, 1280]) {
+    const [old, next] = [1, 2].map((page) =>
+      fs.readFileSync(path.join(folder, `pages-${page}-${width}.png`)));
+    // The width and the height of a PNG are at bytes 16 to 23 of its header.
+    assert.equal(old.readUInt32BE(16), width);
+    assert.ok(old.readUInt32BE(20) > 3000);
+    // The two pages differ only in the word 3000 px down.
+    assert.notDeepEqual(old, next);
+  }
+  const gone = call(['film', 'pages', '/gone', '--artifacts', here.plan], here.deps);
+  assert.equal(gone.status, 1, gone.out + gone.err);
+  assert.deepEqual(gone.out.trim().split('\n'), [
+    'Check "/gone" against the app: it answered 404.', 'Took no pictures of pages.']);
+  assert.equal(fs.existsSync(folder), false);
+});
+
 test('film pages: a path outside the App address is refused before any run', async () => {
   const here = await filming([scenario('scenario-1', 'pictures', ...ORDERS)]);
   const plan = pinnedPlan(['App address: `http://127.0.0.1:41111/app`'], 'node app/server.cjs');
@@ -3003,9 +3034,9 @@ test('film: the captions have one cue per step, from the start of the step', () 
 
 // A page of the capture tests: it records what capture asks of it.
 function fakePage() {
-  const page = { calls: [], frame: null };
-  page.screenshot = async (format = 'png', { marks = false } = {}) => {
-    page.calls.push(`screenshot ${format}${marks ? ' marks' : ''}`);
+  const page = { calls: [], frame: null, status: async () => 200 };
+  page.screenshot = async (format = 'png', { marks = false, whole = false } = {}) => {
+    page.calls.push(`screenshot ${format}${marks ? ' marks' : ''}${whole ? ' whole' : ''}`);
     return Buffer.from(format);
   };
   page.showMarks = (colour) => { page.calls.push(`marks ${colour}`); };
@@ -3098,9 +3129,16 @@ test('capture: pictures take the page after each step, and pages at each width',
   const pages = await capture(wide, { kind: 'pages', dir: other, name: 'pages',
     widths: [360, 1280] });
   await pages.end(0);
-  assert.deepEqual(wide.calls, ['resize 360', 'screenshot png', 'resize 1280', 'screenshot png',
-    'resize 1280']);
-  assert.deepEqual((await pages.finish()).files, ['pages-1-360.png', 'pages-1-1280.png']);
+  assert.deepEqual(wide.calls, ['resize 360', 'screenshot png whole', 'resize 1280',
+    'screenshot png whole', 'resize 1280']);
+  // A page that answers with an error gets no picture, and the next one its number.
+  wide.status = async () => 404;
+  await pages.end(1);
+  wide.status = async () => 200;
+  await pages.end(2);
+  assert.deepEqual(await pages.finish(), { kind: 'pages', files: ['pages-1-360.png',
+    'pages-1-1280.png', 'pages-2-360.png', 'pages-2-1280.png'],
+  refused: [{ step: 2, status: 404 }] });
 });
 
 // serveHome writes inputs.json with qory in a new home, and returns the env of a session in it.

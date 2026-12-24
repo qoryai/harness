@@ -1577,22 +1577,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   lock lists. After the last of the 2 starts, which only the `starts` of those 2 shows, a
   review with only non-blocking findings ends the step `done` on the script as it was
   reviewed, with no fix, unless the session started again after a lost session. The tool
-  guard lets each of the two agents write only its report, and denies `.step-reports` to
-  every other call, also a copy or a move into a folder above the artifact folder of a
-  source that can have the name of the folder below, as for `.reports`, and of any source
-  with `cp --parents`, also as `--path` or a prefix from `--pa`, or with `rsync -R`,
-  `--relative` or `--files-from`, which write a source by its path. The limits, as for
-  `.reports`: an agent with a shell can write the report with a path that a variable,
-  `$( )`, a backquote or `eval` makes, with a script that a later call runs, with a path
-  that code joins from parts, with an archive that `tar`, `unzip` or `ditto` extracts, with
-  a copy of the sources that `find -exec` or `xargs` add, with a copy that the guard splits
-  at a redirect, as in `cp -R src/. /x 2>&1 /tmp`, with a copy of `.`, as in `cp -R . /tmp`,
-  with a copy with `-t` in a combined option, as in `cp -Rt /tmp stage/.` or
-  `cp -at /tmp stage/.`, with a copy by `ditto`, as in `ditto stage /tmp`, with a glob whose
-  wildcard matches a link, as in `cp x lin?/.step-report?/`, or with a copy by `gcp`, as in
-  `gcp --parents a/b /tmp`; and on Gemini CLI, Cursor and Copilot CLI any agent can write
-  it. Any edit after the review needs a new review, so `workflow-plan-implementation` fixes
-  no sentence after the last one. Every other kind of step ends as before.
+  guard lets each of the two agents write only its report. Any edit after the
+  review needs a new review, so `workflow-plan-implementation` fixes no sentence after the
+  last one. Every other kind of step ends as before.
 - The end check of a Build write session that ends without `points.json` stops the end while
   a checkout of `qory.start_commits` has a change that no commit contains, so that the full
   suite and the review run on committed work. A session counts when `qory.outputs` has
@@ -4908,7 +4895,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Code, and `apply_patch`, `Bash` and `spawn_agent` on Codex.
 
 - Guards and limits that no run needed: the tool guard's rules for review, reviewer and hook
-  sessions, `verification.json`, `.reports/matrix-record.json` and `.step-reports/`; the
+  sessions, `verification.json` and `.reports/matrix-record.json`; the
   glob, brace, `~` and link reading of the guard of `.reports/`; and the ledger's caps on
   rows, escalations, replays, `--attempt` and `--pushed`.
 - Checks of prose that no program reads: of a spec, its sections, `Rule`, `Today`, `After`
@@ -4972,6 +4959,16 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `check questions` finds a changed check and a criterion already met that have no record, so
   the session records them before the review. Before, only the end check did, after the
   verdict.
+- The fast track takes the picture of each criterion with the check `Demo` or `Person` that
+  has none on the current commit, also when no screen rule matches a changed file or when the
+  change is already there. `film pages --due` lists these criteria and their pages. With only
+  a picture missing, Build starts no developer. Build also films again when a review found
+  that a picture does not show its criterion.
+- `film pages` takes the whole page. Before, a text below the first 720 px was on no picture.
+  A page that answers with a status of 400 or more gets no picture, and the line of `film
+  pages` names it and its status.
+- The review of a verification can finish when no criterion has the check `Tests`. `matrix
+  --tests` tells the two reviewers so, and they need no lock and no step results.
 - `lock` no longer refuses an `observed` line of `acceptance-lock.json` with more than 300
   characters: it cuts the line, and the review of the checks still counts. `step end checks`
   finds each other fault in the form of a check before each review. Before, `lock` found both
@@ -4981,6 +4978,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   inside the quotes and denied it. It also lets `checks.cjs run targeted` take the path of a
   locked file, and an agent edit the report file that it may write. In a `find`, only a `+`
   after `{}` ends an `-exec`, so a `sort -t + -o <locked file>` there is denied.
+- The tool guard denies a write into `.step-reports/` of the artifact folder, other than a
+  reviewer's write of its step report. Before, the main session and most agents could write
+  the report of a reviewer, which `step end` reads.
+- The tool guard denies a copy onto a locked file by the name of its folder also with a
+  redirect or a comment after it, as in `cp x/a.ts checks/ 2>/dev/null`.
 - `feedback points` and `feedback open`, `changes` and `step begin` pull an older version that
   they compare by its number, as the end check does. A plain pull fetches one version of a
   type, so `feedback points` stopped with "Pull the artifacts again." on the criteria before

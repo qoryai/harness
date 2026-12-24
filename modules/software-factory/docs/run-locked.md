@@ -80,7 +80,7 @@ and no check is no part of the put-back.
   lists.
 - `tamper-reviewer` reads the change of each file of a test tool, of each file in a folder
   beside a check folder, and of each file whose only use is the tests, in any folder,
-  whether an import links it or not (`skills/checking-tampering/SKILL.md:82-85`).
+  whether an import links it or not (`skills/checking-tampering/SKILL.md:83-86`).
   `put-back.json` lists only the files of a check folder and the files directly in a folder
   above (`qory internal/stepclone/putbacklist.go:17-18`), so the review finds the others in
   the diff.
@@ -127,5 +127,5 @@ check of Verify reads the lock from the server, so a forged cache cannot pass Ve
 
 - A bare `qory artifact push` inside a program that the guard can name, such as `node`,
   resets no cache, and the guard reads the new lock within 5 minutes
-  (`modules/core/hooks/tool-guard.cjs:955-957`). `lock` and `lock --verify` refresh the
+  (`modules/core/hooks/tool-guard.cjs:959-961`). `lock` and `lock --verify` refresh the
   cache themselves.

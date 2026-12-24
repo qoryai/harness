@@ -23,7 +23,10 @@ Load `reviewing-changes` first and `judging-findings` next.
   `acceptance-criteria.json` or `acceptance-lock.json`.
 - For each row with `proof`, the newest `demo-evidence` of the scenario of its file, such as
   `scenario-2` for `scenario-2.mp4` or `scenario-2-step-3.png`, found as above with that
-  `<name>`, at `<start>/demo-evidence/<name>/v<N>/<name>.json`.
+  `<name>`, at `<start>/demo-evidence/<name>/v<N>/<name>.json`. A file
+  `pages-<n>-<width>.png` is a picture of a page instead, which Build took: open it at
+  `<start>/screenshot/pages/v<N>/<file>`, where `<N>` is the `newest_version` of the entry
+  of `screenshot` with the `name` `pages`.
 - The file at `qory.review_session.diff`, and the read-only folder at
   `qory.review_session.commit_folder`, as the working folder is empty. When
   `qory.review_session.repositories` exists, also the `diff` and the `commit_folder` of each
@@ -34,13 +37,16 @@ The stage has no verification of the commit in three cases: `qory.review_session
 `verification`; `target_version` of that file is not `qory.review_session.commit`; or
 `criteria_version` of that file is not `criteria.version` of the acceptance lock of
 `<start>`, so the file is of other acceptance criteria. Then write the report with an empty
-`findings` list and read nothing more, since qory raises a finding for that. With a line
+`findings` list and read nothing more, since qory raises a finding for that. With a line "No
+criterion with the check Tests." in the prompt, there is no lock: read none, and compare
+`criteria_version` with the `number` of the approved version of the criteria. With a line
 "No acceptance criteria." in the prompt, the matrix has no row: read no criteria and no
 lock, and write an empty `findings` list. The verification cannot be read when its file
 does not exist, is a link, or is no JSON. A file of `<start>` cannot be read also when
 `<name>` is `.`, `..` or has more than letters, digits, `.`, `_` and `-`. When the
-verification, `qory.start_artifacts`, one of the two files of `<start>`, or the
-`demo-evidence` of a scenario that a row names cannot be read, stop and write no file.
+verification, `qory.start_artifacts`, one of the two files of `<start>`, a picture of a page
+or the `demo-evidence` of a scenario that a row names cannot be read, stop and write no
+file.
 
 ## Lowering a state
 
@@ -62,7 +68,8 @@ Quote a criterion as its id in capitals and its first sentence:
    the copy: the check must assert the criterion's outcome, and `evidence` must state no
    more than the check shows.
 3. When the row has `proof`, its scenario's `demo-evidence` has the `verdict` `passed` and
-   each step passed, and its steps show the criterion's words.
+   each step passed, and its steps show the criterion's words. When it is pictures of pages,
+   one picture shows them.
 4. With each row shown, write an empty `findings` list.
 
 ## Blocking in this area

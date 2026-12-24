@@ -54,6 +54,9 @@
 // On the fast track, which records no demo, the proof of a Demo or Person criterion is the
 // pictures of the changed pages that Build took for the verified commit (byPages and
 // personPages of lib/demo-evidence.cjs).
+// matrix --tests writes nothing. It prints the line "No criterion with the check Tests." for
+// approved criteria with none, which the reviewers of a verification get, else a line with the
+// first such criterion.
 // It exits 3 outside a run, where nothing can be pulled: with no qory.run_id in inputs.json of
 // the harness home, whatever QORY_RUN_ID is. A record counts only with that run ID.
 'use strict';
@@ -85,7 +88,7 @@ module.exports = (lib) => {
   const { pull } = lib.lockReader;
   const { Context, MATRIX_RECORD, Missing, TRACK_LISTS, agentModel, approvedNumber,
     artifactFolder, byDemo, byPages, cut, criteriaVersion, failedScenarios, forPerson, isObject,
-    liveLocks, lockDoc, parseJson, personPages, writeJson } = lib;
+    launchCriteria, liveIn, liveLocks, lockDoc, parseJson, personPages, writeJson } = lib;
 
   // families returns the families of the models of Build's ledger, in the newest
   // version of build-ledger of context, and of the agents of Verify, once each. With no
@@ -278,6 +281,19 @@ module.exports = (lib) => {
     return 0;
   }
 
+  // tests is matrix --tests.
+  function tests(io) {
+    const launched = launchCriteria(io, 'matrix', 'any');
+    if (!launched) {
+      throw new Missing('Run matrix in a run that Qory Apiary started from the work item.',
+        ['inputs.json of the harness home names no launch snapshot.']);
+    }
+    const tested = liveIn(launched.text).find((one) => one.check === 'Tests');
+    io.print([], tested ? `${tested.id} has the check Tests.`
+      : 'No criterion with the check Tests.');
+    return 0;
+  }
+
   // pullLocks pulls the locks, which relocked reads; a pull of the lock that fails exits 3. A
   // plain pull fetches one version of the lock (the approved one, or the newest), so each
   // other live lock of index.json that the store lacks is pulled by its number.
@@ -410,13 +426,15 @@ module.exports = (lib) => {
 
   return {
     matrix: {
-      usage: ['matrix --version <N>', 'matrix --no-lock', 'matrix --no-criteria'],
+      usage: ['matrix --version <N>', 'matrix --no-lock', 'matrix --no-criteria',
+        'matrix --tests'],
       args: (io, flag, rest) => ((flag === '--version' && rest.length === 1 &&
-        VERSION.test(rest[0])) || (['--no-criteria', '--no-lock'].includes(flag) &&
-        !rest.length) ? null : 'Give matrix --version with the approved acceptance-lock ' +
-        'version, --no-lock or --no-criteria.'),
+        VERSION.test(rest[0])) || (['--no-criteria', '--no-lock', '--tests']
+        .includes(flag) && !rest.length) ? null : 'Give matrix --version with the approved ' +
+        'lock version, --no-lock, --no-criteria or --tests.'),
       run: (io, flag, rest) => {
         if (flag === '--no-criteria') return noCriteria(io);
+        if (flag === '--tests') return tests(io);
         return run(io, flag === '--no-lock' ? null : rest[0]);
       },
     },

@@ -31,8 +31,8 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/simple-communication}, before you write a finding.
 
 The prompt contains the path of the input file, and for a work item with no acceptance
-criteria, the lines of that item. Read `qory.review_session` and
-`qory.start_artifacts` in it. `suite_result`, when it exists, is the path of
+criteria, the lines of that item, or the line "No criterion with the check Tests." Read
+`qory.review_session` and `qory.start_artifacts` in it. `suite_result`, when it exists, is the path of
 the file with the suite result. The working folder is empty; read the change in the
 read-only folder at `commit_folder`. `repositories`, when it exists, lists the other folders
 of the change, as `judging-findings` lists. `verification`, when it exists, is the path of a
@@ -48,8 +48,9 @@ Stop and write no file when a skill cannot be loaded, the write is denied, or:
   `repositories`, or `previous_findings` is set and its file cannot be read.
 - The file of `verification` of `qory.review_session` cannot be read,
   `qory.start_artifacts` is missing from the input file, or the newest version of the
-  acceptance criteria, the acceptance lock or the `demo-evidence` of a scenario that a row
-  names cannot be read, as "What the review reads" of `judging-criteria` lists.
+  acceptance criteria, the acceptance lock, a picture of a page or the `demo-evidence` of a
+  scenario that a row names cannot be read, as "What the review reads" of `judging-criteria`
+  lists.
 
 These cases are no reason to stop:
 
@@ -60,6 +61,8 @@ These cases are no reason to stop:
   nothing more.
 - With a line "No acceptance criteria.", the matrix has no row: read no criteria and no
   lock, and write the report with an empty `findings` list, as `judging-criteria` lists.
+- With a line "No criterion with the check Tests.", there is no lock: review the matrix with
+  none, as `judging-criteria` lists.
 - With no `previous_findings` in `qory.review_session`, the stage has no earlier finding of
   a reviewer: go on. The same holds when its file has no finding of your role.
 - A finding outside the area of this review: leave it out.
