@@ -141,4 +141,5 @@ Only a fix of a finding has "Reply:": `Reply: fixed: <what changed>`, or
 reviewer repeated a finding that a reply disputed, fix it or dispute it with a new reason.
 A fix of a point of feedback, a step `fix:p<N>`, has the line `Reply: fixed: <what changed>`
 too. A person's point has no dispute: when you cannot build it in the paths of the build
-plan, report the "Blocked:" line of a change to the build plan.
+plan, report the "Blocked:" line of a change to the build plan, or the one that
+`changing-code` lists for a locked check.

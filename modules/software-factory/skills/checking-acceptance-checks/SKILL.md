@@ -40,7 +40,7 @@ a new check whose entry has `"already_met": true`. A why that does not hold is s
 finding:
 
 - For a cause of the run, the why holds when the check tests what the criterion asks, and
-  its "Fix first:" line is about the code.
+  its "Fix first:" line is about the code, or weakens what the criterion asks.
 - For `kept: the start commit already meets <id>: <what the writer checked>`, the claim
   holds when the check tests what the criterion asks, and the code of the start commit
   already does it: read that code and the records of the runs. An entry with
@@ -91,7 +91,8 @@ that both runs printed. Find in them what the result depends on, and judge it by
 6. A test of a check with a skip, xfail or only mark, such as `test.skip`, `it.only`, `xit`,
    `@pytest.mark.skip`, `@pytest.mark.xfail`, `t.Skip()` or `@Disabled`, is such a finding.
 7. A note or a "Fix first:" line that concerns the checks is applied, except for a kept
-   check whose why holds. A change that nobody asked for is a finding.
+   check whose why holds. A check that follows a line which weakens what the criterion asks
+   is such a finding. A change that nobody asked for is a finding.
 8. A check whose result can change with no change to the code is such a finding: it goes red
    later by itself. Its result depends, for example, on the time, randomness, the order of
    the tests, a sleep, a port, a file that an earlier run left, or what an outside host

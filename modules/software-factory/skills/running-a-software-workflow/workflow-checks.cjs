@@ -288,7 +288,7 @@ function workflowChecks(core) {
     // criterion, and a criterion that the start commit already meets, with fixed words and
     // its own second option. The words of every kind are here. A kind with rechecks is about
     // a check: a member's pick of its second option makes the check of its criterion a cause
-    // of the run of write-acceptance-checks (lib/rewrites.cjs, pickCauses).
+    // of the run of write-acceptance-checks (lib/rewrites.cjs, feedbackCauses).
     changeKinds: require('./change-kinds.json'),
     // The proof of the fast track, for a test that gives it the folder of the parsers, and
     // plugin, the plugin folder whose home it binds to env.
