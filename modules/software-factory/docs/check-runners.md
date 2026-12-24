@@ -66,7 +66,7 @@ types (`skills/running-a-software-workflow/lib/preflight-run.cjs:183-196`).
 
 `step begin`, `step end` and `resume` lock `.reports/build-ledger.json.lock` and
 `.reports/ledger.json.lock` of one artifact folder
-(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:39-44`). Calls in two artifact
+(`modules/core/skills/running-a-workflow/verbs/ledger.cjs:42-47`). Calls in two artifact
 folders share no lock. The push check of the build ledger compares each stored row except
 its `replays` (`skills/running-a-software-workflow/types/build-ledger.cjs:181`), so a push
 from one folder can lose a `replays` count that the other folder pushed, and no check
@@ -84,7 +84,7 @@ with only its head commit, a done step counts as built.
 `step begin` and `step end` take `--folder <name>`, a folder of `qory.change_requests` other
 than the working folder, lasting or named, while the rows of a build plan go only in lasting
 folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,
-`modules/core/skills/running-a-workflow/verbs/ledger.cjs:476`, `:635-639`). The row then has
+`modules/core/skills/running-a-workflow/verbs/ledger.cjs:479`, `:638-642`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
 (`skills/running-a-software-workflow/lib/ledger.cjs:296-300`, `:310-322`, `:454`, `:723`).
@@ -362,7 +362,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:626-629`, `:715-721`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:626-629`, `:716-722`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -376,7 +376,7 @@ check before they look for ffmpeg or a browser, so a key in a script stops them 
 machine (`skills/running-a-software-workflow/verbs/film.cjs:736-737`, `:1207-1208`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
-`skills/running-a-software-workflow/lib/preflight.cjs:734-736`).
+`skills/running-a-software-workflow/lib/preflight.cjs:736-738`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:183-196`). The command can still
@@ -406,7 +406,7 @@ whole frame changes at every frame, such as random full-frame motion.
 
 With demo scenarios in Build and a `serve` row, the lock adds the step `film` to the step
 manifest, after the steps of the checks and outside `put_back.steps`
-(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1575-1581`, `:2031-2036`).
+(`skills/running-a-software-workflow/types/acceptance-lock.cjs:1550-1556`, `:2006-2011`).
 The step has `harness: true`, so qory gives it the composed harness home, read-only, at
 `/opt/qory/harness`, `inputs: ["demo-script"]`, and `variables: true`, so qory gives it the
 run variables that the demo scripts list in `variables`. A type action of the variable
@@ -425,13 +425,13 @@ file (`skills/running-a-software-workflow/verbs/film.cjs:1146-1187`). In `record
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:445-520`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:452-527`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:172-191`, `types/acceptance-lock.cjs:1575-1581`). With no colour, or
+form (`verbs/film.cjs:172-191`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -728,20 +728,25 @@ the changed files of each folder of the run since the base of its first row in t
 ledger, else since its start commit, and reads them with the code of the verb `screens`. The
 pages are the addresses in the criteria, then those that the developer listed, the newest
 report first, at most 3 and only pages of the app. Each picture shows the whole page, also
-below the window. A page has 120 s to answer and load, as has each `open` of a demo script
-or a sign-in, because a dev server may build a page on its first request
-(`skills/running-a-software-workflow/lib/browser.cjs:37-39`). Three such pages and the start
-of the app fit in one call. A page that answers with a status of 400 or more gets no
-picture, and `film pages` names it and its status. The pictures count only as the newest
-version of `pages`, pushed by the run of the newest done `implement-fast-track` step whose
-commit is the verified commit and that lists `pages` under `pushed` in the build ledger. A
-later step with no pictures keeps them. With no such picture, the criterion is not met, with
-the evidence "No picture shows it.", and goes back to Build. A criterion with the check
-`Person` shows the same pictures, or with none "No picture or film shows it." The push check
-judges a row whose proof is such a picture the same way, and refuses a `Person` row without
-the pictures that Build took. It takes such a picture as proof only for a work item with a
-build ledger by `implement-fast-track`, as matrix takes it only on the fast track; it reads
-the build ledger and the screenshots
+below the window, with the images that a page loads only near the window: before each
+picture, `film pages` scrolls to the end of the page and back, and waits for the images that
+still load. The scroll goes on as images make the page longer, to at most 4 times its first
+height. The pictures of a call share 54 s for that, and an image with no answer by then
+stays blank (`skills/running-a-software-workflow/lib/browser.cjs:793-848`,
+`skills/running-a-software-workflow/lib/budget.cjs:34-38`). A page has 120 s to answer and
+load, as has each `open` of a demo script or a sign-in, because a dev server may build a
+page on its first request (`skills/running-a-software-workflow/lib/browser.cjs:37-39`).
+Three such pages and the start of the app fit in one call. A page that answers with a status
+of 400 or more gets no picture, and `film pages` names it and its status. The pictures count
+only as the newest version of `pages`, pushed by the run of the newest done
+`implement-fast-track` step whose commit is the verified commit and that lists `pages` under
+`pushed` in the build ledger. A later step with no pictures keeps them. With no such
+picture, the criterion is not met, with the evidence "No picture shows it.", and goes back
+to Build. A criterion with the check `Person` shows the same pictures, or with none "No
+picture or film shows it." The push check judges a row whose proof is such a picture the
+same way, and refuses a `Person` row without the pictures that Build took. It takes such a
+picture as proof only for a work item with a build ledger by `implement-fast-track`, as
+matrix takes it only on the fast track; it reads the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:187-264`,
 `skills/running-a-software-workflow/verbs/film.cjs:1231-1310`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,

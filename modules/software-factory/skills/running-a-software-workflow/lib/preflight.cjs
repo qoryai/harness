@@ -24,7 +24,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { NEW_WINDOW, OPEN_MS, findBrowser } = require('./browser.cjs');
-const { CALL_MS, RUN_BUDGET_MS, START_MS, STOP_MS } = require('./budget.cjs');
+const { CALL_MS, IMAGES_MS, RUN_BUDGET_MS, START_MS, STOP_MS } = require('./budget.cjs');
 const git = require('./git.cjs');
 const { ACTION_MS, SIGNED_IN_MS, signInSetups, variablesOf } = require('./replay.cjs');
 const { credentialNames } = require('./run-lists.cjs');
@@ -608,8 +608,8 @@ module.exports = (lib) => {
   // replay is null, or the replay program of the demo surface. With no serve, it checks only
   // the tool of the surface, with toolCheck, or with no replay, the browser.
   // io.preflight may set browsers, the paths and names to look for, the times startMs,
-  // actionMs, signedInMs, openMs, browserMs and maxMs, the most for the runner, and proc, the
-  // folder of the process table for the runner.
+  // actionMs, signedInMs, openMs, imagesMs, browserMs and maxMs, the most for the runner, and
+  // proc, the folder of the process table for the runner.
   function preflight(io, root, { serve, scripts, replay, inputs }) {
     if (!serve) {
       const none = ', and no app or sign-in: the build plan has no serve command';
@@ -700,9 +700,10 @@ module.exports = (lib) => {
   }
 
   // scriptLimitMs returns the limit of the runner for the actions of a demo script: their
-  // time, the start of the app and MORE_MS, at most options.maxMs, else MAX_MS.
-  function scriptLimitMs(options, actions) {
-    return Math.min((options.startMs || START_MS) + MORE_MS + signInMs(actions,
+  // time, the start of the app, MORE_MS and imagesMs, the time for the images of pictures of
+  // pages, at most options.maxMs, else MAX_MS.
+  function scriptLimitMs(options, actions, imagesMs = 0) {
+    return Math.min((options.startMs || START_MS) + MORE_MS + imagesMs + signInMs(actions,
       options.actionMs || ACTION_MS, options.signedInMs || SIGNED_IN_MS),
     options.maxMs || MAX_MS);
   }
@@ -725,12 +726,13 @@ module.exports = (lib) => {
   // setup as a sign-in, then each step. It returns { missing } when the machine lacks the tool
   // of the surface, as the program has it, else { app, run, log }: run is
   // { ok, step, why, outside } as lib/preflight-run.cjs has it, with no typed value in it, or
-  // null when the runner returned none. The time is that of preflight for the same actions.
+  // null when the runner returned none. The time is that of preflight for the same actions,
+  // and IMAGES_MS more for the pictures of pages, which share it for their images to load.
   // With capture, { kind, dir, name, widths } of lib/capture.cjs, the runner stores what that
   // file lists in dir, and run has capture, what it returns, besides. A script that types a
   // variable of the run's credentials throws, before the app starts, the Missing of typedKey.
-  // A call without keyFix is a fault of the code, and throws an Error. A film puts no file back:
-  // it runs outside the session, on a checkout that nobody commits.
+  // A call without keyFix is a fault of the code, and throws an Error. A film puts no file
+  // back: it runs outside the session, on a checkout that nobody commits.
   function runScript(io, root, { serve, script, capture, keyFix, replay }) {
     if (typeof keyFix !== 'string' || !keyFix) throw new Error('runScript needs keyFix');
     typedKey(io, script, keyFix);
@@ -744,11 +746,14 @@ module.exports = (lib) => {
     const actions = [...script.setup, ...steps.flat()];
     const names = typedNames([script]);
     const pages = Boolean(capture) && capture.kind === 'pages';
-    const limitMs = scriptLimitMs(options, actions);
+    const imagesMs = pages ? options.imagesMs || IMAGES_MS : 0;
+    const shared = pages ? { ...capture,
+      imagesMs: Math.floor(imagesMs / (steps.length * capture.widths.length)) } : capture;
+    const limitMs = scriptLimitMs(options, actions, imagesMs);
     const result = waited(io, {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: [],
-      runs: [{ setup: script.setup, steps, names, capture }], typed: names,
+      runs: [{ setup: script.setup, steps, names, capture: shared }], typed: names,
       startMs, actionMs, signedInMs, openMs: options.openMs, limitMs,
       browserMs: options.browserMs, proc: options.proc,
     }, capture && ((ms) => stopped(script, capture.kind, ms)), replay,

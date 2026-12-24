@@ -4918,6 +4918,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   again in the same way: `feedback points` prints it. On the fast track, `film pages --way
   start` prints `Way: build` for such a change. The build report and the text of the pull
   request list no such change as done.
+- `lock` works on a work item with older versions of the lock: it reads the newest
+  `acceptance-lock` alone, the one version that `qory artifact pull` fetches. Before, it took
+  each kept check as new when the artifact folder lacked an older version, so "Commands to lock
+  again: app start." asked for a check review and the run ended for a person; with a changed
+  check, `lock` asked for the pull of each older version. When the newest version is missing,
+  `lock` stops with its pull.
 - In Verify, the app of the locked checks starts with its packages installed. When
   `qory.yaml` has `commands.install`, `start.command` of the step manifest runs it before the
   serve command, and `start.minutes` is the full-suite limit. Before, qory started
@@ -4995,7 +5001,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   print the way that the session takes, so that the agent does not weigh the records. When an
   earlier run took no picture and its criterion is still open, a developer runs again, who
   can correct the address of the page.
-- `film pages` takes the whole page. Before, a text below the first 720 px was on no picture.
+- `film pages` takes the whole page, with the images that load only when they come near the
+  window. Before, a text below the first 720 px was on no picture, and such an image was blank.
   A page that answers with a status of 400 or more gets no picture, and the line of `film
   pages` names it and its status.
 - A page has 120 s to answer and load in `film pages`, `film`, `demo run` and `preflight`, so
