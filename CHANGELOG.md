@@ -4965,9 +4965,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - The tool guard lets `checks.cjs run targeted` run a test file that has the same file name as
-  a locked check in another folder, also in a folder such as `(site)` beside a locked check.
-  Before, it compared file names, so a developer could not run such a new test, and the
-  session ran the whole test suite in its place or left the test out.
+  a locked check in another folder. Before, it compared file names, so a developer could not
+  run such a new test, and the session ran the whole test suite in its place or left the test
+  out.
 - When the tool guard denies a command that it cannot read, such as `npx vitest run <file>`,
   its line names `checks.cjs run targeted <file>`, `checks.cjs run locked` and `cat <file>`
   as the forms that pass. Before, it said to run the checks with no file path, which runs the
