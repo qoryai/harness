@@ -27,8 +27,9 @@ each later step is `not-reached`, and the class sorts why the action failed.
    `start`, each `before` by its number, and `reached`.
 2. The step is `passed` when its frames show each part of the `expected` result, with the
    same words, numbers and places. A part counts when any frame of the step shows it, in
-   the order of the result. A different value, a missing element or an error message that
-   the result does not list makes it `failed`.
+   the order of the result. `start` counts only for what the result says shows before the
+   first action. A different value, a missing element or an error message that the result
+   does not list makes it `failed`.
 3. The step is `not-reached` when the run stopped earlier, or when its frames show another
    screen than the one the step needs.
 4. Write the finding of a `failed` step as one sentence for a person who has not seen the
@@ -50,9 +51,9 @@ When a failure fits two classes, pick `setup` before `script`, `script` before `
 
 ## What a picture cannot show
 
-With `pictures`, list in "Needs film:" the number of each step whose `expected` result is a
-change over time, and give that step the line `not-reached` in this report only. With
-`film`, leave out "Needs film:".
+With `pictures`, list in "Needs film:" the number of each step whose `expected` result is
+a change over time or has a part that its picture does not show, and give that step the
+line `not-reached` in this report only. With `film`, leave out "Needs film:".
 
 ## The report
 

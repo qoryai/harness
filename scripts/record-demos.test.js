@@ -1801,6 +1801,13 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   assert.ok(review.includes('When the report has "Needs film:" and the evidence is `pictures`, ' +
     'take the evidence `film`'));
   assert.ok(review.includes('add `--film` to `film record`'));
+  const checking = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/checking-demos/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(checking.includes('list in "Needs film:" the number of each step whose `expected` ' +
+    'result is a change over time or has a part that its picture does not show'));
+  // The page at the start can still show the state of the step before.
+  assert.ok(checking.includes('`start` counts only for what the result says shows before the ' +
+    'first action.'));
   assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
   // A cause that no change to the repository repairs goes to a member, not to Build, when its
   // fix is a variable of the workspace; any other fix, such as a tool, is Qory's and stops the
