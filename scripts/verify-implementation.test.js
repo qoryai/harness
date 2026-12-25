@@ -3014,8 +3014,9 @@ const RED_WALKTHROUGH = (head) => GOOD_WALKTHROUGH(head).replace('### 1. The fil
 // walking returns a session with a pull request, the draft verification at the head of the pull
 // request, one live criterion, also in the launch snapshot, and a fake qory that logs each push
 // and verdict to wk.log. A push of walkthrough fails when pushFails is set.
-function walking({ pushFails = false, pull = true } = {}) {
-  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+function walking({ pushFails = false, pull = true, start } = {}) {
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    start });
   const git = (...args) => childProcess.execFileSync('git', ['-C', wk.dir, ...args],
     { encoding: 'utf8' }).trim();
   const base = git('rev-parse', 'HEAD');
@@ -3075,7 +3076,7 @@ test('a walkthrough session: a clean walkthrough is pushed before the verdict', 
   assert.equal(list.head, wk.head);
   assert.deepEqual(list.files.map((one) => one.path), ['a.txt']);
   // The session has no review session, so it writes the diff that the two agents read, from
-  // the base of the pull request, after run locked, matrix and files wrote in the folder.
+  // the base of the list, after run locked, matrix and files wrote in the folder.
   const diff = call(wk, ['diff', '--from', list.base]);
   assert.equal(diff.status, 0, diff.out);
   const file = path.join(wk.store, '.reports', 'diff',
@@ -3140,8 +3141,9 @@ test('a walkthrough session: a refused push of the walkthrough still lets the ve
   assert.equal(lines.at(-1), 'run verdict passed');
 });
 
-test('a walkthrough session: no pull request makes no list, and the verdict is still recorded', () => {
-  const wk = walking({ pull: false });
+test('a walkthrough session: no branch_base and no pull request make no list, and the ' +
+  'verdict is still recorded', () => {
+  const wk = walking({ pull: false, start: { branch_base: undefined } });
   const got = call(wk, ['files']);
   assert.equal(got.status, 3);
   assert.match(got.lines[0], /^Run files after Build pushed its pull request\./);
