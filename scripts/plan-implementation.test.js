@@ -553,6 +553,14 @@ test('planning-builds states the form of the Criteria cell, the Files rule and t
     assert.ok(flat(text).includes(sentence), sentence);
   }
   assert.ok(flat(skill('checking-build-plans')).includes(helperFolder));
+  // The test of a part that no demo shows has a place in the write scope, and no word of it
+  // is in the Change cell, which a person reads.
+  const unseen = 'For a part of a `Demo` criterion that its scenario does not show, the Files ' +
+    'also list the test file that shows it.';
+  assert.ok(flat(text).includes(unseen));
+  assert.ok(flat(skill('checking-build-plans')).includes(`${unseen} A missing path is a finding`));
+  assert.ok(flat(skill('changing-code')).includes('Also write a test for each part of a `Demo` ' +
+    'criterion of your row that its scenario does not show, such as the page title.'));
   assert.ok(flat(skill('checking-build-plans')).includes('So is a folder cell wider than the ' +
     'Change of its step needs, other than that helper folder, such as `tests/` when the step ' +
     'changes only files in `tests/support/`.'));
