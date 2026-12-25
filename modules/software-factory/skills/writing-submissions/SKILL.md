@@ -24,14 +24,15 @@ is `# <title>`, in the imperative mood, in the words of `## Summary` of the buil
 ## The sources
 
 State a fact only when `build-plan.md`, `.reports/build-ledger.json` or a record of a check
-under `.reports/runs/` shows it. `## Change` has one item per deliverable with a `done` row.
+under `.reports/runs/` shows it. `## Change` has one item per built deliverable
+that the session passes you.
 
 ## Disclosed
 
 `## Disclosed` lists:
 
-- each item of `Left out:` in the `report` of a ledger row, and each planned change with no
-  `done` row;
+- each item of `Left out:` in the `report` of the newest row of a built deliverable or a fix,
+  and each planned change that is not built;
 - each known limit that a record states;
 - each row of `## Commands` of the build plan that no record of a check ran, and each check
   that a record shows as not run.

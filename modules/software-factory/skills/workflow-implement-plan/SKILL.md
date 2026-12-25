@@ -53,9 +53,8 @@ the planner and the plan reviewer.
 
 ## The facts of the steps
 
-- **Built:** a deliverable `d-<N>` is built when the row in `steps` of
-  `<folder>/.reports/build-ledger.json` with the `id` `deliverable:d-<N>` and the highest
-  `pass` has the `state` `done`.
+- **Built:** a deliverable `d-<N>` is built only when the line `Built: <ids>` that `resume`
+  printed lists it. With no such line, none is built.
 - **Locked checks:** each entry of `checks` in
   `<folder>/acceptance-lock/main/v<L>/acceptance-lock.json`, with its `criterion` and its
   `path`, where `<L>` is the newest version with no `cancelled` set to `true`.
@@ -383,7 +382,8 @@ session ran no `step end <id> done`, unless the build plan has no deliverable. W
 skip it by `qory.start_commits` once qory writes it. -->
 
 1. Start ${qory:agents/submission-writer} in the foreground, with the input file's path,
-   `<folder>` and the path of the build plan. Check its report,
+   `<folder>`, the path of the build plan, and the ids of the built deliverables: those on the
+   line `Built:` and those that this session ended done. Check its report,
    `<folder>/.reports/submission-writer-1.md`. A failed start or a `blocked` report ends
    the run as "Failures" lists, with "The run wrote no text of the change, because <the
    cause>." in place of the line of its case "Any other case".

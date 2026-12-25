@@ -2492,6 +2492,11 @@ test('film pages --way start: build with no change or an open point, pictures, t
   assert.equal(started(call), 'Way: pictures');
   alone(w, call);
   assert.equal(started(laterSession(w)), 'Way: report');
+  // The commit of the change is not on the branch.
+  const made = git(w.repo, w.env, 'rev-parse', 'HEAD');
+  git(w.repo, w.env, 'reset', '-q', '--hard', w.startCommit);
+  assert.equal(started(laterSession(w)), 'Way: build');
+  git(w.repo, w.env, 'reset', '-q', '--hard', made);
   // An open point is left to build, also with the picture there.
   sorted(w, 1, OKAY);
   assert.equal(started(laterSession(w)), 'Way: build');

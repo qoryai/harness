@@ -858,6 +858,24 @@ module.exports = (lib) => {
       already_met: [...states].filter(([, one]) => one).map(([id]) => id).sort() } };
   }
 
+  // built returns the lines of resume on the deliverables of steps, or none when steps has no
+  // row of one: the ids that are built, and those whose newest pass is done with a commit that
+  // is not on the branch, as builtRows of lib/feedback.cjs reads them.
+  function built(io, { steps }) {
+    const newest = new Map();
+    for (const row of steps.filter((one) => one.kind === 'deliverable')) {
+      const top = newest.get(row.id);
+      if (!top || row.pass > top.pass) newest.set(row.id, row);
+    }
+    if (!newest.size) return [];
+    const kept = lib.builtRows(steps, starts.headsOf(io, 'resume'));
+    const done = [...newest.values()].filter((row) => row.state === 'done');
+    const ids = (rows) => rows.map((row) => row.id.slice('deliverable:'.length)).join(', ');
+    const lost = done.filter((row) => !kept.includes(row));
+    return [`Built: ${ids(done.filter((row) => kept.includes(row))) || 'none'}.`,
+      ...(lost.length ? [`Not on the branch: ${ids(lost)}.`] : [])];
+  }
+
   return {
     type: TYPE,
     file: `${TYPE}.json`,
@@ -887,6 +905,7 @@ module.exports = (lib) => {
     origin,
     start,
     replay,
+    built,
     // The skill and the agent files of a step, as lib/step-files.cjs finds them.
     files: stepFiles,
     // The model of an agent start, as lib/models.cjs reads it from the plugin folder.

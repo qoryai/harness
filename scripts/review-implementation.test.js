@@ -816,9 +816,10 @@ test('the session runs no lock --verify: its copy of the commit has no git folde
   assert.doesNotMatch(WORKFLOW, /locked files? differs?/);
 });
 
-test('the session counts a planned deliverable as built only when its newest row is done', () => {
-  says(section(WORKFLOW, 'The ledger check'), 'A deliverable `d-<N>` is built when its row in ' +
-    '`steps` with the `id` `deliverable:d-<N>` and the highest `pass` has the `state` `done`.');
+test('the session counts a planned deliverable as built only when resume lists it as built', () => {
+  says(section(WORKFLOW, 'The ledger check'), 'A deliverable `d-<N>` is built only when the ' +
+    'line `Built: <ids>` that `resume` printed lists it. A row with the `state` `done` is not ' +
+    'enough.');
 });
 
 test('the acceptance reviewer leaves to the tools only the cases that they check', () => {

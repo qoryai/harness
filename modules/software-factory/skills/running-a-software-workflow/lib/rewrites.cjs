@@ -508,8 +508,8 @@ module.exports = (lib) => {
     const { points, sources } = lib.storedFeedback(context);
     let fixes = points.filter((point) => point.sort === 'fix');
     if (!fixes.length) return [];
-    const done = new Set(lib.standing(ledgerSteps(context, root), starts.headsOf(io, verb))
-      .filter((step) => step.state === 'done').map((step) => step.id));
+    const done = new Set(lib.builtRows(ledgerSteps(context, root), starts.headsOf(io, verb))
+      .map((step) => step.id));
     fixes = fixes.filter((point) => !done.has(`fix:${point.id}`));
     if (!fixes.length) return [];
     const questions = storedList(context, 'questions', 'questions');
