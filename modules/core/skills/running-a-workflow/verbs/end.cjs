@@ -44,11 +44,11 @@ function agentOf(name, agents) {
   return null;
 }
 
-// endReports finds, unless review is set, each agent that starts.json under root/.reports
-// counts and that has no report <agent>-<n>.md there. A starts.json that does not parse
-// counts no start. Each result is { line, point, item }, as endList reads it, with the agent
-// as item.
-function endReports(root, plugin, review) {
+// endReports finds, unless review is set, each agent that starts.json under root/.reports counts
+// and that has no report <agent>-<n>.md there, except the agents that a type of types lists under
+// optional. A starts.json that does not parse counts no start. Each result is { line, point, item
+// }, as endList reads it, with the agent as item.
+function endReports(root, plugin, review, types) {
   // A review session starts only reviewers, and each writes its report to
   // qory.review_session.reports, never here. findings round counts a missing one.
   if (review) return [];
@@ -66,11 +66,12 @@ function endReports(root, plugin, review) {
     if (!(error instanceof Missing)) throw error;
   }
   const agents = agentNames(plugin);
+  const optional = new Set(types.flatMap((def) => def.optional || []));
   const started = new Set();
   for (const names of Object.values(isObject(data) && isObject(data.counts) ? data.counts : {})) {
     for (const [name, count] of Object.entries(isObject(names) ? names : {})) {
       const agent = count > 0 && agentOf(name, agents);
-      if (agent) started.add(agent);
+      if (agent && !optional.has(agent)) started.add(agent);
     }
   }
   return [...started].sort().filter((agent) => !reported.has(agent)).map((agent) => ({
@@ -600,7 +601,7 @@ function end(io, folder) {
     found = [...pointResults, ...endDrafts(root, io.home, types, { plugin: io.plugin,
       place: { workingFolder: path.resolve(io.cwd), inputs: io.inputs, env: io.env },
       verdict: body, workflow: workflowOf(io).name }),
-    ...endReports(root, io.plugin, reviewSession(io.inputs)),
+    ...endReports(root, io.plugin, reviewSession(io.inputs), types),
     ...endHooks(root, pluginHome(io.plugin), io.registry().ledger, runId(io, 'end'),
       Number(session || 1)), ...outboxResults,
     ...(moduleEnd ? moduleEnd({ ...io, root, points, failed: failures(counter, session),

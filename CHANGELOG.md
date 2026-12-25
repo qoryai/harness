@@ -4916,6 +4916,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The description of a change lists only the checks that did not run. Before, it also listed
+  a planned command that is no check, such as the one that starts the app.
+- A failed walkthrough no longer stops Verify, which stores its result before the walkthrough
+  starts. The writer and the reviewer of the walkthrough get the path of their report file. The
+  end check finds nothing on a missing report of these two agents, or on a draft of the
+  walkthrough that breaks its rules: the type has the new mark `optional`, with its agents.
+  The run still ends with "The walkthrough was not stored: <reason>.", and a walkthrough that
+  breaks its rules is still not stored. Before, such a run could end as a fault of Qory.
 - Build builds a planned change again when the commit of its done step is not on the branch,
   such as after a refused push. `checks.cjs resume` prints `Built: d-1, d-2.` and, for such
   steps, `Not on the branch: d-3.`, and `implement-plan` and `review-implementation` read the

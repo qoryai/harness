@@ -291,7 +291,7 @@ The finding and the point:
   `fault.json` in place of the point; else it ends with the verdict escalate. With no outbox
   folder, a third
   failed end check whose findings have no point sends no verdict in every workflow
-  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:604-678`). It escalates
+  (`modules/core/skills/running-a-workflow/verbs/end.cjs:27`, `:605-679`). It escalates
   with one point in place of no verdict, the line of the workflow under `unfinished` of
   the registry, such as "The plan could not be finished." for `plan-implementation`, only
   when the session recorded no verdict, the workflow judges and no round follows. Each

@@ -524,6 +524,12 @@ entry. `record-demos` ends so after a setup fault
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
+`verify-implementation` stores the verification, then makes the walkthrough. When the
+walkthrough fails, the stage goes on, and the last message of the run adds "The walkthrough
+was not stored: <reason>." The type marks its two agents as `optional`
+(`skills/running-a-software-workflow/types/walkthrough.cjs`), so the end check finds nothing
+on them or on its draft.
+
 ### Request changes at Verify's gate
 
 Request changes needs a note. At Verify's gate it returns the work item to Build's first

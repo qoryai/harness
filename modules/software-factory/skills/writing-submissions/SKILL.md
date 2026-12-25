@@ -34,8 +34,8 @@ that the session passes you.
 - each item of `Left out:` in the `report` of the newest row of a built deliverable or a fix,
   and each planned change that is not built;
 - each known limit that a record states;
-- each row of `## Commands` of the build plan that no record of a check ran, and each check
-  that a record shows as not run.
+- each check that did not run: a check in `## Commands` of the build plan that has no record,
+  and each check that a record shows as not run. A command that starts the app is no check.
 
 When a record shows none of these, write `Nothing.`
 
@@ -56,5 +56,5 @@ ledger and the records of the checks.
   `commit` differs from its `base` while the head of the checkout is still that `base` is
   one that qory did not push, and it takes back nothing.
 - `## Disclosed` lists each item of `Left out:` in the `report` of the row `small-change`,
-  each known limit that a record states, and each command of `## Commands` of the proposal
-  that the records of the checks lack.
+  each known limit that a record states, and each check in `## Commands` of the proposal
+  that has no record. A command that starts the app is no check.

@@ -57,6 +57,9 @@ module.exports = (lib) => {
     main: FILE,
     words: 'walkthrough',
     reviewer: null,
+    // The verification is stored before the walkthrough starts, so a walkthrough that fails
+    // ends nothing.
+    optional: ['walkthrough-writer', 'walkthrough-reviewer'],
     check: walkthrough,
   };
 };

@@ -27,7 +27,11 @@ const reviewComments = require('../types/review-comments.cjs');
 //   optionally allowed(name), draft(names), mainOptional and verdict(text, body), the fixes
 //   for the recorded verdict body against the text of the main file, as lib/drafts.cjs and
 //   lib/end.cjs read them, and history, true for a type whose check reads the version that
-//   Context.history reads, which end --offline needs in --store;
+//   Context.history reads, which end --offline needs in --store, and optional, for an
+//   output that a run can end without, the list of the agents that write or review only that
+//   type: end and end --offline check no draft of the type at the top of the artifact folder,
+//   and end finds no missing report of these agents. check and push check its files as those
+//   of any other type;
 // - verbs: more verbs, each { usage, args(io, what, rest), run(io, what, rest) }, and
 //   optionally crash, the fix that a crash of the verb prints before it exits 4;
 // - items: the readers of the ids of a type, each { type, form, example, read(context, name) },

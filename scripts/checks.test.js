@@ -13078,6 +13078,49 @@ test('end: an agent that starts.json counts and that wrote no report is a findin
   passes(end(root));
 });
 
+// RED_WALKTHROUGH is a walkthrough with a diagram that the check of its type refuses.
+const RED_WALKTHROUGH = '# Walkthrough: x\n\n## Changes\n\n### 1. A\n\n```mermaid\n' +
+  'not a diagram\n```\n';
+
+test('end: the agents of an optional type need no report, and every other agent does', () => {
+  // Catches: a stored verification whose run fails for an agent of the walkthrough.
+  const root = fixture();
+  const optional = { 'verify-implementation-1-walkthrough-writer': 3,
+    'verify-implementation-1-walkthrough-reviewer': 1 };
+  started(root, optional);
+  passes(end(root));
+  started(root, { ...optional, 'write-requirements-1-questions-reviewer': 1 });
+  const result = end(root);
+  fails(result, /^Write the report that questions-reviewer returned to its file, /);
+  assert.equal(result.findings.length, 2, result.out);
+  assert.doesNotMatch(result.out, /walkthrough/);
+});
+
+test('end: a draft of an optional type that breaks its rules is no finding, and every other is', () => {
+  const root = fixture();
+  write(root, 'walkthrough.md', RED_WALKTHROUGH);
+  passes(end(root));
+  // check and push still find it, so a run stores no such walkthrough.
+  const RED = /^Make the Mermaid diagram of ### 1\. A one that Qory Apiary draws\./;
+  fails(check(root, 'walkthrough', path.join(root, 'walkthrough.md')), RED);
+  const pushed = push(root, 'walkthrough', ['walkthrough.md']);
+  assert.equal(pushed.status, 1, pushed.out);
+  assert.match(pushed.out, RED);
+  // It hides no finding of a required draft.
+  const both = fixture(['spec.md', '## Background', IMAGE_SPEC]);
+  write(both, 'walkthrough.md', RED_WALKTHROUGH);
+  const result = end(both);
+  fails(result, /^Fix the \d+ findings? of the spec draft in the lines after this one: /);
+  assert.doesNotMatch(result.out, /walkthrough/);
+});
+
+test('registry: the walkthrough is the only optional type of the software factory', () => {
+  const { loadRegistry } = require(path.join(path.dirname(SCRIPT), 'lib', 'registry.cjs'));
+  assert.deepEqual(loadRegistry(PLUGIN_FOLDER).types.filter((def) => def.optional)
+    .map((def) => [def.type, def.optional]),
+  [['walkthrough', ['walkthrough-writer', 'walkthrough-reviewer']]]);
+});
+
 test('end: the third failed check writes points.json and records the verdict escalate', () => {
   const root = fixture(['spec.md', '## Background', IMAGE_SPEC]);
   started(root, { 'write-requirements-1-spec-reviewer': 1,
@@ -14967,6 +15010,17 @@ test('end --offline: exit 0 when the drafts pass', () => {
   passes(result);
   assert.deepEqual(result.lines, ['Checked the drafts after the session: 0 findings.']);
   assert.deepEqual(outFiles(run), []);
+});
+
+test('end --offline: a draft of an optional type that breaks its rules gives no point', () => {
+  const run = offlineRun();
+  write(run.artifacts, 'walkthrough.md', RED_WALKTHROUGH);
+  passes(offline(run));
+  assert.deepEqual(outFiles(run), []);
+  const both = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
+  write(both.artifacts, 'walkthrough.md', RED_WALKTHROUGH);
+  fails(offline(both), /^Fix the \d+ findings? of the spec draft /);
+  assert.deepEqual(outPoints(both).map((point) => /walkthrough/.test(point.text)), [false]);
 });
 
 // A finding with no point is work of the session alone. No check of this checkout gives

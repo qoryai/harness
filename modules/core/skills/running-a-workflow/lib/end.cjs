@@ -228,7 +228,8 @@ function verdictDrafts(root, types, verdict, workflow) {
 }
 
 // endDrafts checks each draft at the top of root as check does: the files of each type of
-// types, the types of the registry, except a copy that unchanged finds. The files of a type
+// types, the types of the registry, except a type with optional, as lib/registry.cjs lists
+// it, and a copy that unchanged finds. The files of a type
 // with draft are a draft only when draft returns true for their names: a proposal needs
 // proposal.md or sources.json, and its wireframes alone are no draft. Each result is { line,
 // point }: line is the finding for the session, and point the text of the point run_again for
@@ -252,7 +253,7 @@ function endDrafts(root, home, types, {
   const drafts = [];
   const regular = (name) => fs.lstatSync(path.join(root, name)).isFile();
   const top = topFiles(root, view);
-  for (const def of types) {
+  for (const def of types.filter((one) => !one.optional)) {
     const { type } = def;
     const names = top.filter((name) => allowed(def, name));
     if (!names.length || (def.draft && !def.draft(names))) continue;

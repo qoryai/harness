@@ -2807,6 +2807,8 @@ test('no agent of a session with no review session reads qory.review_session', (
 
 test('the skill makes the walkthrough after the push of the verification', () => {
   const steps = oneLine(section(WORKFLOW, 'The walkthrough'));
+  const WITH_REPORT = 'with `<inputs>`, `<folder>`, `<diff>`, `<lines>` and what "Starting ' +
+    'agents" lists for its report, and nothing else.';
   // The order of the calls, which the sessions below run with the real scripts.
   inOrder(steps, '1. Run `<skill folder>/checks.cjs files` once.',
     'run `<skill folder>/checks.cjs diff --from <base>` with `base` of ' +
@@ -2819,7 +2821,8 @@ test('the skill makes the walkthrough after the push of the verification', () =>
     // The writer starts in rounds 1 and 2 and for the removal, and the reviewer in rounds 1 and 2.
     '`<skill folder>/checks.cjs starts <run> verify-implementation-1-walkthrough-writer 3`',
     '${qory:agents/walkthrough-writer}',
-    'with `<inputs>`, `<folder>`, `<diff>` and `<lines>`, and nothing else.',
+    // Catches: an agent that gets no path for its report, so that the end check finds none.
+    WITH_REPORT,
     '3. Run `<skill folder>/checks.cjs check walkthrough --inputs <inputs> ' +
       '<folder>/walkthrough.md`.',
     '4. Run `notes walkthrough-reviewer`',
@@ -2829,12 +2832,16 @@ test('the skill makes the walkthrough after the push of the verification', () =>
     '6. The findings of a round:', '- 6a, after round 1:',
     "- 6b, after round 2, the removal, also after the reviewer's last start:",
     '7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`.');
+  assert.equal(steps.split(WITH_REPORT).length, 3, 'the writer and the reviewer each get it');
   assert.ok(steps.includes('Round 1 is the first write of `walkthrough.md`, and round 2 the ' +
     'write after its findings.'));
   assert.ok(steps.includes('When `notes` or `starts` exits with a status other than 0, keep ' +
     'the reason "an agent or the check script failed".'));
-  assert.ok(steps.includes('When the start fails, or `<folder>/walkthrough.md` does not exist ' +
-    'after it, keep the same reason.'));
+  assert.ok(steps.includes('When the start fails, its report ends with `blocked`, or ' +
+    '`<folder>/walkthrough.md` does not exist after it, keep the same reason.'));
+  // A report that cannot be recorded ends neither the walkthrough nor the run.
+  assert.ok(steps.includes('Check the report of each agent as "Check each report" lists. When ' +
+    '`report` still fails, go on.'));
   assert.ok(steps.includes('When either exits with a status other than 0, keep the reason ' +
     '"the review of the walkthrough did not finish".'));
   assert.ok(steps.includes('For any other result, keep the reason "the review of the ' +
@@ -3265,8 +3272,8 @@ test('the texts of Verify take a work item with no acceptance criteria, and no o
     '`qory.step_results` is no reason to end in step 2. Skip steps 3 to 5, and in step 6 run ' +
     '`<skill folder>/checks.cjs matrix --no-criteria`',
   'when its first line starts with "Write no walkthrough", "Qory could not find the change ' +
-    'request\'s base"', 'with `<inputs>`, `<folder>`, `<diff>` and `<lines>`, and nothing ' +
-    'else.']) {
+    'request\'s base"', 'with `<inputs>`, `<folder>`, `<diff>`, `<lines>` and what "Starting ' +
+    'agents" lists for its report, and nothing else.']) {
     assert.ok(own.includes(phrase), phrase);
   }
   // Any other work item still stops: the steps name no such item.
