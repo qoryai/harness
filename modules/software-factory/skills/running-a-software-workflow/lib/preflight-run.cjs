@@ -19,15 +19,15 @@
 //   exits 0 still counts once the address returns a response. With no command, as in the step
 //   film, where qory started the app, it only sends the GETs, and starts and stops nothing.
 // - typed are the names of the variables that the demo scripts type, in a setup or a step,
-//   which the serve command does not get. credentials are the names of the variables of the
-//   run's credentials, as credentialNames of lib/run-lists.cjs returns them, which the serve
-//   command does not get either.
+//   which the serve command does not get and whose values no why shows. credentials are the
+//   names of the variables of the run's credentials, as credentialNames of lib/run-lists.cjs
+//   returns them, which the serve command does not get either.
 // - When the app started and the browser was found, it replays each setup of setups,
 //   { actions, names }, with signIn of lib/replay.cjs, in a new browser context, with only the
 //   variables of names from its environment. With runs, { setup, steps, names } per script,
 //   it replays each setup as a sign-in, then each step, in place of setups.
 //   Only a test sets browserMs, the time for the browser to start, 15 s by default, and
-//   openMs, the time for a page to open, 120 s by default.
+//   openMs, the time for a page to open, 240 s by default.
 //   A run with capture, { kind, dir, name, widths }, stores a film, pictures or page pictures
 //   in dir, as lib/capture.cjs lists, and its result has capture.
 // Then it stops the browser, the process group of the command and each process with its
@@ -42,7 +42,8 @@
 // has one, because a film has a frame list that is longer than a pipe buffer: app is
 // { started, ran, why }, signIns has { ok, why, outside, browser } per setup, runs is set
 // instead of signIns when spec.runs is, with { ok, step, why, outside } per script, and
-// unfinished is null or the reason in one clause.
+// unfinished is null or the reason in one clause. loadingMs is then the time in which the app
+// had not answered the pages.
 // With hold, for the checks of verbs/run.cjs, it writes the result to resultFile once the app
 // started or did not, and keeps a started app running until it gets SIGUSR2. Then it stops
 // the app and writes the result again, to resultFile with .stopped after its name. With hold,
@@ -83,8 +84,8 @@ const LIMIT_MS = 570000;
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 // What runs, which stopNow stops: the process group of the serve command, the processes with
-// its mark, and the browser.
-const running = { child: null, marks: null, browser: null };
+// its mark, and the browser. pages are the Pages that it opened.
+const running = { child: null, marks: null, browser: null, pages: [] };
 const allowance = { until: Infinity };
 
 // stopNow kills what runs at once, and resolves once the browser has exited or a second has
@@ -297,6 +298,8 @@ async function inBrowser(spec, items, act) {
         .filter((name) => process.env[name] !== undefined)
         .map((name) => [name, process.env[name]]));
       const page = await browser.page({ origin, height: item.capture ? FILM_HEIGHT : undefined });
+      page.values = (spec.typed || []).map((name) => process.env[name]).filter(Boolean);
+      running.pages.push(page);
       try {
         results.push(await act(page, item, env));
       } finally {
@@ -333,7 +336,8 @@ const runs = (spec) => inBrowser(spec, spec.runs, async (page, one, env) => {
   const first = await signIn(page, one.setup, { ...options, signedInMs: spec.signedInMs,
     until: allowance.until === Infinity ? undefined : allowance.until });
   // A sign-in that fails after the deadline of the start is late: the time ran out.
-  if (!first.ok) return { ...first, step: 0, late: Date.now() >= allowance.until };
+  if (!first.ok) return { ...first, step: 0,
+    late: Date.now() >= allowance.until + page.loading() };
   const origin = new URL(spec.serve.url).origin;
   const taken = one.capture ? await capture(page, one.capture) : null;
   try {
@@ -407,8 +411,11 @@ async function main() {
       clearTimeout(timer);
       if (done) result[key] = done;
       else {
+        result.loadingMs = running.pages.reduce((sum, page) => sum + page.loading(), 0);
+        const seconds = Math.round(result.loadingMs / 1000);
         result.unfinished = `the ${key === 'runs' ? 'script runs' : 'sign-ins'} ran past the ` +
-          `limit of ${limitMs / 1000} s`;
+          `limit of ${limitMs / 1000} s${seconds ? `, and the app was loading for ${seconds} s ` +
+            'of it' : ''}`;
         await running.browser.stop();
         watchBrowser(0);
       }

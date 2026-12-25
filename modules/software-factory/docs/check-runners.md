@@ -60,7 +60,7 @@ show an upgrade notice when it finds such a variable.
 
 The serve command, which `preflight`, `demo` and `film` start, runs without these variables
 too. `serveEnv` also removes the run's credentials and the variables that a demo script
-types (`skills/running-a-software-workflow/lib/preflight-run.cjs:183-196`).
+types (`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`).
 
 ## The ledger steps
 
@@ -362,7 +362,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:627-630`, `:717-723`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:626-629`, `:704-710`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -371,26 +371,50 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:614-630`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:790-791`, `:1419-1420`).
 `demo run` checks in `runScript`
 (`skills/running-a-software-workflow/verbs/demo.cjs:445-448`,
-`skills/running-a-software-workflow/lib/preflight.cjs:737-739`).
+`skills/running-a-software-workflow/lib/preflight.cjs:724-726`).
 
 The credential list keeps its variables only from the environment of the serve command
-(`skills/running-a-software-workflow/lib/preflight-run.cjs:183-196`). The command can still
+(`skills/running-a-software-workflow/lib/preflight-run.cjs:184-197`). The command can still
 read the environment of its parent process, the runner of the check, and of other processes
 of the same user, such as in `/proc/$PPID/environ` on Linux or with `ps eww` on macOS. In a
 walled run, those processes have only placeholders of the gateway. In a run without a wall,
 they have the real values, so only the wall keeps a credential from the app.
+
+## The time in which the app loads
+
+A dev server may build a page on its first request. Each `open` of a demo script or a
+sign-in has 240 s, and the clock of each other action, and of the sign-in, stands while the
+page waits for the app, up to 240 s for one action
+(`skills/running-a-software-workflow/lib/browser.cjs:40-48`). A document, a script and a
+stylesheet count until the page has all of them. A fetch counts until its first answer, so a
+stream that stays open stops no clock, and neither does a fetch that the document repeats,
+such as a poll. After 240 s, a request with no answer stops no clock again, and the line of
+the failed action names its method and path.
+
+A click waits until the page has asked for nothing for 0.5 s and its scripts are idle, for
+the time of the action at most, and until nothing covers its target. A fetch with no
+answer keeps a click for 60 s at most the first time, and after that a fetch of the same
+address keeps one for the time of the action at most. What the widget of a field draws over
+the field does not cover it. The line of a click that fails names what covers the target. A
+failed line leaves out a text of the page and an address that contain the value of a
+variable.
+
+`preflight` and `demo run` may take 570 s in all, and `film` 535 s, also when the app loads
+slowly. At the limit, `demo run` exits 3: that uses up no start of the demo author, and the
+skill ends the run. When the app was loading for more than half of the time, `film` says
+"Make the app load faster." with the line "Kind: setup".
 
 ## The size of a film
 
 Pass 1 caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
 kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:204-231`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
-`skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
+`skills/running-a-software-workflow/lib/budget.cjs:30`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:154-160` asserts 300 at 535 s and 274 at
 586 s.
 
@@ -425,7 +449,7 @@ file (`skills/running-a-software-workflow/verbs/film.cjs:1185-1226`). In `record
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:475-550`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:533-608`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
@@ -766,11 +790,10 @@ below the window, with the images that a page loads only near the window: before
 picture, `film pages` scrolls to the end of the page and back, and waits for the images that
 still load. The scroll goes on as images make the page longer, to at most 4 times its first
 height. The pictures of a call share 54 s for that, and an image with no answer by then
-stays blank (`skills/running-a-software-workflow/lib/browser.cjs:860-915`,
-`skills/running-a-software-workflow/lib/budget.cjs:34-38`). A page has 120 s to answer and
-load, as has each `open` of a demo script or a sign-in, because a dev server may build a
-page on its first request (`skills/running-a-software-workflow/lib/browser.cjs:37-39`).
-Three such pages and the start of the app fit in one call. A page that answers with a status
+stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1057-1112`,
+`skills/running-a-software-workflow/lib/budget.cjs:37-41`). A page has 120 s to answer and
+load (`skills/running-a-software-workflow/lib/browser.cjs:37-39`). Three such pages and the
+start of the app fit in one call. A page that answers with a status
 of 400 or more gets no picture, and `film pages` names it and its status. The pictures count
 only as the newest version of `pages`, pushed by the run of the newest done
 `implement-fast-track` step whose commit is the verified commit and that lists `pages` under
