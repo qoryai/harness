@@ -966,7 +966,7 @@ test('browser: a failed action shows no typed text, and none of the characters t
       return error.message.replace(/ for \d+ s$/, '');
     };
     const covered = 'the element of the target is covered by <p>';
-    const words = 'Say "hi" to `me`\n$(now) \\o/';
+    const words = 'Say "hi" to `me`\n$(n\u200bow) \\o/';
     assert.equal(await failed(words, '/api/$(id)/a'), `${covered} (Say hi to me (now) o/) after ` +
       '0.3 s, and the app had not answered GET /api/(id)/a');
     await page.goto(`${origin}/`);

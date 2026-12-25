@@ -741,10 +741,10 @@ class Page {
   }
 
   // shown returns text, a text of the page or the address of a request, as a reason shows it: in
-  // one line of most characters, with none of SHELL, and '' for a text that has a typed text in
-  // it, in any case, also percent-encoded.
+  // one line of most characters, with none of SHELL and no invisible character, and '' for a
+  // text that has a typed text in it, in any case, also percent-encoded.
   shown(text, most) {
-    const line = (one) => one.replace(/\s+/g, ' ').trim();
+    const line = (one) => one.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
     const decoded = text.replace(/(%[0-9a-f]{2})+/gi, (one) => (
       Buffer.from(one.replace(/%/g, ''), 'hex').toString()));
     const has = [text, decoded].map((one) => line(one).toLowerCase());
