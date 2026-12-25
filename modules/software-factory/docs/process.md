@@ -535,8 +535,9 @@ looks at before they accept the work, such as a choice or a part that was not te
 `checks.cjs look-at` checks them and puts them into `verification.json` as `look_at`
 (`skills/running-a-software-workflow/verbs/look-at.cjs`). After the review, the run stores the
 verification a second time, also when the walkthrough was not stored. With no sentence or no
-finished review, the first version stands. When the second push fails, it stands too, and
-the last message of the run adds "What to look at was not stored: <reason>."
+finished review, the first version stands. When the list still breaks a rule, the check of the
+verification fails or the second push is refused, it stands too, and the last message of the
+run adds "What to look at was not stored: <reason>."
 
 ### Request changes at Verify's gate
 

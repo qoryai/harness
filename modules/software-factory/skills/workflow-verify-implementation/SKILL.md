@@ -153,7 +153,7 @@ fails, go on.
      as in step 2, with the findings quoted and these words: "Remove the false words of each
      claim that the reviewer disproved, and keep the line and the group of each changed
      file. List under ## Not checked what you could not check. Write no note under a false
-     claim. In look-at.json, only remove sentences: each that a finding quotes or names."
+     claim. In look-at.json, only remove sentences, as `writing-walkthroughs` lists."
      Then run the two commands of step 3 once. With no finding of `check`, go to 7. With
      findings of `check`, or another status of either, keep the reason "the check still
      failed after the removal".
@@ -163,15 +163,17 @@ fails, go on.
 ## What to look at
 
 `look-at` put the sentences of `look-at.json` into `verification.json`. Go to "The end" when
-its last line counted no sentence and no finding. Go there too unless the review of the last
-round ended with `clean`, or with `changes-needed` and the writer finished the removal. A
-step that says "keep the reason" ends this section, and the stored verification stands.
+its last line counted no sentence and no finding. Go there too unless the reviewer read the
+sentences of the last round, as they were before a removal, and ended with `clean`, or with
+`changes-needed` and the writer finished the removal. A step that says "keep the reason"
+ends this section, and the stored verification stands.
 
 1. When the last `look-at` had a finding, keep the reason "the check still failed".
 2. Run the check of step 7 of "The order of the run" once. With a finding or a status other
    than 0, keep the reason "the check of the verification failed".
-3. Push with `<qory> artifact push verification <folder>/verification.json`. When the push
-   is still refused after the third attempt, keep the reason "the push was refused 3 times".
+3. Push with `<qory> artifact push verification <folder>/verification.json`, with no
+   `compare`. When the push is still refused after the third attempt, keep the reason "the
+   push was refused 3 times".
 
 ## The end
 

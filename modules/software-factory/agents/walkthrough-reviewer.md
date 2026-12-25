@@ -23,6 +23,7 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the review.
 - ${qory:skills/checking-walkthroughs}, next: the check list.
+- ${qory:skills/writing-walkthroughs}, for its section "What to look at".
 - ${qory:skills/artifact-text}, before you work through the check lists.
 - ${qory:skills/simple-communication}, before you work through the check lists.
 - ${qory:skills/visuals}, only when a group has a diagram.
@@ -48,11 +49,14 @@ for each, `<name>: <path>`: the path of the diff of the folder
 `.qory/change-requests/<name>` of the working folder. A file of that folder is `<name>:
 <path>` in the list of the changed files, and you read it at
 `.qory/change-requests/<name>/<path>`.
-For `look-at.json`, read also the newest build ledger and the description of the change,
-when `<start>/index.json` lists them:
-`<start>/build-ledger/<name>/v<N>/build-ledger.json`, whose steps have a `report` with a
-list `Left out:`, and `text` of `<start>/pull-request/<name>/v<N>/pull-request.json`. There
-`<N>` is the `newest_version` of the entry.
+
+For `look-at.json`, read also each of these files that `<start>/index.json` lists. Here
+`<name>` and `<N>` are the `name` and `newest_version` of its entry there:
+
+- `<start>/build-report/<name>/v<N>/build-report.md`: `## Left out`.
+- `<start>/pull-request/<name>/v<N>/pull-request.json`: `text`, the description.
+- `<start>/questions/<name>/v<N>/questions.json`: what a person answered.
+
 With a line "No acceptance criteria." in the prompt, there are no criteria to read: read the
 files on that line and on the line "The points of feedback:", and review the file as
 `checking-walkthroughs` lists.
