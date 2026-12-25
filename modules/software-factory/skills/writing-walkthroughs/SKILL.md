@@ -84,8 +84,3 @@ and the removal is the write after the findings of round 2.
 - Move a claim that cannot be checked to `## Not checked`.
 - If the check script is still red after the removal, the session pushes no walkthrough, and
   the run ends as it would have ended without the walkthrough.
-
-## Limits of this version
-
-- shortcut: after more than one Build run, the list covers the last run only; replace it
-  when the ledger base reaches Verify.

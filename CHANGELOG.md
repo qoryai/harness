@@ -4916,6 +4916,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- After more than one Build run, the walkthrough covers the whole change of the work branch.
+  `files` lists the change from `qory.branch_base` to HEAD for every work item, and reads no
+  `pull-request`, so a merge of the base adds no file of the base. With no `branch_base`, it
+  writes no list. Before, the list started at the last Build run, so the walkthrough and its
+  review left out the files of the earlier ones.
 - The description of a change lists only the checks that did not run. Before, it also listed
   a planned command that is no check, such as the one that starts the app.
 - A failed walkthrough no longer stops Verify, which stores its result before the walkthrough
