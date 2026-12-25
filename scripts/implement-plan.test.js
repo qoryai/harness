@@ -1829,7 +1829,8 @@ test('a writer\'s stop on the build plan changes the plan for the next round, wi
     '5. Run `<skill folder>/checks.cjs check build-plan --inputs <inputs> ' +
       '<folder>/build-plan.md`.',
     'run `<skill folder>/checks.cjs screens --inputs <inputs> --plan`',
-    '`<skill folder>/checks.cjs starts <run> implement-plan-<n>-plan-reviewer 2`',
+    '`<skill folder>/checks.cjs starts <run> implement-plan-<n>-plan-reviewer 2`, where ' +
+      '`<n>` is the pass of step 3, such as `implement-plan-2-plan-reviewer` for pass 2.',
     '<qory> artifact push build-plan <folder>/build-plan.md',
     '8. When a `deliverable:` or `fix:` step of this session ended done, do "The submission".',
     'After the push of step 7, end with "The run added to the build plan what <the step> ' +

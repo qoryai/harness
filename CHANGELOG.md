@@ -4969,6 +4969,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `record-demos` counts the starts of `demo-reviewer` per scenario, as
+  `record-demos-<id>-demo-reviewer`, such as `record-demos-scenario-2-demo-reviewer`. Before,
+  the name was `record-demos-<N>-demo-reviewer`, with `<N>` as the scenario's number. The
+  session could read it as the run's number: then all scenarios shared 2 starts, and the run
+  stopped before it reviewed each one. Three other names now have an example with their
+  number: the plan reviewer in `implement-plan`, the check reviewer in
+  `write-acceptance-checks`, and a reviewer in a second follow of a workflow. In
+  `scripting-demos`, the name of the check reviewer has the number 1 in place of `<n>`.
 - `fix-failed-checks` no longer ends with "<Check> fails, but the run could not run it." when
   every command of the failed job passed: the point is then "<Check> fails, but passed when
   the run ran it." A job with a command that the run has no call for, such as a deploy, keeps

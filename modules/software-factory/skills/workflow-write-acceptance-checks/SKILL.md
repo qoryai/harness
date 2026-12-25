@@ -118,7 +118,8 @@ reviewer and the questions writer.
    lists for a line of `lock`.
    Run `notes` for the reviewer as for the writer. Before each start, run
    `<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 2`,
-   where `<n>` is the pass that `step begin` printed in step 3.
+   where `<n>` is the pass that `step begin` printed in step 3, such as
+   `write-acceptance-checks-2-check-reviewer` for pass 2.
    Start ${qory:agents/check-reviewer} with the same first four, the path of the review
    file, the writer's newest report, unchanged, the two git outputs under "Changed paths:",
    the path that `diff` printed under "Diff:", in change mode the line "Causes of the run:"
