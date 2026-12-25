@@ -252,7 +252,61 @@ test('files: the change of a taken-in item is from the base of its change reques
   assert.deepEqual([record(shallow).base, record(shallow).head], [shallow.base, alone]);
 });
 
-test('files: a taken-in item with no base stops, and any other item reads its pull request', () => {
+// gitIn runs git in dir. commitIn commits every file of dir, and returns the id.
+const gitIn = (dir, ...args) => childProcess.execFileSync('git', ['-C', dir, '-c',
+  'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' }).trim();
+const commitIn = (dir, message) => {
+  gitIn(dir, 'add', '-A');
+  gitIn(dir, 'commit', '-q', '-m', message);
+  return gitIn(dir, 'rev-parse', 'HEAD');
+};
+// ofBranch returns the inputs.json of a run whose work branch was cut at base, with no change
+// request, as in a run after Build.
+const ofBranch = (base) => takenIn(base, {}, { change_requests: undefined });
+
+test('files: after two Build runs, the list has the files of both', () => {
+  // The newest pull-request version starts where the second Build run started.
+  let second;
+  const wk = work({ change: (dir) => {
+    write(path.join(dir, 'first.txt'), 'one\n');
+    second = commitIn(dir, 'first run');
+    write(path.join(dir, 'second.txt'), 'two\n');
+  }, pull: (base, head) => ({ base: commit(second), head: commit(head) }), inputs: ofBranch });
+  const got = files(wk);
+  assert.equal(got.status, 0, got.out + got.err);
+  assert.deepEqual([record(wk).base, record(wk).head], [wk.base, wk.head]);
+  assert.deepEqual(Object.keys(byPath(record(wk))), ['first.txt', 'second.txt']);
+});
+
+test('files: a merge of the base brings no file of the base', () => {
+  // The first Build run, a commit of the base, its merge into the work branch, and, with
+  // again, a second Build run. qory moves branch_base to the merged commit.
+  const merged = (again) => {
+    let first;
+    let ofBase;
+    const wk = work({ change: (dir) => {
+      const cut = gitIn(dir, 'rev-parse', 'HEAD');
+      write(path.join(dir, 'first.txt'), 'one\n');
+      first = commitIn(dir, 'first run');
+      gitIn(dir, 'checkout', '-q', '--detach', cut);
+      write(path.join(dir, 'of-base.txt'), 'base\n');
+      ofBase = commitIn(dir, 'base moves');
+      gitIn(dir, 'checkout', '-q', '--detach', first);
+      gitIn(dir, 'merge', '-q', '--no-ff', '-m', 'merge', ofBase);
+      if (again) write(path.join(dir, 'second.txt'), 'two\n');
+    }, pull: (base, head) => (again ? { base: commit(first), head: commit(head) }
+      : { base: commit(base), head: commit(first) }), inputs: () => ofBranch(ofBase) });
+    const got = files(wk);
+    assert.equal(got.status, 0, got.out + got.err);
+    assert.deepEqual([record(wk).base, record(wk).head], [ofBase, wk.head]);
+    return Object.keys(byPath(record(wk)));
+  };
+  assert.deepEqual(merged(true), ['first.txt', 'second.txt']);
+  // The pull request is older than the merge: up to its head, of-base.txt would be deleted.
+  assert.deepEqual(merged(false), ['first.txt']);
+});
+
+test('files: with no branch_base, a taken-in item stops, and any other reads its pull request', () => {
   const ok = (dir) => write(path.join(dir, 'a.txt'), 'changed\n');
   const refuses = (inputs, line) => {
     const wk = work({ change: ok, inputs });
@@ -267,7 +321,7 @@ test('files: a taken-in item with no base stops, and any other item reads its pu
     tree: 'b'.repeat(40) } }), 'Give the checkout the base commit aaaaaaaaaaaa, then run files ' +
     'again.');
   // Another item's run may have a change request that a person named in the working folder.
-  const inputs = () => takenIn('a'.repeat(40), { why: 'named' });
+  const inputs = () => takenIn('a'.repeat(40), { why: 'named' }, { branch_base: undefined });
   const wk = work({ change: ok, inputs });
   assert.equal(files(wk).status, 0);
   assert.equal(record(wk).base, wk.base);
@@ -530,7 +584,6 @@ test('the skills of the walkthrough state the layout, and the check has no group
   for (const heading of ['What and why', 'Changes, in <order rule>', 'Criteria',
     'Risk on merge', 'Not checked']) assert.ok(writing.includes(`## ${heading}`), heading);
   assert.ok(!checking.includes('at most 7 '), 'limits');
-  assert.ok(writing.includes('shortcut: after more than one Build run'));
   // The check reads no list of changed files, so no shortcut names one.
   assert.ok(!writing.includes('shortcut: the push check reads'));
   assert.ok(writing.includes('Nothing.'));
