@@ -15012,8 +15012,6 @@ test('end --offline: exit 0 when the drafts pass', () => {
   assert.deepEqual(outFiles(run), []);
 });
 
-// A finding with no point is work of the session alone. No check of this checkout gives
-// end --offline such a finding alone, so a preload takes the point of each finding away.
 test('end --offline: a draft of an optional type that breaks its rules gives no point', () => {
   const run = offlineRun();
   write(run.artifacts, 'walkthrough.md', RED_WALKTHROUGH);
@@ -15025,6 +15023,8 @@ test('end --offline: a draft of an optional type that breaks its rules gives no 
   assert.deepEqual(outPoints(both).map((point) => /walkthrough/.test(point.text)), [false]);
 });
 
+// A finding with no point is work of the session alone. No check of this checkout gives
+// end --offline such a finding alone, so a preload takes the point of each finding away.
 test('end --offline: with no point to write, it writes no points.json and exits 0', () => {
   const run = offlineRun({ edits: [['spec.md', '## Background', IMAGE_SPEC]] });
   const preload = path.join(tmp, `no-point-preload-${++folders}.cjs`);
