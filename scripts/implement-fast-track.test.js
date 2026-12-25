@@ -757,7 +757,7 @@ function checks(w, call, step = 'small-change') {
 
 const SUBMISSION = ['# Change the label of the order button to OK', '', '## Problem', '',
   'The button of the order page reads "Go".', '', '## Change', '',
-  'The label "Go" becomes "OK".', '', '## Tests', '', 'The lint check ran.', ''].join('\n');
+  'The label "Go" becomes "OK".', ''].join('\n');
 
 // submit does "The submission" of the skill: the submission writer writes its text and its
 // report, report records it, report-build --fast writes build-report.md and the outbox
