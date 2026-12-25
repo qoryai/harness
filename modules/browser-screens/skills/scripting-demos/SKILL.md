@@ -60,23 +60,25 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
    - With another fault line, the first line of each fault is the fix: do "Start the author
      again", with those lines.
    - With 1, run `step end <step> failed`, and end as "Failures" lists.
-   - With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the
-     path of the report file, and count the start: for the first review of `script:<id>`,
-     `starts <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other
-     review, `starts <run> implement-plan-<n>-check-reviewer 2`. When a `starts` but the
-     first exits with 1, run `step end <step> failed`, and end as "Failures" lists. Start
-     ${qory:agents/check-reviewer} with the input file's path, `<folder>`, the run's number,
-     the notes, the path of `<scenarios>`, `<folder>/.demo/<id>.json`, and the path of the
-     report file. For `script:<id>`, add the line "Review the first demo
+   - With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the path of
+     the report file, and count the start: for the first review of `script:<id>`, `starts
+     <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other review,
+     `starts <run> implement-plan-<n>-check-reviewer 2`. For the review of a change after
+     a failed `demo run`, it is only `starts <run>
+     implement-plan-check-reviewer-<id>-run-<k> 5`. When a `starts` but the first exits
+     with 1, run `step end <step> failed`, and end as "Failures" lists. Start
+     ${qory:agents/check-reviewer} with the input file's path, `<folder>`, the run's
+     number, the notes, the path of `<scenarios>`, `<folder>/.demo/<id>.json`, and the
+     path of the report file. For `script:<id>`, add the line "Review the first demo
      script" and `<id>`; for a correction, the line "Review the change to a demo script"
      and the path of the script that passed. With `blocked`, run `step end <step> failed`,
-     and end as "Failures" lists. Run the same `step end` again for the report file, and do
-     no step 6 to 9 while it prints a line that starts with "Start check-reviewer" or "Fix
-     the blocking findings". With `changes-needed` and only non-blocking findings, after a
-     `starts` of `implement-plan-<n>-check-reviewer 2` in this follow printed "This is the
-     last start.", go on to step 6 with the script as reviewed. With any other
-     `changes-needed`, do "Start the author again", with each finding quoted. Review a
-     script that changes after its review again.
+     and end as "Failures" lists. Run the same `step end` again for the report file, and
+     do no step 6 to 9 while it prints a line that starts with "Start check-reviewer" or
+     "Fix the blocking findings". With `changes-needed` and only non-blocking findings,
+     after a `starts` of `implement-plan-<n>-check-reviewer 2` in this follow printed
+     "This is the last start.", go on to step 6 with the script as reviewed. With any
+     other `changes-needed`, do "Start the author again", with each finding quoted. Review
+     a script that changes after its review again.
 6. Run `<skill folder>/checks.cjs check demo-script --inputs <inputs>
    <folder>/.demo/<id>.json`. With findings, run `step end <step> failed`, and end as
    "Failures" lists, with the first line that `check` printed as the cause.
@@ -113,12 +115,15 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
 
 ## Start the author again
 
-Start the demo author again at most twice for one script before its first push, or for one
-correction, with each line that the check printed, quoted, the path of its last report and
-the path of its file, and tell it to fix only those lines. Then go on from step 4. When the
-script still breaks a rule after the second start, run `step end <step> failed`, and end as
-"Failures" lists, with the cause "its actions still break the rules for a demo script after
-two fixes".
+Start the demo author again with each line that the check printed, quoted, the path of its
+last report and the path of its file, and tell it to fix only those lines. Then go on from
+step 4. For one script before its first push, or for one correction, start it at most:
+
+- twice for the lines of `demo write`, `demo check` and the review. When the script still
+  breaks a rule after that, run `step end <step> failed`, and end as "Failures" lists, with
+  the cause "its actions still break the rules for a demo script after two fixes".
+- five times more for a failed `demo run`. When it still fails after that, do the same, with
+  the cause "its demo still fails after five fixes".
 
 When every scenario has its script, go back to "The order of the run" of
 `workflow-implement-plan`.

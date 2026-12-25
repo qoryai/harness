@@ -1576,7 +1576,9 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
   inText(SCRIPTING, '5. Run `<skill folder>/checks.cjs demo check <id>',
     'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
       '1`; with 1, and for any other review, `starts <run> implement-plan-<n>-check-reviewer ' +
-      '2`. When a `starts` but the first exits with 1, run `step end <step> failed`',
+      '2`. For the review of a change after a failed `demo run`, it is only `starts <run> ' +
+      'implement-plan-check-reviewer-<id>-run-<k> 5`. When a `starts` but the first exits with ' +
+      '1, run `step end <step> failed`',
     'For `script:<id>`, add the line "Review the first demo script" and `<id>`; for a ' +
       'correction, the line "Review the change to a demo script" and the path of the script ' +
       'that passed.',
@@ -1595,7 +1597,14 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     'go back to step 5. Otherwise push the script',
     'With a line that starts with "Run demo run", do steps 8 to 10 again, once; with that line ' +
       'again, run `step end <step> failed`');
-  inText(SCRIPTING, 'Start the demo author again at most twice');
+  inText(SCRIPTING, 'start it at most: - twice for the lines of `demo write`, `demo check` and ' +
+    'the review.', '- five times more for a failed `demo run`.');
+  // starts takes the name of those reviews five times, and a sixth is refused.
+  const root = artifacts();
+  const [, name, limit] = SCRIPTING.match(/`starts <run> (\S+-run-<k>) (\d)`/);
+  const counted = Array.from({ length: Number(limit) + 1 }, () => call(root, ['starts', 'run-1',
+    name.replace('<id>', 'scenario-1').replace('<k>', '0'), limit]).status);
+  assert.deepEqual(counted, [0, 0, 0, 0, 0, 1]);
 });
 
 test('check-reviewer: a branch for the change to a demo script that passed', () => {

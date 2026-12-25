@@ -2996,6 +2996,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The demo author gets five more starts for a script whose `demo run` fails, beside the two
+  for the findings of the checks and the review. A failed run names only its first failed
+  action, so a long script often needed more than two.
 - In Verify, the words of a criterion also count when a passed step of another demo scenario
   shows them, when its demo evidence is of the same commit. Before, only the scenario of the
   criterion counted, and the review lowered such a criterion to not met.
