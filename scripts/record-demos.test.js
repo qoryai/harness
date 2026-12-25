@@ -23,7 +23,7 @@ const PLUGIN = path.join(MODULES, 'core');
 const SKILL = path.join(MODULES, 'software-factory/skills/running-a-software-workflow');
 const { main } = require(path.join(PLUGIN, 'skills/running-a-workflow/checks.cjs'));
 const composed = require('./composed-home.js');
-const { shSpawn } = require('./sh-fakes.js');
+const { pullsOf, shSpawn } = require('./sh-fakes.js');
 const filmVerb = require(path.join(SKILL, 'verbs/film.cjs'));
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'record-demos-test-')));
@@ -1824,6 +1824,40 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   assert.ok(end.includes('`<qory> run verdict passed` as the last command'));
   assert.doesNotMatch(end, /--points|changes-requested|escalate/);
   assert.ok(section('The order of the run').includes('With "To film: none", go to "The end".'));
+});
+
+// countedName returns the name that step 1 of "The review" counts for the scenario id, as a
+// session fills it in.
+function countedName(id) {
+  const [, name] = section('The review').match(/count the start with `([^`]+)` as `<name>`/);
+  const filled = name.replaceAll('<id>', id);
+  assert.doesNotMatch(filled, /[<>]/, `a session must guess a part of ${name}`);
+  return filled;
+}
+
+test('the skill: each scenario has 2 starts of demo-reviewer, and end finds the agent', () => {
+  // Catches: a name with a letter that a session took for the run's number, which gave every
+  // scenario the same count, and a name in which end finds no agent.
+  const root = next('starts');
+  fs.mkdirSync(root);
+  const home = next('home');
+  composed.runHome(home, { run_id: 'run-1' });
+  const deps = { artifacts: [root], spawn: pullsOf(root, viaSh),
+    plugin: composed.pluginAt(home, composed.linkPlugin(next('plugin'))) };
+  const start = (id) => call(['starts', 'run-1', countedName(id), '2'], deps);
+  const ids = ['scenario-1', 'scenario-2', 'scenario-3', 'scenario-12'];
+  assert.ok(section('The review').includes(`such as \`${countedName('scenario-2')}\``));
+  for (const id of ids) assert.equal(start(id).status, 0, id);
+  // The film of one scenario, then a third start.
+  assert.equal(start('scenario-2').status, 0);
+  assert.equal(start('scenario-2').status, 1);
+  const reports = path.join(root, '.reports');
+  const { counts } = JSON.parse(fs.readFileSync(path.join(reports, 'starts.json'), 'utf8'));
+  assert.deepEqual(Object.values(counts['run-1']), [1, 2, 1, 1]);
+  const missing = call(['end', `${root}/`], deps);
+  assert.match(missing.out, /Write the report that demo-reviewer returned to its file/);
+  fs.writeFileSync(path.join(reports, 'demo-reviewer-1.md'), 'Step 1: passed\n\ndone\n');
+  assert.doesNotMatch(call(['end', `${root}/`], deps).out, /demo-reviewer/);
 });
 
 test('the skill: film todo with no accepted version ends the run with nothing filmed, as no ' +

@@ -4420,6 +4420,8 @@ test('starts and report take an agent with the prefix of the runtime, and keep t
     'prefix, such as `questions-writer`'));
   assert.ok(workflow.includes('`<reviewer>` is the reviewer\'s name without the prefix of ' +
     'the runtime'));
+  assert.ok(workflow.includes('under a higher workflow the number that its `starts` printed, ' +
+    'such as `<workflow>-2-<reviewer>` for the second follow of `<workflow>`.'));
   assert.ok(text('software-factory/skills/workflow-implement-fast-track/SKILL.md').includes(
     '`<agent>` is the name of the agent that you start, without the prefix of the runtime'));
 });

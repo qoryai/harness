@@ -16,9 +16,9 @@ write it as `{"reason": "<the line>", "module": "<qory.workflow.module of the in
 to `fault.json` in the folder `qory.outbox` of the input file when that is an absolute path.
 
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of this
-skill. `<inputs>` is the input file. `<id>` is a scenario id, such as `scenario-2`, and
-`<N>` its number. `<V>` is the newest version of
-the `demo-script` named `<id>` in `<folder>/index.json` with no `cancelled` set to `true`.
+skill. `<inputs>` is the input file. `<id>` is a scenario id, such as `scenario-2`. `<V>` is
+the newest version of the `demo-script` named `<id>` in `<folder>/index.json` with no
+`cancelled` set to `true`.
 `<title>` is the `title` in `<folder>/demo-script/<id>/v<V>/<id>.json`. Before the session,
 the step `film` filmed each scenario against the app. `<film>` is the folder
 `first/film/output/<id>` in the folder that `qory.step_results` of `<inputs>` names: the film
@@ -58,8 +58,8 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
      lists. Push the evidence and go to the next scenario.
 2. With the evidence `film`, the frames are `<film>/frames/step-<N>-start.png` and
    `<film>/frames/step-<N>-reached.png`, and each `<film>/frames/step-<N>-before-<A>.jpg`
-   that exists. With the evidence `pictures`, the pictures `<film>/<id>-step-<N>.png` are the
-   frames.
+   that exists, with `<N>` the number of the step, such as `step-3-start.png`. With the
+   evidence `pictures`, the pictures `<film>/<id>-step-<N>.png` are the frames.
 3. Do "The review".
 4. Push the media once, and take the number that the push printed: with `film`, `<qory>
    artifact push demo-video --name <id> <film>/<id>.mp4 <film>/<id>.vtt`; with `pictures`,
@@ -81,7 +81,8 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
 ## The review
 
 1. Run `<skill folder>/checks.cjs notes demo-reviewer`, and count the start with
-   `record-demos-<N>-demo-reviewer` as `<name>`. When `starts` exits with 1, end as for
+   `record-demos-<id>-demo-reviewer` as `<name>`, such as
+   `record-demos-scenario-2-demo-reviewer`. When `starts` exits with 1, end as for
    `blocked`.
 2. Start ${qory:agents/demo-reviewer} with `<inputs>`, `<folder>`, the scenario id,
    `<folder>/demo-script/<id>/v<V>/<id>.json`, the paths of the frames, the evidence of the

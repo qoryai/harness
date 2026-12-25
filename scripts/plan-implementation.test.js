@@ -231,7 +231,7 @@ test('each change of the plan is reviewed again, also after the last review', ()
   assert.ok(order.includes('When findings are left that get a point, run `step end plan ' +
     'failed` with the same flags instead.'));
   assert.ok(skill('workflow-implement-plan').replace(/\s+/g, ' ').includes('`<n>` is the ' +
-    'pass of step 3.'));
+    'pass of step 3, such as `implement-plan-2-plan-reviewer` for pass 2.'));
   // The rules of every workflow review a file that a report is needed for again after each
   // start, and start no writer after the last start.
   const core = read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ');

@@ -151,7 +151,8 @@ test('the skill starts the writer, then the reviewer', () => {
   // step that did not end done as a new pass, has 3 starts again.
   says(section(WORKFLOW, 'The order of the run'), 'Before each start, run ' +
     '`<skill folder>/checks.cjs starts <run> write-acceptance-checks-<n>-check-reviewer 2`, ' +
-    'where `<n>` is the pass that `step begin` printed in step 3.');
+    'where `<n>` is the pass that `step begin` printed in step 3, such as ' +
+    '`write-acceptance-checks-2-check-reviewer` for pass 2.');
   // The run goes round when the starts of an agent ran out. A lock with findings left goes
   // round no more: a finding that breaks nothing gets no point, as "Findings" of
   // running-a-workflow lists, and one for a person escalates.
