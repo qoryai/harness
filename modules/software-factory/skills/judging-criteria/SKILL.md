@@ -73,8 +73,11 @@ Quote a criterion as its id in capitals and its first sentence:
    the same `commit`. When it is pictures of pages, one picture shows them. With the lines
    "What a demo can show:" in the prompt, a part of the criterion that they say no picture
    or no demo shows is met when a test in the copy asserts it: trace that test as step 2
-   traces a check, and it must not be skipped. A stand-in that the step names counts for
-   the other system.
+   traces a check. It must not be skipped, and it must have passed in Build:
+   `commands.test` of `qory.yaml` in the copy runs it, or a done step of the newest
+   `build-ledger` in `<start>` reports a green check of its file. The `point` of such a
+   finding names the part, and no test. A stand-in that the step names counts for the
+   other system.
 4. With each row shown, write an empty `findings` list.
 
 ## Blocking in this area

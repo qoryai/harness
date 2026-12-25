@@ -2309,6 +2309,10 @@ test('the reviewers of a verification go on with no lock only with the line of t
   // A step of another scenario counts for the words of a criterion on the same commit.
   assert.ok(judging.includes('Words that a passed step of another scenario shows count too, ' +
     'when the newest `demo-evidence` of that scenario has the same `commit`.'));
+  // A test that stands in for a picture ran and passed, also in a project with no test command.
+  assert.ok(judging.includes('it must have passed in Build: `commands.test` of `qory.yaml` in ' +
+    'the copy runs it, or a done step of the newest `build-ledger` in `<start>` reports a green ' +
+    'check of its file.'));
   // The pictures of Build are in the snapshot of the launch, as the matrix names them.
   assert.ok(judging.includes('open it at `<start>/screenshot/pages/v<N>/<file>`'));
 });

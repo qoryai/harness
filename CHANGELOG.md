@@ -30,8 +30,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   build plan names, shows the rest of a criterion. Another system shows only as a stand-in
   inside the app, which the Starting state and the step name, and which the build plan plans.
   In Verify, a part of a criterion that no picture shows, or that needs a state which no action
-  in the app reaches, is met when a test asserts it. Before, a scenario could ask for the title
-  of the browser tab or the page source, and Build or Verify failed.
+  in the app reaches, is met when a test that passed in Build asserts it. Before, a scenario
+  could ask for the title of the browser tab or the page source, and Build or Verify failed.
 - A demo script can set the width of the window with the action
   `{"do": "resize", "width": 390}`, from 320 to 1280 px. The width stays until the next
   `resize`, and each scenario starts at 1280. In the film, a narrow page keeps its shape, in
