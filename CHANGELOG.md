@@ -4975,6 +4975,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - When the limit stops a failed test that `run targeted` runs again alone, the finding says
   that the limit ran out before the test finished. The result stays red. Before, it said that
   the test failed again when run alone, which the run did not show.
+- The end check of a review session asks for no record of a changed check or of a criterion
+  that was already met, because the session may not write one. Before, the check failed three
+  times after a clean review, and in the last round of Build the run ended with `escalate`.
 - In a round where the branch can have Build's commits, `step end checks done` takes the
   result that a kept check already has, also when a finding or a point names its criterion.
   A check with no earlier result is still refused, and where checks can run, such a check

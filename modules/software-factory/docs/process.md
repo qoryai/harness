@@ -318,11 +318,13 @@ check again, or keep a check of a criterion that is already met, the run records
   that it wrote again as a decided question of the kind `check`, which the member reads in
   the work item's decisions; the end check compares the lock of the run with the lock
   that the newest stored verification ran on, and stops a session that has no record of a
-  check that changed since. `check questions` gives the same finding before the review. When
-  criteria share a check file, a criterion whose own tests and shared code did not change
-  needs no record. Its own tests are those whose title starts with its id, such as
-  `AC-2: ...`. When the checks cannot tell, such as after a change of a helper, or of another
-  check file that the shared file names, they ask for the record
+  check that changed since. `check questions` gives the same finding before the review. The
+  end check of a review session asks for no record, because that session has no checkout to
+  compare the checks in and may not write the questions. When criteria share a check file, a
+  criterion whose own tests and shared code did not change needs no record. Its own tests are
+  those whose title starts with its id, such as `AC-2: ...`. When the checks cannot tell, such as
+  after a change of a helper, or of another check file that the shared file names, they ask for
+  the record
   (`skills/running-a-software-workflow/lib/own-tests.cjs`). They find the older lock from what
   Qory Apiary stored: the newest lock that a run stored before that verification, for the
   criteria version that the verification judged. With no verification, no record is due: a lock
@@ -352,8 +354,9 @@ check again, or keep a check of a criterion that is already met, the run records
   kind `already_met`, so that the member reads each claim. The fact is the result of `run
   locked` on the start commit, not the words of a report: `step end checks done` writes
   each criterion whose locked checks passed there to its row of the build ledger, and the
-  end check stops a session whose questions lack the record. The record stays due in the
-  next round. A member who answers "It isn't met yet" writes what is missing;
+  end check stops a session, other than a review session, whose questions lack the record.
+  The record stays due in the next round. A member who answers "It isn't met yet" writes
+  what is missing;
   `analyze-feedback` sorts the answer as a fix, and until Build built it, the criterion is a
   cause of the run
   (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").

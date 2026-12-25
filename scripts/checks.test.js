@@ -8397,9 +8397,10 @@ test('blocked-criterion: the end check asks for a go_back point only in the sess
 // it to that from the facts: the failed rows of the last implement-plan session, and the
 // list of screens of the session.
 // mark is the session of the mark of the list of screens and of the points of go-back, which
-// the verbs write beside them: 2 is this session, and null writes none.
+// the verbs write beside them: 2 is this session, and null writes none. more has further
+// members of qory.
 const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, mark = 2,
-  lock = undefined, sha = null }) => {
+  lock = undefined, sha = null, more = {} }) => {
   const marked = (root, name) => {
     if (mark !== null) write(root, `${name}.session`, { run: 'run_9f4n2', session: mark });
   };
@@ -8408,7 +8409,7 @@ const reviewEnd = ({ rows = [], screens = null, verdict = null, points = false, 
   if (lock !== undefined) approvedLock(root, lock, sha);
   const home = harnessHome();
   fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run_9f4n2',
-    workflow: { name: 'review-implementation', judges: true } } }));
+    workflow: { name: 'review-implementation', judges: true }, ...more } }));
   write(root, '.reports/build-ledger.json', { steps: rows.map((row) => ({ pass: 1,
     workflow: 'implement-plan', run: 'run_9f4n2', session: 1, ...row })), escalations: [] });
   if (screens !== null) {
@@ -8522,6 +8523,13 @@ test('blocked-criterion: the end check of a review-implementation session asks f
     assert.ok(lost.lines.includes(RUN_GO_BACK), lost.out);
   }
   assert.ok(!reviewEnd({ lock: {} }).lines.includes(RUN_GO_BACK));
+  // A review session, which is asked for no record of a changed check, is still asked for
+  // these.
+  const more = { review_session: { reports: path.join(tmp, 'review-reports') } };
+  for (const given of [{ rows: [STOPPED_ROW] }, { lock: { cancelled: true } }]) {
+    const owed = reviewEnd({ ...given, more });
+    assert.ok(owed.lines.includes(RUN_GO_BACK), owed.out);
+  }
   // Criteria whose file differs from index.json cannot be read: the line is the pull.
   const differs = reviewEnd({ lock: { cancelled: true }, sha: 'f'.repeat(64) });
   assert.ok(!differs.lines.includes(RUN_GO_BACK), differs.out);
@@ -8864,8 +8872,8 @@ const metRecord = (change = (one) => one) => record((one) => change({
     option: MET_KIND.change.replace('<ID>', 'AC-4').replace('<words>', AC4_WORDS) } }));
 
 // endedWith returns the end check of an artifact folder that setup fills, with the questions
-// of the testdata and records.
-function endedWith(records, setup) {
+// of the testdata and records, with the script started from plugin.
+function endedWith(records, setup, plugin = RUN_PLUGIN) {
   const root = answerRun({ report: null, ask: false, points: null });
   const data = JSON.parse(fs.readFileSync(path.join(root, 'questions.json'), 'utf8'));
   data.questions.push(...records);
@@ -8873,7 +8881,7 @@ function endedWith(records, setup) {
   setup(root);
   started(root, {});
   // The end check reads the lock as lock --verify does, which needs the list of the run.
-  return end(root, { ...stub().env, QORY_RUN_REPOSITORIES: 'example-org/shop' });
+  return end(root, { ...stub().env, QORY_RUN_REPOSITORIES: 'example-org/shop' }, plugin);
 }
 
 // put writes data as file of root, with its folders.
@@ -9149,6 +9157,60 @@ test('a changed check: the end check compares the lock of the run with the one V
     assert.ok(endedWith([record((one) => ({ ...onCriterion('check')(one), state: 'withdrawn' }))],
       changed).out.includes(LOCK_LINE));
   });
+
+test('a changed check: the end check of a review session asks for no record', () => {
+  // Catches: a review session that is asked for a record that it may not write, and any other
+  // session, or one whose inputs.json cannot be read, that is no longer asked.
+  const LOCK_LINE = 'Record the change of the check of ac-4 in the questions.';
+  const MET_LINE = 'Record that ac-4 was already met in the questions.';
+  const old = { criterion: 'ac-4', path: 'checks/reply.test.js', command: 'npm test',
+    format: 'junit', sha256: 'a'.repeat(64), failed_with: 1, criterion_sha256: 'c'.repeat(64) };
+  const manifest = { steps: [{ id: 'ac-4-1', command: 'npm test',
+    result_file: 'reports/junit.xml', minutes: 5, read_only: [{ path: 'checks/reply.test.js' }] }],
+  put_back: { base: [{ commit: 'c'.repeat(40) }], folders: [{ path: 'checks' }],
+    keep: [{ path: 'src/reply.js' }], steps: ['ac-4-1'] } };
+  const changed = (change) => (root) => {
+    [old, { ...old, ...change }].forEach((one, place) => store(root, 'acceptance-lock', place + 1,
+      { criteria: { version: 1 }, start_commit: 'b'.repeat(40), commit: 'c'.repeat(40),
+        checks: [one], step_manifest: manifest }, { at: `2026-11-18T1${2 * place}:00:00Z` }));
+    store(root, 'verification', 1, { criteria_version: 1 }, { at: '2026-11-18T11:00:00Z' });
+  };
+  const met = (root) => write(root, '.reports/build-ledger.json', { steps: [{ id: 'checks',
+    state: 'done', ended_at: '2026-11-01T00:00:00Z', lock: 1, already_met: ['ac-4'] }] });
+  // ended returns the end check of a session of workflow, with the members more of qory.
+  const ended = (setup, workflow, more = {}) => {
+    const home = harnessHome();
+    fs.writeFileSync(path.join(home, 'inputs.json'), JSON.stringify({ qory: { run_id: 'run-1',
+      workflow: { name: workflow }, ...more } }));
+    return endedWith([], setup, path.join(home, 'modules', 'core'));
+  };
+  const review = { review_session: { reports: path.join(tmp, 'review-reports') } };
+  for (const [setup, line] of [[changed({ failed_with: 2 }), LOCK_LINE],
+    [changed({ sha256: 'b'.repeat(64) }), LOCK_LINE], [met, MET_LINE]]) {
+    for (const workflow of ['review-implementation', 'review-verification']) {
+      const none = ended(setup, workflow, review);
+      assert.ok(!none.out.includes(line), none.out);
+    }
+    clean(ended(setup, 'review-verification', review));
+    for (const workflow of ['write-acceptance-checks', 'implement-plan',
+      'review-implementation']) {
+      const asked = ended(setup, workflow);
+      assert.equal(asked.status, 1, asked.out);
+      assert.ok(asked.out.includes(line), asked.out);
+    }
+    // A mark that is no object, and an inputs.json with a member that cannot be read, mark no
+    // review session.
+    for (const more of [{ review_session: true }, { ...review, step_results: 'steps' }]) {
+      const asked = ended(setup, 'review-implementation', more);
+      assert.ok(asked.out.includes(line), asked.out);
+    }
+  }
+  // An inputs.json that is no JSON stops the end check, as in every session.
+  const broken = harnessHome();
+  fs.writeFileSync(path.join(broken, 'inputs.json'), '{');
+  const stopped = endedWith([], met, path.join(broken, 'modules', 'core'));
+  assert.equal(stopped.status, 3, stopped.out);
+});
 
 // The point of the end check on a blocked answer, which its third check writes to points.json.
 test('blocked answer: the third end check of a session with the line and no points.json ' +

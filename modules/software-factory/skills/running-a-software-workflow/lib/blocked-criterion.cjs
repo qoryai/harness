@@ -62,6 +62,7 @@ module.exports = (lib) => {
   const { sameTests } = require('./own-tests.cjs')(lib);
   const locks = require('./stored-locks.cjs')(lib);
   const facts = require('../verbs/built.cjs').facts(lib);
+  const starts = require('./start.cjs')(lib);
 
   // goBack returns { roles, records, name } of GO_BACK for the workflow of the session,
   // qory.workflow.name of inputs.json in home, the harness home. With no home, or with an
@@ -363,6 +364,17 @@ module.exports = (lib) => {
     return unrecorded(timedOf(io), 'check');
   }
 
+  // reviews reports whether the session of io is a review session, as reviewOf of lib/start.cjs
+  // reads it. An inputs.json that cannot be read marks none.
+  function reviews(io) {
+    try {
+      return starts.reviewOf(io, 'end') !== null;
+    } catch (error) {
+      if (error instanceof lib.Missing) return false;
+      throw error;
+    }
+  }
+
   // end returns a result of the check at the end for each change that no record of a change
   // in the questions of root has, and, when the session has no points.json, for each blocked
   // criterion and answer: it ends with the questions and the points. A change is a check that
@@ -374,6 +386,8 @@ module.exports = (lib) => {
   // session, which records the change and ends again, and no point, so no
   // points.json that end writes has it. At the third failed check, end escalates with the
   // points of the other results, and with no point at all the session ends with no verdict.
+  // A review session gets no result of unrecorded: it has no checkout to compare the checks in
+  // and may not write the questions.
   // shortcut: a record of an earlier change of the same criterion counts too, since a record
   // has no round, unless a member undid it after the change; replace it when a check can tell
   // the session of a record.
@@ -382,7 +396,8 @@ module.exports = (lib) => {
     // All pulls of the stored locks, the verification and the build ledger share one time. A
     // pull with no time left is a line of the end check, as any version that cannot be read.
     const timed = timedOf(io);
-    const missed = unrecorded(timed, 'end').map((line) => ({ line, point: null }));
+    const missed = reviews(io) ? []
+      : unrecorded(timed, 'end').map((line) => ({ line, point: null }));
     missed.push(...review(timed, home));
     if (fs.existsSync(io.points)) return missed;
     const result = (point) => ([item, name]) => ({
