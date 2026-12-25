@@ -39,7 +39,10 @@
 //   demo surface         prints the demo surface of the composed harness: its name and
 //                         module, the kind of its address, the references of its action
 //                         schema and its replay program in the modules folder, and last
-//                         the line "Load the skill <skill> of module <module>.".
+//                         the line "Load the skill <skill> of module <module>.". Before
+//                         that line, "What a demo can show:" has the description of the
+//                         action schema and that of each action, for the agents that write
+//                         or judge a demo.
 //
 // Each form exits 0 with its answer, the faults included. demo check and demo surface exit 1
 // with no demo surface, and a form exits 1 for a scenario that is not in the approved demo
@@ -298,6 +301,17 @@ module.exports = (lib) => {
     return 0;
   }
 
+  // showLines returns the description of the action schema of surface, then that of each action.
+  function showLines(surface) {
+    const { schema: actions } = lib.schema.load(path.dirname(surface.scriptSchema),
+      path.basename(surface.scriptSchema, '.schema.json'));
+    const each = (actions.oneOf || []).map((one) => (one.$ref
+      ? actions.$defs[one.$ref.split('/').pop()] : one).description);
+    // print cuts a line at 200 characters, so a longer description goes on in the next line.
+    return [actions.description, ...each.filter(Boolean).map((one) => `- ${one}`)]
+      .filter(Boolean).flatMap((one) => one.match(/\S.{0,98}(?=\s|$)|\S+/g));
+  }
+
   // surfaceLines is demo surface.
   function surfaceLines(io) {
     const surface = lib.readDemoSurface(io.plugin, 'demo surface');
@@ -309,8 +323,8 @@ module.exports = (lib) => {
     const { kind, pattern } = surface.address;
     io.print([`Surface: ${surface.surface}, from the module ${surface.module}.`,
       `Address: ${kind}${kind === 'pattern' ? ` ${pattern}` : ''}.`,
-      `Actions: ${surface.references.scriptSchema}`, `Replay: ${surface.references.replay}`],
-    loadLine(surface));
+      `Actions: ${surface.references.scriptSchema}`, `Replay: ${surface.references.replay}`,
+      ['What a demo can show:', ...showLines(surface)].join('\n')], loadLine(surface));
     return 0;
   }
 

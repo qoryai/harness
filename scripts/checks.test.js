@@ -2808,6 +2808,17 @@ test('criteria: more than 7 is no finding, and the last line states the count', 
   assert.match(result.lines.at(-1), /; 8 criteria that are not removed; 0 findings\.$/);
 });
 
+test('scenarios: an Action and What the viewer sees fit the demo script', () => {
+  const step = '| 2 | Read the sentence after the hours. |';
+  const sized = (action, sees) => push(fixture(['demo-scenarios.md', step, `| 2 | ${
+    'a'.repeat(action)} | ${'b'.repeat(sees)} | \`delayed-order-reply\` |\n| 3 | Read. |`]),
+  'demo-scenarios');
+  passes(sized(500, 1000));
+  fails(sized(501, 1000), /^Cut the cell "Action" of step 2 of scenario-1 to at most 500 /);
+  fails(sized(500, 1001),
+    /^Cut the cell "What the viewer sees" of step 2 of scenario-1 to at most 1000 /);
+});
+
 test('scenarios: at most 8 steps each', () => {
   const step = '| 2 | Read the sentence after the hours.';
   const steps = Array.from({ length: 8 }, (_, i) => `| ${i + 3} | Read. | The hours. | \`delayed-order-reply\` |`).join('\n');
@@ -5787,7 +5798,7 @@ test('each module file that uses <skill folder>/ says once that it is running-a-
     assert.doesNotMatch(flat, /is the checks script of `running-a-workflow`/,
       path.relative(MODULES, file));
   }
-  assert.equal(users, 19);
+  assert.equal(users, 20);
 });
 
 // Grep prints no text for a match on a line that is too long: in runs, an agent searched a

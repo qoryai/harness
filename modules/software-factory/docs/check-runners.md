@@ -362,7 +362,7 @@ a prefix such as `QORY_*`, in any case
 Four verbs exit 3 before the app starts when a script types such a variable. Line 2 of the
 output is `A setup types <name>, which is a secret of this run.` for a setup, or
 `A demo script types <name>, which is a secret of this run.` for a step
-(`skills/running-a-software-workflow/lib/preflight.cjs:626-629`, `:716-722`). Line 1 is the fix of
+(`skills/running-a-software-workflow/lib/preflight.cjs:627-630`, `:717-723`). Line 1 is the fix of
 the verb:
 
 - `preflight`: `Remove the key from the demo scripts, then run preflight again.`
@@ -371,12 +371,12 @@ the verb:
 - `film pages`: `Remove the key from the demo scripts, then run film pages again.`
 
 `preflight` reads only the setups, and only when the build plan has a serve command
-(`skills/running-a-software-workflow/lib/preflight.cjs:613-629`). `film` and `film pages`
+(`skills/running-a-software-workflow/lib/preflight.cjs:614-630`). `film` and `film pages`
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
-machine (`skills/running-a-software-workflow/verbs/film.cjs:736-737`, `:1207-1208`).
+machine (`skills/running-a-software-workflow/verbs/film.cjs:790-791`, `:1419-1420`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
-`skills/running-a-software-workflow/lib/preflight.cjs:736-738`).
+(`skills/running-a-software-workflow/verbs/demo.cjs:445-448`,
+`skills/running-a-software-workflow/lib/preflight.cjs:737-739`).
 
 The credential list keeps its variables only from the environment of the serve command
 (`skills/running-a-software-workflow/lib/preflight-run.cjs:183-196`). The command can still
@@ -388,7 +388,7 @@ they have the real values, so only the wall keeps a credential from the app.
 ## The size of a film
 
 Pass 1 caps the bitrate at `min(1500, floor(0.8 x 25,153,536 x 8 / 1000 / seconds))`
-kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:198-208`). That is 300 kbit/s
+kbit/s (`skills/running-a-software-workflow/verbs/film.cjs:204-231`). That is 300 kbit/s
 for a film of 535 s, the time budget of the runner (`RUN_BUDGET_MS`,
 `skills/running-a-software-workflow/lib/budget.cjs:28`), and 1,500 kbit/s for a film under
 about 107 s. `scripts/record-demos.test.js:154-160` asserts 300 at 535 s and 274 at
@@ -419,19 +419,19 @@ folder, and copies the film, captions and frames of each scenario to
 `QORY_STEP_OUTPUT/<id>/`, and for the evidence `pictures` the pictures too. When
 demo-reviewer finds a step that a picture cannot show, `record-demos` pushes that film. It
 writes the status and output of each scenario to `.qory/film-steps.json`, the step's result
-file (`skills/running-a-software-workflow/verbs/film.cjs:1146-1187`). In `record-demos`,
-`film result <id>` prints that output and exits with that status (`:1196-1229`), and
+file (`skills/running-a-software-workflow/verbs/film.cjs:1185-1226`). In `record-demos`,
+`film result <id>` prints that output and exits with that status (`:1235-1268`), and
 `film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:452-527`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:475-550`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
 `inputs.json`, so `lock` writes the colour into the step's command as
 `film steps --highlight '<colour>'`, and `lock --verify` accepts the command only in that
-form (`verbs/film.cjs:172-191`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
+form (`verbs/film.cjs:174-193`, `types/acceptance-lock.cjs:1550-1556`). With no colour, or
 one that is longer than 64 characters, has a character other than a letter, a digit, a space
 and `# % . , ( ) / -`, or starts with `-`, the ring has the harness's colour,
 `oklch(62% 0.15 70)`, the light ring colour of Qory Apiary.
@@ -777,7 +777,7 @@ below the window, with the images that a page loads only near the window: before
 picture, `film pages` scrolls to the end of the page and back, and waits for the images that
 still load. The scroll goes on as images make the page longer, to at most 4 times its first
 height. The pictures of a call share 54 s for that, and an image with no answer by then
-stays blank (`skills/running-a-software-workflow/lib/browser.cjs:793-848`,
+stays blank (`skills/running-a-software-workflow/lib/browser.cjs:860-915`,
 `skills/running-a-software-workflow/lib/budget.cjs:34-38`). A page has 120 s to answer and
 load, as has each `open` of a demo script or a sign-in, because a dev server may build a
 page on its first request (`skills/running-a-software-workflow/lib/browser.cjs:37-39`).
@@ -793,7 +793,7 @@ same way, and refuses a `Person` row without the pictures that Build took. It ta
 picture as proof only for a work item with a build ledger by `implement-fast-track`, as
 matrix takes it only on the fast track; it reads the build ledger and the screenshots
 (`skills/running-a-software-workflow/lib/demo-evidence.cjs:187-264`,
-`skills/running-a-software-workflow/verbs/film.cjs:1231-1310`,
+`skills/running-a-software-workflow/verbs/film.cjs:1270-1349`,
 `skills/running-a-software-workflow/verbs/screens.cjs:396-439`,
 `skills/running-a-software-workflow/verbs/matrix.cjs:385-395`,
 `skills/running-a-software-workflow/types/verification.cjs:129-142`, `:149-152`).

@@ -1,7 +1,7 @@
 // The replay of the actions of a demo script (schemas/demo-script.schema.json) in a Page of
-// lib/browser.cjs: open, click, type, press and wait. The preflight replays the setup of the
-// demo scripts with signIn; a script that films a demo can replay its setup and steps with
-// replay.
+// lib/browser.cjs: open, click, type, press, wait, resize, reopen and scroll. The preflight
+// replays the setup of the demo scripts with signIn; a script that films a demo can replay
+// its setup and steps with replay.
 'use strict';
 
 const { OPEN_MS, originOf } = require('./browser.cjs');
@@ -37,6 +37,9 @@ function describe(action, place) {
     type: () => `type into ${action.target}`,
     press: () => `press ${action.key}`,
     wait: () => 'wait for a text',
+    resize: () => `resize to ${action.width} px`,
+    reopen: () => 'reopen the browser',
+    scroll: () => `scroll to ${action.target}`,
   }[action.do];
   return `action ${place + 1} (${what ? what() : action.do})`;
 }
@@ -50,7 +53,9 @@ function describe(action, place) {
 // { place, action, why, words, outside, variable } for the first action that failed, where
 // outside is the other origin, or null, and variable is the name of a variable that has no value
 // in env, or null. A why contains no typed value.
-// An open waits openMs at most for its page to answer and load.
+// An open waits openMs at most for its page to answer and load. With page.before, which a film
+// sets, a click, a scroll and an open after the first action call it with their number just
+// before they act: a click and a scroll once their target shows, and before the page scrolls.
 async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, openMs = OPEN_MS,
   origin, until } = {}) {
   if (origin && page.guard) await page.guard(origin);
@@ -71,6 +76,10 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
       return fail('the time for the start of the app, the browser and the sign-in ran out');
     }
     try {
+      if (page.before && place > 0 && ['click', 'scroll', 'open'].includes(action.do)) {
+        if (action.do !== 'open') await page.locate(action.target, limit(actionMs), true);
+        await page.before(place + 1);
+      }
       if (action.do === 'open') {
         const url = new URL(action.url, base);
         if (origin && url.origin !== origin) {
@@ -93,8 +102,19 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
         await page.press(action.key);
       } else if (action.do === 'wait') {
         await page.waitText(action.text, limit(action.timeout_ms || actionMs));
+      } else if (action.do === 'resize') {
+        await page.resize(action.width);
+        // The scripts of the page get the new width in the next frame. A page that is loading
+        // has it already.
+        await page.evaluate('new Promise((done) => requestAnimationFrame(() => done()))',
+          limit(actionMs)).catch(() => {});
+      } else if (action.do === 'reopen') {
+        await page.reopen(limit(actionMs));
+      } else if (action.do === 'scroll') {
+        await page.locate(action.target, limit(actionMs));
       } else {
-        return fail('the action is none of open, click, type, press and wait');
+        return fail('the action is none of open, click, type, press, wait, resize, reopen and ' +
+          'scroll');
       }
     } catch (error) {
       if (origin && page.outside) return left();

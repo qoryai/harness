@@ -192,6 +192,10 @@ all before `check build-plan`.
 text of the criterion's `check` after `Demo: `. With no such scenario, run `step end plan
 failed` and end as "Failures" lists.
 
+Before the first start of the scenario writer, run `<skill folder>/checks.cjs demo surface`
+once. Also give the writer and the reviewer its line "What a demo can show:" and the lines
+under it, unchanged, at each start; with exit 1, give none.
+
 1. Record the change of the scenario with that of the criterion, as "A change an agent
    made" of `running-a-software-workflow` lists for the kind `demo`.
 2. After the criteria are pushed, copy the newest `demo-scenarios`. Start

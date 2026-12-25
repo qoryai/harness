@@ -39,6 +39,11 @@ the file has no image. Judge the rest:
   person's word or the scenario's `Removed, because` line states. The note has no Markdown.
 - A scenario where every step shows a state that stays on the screen has
   `Evidence: pictures`; one with a step that shows a change over time has `Evidence: film`.
+- With the lines "What a demo can show:", a Starting state or a step that they do not
+  allow, or a result that they say no picture shows, is a finding. A part of a criterion
+  that is left out for this reason is no finding: a test shows it. A page of another
+  system is a finding, unless the Starting state and the result of the step name it as a
+  stand-in inside the app.
 - No step contains a file name, a field name, a command, a technology or a plan.
 
 ## Review of a change from a person's feedback
@@ -47,7 +52,7 @@ When the run gives you the line "A change from a person's feedback:" and one JSO
 judge only the scenarios of its points, and each Screen that the draft changed:
 
 1. Read each point's `quote`. A scenario that does not show what the quote or the row after
-   states is a finding.
+   states is a finding. So is a break of the check list's rule on "What a demo can show:".
 2. Each point on the writer's list "Already so:" is met by the newest version as it is, in
    the words that the list quotes. One that is not is a finding.
 3. A changed Screen that is not the screen where the viewer sees what its step states, as

@@ -356,7 +356,11 @@ for nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). `browser-screens`
   harness home, with no `.` or `..` part: the JSON Schema of one
   action of a demo script: the checks put it in the place of `$defs/action` of
   `demo-script.schema.json` (`scriptSchema` of `lib/demo-script.cjs` of
-  `running-a-software-workflow`).
+  `running-a-software-workflow`). Give the schema a `description` with the limits: what a
+  demo cannot open, and what a picture does not show. Give each action of its `oneOf` a
+  `description` with what it does and its form. `demo surface` prints them under "What a demo
+  can show:", and the run gives these lines to the scenario writer and reviewer, the demo
+  author and the verification reviewer. No other text lists the actions.
 - `replay` is the program that `preflight`, `demo run` and `film` start with node, a
   reference `<module>/replay/<name>.cjs`. The folder `replay` of the module must have its hash
   in core's `trusted-checks.json`, as a `result-readers` folder does, or the checks stop with
@@ -372,12 +376,12 @@ for nothing (`readDemoSurface` of `lib/surfaces.cjs` of core). `browser-screens`
   as `{"do": "type", "variable": "<NAME>"}`, a wait is `{"do": "wait", "timeout_ms": <ms>}`,
   and an open is `{"do": "open", "url": "<url>"}`.
 
-`demo surface` prints the demo surface of the composed harness. Two modules with
-`demo_surface` stop the checks with exit 3 and "Keep demo_surface in the surface rules of one
-module, then compose the harness with qory again." A reference to no file stops the checks
-with exit 3 and "Fix the surface rules of a module, then compose the harness with qory
-again." With no demo surface, `demo check` exits 1 with "Add a module that films demos, such
-as browser-screens, to the harness."
+`demo surface` prints the demo surface of the composed harness and what its demos can
+show. Two modules with `demo_surface` stop the checks with exit 3 and "Keep demo_surface
+in the surface rules of one module, then compose the harness with qory again." A reference
+to no file stops the checks with exit 3 and "Fix the surface rules of a module, then
+compose the harness with qory again." With no demo surface, `demo check` exits 1 with "Add
+a module that films demos, such as browser-screens, to the harness."
 
 ## Change the lists of the fast track
 

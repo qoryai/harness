@@ -8,6 +8,39 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- What the viewer sees in a step of a demo scenario can have 1000 characters, not 500, and a
+  step of a demo script 20 actions, not 10. The check of the demo scenarios finds a longer
+  text, and an Action over 500 characters, in Shape. Before, such a text ended Build when the
+  demo script was written.
+- A demo script can scroll to an element, also inside a dialog, with the action
+  `{"do": "scroll", "target": "<target>"}`. The review of a script accepts a `scroll` or a
+  `wait` that only shows a part of the expected result. Before, no picture had what is
+  further down the page.
+- `film frames` also takes a picture just before each click, scroll and open of a step, except
+  its first action, so the demo reviewer sees a result that the next action hides. The film
+  shows the page there 0.16 s longer. A part of the expected result counts when any picture of
+  the step shows it, in the order of the result. The picture at the start counts only for what
+  shows before the first action. A step with the evidence pictures whose result has a part that
+  its picture does not show is reviewed on its film. Before, the reviewer saw only the start
+  and the end of a step, and a step with two results failed.
+- One list says what a demo can do and show: the descriptions in the action schema of the demo
+  surface. `checks.cjs demo surface` prints them under "What a demo can show:", and the run
+  gives these lines to the scenario writer and reviewer, the demo author and the verification
+  reviewer. A scenario has only steps and results that the lines allow, and a test shows the
+  rest of a criterion. Another system shows only as a stand-in inside the app, which the
+  Starting state and the step name, and which the build plan plans. In Verify, a part of a
+  criterion that no picture shows, or that needs a state which no action in the app reaches, is
+  met when a test asserts it. Before, a scenario could ask for the title of the browser tab or
+  the page source, and Build or Verify failed.
+- A demo script can set the width of the window with the action
+  `{"do": "resize", "width": 390}`, from 320 to 1280 px. The width stays until the next
+  `resize`, and each scenario starts at 1280. In the film, a narrow page keeps its shape, in
+  the middle, with black bars at its sides. Before, no action set the width, so the author of
+  a demo script reported `blocked` for such a step and the run ended.
+- A demo script can close the browser and open it again with the action `{"do": "reopen"}`.
+  The cookies that end with the browser and `sessionStorage` are gone, the other cookies,
+  `localStorage` and the width stay, and the page is empty. Pages outside the app stay
+  blocked, and the film goes on.
 - An acceptance check must stay green while the code stays the same.
   `writing-acceptance-checks` tells the writer to use a fixed date and stored answers, and to
   compare with a fixed past day when a criterion asks for something live, such as the newest
@@ -2965,6 +2998,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The demo author gets five more starts for a script whose `demo run` fails, beside the two
+  for the findings of the checks and the review. A failed run names only its first failed
+  action, so a long script often needed more than two.
+- In Verify, the words of a criterion also count when a passed step of another demo scenario
+  shows them, when its demo evidence is of the same commit. Before, only the scenario of the
+  criterion counted, and the review lowered such a criterion to not met.
 - In Build, `checks.cjs run` does not run a check again that was green on the same state: the
   same session, checkout, commit, command, paths, build plan and lock, with no changed file. It
   prints the line of the earlier record, then "Did not run lint again on <commit>: it was green
@@ -4916,6 +4955,15 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Each step of a film, and of a scenario with pictures, ends 1 s after its last action, so
+  the last picture of the step shows its result. These seconds count in the 415 s of waits
+  of a demo script. Before, a step ended as soon as its last action returned, and its
+  picture could miss what the action did.
+- A click and a type of a demo script and of a sign-in reach their target on a page with
+  smooth scrolling, on a page that scrolls by itself after its load, and in a panel that
+  slides in. The action goes once the target stands still in the window, and fails with the
+  reason when it does not in the time of the action. Before, the click took the place that
+  the target had while it moved, missed it, and passed.
 - After more than one Build run, the walkthrough covers the whole change of the work branch.
   `files` lists the change from `qory.branch_base` to HEAD for every work item, and reads no
   `pull-request`, so a merge of the base adds no file of the base. With no `branch_base`, it

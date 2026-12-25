@@ -68,8 +68,13 @@ Quote a criterion as its id in capitals and its first sentence:
    the copy: the check must assert the criterion's outcome, and `evidence` must state no
    more than the check shows.
 3. When the row has `proof`, its scenario's `demo-evidence` has the `verdict` `passed` and
-   each step passed, and its steps show the criterion's words. When it is pictures of pages,
-   one picture shows them.
+   each step passed, and its steps show the criterion's words. Words that a passed step of
+   another scenario shows count too, when the newest `demo-evidence` of that scenario has
+   the same `commit`. When it is pictures of pages, one picture shows them. With the lines
+   "What a demo can show:" in the prompt, a part of the criterion that they say no picture
+   or no demo shows is met when a test in the copy asserts it: trace that test as step 2
+   traces a check. It must not be skipped. The `point` of such a finding names the part,
+   and no test. A stand-in that the step names counts for the other system.
 4. With each row shown, write an empty `findings` list.
 
 ## Blocking in this area

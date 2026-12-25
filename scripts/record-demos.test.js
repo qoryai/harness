@@ -175,9 +175,11 @@ test('film: pass 1 has the CRF 28 and the cap, pass 2 the CRF 32, half the cap a
   const [one, two] = filmVerb.passesOf(535);
   const first = filmVerb.ffmpegArguments('scenario-1', '1.000', one).join(' ');
   assert.match(first, /-crf 28 -maxrate 300k -bufsize 600k /);
+  assert.match(first, /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,/);
   assert.match(first, /scale=1280:720,format=yuv420p/);
   const second = filmVerb.ffmpegArguments('scenario-1', '1.000', two).join(' ');
   assert.match(second, /-crf 32 -maxrate 150k -bufsize 300k /);
+  assert.match(second, /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,/);
   assert.match(second, /scale=960:540,format=yuv420p/);
 });
 
@@ -932,6 +934,41 @@ test('film frames: two pictures for each step, at the start of the step and a fr
   for (const name of names) {
     assert.equal(fs.readFileSync(path.join(dir, 'frames', name)).subarray(1, 4).toString(),
       'PNG');
+  }
+});
+
+test('film frames: a picture before each action that before.json names, between the two of its step', { skip: NO_FFMPEG }, () => {
+  const here = checkout([script('scenario-1')]);
+  const dir = path.join(here.root, '.film', 'scenario-1');
+  fs.mkdirSync(dir, { recursive: true });
+  assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
+    'testsrc2=size=320x180:rate=25', '-t', '4', '-pix_fmt', 'yuv420p',
+    path.join(dir, 'scenario-1.mp4')]).status, 0);
+  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
+    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0, 2000], end: 4000 }));
+  fs.writeFileSync(path.join(dir, 'before.json'),
+    JSON.stringify([{ step: 2, action: 2, at: 2513 }, { step: 2, action: 10, at: 3100 }]));
+  const done = call(['film', 'frames', 'scenario-1'],
+    { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.deepEqual(done.out.trim().split('\n'), [
+    'Step 1: step-1-start.png at 0 ms, step-1-reached.png at 1960 ms.',
+    'Step 2: step-2-start.png at 2000 ms, step-2-before-2.jpg at 2513 ms, ' +
+      'step-2-before-10.jpg at 3100 ms, step-2-reached.png at 3960 ms.',
+    'Took 6 pictures of scenario-1 in .film/scenario-1/frames/, two for each step and one ' +
+      'before each later click, scroll and open.']);
+  // A JPEG starts with FF D8.
+  assert.equal(fs.readFileSync(path.join(dir, 'frames', 'step-2-before-2.jpg'))
+    .subarray(0, 2).toString('hex'), 'ffd8');
+  // An action is part of a file name, so a list with anything but numbers takes no picture.
+  for (const text of ['{', '{}', '[null]', '[{"step":2,"action":"../x","at":1}]',
+    '[{"step":0,"action":2,"at":1}]', '[{"step":2,"action":1.5,"at":1}]',
+    '[{"step":2,"action":2,"at":"1"}]']) {
+    fs.writeFileSync(path.join(dir, 'before.json'), text);
+    const refused = call(['film', 'frames', 'scenario-1'],
+      { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
+    assert.equal(refused.status, 3, text);
+    assert.match(refused.out + refused.err, /^End the run: the film has a list of pictures that/);
   }
 });
 
@@ -1764,6 +1801,13 @@ test('the skill: a setup fault ends changes-requested with points, and no other 
   assert.ok(review.includes('When the report has "Needs film:" and the evidence is `pictures`, ' +
     'take the evidence `film`'));
   assert.ok(review.includes('add `--film` to `film record`'));
+  const checking = fs.readFileSync(path.join(MODULES,
+    'software-factory/skills/checking-demos/SKILL.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(checking.includes('list in "Needs film:" the number of each step whose `expected` ' +
+    'result is a change over time or has a part that its picture does not show'));
+  // The page at the start can still show the state of the step before.
+  assert.ok(checking.includes('`start` counts only for what the result says shows before the ' +
+    'first action.'));
   assert.doesNotMatch(WORKFLOW.replace(/\s+/g, ' '), /with no point/);
   // A cause that no change to the repository repairs goes to a member, not to Build, when its
   // fix is a variable of the workspace; any other fix, such as a tool, is Qory's and stops the

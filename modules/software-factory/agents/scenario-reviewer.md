@@ -31,7 +31,8 @@ Load each skill when its step comes, and no other:
 
 You get the paths of the input file and the artifact folder, the run's number, the notes,
 any fact or finding from a higher workflow, the writer's lists "What only a person can
-settle" and "Review comments", and any `declines.md`. With the line "A change from a
+settle" and "Review comments", any `declines.md`, and the lines "What a demo can show:" when
+the harness has them. With the line "A change from a
 person's feedback:", one JSON group and the writer's list "Already so:" in place of the
 notes, review as `checking-demo-scenarios` lists in "Review of a change from a person's
 feedback": the scenarios of the points, and each Screen that the draft changed, also in
