@@ -4968,6 +4968,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   a locked check in another folder, also in a folder such as `(site)` beside a locked check.
   Before, it compared file names, so a developer could not run such a new test, and the
   session ran the whole test suite in its place or left the test out.
+- When the tool guard denies a command that it cannot read, such as `npx vitest run <file>`,
+  its line names `checks.cjs run targeted <test file>`, `checks.cjs run locked` and `cat
+  <file>` as the forms that pass. Before, it said to run the checks with no file path, which
+  runs the whole test suite.
 - In a round where the branch can have Build's commits, `step end checks done` takes the
   result that a kept check already has, also when a finding or a point names its criterion.
   A check with no earlier result is still refused, and where checks can run, such a check
