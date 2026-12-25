@@ -14,6 +14,9 @@ const path = require('node:path');
 module.exports = (lib) => {
   const { Missing, writeJson } = lib;
 
+  // lineOf returns the line that shows where the record id is.
+  const lineOf = (id) => `The output and the record are in .reports/runs/, as ${id}.`;
+
   // newRecord returns { id, line, log(at), write(data) } for a call: line is the line that
   // shows where the record is, log returns the path of the output file of its command number
   // at, and write writes the record.
@@ -28,7 +31,7 @@ module.exports = (lib) => {
       crypto.randomBytes(3).toString('hex');
     return {
       id,
-      line: `The output and the record are in .reports/runs/, as ${id}.`,
+      line: lineOf(id),
       log: (at) => path.join(folder, `${id}-${at}.log`),
       write: (data) => writeJson(path.join(folder, `${id}.json`), { id, ...data }),
     };
@@ -46,5 +49,5 @@ module.exports = (lib) => {
     };
   }
 
-  return { newRecord, finish };
+  return { newRecord, finish, lineOf };
 };

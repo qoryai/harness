@@ -34,6 +34,9 @@
 // is such a test has the state none, which is neither green nor red. Every skipped test stays red
 // with --start, in the step checks, for lock (io.everySkip), and with none of these commits.
 //
+// In a Build session, a check that is green on the same state does not run again (reuse). It
+// always runs with --start, with --second-run, in the step checks and for lock.
+//
 // After the commands of a call, with the install, the fetch and the app, guard of lib/put-back.cjs
 // puts back the tracked files that they changed.
 //
@@ -138,6 +141,7 @@ module.exports = (lib) => {
   const preflights = require('../lib/preflight.cjs')(lib);
   const locks = require('../lib/stored-locks.cjs')(lib);
   const putBack = require('../lib/put-back.cjs')(lib);
+  const earlier = require('../lib/earlier-green.cjs')(lib);
 
   // hasDaemon reports whether the session of env has a Docker daemon: whether its socket, the
   // unix:// path of DOCKER_HOST or DOCKER_SOCKET, takes a connection within PROBE_MS. Only a
@@ -257,6 +261,32 @@ module.exports = (lib) => {
       error.alone = true;
       throw error;
     }
+  }
+
+  // stays reports whether a check left the checkout work with no changed file but the Result
+  // files of plan, and none under .qory. A checkout that cannot be read is not such a one.
+  function stays(io, work, plan) {
+    try {
+      const now = git.checkout(Missing, { ...io, cwd: work.top }, lib.runId);
+      return !now.qory.length && !lib.changesOf(now, plan).length;
+    } catch (error) {
+      if (error instanceof Missing) return false;
+      throw error;
+    }
+  }
+
+  // reuse prints the lines of an earlier green run in place of the check of verb that would
+  // write the record base in the checkout work, and returns true, or returns false when the
+  // check must run (lib/earlier-green.cjs). It first runs prepare, the install and the fetch of
+  // the session, whose records end the reuse.
+  function reuse(io, verb, base, work, prepare) {
+    if (!base.clean || work.qory.length || io.everySkip || checksRunning(io) ||
+      !earlier.inBuild(io, verb)) return false;
+    prepare();
+    const lines = earlier.greenLines(lib.artifactFolder(io), base);
+    if (!lines) return false;
+    io.print([lines[0]], lines[1]);
+    return true;
   }
 
   // short returns the first 12 digits of a commit, or the words for none.
@@ -385,7 +415,7 @@ module.exports = (lib) => {
       throw new Missing(limit.problem, limit.more, limit.listed);
     }
     const changed = lib.changesOf(work, plan);
-    const record = newRecord(lib.artifactFolder(io));
+    let record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const shown = (file) => secrets.shown(file, values);
     // The record of a run of one row has its filled command as command, and that of two rows
@@ -398,11 +428,12 @@ module.exports = (lib) => {
       verb: 'run', kind, ...(folder === undefined ? {} : { folder }),
       ...(several ? { groups: groups.map((one) => group(one)) }
         : { command: groups.length ? group(groups[0]).command : row.command }),
-      paths: paths.map(shown), commit: work.commit,
+      run_id: (starts.homeQory(io, `run ${kind}`) || {}).run_id || null,
+      top: shown(fs.realpathSync(work.top)), paths: paths.map(shown), commit: work.commit,
       clean: changed.length === 0 && !work.excluded, build_plan: plan.version,
       at: new Date().toISOString(),
     };
-    const done = finish(io, record, base);
+    let done = finish(io, record, base);
     const where = `on ${toStart ? 'the start commit ' : ''}${short(work.commit)}` +
       `${changed.length ? ' with uncommitted changes' : ''}`;
     if (work.excluded) {
@@ -436,6 +467,14 @@ module.exports = (lib) => {
       ...(toStart ? [] : [{ top: work.top, name: place.name }]),
       ...(main === work.top ? [] : [{ top: main, name: '.' }]),
     ].map((one) => ({ ...one, files: putBack.stepFiles(io, plan, one.name) })), body);
+    // The copy of --start is a new folder, so no record has its state.
+    const prepare = () => guarded(() => (kind === 'targeted'
+      ? prepareOnce(io, work.top, minutes, `run ${kind}`, limit.minutes[FULL])
+      : installOnce(io, limit.minutes[FULL], `run ${kind}`)));
+    if (reuse(io, `run ${kind}`, base, work, prepare)) return 0;
+    // The id has the time, and the record of the check must be newer than that of the install.
+    record = newRecord(lib.artifactFolder(io));
+    done = finish(io, record, base);
     let result;
     // In the step checks, a run of one new check on the start commit must fail a test.
     let designed = false;
@@ -504,6 +543,7 @@ module.exports = (lib) => {
           minuteMs: io.minuteMs, cap: runner.capOf(io), proc: io.proc });
       });
     }
+    extra.clean_after = stays(io, work, plan);
     const { counts } = result;
     const green = result.reruns.filter((one) => one.state === 'green');
     const alone = green.map((one) => one.file ?? one.test);
@@ -912,10 +952,11 @@ module.exports = (lib) => {
     const dirty = further.flatMap((folder) => secondRuns.dirtyOf(path.join(work.top, folder),
       io.env, folder.split('/').slice(2).join('/'),
       again ? 'run locked --second-run' : 'run locked', filesIn(folder)));
-    const record = newRecord(lib.artifactFolder(io));
+    let record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const base = {
-      verb: 'run', kind: 'locked', run_id: starts.runId(io, 'run locked'), criteria,
+      verb: 'run', kind: 'locked', run_id: starts.runId(io, 'run locked'),
+      top: secrets.shown(fs.realpathSync(work.top), values), criteria,
       lock: lock.version.number, commit: work.commit,
       clean: changed.length === 0 && dirty.length === 0 && !work.excluded,
       build_plan: plan ? plan.version
@@ -924,7 +965,7 @@ module.exports = (lib) => {
       at: new Date().toISOString(), ...(again ? { second_run: true } : {}),
     };
     // Every red before the checks run, and each red of a check with no result, exits 1.
-    const done = finish(io, record, base);
+    let done = finish(io, record, base);
     const where = `on ${short(work.commit)}${changed.length || dirty.length
       ? ' with uncommitted changes' : ''}`;
     const none = `Ran no ${again ? 'locked check again' : 'locked check'} ${where}.`;
@@ -966,6 +1007,14 @@ module.exports = (lib) => {
       { limit_source: limit.source }, true);
     }
     const minutes = limit.minutes[KINDS.locked];
+    const guarded = (body) => putBack.guard(io, guardedOf(io, plan, work.top, places), body);
+    if (!steps && !again && !further.length) {
+      const prepare = () => guarded(() => prepareOnce(io, work.top, minutes, 'run locked',
+        limit.minutes[FULL]));
+      if (reuse(io, 'run locked', base, work, prepare)) return 0;
+      record = newRecord(lib.artifactFolder(io));
+      done = finish(io, record, base);
+    }
     const checks = lock.data.checks.filter((check) => !criteria.length ||
       criteria.includes(check.criterion));
     const ran = { io, def, lock, record, places, outputs, minutes, full: limit.minutes[FULL],
@@ -973,8 +1022,8 @@ module.exports = (lib) => {
       serve: plan && appOf(io, plan) };
     if (again) return runAgain({ ...ran, work, where, folders, done });
     const { results, byCheck, swapped, lost } = steps ? readChecks(ran, 'first', checks)
-      : putBack.guard(io, guardedOf(io, plan, work.top, places),
-        () => runChecks(ran, work.top, checks));
+      : guarded(() => runChecks(ran, work.top, checks));
+    const after = steps ? {} : { clean_after: stays(io, work, plan) };
     const red = results.filter((one) => one.state !== 'green');
     const notRun = (reason) => red.filter((one) => one.reasons[0] === reason)
       .map((one) => one.criterion);
@@ -1029,7 +1078,7 @@ module.exports = (lib) => {
       `Ran ${plural(results.length, 'locked check')} of ${lock.what} ${where}: ${told}` +
       `${swapped.length ? `, and ${plural(swapped.length, 'finding')} on the files of ` +
       `${lock.what}` : ''}.`,
-      { ...ran.limited, checks: results,
+      { ...ran.limited, ...after, checks: results,
         ...(swapped.length ? { changed: swapped.flat() } : {}) },
       swapped.length > 0 || lost.some(Boolean));
   }

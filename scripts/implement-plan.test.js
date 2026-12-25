@@ -994,6 +994,41 @@ test('the session builds two deliverables as two frozen commits with two ledger 
   assert.match(again.lines.at(-1), /^Replay deliverable:d-1 from pass 1: /);
 });
 
+test('the session counts a check as green that the developer ran green on the same commit', () => {
+  // Catches: each check run by the developer and again by the session in each step, and a last
+  // line that the rules of the session read as red, or as a run whose every test was skipped.
+  const w = work();
+  const ran = path.join(fresh('ran'), 'ran');
+  const data = JSON.parse(read(w.inputs));
+  fs.writeFileSync(w.inputs, JSON.stringify({ ...data, qory: { ...data.qory, commands: {
+    lint: `echo lint >> ${ran}`, types: `echo types >> ${ran}`,
+    build: `echo build >> ${ran}` } } }));
+  const call = session(w);
+  lockFirst(w, call);
+  assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
+  assert.equal(call('resume').status, 0);
+  doneStep(w, call, 'deliverable:d-1', 'src/orders.cjs', LINES, [], LOCKED_1);
+  const id = 'deliverable:d-2';
+  assert.equal(call('step', 'begin', id, 'implement-plan', '--inputs', w.inputs,
+    ...stepFiles(w)).status, 0);
+  // The developer changes no file and runs each check, on the commit of d-1.
+  const kinds = [['run', 'lint'], ['run', 'types'], ['run', 'build'], ...LOCKED_1];
+  for (const argv of kinds) assert.equal(call(...argv, '--inputs', w.inputs).status, 0);
+  const records = () => fs.readdirSync(path.join(w.artifacts, '.reports', 'runs')).sort();
+  const before = [read(ran), records()];
+  assert.equal(checksOf(w, call, id, LOCKED_1), true);
+  assert.deepEqual([read(ran), records()], before);
+  for (const argv of kinds) {
+    const last = call(...argv, '--inputs', w.inputs).lines.at(-1);
+    assert.match(last, new RegExp(`^Did not run ${argv.slice(1).join(' ')} again on `));
+    // The words of a run whose every test was skipped before (step 2.6).
+    assert.ok(!last.includes(': not run'), last);
+  }
+  contains(section(WORKFLOW, 'A step'), 'When the last line of a `run targeted` says ": not run"');
+  contains(skill('running-checks'), 'counts as green, and "Ran no check, so nothing passed or ' +
+    'failed." does not.');
+});
+
 test('a list Left out: that the ledger cannot read ends no step done with a finding', () => {
   const w = work();
   const call = session(w);
