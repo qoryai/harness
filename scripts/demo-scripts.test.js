@@ -1588,10 +1588,12 @@ test('a composed harness keeps the writes key, and the tool guard reads it there
     const text = fs.readFileSync(path.join(harness, 'claude', folder, 'walkthrough-writer.md'),
       'utf8');
     const front = /^---\n([\s\S]*?)\n---\n/.exec(text);
-    assert.ok(front && front[1].split('\n').includes('writes: walkthrough.md'), folder);
+    assert.ok(front && front[1].split('\n')
+      .includes('writes: [walkthrough.md, look-at.json]'), folder);
   }
   const { decide, writesOf } = require(path.join(harness, 'hooks', 'tool-guard.cjs'));
-  assert.deepEqual(writesOf(harness, 'walkthrough-writer', checkout), ['walkthrough.md']);
+  assert.deepEqual(writesOf(harness, 'walkthrough-writer', checkout),
+    ['walkthrough.md', 'look-at.json']);
   const runFolder = path.join(fresh(), 'artifacts');
   fs.mkdirSync(runFolder);
   const write = (file) => decide({ input: { session_id: 's-1', transcript_path: '/t.jsonl',
@@ -1601,6 +1603,7 @@ test('a composed harness keeps the writes key, and the tool guard reads it there
   env: { QORY_RUN_ID: 'run-1', HOME: checkout, QORY_HARNESS_HOME: harness },
   locked: () => ({ what: 'acceptance-lock version 1', files: [] }), root: checkout, runFolder,
   adapter: require(path.join(harness, 'hooks', 'runtime-claude.cjs')) });
-  assert.equal(write('walkthrough.md'), null);
-  assert.match(write('notes.md'), /^Write only walkthrough\.md in the artifact folder/);
+  for (const file of ['walkthrough.md', 'look-at.json']) assert.equal(write(file), null);
+  assert.match(write('notes.md'),
+    /^Write only walkthrough\.md, look-at\.json in the artifact folder/);
 });
