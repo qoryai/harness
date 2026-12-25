@@ -68,8 +68,9 @@ description: >-
   checking-tampering and judging-criteria and the agents tamper-reviewer and
   verification-reviewer, the reviewers of Verify; the skills writing-walkthroughs and
   checking-walkthroughs and the agents walkthrough-writer and walkthrough-reviewer, which
-  write and review the walkthrough of Verify, where the group role walkthrough-reviewers has
-  the reviewer; the verb matrix of the checks script, which writes the draft verification of
+  write and review the walkthrough of Verify and what a person looks at before they accept
+  the work, where the group role walkthrough-reviewers has the reviewer; the verb look-at,
+  which puts those sentences into the draft verification; the verb matrix of the checks script, which writes the draft verification of
   Verify from the records of the run; the verb files, which writes the list of the changed
   files of the pull request; the skill workflow-verify-implementation, which judges the
   locked checks and pushes the verification; the skill workflow-review-verification, the

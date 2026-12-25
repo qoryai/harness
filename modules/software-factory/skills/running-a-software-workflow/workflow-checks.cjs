@@ -53,6 +53,8 @@
 // shape-proposal prints what a run of Shape does with the proposal (verbs/shape-proposal.cjs).
 // The verb paths runs the git commands whose exit other than 0 is a result, such as git grep
 // that finds no conflict marker, and exits 0 with that result (verbs/paths.cjs).
+// The verb look-at puts the sentences on what a person looks at before they accept the work
+// into the draft verification.json (verbs/look-at.cjs).
 //
 // With the verb built, a review session of Build checks whether the last implement-plan
 // session of the run built nothing, and then records changes-requested with one point. With
@@ -181,7 +183,7 @@ function workflowChecks(core) {
     ...require('./verbs/revert-attempt.cjs')(lib), ...require('./verbs/built.cjs')(lib),
     ...require('./verbs/commands.cjs')(lib), ...require('./verbs/command.cjs')(lib),
     ...require('./verbs/stage-ids.cjs')(lib), ...require('./verbs/shape-proposal.cjs')(lib),
-    ...require('./verbs/paths.cjs')(lib),
+    ...require('./verbs/paths.cjs')(lib), ...require('./verbs/look-at.cjs')(lib),
   };
   const ledger = require('./lib/ledger.cjs')(lib);
   const trackedFiles = require('./lib/tracked-files.cjs')(lib);

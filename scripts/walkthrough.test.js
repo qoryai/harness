@@ -462,10 +462,11 @@ const FACTORY = path.join(MODULES, 'software-factory');
 const read = (...parts) => fs.readFileSync(path.join(FACTORY, ...parts), 'utf8');
 
 test('the agents of the walkthrough have their tier, tools, guardrails and stops', () => {
-  // The writer lists the one file that it writes, which the tool guard holds it to, and the
+  // The writer lists the two files that it writes, which the tool guard holds it to, and the
   // reviewer lists none: it writes only its report file.
   const cases = {
-    'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write', 'writes: walkthrough.md'],
+    'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write', 
+      'writes: \\[walkthrough.md, look-at.json\\]'],
     'walkthrough-reviewer': ['thinking', 'Read, Grep, Glob, Skill, Write', 'writes: \\[\\]'] };
   for (const [name, [tier, tools, writes]] of Object.entries(cases)) {
     const text = read('agents', `${name}.md`);
@@ -520,6 +521,39 @@ test('the agents and skills of the walkthrough cover every folder of the run', (
   const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
   for (const words of ['Each file line against the diff of its folder',
     'or at the `head` of its folder in `folders`']) {
+    assert.ok(checking.includes(words), words);
+  }
+});
+
+test('the agents and skills of the walkthrough say what to look at, and from what', () => {
+  const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
+  for (const name of ['walkthrough-writer', 'walkthrough-reviewer']) {
+    // Catches: an agent that does not read what a step of Build left out.
+    const text = flat('agents', `${name}.md`);
+    assert.ok(text.includes('For `look-at.json`, read also the newest build ledger and the ' +
+      'description of the change, when `<start>/index.json` lists them: ' +
+      '`<start>/build-ledger/<name>/v<N>/build-ledger.json`, whose steps have a `report` with ' +
+      'a list `Left out:`, and `text` of ' +
+      '`<start>/pull-request/<name>/v<N>/pull-request.json`.'), name);
+  }
+  assert.ok(flat('agents', 'walkthrough-writer.md').includes('You write two files at the top ' +
+    'of the artifact folder, `walkthrough.md` and `look-at.json`,'));
+  const writing = flat('skills', 'writing-walkthroughs', 'SKILL.md');
+  // The numbers are those of the schema, which look-at checks.
+  const { maxItems, items } = JSON.parse(read('skills', 'running-a-software-workflow',
+    'schemas', 'verification.schema.json')).properties.look_at;
+  for (const words of ['or `[]` when there is nothing: a choice that they may want otherwise, ' +
+    'a part that was left out or not tested, or a risk.',
+  `At most ${maxItems} sentences, the most important first, each ${items.minLength} to ` +
+    `${items.maxLength} characters on one line.`,
+  'no file path, command, check name or run number. Write "accept the work", not "merge".',
+  'At the removal, only remove sentences of `look-at.json`: add and change none.']) {
+    assert.ok(writing.includes(words), words);
+  }
+  const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
+  for (const words of ['each sentence is true, helps the person decide, and repeats no other, ' +
+    'and no important point is missing.',
+  'A sentence of `look-at.json`: the writer removes it, and adds and changes none.']) {
     assert.ok(checking.includes(words), words);
   }
 });

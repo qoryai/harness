@@ -105,12 +105,12 @@ end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/check
    with no `compare`, whatever its states. When the push is still refused after the third
    attempt, stop the run as "Failures" of `running-a-workflow` lists, with "The run could
    not push its verification."
-9. Do "The walkthrough", then "The end".
+9. Do "The walkthrough", "What to look at", then "The end".
 
 ## The walkthrough
 
-A step that says "keep the reason" ends this section: push no walkthrough, and go to "The
-end". Round 1 is the first write of `walkthrough.md`, and round 2 the write after its
+A step that says "keep the reason" ends this section: push no walkthrough, and go to "What
+to look at". Round 1 is the first write of `walkthrough.md`, and round 2 the write after its
 findings. Check the report of each agent as "Check each report" lists. When `report` still
 fails, go on.
 
@@ -131,20 +131,21 @@ fails, go on.
    its report ends with `blocked`, or `<folder>/walkthrough.md` does not exist after it,
    keep the same reason.
 3. Run `<skill folder>/checks.cjs check walkthrough --inputs <inputs>
-   <folder>/walkthrough.md`. With no finding, go on to 4. With findings, its lines are the
-   findings of the round: after round 1 go to 6a, and
-   after round 2 go to 6b. With 2, 3 or 4, keep the reason "an agent or the check script
-   failed".
+   <folder>/walkthrough.md`, then `<skill folder>/checks.cjs look-at`, whose last line
+   counts its sentences and its findings. With no finding of `check`, go on to 4. With one,
+   the findings of both are the findings of the round: after round 1 go to 6a, and after
+   round 2 go to 6b. When either exits with 2, 3 or 4, keep the reason "an agent or the
+   check script failed".
 4. Run `notes walkthrough-reviewer` with no `--files`, and count the start with
    `<skill folder>/checks.cjs starts <run> verify-implementation-1-walkthrough-reviewer 2`.
    When either exits with a status other than 0, keep the reason "the review of the
    walkthrough did not finish". Otherwise start ${qory:agents/walkthrough-reviewer} with
    `<inputs>`, `<folder>`, `<diff>`, `<lines>` and what "Starting agents" lists for its
    report, and nothing else.
-5. When the last line of the report is `clean`, go to 7. When it is `changes-needed`, its
-   findings are the findings of the round: after round 1 go to 6a, and after round 2 go to
-   6b. For any other result, keep the reason "the review of the walkthrough did not
-   finish".
+5. When the last line of the report is `clean` and `look-at` had no finding, go to 7. When
+   it is `clean` or `changes-needed`, its findings and those of `look-at` are the findings
+   of the round: after round 1 go to 6a, and after round 2 go to 6b. For any other result,
+   keep the reason "the review of the walkthrough did not finish".
 6. The findings of a round:
    - 6a, after round 1: start the writer again as in step 2, with the findings quoted
      unchanged. Do steps 3, 4 and 5 again.
@@ -152,13 +153,29 @@ fails, go on.
      as in step 2, with the findings quoted and these words: "Remove the false words of each
      claim that the reviewer disproved, and keep the line and the group of each changed
      file. List under ## Not checked what you could not check. Write no note under a false
-     claim." Then run step 3 once. With no finding, go to 7. With findings or another
-     status, keep the reason "the check still failed after the removal".
+     claim. In look-at.json, only remove sentences: each that a finding quotes or names."
+     Then run the two commands of step 3 once. With no finding of `check`, go to 7. With
+     findings of `check`, or another status of either, keep the reason "the check still
+     failed after the removal".
 7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`. When the push is
    still refused after the third attempt, keep the reason "the push was refused 3 times".
+
+## What to look at
+
+`look-at` put the sentences of `look-at.json` into `verification.json`. Go to "The end" when
+its last line counted no sentence and no finding. Go there too unless the review of the last
+round ended with `clean`, or with `changes-needed` and the writer finished the removal. A
+step that says "keep the reason" ends this section, and the stored verification stands.
+
+1. When the last `look-at` had a finding, keep the reason "the check still failed".
+2. Run the check of step 7 of "The order of the run" once. With a finding or a status other
+   than 0, keep the reason "the check of the verification failed".
+3. Push with `<qory> artifact push verification <folder>/verification.json`. When the push
+   is still refused after the third attempt, keep the reason "the push was refused 3 times".
 
 ## The end
 
 Run no verdict command. End with one line, and a second line when "The walkthrough" kept a
-reason: "The walkthrough was not stored: <reason>." The first line is the line of `matrix`,
+reason: "The walkthrough was not stored: <reason>." When "What to look at" kept one, add the
+line "What to look at was not stored: <reason>." The first line is the line of `matrix`,
 such as "3 met, 1 not met at 4e1c9b0a."

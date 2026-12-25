@@ -8,6 +8,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A person gets a short list of what to look at before they accept the work: at most 5
+  sentences on a choice that they may want otherwise, a part that was left out or not tested,
+  or a risk. The two agents of the walkthrough write and review them. `checks.cjs look-at`
+  checks their count and length and looks for secrets, and puts them into the verification as
+  `look_at`, which Verify then stores a second time. When that fails, the first version stands,
+  and the run ends with "What to look at was not stored: <reason>." The list needs a Qory
+  Apiary and a qory that take `look_at`, such as qory `aec3f351`: an older one refuses the
+  second version.
 - An acceptance check must stay green while the code stays the same.
   `writing-acceptance-checks` tells the writer to use a fixed date and stored answers, and to
   compare with a fixed past day when a criterion asks for something live, such as the newest

@@ -12,8 +12,9 @@ ${qory:skills/writing-walkthroughs}.
 ## What the script enforces
 
 `checks.cjs check walkthrough` and the push check enforce only the diagrams: each Mermaid
-diagram is closed and is one that Qory Apiary draws. A break of that is no finding of a
-review, as `reviewing-drafts` lists.
+diagram is closed and is one that Qory Apiary draws. `checks.cjs look-at` finds a
+wrong count, length or line break in `look-at.json`, and a secret. What these commands find
+is no finding of a review, as `reviewing-drafts` lists.
 
 ## Review of a walkthrough
 
@@ -29,6 +30,10 @@ Check the facts:
 5. `## Risk on merge`: the undo is possible as it says, and `Affects` names what the diff
    changes for members.
 6. `## Not checked`: it lists each fact that the walkthrough states without a check.
+7. `look-at.json` against the diff, the `Left out:` lists of the build ledger and the
+   description: each sentence is true, helps the person decide, and repeats no other, and no
+   important point is missing. "What to look at" of ${qory:skills/writing-walkthroughs}
+   lists what belongs in.
 
 With a line "No acceptance criteria." in the prompt, check `## What was asked` in place of
 step 4: a row in the person's words for each part of the description and each `fix` point,
@@ -49,6 +54,7 @@ open, the removal is the last write:
 - A claim that the reviewer disproved: the writer removes the false words, and keeps no false
   claim with a note.
 - A claim that cannot be checked: the writer lists it under `## Not checked`.
+- A sentence of `look-at.json`: the writer removes it, and adds and changes none.
 - If the check script is still red, the session pushes no walkthrough: the run ends as it
   would have ended without the walkthrough.
 

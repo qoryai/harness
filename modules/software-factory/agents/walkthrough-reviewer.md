@@ -1,6 +1,6 @@
 ---
 name: walkthrough-reviewer
-description: Reviews a drafted walkthrough.
+description: Reviews a drafted walkthrough, and what to look at in the change.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 writes: []
@@ -33,9 +33,9 @@ diff of the change. The verified commit is `target_version` of the draft `verifi
 at the top of the artifact folder, and the working folder is the checkout of the change at
 that commit.
 
-The draft is `walkthrough.md` at the top of the artifact folder. Read the list of the
-changed files at `.reports/changed-files.json` in the artifact folder, the draft
-`verification.json` and the acceptance criteria that the verification checked:
+The drafts are `walkthrough.md` and `look-at.json` at the top of the artifact folder. Read
+the list of the changed files at `.reports/changed-files.json` in the artifact folder, the
+draft `verification.json` and the acceptance criteria that the verification checked:
 `<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`. `<N>` is
 `criteria_version` of the draft `verification.json`. `<start>` is the folder in
 `qory.start_artifacts` of the input file, or the artifact folder when that member is `""`.
@@ -48,6 +48,11 @@ for each, `<name>: <path>`: the path of the diff of the folder
 `.qory/change-requests/<name>` of the working folder. A file of that folder is `<name>:
 <path>` in the list of the changed files, and you read it at
 `.qory/change-requests/<name>/<path>`.
+For `look-at.json`, read also the newest build ledger and the description of the change,
+when `<start>/index.json` lists them:
+`<start>/build-ledger/<name>/v<N>/build-ledger.json`, whose steps have a `report` with a
+list `Left out:`, and `text` of `<start>/pull-request/<name>/v<N>/pull-request.json`. There
+`<N>` is the `newest_version` of the entry.
 With a line "No acceptance criteria." in the prompt, there are no criteria to read: read the
 files on that line and on the line "The points of feedback:", and review the file as
 `checking-walkthroughs` lists.

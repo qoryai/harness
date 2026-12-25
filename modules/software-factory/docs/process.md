@@ -119,7 +119,7 @@ not escalate.
 - At the third failed end check, the session ends with no verdict in a round before the
   last when the work item has no proposal, because the registry lists `analyze-request`
   under `ends_without_verdict` and names `proposal` for it under `loop_ends_with`
-  (`skills/running-a-software-workflow/workflow-checks.cjs:208-211`). In the last round, or
+  (`skills/running-a-software-workflow/workflow-checks.cjs:210-213`). In the last round, or
   with a proposal, the end check escalates with the points of its findings, or with "The
   proposal could not be written." when no finding has a point.
 - Every other end escalates at once: a failure of the setup of the run, such as a pull, a
@@ -529,6 +529,14 @@ walkthrough fails, the stage goes on, and the last message of the run adds "The 
 was not stored: <reason>." The type marks its two agents as `optional`
 (`skills/running-a-software-workflow/types/walkthrough.cjs`), so the end check finds nothing
 on them or on its draft.
+
+The same two agents write and review `look-at.json`: at most 5 sentences on what a person
+looks at before they accept the work, such as a choice or a part that was not tested.
+`checks.cjs look-at` checks them and puts them into `verification.json` as `look_at`
+(`skills/running-a-software-workflow/verbs/look-at.cjs`). After the review, the run stores the
+verification a second time, also when the walkthrough was not stored. With no sentence or no
+finished review, the first version stands. When the second push fails, it stands too, and
+the last message of the run adds "What to look at was not stored: <reason>."
 
 ### Request changes at Verify's gate
 

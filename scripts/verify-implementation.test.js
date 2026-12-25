@@ -2526,7 +2526,8 @@ test('the skill has its name, a description, its sections and short lines', () =
   assert.match(frontOf(WORKFLOW),
     /^name: workflow-verify-implementation\ndescription: "Verify the change /);
   let at = -1;
-  for (const heading of ['## The order of the run', '## The walkthrough', '## The end']) {
+  for (const heading of ['## The order of the run', '## The walkthrough', '## What to look at',
+    '## The end']) {
     const place = WORKFLOW.indexOf(`\n${heading}\n`);
     assert.ok(place > at, `${heading} is missing or out of order`);
     at = place;
@@ -2551,7 +2552,7 @@ test('the skill runs the calls in order and verifies the lock at the approved ve
     '6. Run `<skill folder>/checks.cjs matrix --version <V>`',
     '7. Run `<skill folder>/checks.cjs check verification --inputs <inputs> ' +
       '<folder>/verification.json`',
-    '8. Push with', '9. Do "The walkthrough", then "The end".');
+    '8. Push with', '9. Do "The walkthrough", "What to look at", then "The end".');
   // The only command that runs lock --verify has --version <V>: the version that source.json
   // of the step results names, which the checks script reads in Verify. The gates of
   // lock --verify still need it to be the approved version.
@@ -2824,11 +2825,11 @@ test('the skill makes the walkthrough after the push of the verification', () =>
     // Catches: an agent that gets no path for its report, so that the end check finds none.
     WITH_REPORT,
     '3. Run `<skill folder>/checks.cjs check walkthrough --inputs <inputs> ' +
-      '<folder>/walkthrough.md`.',
+      '<folder>/walkthrough.md`, then `<skill folder>/checks.cjs look-at`',
     '4. Run `notes walkthrough-reviewer`',
     '`<skill folder>/checks.cjs starts <run> verify-implementation-1-walkthrough-reviewer 2`',
     '${qory:agents/walkthrough-reviewer}',
-    '5. When the last line of the report is `clean`, go to 7.',
+    '5. When the last line of the report is `clean` and `look-at` had no finding, go to 7.',
     '6. The findings of a round:', '- 6a, after round 1:',
     "- 6b, after round 2, the removal, also after the reviewer's last start:",
     '7. Push with `<qory> artifact push walkthrough <folder>/walkthrough.md`.');
@@ -2847,15 +2848,22 @@ test('the skill makes the walkthrough after the push of the verification', () =>
   assert.ok(steps.includes('For any other result, keep the reason "the review of the ' +
     'walkthrough did not finish".'));
   assert.ok(steps.includes('after round 1 go to 6a, and after round 2 go to 6b.'));
-  assert.ok(steps.includes('With findings or another status, keep the reason "the check still ' +
-    'failed after the removal".'));
+  assert.ok(steps.includes('With findings of `check`, or another status of either, keep the ' +
+    'reason "the check still failed after the removal".'));
+  // Catches: a sentence that breaks a rule of look-at keeps the walkthrough from its review.
+  assert.ok(steps.includes('With no finding of `check`, go on to 4. With one, the findings of ' +
+    'both are the findings of the round:'));
+  assert.ok(steps.includes('When it is `clean` or `changes-needed`, its findings and those of ' +
+    '`look-at` are the findings of the round:'));
+  assert.ok(steps.includes('In look-at.json, only remove sentences: each that a finding quotes ' +
+    'or names."'));
   for (const reason of ['the list of changed files was not written',
     'an agent or the check script failed', 'the review of the walkthrough did not finish',
     'the check still failed after the removal', 'the push was refused 3 times']) {
     assert.ok(steps.includes(`"${reason}"`), reason);
   }
   assert.ok(steps.includes('A step that says "keep the reason" ends this section: push no ' +
-    'walkthrough, and go to "The end".'));
+    'walkthrough, and go to "What to look at".'));
   // The end line has one more line for a reason, in "The end".
   assert.ok(oneLine(section(WORKFLOW, 'The end')).includes('End with one line, and a second ' +
     'line when "The walkthrough" kept a reason: "The walkthrough was not stored: <reason>."'));
@@ -2872,6 +2880,23 @@ test('the skill makes the walkthrough after the push of the verification', () =>
   assert.ok(flat('skills', 'writing-walkthroughs', 'SKILL.md')
     .includes('still red after the removal'));
   assert.doesNotMatch(REVIEW, /walkthrough/);
+});
+
+test('the skill stores what to look at after the review, in a second verification', () => {
+  const steps = oneLine(section(WORKFLOW, 'What to look at'));
+  inOrder(steps, 'Go to "The end" when its last line counted no sentence and no finding.',
+    // Catches: sentences that no reviewer read, or that still have findings of a review, when
+    // the review or a later start of the writer failed.
+    'Go there too unless the review of the last round ended with `clean`, or with ' +
+    '`changes-needed` and the writer finished the removal.',
+    'ends this section, and the stored verification stands.',
+    '1. When the last `look-at` had a finding, keep the reason "the check still failed".',
+    '2. Run the check of step 7 of "The order of the run" once.',
+    '3. Push with `<qory> artifact push verification <folder>/verification.json`.',
+    'keep the reason "the push was refused 3 times".');
+  assert.doesNotMatch(steps, /stop the run|end as/);
+  assert.ok(oneLine(section(WORKFLOW, 'The end')).includes('When "What to look at" kept one, ' +
+    'add the line "What to look at was not stored: <reason>."'));
 });
 
 // ---- A scripted session of the calls that the skill lists ---------------------------------------
@@ -3013,8 +3038,9 @@ const RED_WALKTHROUGH = (head) => GOOD_WALKTHROUGH(head).replace('### 1. The fil
 
 // walking returns a session with a pull request, the draft verification at the head of the pull
 // request, one live criterion, also in the launch snapshot, and a fake qory that logs each push
-// and verdict to wk.log. A push of walkthrough fails when pushFails is set.
-function walking({ pushFails = false, pull = true } = {}) {
+// and verdict to wk.log. A push of walkthrough fails when pushFails is set, and each push of
+// verification after the first one when secondFails is set.
+function walking({ pushFails = false, secondFails = false, pull = true } = {}) {
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
   const git = (...args) => childProcess.execFileSync('git', ['-C', wk.dir, ...args],
     { encoding: 'utf8' }).trim();
@@ -3043,7 +3069,9 @@ function walking({ pushFails = false, pull = true } = {}) {
   fs.writeFileSync(path.join(wk.bin, 'qory'), `#!/bin/sh
 case "$1 $2" in
 'artifact pull') echo '${wk.server}'; exit 0;;
-'artifact push') echo "$*" >> '${wk.log}'; ${pushFails ? '[ "$3" = walkthrough ] && exit 1;' : ''} exit 0;;
+'artifact push') echo "$*" >> '${wk.log}'; ${pushFails ? '[ "$3" = walkthrough ] && exit 1;' : ''}
+${secondFails ? `[ "$(grep -c 'push verification' '${wk.log}')" -gt 1 ] && exit 1;` : ''}
+[ "$3" = verification ] && cp "$4" '${wk.log}.stored'; exit 0;;
 'run verdict') echo "$*" >> '${wk.log}'; exit 0;;
 esac
 exit 1
@@ -3166,6 +3194,124 @@ test('a walkthrough session: starts counts each agent, and refuses a start past 
   // The counts of the two agents are apart, and apart from those of the two reviewers.
   assert.equal(startOf(wk, 'tamper-reviewer').status, 0);
 });
+
+// ---- What to look at ------------------------------------------------------------------------
+
+// lookAt writes list, or the text of a file, to look-at.json, and runs look-at.
+function lookAt(wk, list) {
+  const file = path.join(wk.store, 'look-at.json');
+  if (list === undefined) fs.rmSync(file, { force: true });
+  else write(file, list);
+  return call(wk, ['look-at']);
+}
+const TAX = 'The price now includes tax on every page.';
+const HOURS = 'The support hours on Sunday were not tested.';
+
+test('look-at: puts the sentences into the draft and changes no other member', () => {
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  assert.equal(matrix(wk).status, 0);
+  const before = verification(wk);
+  assert.equal(before.look_at, undefined);
+  const got = lookAt(wk, [TAX, HOURS]);
+  assert.equal(got.status, 0, got.err);
+  assert.deepEqual(got.lines, ['Checked look-at.json: 2 sentences, 0 findings.']);
+  assert.deepEqual(verification(wk), { ...before, look_at: [TAX, HOURS] });
+  // The check of the draft, which compares it with the record of matrix, takes the member.
+  const draft = path.join(wk.store, 'verification.json');
+  assert.match(call(wk, ['check', 'verification', draft]).err, /; 0 findings\.$/m);
+  // 5 sentences of 200 characters are the most.
+  assert.match(lookAt(wk, Array(5).fill('x'.repeat(200))).lines.at(-1), / 0 findings\.$/);
+  // An empty list writes none, also after an earlier call wrote sentences.
+  assert.deepEqual(lookAt(wk, []).lines, ['Checked look-at.json: 0 sentences, 0 findings.']);
+  assert.deepEqual(verification(wk), before);
+});
+
+test('look-at: each fault of the list is a line for the writer, and the draft has no look_at',
+  () => {
+    const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+    assert.equal(matrix(wk).status, 0);
+    const before = verification(wk);
+    const missing = 'Write look-at.json as a JSON list of sentences.';
+    for (const [list, line, count] of [
+      [Array(6).fill(TAX), 'Cut look-at.json to at most 5 entries.', 6],
+      [[TAX, 'x'.repeat(201)], 'Cut /1 of look-at.json to at most 200 characters.', 2],
+      [[''], 'Write /0 of look-at.json as text of at least 1 character.', 1],
+      [['One.\nTwo.'], 'Remove U+000A from line 1 of /0 of look-at.json.', 1],
+      [{ look_at: [TAX] }, 'Write look-at.json as a list.', 0],
+      [[TAX, 7], 'Write /1 of look-at.json as text.', 2],
+      [[TAX, `The key is ${'ghp_'}${'a1B2'.repeat(9)}.`],
+        /^Remove .+ from \/1 of look-at\.json\.$/, 2],
+      ['["one"', missing, 0], [undefined, missing, 0]]) {
+      // The sentences of an earlier call go too, so that no push sends them.
+      assert.match(lookAt(wk, [TAX]).out, / 0 findings\.$/m);
+      const got = lookAt(wk, list);
+      assert.equal(got.status, 0, got.err);
+      if (typeof line === 'string') assert.equal(got.lines[0], line);
+      else assert.match(got.lines[0], line);
+      assert.equal(got.lines.at(-1), `Checked look-at.json: ${count} ` +
+        `sentence${count === 1 ? '' : 's'}, 1 finding.`);
+      assert.deepEqual(verification(wk), before);
+    }
+  });
+
+test('look-at: with no draft of the verification it exits 3, and it takes no argument', () => {
+  const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1 });
+  assert.equal(lookAt(wk, [TAX]).status, 3);
+  assert.ok(!fs.existsSync(path.join(wk.store, 'verification.json')));
+  assert.equal(call(wk, ['look-at', 'now']).status, 2);
+});
+
+// storedOf returns the verification of the last push that the fake qory took.
+const storedOf = (wk) => JSON.parse(fs.readFileSync(`${wk.log}.stored`, 'utf8'));
+const pushDraft = (wk) => fake(wk, 'artifact', 'push', 'verification',
+  path.join(wk.store, 'verification.json')).status;
+// verified returns walking() with the draft of matrix, pushed as the first verification.
+function verified(options) {
+  const wk = walking(options);
+  write(path.join(wk.store, 'verification.json'), { target_version: wk.head,
+    criteria_version: 1, matrix: [], failed_scenarios: [], model_families: ['anthropic'] });
+  assert.equal(pushDraft(wk), 0);
+  assert.equal(call(wk, ['files']).status, 0);
+  return wk;
+}
+
+test('a session of what to look at: the reviewed sentences are stored in a second push', () => {
+  const wk = verified();
+  write(wk.file, GOOD_WALKTHROUGH(wk.head));
+  assert.equal(walkCheck(wk).red, false);
+  assert.equal(lookAt(wk, [TAX, HOURS]).lines.at(-1),
+    'Checked look-at.json: 2 sentences, 0 findings.');
+  // The first version has no sentence until the review ends.
+  assert.equal(storedOf(wk).look_at, undefined);
+  assert.equal(fake(wk, 'artifact', 'push', 'walkthrough', wk.file).status, 0);
+  const { look_at: found, ...rest } = JSON.parse(fs.readFileSync(path.join(wk.store,
+    'verification.json'), 'utf8'));
+  assert.deepEqual([found, rest], [[TAX, HOURS], storedOf(wk)]);
+  assert.equal(pushDraft(wk), 0);
+  assert.deepEqual(storedOf(wk).look_at, [TAX, HOURS]);
+  assert.deepEqual(logged(wk).map((line) => line.split(' ')[2]),
+    ['verification', 'walkthrough', 'verification']);
+});
+
+test('a session of what to look at: a refused second push keeps the first version', () => {
+  const wk = verified({ secondFails: true });
+  assert.equal(lookAt(wk, [TAX]).status, 0);
+  for (let attempt = 1; attempt <= 3; attempt += 1) assert.equal(pushDraft(wk), 1);
+  assert.equal(storedOf(wk).look_at, undefined);
+});
+
+test('a session of what to look at: a walkthrough that is not stored keeps no sentence back',
+  () => {
+    const wk = verified({ pushFails: true });
+    // The removal takes a sentence away; the walkthrough stays red, or its push is refused.
+    write(wk.file, RED_WALKTHROUGH(wk.head));
+    assert.ok(walkCheck(wk).red);
+    assert.equal(lookAt(wk, [TAX, HOURS]).status, 0);
+    assert.equal(lookAt(wk, [HOURS]).status, 0);
+    assert.equal(fake(wk, 'artifact', 'push', 'walkthrough', wk.file).status, 1);
+    assert.equal(pushDraft(wk), 0);
+    assert.deepEqual(storedOf(wk).look_at, [HOURS]);
+  });
 
 // The folder of a change request other than the working folder, and its name.
 const NAME = 'web-12-1a2b3c4d';
