@@ -366,7 +366,7 @@ test('each reviewer of Verify lists its tools, its tier, its skills and its repo
       assert.ok(text.includes(`\n${heading}\n`), `${name}: ${heading}`);
     }
     assert.ok(text.includes(
-      'Tool exception: Write, because it writes the one report file of a review round.'), name);
+      'Tool exception: Write, because it writes the one review file of a review round.'), name);
     for (const load of ['reviewing-changes', 'judging-findings', skill, 'reviewing-drafts',
       'simple-communication']) {
       assert.ok(text.includes(`\${qory:skills/${load}}`), `${name} loads ${load}`);

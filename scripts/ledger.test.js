@@ -1774,7 +1774,7 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   const put = (data) => fs.writeFileSync(lock, typeof data === 'string' ? data
     : JSON.stringify(data));
   const end = () => call('step', 'end', 'checks', 'done', ...flagsOf(call, 'checks'));
-  // reportOf returns the report file that step end prints, with no report of the draft.
+  // reportOf returns the review file that step end prints, with no report of the draft.
   const reportOf = () => {
     const result = end();
     assert.equal(result.status, 0, result.out);
@@ -1852,7 +1852,7 @@ test('ledger: the report of the checks is named by the lock and its files, not b
   assert.equal(ended.status, 0, ended.out);
 });
 
-test('ledger: step end with no flag prints the report file and records nothing', () => {
+test('ledger: step end with no flag prints the review file and records nothing', () => {
   for (const [id, reviewer, name] of REVIEWED) {
     const w = work();
     const call = resumed(w);

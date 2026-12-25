@@ -423,17 +423,16 @@ module.exports = (lib) => {
   // stored a lock, or []: the newest row checks of the build ledger of root that stands is
   // failed, and the newest lock, version number with the document data, is newer than the
   // lock that counts at the end of the newest done row checks: its member lock, which step
-  // end writes also for a step that kept the lock and pushed none, else the lock that it
-  // pushed. ids has the criterion of each check of that
-  // lock that the older lock does not have with the same path and SHA-256, and of every check
-  // with no older lock, or when it cannot be read. The step failed on work of the agents,
-  // such as a review finding left or a check that does not fail on the start commit, and no
-  // criterion changed since the stored lock, so without this cause the next round would end
-  // with nothing done. A failed row whose escalation a member accepted (accepted) is no
-  // cause: the member took the checks as they are. With no number, it reads the newest lock
-  // of root. A stored lock that does not count for its type (fits of lib/stored-locks.cjs)
-  // is no lock: as the newest lock it gives no cause, and as the older lock it is compared
-  // with nothing, so every check is a cause.
+  // end writes also for a step that kept the lock, else the lock of its member pushed. ids has
+  // the criterion of each check of that lock that the older lock does not have with the same
+  // path and SHA-256, and of every check with no older lock, or when it cannot be read. The step
+  // failed on work of the agents, such as a review finding left or a check that does not fail on
+  // the start commit, and no criterion changed since the stored lock, so without this cause the
+  // next round would end with nothing done. A failed row whose escalation a member accepted
+  // (accepted) is no cause: the member took the checks as they are. With no number, it reads the
+  // newest lock of root. A stored lock that does not count for its type (fits of
+  // lib/stored-locks.cjs) is no lock: as the newest lock it gives no cause, and as the older lock
+  // it is compared with nothing, so every check is a cause.
   function unfinished(io, root, number = null, data = null) {
     const context = new lib.Context(root, 'check', io.home);
     const steps = ledgerSteps(context, root);

@@ -65,7 +65,7 @@ each start; with exit 1, give none.
      again", with those lines.
    - With 1, run `step end <step> failed`, and end as "Failures" lists.
    - With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the path of
-     the report file, and count the start: for the first review of `script:<id>`, `starts
+     the review file, and count the start: for the first review of `script:<id>`, `starts
      <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other review,
      `starts <run> implement-plan-<n>-check-reviewer 2`. For the review of a change after
      a failed `demo run`, it is only `starts <run>
@@ -73,10 +73,10 @@ each start; with exit 1, give none.
      with 1, run `step end <step> failed`, and end as "Failures" lists. Start
      ${qory:agents/check-reviewer} with the input file's path, `<folder>`, the run's
      number, the notes, the path of `<scenarios>`, `<folder>/.demo/<id>.json`, and the
-     path of the report file. For `script:<id>`, add the line "Review the first demo
+     path of the review file. For `script:<id>`, add the line "Review the first demo
      script" and `<id>`; for a correction, the line "Review the change to a demo script"
      and the path of the script that passed. With `blocked`, run `step end <step> failed`,
-     and end as "Failures" lists. Run the same `step end` again for the report file, and
+     and end as "Failures" lists. Run the same `step end` again for the review file, and
      do no step 6 to 9 while it prints a line that starts with "Start check-reviewer" or
      "Fix the blocking findings". With `changes-needed` and only non-blocking findings,
      after a `starts` of `implement-plan-<n>-check-reviewer 2` or of
