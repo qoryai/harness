@@ -400,7 +400,7 @@ A click waits until the page has asked for nothing for 0.5 s and its scripts are
 the time of the action at most, and until nothing covers its target. A fetch with no answer
 keeps a click for 60 s at most. What the widget of a field draws over the field does not
 cover it. The line of a click that fails names what covers the target. A failed line leaves
-out a text of the page and an address that contain a typed value.
+out a text of the page and an address that contain the value of a variable.
 
 `preflight` and `demo run` may take 570 s in all, and `film` 535 s, also when the app loads
 slowly. At the limit, `demo run` exits 3: that uses up no start of the demo author, and the

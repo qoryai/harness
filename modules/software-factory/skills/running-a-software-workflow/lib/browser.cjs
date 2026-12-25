@@ -639,8 +639,9 @@ class Page {
     this.changedAt = 0;
     this.loadMs = LOAD_MS;
     this.callMs = CALL_MS;
-    // The texts that type entered, which no reason of a failed action may show.
-    this.typed = new Set();
+    // The values of the variables of the run, which no reason of a failed action may show. The
+    // runner sets them before the page opens the app.
+    this.values = [];
     // The ids of the image requests that have no end yet, after watchImages, or null before.
     this.images = null;
     // The y at which showImages stops its scroll, set by the first call after watchImages.
@@ -740,14 +741,15 @@ class Page {
 
   // shown returns text, a text of the page or the address of a request, as a reason shows it: in
   // one line of most characters, with none of SHELL and no invisible character, and '' for a
-  // text that has a typed text in it, in any case, also percent-encoded.
+  // text that has the value of a variable in it, in any case, also encoded for an address.
   shown(text, most) {
     const line = (one) => one.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
-    const decoded = text.replace(/(%[0-9a-f]{2})+/gi, (one) => (
-      Buffer.from(one.replace(/%/g, ''), 'hex').toString()));
-    const has = [text, decoded].map((one) => line(one).toLowerCase());
-    const typed = [...this.typed].map((one) => line(one).toLowerCase()).filter(Boolean);
-    if (typed.some((one) => has.some((where) => where.includes(one)))) return '';
+    const decoded = (one) => one.replace(/(%[0-9a-f]{2})+/gi, (codes) => (
+      Buffer.from(codes.replace(/%/g, ''), 'hex').toString()));
+    const has = [text, decoded(text), decoded(text.replace(/\+/g, ' '))]
+      .map((one) => line(one).toLowerCase());
+    const values = this.values.map((one) => line(one).toLowerCase()).filter(Boolean);
+    if (values.some((one) => has.some((where) => where.includes(one)))) return '';
     const words = line(text.replace(SHELL, ''));
     return words.length > most ? `${words.slice(0, most - 3)}...` : words;
   }
@@ -979,7 +981,6 @@ class Page {
   async type(target, text, ms) {
     await this.click(target, ms);
     await this.here(true);
-    this.typed.add(text);
     await this.send('Input.insertText', { text });
   }
 

@@ -19,9 +19,9 @@
 //   exits 0 still counts once the address returns a response. With no command, as in the step
 //   film, where qory started the app, it only sends the GETs, and starts and stops nothing.
 // - typed are the names of the variables that the demo scripts type, in a setup or a step,
-//   which the serve command does not get. credentials are the names of the variables of the
-//   run's credentials, as credentialNames of lib/run-lists.cjs returns them, which the serve
-//   command does not get either.
+//   which the serve command does not get and whose values no why shows. credentials are the
+//   names of the variables of the run's credentials, as credentialNames of lib/run-lists.cjs
+//   returns them, which the serve command does not get either.
 // - When the app started and the browser was found, it replays each setup of setups,
 //   { actions, names }, with signIn of lib/replay.cjs, in a new browser context, with only the
 //   variables of names from its environment. With runs, { setup, steps, names } per script,
@@ -298,6 +298,7 @@ async function inBrowser(spec, items, act) {
         .filter((name) => process.env[name] !== undefined)
         .map((name) => [name, process.env[name]]));
       const page = await browser.page({ origin, height: item.capture ? FILM_HEIGHT : undefined });
+      page.values = (spec.typed || []).map((name) => process.env[name]).filter(Boolean);
       running.pages.push(page);
       try {
         results.push(await act(page, item, env));

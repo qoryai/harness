@@ -4975,7 +4975,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   covers it. Before, a click could come before the script of the page listened, or hit what
   was above the target, and the step still passed.
 - A failed action of a demo script names the request that the app had not answered. The line
-  leaves out a text of the page and an address that contain a typed value.
+  leaves out a text of the page and an address that contain the value of a variable.
 - The frame of a film just before a click shows the page after it has loaded.
 - `preflight`, `demo run` and `film` may take their whole time, 570 s and for a film 535 s,
   for any script. Before, a script with short waits was stopped earlier, also while the app

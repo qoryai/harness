@@ -713,7 +713,7 @@ module.exports = (lib) => {
   // program of the demo surface: it starts the app of serve, { command, url, cwd }, replays the
   // setup as a sign-in, then each step. It returns { missing } when the machine lacks the tool
   // of the surface, as the program has it, else { app, run, log }: run is
-  // { ok, step, why, outside } as lib/preflight-run.cjs has it, with no typed value in it, or
+  // { ok, step, why, outside } as lib/preflight-run.cjs has it, with no variable's value in it, or
   // null when the runner returned none. The pictures of pages share IMAGES_MS for their images
   // to load, and each of their pages has OPEN_MS to open, so that three fit in a call.
   // With capture, { kind, dir, name, widths } of lib/capture.cjs, the runner stores what that

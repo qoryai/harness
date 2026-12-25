@@ -57,7 +57,7 @@ const leftOf = (page, until) => (until === undefined ? Infinity
 // { done, failure }: done counts the actions that passed, and failure is null, or
 // { place, action, why, words, outside, variable } for the first action that failed, where
 // outside is the other origin, or null, and variable is the name of a variable that has no value
-// in env, or null. A why contains no typed value.
+// in env, or null. A why contains no value of a variable.
 // An open waits openMs at most for its page to answer and load. With page.before, which a film
 // sets, a click, a scroll and an open after the first action call it with their number just
 // before they act: a click and a scroll once their target shows, a click also once the page is

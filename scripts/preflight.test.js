@@ -947,7 +947,7 @@ test('preflight: an outside origin that contains a typed value is another origin
     { cwd: here.dir }).status, 0);
 });
 
-test('browser: a failed action shows no typed text, and none of the characters that a shell reads', { skip: NO_BROWSER }, async () => {
+test('browser: a failed action shows no value of a variable, and none of the characters that a shell reads', { skip: NO_BROWSER }, async () => {
   // Catches: a value of a variable in the label of what covers the target, or in the path of a
   // request, also when only its first part is within the cut.
   const value = 'Parcel Blue/41';
@@ -969,14 +969,38 @@ test('browser: a failed action shows no typed text, and none of the characters t
     const words = 'Say "hi" to `me`\n$(n\u200bow) \\o/';
     assert.equal(await failed(words, '/api/$(id)/a'), `${covered} (Say hi to me (now) o/) after ` +
       '0.3 s, and the app had not answered GET /api/(id)/a');
+    // A text that the script types stands in the script, so it hides nothing.
     await page.goto(`${origin}/`);
-    await page.type('#name', value, 1000);
+    await page.type('#name', '2', 1000);
+    assert.equal(await failed('2 items in the cart', '/api/v2/orders'), `${covered} (2 items in ` +
+      'the cart) after 0.3 s, and the app had not answered GET /api/v2/orders');
+    page.values = [value];
     for (const [label, api] of [[`Hello ${value}`, `/api/${encodeURIComponent(value)}`],
-      [`${'long '.repeat(6)}  PARCEL\n blue/41`, `/api/${'x'.repeat(85)}/parcel%20blue%2f41`]]) {
+      [`${'long '.repeat(6)}  PARCEL\n blue/41`, `/api/${'x'.repeat(85)}/parcel%20blue%2f41`],
+      [value, '/api/Parcel+Blue%2F41']]) {
       assert.equal(await failed(label, api),
         `${covered} after 0.3 s, and the app had not answered a request`);
     }
   });
+});
+
+test('preflight: the reason of a sign-in shows no value of a variable that it does not type', { skip: NO_BROWSER }, async () => {
+  // Catches: a value that the app shows before a script types it, or that another sign-in typed.
+  const here = checkout();
+  const port = await freePort();
+  const app = path.join(here.dir, 'greets.cjs');
+  fs.writeFileSync(app, `require('node:http').createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<div style="position:relative;width:200px"><button id="go">go</button><p style=' +
+      '"position:absolute;inset:0;margin:0">Hello Parcel-Blue-41</p></div>');
+  }).listen(${port}, '127.0.0.1');`);
+  const spec = appSpec(here, port, port, { browsers: [BROWSER], browserMs: BROWSER_MS,
+    typed: ['SHOP_OWNER'], setups: [{ names: [], actions: [{ do: 'open', url: '/' },
+      { do: 'click', target: '#go' }] }] });
+  spec.serve.command = `node ${app}`;
+  const ran = await runner(spec, { env: { SHOP_OWNER: 'parcel-blue-41' } });
+  assert.equal(JSON.parse(ran.out).signIns[0].why, 'action 2 (click #go) failed: the element of ' +
+    'the target is covered by <p> after 1 s');
 });
 
 test('preflight: a data: address keeps data: as the origin in the point', { skip: NO_BROWSER }, async () => {
