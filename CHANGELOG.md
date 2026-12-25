@@ -4955,6 +4955,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In a round where the branch can have Build's commits, `step end checks done` takes the
+  result that a kept check already has, also when a finding or a point names its criterion.
+  A check with no earlier result is still refused, and where checks can run, such a check
+  still needs a new run. Before, the step asked for a run that `run locked` does not do
+  there, so the run stopped.
 - Each step of a film, and of a scenario with pictures, ends 1 s after its last action, so
   the last picture of the step shows its result. These seconds count in the 415 s of waits
   of a demo script. Before, a step ended as soon as its last action returned, and its

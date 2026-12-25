@@ -96,6 +96,10 @@ function stateOf(qory, cwd, built) {
     named: isMap(qory.workflow) && typeof qory.workflow.name === 'string' };
 }
 
+// offBase reports whether state, as stateOf returns it, stops the verbs of FIXES: the rule
+// applies, and the session is off the base.
+const offBase = (state) => state !== null && !state.onBase;
+
 // cause returns the line on the commits of state, off the base.
 const cause = (state) => {
   const at = (commit) => (commit ? commit.slice(0, 12) : 'unknown');
@@ -154,7 +158,7 @@ module.exports = (lib) => {
   function stopOff(io, verb) {
     const qory = starts.homeQory(io, verb);
     const state = stateOf(qory, io.cwd, () => built(io));
-    if (!state || state.onBase) return;
+    if (!offBase(state)) return;
     const fix = !state.named && qory.step_results !== undefined ? UNNAMED(verb)
       : FIXES[verb];
     const error = new Missing(fix, [cause(state)]);
@@ -163,7 +167,7 @@ module.exports = (lib) => {
     throw error;
   }
 
-  return { branchState, stopOff, branchCause: cause, NOT_RUN };
+  return { branchState, offBase, stopOff, branchCause: cause, NOT_RUN };
 };
 
 module.exports.WORKFLOWS = WORKFLOWS;
