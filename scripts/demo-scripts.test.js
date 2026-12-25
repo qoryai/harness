@@ -677,7 +677,7 @@ test('demo write types no title: a title in the actions file is a fault', () => 
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
 });
 
-test('the browser actions take a resize to a whole width from 320 to 1280 px, and a reopen, with no other key', () => {
+test('the browser actions take a resize to a whole width from 320 to 1280 px, a reopen, and a scroll to a target, with no other key', () => {
   const schema = LIBRARY.schema.load(path.join(MODULES, 'browser-screens/schemas'),
     'browser-actions');
   const faults = (action) => LIBRARY.schema.errors(schema, action, 'action').length;
@@ -687,6 +687,8 @@ test('the browser actions take a resize to a whole width from 320 to 1280 px, an
     assert.ok(faults({ do: 'resize', ...bad }) > 0, JSON.stringify(bad));
   }
   assert.equal(faults({ do: 'reopen' }), 0);
+  assert.equal(faults({ do: 'scroll', target: '#total' }), 0);
+  assert.ok(faults({ do: 'scroll' }) > 0);
   assert.ok(faults({ do: 'reopen', url: '/' }) > 0);
 });
 
@@ -1602,8 +1604,8 @@ test('check-reviewer: a branch for the change to a demo script that passed', () 
       'passed and the new script',
     'You need no draft lock and no "Changed paths:"',
     'report each difference as a finding marked `writer`, `no direction` and `break`',
-    'a new target of a click or type action, a new text of a wait action, or one wait action ' +
-      'added', '## Stop conditions',
+    'a new target of a click, type or scroll action, a new text of a wait action, or one wait ' +
+      'or scroll action added', '## Stop conditions',
     'In the review of a demo script, you get none.');
 });
 
@@ -1617,9 +1619,10 @@ test('check-reviewer: a branch for the first demo script of a scenario', () => {
     'the paths of the input file, the artifact folder, the demo scenarios and the new script, ' +
       'and the id of the scenario', 'you need no draft lock and no "Changed paths:"',
     'Report each of these as a finding marked `writer`, `no direction` and `break`',
-    'the actions of a step do not do what its Action in the scenario describes',
+    'the actions of a step do not do what its Action in the scenario describes, or do more; ' +
+      'a `scroll` or a `wait` that only shows a part of What the viewer sees is no finding',
     'What the viewer sees', 'the starting state of the scenario',
-    'no code of the working folder can produce the target of a click or type action',
+    'no code of the working folder can produce the target of a click, type or scroll action',
     'a password, key or token', '## Stop conditions');
 });
 

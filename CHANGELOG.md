@@ -8,7 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `film frames` also takes a picture just before each click and each open of a step, except
+- A demo script can scroll to an element, also inside a dialog, with the action
+  `{"do": "scroll", "target": "<target>"}`. The review of a script accepts a `scroll` or a
+  `wait` that only shows a part of the expected result. Before, no picture had what is
+  further down the page.
+- `film frames` also takes a picture just before each click, scroll and open of a step, except
   its first action, so the demo reviewer sees a result that the next action hides. The film
   shows the page there 0.16 s longer. A part of the expected result counts when any picture
   of the step shows it, in the order of the result. Before, the reviewer saw only the start

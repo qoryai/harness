@@ -2138,6 +2138,45 @@ test('highlightOf takes a CSS colour of 1 to 64 characters of the allowed ones, 
   }
 });
 
+test('replay: a scroll brings a target into the window, in the page and in a dialog, and clicks nothing', { skip: NO_BROWSER }, async () => {
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><body><div style="height:3000px"></div><p id="low">low</p>
+      <div style="height:3000px"></div><dialog style="height:300px;overflow:auto"><div
+      style="height:2000px"></div><p id="deep">deep</p><div style="height:900px"></div></dialog>
+      <script>window.clicks = 0; onclick = () => { clicks += 1; };
+      const dialog = document.querySelector('dialog');</script></body></html>`);
+  });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = new Browser(BROWSER, { origin });
+  // seen reports whether the point at the centre of the element id shows that element.
+  const seen = (page, id) => page.evaluate(`(() => { const one = document.getElementById('${id}');
+    const box = one.getBoundingClientRect(); return document.elementFromPoint(box.left +
+      box.width / 2, box.top + box.height / 2) === one; })()`);
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    const act = (...actions) => replay.replay(page, actions, { base: origin, origin });
+    assert.equal((await act({ do: 'open', url: '/' })).failure, null);
+    assert.equal(await seen(page, 'low'), false);
+    assert.equal((await act({ do: 'scroll', target: 'text=low' })).failure, null);
+    assert.equal(await seen(page, 'low'), true);
+    await page.evaluate('dialog.showModal()');
+    assert.equal(await seen(page, 'deep'), false);
+    assert.equal((await act({ do: 'scroll', target: '#deep' })).failure, null);
+    assert.equal(await seen(page, 'deep'), true);
+    assert.equal(await page.evaluate('clicks'), 0);
+    assert.match((await replay.replay(page, [{ do: 'scroll', target: '#none' }],
+      { base: origin, origin, actionMs: 300 })).failure.words,
+    /^action 1 \(scroll to #none\) failed: no element of the target showed/);
+  } finally {
+    await browser.stop();
+    server.close();
+  }
+});
+
 test('browser: a click waits until its target stands still in the window, and clicks one that an endless animation moves', { skip: NO_BROWSER }, async () => {
   // Catches: a click that takes the place of a target which still moves, and so misses it.
   const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
@@ -3407,7 +3446,7 @@ test('capture: a film keeps the frame of each change from the start of step 1, a
   assert.equal(fs.readFileSync(path.join(dir, 'f000002.jpg'), 'utf8'), 'a');
 });
 
-test('replay: a film gets each click and open after the first action of a step before it acts, a click once its target shows', async () => {
+test('replay: a film gets each click, scroll and open after the first action of a step before it acts, once its target shows', async () => {
   const calls = [];
   const page = { before: async (action) => { calls.push(`before ${action}`); },
     locate: async (target, ms, still) => { calls.push(`locate ${target} ${still}`); },
@@ -3415,11 +3454,12 @@ test('replay: a film gets each click and open after the first action of a step b
     goto: async (url) => { calls.push(`goto ${url}`); },
     waitText: async () => { calls.push('wait'); } };
   const actions = [{ do: 'open', url: '/' }, { do: 'click', target: '#a' },
-    { do: 'wait', text: 'Saved' }, { do: 'open', url: '/two' }];
+    { do: 'wait', text: 'Saved' }, { do: 'open', url: '/two' }, { do: 'scroll', target: '#b' }];
   const done = await replay.replay(page, actions, { base: 'http://127.0.0.1:1/' });
   assert.equal(done.failure, null);
   assert.deepEqual(calls, ['goto http://127.0.0.1:1/', 'locate #a true', 'before 2', 'click #a',
-    'wait', 'before 4', 'goto http://127.0.0.1:1/two']);
+    'wait', 'before 4', 'goto http://127.0.0.1:1/two', 'locate #b true', 'before 5',
+    'locate #b undefined']);
 });
 
 test('capture: a step of a film or of pictures ends 1 s after its last action, and a page at once', async () => {

@@ -45,7 +45,8 @@ folder, the demo scenarios, the script that passed and the new script. Load only
 ${qory:skills/reviewing-drafts} and ${qory:skills/simple-communication}. You need no draft
 lock and no "Changed paths:". Compare the two scripts, and report each difference as a
 finding marked `writer`, `no direction` and `break`, unless it is one of these: a new target
-of a click or type action, a new text of a wait action, or one wait action added.
+of a click, type or scroll action, a new text of a wait action, or one wait or scroll action
+added.
 
 You also review the first script of a demo scenario, when your input has the line "Review
 the first demo script". You get the paths of the input file, the artifact folder, the demo
@@ -54,10 +55,11 @@ scenario, and search the working folder for its targets. Load the same two skill
 need no draft lock and no "Changed paths:". Report each of these as a finding marked
 `writer`, `no direction` and `break`:
 
-- the actions of a step do not do what its Action in the scenario describes, or do more;
+- the actions of a step do not do what its Action in the scenario describes, or do more; a
+  `scroll` or a `wait` that only shows a part of What the viewer sees is no finding;
 - a step cannot show what its What the viewer sees lists;
 - the setup does not sign in and reach the starting state of the scenario, or it does more;
-- no code of the working folder can produce the target of a click or type action;
+- no code of the working folder can produce the target of a click, type or scroll action;
 - the text of a type action is a password, key or token.
 
 ## Stop conditions

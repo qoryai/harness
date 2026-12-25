@@ -23,6 +23,9 @@
     },
     {
       "$ref": "#/$defs/reopen"
+    },
+    {
+      "$ref": "#/$defs/scroll"
     }
   ],
   "$defs": {
@@ -174,6 +177,23 @@
       "properties": {
         "do": {
           "const": "reopen"
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "scroll": {
+      "description": "Scroll until an element is in the middle of the window, also inside a dialog that scrolls: {\"do\": \"scroll\", \"target\": \"<target>\"}. Take an element at the part to show.",
+      "required": [
+        "do",
+        "target"
+      ],
+      "properties": {
+        "do": {
+          "const": "scroll"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
         }
       },
       "type": "object",

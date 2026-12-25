@@ -38,7 +38,7 @@
 //                         <folder>/.film/<scenario>/, for demo-reviewer: the page at the start
 //                         of the step and the page when the step ended, as
 //                         frames/step-<N>-start.png and frames/step-<N>-reached.png. For each
-//                         click and each open after the first action of the step, it also takes
+//                         click, scroll and open after the first action of the step, it also takes
 //                         the page just before action <A>, as frames/step-<N>-before-<A>.jpg.
 //   film todo             prints the scenarios to film, those of the approved demo scenarios
 //                         with a demo script and no demo evidence for the commit of the working
@@ -891,7 +891,7 @@ module.exports = (lib) => {
     });
     io.print(lines, `Took ${plural(times.length * 2 + before.length, 'picture')} of ${id} in ` +
       `${path.join(FOLDER, id, 'frames')}/, two for each step` +
-      `${before.length ? ' and one before each later click and open' : ''}.`);
+      `${before.length ? ' and one before each later click, scroll and open' : ''}.`);
     return 0;
   }
 

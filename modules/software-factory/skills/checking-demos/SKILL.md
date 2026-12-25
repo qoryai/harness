@@ -13,7 +13,7 @@ You compare what the frames show with what each step of the demo script expects.
   `actions`; its `evidence` is `film` or `pictures`.
 - With `film`, two frames for each step: `step-<N>-start.png` and `step-<N>-reached.png`.
   Between them, `step-<N>-before-<A>.jpg` shows the page just before action `<A>` of the
-  step, for each `click` and `open` after the first action.
+  step, for each `click`, `scroll` and `open` after the first action.
   The cursor, the ring at each click and the black bars beside a narrow page come from the
   recorder, not from the app.
 - With `pictures`, one picture for each step: `<id>-step-<N>.png`.

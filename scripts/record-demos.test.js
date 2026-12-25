@@ -956,7 +956,7 @@ test('film frames: a picture before each action that before.json names, between 
     'Step 2: step-2-start.png at 2000 ms, step-2-before-2.jpg at 2513 ms, ' +
       'step-2-before-10.jpg at 3100 ms, step-2-reached.png at 3960 ms.',
     'Took 6 pictures of scenario-1 in .film/scenario-1/frames/, two for each step and one ' +
-      'before each later click and open.']);
+      'before each later click, scroll and open.']);
   // A JPEG starts with FF D8.
   assert.equal(fs.readFileSync(path.join(dir, 'frames', 'step-2-before-2.jpg'))
     .subarray(0, 2).toString('hex'), 'ffd8');
