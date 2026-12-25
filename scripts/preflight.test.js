@@ -2845,7 +2845,37 @@ test('film pages: three pages that open as late as a page may still fit in a too
 
 test('film: the encode takes the arguments of ffmpeg that make 25 frames a second', () => {
   assert.ok(filmVerb.ffmpegArguments('scenario-1', '1.000').join(' ')
-    .includes('concat -i frames.txt -vf fps=25,tpad=stop_mode=clone:stop_duration=1.000'));
+    .includes('-i frames.txt -vf pad=1280:720:(ow-iw)/2:eval=frame,fps=25,' +
+      'tpad=stop_mode=clone:stop_duration=1.000'));
+});
+
+test('film: a frame of a narrow window keeps its shape and its time in the film, in both passes', { skip: !(FFMPEG && FFPROBE) && 'no ffmpeg and ffprobe' }, () => {
+  // Catches: a narrow frame stretched to the film, and a filter graph that starts again when the
+  // size changes, which moves the times.
+  const dir = fs.mkdtempSync(path.join(tmp, 'widths-'));
+  const lines = [];
+  for (const [at, width] of [1280, 390, 1280].entries()) {
+    assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
+      `color=white:s=${width}x720`, '-frames:v', '1', path.join(dir, `f${at}.jpg`)]).status, 0);
+    lines.push(`file 'f${at}.jpg'`, `duration ${at === 2 ? 0 : 0.4}`);
+  }
+  fs.writeFileSync(path.join(dir, 'frames.txt'), `${[...lines, "file 'f2.jpg'"].join('\n')}\n`);
+  for (const [pass, width] of filmVerb.passesOf(1).map((one, at) => [one, [1280, 960][at]])) {
+    const made = childProcess.spawnSync(FFMPEG, filmVerb.ffmpegArguments('scenario-1', '0.960',
+      pass), { cwd: dir, encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr);
+    // One grey value for each px of a row in the middle, for each frame of the film.
+    const rows = childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i', 'scenario-1.mp4.tmp', '-vf',
+      'crop=iw:2:0:ih/2,scale=iw:1,format=gray', '-f', 'rawvideo', '-'], { cwd: dir }).stdout;
+    const white = Array.from({ length: rows.length / width }, (_, at) => rows
+      .subarray(at * width, (at + 1) * width).filter((value) => value > 128).length);
+    assert.equal(white.length, 45, `${white}`);
+    const narrow = Math.round(390 * width / 1280);
+    white.forEach((count, at) => assert.ok(Math.abs(count - (at >= 10 && at < 20 ? narrow : width))
+      <= 4, `frame ${at} has ${count} px of the page`));
+    const middle = rows.subarray(15 * width, 16 * width);
+    assert.ok(Math.abs(middle.findIndex((value) => value > 128) - (width - narrow) / 2) <= 4);
+  }
 });
 
 test('film: the encode of a film of 480 s at 56 frames a second ends within the time of the call', { skip: !(FFMPEG && FFPROBE && process.env.FILM_ENCODE_TIMING) && 'set FILM_ENCODE_TIMING=1 to run this encode, which takes about 25 s' }, () => {
@@ -3049,6 +3079,23 @@ test('replay: an open of a step outside the App address fails, and an open under
   const under = await replay.replay(page, [{ do: 'open', url: '/app/orders' }], options);
   assert.equal(under.failure, null);
   assert.deepEqual(opened, ['http://127.0.0.1:41111/app/orders']);
+});
+
+test('replay: a resize sets the width of the page and lets a frame pass before the next action', async () => {
+  const calls = [];
+  const page = { resize: async (width) => { calls.push(`resize ${width}`); },
+    evaluate: async (text) => { calls.push(/requestAnimationFrame/.test(text) ? 'frame' : text); },
+    click: async (target) => { calls.push(`click ${target}`); } };
+  const done = await replay.replay(page, [{ do: 'resize', width: 390 },
+    { do: 'click', target: '#menu' }]);
+  assert.equal(done.failure, null);
+  assert.deepEqual(calls, ['resize 390', 'frame', 'click #menu']);
+  // A page that is loading runs no script, and the resize passes.
+  page.evaluate = async () => { throw new Error('the page is loading'); };
+  assert.equal((await replay.replay(page, [{ do: 'resize', width: 768 }])).failure, null);
+  page.resize = async () => { throw new Error('the browser stopped'); };
+  const failed = await replay.replay(page, [{ do: 'resize', width: 390 }]);
+  assert.equal(failed.failure.words, 'action 1 (resize to 390 px) failed: the browser stopped');
 });
 
 test('replay: after the deadline of the start allowance, the next action fails and each wait is cut', async () => {

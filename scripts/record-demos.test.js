@@ -175,9 +175,11 @@ test('film: pass 1 has the CRF 28 and the cap, pass 2 the CRF 32, half the cap a
   const [one, two] = filmVerb.passesOf(535);
   const first = filmVerb.ffmpegArguments('scenario-1', '1.000', one).join(' ');
   assert.match(first, /-crf 28 -maxrate 300k -bufsize 600k /);
+  assert.match(first, /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,/);
   assert.match(first, /scale=1280:720,format=yuv420p/);
   const second = filmVerb.ffmpegArguments('scenario-1', '1.000', two).join(' ');
   assert.match(second, /-crf 32 -maxrate 150k -bufsize 300k /);
+  assert.match(second, /-reinit_filter 0 -i frames\.txt -vf pad=1280:720:\(ow-iw\)\/2:eval=frame,/);
   assert.match(second, /scale=960:540,format=yuv420p/);
 });
 

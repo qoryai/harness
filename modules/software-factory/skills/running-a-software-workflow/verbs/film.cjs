@@ -235,10 +235,14 @@ const passesOf = (seconds) => [
 
 // ffmpegArguments returns the arguments of ffmpeg that make <id>.mp4.tmp from frames.txt, the
 // list of frames, with the last frame held for hold seconds, in the setting { crf, kbit,
-// scale } of a pass. With no setting it is pass 1 at the highest cap.
+// scale } of a pass. With no setting it is pass 1 at the highest cap. pad puts the frame of a
+// narrow window in the middle of 1280 px, with black bars at its sides. With -reinit_filter 0,
+// ffmpeg keeps one filter graph when the size of the frames changes: a new graph starts fps and
+// tpad again, which moves the times.
 const ffmpegArguments = (id, hold,
   { crf, kbit, scale } = { crf: 28, kbit: MOST_KBIT, scale: `1280:${FILM_HEIGHT}` }) => [
-  '-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-i', 'frames.txt', '-vf',
+  '-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-reinit_filter', '0',
+  '-i', 'frames.txt', '-vf', `pad=1280:${FILM_HEIGHT}:(ow-iw)/2:eval=frame,` +
   `fps=${FRAMES_PER_SECOND},tpad=stop_mode=clone:stop_duration=${hold},scale=${scale},` +
   'format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-maxrate',
   `${kbit}k`, '-bufsize', `${2 * kbit}k`, '-movflags', '+faststart', '-an', '-f', 'mp4',

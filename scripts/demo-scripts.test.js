@@ -22,6 +22,7 @@ delete process.env.QORY_RUN_ID;
 const MODULES = path.join(__dirname, '../modules');
 const CORE = path.join(MODULES, 'core');
 const { main } = require(path.join(CORE, 'skills/running-a-workflow/checks.cjs'));
+const { LIBRARY } = require(path.join(CORE, 'skills/running-a-workflow/lib/registry.cjs'));
 const { watch } = require('./first-line.js');
 const homes = require('./composed-home.js');
 
@@ -676,6 +677,17 @@ test('demo write types no title: a title in the actions file is a fault', () => 
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
 });
 
+test('the browser actions take a resize to a whole width from 320 to 1280 px, and no other key', () => {
+  const schema = LIBRARY.schema.load(path.join(MODULES, 'browser-screens/schemas'),
+    'browser-actions');
+  const faults = (action) => LIBRARY.schema.errors(schema, action, 'action').length;
+  for (const width of [320, 390, 1280]) assert.equal(faults({ do: 'resize', width }), 0, `${width}`);
+  for (const bad of [{ width: 319 }, { width: 1281 }, { width: 390.5 }, { width: '390' }, {},
+    { width: 390, height: 844 }]) {
+    assert.ok(faults({ do: 'resize', ...bad }) > 0, JSON.stringify(bad));
+  }
+});
+
 test('demo write refuses an actions file with a wrong form and writes no script', () => {
   const cases = [
     [undefined, new RegExp(`^Write ${ACTIONS_2} with the actions of the scenario, then run demo ` +
@@ -688,7 +700,7 @@ test('demo write refuses an actions file with a wrong form and writes no script'
     [{ setup: SIGN_IN, steps: [{ do: 'click' }] },
       /^Give \.demo\/scenario-2\.actions\.json one list of actions/],
     [{ setup: SIGN_IN, steps: [[{ do: 'eval', code: 'alert(1)' }]] },
-      /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json in exactly one of its 5 /],
+      /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json in exactly one of its 6 /],
     [{ setup: SIGN_IN, steps: [[{ do: 'click', target: '#a', timeout: 1 }]] },
       /^Write action 1 of step 1 of /],
     [{ setup: SIGN_IN, steps: [[]] },

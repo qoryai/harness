@@ -1,7 +1,7 @@
 // The replay of the actions of a demo script (schemas/demo-script.schema.json) in a Page of
-// lib/browser.cjs: open, click, type, press and wait. The preflight replays the setup of the
-// demo scripts with signIn; a script that films a demo can replay its setup and steps with
-// replay.
+// lib/browser.cjs: open, click, type, press, wait and resize. The preflight replays the setup
+// of the demo scripts with signIn; a script that films a demo can replay its setup and steps
+// with replay.
 'use strict';
 
 const { OPEN_MS, originOf } = require('./browser.cjs');
@@ -37,6 +37,7 @@ function describe(action, place) {
     type: () => `type into ${action.target}`,
     press: () => `press ${action.key}`,
     wait: () => 'wait for a text',
+    resize: () => `resize to ${action.width} px`,
   }[action.do];
   return `action ${place + 1} (${what ? what() : action.do})`;
 }
@@ -93,8 +94,14 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
         await page.press(action.key);
       } else if (action.do === 'wait') {
         await page.waitText(action.text, limit(action.timeout_ms || actionMs));
+      } else if (action.do === 'resize') {
+        await page.resize(action.width);
+        // The scripts of the page get the new width in the next frame. A page that is loading
+        // has it already.
+        await page.evaluate('new Promise((done) => requestAnimationFrame(() => done()))',
+          limit(actionMs)).catch(() => {});
       } else {
-        return fail('the action is none of open, click, type, press and wait');
+        return fail('the action is none of open, click, type, press, wait and resize');
       }
     } catch (error) {
       if (origin && page.outside) return left();

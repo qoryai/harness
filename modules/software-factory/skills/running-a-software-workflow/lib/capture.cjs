@@ -1,5 +1,5 @@
 // What the runner of lib/preflight-run.cjs stores while it replays the steps of a demo script
-// in a Page of lib/browser.cjs, as the verb film (verbs/film.cjs) asks. The window is
+// in a Page of lib/browser.cjs, as the verb film (verbs/film.cjs) asks. The window starts at
 // 1280 x FILM_HEIGHT px, and every file goes to the folder dir, which the verb made new.
 // - film: frames of the page as JPEG files f<N>.jpg, from the start of step 1. The sign-in
 //   runs before, so no frame has it. finish returns { kind, frames, starts, end }: the

@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A demo script can set the width of the window with the action
+  `{"do": "resize", "width": 390}`, from 320 to 1280 px. The width stays until the next
+  `resize`, and each scenario starts at 1280. In the film, a narrow page keeps its shape, in
+  the middle, with black bars at its sides. Before, no action set the width, so the author of
+  a demo script reported `blocked` for such a step and the run ended.
 - An acceptance check must stay green while the code stays the same.
   `writing-acceptance-checks` tells the writer to use a fixed date and stored answers, and to
   compare with a fixed past day when a criterion asks for something live, such as the newest

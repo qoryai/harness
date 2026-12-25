@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Browser actions, version 1",
-  "description": "One action of a demo script on the surface browser-screens: open a page under the App address, click or type into a target, press a key, or wait for a text.",
+  "description": "One action of a demo script on the surface browser-screens: open a page under the App address, click or type into a target, press a key, wait for a text, or set the width of the window in px.",
   "oneOf": [
     {
       "$ref": "#/$defs/open"
@@ -17,6 +17,9 @@
     },
     {
       "$ref": "#/$defs/wait"
+    },
+    {
+      "$ref": "#/$defs/resize"
     }
   ],
   "$defs": {
@@ -131,6 +134,24 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 60000
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "resize": {
+      "required": [
+        "do",
+        "width"
+      ],
+      "properties": {
+        "do": {
+          "const": "resize"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 320,
+          "maximum": 1280
         }
       },
       "type": "object",
