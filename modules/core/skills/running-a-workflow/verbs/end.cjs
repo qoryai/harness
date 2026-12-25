@@ -44,10 +44,10 @@ function agentOf(name, agents) {
   return null;
 }
 
-// endReports finds, unless review is set, each agent that starts.json under root/.reports
-// counts and that has no report <agent>-<n>.md there, except the agents that a type of types
-// lists under optional. A starts.json that does not parse counts no start. Each result is { line, point, item }, as endList reads it, with the agent
-// as item.
+// endReports finds, unless review is set, each agent that starts.json under root/.reports counts
+// and that has no report <agent>-<n>.md there, except the agents that a type of types lists under
+// optional. A starts.json that does not parse counts no start. Each result is { line, point, item
+// }, as endList reads it, with the agent as item.
 function endReports(root, plugin, review, types) {
   // A review session starts only reviewers, and each writes its report to
   // qory.review_session.reports, never here. findings round counts a missing one.
