@@ -353,7 +353,7 @@ Before each start of a reviewer, run `checks.cjs starts <run> <name> 2`:
 - `<name>` is `<workflow>-<n>-<reviewer>`.
   `<reviewer>` is the reviewer's name without the prefix of the runtime, and `<n>` is 1 when
   the run is alone, and under a higher workflow the number that its `starts` printed, such
-  as `write-requirements-2-spec-reviewer` for the second follow of `write-requirements`.
+  as `<workflow>-2-<reviewer>` for the second follow of `<workflow>`.
 
 When `starts` exits with 0, start the reviewer. With 1, start no reviewer, and keep each
 finding as "Findings" lists.
