@@ -777,7 +777,7 @@ below the window, with the images that a page loads only near the window: before
 picture, `film pages` scrolls to the end of the page and back, and waits for the images that
 still load. The scroll goes on as images make the page longer, to at most 4 times its first
 height. The pictures of a call share 54 s for that, and an image with no answer by then
-stays blank (`skills/running-a-software-workflow/lib/browser.cjs:793-848`,
+stays blank (`skills/running-a-software-workflow/lib/browser.cjs:829-884`,
 `skills/running-a-software-workflow/lib/budget.cjs:34-38`). A page has 120 s to answer and
 load, as has each `open` of a demo script or a sign-in, because a dev server may build a
 page on its first request (`skills/running-a-software-workflow/lib/browser.cjs:37-39`).

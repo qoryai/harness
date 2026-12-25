@@ -3098,6 +3098,52 @@ test('replay: a resize sets the width of the page and lets a frame pass before t
   assert.equal(failed.failure.words, 'action 1 (resize to 390 px) failed: the browser stopped');
 });
 
+test('replay: a reopen ends the session cookies and the tab storage, and keeps the rest, the width and the block', { skip: NO_BROWSER }, async () => {
+  // Catches: a sessionStorage that the page writes as it closes, a service worker that answers
+  // in place of the empty document, and a page of another origin after the reopen.
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const other = await listen((req, res) => res.end('other'), '127.0.0.1');
+  const app = await listen((req, res) => {
+    if (req.url === '/worker.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript' });
+      res.end('addEventListener("activate", (event) => event.waitUntil(clients.claim()));' +
+        'addEventListener("fetch", (event) => event.respondWith(fetch(event.request)));');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/html', 'set-cookie': req.url === '/visit'
+      ? ['ends=1; HttpOnly', 'lasts=1; HttpOnly; Max-Age=600'] : [] });
+    res.end(`<p>${req.headers.cookie || 'none'}</p><a href="http://127.0.0.1:${other.port}/">` +
+      'out</a><script>onpagehide = () => { sessionStorage.late = 1; };</script>');
+  }, '127.0.0.1');
+  const origin = `http://127.0.0.1:${app.port}`;
+  const browser = new Browser(BROWSER, { origin });
+  const act = (page, ...actions) => replay.replay(page, actions, { base: origin, origin,
+    actionMs: 2000 });
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    assert.equal((await act(page, { do: 'open', url: '/visit' }, { do: 'resize', width: 390 }))
+      .failure, null);
+    await page.evaluate('sessionStorage.tab = 1; localStorage.site = 1; ' +
+      'navigator.serviceWorker.register("/worker.js").then(() => new Promise((done) => { ' +
+      'if (navigator.serviceWorker.controller) done(); ' +
+      'navigator.serviceWorker.oncontrollerchange = () => done(); }))');
+    assert.equal((await act(page, { do: 'reopen' })).failure, null);
+    assert.equal(await page.evaluate('location.href + document.body.innerHTML'), 'about:blank');
+    assert.equal((await act(page, { do: 'open', url: '/' })).failure, null);
+    assert.deepEqual(await page.evaluate('({ cookies: document.querySelector("p").textContent, ' +
+      'tab: Object.keys(sessionStorage), site: Object.keys(localStorage), width: innerWidth })'),
+    { cookies: 'lasts=1', tab: [], site: ['site'], width: 390 });
+    const away = await act(page, { do: 'reopen' }, { do: 'open', url: '/' },
+      { do: 'click', target: 'text=out' }, { do: 'wait', text: 'other' });
+    assert.equal(away.failure.outside, `http://127.0.0.1:${other.port}`);
+  } finally {
+    await browser.stop();
+    app.server.close();
+    other.server.close();
+  }
+});
+
 test('replay: after the deadline of the start allowance, the next action fails and each wait is cut', async () => {
   const waited = [];
   const page = { guard: async () => {}, click: async (target, ms) => {

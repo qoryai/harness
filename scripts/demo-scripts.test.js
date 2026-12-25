@@ -677,7 +677,7 @@ test('demo write types no title: a title in the actions file is a fault', () => 
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
 });
 
-test('the browser actions take a resize to a whole width from 320 to 1280 px, and no other key', () => {
+test('the browser actions take a resize to a whole width from 320 to 1280 px, and a reopen, with no other key', () => {
   const schema = LIBRARY.schema.load(path.join(MODULES, 'browser-screens/schemas'),
     'browser-actions');
   const faults = (action) => LIBRARY.schema.errors(schema, action, 'action').length;
@@ -686,6 +686,8 @@ test('the browser actions take a resize to a whole width from 320 to 1280 px, an
     { width: 390, height: 844 }]) {
     assert.ok(faults({ do: 'resize', ...bad }) > 0, JSON.stringify(bad));
   }
+  assert.equal(faults({ do: 'reopen' }), 0);
+  assert.ok(faults({ do: 'reopen', url: '/' }) > 0);
 });
 
 test('demo write refuses an actions file with a wrong form and writes no script', () => {
@@ -700,7 +702,7 @@ test('demo write refuses an actions file with a wrong form and writes no script'
     [{ setup: SIGN_IN, steps: [{ do: 'click' }] },
       /^Give \.demo\/scenario-2\.actions\.json one list of actions/],
     [{ setup: SIGN_IN, steps: [[{ do: 'eval', code: 'alert(1)' }]] },
-      /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json in exactly one of its 6 /],
+      /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json in exactly one of its 7 /],
     [{ setup: SIGN_IN, steps: [[{ do: 'click', target: '#a', timeout: 1 }]] },
       /^Write action 1 of step 1 of /],
     [{ setup: SIGN_IN, steps: [[]] },

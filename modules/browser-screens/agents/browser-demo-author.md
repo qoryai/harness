@@ -14,7 +14,7 @@ nothing and start no agent.
 
 The file is one JSON object with only `setup`, at most 20 actions that sign in and reach the
 starting state, and `steps`, 1 to 10 actions for each row of the table, in order. Each
-action has one of these six forms, with no other key:
+action has one of these seven forms, with no other key:
 
 - `{"do": "open", "url": "<path>"}`: a path of the app, with no scheme or host.
 - `{"do": "click", "target": "<target>"}`
@@ -29,6 +29,9 @@ action has one of these six forms, with no other key:
 - `{"do": "resize", "width": <px>}`: the width of the window, from 320 to 1280, such as 390
   for a phone, 768 for a tablet and 1280 for a desktop. It stays until the next `resize`; a
   scenario starts at 1280.
+- `{"do": "reopen"}`: closes the browser and opens it again, with an empty page. The cookies
+  that end with the browser and `sessionStorage` are gone; the other cookies and
+  `localStorage` stay, and so does the width. The next action is an `open`.
 
 A target is a CSS selector, or `text=<the visible words>` for the innermost element that
 shows those words. Take each target from the code of the screens, and use no XPath, script
@@ -59,7 +62,7 @@ Write no file, and report:
 - `Blocked: no screen for <the step>`, with the number of the step and what you looked for,
   if a step needs a screen, button or field that no file of the working folder defines.
 - `Blocked: no action for <the step>`, with the number of the step and what it needs, if a
-  step needs an action that the six forms cannot express.
+  step needs an action that the seven forms cannot express.
 
 ## Expected output
 

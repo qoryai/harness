@@ -1,7 +1,7 @@
 // The replay of the actions of a demo script (schemas/demo-script.schema.json) in a Page of
-// lib/browser.cjs: open, click, type, press, wait and resize. The preflight replays the setup
-// of the demo scripts with signIn; a script that films a demo can replay its setup and steps
-// with replay.
+// lib/browser.cjs: open, click, type, press, wait, resize and reopen. The preflight replays the
+// setup of the demo scripts with signIn; a script that films a demo can replay its setup and
+// steps with replay.
 'use strict';
 
 const { OPEN_MS, originOf } = require('./browser.cjs');
@@ -38,6 +38,7 @@ function describe(action, place) {
     press: () => `press ${action.key}`,
     wait: () => 'wait for a text',
     resize: () => `resize to ${action.width} px`,
+    reopen: () => 'reopen the browser',
   }[action.do];
   return `action ${place + 1} (${what ? what() : action.do})`;
 }
@@ -100,8 +101,10 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
         // has it already.
         await page.evaluate('new Promise((done) => requestAnimationFrame(() => done()))',
           limit(actionMs)).catch(() => {});
+      } else if (action.do === 'reopen') {
+        await page.reopen(limit(actionMs));
       } else {
-        return fail('the action is none of open, click, type, press, wait and resize');
+        return fail('the action is none of open, click, type, press, wait, resize and reopen');
       }
     } catch (error) {
       if (origin && page.outside) return left();

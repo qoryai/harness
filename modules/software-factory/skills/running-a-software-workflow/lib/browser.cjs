@@ -553,6 +553,8 @@ class Page {
     // place of the last click, where a new document gets the cursor.
     this.marks = null;
     this.pointer = null;
+    // Set while reopen opens an empty document of origin in place of the page of the app.
+    this.blank = false;
     // The new windows that wait for their first request, each a promise.
     this.popups = new Set();
     this.handler = (message) => {
@@ -627,9 +629,15 @@ class Page {
     await Promise.all([...this.popups]);
   }
 
-  // paused lets a load of a document of origin go on, and fails any other.
+  // paused lets a load of a document of origin go on, or with blank returns an empty document
+  // for it, and fails any other.
   paused({ requestId, request }) {
     const other = originOf(request.url);
+    if (this.blank && other === this.origin) {
+      this.send('Fetch.fulfillRequest', { requestId, responseCode: 200,
+        responseHeaders: [{ name: 'content-type', value: 'text/html' }] }).catch(() => {});
+      return;
+    }
     if (!this.origin || other === this.origin) {
       this.send('Fetch.continueRequest', { requestId }).catch(() => {});
       return;
@@ -781,6 +789,34 @@ class Page {
   resize(width) {
     return this.send('Emulation.setDeviceMetricsOverride',
       { width, height: this.height, deviceScaleFactor: 1, mobile: false });
+  }
+
+  // reopen leaves the page as a browser that a person closed and opened again: an empty page, with
+  // no cookie that ends with the browser and no sessionStorage of origin. The other cookies,
+  // localStorage and the width stay. It keeps the tab, so guard and a screencast go on. Each
+  // page that it opens has ms to load. The browser clears the sessionStorage of an origin only
+  // from a document of it, and a page can write to it as it closes, so an empty document of
+  // origin clears it after that.
+  async reopen(ms) {
+    await this.goto('about:blank', ms);
+    const { cookies } = await this.browser.send('Storage.getCookies',
+      { browserContextId: this.browserContextId });
+    for (const { name, domain, path: at, partitionKey } of cookies.filter((one) => one.session)) {
+      await this.send('Network.deleteCookies', { name, domain, path: at, partitionKey });
+    }
+    // A service worker of the app would answer in place of paused.
+    await this.send('Network.enable');
+    await this.send('Network.setBypassServiceWorker', { bypass: true });
+    this.blank = true;
+    try {
+      await this.goto(`${this.origin}/`, ms);
+      await this.evaluate('sessionStorage.clear()', ms);
+      await this.goto('about:blank', ms);
+    } finally {
+      this.blank = false;
+      await this.send('Network.setBypassServiceWorker', { bypass: false });
+    }
+    await this.send('Page.resetNavigationHistory');
   }
 
   // status returns the HTTP status of the document that the page shows, or 0 when the browser

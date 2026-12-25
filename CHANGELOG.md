@@ -13,6 +13,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `resize`, and each scenario starts at 1280. In the film, a narrow page keeps its shape, in
   the middle, with black bars at its sides. Before, no action set the width, so the author of
   a demo script reported `blocked` for such a step and the run ended.
+- A demo script can close the browser and open it again with the action `{"do": "reopen"}`.
+  The cookies that end with the browser and `sessionStorage` are gone, the other cookies,
+  `localStorage` and the width stay, and the page is empty. Pages outside the app stay
+  blocked, and the film goes on.
 - An acceptance check must stay green while the code stays the same.
   `writing-acceptance-checks` tells the writer to use a fixed date and stored answers, and to
   compare with a fixed past day when a criterion asks for something live, such as the newest
