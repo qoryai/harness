@@ -309,7 +309,8 @@ module.exports = (lib) => {
   // stopped returns the Missing of a run of script, a demo script, that the limit stopped, for
   // limitMs, the limit of the runner: the fix, then the cause. The words say film for a film,
   // and pictures for the pictures of pages, whose script no session wrote. When the app was
-  // loading for most of the time, loadingMs, the fix is for the app and not for the script.
+  // loading for most of the time, loadingMs, the fix is for the app and not for the script,
+  // and a film has the line Kind, for the session to sort.
   function stopped(script, kind, limitMs, loadingMs = 0) {
     if (kind === 'pages') {
       return new Missing('Open fewer pages, then run film pages again.\nThe pictures ran past ' +
@@ -317,9 +318,10 @@ module.exports = (lib) => {
     }
     const what = kind === 'film' ? 'film' : 'run';
     if (loadingMs > limitMs / 2) {
-      return new Missing(`Make the app load faster, then ${what} it again.\nThe ${what} ran ` +
-        `past its limit of ${Math.ceil(limitMs / 1000)} s, and the app was loading for ` +
-        `${Math.round(loadingMs / 1000)} s of it.`);
+      const cause = `The ${what} ran past its limit of ${Math.ceil(limitMs / 1000)} s, and the ` +
+        `app was loading for ${Math.round(loadingMs / 1000)} s of it.`;
+      return what === 'film' ? new Missing('Make the app load faster.', [cause, 'Kind: setup'])
+        : new Missing(`Make the app load faster, then run it again.\n${cause}`);
     }
     return new Missing(`Shorten the waits or the steps of ${script.scenario}.json, then ` +
       `${what === 'film' ? 'film it' : 'run it'} again.\nThe ${what} ran past its limit of ` +

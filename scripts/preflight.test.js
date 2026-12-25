@@ -3345,16 +3345,16 @@ test('film steps: each film has the highlight of --highlight, and else the harne
   assert.equal(highlightOfCall(['--highlight', 'red;}body{display:none']), HIGHLIGHT);
 });
 
-// stopText returns the two lines of a film call that the limit of the runner stopped, for a
+// stopText returns the first lines of a film call that the limit of the runner stopped, for a
 // scenario with the evidence in kind, run with the dependencies of faked.
-async function stopText(kind, fake = 'late') {
+async function stopText(kind, fake = 'late', count = 2) {
   const here = await filming([scenario('scenario-1', kind, ...ORDERS)]);
   const deps = { ...here.deps, env: { ...here.deps.env, FILM_FAKE: fake },
     preflight: { ...here.deps.preflight, browsers: [process.execPath], runner: FAKE_RUNNER,
       ffmpegs: [FAKE_FFMPEG] } };
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
   assert.equal(done.status, 3, done.out + done.err);
-  return done.out.split('\n').slice(0, 2);
+  return done.out.split('\n').slice(0, count);
 }
 
 test('film: a run that the limit stops prints the film text, not the text of preflight', async () => {
@@ -3363,8 +3363,12 @@ test('film: a run that the limit stops prints the film text, not the text of pre
   assert.deepEqual(await stopText('pictures'), ['Shorten the waits or the steps of ' +
     'scenario-1.json, then run it again.', '  The run ran past its limit of 535 s.']);
   // The app was loading for most of the time, so the script is not at fault.
-  assert.deepEqual(await stopText('film', 'loading'), ['Make the app load faster, then film it ' +
-    'again.', '  The film ran past its limit of 535 s, and the app was loading for 400 s of it.']);
+  assert.deepEqual(await stopText('film', 'loading', 3), ['Make the app load faster.',
+    '  The film ran past its limit of 535 s, and the app was loading for 400 s of it.',
+    '  Kind: setup']);
+  assert.deepEqual(await stopText('pictures', 'loading', 3), ['Make the app load faster, then ' +
+    'run it again.', '  The run ran past its limit of 535 s, and the app was loading for 400 s ' +
+    'of it.', 'Checked nothing: the film could not read its input.']);
 });
 
 test('film: a start deadline that ran out before the browser started prints the fix first', async () => {
