@@ -39,10 +39,11 @@ the file has no image. Judge the rest:
   person's word or the scenario's `Removed, because` line states. The note has no Markdown.
 - A scenario where every step shows a state that stays on the screen has
   `Evidence: pictures`; one with a step that shows a change over time has `Evidence: film`.
-- With the lines "What a demo can show:", a step that needs more than they list, or a result
-  that they say no picture shows, is a finding. A part of a criterion that is left out for
-  this reason is no finding: a test shows it. A page of another system is a finding, unless
-  the Starting state and the result of the step name it as a stand-in inside the app.
+- With the lines "What a demo can show:", a Starting state or a step that they do not
+  allow, or a result that they say no picture shows, is a finding. A part of a criterion
+  that is left out for this reason is no finding: a test shows it. A page of another
+  system is a finding, unless the Starting state and the result of the step name it as a
+  stand-in inside the app.
 - No step contains a file name, a field name, a command, a technology or a plan.
 
 ## Review of a change from a person's feedback

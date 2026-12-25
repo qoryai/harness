@@ -47,8 +47,8 @@ Evidence: pictures
 
 When the run gives you the lines "What a demo can show:":
 
-- A step has only what these lines list, and its result has only what they say a picture
-  shows. Leave the rest of a criterion out: a test shows it.
+- The Starting state and each step have only what these lines allow, and a result has only
+  what they say a picture shows. Leave the rest of a criterion out: a test shows it.
 - Show a page of another system only as a stand-in inside the app. Name the stand-in in the
   Starting state and in the result of the step.
 
