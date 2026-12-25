@@ -153,7 +153,7 @@ fails, go on.
      as in step 2, with the findings quoted and these words: "Remove the false words of each
      claim that the reviewer disproved, and keep the line and the group of each changed
      file. List under ## Not checked what you could not check. Write no note under a false
-     claim. In look-at.json, only remove sentences, as `writing-walkthroughs` lists."
+     claim. In look-at.json, only remove sentences, as your skill lists."
      Then run the two commands of step 3 once. With no finding of `check`, go to 7. With
      findings of `check`, or another status of either, keep the reason "the check still
      failed after the removal".

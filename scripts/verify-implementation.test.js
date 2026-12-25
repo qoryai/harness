@@ -2855,8 +2855,7 @@ test('the skill makes the walkthrough after the push of the verification', () =>
     'both are the findings of the round:'));
   assert.ok(steps.includes('When it is `clean` or `changes-needed`, its findings and those of ' +
     '`look-at` are the findings of the round:'));
-  assert.ok(steps.includes('In look-at.json, only remove sentences, as `writing-walkthroughs` ' +
-    'lists."'));
+  assert.ok(steps.includes('In look-at.json, only remove sentences, as your skill lists."'));
   for (const reason of ['the list of changed files was not written',
     'an agent or the check script failed', 'the review of the walkthrough did not finish',
     'the check still failed after the removal', 'the push was refused 3 times']) {
