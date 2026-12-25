@@ -58,7 +58,7 @@ const OWN_KINDS = require('../change-kinds.json');
 module.exports = (lib) => {
   const { isObject } = lib;
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
-  const { sameCheck, rewritten } = require('./kept-checks.cjs');
+  const { keeps, rewritten } = require('./kept-checks.cjs');
   const { sameTests } = require('./own-tests.cjs')(lib);
   const locks = require('./stored-locks.cjs')(lib);
   const facts = require('../verbs/built.cjs').facts(lib);
@@ -151,8 +151,7 @@ module.exports = (lib) => {
 
   // relocked returns { id, at, kind } for each criterion that did not change and whose check
   // in the lock that counts differs from that of the baseline: a change of the kind check.
-  // A check that only has another result, such as not_run, is no such change (sameCheck of
-  // lib/kept-checks.cjs). Nor is one whose file changed only in the tests of other criteria, as
+  // A check whose file changed only in the tests of other criteria is no such change, as
   // sameTests of lib/own-tests.cjs tells it.
   // The baseline is the lock that the newest stored verification ran on (baseline of
   // lib/stored-locks.cjs): Verify ran its checks. Both locks are
@@ -170,7 +169,7 @@ module.exports = (lib) => {
     // rewritten gives criteria of both lists alone, so each list has checks from there on.
     const same = (check) => base.data.checks.some((one) => isObject(one) &&
       one.criterion === check.criterion &&
-      (sameCheck(one, check) || sameTests(io, base.data, lock.data, one, check)));
+      (keeps(one, check) || sameTests(io, base.data, lock.data, one, check)));
     return rewritten(base.data.checks, lock.data.checks)
       .filter((id) => !lock.data.checks.filter((one) => isObject(one) && one.criterion === id)
         .every(same))

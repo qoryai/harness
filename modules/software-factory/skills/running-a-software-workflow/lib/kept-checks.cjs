@@ -1,6 +1,6 @@
 // The checks that a lock keeps from another lock, for lock, which holds a kept check to its
 // bytes (types/acceptance-lock.cjs), and for the end check, which finds the checks that a run
-// changed (sameCheck, lib/blocked-criterion.cjs).
+// changed (lib/blocked-criterion.cjs).
 'use strict';
 
 const path = require('node:path');
@@ -23,24 +23,17 @@ const KEPT = ['sha256', 'path', 'repository', 'failed_with', 'not_run', 'already
   'criterion_sha256'];
 // The members of KEPT that come from the run of a check.
 const RESULT = ['failed_with', 'not_run', 'already_met'];
-// The members of KEPT that make a check what it is.
-const CHECK = KEPT.filter((key) => !RESULT.includes(key));
-
-// same reports whether old and check have the same members keys.
-function same(old, check, keys) {
-  const [was, is] = [spelled(old), spelled(check)];
-  return keys.every((key) => isDeepStrictEqual(was[key], is[key]));
-}
-
-// sameCheck reports whether check, of a new lock, is old, a check of the same criterion in an
-// earlier lock, with whatever result: a check with another result did not change.
-const sameCheck = (old, check) => same(old, check, CHECK);
 
 // keeps reports whether check, of a new lock, keeps old, a check of the same criterion in
 // the newest lock: every member of KEPT the same, but the members of RESULT when the
 // command of check, which lock fills from its row, differs from that of old. Such a check
 // runs again with the new command and takes the result of that run (proved).
-const keeps = (old, check) => same(old, check, old.command === check.command ? KEPT : CHECK);
+function keeps(old, check) {
+  const [was, is] = [spelled(old), spelled(check)];
+  const keys = old.command === check.command ? KEPT
+    : KEPT.filter((key) => !RESULT.includes(key));
+  return keys.every((key) => isDeepStrictEqual(was[key], is[key]));
+}
 
 // rewritten returns the criteria of checks, the checks of a lock, that did not change since
 // old, the checks of an earlier lock, by their hash, and whose check checks does not keep
@@ -55,4 +48,4 @@ function rewritten(old, checks) {
     .map((check) => check.criterion))];
 }
 
-module.exports = { spelled, KEPT, RESULT, keeps, sameCheck, rewritten };
+module.exports = { spelled, KEPT, RESULT, keeps, rewritten };

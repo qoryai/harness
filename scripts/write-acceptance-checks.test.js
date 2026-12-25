@@ -2233,9 +2233,8 @@ function sharing(checks, given) {
   const stored = fs.readFileSync(path.join(w.store, 'index.json'), 'utf8');
   // round writes the files of changes over those of lock 1, locks them again after Verify ran
   // lock 1, and returns the ids that check questions and end ask a record for. frozen are
-  // files that an earlier session of the round committed. With result, each check of lock 2
-  // has it in place of failed_with.
-  return (changes, { frozen = {}, qory: more = {}, result = null } = {}) => {
+  // files that an earlier session of the round committed.
+  return (changes, { frozen = {}, qory: more = {} } = {}) => {
     git(w.repo, w.env, 'checkout', '-q', '--detach', base);
     fs.rmSync(path.join(w.store, 'acceptance-lock', 'main', 'v2'),
       { recursive: true, force: true });
@@ -2251,13 +2250,7 @@ function sharing(checks, given) {
     commit(changes, 'checks');
     const lock = JSON.parse(read(w.store, 'acceptance-lock/main/v1/acceptance-lock.json'));
     lock.commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
-    for (const check of lock.checks) {
-      check.sha256 = sha(read(w.repo, check.path));
-      if (result) {
-        delete check.failed_with;
-        Object.assign(check, result);
-      }
-    }
+    for (const check of lock.checks) check.sha256 = sha(read(w.repo, check.path));
     const text = path.join(fresh('lock'), 'acceptance-lock.json');
     fs.writeFileSync(text, JSON.stringify(lock));
     version(w.store, 'acceptance-lock', 2, 'acceptance-lock.json', JSON.stringify(lock));
@@ -2302,21 +2295,6 @@ test('a change of the tests of ac-1 in a shared file needs no record for ac-2', 
   assert.deepEqual(round({ [file]: ONE_CHANGED }, { frozen: { 'data/orders.json': '[]\n' } }), all);
   // A file whose tests have no title with an id.
   assert.deepEqual(round({ [file]: ONE_CHANGED.replaceAll('AC-', 'Case ') }), all);
-});
-
-test('a check that only has another result needs no record of a change', () => {
-  // Catches: a record of a change that nobody made, which the end check asks for when the
-  // writer locks an unchanged check with not_run beside a file of the checks that changed.
-  const [lines, header] = ['tests/lines.check.cjs', 'tests/header.check.cjs'];
-  const round = sharing([['ac-1', lines, CHECK_1], ['ac-2', header, CHECK_2]]);
-  const result = { not_run: 'branch-commits' };
-  const helper = { 'tests/helpers/orders.cjs': '// Two orders.\n' };
-  assert.deepEqual(round(helper), []);
-  assert.deepEqual(round(helper, { result }), []);
-  // A check whose file changed needs the record with either result.
-  const changed = { ...helper, [header]: `${CHECK_2}// again\n` };
-  assert.deepEqual(round(changed), ['ac-2']);
-  assert.deepEqual(round(changed, { result }), ['ac-2']);
 });
 
 // GROUPED is a check file with a header comment that names both criteria and a describe for

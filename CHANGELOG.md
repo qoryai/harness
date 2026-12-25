@@ -4960,9 +4960,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   A check with no earlier result is still refused, and where checks can run, such a check
   still needs a new run. Before, the step asked for a run that `run locked` does not do
   there, so the run stopped.
-- The end check asks for the record of a changed check only when the check did change: its
-  file, its path, its repository or its criterion. Before, it also asked for one when the
-  writer locked an unchanged check with `not_run`, a record that is not true.
 - The skills write `checks.cjs end` with a `/` after the folder, as qory's rule for a session
   that writes the locked checks has it. They call the JSON file of a reviewer its review file,
   and `checks.cjs report` runs only on the text report. Before, a session typed two commands
