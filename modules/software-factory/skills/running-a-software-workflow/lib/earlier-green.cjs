@@ -3,7 +3,7 @@
 // state is green. The state is what key reads of the record: the run and the session, the
 // checkout, the commit, the command with its Result file and format, the paths, the build plan
 // version, and for run locked the lock version. The sessions of a run share the records, and
-// each has a container of its own, so each session runs each check once, and a session with no
+// each runs in a new container, so each session runs each check once, and a session with no
 // valid number runs every check. A record of run locked counts for the criteria that it has. No
 // tracked or untracked file may be changed before or after the check. An install, a fetch or a
 // change command that ran after the record ends the rule, since each can change files that git
@@ -11,8 +11,8 @@
 // shortcut: a session can edit a record of .reports/runs/, as checksRunning of verbs/run.cjs
 // says of the ledger, and no record shows a change of an ignored file, of a file outside the
 // checkout, such as one in HOME, of the environment of the call, or of a service that runs
-// already. Verify runs each locked check itself; only CI runs the other checks again. Replace
-// it when qory keeps the records.
+// already. Verify runs each locked check itself, and no other check. Replace it when qory
+// keeps the records.
 'use strict';
 
 const fs = require('node:fs');
@@ -40,8 +40,8 @@ module.exports = (lib) => {
       qory.start_commits.filter((one) => one.read_only !== true).length === 1;
   }
 
-  // key returns the state of one, a record of run, as a text. No other verb writes top.
   const rowOf = (one) => [one.command, one.result_file, one.format];
+  // key returns the state of one, a record of run, as a text. No other verb writes top.
   const key = (one) => JSON.stringify([one.kind, one.second_run, one.run_id, one.session,
     one.top, one.commit, one.clean, one.build_plan, one.paths, rowOf(one),
     one.groups && one.groups.map(rowOf), one.lock]);

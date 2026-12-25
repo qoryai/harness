@@ -549,7 +549,7 @@ the locked checks again on <commit>: they were green at". It exits 0 and writes 
 The state is the run, the session, the top folder of the checkout, the commit, the command with
 its Result file and format, the paths and the version of the build plan, with no changed file
 before or after the check. For `run locked` it is also the version of the lock. The sessions of
-a run share the records, and each has a container of its own, so each session runs each check
+a run share the records, and each runs in a new container, so each session runs each check
 once.
 
 Each record of `run` in `.reports/runs/` has these members, with `clean` for the time before the
@@ -579,7 +579,7 @@ The check runs in each of these cases:
 - the environment of the call;
 - a service that runs already, such as a database.
 
-Verify runs each locked check itself; only CI runs the other checks again. A program that a
+Verify runs each locked check itself, and no other check. A program that a
 check starts can write a false record, as it can already change the result of the check that
 started it.
 
