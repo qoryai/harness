@@ -86,9 +86,9 @@ test('the failed checks come from the event notes, and their commands from the r
     'With no build plan, the calls of step 4 run the commands of qory.yaml.',
     'start the explorer', 'the line of the open note, quoted', 'Which commands does the job of ' +
     'each failed check of these lines run, also inside a script', 'For each check of the note, ' +
-    'take from the report each command that its job runs, and for a script each command inside ' +
-    'it.', 'Leave out those that only prepare the job or store its results, such as an install ' +
-    'or an upload.', 'Type no command of the report.',
+    'take from the report each command that its job runs, and for a script that fits no line ' +
+    'below, each command inside it.', 'Leave out those that only prepare the job or store its ' +
+    'results, such as an install or an upload.', 'Type no command of the report.',
     'Run each call once', 'Do "A check" for each check with a red call', 'Do "A check that stays ' +
     'failing" for each other check, then do "The end".');
 });
@@ -99,7 +99,7 @@ test('a command gets the call of the first line that fits, and no other call sta
   inOrder(section('The order of the run'), 'The first line that fits a command gives its calls',
     'It is `lint`, `types` or `build` of `commands` in `qory` of `<inputs>`, or does the same ' +
     'check: `run <kind>`.', 'On the Fast track or with no build plan, it is `test` of ' +
-    '`commands`, or runs the same tests: `run targeted` with no path.', 'It runs other tests: ' +
+    '`commands`, or runs the same tests: `run targeted` with no path.', 'It runs tests: ' +
     '`run targeted --row <n>`, once for each `targeted` row of `## Commands` that runs them. ' +
     '`<n>` counts only the `targeted` rows, from 1.', 'Any other command has no call, and no ' +
     'other call stands in for it.');
@@ -221,7 +221,7 @@ test('a merge in progress and a run with no open note end with a point', () => {
 test('the Fast track runs its full suite, and a row of the proposal only for other tests', () => {
   inOrder(section('The order of the run'), 'on the Fast track `## Commands` and the first two ' +
     'lines of `## Track` of the approved proposal.', 'On the Fast track', '`run targeted` with ' +
-    'no path.', 'It runs other tests: `run targeted --row <n>`');
+    'no path.', 'It runs tests: `run targeted --row <n>`');
 });
 
 // One attempt: the developer starts once, and a red check after it asks a member.

@@ -43,14 +43,14 @@ on. The `note` names the failed checks.
    commands does the job of each failed check of these lines run, also inside a script, by
    which file and line?"
 4. For each check of the note, take from the report each command that its job runs, and for a
-   script each command inside it. Leave out those that only prepare the job or store its
-   results, such as an install or an upload. The first line that fits a command gives its
-   calls of `checks.cjs`, with `--inputs <inputs>`:
+   script that fits no line below, each command inside it. Leave out those that only prepare
+   the job or store its results, such as an install or an upload. The first line that fits a
+   command gives its calls of `checks.cjs`, with `--inputs <inputs>`:
    - It is `lint`, `types` or `build` of `commands` in `qory` of `<inputs>`, or does the same
      check: `run <kind>`.
    - On the Fast track or with no build plan, it is `test` of `commands`, or runs the same
      tests: `run targeted` with no path.
-   - It runs other tests: `run targeted --row <n>`, once for each `targeted` row of
+   - It runs tests: `run targeted --row <n>`, once for each `targeted` row of
      `## Commands` that runs them. `<n>` counts only the `targeted` rows, from 1.
 
    Any other command has no call, and no other call stands in for it. Type no command of the
