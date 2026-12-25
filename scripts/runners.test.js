@@ -51,7 +51,9 @@ const TOKEN = `ghp_${'A1b2C3d4E5'.repeat(4)}`;
 // later alone, rename fails a test on the first call that passes later under another name,
 // suite counts more tests than it has, and vitest and playwright fail each test on the first
 // call of FAKE_COUNT and pass it later, with no file attribute and the path of the file as
-// classname: vitest from the top of the checkout, playwright from tests/, its testDir.
+// classname: vitest from the top of the checkout, playwright from tests/, its testDir. cut and
+// cutfail fail every file, and alone, tests/b.test.js never ends and each other file passes
+// with cut and fails again with cutfail.
 const RUNNER = `
 const fs = require('fs');
 const path = require('path');
@@ -83,6 +85,8 @@ const fixed = {
   many: () => Array.from({ length: 11 }, (x, at) => '<testcase name="m' + at + '" file="tests/m' + at + '.test.js"><failure/></testcase>'),
   nofile: () => ['<testcase name="n"><failure/></testcase>'],
   stuck: () => files.map((file) => '<testcase name="' + file + '" file="' + file + '"><failure/></testcase>'),
+  cut: () => files.map((file) => '<testcase name="' + file + '" file="' + file + '">' + (alone ? '' : '<failure/>') + '</testcase>'),
+  cutfail: () => fixed.stuck(),
   other: () => ['<testcase name="real" file="tests/ok.test.js">' + (alone && files[0] === 'tests/ok.test.js' ? '' : '<failure/>') + '</testcase>'],
   rename: () => ['<testcase name="' + (alone ? 'renamed' : 'first') + '" file="tests/a.test.js">' + (alone ? '' : '<failure/>') + '</testcase>'],
   vitest: () => files.map((file) => '<testcase classname="' + file + '" name="adds">' + (alone ? '' : '<failure/>') + '</testcase>'),
@@ -90,7 +94,7 @@ const fixed = {
   hook: () => ['<testcase classname="tests/a.test.js" name="tests/a.test.js"><failure message="' + (process.env.FAKE_MESSAGE || 'setup broke&#10;detail') + '"/></testcase>',
     ...['adds', 'subtracts'].map((name) => '<testcase classname="tests/a.test.js" name="' + name + '"><skipped/></testcase>')],
 };
-if (mode === 'stuck' && alone) setInterval(() => {}, 1000);
+if (alone && (mode === 'stuck' || (mode.startsWith('cut') && files[0] === 'tests/b.test.js'))) setInterval(() => {}, 1000);
 else if (fixed[mode] || mode === 'suite') {
   const cases = mode === 'suite' ? ['<testcase name="a" file="tests/a.test.js"/>'] : fixed[mode]();
   fs.mkdirSync('out', { recursive: true });
@@ -4670,6 +4674,33 @@ test('run targeted: no failed test runs alone with tests failed in 11 files, wit
   assert.equal(lastRecord(dir).reruns.length, 1);
 });
 
+test('run targeted: a rerun that the limit stopped did not finish, and is red', () => {
+  // Catches: a stopped rerun that the finding calls failed again, which sends a developer to a
+  // fault that the test does not show.
+  const dir = checkout();
+  write(dir, 'tests/b.test.js', '\n');
+  sh(dir, 'add', 'tests/b.test.js');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'b');
+  const files = ['tests/a.test.js', 'tests/b.test.js'];
+  const cut = call(dir, ['run', 'targeted', ...files], { env: { FAKE_MODE: 'cut' }, minuteMs: 600 });
+  const late = ['Fix each failed test, or give run targeted fewer files.', '  The limit of 5 minutes ' +
+    'ran out before the tests of "tests/b.test.js" finished when run alone.'];
+  assert.equal(cut.status, 0, cut.out);
+  assert.deepEqual(cut.lines.slice(0, 2), late);
+  assert.ok(!cut.out.includes('failed again'), cut.out);
+  assert.match(cut.lines.at(-1), /: red, \d+ tests?\.$/);
+  assert.equal(lastRecord(dir).state, 'red');
+  assert.deepEqual(lastRecord(dir).reruns, [{ file: files[0], state: 'green' },
+    { file: files[1], state: 'red' }]);
+  // Beside it, a file that failed again keeps its finding.
+  const both = call(dir, ['run', 'targeted', ...files], { env: { FAKE_MODE: 'cutfail' }, minuteMs: 600 });
+  assert.deepEqual(both.lines.slice(0, 4), ['Fix the failed tests of one file, then run targeted again.',
+    '  The tests of "tests/a.test.js" failed again when run alone.', ...late]);
+  const capped = call(dir, ['run', 'targeted', ...files], { env: { FAKE_MODE: 'cut' }, capMs: 63000 });
+  assert.equal(capped.lines[1], '  The call ran out of time, 60 seconds before the cap of the Bash ' +
+    'call, before the tests of "tests/b.test.js" finished when run alone.', capped.out);
+});
+
 test('run targeted: a failed test runs alone only from the run\'s paths, and passes only under its name', () => {
   const dir = checkout();
   write(dir, 'tests/ok.test.js', '\n');
@@ -5416,14 +5447,15 @@ test('rerun templates: a build plan without the column Rerun reads as Rerun none
 // rerunTool returns a checkout whose tool/junit.js writes out/r.xml: with no argument, a passed
 // test and a failed test named failed, of the file tests/a.test.js unless noFile, and of the
 // class classname; with arguments, one test named by its first argument, which passes unless
-// still is set, and each argument as a line of out/args.txt.
-function rerunTool(failed, { noFile = false, still = false, classname = 'suite' } = {}) {
+// still is set and never ends with hang, and each argument as a line of out/args.txt.
+function rerunTool(failed, { noFile = false, still = false, hang = false, classname = 'suite' } = {}) {
   const dir = fs.mkdtempSync(path.join(tmp, 'rerun-'));
   fs.mkdirSync(path.join(dir, 'tool'));
   fs.mkdirSync(path.join(dir, 'out'));
   fs.writeFileSync(path.join(dir, 'tool', 'junit.js'), `const fs = require('fs');
 const xml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const args = process.argv.slice(2);
+if (${hang} && args.length) for (;;);
 const file = ${noFile ? "''" : "' file=\"tests/a.test.js\"'"};
 const one = (name, failed) => \`<testcase classname="${classname}" name="\${xml(name)}"\${file}>\` +
   (failed ? '<failure/>' : '') + '</testcase>';
@@ -5437,9 +5469,9 @@ process.exit(cases.includes('<failure') ? 1 : 0);
 
 // rerunOf runs the targeted command of rerunTool in dir, with the rerun template rerun, where
 // allowed tells whether a file may run alone.
-const rerunOf = (dir, rerun, allowed = () => true) => require(path.join(SKILL, 'lib/runner.cjs'))(planLib()).targeted({
+const rerunOf = (dir, rerun, allowed = () => true, minuteMs = 60000) => require(path.join(SKILL, 'lib/runner.cjs'))(planLib()).targeted({
   cwd: dir, command: 'node tool/junit.js', resultFile: 'out/r.xml', format: 'junit', values: [],
-  minutes: 1, logOf: (at) => path.join(dir, `log-${at}.txt`), env: bound({ ...ENV }),
+  minutes: 1, minuteMs, logOf: (at) => path.join(dir, `log-${at}.txt`), env: bound({ ...ENV }),
   allowed, tests: ['tests/a.test.js'], rerun, plugin: READERS });
 
 test('rerun templates: a failed test runs again alone with its name as one argument', () => {
@@ -5466,6 +5498,13 @@ test('rerun templates: a test that fails again alone, or lacks a field, is red',
   assert.equal(still.state, 'red');
   assert.deepEqual(still.findings, [['Fix the failed test, then run targeted again.',
     'The test "b" failed again when run alone.']]);
+  // Catches: a rerun that the limit stopped, called a test that failed again.
+  const cut = rerunOf(rerunTool('b', { hang: true }), 'node tool/junit.js {name}', undefined, 2000);
+  assert.equal(cut.state, 'red');
+  assert.equal(cut.findings.length, 1);
+  assert.match(cut.findings[0][0], /^Fix each failed test, or raise /);
+  assert.equal(cut.findings[0][1],
+    'The limit of 1 minutes ran out before the test "b" finished when run alone.');
   // A failed test with no file runs by no template with {file}, and by none with no template.
   const dir = rerunTool('b', { noFile: true });
   const lacking = rerunOf(dir, 'node tool/junit.js {name} {file}');
