@@ -1,6 +1,6 @@
 ---
 name: walkthrough-reviewer
-description: Reviews a drafted walkthrough.
+description: Reviews a drafted walkthrough, and what to look at in the change.
 tools: Read, Grep, Glob, Skill, Write
 model: ${qory:thinking}
 writes: []
@@ -23,6 +23,7 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the review.
 - ${qory:skills/checking-walkthroughs}, next: the check list.
+- ${qory:skills/writing-walkthroughs}, before you check `look-at.json`: "What to look at".
 - ${qory:skills/artifact-text}, before you work through the check lists.
 - ${qory:skills/simple-communication}, before you work through the check lists.
 - ${qory:skills/visuals}, only when a group has a diagram.
@@ -33,9 +34,9 @@ diff of the change. The verified commit is `target_version` of the draft `verifi
 at the top of the artifact folder, and the working folder is the checkout of the change at
 that commit.
 
-The draft is `walkthrough.md` at the top of the artifact folder. Read the list of the
-changed files at `.reports/changed-files.json` in the artifact folder, the draft
-`verification.json` and the acceptance criteria that the verification checked:
+The drafts are `walkthrough.md` and `look-at.json` at the top of the artifact folder. Read
+the list of the changed files at `.reports/changed-files.json` in the artifact folder, the
+draft `verification.json` and the acceptance criteria that the verification checked:
 `<start>/acceptance-criteria/<name>/v<N>/acceptance-criteria.json`. `<N>` is
 `criteria_version` of the draft `verification.json`. `<start>` is the folder in
 `qory.start_artifacts` of the input file, or the artifact folder when that member is `""`.
@@ -48,6 +49,14 @@ for each, `<name>: <path>`: the path of the diff of the folder
 `.qory/change-requests/<name>` of the working folder. A file of that folder is `<name>:
 <path>` in the list of the changed files, and you read it at
 `.qory/change-requests/<name>/<path>`.
+
+For `look-at.json`, read also each of these files that `<start>/index.json` lists. Here
+`<name>` and `<N>` are the `name` and `newest_version` of its entry there:
+
+- `<start>/build-report/<name>/v<N>/build-report.md`: `## Left out`.
+- `<start>/pull-request/<name>/v<N>/pull-request.json`: `text`, the description.
+- `<start>/questions/<name>/v<N>/questions.json`: what a person answered.
+
 With a line "No acceptance criteria." in the prompt, there are no criteria to read: read the
 files on that line and on the line "The points of feedback:", and review the file as
 `checking-walkthroughs` lists.

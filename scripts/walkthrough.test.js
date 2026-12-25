@@ -458,10 +458,11 @@ const FACTORY = path.join(MODULES, 'software-factory');
 const read = (...parts) => fs.readFileSync(path.join(FACTORY, ...parts), 'utf8');
 
 test('the agents of the walkthrough have their tier, tools, guardrails and stops', () => {
-  // The writer lists the one file that it writes, which the tool guard holds it to, and the
+  // The writer lists the two files that it writes, which the tool guard holds it to, and the
   // reviewer lists none: it writes only its report file.
   const cases = {
-    'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write', 'writes: walkthrough.md'],
+    'walkthrough-writer': ['balanced', 'Read, Grep, Glob, Skill, Write',
+      'writes: \\[walkthrough.md, look-at.json\\]'],
     'walkthrough-reviewer': ['thinking', 'Read, Grep, Glob, Skill, Write', 'writes: \\[\\]'] };
   for (const [name, [tier, tools, writes]] of Object.entries(cases)) {
     const text = read('agents', `${name}.md`);
@@ -516,6 +517,60 @@ test('the agents and skills of the walkthrough cover every folder of the run', (
   const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
   for (const words of ['Each file line against the diff of its folder',
     'or at the `head` of its folder in `folders`']) {
+    assert.ok(checking.includes(words), words);
+  }
+});
+
+test('the agents and skills of the walkthrough say what to look at, and from what', () => {
+  const flat = (...parts) => read(...parts).replace(/\s+/g, ' ');
+  for (const name of ['walkthrough-writer', 'walkthrough-reviewer']) {
+    // Catches: an agent that does not read what Build left out or what a person answered, or
+    // that looks for them under the name of the criteria.
+    const text = flat('agents', `${name}.md`);
+    for (const words of ['For `look-at.json`, read also each of these files that `<start>/index.json` ' +
+      'lists. Here `<name>` and `<N>` are the `name` and `newest_version` of its entry there:',
+    '- `<start>/build-report/<name>/v<N>/build-report.md`: `## Left out`.',
+    '- `<start>/pull-request/<name>/v<N>/pull-request.json`: `text`,',
+    '- `<start>/questions/<name>/v<N>/questions.json`: what a person answered.']) {
+      assert.ok(text.includes(words), `${name}: ${words}`);
+    }
+    assert.doesNotMatch(text, /build-ledger/, name);
+  }
+  // Catches: a reviewer that does not load the list of what belongs in.
+  assert.ok(flat('agents', 'walkthrough-reviewer.md').includes(
+    '- ${qory:skills/writing-walkthroughs}, before you check `look-at.json`: "What to look at".'));
+  assert.ok(flat('agents', 'walkthrough-writer.md').includes('You write two files at the top ' +
+    'of the artifact folder, `walkthrough.md` and `look-at.json`,'));
+  const writing = flat('skills', 'writing-walkthroughs', 'SKILL.md');
+  // The numbers are those of the schema, which look-at checks.
+  const { maxItems, items } = JSON.parse(read('skills', 'running-a-software-workflow',
+    'schemas', 'verification.schema.json')).properties.look_at;
+  for (const words of [
+    `a JSON list of at most ${maxItems} sentences on what a person looks at before they accept ` +
+      'the work, the most important first, or `[]` when there is nothing: a choice that they ' +
+      'may want otherwise, a part that is left out or not tested, or a risk.',
+    `on one line, in ${items.minLength} to ${items.maxLength} characters and at most 25 words.`,
+    'no file path, command, check name or run number. Write "accept the work", not "merge".',
+    // Catches: a sentence on a point that a person settled, on a part that is built, or on the
+    // result of an internal check of the run.
+    'Leave out what the criteria already show, the sensitive areas, which Qory Apiary shows, ' +
+      'what a person already answered, the result of lint, types, build or tests, and each ' +
+      'item of `## Left out` that a later step built or fixed.',
+    // Catches: a list without a risk for the users.
+    'Leave out what only the agent that fixes the code acts on, unless it affects the release ' +
+      'or the users, such as "Orders placed during the release are not counted."',
+    // Catches: a removal that takes out a true sentence for its style.
+    'At the removal, only remove sentences of `look-at.json`: what the check script finds, ' +
+      'and each sentence that a finding shows to be false, unchecked or of no help to the ' +
+      'person.']) {
+    assert.ok(writing.includes(words), words);
+  }
+  const checking = flat('skills', 'checking-walkthroughs', 'SKILL.md');
+  for (const words of ['each sentence is true, helps the person decide, repeats no other and ' +
+    'follows "What to look at" of ${qory:skills/writing-walkthroughs}, and no important point ' +
+    'is missing.',
+  // Catches: a review that ends with `clean` and a sentence that nobody checked.
+  'A sentence that you cannot check is a finding, not `Unverified:`.']) {
     assert.ok(checking.includes(words), words);
   }
 });

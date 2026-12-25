@@ -2573,7 +2573,8 @@ test('a harness home below the working folder cannot be written, and a link out 
       cwd: root }, env: run, root, locked: () => ({ files: [] }) }), start);
     assert.equal(write('echo x > src/a.ts'), null);
     // The home is denied, so the writes key of its agent file holds.
-    assert.deepEqual(writesOf(home, 'walkthrough-writer', root), ['walkthrough.md']);
+    assert.deepEqual(writesOf(home, 'walkthrough-writer', root),
+      ['walkthrough.md', 'look-at.json']);
     // A module that links to a folder of the working folder outside the home is not read.
     const moved = path.join(root, 'moved-sf');
     fs.renameSync(path.join(home, 'modules', 'sf'), moved);
@@ -2842,8 +2843,9 @@ test('a call that may push holds the cache of the lock, on Codex too', () => {
 test('in a linked compose, the writes key is read from the agent file of the source', () => {
   const { root } = hookRun();
   const { home } = linkedHome(root);
-  // walkthrough-writer writes only the file of its writes key.
-  assert.deepEqual(writesOf(home, 'walkthrough-writer', root), ['walkthrough.md']);
+  // walkthrough-writer writes only the files of its writes key.
+  assert.deepEqual(writesOf(home, 'walkthrough-writer', root),
+    ['walkthrough.md', 'look-at.json']);
   const runFolder = next('linked-artifacts');
   fs.mkdirSync(runFolder);
   const write = (name) => decide({ input: { ...claude('Write', { file_path: path.join(
@@ -2851,7 +2853,11 @@ test('in a linked compose, the writes key is read from the agent file of the sou
     QORY_HARNESS_HOME: home }, root, runFolder, runtime: 'claude',
   locked: () => ({ files: [] }) });
   assert.equal(write('walkthrough.md'), null);
-  firstLine(write('notes.md'), SCOPED_START);
+  assert.equal(write('look-at.json'), null);
+  for (const file of ['notes.md', 'verification.json']) {
+    firstLine(write(file), 'Write only walkthrough.md, look-at.json in the artifact folder, ' +
+      'with Write or apply_patch.');
+  }
 });
 
 test('a module source in the working folder outside the home gives no writes key', () => {
@@ -4279,7 +4285,7 @@ test('the checks script runs each verb of a review session there', () => {
   const folder = review.runFolder;
   const verbs = ['resume', 'matrix --version 1',
     `check verification ${folder}/verification.json`, `check questions ${folder}/questions.json`,
-    'files', `check walkthrough ${folder}/walkthrough.md`, 'notes walkthrough-writer',
+    'files', `check walkthrough ${folder}/walkthrough.md`, 'look-at', 'notes walkthrough-writer',
     'starts run-1 verify-implementation-1-walkthrough-reviewer 3',
     `findings round ${review.reports} --reviewers tamper-reviewer,verification-reviewer`,
     'notes tamper-reviewer', 'starts run-1 verify-implementation-1-tamper-reviewer 3',
@@ -4296,9 +4302,10 @@ test('the checks script runs each verb of a review session there', () => {
   for (const verb of verbs) {
     assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} ${verb}`)), null, verb);
   }
-  // The writer of the walkthrough writes walkthrough.md in the artifact folder.
-  const walkthrough = path.join(folder, 'walkthrough.md');
-  assert.equal(review.call(writeAs(walkthrough, 'walkthrough-writer')), null);
+  // The writer of the walkthrough writes its two files in the artifact folder.
+  for (const file of ['walkthrough.md', 'look-at.json']) {
+    assert.equal(review.call(writeAs(path.join(folder, file), 'walkthrough-writer')), null);
+  }
   // files runs from the artifact folder, as matrix does.
   assert.equal(review.call(bashAs(`node ${SESSION_CHECKS} files`, undefined, folder)), null);
   // acceptance-reviewer reads that list.
@@ -5860,9 +5867,9 @@ test('a deny of an agent with a long writes key keeps its first line within 100 
     assert.equal(call(writeAs(path.join(runFolder, 'screens', 'after.md'), WALKER)), null);
   });
 
-test('the agent file of walkthrough-writer lists walkthrough.md in its writes key', () => {
+test('the agent file of walkthrough-writer lists its two files in its writes key', () => {
   assert.deepEqual(writesOf(path.join(MODULES, '..'), 'walkthrough-writer', WORK),
-    ['walkthrough.md']);
+    ['walkthrough.md', 'look-at.json']);
   // A key with a path that leaves the artifact folder lists no file.
   const home = next('scoped-bad');
   fs.mkdirSync(path.join(home, 'modules', 'a', 'agents'), { recursive: true });

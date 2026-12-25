@@ -8,6 +8,14 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A person gets a short list of what to look at before they accept the work: at most 5
+  sentences on a choice that they may want otherwise, a part that was left out or not tested,
+  or a risk. The two agents of the walkthrough write and review them. `checks.cjs look-at`
+  checks their count and length and looks for secrets, and puts them into the verification as
+  `look_at`, which Verify then stores a second time. When that fails, the first version stands,
+  and the run ends with "What to look at was not stored: <reason>." The list needs a Qory
+  Apiary and a qory that take `look_at`, such as qory `aec3f351`: an older one refuses the
+  second version.
 - What the viewer sees in a step of a demo scenario can have 1000 characters, not 500, and a
   step of a demo script 20 actions, not 10. The check of the demo scenarios finds a longer
   text, and an Action over 500 characters, in Shape. Before, such a text ended Build when the
@@ -3957,6 +3965,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `.github/workflows/check.yml` builds qory at main's commit `b49421da`. Its compose
   stops with exit status 2 on a module that ships `qory-harness-home` under
   `files/<runtime>/`, for every runtime, so no such file gets into the harness home.
+- `.github/workflows/check.yml` builds qory at `aec3f351`, in place of `a0c4022d`: its
+  verification format takes `look_at`, what a person looks at before they accept the work.
 - `.github/workflows/check.yml` builds qory at `a0c4022d`, in place of `9f95c915`. At that
   commit, qory's fault schema takes `module`, its acceptance criteria schema allows the
   check `Person`, and qory sets Claude Code's `BASH_MAX_TIMEOUT_MS` to 3600000.
