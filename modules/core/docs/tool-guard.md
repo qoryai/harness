@@ -38,9 +38,9 @@ on a Mac with Node 24, a call that the guard lets run took 30.5 ms, and `node -e
 
 In a command whose writes the guard cannot read, such as `npx vitest run <file>`, the file
 name of a locked file denies the call, also when the call names another file of that name.
-`checks.cjs run targeted` with only its options and the paths of test files runs: there the
-guard compares each path with the locked files, after links. A folder above a locked file
-and a wildcard outside quotes stay denied.
+`checks.cjs run targeted` with only its options and paths runs: there the guard compares each
+path with the locked files, after links. A folder above a locked file and a wildcard outside
+quotes stay denied.
 
 ## A guard that runs past its timeout or does not start
 

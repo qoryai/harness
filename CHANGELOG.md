@@ -4969,9 +4969,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Before, it compared file names, so a developer could not run such a new test, and the
   session ran the whole test suite in its place or left the test out.
 - When the tool guard denies a command that it cannot read, such as `npx vitest run <file>`,
-  its line names `checks.cjs run targeted <test file>`, `checks.cjs run locked` and `cat
-  <file>` as the forms that pass. Before, it said to run the checks with no file path, which
-  runs the whole test suite.
+  its line names `checks.cjs run targeted <file>`, `checks.cjs run locked` and `cat <file>`
+  as the forms that pass. Before, it said to run the checks with no file path, which runs the
+  whole test suite.
 - When the limit stops a failed test that `run targeted` runs again alone, the finding says
   that the limit ran out before the test finished. The result stays red. Before, it said that
   the test failed again when run alone, which the run did not show.
