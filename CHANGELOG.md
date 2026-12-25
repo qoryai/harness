@@ -4964,6 +4964,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The end check of a review session asks for no record of a changed check or of a criterion
+  that was already met. Before, it asked for a record that the session may not write, so the
+  session ended with no verdict.
 - In a round where the branch can have Build's commits, `step end checks done` takes the
   result that a kept check already has, also when a finding or a point names its criterion.
   A check with no earlier result is still refused, and where checks can run, such a check
