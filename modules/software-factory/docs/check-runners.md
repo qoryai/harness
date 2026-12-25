@@ -87,10 +87,10 @@ folders (`skills/running-a-software-workflow/types/build-plan.cjs:57-67`,
 `modules/core/skills/running-a-workflow/verbs/ledger.cjs:479`, `:638-642`). The row then has
 `folder`, and its `base`, its `commit`, the check of changed files and the replay read the
 checkout of that folder, `.qory/change-requests/<name>`
-(`skills/running-a-software-workflow/lib/ledger.cjs:297-301`, `:310-322`, `:454`, `:723`).
+(`skills/running-a-software-workflow/lib/ledger.cjs:297-301`, `:311-323`, `:455`, `:724`).
 Each folder has a chain of its own: a row starts on the commit of the session's newest row
 of its folder, else on the head of that folder that `resume` recorded, and a `revert` takes
-back the rows of its folder only (`:336-357`, `:421`, `:454-455`). Each reader of the rows
+back the rows of its folder only (`:337-358`, `:422`, `:455-456`). Each reader of the rows
 that stand after a revert reads each folder's rows with the head of that folder: `feedback
 points`, `feedback build`, `changes`, the build report and the rewrites of a lock
 (`skills/running-a-software-workflow/lib/feedback.cjs:146-222`,
@@ -100,7 +100,7 @@ the working folder, so a run with one folder is unchanged. `step end` with a `--
 other than that of its row, or with none for a row that has one, records nothing
 (`skills/running-a-software-workflow/lib/ledger.cjs:697-704`). After a failed step in
 another folder, the command to stash or reset is on the line below the first, with `git -C
-<folder>`, since the path would make the first line too long (`:432-438`). At the end of the
+<folder>`, since the path would make the first line too long (`:433-439`). At the end of the
 step `checks`, a changed path that no report of the writer lists is a finding in every
 folder of the run, as `<name>: <path>` outside the working folder; a folder other than that
 of the row counts from its head at `resume`
@@ -123,12 +123,12 @@ the head of each other folder of the run in their member `folder_bases`, a list 
 and `base`, and `step end`, done or failed, keeps those of the folders where the step
 committed, which count as its rows there. The check of the build ledger allows the member
 only on such a row, and lets step end only drop entries
-(`skills/running-a-software-workflow/lib/ledger.cjs:458`, `:483-516`, `:715`, `:781`,
+(`skills/running-a-software-workflow/lib/ledger.cjs:458`, `:484-517`, `:716`, `:782`,
 `skills/running-a-software-workflow/types/build-ledger.cjs:39-43`, `:117-134`).
 
 `step begin` and `step end done` list changed files with a `git status` that applies the
 `ignore` setting of each submodule, so they miss a change that the setting hides
-(`skills/running-a-software-workflow/lib/ledger.cjs:149-169`, `:424`, `:733`). `scope`
+(`skills/running-a-software-workflow/lib/ledger.cjs:149-169`, `:425`, `:734`). `scope`
 runs `git status` with `--ignore-submodules=none` and finds such a change
 (`skills/running-a-software-workflow/lib/git.cjs:187-190`).
 
