@@ -10221,8 +10221,7 @@ test('scope and freeze print no line over 100 characters for a long argument, pa
 // ---- report-build ----------------------------------------------------------------------
 
 const TEXT = ['# Add the sum helper', '', '## Problem', '', 'Adding two numbers needs a helper.', '',
-  '## Change', '', 'The helper is in src/b.js.', '', '## Tests', '', 'One test covers it.', '',
-  '## Disclosed', '', 'Nothing is left out.', ''].join('\n');
+  '## Change', '', 'The helper is in src/b.js.', '', '## Tests', '', 'One test covers it.', ''].join('\n');
 const T0 = '2026-11-15T10:00:00Z';
 // The two agent starts of the row fix:f1 of buildRepo.
 const ATTEMPTS = [
@@ -10572,125 +10571,16 @@ test('report-build: a change and two fixes write an output that lists the three 
   assert.equal(fs.readFileSync(outboxPath(dir), 'utf8'), raw);
 });
 
-// areaHome returns the env of a call whose harness home is a run with the members of qory in its
-// inputs.json, as runHome of scripts/composed-home.js writes it.
-function areaHome(qory) {
+test('report-build: the text of a change of a sensitive area is the text of the writer', () => {
+  const { dir, start } = buildRepo();
+  commitFiles(dir, 'dependencies', { 'package.json': '{}\n' });
   const home = path.join(tmp, `areas-${++homes}`);
-  composed.runHome(home, qory);
-  return { QORY_HARNESS_HOME: home };
-}
-
-test('report-build: the text lists the files of each sensitive area since qory.branch_base, ' +
-  'at most 50 an area, before the writer\'s text', () => {
-  const { dir, start } = buildRepo();
-  const cut = { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) };
-  const based = (extensions = {}) => ({ env: areaHome({ harness_extensions: extensions,
-    branch_base: cut }) });
-  // The commits since the base change no file of an area: the text has no such part.
-  assert.equal(bcall(dir, ['report-build'], based()).status, 0);
-  const plain = TEXT.split('\n').slice(2).join('\n').trim();
-  assert.equal(outboxOf(dir).text, plain);
-  // 52 migrations and package.json: 50 files of the first area, then the count of the rest.
-  // Catches: a list of every file of a huge change, or of the files of the last commit alone.
-  const names = Array.from({ length: 52 }, (_, at) =>
-    `db/migrations/${String(at).padStart(4, '0')}_orders.sql`);
-  commitFiles(dir, 'migrations', Object.fromEntries(names.map((name) => [name, 'select 1;\n'])));
-  commitFiles(dir, 'dependencies', { 'package.json': '{}\n' });
-  const got = bcall(dir, ['report-build'], based());
+  composed.runHome(home, { harness_extensions: {}, branch_base: { commit: start,
+    tree: sh(dir, 'rev-parse', `${start}^{tree}`) } });
+  const got = bcall(dir, ['report-build'], { env: { QORY_HARNESS_HOME: home } });
   assert.equal(got.status, 0, got.out + got.err);
-  // The part comes first: no unclosed comment of the writer's text hides it.
-  assert.equal(outboxOf(dir).text, ['## Sensitive areas',
-    ['### migrations and data models', '', ...names.slice(0, 50).map((name) => `- \`${name}\``),
-      '- and 2 more'].join('\n'),
-    '### dependencies\n\n- `package.json`', plain].join('\n\n'));
-  // The areas of the repository: qory.yaml removes migrations and data models.
-  // Catches: the areas of short-path.json alone, with no change of the repository.
-  assert.equal(bcall(dir, ['report-build'], based({ 'software-factory': {
-    remove_sensitive_areas: ['migrations and data models'] } })).status, 0);
-  assert.equal(outboxOf(dir).text,
-    `## Sensitive areas\n\n### dependencies\n\n- \`package.json\`\n\n${plain}`);
-  // The bases come from inputs.json of the harness home, never from the file of --inputs:
-  // with no qory.branch_base there, the text has no such part, whatever --inputs has.
-  // Catches: a base that a session writes into the file it gives --inputs.
-  write(dir, '.qory/in/inputs.json', JSON.stringify({ qory: { harness_extensions: {},
-    branch_base: cut } }));
-  assert.equal(bcall(dir, ['report-build'], { env: areaHome({}) }).status, 0);
-  assert.equal(outboxOf(dir).text, plain);
-  assert.equal(bcall(dir, ['report-build']).status, 0);
-  assert.equal(outboxOf(dir).text, plain);
-  // A checkout that lacks the tree of qory.branch_base is a fault, which writes no file.
-  const lacking = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {},
-    branch_base: { commit: start, tree: 'e'.repeat(40) } }) });
-  assert.equal(lacking.status, 3);
-  assert.deepEqual((lacking.out + lacking.err).split('\n').slice(0, 2), ['End the run: the ' +
-    'sensitive areas of the change are unknown.', '  The checkout lacks eeeeeeeeeeee, where ' +
-    'the work branch was cut.']);
-  assert.equal(fs.existsSync(outboxPath(dir)), false);
-});
-
-test('report-build: the part of the sensitive areas has at most 4000 characters, with every ' +
-  'area, and the same fewer files in each', () => {
-  const { dir, start } = buildRepo();
-  // 8 areas of 50 files with long paths: about 8 × 50 × 80 characters in full.
-  // Catches: a part over qory's limit with the writer's text, or an area left out to fit it.
-  const areas = Array.from({ length: 8 }, (_, at) => ({ name: `area ${at + 1}`,
-    patterns: [`a${at + 1}/**`] }));
-  const long = 'x'.repeat(60);
-  commitFiles(dir, 'areas', Object.fromEntries(areas.flatMap((_, at) =>
-    Array.from({ length: 50 }, (__, n) => [`a${at + 1}/${long}/${String(n).padStart(2, '0')}.txt`,
-      'x\n']))));
-  const got = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {
-    'software-factory': { add_sensitive_areas: areas } },
-  branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } }) });
-  assert.equal(got.status, 0, got.out + got.err);
-  const plain = TEXT.split('\n').slice(2).join('\n').trim();
-  const { text } = outboxOf(dir);
-  assert.ok(text.endsWith(`\n\n${plain}`), text);
-  const part = text.slice(0, -(plain.length + 2));
-  assert.ok(part.length <= 4000, `${part.length} characters`);
-  const listed = part.split('\n### ').slice(1).map((one) => one.trimEnd().split('\n'));
-  assert.deepEqual(listed.map((lines) => lines[0]), areas.map((one) => one.name));
-  const counts = listed.map((lines) => lines.filter((line) => line.startsWith('- `')).length);
-  assert.ok(counts[0] > 0 && counts[0] < 50 && counts.every((one) => one === counts[0]), counts);
-  for (const lines of listed) assert.equal(lines.at(-1), `- and ${50 - counts[0]} more`);
-});
-
-test('report-build: a file name of a sensitive area stays in its code span on its line', () => {
-  const { dir, start } = buildRepo();
-  // A line feed and a comment, and backticks: each name stays one item of the list.
-  // Catches: a name that ends the code span or the line, or opens a comment that hides the text.
-  commitFiles(dir, 'names', { '.env\n<!--': 'A=1\n', 'secrets/a``b.txt': 'x\n',
-    'secrets/`c`': 'x\n' });
-  const got = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {},
-    branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) } }) });
-  assert.equal(got.status, 0, got.out + got.err);
-  const text = outboxOf(dir).text;
-  assert.ok(text.includes('- `.env\uFFFD<!--`\n'), text);
-  assert.ok(text.includes('- ```secrets/a``b.txt```'), text);
-  assert.ok(text.includes('- `` secrets/`c` ``'), text);
-  assert.ok(text.endsWith(TEXT.split('\n').slice(2).join('\n').trim()), text);
-});
-
-test('report-build: after a merge of the base with conflicts, the base\'s files are no change ' +
-  'of the branch', () => {
-  const { dir, start } = buildRepo();
-  const work = sh(dir, 'rev-parse', '--abbrev-ref', 'HEAD');
-  // The base gets a migration after the branch was cut; qory merges it into the branch, and
-  // qory.branch_base stays at the cut, as after a merge with conflicts.
-  sh(dir, 'checkout', '-q', '-b', 'base', start);
-  const tip = commitFiles(dir, 'base', { 'db/migrations/0042_orders.sql': 'select 1;\n' });
-  sh(dir, 'checkout', '-q', work);
-  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'merge', '-q', '--no-ff',
-    '-m', 'merge', tip);
-  const merged = sh(dir, 'rev-parse', 'HEAD');
-  commitFiles(dir, 'dependencies', { 'package.json': '{}\n' });
-  const got = bcall(dir, ['report-build'], { env: areaHome({ harness_extensions: {},
-    branch_base: { commit: start, tree: sh(dir, 'rev-parse', `${start}^{tree}`) },
-    merge_start: merged }) });
-  assert.equal(got.status, 0, got.out + got.err);
-  // Catches: the base's migration listed as a change of the branch.
-  assert.equal(outboxOf(dir).text, '## Sensitive areas\n\n### dependencies\n\n' +
-    `- \`package.json\`\n\n${TEXT.split('\n').slice(2).join('\n').trim()}`);
+  // Catches: a part of the sensitive areas before or after the text.
+  assert.equal(outboxOf(dir).text, TEXT.split('\n').slice(2).join('\n').trim());
 });
 
 test('report-build: Left out reads none when no row has an item', () => {
@@ -10787,7 +10677,7 @@ test('report-build: a bad or missing text writes no file and removes the output'
   // A title that is blank but for joiners has no character to remove: the pattern refuses it.
   refused(TEXT.replace(/^# .*/, '# \u200D \u200C'),
     /^Write the title of submission\.md so that it matches its pattern\.$/);
-  refused(TEXT.replace('Nothing is left out.', `Key ghp_${'A1b2C3d4E5'.repeat(4)}.`),
+  refused(TEXT.replace('One test covers it.', `Key ghp_${'A1b2C3d4E5'.repeat(4)}.`),
     /^Remove a key of the shape github-personal-access-token from the text of submission\.md\.$/);
   refused(TEXT.replace('# Add', 'Add'), /^Start submission\.md with the line # <title>\./);
   refused(`${TEXT}<!-- qory:start -->\n`,
@@ -11541,7 +11431,7 @@ test('report-build: spaces after the # of the title are trimmed', () => {
 test('report-build: the parts of the text are not checked', () => {
   const { dir } = buildRepo();
   write(dir, '.qory/artifacts/.reports/submission.md', TEXT
-    .replace('\n## Problem', '\nSome words.\n\n## Problem').replace('## Disclosed', '## Notes'));
+    .replace('\n## Problem', '\nSome words.\n\n## Problem').replace('## Tests', '## Notes'));
   assert.equal(bcall(dir, ['report-build']).status, 0);
   assert.ok(fs.existsSync(outboxPath(dir)));
 });

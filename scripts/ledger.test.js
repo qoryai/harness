@@ -4006,8 +4006,7 @@ function feedbackOf(call, points) {
 // submission writes the text of the change that report-build reads into the artifact folder.
 const submission = (call) => fs.writeFileSync(path.join(call.artifacts, '.reports',
   'submission.md'), ['# Write Okay on the button', '', '## Problem', '', 'The button reads Send.',
-  '', '## Change', '', 'The button reads Okay.', '', '## Tests', '', 'None.', '', '## Disclosed',
-  '', 'Nothing.', ''].join('\n'));
+  '', '## Change', '', 'The button reads Okay.', '', '## Tests', '', 'None.', ''].join('\n'));
 
 // Catches a next round that skips a point of feedback whose commit qory did not push, and a
 // build report that counts a lost step as done, or shows a lost fix as fixed.

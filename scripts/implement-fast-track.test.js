@@ -272,18 +272,12 @@ test('the session writes the short build report after the step, checks it and pu
     'the exact change of the first line of `## Track`');
 });
 
-test('the text of the change lists the checks that did not run, and no other command', () => {
-  // Catches: a description that says that the command that starts the app did not run.
+test('the text of the change states only why the change is needed and what changed', () => {
+  // Catches: a description that lists what was left out, a known limit or a check that did not run.
   const written = skill('writing-submissions');
-  contains(section(written, 'Disclosed'), '- each check that did not run: a check in ' +
-    '`## Commands` of the build plan that has no record, and each check that a record shows ' +
-    'as not run. A command that starts the app is no check.');
-  contains(section(written, 'The fast track'), 'and each check in `## Commands` of the ' +
-    'proposal that has no record. A command that starts the app is no check.');
-  // The rest of the section stays.
-  contains(section(written, 'Disclosed'), 'each planned change that is not built;');
-  contains(section(written, 'Disclosed'), '- each known limit that a record states;');
-  assert.doesNotMatch(oneLine(written), /each (?:row|command) of `## Commands`/);
+  contains(section(written, 'The file'), 'The text after it has two parts and nothing else: ' +
+    '`## Problem`, why the change is needed, and `## Change`, what changed.');
+  assert.doesNotMatch(oneLine(written), /Disclosed|Left out|known limit|did not run|not built/);
 });
 
 test('a change that shows on a screen never stops the run, and the session takes pictures of a criterion or a screen file', () => {
@@ -763,8 +757,7 @@ function checks(w, call, step = 'small-change') {
 
 const SUBMISSION = ['# Change the label of the order button to OK', '', '## Problem', '',
   'The button of the order page reads "Go".', '', '## Change', '',
-  'The label "Go" becomes "OK".', '', '## Tests', '', 'The lint check ran.', '',
-  '## Disclosed', '', 'Nothing.', ''].join('\n');
+  'The label "Go" becomes "OK".', '', '## Tests', '', 'The lint check ran.', ''].join('\n');
 
 // submit does "The submission" of the skill: the submission writer writes its text and its
 // report, report records it, report-build --fast writes build-report.md and the outbox

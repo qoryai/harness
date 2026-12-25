@@ -11,7 +11,9 @@ Load ${qory:skills/artifact-text} before you write.
 
 Write `.reports/submission.md` in the artifact folder, once. The verb `report-build` renders
 the result tables, so type no result: no count, no pass or fail and no time. The first line
-is `# <title>`, in the imperative mood, in the words of `## Summary` of the build plan.
+is `# <title>`, in the imperative mood, in the words of `## Summary` of the build plan. The
+text after it has two parts and nothing else: `## Problem`, why the change is needed, and
+`## Change`, what changed.
 
 ## The limits
 
@@ -26,18 +28,6 @@ is `# <title>`, in the imperative mood, in the words of `## Summary` of the buil
 State a fact only when `build-plan.md`, `.reports/build-ledger.json` or a record of a check
 under `.reports/runs/` shows it. `## Change` has one item per built deliverable
 that the session passes you.
-
-## Disclosed
-
-`## Disclosed` lists:
-
-- each item of `Left out:` in the `report` of the newest row of a built deliverable or a fix,
-  and each planned change that is not built;
-- each known limit that a record states;
-- each check that did not run: a check in `## Commands` of the build plan that has no record,
-  and each check that a record shows as not run. A command that starts the app is no check.
-
-When a record shows none of these, write `Nothing.`
 
 ## The fast track
 
@@ -55,6 +45,3 @@ ledger and the records of the checks.
   newest: a revert takes back the change of each row before it. A `done` row `revert` whose
   `commit` differs from its `base` while the head of the checkout is still that `base` is
   one that qory did not push, and it takes back nothing.
-- `## Disclosed` lists each item of `Left out:` in the `report` of the row `small-change`,
-  each known limit that a record states, and each check in `## Commands` of the proposal
-  that has no record. A command that starts the app is no check.
