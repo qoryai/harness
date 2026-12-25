@@ -188,11 +188,13 @@ The sequence (`process.yaml:103-130`):
 3. A loop of at most 2 rounds of `implement-plan` and `review-implementation`.
 
 `implement-plan` ends `changes-requested` when a step fails and the session committed
-nothing, so the loop's next round builds the step again. Two workflows still escalate when
-the starts of an agent run out. `implement-fast-track` makes one attempt, and in its loop a
+nothing, so the loop's next round builds the step again. `implement-fast-track` still
+escalates when the starts of an agent run out: it makes one attempt, and in its loop a
 `changes-requested` would run `review-fast-track` next, not the change again.
-`record-demos` escalates when no start of its reviewer is left, because its
-`changes-requested` would return the work item to Build.
+`record-demos` stops the run through `fault.json`, with no verdict, when no start of its
+reviewer is left or a review ends `blocked`. Its `changes-requested` would return the work
+item to Build, which has nothing to repair. Evidence that the run pushed stays, and the next
+run on the same commit reviews only the other scenarios.
 
 ### A work item with no acceptance criteria
 
@@ -520,7 +522,7 @@ the work item has `demo-scenarios`, then `verify-implementation`, then `review-v
 `{stage: st_6ns22c4pav, limit: 2}`, Build's id (`process.yaml:181`, `:185`). When either
 entry ends `changes-requested`, Qory Apiary returns the work item to Build, at its first
 entry. `record-demos` ends so after a setup fault
-(`skills/workflow-record-demos/SKILL.md:110`). Qory Apiary counts the returns of each
+(`skills/workflow-record-demos/SKILL.md:112`). Qory Apiary counts the returns of each
 entry apart, so each returns the work item at most 2 times. At the third
 `changes-requested` of the same entry, the stage escalates with the cause `return_limit`.
 
@@ -619,7 +621,7 @@ is `{track: fast-track}`.
 - If a work item on the fast track has demo scenarios, `record-demos` runs for each
   approved scenario that has a demo script, as on any track. With no such script, it ends
   `passed` with nothing to film, and the stage stays at its gate
-  (`skills/workflow-record-demos/SKILL.md:31-42`, `:139`).
+  (`skills/workflow-record-demos/SKILL.md:31-42`, `:141`).
 
 ## Folders of a run
 

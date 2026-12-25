@@ -440,10 +440,11 @@ run variables that the demo scripts list in `variables`. A type action of the va
 Its command, `film steps`, starts no app. It reads the newest version of each script under
 `QORY_STEP_INPUTS/demo-script/`, films it against `QORY_APP_ADDRESS` in a temporary
 folder, and copies the film, captions and frames of each scenario to
-`QORY_STEP_OUTPUT/<id>/`, and for the evidence `pictures` the pictures too. When
-demo-reviewer finds a step that a picture cannot show, `record-demos` pushes that film. It
-writes the status and output of each scenario to `.qory/film-steps.json`, the step's result
-file (`skills/running-a-software-workflow/verbs/film.cjs:1185-1226`). In `record-demos`,
+`QORY_STEP_OUTPUT/<id>/`, and for the evidence `pictures` the pictures too. demo-reviewer
+judges such a scenario from both, and when a picture does not show its whole step,
+`record-demos` pushes the film in place of the pictures. The command writes the status and
+output of each scenario to `.qory/film-steps.json`, the step's result file
+(`skills/running-a-software-workflow/verbs/film.cjs:1185-1226`). In `record-demos`,
 `film result <id>` prints that output and exits with that status (`:1235-1268`), and
 `film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
 

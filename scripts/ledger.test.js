@@ -2023,9 +2023,9 @@ test('ledger: a first script with a finding ends done after a review of the fixe
   assert.equal(stopped.lines.at(-1), 'Recorded nothing.');
   assert.equal(stopped.lines[0], 'Fix the blocking findings on .demo/scenario-1.json, then ' +
     'start check-reviewer again.');
-  // The review of the fixed script has the 3 starts of the corrections, in the same step.
+  // The review of the fixed script counts under the later reviews of the scenario.
   assert.equal(count('implement-plan-check-reviewer-scenario-1', 1).status, 1);
-  assert.equal(count('implement-plan-1-check-reviewer', 3).status, 0);
+  assert.equal(count('implement-plan-scenario-1-check-reviewer', 3).status, 0);
   const fixed = '{"steps":2}\n';
   reviewedFile(call, id, { text: fixed });
   const old = call('step', 'end', id, 'done', '--script-sha256', sha(first));
@@ -2037,8 +2037,9 @@ test('ledger: a first script with a finding ends done after a review of the fixe
   assert.deepEqual([row.id, row.state, row.script_sha256], [id, 'done', sha(fixed)]);
 });
 
-// After the last of the 3 shared starts, a review with only non-blocking findings gets no fix:
-// the step ends done on the reviewed script, and its report keeps the findings.
+// After the last start of the later reviews of a scenario, a review with only non-blocking
+// findings gets no fix: the step ends done on the reviewed script, and its report keeps the
+// findings.
 test('ledger: a third later review with only non-blocking findings ends the step done', () => {
   const w = work();
   const call = resumed(w);
@@ -2048,7 +2049,7 @@ test('ledger: a third later review with only non-blocking findings ends the step
   assert.equal(count('implement-plan-check-reviewer-scenario-1', 1).status, 0);
   const lines = [];
   for (let at = 1; at <= 3; at += 1) {
-    const started = count('implement-plan-1-check-reviewer', 3);
+    const started = count('implement-plan-scenario-1-check-reviewer', 3);
     assert.equal(started.status, 0, started.out);
     lines.push(started.lines[0]);
   }
@@ -2067,7 +2068,7 @@ test('ledger: a third later review with only non-blocking findings ends the step
   const row = stored(w).ledger.steps.at(-1);
   assert.deepEqual([row.id, row.state, row.script_sha256], [id, 'done', sha(text)]);
   assert.deepEqual(JSON.parse(fs.readFileSync(reported, 'utf8')).findings, [low]);
-  assert.equal(count('implement-plan-1-check-reviewer', 3).status, 1);
+  assert.equal(count('implement-plan-scenario-1-check-reviewer', 3).status, 1);
 });
 
 test('ledger: a failed step and a step of another kind end with no review', () => {

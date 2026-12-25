@@ -51,7 +51,7 @@ What you read:
 
 Step <N>: <passed, failed: the finding, or not-reached>
 Class: <product, script or setup>
-Needs film: <the steps that a picture cannot show, such as 2 and 3>
+Needs film: <the steps that their picture does not show whole, such as 2 and 3>
 
 Unverified:
 - <the claim>: <why you could not check it>
@@ -61,5 +61,5 @@ Blocked: <the path or skill, and why>
 ```
 
 "Class:" is the one class of the first failed step. Leave out "Class:" when no step failed,
-"Needs film:" when the evidence is `film` or a picture shows each step, "Unverified:" when
-it has no item, and "Blocked:" unless you report `blocked`.
+"Needs film:" when the evidence is `film` or each picture shows its whole step,
+"Unverified:" when it has no item, and "Blocked:" unless you report `blocked`.

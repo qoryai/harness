@@ -56,22 +56,23 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
    - With any other 1, record the scenario with the class `script`, the first two lines of
      the output as the cause and, after "it failed in step <k>.", `--step <k>`, as step 5
      lists. Push the evidence and go to the next scenario.
-2. With the evidence `film`, the frames are `<film>/frames/step-<N>-start.png` and
+2. The frames are `<film>/frames/step-<N>-start.png` and
    `<film>/frames/step-<N>-reached.png`, and each `<film>/frames/step-<N>-before-<A>.jpg`
    that exists, with `<N>` the number of the step, such as `step-3-start.png`. With the
-   evidence `pictures`, the pictures `<film>/<id>-step-<N>.png` are the frames.
+   evidence `pictures`, each picture `<film>/<id>-step-<N>.png` that exists is a frame too.
 3. Do "The review".
 4. Push the media once, and take the number that the push printed: with `film`, `<qory>
    artifact push demo-video --name <id> <film>/<id>.mp4 <film>/<id>.vtt`; with `pictures`,
-   `<qory> artifact push screenshot --name <id> <film>/<id>-step-*.png`. Skip this step for
+   `<qory> artifact push screenshot --name <id> <film>/<id>-step-*.png`. With `pictures`
+   and "Needs film:" in the report, push as for `film`, and no pictures. Skip this step for
    a run that failed in a step.
 5. Run `<skill folder>/checks.cjs film record <id> --review <report> --media <number>`,
-   where `<report>` is `<folder>/.reports/demo-reviewer-<n>.md`; with no `--media` for a run
-   that failed in a step. For a scenario that has no film, run
-   `film record <id> --class <class> --cause "<cause>"`, with `--step <k>` for a step. Join
-   the lines of a cause with a space, without the line "Kind:". With 1, fix the input
-   that its first line points to and run it again, at most twice, then end as "Failures"
-   lists.
+   where `<report>` is `<folder>/.reports/demo-reviewer-<n>.md`, with `--film` when step 4
+   pushed a film for `pictures`; with no `--media` for a run that failed in a step. For a
+   scenario that has no film, run `film record <id> --class <class> --cause "<cause>"`, with
+   `--step <k>` for a step. Join the lines of a cause with a space, without the line
+   "Kind:". With 1, fix the input that its first line points to and run it again, at most
+   twice, then end as "Failures" lists.
 6. Run `<skill folder>/checks.cjs check demo-evidence --inputs <inputs> <folder>/<id>.json`.
    With findings, do the fix in its first line, at most twice. Then push `<qory> artifact
    push demo-evidence --name <id> <folder>/<id>.json`. When a push of steps 4 or 6 is still
@@ -82,19 +83,19 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
 
 1. Run `<skill folder>/checks.cjs notes demo-reviewer`, and count the start with
    `record-demos-<id>-demo-reviewer` as `<name>`, such as
-   `record-demos-scenario-2-demo-reviewer`. When `starts` exits with 1, end as for
-   `blocked`.
+   `record-demos-scenario-2-demo-reviewer`. When `starts` exits with 1, start no reviewer,
+   and stop the run as step 3 lists, with "it was tried twice" as the cause.
 2. Start ${qory:agents/demo-reviewer} with `<inputs>`, `<folder>`, the scenario id,
    `<folder>/demo-script/<id>/v<V>/<id>.json`, the paths of the frames, the evidence of the
    scenario, and the path of the notes file. For a run that failed in step `<k>`, add the
    line "The run failed in step <k>: <the reason that `film` printed>". Read no
    frame yourself.
-3. When its report ends `blocked`, end as "Failures" lists, with "The review of the demo of
-   "<title>" did not finish: <the cause>.", with the cause as "Any other case" of "Failures"
-   of `running-a-workflow` lists.
-4. When the report has "Needs film:" and the evidence is `pictures`, take the evidence
-   `film` for the scenario: do this section again with the frames of `film`, push the film
-   as step 4 of "One scenario" lists for `film`, and add `--film` to `film record`.
+3. When its report ends `blocked`, stop the run with "The review of the demo of "<title>"
+   did not finish: <the cause>.": write it as the `reason` in `<folder>/fault.json`, and run
+   `end`, as "To stop the run with a line" of `running-a-workflow` lists. Write no
+   `points.json`, and run no verdict command. Word the cause as "Any other case" there lists.
+4. When the report has "Needs film:" and the evidence is `pictures`, start no reviewer
+   again: steps 4 and 5 of "One scenario" push the film and record it from this report.
 5. When the report has a failed step with the class `setup`, do "A setup fault" with the
    finding of the first failed step, and record the scenario with its step `<k>`.
 

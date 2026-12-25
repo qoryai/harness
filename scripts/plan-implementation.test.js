@@ -1296,6 +1296,13 @@ test('the planner rewords a criterion that a demo checks: the push needs the rec
     .map((one) => shown.indexOf(one));
   assert.ok(places.every((at, n) => at >= 0 && (n === 0 || at > places[n - 1])),
     JSON.stringify(places));
+  // One review of all reworded scenarios of the pass, and one count per scenario that the end
+  // check asks to write again.
+  const all = shown.indexOf('with `plan-implementation-<n>-scenario-reviewer` as `<name>`');
+  const again = shown.indexOf('In step 3, count the start with ' +
+    '`plan-implementation-<id>-scenario-reviewer` as `<name>`, with the scenario\'s id, such ' +
+    'as `plan-implementation-scenario-2-scenario-reviewer`.');
+  assert.ok(all > 0 && all < places[7] && again > places[8], shown);
   const made = flat(section(skill('running-a-software-workflow'), 'A change an agent made'));
   assert.ok(made.includes('`demo`: one more record for a reworded criterion that a demo ' +
     'checks, `<about>` `{"type": "demo-scenarios", "name": "main", "item": "<scenario-N>"}`'),
