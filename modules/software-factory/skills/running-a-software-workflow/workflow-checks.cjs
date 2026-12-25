@@ -38,7 +38,7 @@
 // actions of the demo author, the verb film, which stores the film or the pictures of a
 // demo script and the pictures of pages, the verb changes, which lists the criteria that
 // changed since the newest acceptance lock and writes .qory/build/changes.json, the verb files,
-// which writes .reports/changed-files.json, the list of the changed files of the pull request
+// which writes .reports/changed-files.json, the list of the changed files of the work branch
 // that the walkthrough writer reads, the verb feedback, which prints the notes that no
 // run sorted and the points that have not ended, and checks a draft that changes the criteria or
 // the scenarios for the points of one source, and the verb screens, which lists the screen files

@@ -600,7 +600,7 @@ started it.
 (`skills/running-a-software-workflow/lib/start.cjs:496-524`). Such a folder's change runs
 from the `branch_base` of its entry to its HEAD, and each of its paths is `<name>: <path>`;
 the record then has `folders`, one `{ name, folder, base, head }` each
-(`skills/running-a-software-workflow/verbs/files.cjs:53-70`, `:190-214`). A folder that is
+(`skills/running-a-software-workflow/verbs/files.cjs:47-63`, `:154-178`). A folder that is
 not the top folder of a git checkout, or is reached through a link, exits 3, so git never
 reads the working folder under its name
 (`skills/running-a-software-workflow/lib/start.cjs:602-615`). `scope`, `freeze`,
@@ -639,11 +639,8 @@ member `folders`.
 
 The change of the working folder runs from `qory.branch_base` to HEAD, the commit that
 `matrix` verifies, so it has the files of every Build run and none that a merge of the base
-brought. With no `qory.branch_base`, it runs from the base to the head of the newest
-`pull-request`. A work item taken in from a change request, an entry `why: source`,
-`folder: .` of `qory.change_requests`, has no `pull-request`: `files` then exits 3 with
-"Write no walkthrough: the change request has no known start commit."
-(`skills/running-a-software-workflow/verbs/files.cjs:72-85`).
+brought. With no `qory.branch_base`, `files` exits 3 with "Write no walkthrough: the change
+has no known start commit." (`skills/running-a-software-workflow/verbs/files.cjs:66-74`).
 
 ## The verb matrix
 

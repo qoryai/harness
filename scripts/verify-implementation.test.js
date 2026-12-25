@@ -3011,15 +3011,14 @@ Nothing.
 const RED_WALKTHROUGH = (head) => GOOD_WALKTHROUGH(head).replace('### 1. The file\n',
   '### 1. The file\n\n```mermaid\nsankey-beta\n```\n\n');
 
-// walking returns a session with a pull request, the draft verification at the head of the pull
-// request, one live criterion, also in the launch snapshot, and a fake qory that logs each push
+// walking returns a session with a change after its base, the draft verification at the head of
+// the change, one live criterion, also in the launch snapshot, and a fake qory that logs each push
 // and verdict to wk.log. A push of walkthrough fails when pushFails is set.
-function walking({ pushFails = false, pull = true, start } = {}) {
+function walking({ pushFails = false, start } = {}) {
   const wk = sessionOf({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
     start });
   const git = (...args) => childProcess.execFileSync('git', ['-C', wk.dir, ...args],
     { encoding: 'utf8' }).trim();
-  const base = git('rev-parse', 'HEAD');
   fs.appendFileSync(path.join(wk.dir, 'a.txt'), 'b\n');
   git('add', '-A');
   git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'change');
@@ -3032,11 +3031,6 @@ function walking({ pushFails = false, pull = true, start } = {}) {
       write(file, doc);
     }
   }
-  // qory fills base and head with a reference whose address path is the commit id.
-  const commit = (id) => ({ collection: 'example/orders',
-    address: { system: 'git.example.com', path: id } });
-  if (pull) write(path.join(wk.server, 'pull-request', 'main', 'v1', 'pull-request.json'),
-    { base: commit(base), head: commit(wk.head) });
   write(path.join(wk.store, 'verification.json'), { target_version: wk.head });
   wk.file = path.join(wk.store, 'walkthrough.md');
   wk.log = path.join(next('log'), 'qory.log');
@@ -3141,12 +3135,12 @@ test('a walkthrough session: a refused push of the walkthrough still lets the ve
   assert.equal(lines.at(-1), 'run verdict passed');
 });
 
-test('a walkthrough session: no branch_base and no pull request make no list, and the ' +
-  'verdict is still recorded', () => {
-  const wk = walking({ pull: false, start: { branch_base: undefined } });
+test('a walkthrough session: no branch_base makes no list, and the verdict ' +
+  'is still recorded', () => {
+  const wk = walking({ start: { branch_base: undefined } });
   const got = call(wk, ['files']);
   assert.equal(got.status, 3);
-  assert.match(got.lines[0], /^Run files after Build pushed its pull request\./);
+  assert.equal(got.lines[0], 'Write no walkthrough: the change has no known start commit.');
   assert.ok(!fs.existsSync(path.join(wk.store, '.reports/changed-files.json')));
   assert.equal(fake(wk, 'run', 'verdict', 'passed').status, 0);
   assert.deepEqual(logged(wk), ['run verdict passed']);

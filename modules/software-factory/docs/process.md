@@ -241,8 +241,6 @@ On any work item taken in from a change request (`takenIn`), criteria or not:
   (`skills/running-a-software-workflow/verbs/scope.cjs`, `alsoOf` and `builtOn`). A plan
   with no deliverable adds each path that one targeted row matches. The developer and the
   debugger of a fix get those files as "Also in the Files:".
-- With no `qory.branch_base`, `files` writes no list: there is no `pull-request` to read
-  the base from (`skills/running-a-software-workflow/verbs/files.cjs`, `sinceCut`).
 - A skip mark is a finding of `tamper-reviewer` only where a build plan or a build report
   shows that a run added it or changed that test.
 
