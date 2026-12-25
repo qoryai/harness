@@ -23,7 +23,7 @@ Load each skill when its step comes, and no other:
 
 - ${qory:skills/reviewing-drafts}, first: the review.
 - ${qory:skills/checking-walkthroughs}, next: the check list.
-- ${qory:skills/writing-walkthroughs}, for its section "What to look at".
+- ${qory:skills/writing-walkthroughs}, before you check `look-at.json`: "What to look at".
 - ${qory:skills/artifact-text}, before you work through the check lists.
 - ${qory:skills/simple-communication}, before you work through the check lists.
 - ${qory:skills/visuals}, only when a group has a diagram.

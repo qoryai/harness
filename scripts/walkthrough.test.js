@@ -542,7 +542,7 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
   }
   // Catches: a reviewer that does not load the list of what belongs in.
   assert.ok(flat('agents', 'walkthrough-reviewer.md').includes(
-    '- ${qory:skills/writing-walkthroughs}, for its section "What to look at".'));
+    '- ${qory:skills/writing-walkthroughs}, before you check `look-at.json`: "What to look at".'));
   assert.ok(flat('agents', 'walkthrough-writer.md').includes('You write two files at the top ' +
     'of the artifact folder, `walkthrough.md` and `look-at.json`,'));
   const writing = flat('skills', 'writing-walkthroughs', 'SKILL.md');
