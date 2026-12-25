@@ -73,9 +73,10 @@ may want otherwise, a part that is left out or not tested, or a risk. For exampl
 - Write for the person who accepts the work: no file path, command, check name or run
   number. Write "accept the work", not "merge".
 - Leave out what the criteria already show, the sensitive areas, which Qory Apiary shows,
-  what a person already answered, and each item of `## Left out` that a later step built.
+  what a person already answered, the result of lint, types, build or tests, and each item
+  of `## Left out` that a later step built or fixed.
 - Leave out what only the agent that fixes the code acts on, unless it affects the release
-  or the users, such as a failing test that stops the release.
+  or the users, such as "Orders placed during the release are not counted."
 
 ## The steps
 

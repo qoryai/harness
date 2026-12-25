@@ -555,12 +555,14 @@ test('the agents and skills of the walkthrough say what to look at, and from wha
       'may want otherwise, a part that is left out or not tested, or a risk.',
     `on one line, in ${items.minLength} to ${items.maxLength} characters and at most 25 words.`,
     'no file path, command, check name or run number. Write "accept the work", not "merge".',
-    // Catches: a sentence on a point that a person settled, or on a part that is built.
+    // Catches: a sentence on a point that a person settled, on a part that is built, or on the
+    // result of an internal check of the run.
     'Leave out what the criteria already show, the sensitive areas, which Qory Apiary shows, ' +
-      'what a person already answered, and each item of `## Left out` that a later step built.',
-    // Catches: a list without the failing test that stops the release.
+      'what a person already answered, the result of lint, types, build or tests, and each ' +
+      'item of `## Left out` that a later step built or fixed.',
+    // Catches: a list without a risk for the users.
     'Leave out what only the agent that fixes the code acts on, unless it affects the release ' +
-      'or the users, such as a failing test that stops the release.',
+      'or the users, such as "Orders placed during the release are not counted."',
     // Catches: a removal that takes out a true sentence for its style.
     'At the removal, only remove sentences of `look-at.json`: what the check script finds, ' +
       'and each sentence that a finding shows to be false, unchecked or of no help to the ' +
