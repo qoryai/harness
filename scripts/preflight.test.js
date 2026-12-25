@@ -2254,6 +2254,9 @@ test('browser: a wait does not run while the app has not answered, and runs besi
       // Has no answer.
     } else if (pathname === '/held') {
       setTimeout(() => res.end('held'), search ? 1500 : 0);
+    } else if (pathname === '/worker.js') {
+      res.setHeader('Content-Type', 'text/javascript');
+      res.end();
     } else if (pathname === '/late') {
       setTimeout(() => res.end('the late answer'), 2500);
     } else if (pathname === '/next') {
@@ -2262,12 +2265,18 @@ test('browser: a wait does not run while the app has not answered, and runs besi
       html(`<!doctype html><a href="/next">next</a><p id="out"></p><script>const get = (url) =>
         fetch(url).then((one) => one.text()).then((text) => { out.textContent += text; });
         ({ '/slow': () => get('/late'), '/never-asked': () => {}, '/stuck': () => get('/never'),
+          '/workers': () => { new Worker('/worker.js'); new SharedWorker('/worker.js'); },
           '/polls': () => { setInterval(() => get('/held'), 100); new EventSource('/events');
             fetch('/stream'); (async () => { for (let n = 1; ; n += 1) await get('/held?' + n); })();
           } })[location.pathname]();</script>`);
     }
   }, async (page, origin) => {
     const none = { message: 'the page showed no such text within 1 s' };
+    // Comes first: the browser reports no end for the script of a worker.
+    page.loadMs = 10000;
+    await page.goto(`${origin}/workers`);
+    const workers = await timed(assert.rejects(page.waitText('wrong', 1000), none));
+    assert.ok(workers < 2, `${workers} s`);
     await page.goto(`${origin}/slow`);
     assert.ok(await timed(page.waitText('the late answer', 1000)) > 1.5);
     await page.click('text=next', 1000);

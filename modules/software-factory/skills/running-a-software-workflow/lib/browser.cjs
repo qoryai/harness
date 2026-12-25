@@ -660,12 +660,13 @@ class Page {
 
   // track keeps the requests that the page waits for. A fetch to a method and path that the
   // document asked for already does not count, or a page that polls would stop the clock for
-  // as long as it is open.
+  // as long as it is open. The script of a worker has no loaderId, and the browser reports no
+  // end of it to the page, so it does not count either.
   track({ method, params }) {
     const { requestId: id } = params || {};
     if (method === 'Network.requestWillBeSent') {
       const { type, loaderId, request } = params;
-      if (!LOADING.includes(type) || !/^https?:/.test(request.url)) return;
+      if (!loaderId || !LOADING.includes(type) || !/^https?:/.test(request.url)) return;
       const address = `${request.method} ${new URL(request.url).pathname}`;
       const whole = WHOLE.includes(type);
       if (!whole && this.asked.has(address)) return;
