@@ -620,7 +620,7 @@ folder works as if this section did not exist. This section cites qory at commit
 ### Lasting and named folders, files and commands
 
 The rules that the main session follows are in "Folders of a run" of
-`running-a-software-workflow` (`skills/running-a-software-workflow/SKILL.md:33-47`): a
+`running-a-software-workflow` (`skills/running-a-software-workflow/SKILL.md:25-39`): a
 lasting folder of `why` `source`, a file of another folder as `<name>: <path>`, one folder
 per deliverable, a section `## Commands in <name>` for each other folder that a plan
 changes, and `--folder <name>`. This section lists where the code

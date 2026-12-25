@@ -45,6 +45,8 @@ The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`, at most 7 deliv
   check.
 - Plan each stand-in for another system that the Starting state of a scenario names, in the
   row of that scenario or an earlier one.
+- For a part of a `Demo` criterion that its scenario does not show, the Change of that
+  deliverable names the automated test that shows it, such as a test of the page title.
 
 ## Other folders of the run
 

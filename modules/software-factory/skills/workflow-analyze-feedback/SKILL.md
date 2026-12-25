@@ -108,6 +108,10 @@ one at a time, in the order of the lines. `<writer>` is ${qory:agents/spec-write
 is ${qory:agents/spec-reviewer} or ${qory:agents/scenario-reviewer}. `<file>` is
 `acceptance-criteria.json` or `demo-scenarios.md`.
 
+Before the first start of the scenario writer, run `<skill folder>/checks.cjs demo surface`
+once. Also give the writer and the reviewer its line "What a demo can show:" and the lines
+under it, unchanged, at each start; with exit 1, give none.
+
 1. Skip a group with `waiting`.
 2. When the group has `adds`, run `<skill folder>/checks.cjs feedback amended <output>
    --decision <decision>` before the writer starts. With a first line that starts with

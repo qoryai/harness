@@ -16,6 +16,10 @@ needs, so it pushed no demo scenarios.", after you write it as `{"reason": "<the
 Give the line "Working folder: read" at each start of the scenario writer, the questions
 writer, the questions reviewer and the reply writer.
 
+Before the first start of the scenario writer, run `<skill folder>/checks.cjs demo surface`
+once. Also give the writer and the reviewer its line "What a demo can show:" and the lines
+under it, unchanged, at each start; with exit 1, give none.
+
 ## The order of the run
 
 1. Pull, then run `<qory> work-item show`.

@@ -33,13 +33,17 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
 `<folder>/demo-script/<id>/v<N>/<id>.json`, with the largest `<N>`, to
 `<folder>/.demo/<id>.json`, do step 1, and go on from step 5 on that copy, as a correction.
 
+Before the first start of the demo author, run `<skill folder>/checks.cjs demo surface`
+once. Give the author its line "What a demo can show:" and the lines under it, unchanged, at
+each start; with exit 1, give none.
+
 1. Run `<skill folder>/checks.cjs step begin <step> implement-plan --inputs <inputs>
    <scenarios>` once per `<step>`. With "Replay", go to the next scenario.
 2. Run `<skill folder>/checks.cjs notes browser-demo-author`, with no `--files`.
 3. Start ${qory:agents/demo-author} with the input file's path, `<folder>`, the path of
    the build plan that the run started with, the run's number, the notes, `<id>`, the path
    of `<scenarios>`, the path `<folder>/.demo/<id>.actions.json`, where it writes its
-   file, and the lines "What a demo can show:", as `running-a-software-workflow` lists.
+   file, and the lines "What a demo can show:".
    For a correction, add the path of the script that passed,
    `<folder>/demo-script/<id>/v<N>/<id>.json` with the largest `<N>`, and each line of
    `demo check` or `demo run` that asked for it. A report with `blocked`, and a start that

@@ -55,6 +55,8 @@ command, and only with one. Judge the rest:
 
 - The Summary says what changes and agrees with the deliverables.
 - Each Change is in plain words.
+- For a part of a `Demo` criterion that its scenario does not show, the Change of that
+  deliverable names the automated test that shows it.
 - The plan has no code and no secret.
 - Each finding has its three marks, and is plain text with no backticks and no asterisks.
 - Each `Point:` says what goes wrong in the work, in the words of the work item, and names

@@ -350,7 +350,8 @@ test('demo check passes with no scenario left, also with no module that ships th
 
 // Shape decides by the ticket whether it gets a demo, as writing-specs lists, and no workflow of
 // Shape reads the stack. So a ticket that changes a screen gets a Demo criterion in any stack,
-// and Build stops on it with the fix of demo check when no module ships scripting-demos.
+// and Build stops on it with the fix of demo check when no module ships scripting-demos. The
+// scenarios of a planned demo are written with the lines of demo surface, its one use in Shape.
 test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack', () => {
   const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
@@ -358,9 +359,10 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
     `${name}.md`), 'utf8').replace(/\s+/g, ' ');
   const texts = [
     ...['workflow-write-specification', 'workflow-write-requirements',
-      'workflow-write-demo-scenarios',
       'planning-shape', 'writing-specs', 'checking-specs', 'checking-shape']
       .map((skill) => [skill, read(skill)]),
+    ['workflow-write-demo-scenarios', read('workflow-write-demo-scenarios')
+      .replace('run `<skill folder>/checks.cjs demo surface` once', '')],
     ...['shape-planner', 'shape-reviewer'].map((name) => [name, agent(name)]),
   ];
   for (const [name, text] of texts) {
@@ -842,9 +844,17 @@ test('a session on a test application writes one script per scenario, with made 
 test('the agents that write or judge a demo get its lines, and no text lists the actions again', () => {
   const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
   const software = (file) => read(`software-factory/${file}`);
-  assert.ok(software('skills/running-a-software-workflow/SKILL.md').includes('Before the first ' +
-    'start of the scenario writer or reviewer, the demo author or the verification reviewer, run ' +
-    '`<skill folder>/checks.cjs demo surface` once.'));
+  // Each workflow that starts such an agent has the command. running-a-software-workflow, which
+  // every workflow loads, does not: the session that writes the locked checks may not run it.
+  for (const file of ['software-factory/skills/workflow-write-demo-scenarios/SKILL.md',
+    'software-factory/skills/workflow-analyze-feedback/SKILL.md',
+    'software-factory/skills/workflow-plan-implementation/SKILL.md',
+    'software-factory/skills/workflow-review-verification/SKILL.md',
+    'browser-screens/skills/scripting-demos/SKILL.md']) {
+    inText(read(file), 'run `<skill folder>/checks.cjs demo surface` once',
+      'line "What a demo can show:" and the lines under it, unchanged', 'with exit 1, give none.');
+  }
+  assert.ok(!software('skills/running-a-software-workflow/SKILL.md').includes('demo surface'));
   for (const file of ['agents/scenario-writer.md', 'agents/scenario-reviewer.md',
     'agents/verification-reviewer.md', 'skills/writing-demo-scenarios/SKILL.md',
     'skills/checking-demo-scenarios/SKILL.md', 'skills/judging-criteria/SKILL.md',
