@@ -4712,11 +4712,15 @@ test('run targeted takes a test file with the name of a locked file, and compare
     ["'src/lib/linked'"], [`'${real}/src'`], ["'../app'", lib], ["'app'", path.join(real, 'src')],
     // The path counts from the working folder too, not only from the checkout of --folder.
     ["'src/app' --folder api"],
-    ["'src/lib/a.test.ts' 'src/app'"], ['src/*/a.test.ts'], ['src/app/*'],
+    ["'src/lib/a.test.ts' 'src/app'"], ['src/*/a.test.ts'], ['src/app/*'], ['src/lib/link.*'],
     ["'src/lib/gone/../a.test.ts'"], ["'src/lib/a.test.ts' -u"], ['"$X/a.test.ts"'],
     ['{src,lib}/a.test.ts'], ["'src/lib/a.test.ts'; node x.js"],
     ["'src/lib/a.test.ts' | node x.js"]]) {
     firstLine(call(`${run} ${words}`, cwd), 'Run `checks.cjs run targeted <file>` or ');
+  }
+  // A wildcard that can match no locked file and no folder above one passes.
+  for (const words of ['src/lib/b*.test.ts', 'src/l*/b[12].test.ts', 'src/lib/?']) {
+    assert.equal(call(`${run} ${words} --inputs ${inputs}`), null, words);
   }
   for (const command of [`cd src/lib && ${run} a.test.ts`, `${run.replace(' targeted', ' lint')} ` +
     "'src/lib/a.test.ts'", "npx vitest run 'src/lib/a.test.ts'"]) {
@@ -4733,6 +4737,20 @@ test('run targeted takes a test file with the name of a locked file, and compare
     assert.equal(call(`${run} 'SRC/App/(site)/A.test.ts'`), null);
     assert.equal(call(`${run} 'SRC/Lib/A.test.ts'`), null);
   }
+});
+
+test('run targeted with 40 paths and 500 locked files stays within the work limit', () => {
+  // Catches: a path that the guard resolves again for each locked file.
+  const { env, home, runFolder } = sessionSetup(() => ({}));
+  const deep = 'src/one/two/three/four/five/six';
+  const files = Array.from({ length: 500 }, (_, i) => path.join(WORK, deep, `c${i}.test.ts`));
+  const words = Array.from({ length: 40 }, (_, i) => `'${deep}/n/w${i}.test.ts'`).join(' ');
+  const call = (more) => decide({ input: bashAs(`node ${SESSION_CHECKS} run targeted ${words} ` +
+    `${more} --inputs ${path.join(home, 'inputs.json')}`, 'harness:software-developer'), env,
+  root: WORK, runFolder, script: SESSION_SCRIPT, runtime: 'claude',
+  locked: () => ({ what: 'acceptance-lock version 1', files }) });
+  assert.equal(call(`'${deep}/c7.test.ts'`), null);
+  firstLine(call(`'${deep}'`), 'Run `checks.cjs run targeted <file>` or ');
 });
 
 test('each form that the deny of an unread command names passes for the same file', () => {

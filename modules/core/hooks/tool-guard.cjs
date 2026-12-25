@@ -3177,7 +3177,7 @@ function stepsHit(all, steps, how) {
 // what targetedWords returns: a word there is compared as a path, after links, from cwd and from
 // the folder of --folder. It passes unless it leads to .qory/build/ or to a folder above it or
 // above a file of the lock. A word with a wildcard outside quotes, or with a .. after a folder
-// that does not exist, passes only as the path of a locked file.
+// that does not exist, is read as reaches reads it, unless it is the path of a locked file.
 function readShell(command, { cwd, root, lockOf, nocase, home, steps, spend, targeted = null }) {
   spend(command.length >> 10);
   const all = segments(command, cwd);
@@ -3236,16 +3236,17 @@ function readShell(command, { cwd, root, lockOf, nocase, home, steps, spend, tar
   const from = targeted && targeted.folder !== null
     ? path.join(root, '.qory', 'change-requests', targeted.folder) : cwd;
   const build = fold(path.join(root, BUILD));
+  const kept = targeted ? files.map(fold) : [];
   const passes = (word) => {
-    const at = (folder) => walkPath(joined(folder, unquote(word)));
-    if (files.some((one) => fold(one) === fold(at(from).real))) return true;
-    return !/[*?[]/.test(word.replace(QUOTED, '')) && [cwd, from].every((folder) => {
-      spend();
-      const { real: found, unsure } = at(folder);
-      const full = fold(found);
-      return !unsure && !under(full, build) && ![build, ...files.map(fold)].some((one) =>
-        one !== full && under(one, full));
+    const [own, there] = [...new Set([cwd, from])].map((folder) => {
+      spend(1 + (kept.length >> 3));
+      const { real: found, unsure } = walkPath(joined(folder, unquote(word)));
+      return { full: fold(found), unsure };
     });
+    if (kept.includes((there || own).full)) return true;
+    return !/[*?[]/.test(word.replace(QUOTED, '')) && [own, there || own].every((at) =>
+      !at.unsure && !under(at.full, build) && ![build, ...kept].some((one) =>
+        one !== at.full && under(one, at.full)));
   };
   const read = targeted === null ? readOf() : [{ text: '', cwds: [cwd, from],
     words: ['run', ...targeted.words.filter((word) => !passes(word))] }];
