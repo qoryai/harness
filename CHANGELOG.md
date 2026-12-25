@@ -2996,6 +2996,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- In Verify, the words of a criterion also count when a passed step of another demo scenario
+  shows them, when its demo evidence is of the same commit. Before, only the scenario of the
+  criterion counted, and the review lowered such a criterion to not met.
 - In Build, `checks.cjs run` does not run a check again that was green on the same state: the
   same session, checkout, commit, command, paths, build plan and lock, with no changed file. It
   prints the line of the earlier record, then "Did not run lint again on <commit>: it was green
