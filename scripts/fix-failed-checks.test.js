@@ -85,28 +85,43 @@ test('the failed checks come from the event notes, and their commands from the r
   inOrder(section('The order of the run'), 'with no open note',
     'With no build plan, the calls of step 4 run the commands of qory.yaml.',
     'start the explorer', 'the line of the open note, quoted', 'Which commands does the job of ' +
-    'each failed check of these lines run', 'For each check of the note, take from the report ' +
-    'each command that its job runs, but none that only prepares the job',
-    '`run <kind>` for `lint`, `types` or `build` of `commands`', 'Type no command of the report.',
+    'each failed check of these lines run, also inside a script', 'For each check of the note, ' +
+    'take from the report each command that its job runs, and for a script each command inside ' +
+    'it.', 'Leave out those that only prepare the job or store its results, such as an install ' +
+    'or an upload.', 'Type no command of the report.',
     'Run each call once', 'Do "A check" for each check with a red call', 'Do "A check that stays ' +
     'failing" for each other check, then do "The end".');
 });
 
-// Catches: a run whose time goes to a suite that the failed job does not run.
-test('a failed check runs the commands of its job and no other suite', () => {
-  inOrder(section('The order of the run'), 'Each has one `checks.cjs` call',
-    '`run targeted --row <n>` for a test command: the `<n>`-th `targeted` row of `## Commands`, ' +
-    'from 1, with that command, or else the row that runs the same tests.',
-    '`run targeted` with no path for `test` of `commands` on the Fast track, with no build ' +
-    'plan, or when no row fits.', 'Run no suite that the job does not run.');
+// Catches: a run whose time goes to a suite that the failed job does not run, and a Fast track
+// whose full suite runs as a row of the proposal, with the 5 minutes of the targeted checks.
+test('a command gets the call of the first line that fits, and no other call stands in for it', () => {
+  inOrder(section('The order of the run'), 'The first line that fits a command gives its calls',
+    'It is `lint`, `types` or `build` of `commands` in `qory` of `<inputs>`, or does the same ' +
+    'check: `run <kind>`.', 'On the Fast track or with no build plan, it is `test` of ' +
+    '`commands`, or runs the same tests: `run targeted` with no path.', 'It runs other tests: ' +
+    '`run targeted --row <n>`, once for each `targeted` row of `## Commands` that runs them. ' +
+    '`<n>` counts only the `targeted` rows, from 1.', 'Any other command has no call, and no ' +
+    'other call stands in for it.');
   inOrder(section('A check'), 'run the calls of the check again. When each is green',
     'its calls, and each line that its red calls printed', 'Run the calls of the check');
 });
 
-// Catches: a developer that is started for a call with no result, and then ends the check.
-test('a call at its time limit starts no developer', () => {
-  inOrder(section('The order of the run'), 'Do "A check" for each check with a red call, in the ' +
-    'order of the note, but for none with a call that stopped at its time limit.');
+// Catches: a developer that is started for a call with no result, one that is not started for a
+// failed test because a line names a limit, and a wrong number that ends the run.
+test('a call that timed out starts no developer, and a wrong number gets one more call', () => {
+  inOrder(section('The order of the run'), 'When it says that the table lacks the number, take ' +
+    'the right one from its lines, and run that call once. With any other 2 or 3, end as ' +
+    '"Failures" lists.', 'A call timed out when it exits with 1 and says that it ran past its ' +
+    'limit, or that the script stopped it before the cap of the Bash call.', 'Do "A check" for ' +
+    'each check with a red call and none that timed out, in the order of the note.',
+  'A command with no call changes nothing there: the calls alone show whether the check is ' +
+    'fixed.');
+  // The words of the two stops, as run prints them.
+  const runner = fs.readFileSync(path.join(MODULES, 'software-factory/skills',
+    'running-a-software-workflow/lib/runner.cjs'), 'utf8');
+  assert.match(runner, /`It ran past its limit of \$\{minutes\} minutes/);
+  assert.match(runner, /`The script stopped it \$\{[^}]+\} seconds before the cap of the ` \+\n\s*`Bash call/);
 });
 
 test('the rules name no forge, vendor, language or tool that runs checks', () => {
@@ -172,7 +187,8 @@ test('a check whose tests are all skipped is not fixed, and its point does not s
   inOrder(section('A check'), 'a call whose last line says "not run"', 'do "A check that stays ' +
     'failing"');
   inOrder(section('A check that stays failing'), 'or says "not run": "<Check> fails, but the ' +
-    'run could not run it."');
+    'run could not run it."', 'at least one call, and each command with only green calls: ' +
+    '"<Check> fails, but passed');
 });
 
 // A merge of the base in progress is no failed check to fix: it ends at once with a point.
@@ -202,9 +218,10 @@ test('a merge in progress and a run with no open note end with a point', () => {
   assert.equal(merging.stdout.trim(), sh('git rev-parse base').stdout.trim());
 });
 
-test('the Fast track runs its full suite, or a row of the proposal', () => {
-  assert.ok(section('The order of the run').includes('on the Fast track `## Commands` and the ' +
-    'first two lines of `## Track` of the approved proposal.'));
+test('the Fast track runs its full suite, and a row of the proposal only for other tests', () => {
+  inOrder(section('The order of the run'), 'on the Fast track `## Commands` and the first two ' +
+    'lines of `## Track` of the approved proposal.', 'On the Fast track', '`run targeted` with ' +
+    'no path.', 'It runs other tests: `run targeted --row <n>`');
 });
 
 // One attempt: the developer starts once, and a red check after it asks a member.
@@ -259,11 +276,11 @@ test('each text that a person reads is in the skill, and each point passes its c
 
 test('a check that stays failing gets the point of its case', () => {
   inOrder(section('A check that stays failing'),
-    'With no developer started, when it is not in the report, a command of its job has no call, ' +
-      'or a call stopped at its time limit or says "not run": "<Check> fails, but the run ' +
-      'could not run it."',
-    'With no developer started and each call green: "<Check> fails, but passed when the run ' +
-      'ran it."',
+    'With no developer started, when the report lacks the check, it has no call, one of its ' +
+      'commands has no call, or a call timed out or says "not run": "<Check> fails, but the ' +
+      'run could not run it."',
+    'With no developer started, at least one call, and each command with only green calls: ' +
+      '"<Check> fails, but passed when the run ran it."',
     'For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later ' +
       'check, and end as "A blocked criterion" or "A blocked answer"',
     'After the developer: "<Check> could not be fixed."',

@@ -40,20 +40,27 @@ on. The `note` names the failed checks.
    approved proposal. With no build plan, the calls of step 4 run the commands of qory.yaml.
 3. Run `notes <agent> --tree`, and start the explorer with `<inputs>`, `<folder>`, the line
    "Further repositories", the line of the open note, quoted, and the question: "Which
-   commands does the job of each failed check of these lines run, by which file and line?"
-4. For each check of the note, take from the report each command that its job runs, but none
-   that only prepares the job, such as an install. Each has one `checks.cjs` call, with
-   `--inputs <inputs>`:
-   - `run <kind>` for `lint`, `types` or `build` of `commands` in `qory` of `<inputs>`.
-   - `run targeted --row <n>` for a test command: the `<n>`-th `targeted` row of
-     `## Commands`, from 1, with that command, or else the row that runs the same tests.
-   - `run targeted` with no path for `test` of `commands` on the Fast track, with no build
-     plan, or when no row fits.
+   commands does the job of each failed check of these lines run, also inside a script, by
+   which file and line?"
+4. For each check of the note, take from the report each command that its job runs, and for a
+   script each command inside it. Leave out those that only prepare the job or store its
+   results, such as an install or an upload. The first line that fits a command gives its
+   calls of `checks.cjs`, with `--inputs <inputs>`:
+   - It is `lint`, `types` or `build` of `commands` in `qory` of `<inputs>`, or does the same
+     check: `run <kind>`.
+   - On the Fast track or with no build plan, it is `test` of `commands`, or runs the same
+     tests: `run targeted` with no path.
+   - It runs other tests: `run targeted --row <n>`, once for each `targeted` row of
+     `## Commands` that runs them. `<n>` counts only the `targeted` rows, from 1.
 
-   Run no suite that the job does not run. Type no command of the report.
-5. Run each call once. With 2 or 3, end as "Failures" lists. Do "A check" for each check with
-   a red call, in the order of the note, but for none with a call that stopped at its time
-   limit.
+   Any other command has no call, and no other call stands in for it. Type no command of the
+   report.
+5. Run each call once. When it says that the table lacks the number, take the right one from
+   its lines, and run that call once. With any other 2 or 3, end as "Failures" lists. A call
+   timed out when it exits with 1 and says that it ran past its limit, or that the script
+   stopped it before the cap of the Bash call. Do "A check" for each check with a red call and
+   none that timed out, in the order of the note. A command with no call changes nothing
+   there: the calls alone show whether the check is fixed.
 6. Do "A check that stays failing" for each other check, then do "The end".
 
 ## A check
@@ -91,11 +98,11 @@ When the checkout has a change, run
 `git stash push --include-untracked -- ':/' ':!/[.]qory/*'`. A commit of an earlier fix
 stays. Keep one point, with the check's name as `<Check>`:
 
-- With no developer started, when it is not in the report, a command of its job has no call,
-  or a call stopped at its time limit or says "not run": "<Check> fails, but the run could
-  not run it."
-- With no developer started and each call green: "<Check> fails, but passed when the run ran
-  it."
+- With no developer started, when the report lacks the check, it has no call, one of its
+  commands has no call, or a call timed out or says "not run": "<Check> fails, but the run
+  could not run it."
+- With no developer started, at least one call, and each command with only green calls:
+  "<Check> fails, but passed when the run ran it."
 - For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later
   check, and end as "A blocked criterion" or "A blocked answer" of
   `running-a-software-workflow` lists, without its `step end`.
