@@ -410,10 +410,12 @@ function keyOf(given) {
 // The script that finds the element of a target in a page: text=<words> is the innermost
 // visible element whose text contains the words, in any case and with runs of white space as
 // one space; any other target is a CSS selector, and the first visible element that it
-// matches. It scrolls the element into view, unless still is true, keeps it for FOCUSED, and
-// returns the centre of its box, null for no element, or { error } for a selector that the
-// page cannot read.
-const LOCATE = `(target, still) => {
+// matches. It keeps the element for FOCUSED, and returns the centre of its box, null for no
+// element, or { error } for a selector that the page cannot read. Unless only is true, it
+// first scrolls the element into view, and returns { why } when the centre is not the same in
+// two frames in a row, or is outside the window. An element that only an animation with no
+// end moves never stands still, so it needs no two equal frames.
+const LOCATE = `async (target, only) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
     const style = getComputedStyle(el);
@@ -435,9 +437,25 @@ const LOCATE = `(target, still) => {
   }
   if (!el) return null;
   window[Symbol.for('qory.located')] = el;
-  if (!still) el.scrollIntoView({ block: 'center', inline: 'center' });
-  const box = el.getBoundingClientRect();
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  const centre = () => {
+    const box = el.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  };
+  if (only) return centre();
+  el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  const frame = () => new Promise((done) => requestAnimationFrame(() => done(centre())));
+  const first = await frame();
+  const at = await frame();
+  if (first.x !== at.x || first.y !== at.y) {
+    const ends = document.getAnimations().filter((one) => one.playState === 'running' &&
+      one.effect && !one.effect.pseudoElement && one.effect.target &&
+      one.effect.target.contains(el)).map((one) => one.effect.getComputedTiming().endTime);
+    if (!ends.length || !ends.every((end) => end === Infinity)) {
+      return { why: 'did not stand still' };
+    }
+  }
+  return at.x >= 0 && at.y >= 0 && at.x < innerWidth && at.y < innerHeight ? at
+    : { why: 'did not come into the window' };
 }`;
 
 // The script that returns the origin of the page, whether the focus is in a frame, and
@@ -698,20 +716,28 @@ class Page {
     }
   }
 
-  // locate returns the centre of the element of target, or throws when no element shows
-  // within ms. With still true it scrolls nothing.
-  async locate(target, ms, still = false) {
-    const found = await this.poll(() => this.evaluate(
-      `(${LOCATE})(${JSON.stringify(target)}, ${still})`), ms);
+  // locate returns the centre of the element of target once it stands still in the window, or
+  // throws when it does not within ms. With only true it waits just until the element shows,
+  // and scrolls nothing.
+  async locate(target, ms, only = false) {
+    let why = null;
+    const found = await this.poll(async () => {
+      const one = await this.evaluate(`(${LOCATE})(${JSON.stringify(target)}, ${only})`);
+      why = one && one.why;
+      return why ? null : one;
+    }, ms);
     if (found && found.error) throw new Error(found.error);
-    if (!found) throw new Error(`no element of the target showed within ${ms / 1000} s`);
+    if (!found) {
+      throw new Error(`${why ? `the element of the target ${why}`
+        : 'no element of the target showed'} within ${ms / 1000} s`);
+    }
     return found;
   }
 
   // visible reports whether an element of target shows now.
   async visible(target) {
     try {
-      const found = await this.evaluate(`(${LOCATE})(${JSON.stringify(target)})`);
+      const found = await this.evaluate(`(${LOCATE})(${JSON.stringify(target)}, true)`);
       return Boolean(found && !found.error);
     } catch {
       return false;

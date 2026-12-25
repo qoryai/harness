@@ -2138,6 +2138,49 @@ test('highlightOf takes a CSS colour of 1 to 64 characters of the allowed ones, 
   }
 });
 
+test('browser: a click waits until its target stands still in the window, and clicks one that an endless animation moves', { skip: NO_BROWSER }, async () => {
+  // Catches: a click that takes the place of a target which still moves, and so misses it.
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><html style="scroll-behavior:smooth"><body style="margin:0"><style>
+      button { width: 60px; height: 30px } #far { margin: 1800px 0 }
+      @keyframes bob { 50% { transform: translateY(-20px) } }
+      #bob { animation: bob 1s infinite }
+      #panel { position: fixed; top: 60px; right: 0; width: 280px;
+        transform: translateX(100%); transition: transform .4s }</style>
+      <button id="open">open</button><button id="bob">bob</button><button id="run"
+      style="position:absolute;top:200px">run</button><button id="off"
+      style="position:absolute;left:-900px">off</button><div id="panel"><button id="in">in
+      </button></div><button id="far">far</button><script>window.hits = [];
+      for (const one of document.querySelectorAll('button')) one.onclick = () => {
+        hits.push(one.id); if (one.id === 'open') panel.style.transform = 'none'; };
+      const began = performance.now(); (function hold() { scrollTo({ top: 0,
+        behavior: 'instant' }); if (performance.now() - began < 500) requestAnimationFrame(hold);
+      })(); let x = 0; (function run() { x = (x + 7) % 600;
+        document.getElementById('run').style.left = x + 'px'; requestAnimationFrame(run); })();
+      </script></body></html>`);
+  });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = new Browser(BROWSER, { origin });
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    await page.goto(`${origin}/`);
+    for (const id of ['far', 'open', 'in', 'bob']) await page.click(`#${id}`, 3000);
+    assert.deepEqual(await page.evaluate('hits'), ['far', 'open', 'in', 'bob']);
+    await assert.rejects(page.click('#run', 500),
+      { message: 'the element of the target did not stand still within 0.5 s' });
+    await assert.rejects(page.click('#off', 500),
+      { message: 'the element of the target did not come into the window within 0.5 s' });
+    assert.equal(await page.evaluate('hits.length'), 4);
+  } finally {
+    await browser.stop();
+    server.close();
+  }
+});
+
 test('a page with marks draws the cursor and a ring at a click, which take no click and show in no picture', { skip: NO_BROWSER }, async () => {
   // Catches: marks that catch the click, move the page, reach a check's selector or text, show
   // in a picture for a check, or take a colour that the browser does not read.

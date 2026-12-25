@@ -425,7 +425,7 @@ file (`skills/running-a-software-workflow/verbs/film.cjs:1166-1207`). In `record
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:453-528`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:471-546`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
@@ -777,7 +777,7 @@ below the window, with the images that a page loads only near the window: before
 picture, `film pages` scrolls to the end of the page and back, and waits for the images that
 still load. The scroll goes on as images make the page longer, to at most 4 times its first
 height. The pictures of a call share 54 s for that, and an image with no answer by then
-stays blank (`skills/running-a-software-workflow/lib/browser.cjs:830-885`,
+stays blank (`skills/running-a-software-workflow/lib/browser.cjs:856-911`,
 `skills/running-a-software-workflow/lib/budget.cjs:34-38`). A page has 120 s to answer and
 load, as has each `open` of a demo script or a sign-in, because a dev server may build a
 page on its first request (`skills/running-a-software-workflow/lib/browser.cjs:37-39`).

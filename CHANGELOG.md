@@ -4938,6 +4938,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A click and a type of a demo script and of a sign-in reach their target on a page with
+  smooth scrolling, on a page that scrolls by itself after its load, and in a panel that
+  slides in. The action goes once the target stands still in the window, and fails with the
+  reason when it does not in the time of the action. Before, the click took the place that
+  the target had while it moved, missed it, and passed.
 - After more than one Build run, the walkthrough covers the whole change of the work branch.
   `files` lists the change from `qory.branch_base` to HEAD for every work item, and reads no
   `pull-request`, so a merge of the base adds no file of the base. With no `branch_base`, it
