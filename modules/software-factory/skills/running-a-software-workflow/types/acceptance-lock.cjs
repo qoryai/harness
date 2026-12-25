@@ -917,7 +917,7 @@ module.exports = (lib) => {
   function gate(data, root, io) {
     if (!isObject(data) || !Array.isArray(data.checks)) return [];
     const state = branches.branchState(io, 'lock');
-    const off = state !== null && !state.onBase;
+    const off = branches.offBase(state);
     const context = new Context(root, 'check', io.home);
     context.requireIndex('acceptance-lock');
     const last = newestOf(history(context, JSON.stringify(data)).all);
@@ -1087,7 +1087,7 @@ module.exports = (lib) => {
         old.criterion === check.criterion && old.command !== check.command && keeps(old, check)));
     if (!changed.length) return [];
     const state = branches.branchState(io, 'lock');
-    if (state !== null && !state.onBase) {
+    if (branches.offBase(state)) {
       for (const check of changed) {
         delete check.failed_with;
         delete check.already_met;
