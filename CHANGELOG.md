@@ -4982,7 +4982,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   was loading. When the app was loading for most of a film that ran past its limit, the line
   says to make the app load faster, and the session reports a setup fault. Before, it said to
   shorten the script.
-||||||| 88fc7d01
 - The tool guard lets `checks.cjs run targeted` run a test file that has the same file name as
   a locked check in another folder. Before, it compared file names, so a developer could not
   run such a new test, and the session ran the whole test suite in its place or left the test
