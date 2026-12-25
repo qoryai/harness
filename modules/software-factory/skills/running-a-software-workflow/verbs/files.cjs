@@ -1,26 +1,23 @@
-// files: writes .reports/changed-files.json, the list of the files that the change of a Build run
-// changed, which the check of the walkthrough reads. files pulls the newest pull-request version
-// of the run, takes its `base` and `head`, and reads `git diff --name-status` and `--numstat`
-// from base to head, with renames found (-M) and .qory left out, as the verb diff leaves it
-// out. A work item that was taken in from a change request has no pull-request version: when the
-// working folder is the folder of that change request in qory.change_requests, base is
-// qory.branch_base, where the branch of the change request meets its base_ref, as qory
-// computed it before the session, and head is HEAD. git merge-base cannot find it here: the
-// checkout has no history. The record has { base, head, changed_lines, files }, and each file
-// has { path, status, old_path, similarity, generated, binary, added, deleted }. status is A, M,
-// D or R (a change of type counts as M). similarity is the percent that git reports for a
-// rename, else null. generated is true when .gitattributes of head marks the path
-// linguist-generated, read from the commit, so that a file of the working folder changes no
-// mark. A binary file has 0 added and 0 deleted lines, and changed_lines is the sum of added and
-// deleted lines.
+// files: writes .reports/changed-files.json, the list of the files that the work branch changed,
+// which the writer and the reviewer of the walkthrough read. files reads `git diff
+// --name-status` and `--numstat` from base to head, with renames found (-M) and .qory left out,
+// as the verb diff leaves it out. base is qory.branch_base, the commit where the work branch was
+// cut, or after a merge of the base the merged commit, as qory computed it before the session.
+// So the list has the change of every Build run, and no file that only a merge of the base
+// brought. head is HEAD, the commit that matrix verifies and where the verb diff ends. With no
+// branch_base, files writes no list.
+// The record has { base, head, changed_lines, files }, and each file has { path, status,
+// old_path, similarity, generated, binary, added, deleted }. status is A, M, D or R (a change of
+// type counts as M). similarity is the percent that git reports for a rename, else null.
+// generated is true when .gitattributes of head marks the path linguist-generated, read from the
+// commit, so that a file of the working folder changes no mark. A binary file has 0 added and 0
+// deleted lines, and changed_lines is the sum of added and deleted lines.
 // A run whose qory.change_requests lists a folder other than the working folder,
 // .qory/change-requests/<name>, changed that folder too: files lists its changes from the
 // branch_base of its entry, where its branch meets its base branch, to its HEAD, each path and
 // old_path as "<name>: <path>", the form of a file of another folder, and the record has
 // folders, one { name, folder, base, head } for each such folder. changed_lines counts every
 // folder. A run with no such folder has no member folders.
-// shortcut: after more than one Build run, pull-request.base is the start of the last run, until
-// the ledger base reaches Verify.
 'use strict';
 
 const path = require('node:path');
@@ -31,15 +28,14 @@ const { CHANGED } = require('../types/walkthrough.cjs');
 const STATUS = { A: 'A', M: 'M', D: 'D', T: 'M', R: 'R' };
 
 module.exports = (lib) => {
-  const { Context, Missing, artifactFolder, isObject, parseJson, plural, writeJson } = lib;
-  const { pull } = lib.lockReader;
+  const { Missing, artifactFolder, plural, writeJson } = lib;
   const starts = require('../lib/start.cjs')(lib);
 
-  // present returns commit, or throws Missing when the checkout lacks it: name is base or head,
-  // and folder the folder of the checkout, null for the working folder.
-  function present(io, top, name, commit, folder = null) {
+  // present returns commit, the base, or throws Missing when the checkout lacks it: folder is the
+  // folder of the checkout, null for the working folder.
+  function present(io, top, commit, folder = null) {
     if (!git.resolve(top, io.env, commit)) {
-      throw new Missing(`Give ${folder || 'the checkout'} the ${name} commit ` +
+      throw new Missing(`Give ${folder || 'the checkout'} the base commit ` +
         `${commit.slice(0, 12)}, then run files again.\nThe checkout has no such commit.`);
     }
     return commit;
@@ -62,48 +58,19 @@ module.exports = (lib) => {
         throw new Missing('Start the run again from the work item.',
           [`The checkout ${folder} has no commit.`]);
       }
-      return { name, folder, top: dir, base: present(io, dir, 'base', branchBase.commit, folder),
-        head };
+      return { name, folder, top: dir, base: present(io, dir, branchBase.commit, folder), head };
     });
   }
 
-  // requested returns { base, head } of the change request whose branch the working folder is
-  // on, or null for a run with none.
-  function requested(io, top) {
-    if (!starts.homeQory(io, 'files')) return null;
-    const { source, branchBase } = starts.homeStart(io, undefined, undefined, 'files').start;
-    if (!source) return null;
+  // endpoints returns { base, head } of the working folder: branch_base and HEAD.
+  function endpoints(io, top) {
+    const { branchBase } = starts.homeStart(io, undefined, undefined, 'files').start;
     if (!branchBase) {
-      throw new Missing('Write no walkthrough: the change request has no known start commit.',
+      throw new Missing('Write no walkthrough: the change has no known start commit.',
         ['inputs.json has no member qory.branch_base: the branch meets its base branch at no ' +
           'commit or at several, or qory could not read where.']);
     }
-    return { base: present(io, top, 'base', branchBase.commit), head: git.head(top, io.env) };
-  }
-
-  // endpoints returns { base, head } of requested, else of the newest pull-request version of
-  // the run, the address paths of its base and head, both checked against the checkout.
-  function endpoints(io, top) {
-    const change = requested(io, top);
-    if (change) return change;
-    const context = new Context(pull(io, 'pull-request', null, 'files'), 'check', io.home);
-    const newest = context.newest('pull-request', 'pull-request.json');
-    if (!newest) {
-      throw new Missing('Run files after Build pushed its pull request.\nThe run has no ' +
-        'pull-request version.');
-    }
-    const data = parseJson(newest.text, `pull-request version ${newest.number}`);
-    const found = {};
-    for (const name of ['base', 'head']) {
-      const address = isObject(data) && isObject(data[name]) ? data[name].address : undefined;
-      const value = isObject(address) ? address.path : undefined;
-      if (typeof value !== 'string' || !git.COMMIT.test(value)) {
-        throw new Missing(`Run files after Build pushed its pull request.\npull-request ` +
-          `version ${newest.number} has no full ${name} commit.`);
-      }
-      found[name] = present(io, top, name, value);
-    }
-    return found;
+    return { base: present(io, top, branchBase.commit), head: git.head(top, io.env) };
   }
 
   // entries reads the output of git -z, as git.names reads it, and refuses a path that is no

@@ -103,8 +103,3 @@ and the removal is the write after the findings of round 2.
   each sentence that a finding shows to be false, unchecked or of no help to the person.
 - If `check walkthrough` is still red after the removal, the session pushes no walkthrough,
   and the run ends as it would have ended without the walkthrough.
-
-## Limits of this version
-
-- shortcut: after more than one Build run, the list covers the last run only; replace it
-  when the ledger base reaches Verify.
