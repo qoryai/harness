@@ -437,11 +437,10 @@ function keyOf(given) {
 // element meanwhile, as a list that renders on scroll does, it finds the target again. With
 // click true, it returns the point nearest the centre where a click reaches the element, or
 // { covered, label } with the tag and the text of what is over it. A click reaches the element
-// also on the link, button or label that it is in, on the control of that label, on a box
-// around it that takes the click in its place, and, for an element in no link, button or
-// label, on a control over it in the same positioned box, such as the link that covers a card.
-// It reaches a field also on what the widget of the field draws over it, which is in no
-// control and in a box of about the size of the field.
+// also on the link, button or label that it is in, on the control of that label, and, for an
+// element in none of these, on a control over it in the same positioned box, such as the link
+// that covers a card. It reaches a field also on what the widget of the field draws over it,
+// which is in no control and in a box of about the size of the field.
 const LOCATE = `async (target, only, click) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
@@ -500,8 +499,7 @@ const LOCATE = `async (target, only, click) => {
     .filter((spot) => spot.hit);
   const takes = getComputedStyle(el).pointerEvents !== 'none' && !el.closest('[inert]');
   const free = spots.find(({ hit }) => parts.some((one) => one.contains(hit))) ||
-    (!el.closest('[inert]') && spots.find(({ hit }) => hit.contains(el) &&
-      hit !== document.body && hit !== document.documentElement)) ||
+    (takes && spots.find(({ hit }) => hit.contains(el))) ||
     (own === el && !el.matches(control) && spots.find(({ hit }) => {
       const over = hit.closest(control);
       const card = over && over.offsetParent;

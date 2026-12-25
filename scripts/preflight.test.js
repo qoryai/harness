@@ -2428,7 +2428,8 @@ test('browser: a click waits until its target is not covered, and else names wha
       <div class="box"><x-button id="host"></x-button></div>
       <div class="box"><input id="pick" style="width:290px;opacity:0"><span class="over">Alpha
         </span></div>
-      <div class="box" id="around"><b id="through" style="pointer-events:none">go</b></div>
+      <div class="box"><div id="menu" style="position:absolute;opacity:0;pointer-events:none">
+        <button id="delete">delete</button></div></div>
       <iframe id="frame" srcdoc="<body>frame"></iframe>
       <div class="box"><button id="under">under</button><input class="over" value="typed words">
         </div></main>
@@ -2456,8 +2457,13 @@ test('browser: a click waits until its target is not covered, and else names wha
     await page.evaluate('pick.nextSibling.onclick = () => pick.focus()');
     await page.type('#pick', 'Be', 3000);
     assert.equal(await page.evaluate('pick.value'), 'Be');
-    await page.click('#through', 3000);
-    assert.equal(await page.evaluate('hits.pop()'), 'around');
+    // A closed menu takes no click, and one that opens late gets the click once it is open.
+    await assert.rejects(page.click('#delete', 500), { message:
+      'the element of the target took no click within 0.5 s' });
+    await page.evaluate(`void setTimeout(() => { menu.style.opacity = 1;
+      menu.style.pointerEvents = 'auto'; }, 1500)`);
+    await page.click('#delete', 5000);
+    assert.equal(await page.evaluate('hits.pop()'), 'delete');
     for (const checked of [true, false]) {
       await page.click(checked ? '#check' : 'text=On', 3000);
       assert.equal(await page.evaluate('check.checked'), checked);
