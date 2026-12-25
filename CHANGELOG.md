@@ -3918,6 +3918,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - `.github/workflows/check.yml` builds qory at main's commit `b49421da`. Its compose
   stops with exit status 2 on a module that ships `qory-harness-home` under
   `files/<runtime>/`, for every runtime, so no such file gets into the harness home.
+- `.github/workflows/check.yml` builds qory at `aec3f351`, in place of `a0c4022d`: its
+  verification format takes `look_at`, what a person looks at before they accept the work.
 - `.github/workflows/check.yml` builds qory at `a0c4022d`, in place of `9f95c915`. At that
   commit, qory's fault schema takes `module`, its acceptance criteria schema allows the
   check `Person`, and qory sets Claude Code's `BASH_MAX_TIMEOUT_MS` to 3600000.
