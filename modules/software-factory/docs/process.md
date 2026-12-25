@@ -46,7 +46,11 @@ Resolve conflicts, Analyze feedback and Fix failed checks each have one stage wi
 workflow, no loop, the gate `none` and `shared_run: true`. Resolve conflicts and Fix failed
 checks have no `then`, so they move no stage of Deliver. `fix-failed-checks` takes the
 newest `change.checks_failed` note of `<qory> work-item show`, and works on it only while
-its `event.key` is the head commit of `.` at the start of the session.
+its `event.key` is the head commit of `.` at the start of the session. When that note has
+`event.failed_checks`, `checks.cjs logs` writes the end of each failed job's log to
+`.reports/failed-checks/<n>.log` of the artifact folder. A test that a log names as failed and
+that passes in the run depends on timing or order: the developer makes it fail on purpose
+before the repair, and its file must then pass ten times.
 
 ### The start of a change request
 

@@ -13385,6 +13385,12 @@ test('run in a Build session: a green run of one row counts for that row, never 
   assert.equal(run(['targeted']).ran, 0);
 });
 
+// Catches: ten runs of a test that fails at times, of which nine print the first green.
+test('run in fix-failed-checks: a green test file runs again at each call', () => {
+  const run = buildSession(countedCheckout(), { workflow: { name: 'fix-failed-checks' } });
+  for (let at = 0; at < 3; at += 1) assert.equal(run(A_TEST).ran, 1);
+});
+
 test('run in a Build session: the first check of a session installs before it compares', () => {
   // Catches: a check that counts although its own call installs again, and an install that is
   // newer than the check it ran for, so that the check runs twice.

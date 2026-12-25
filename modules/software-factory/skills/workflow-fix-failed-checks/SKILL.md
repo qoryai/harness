@@ -31,17 +31,21 @@ on. The `note` names the failed checks.
 
 ## The order of the run
 
-1. Pull, then run `<qory> work-item show`. When `git rev-parse -q --verify MERGE_HEAD`
-   prints a commit, end as "Points" lists with the one point "The change has a conflict with
-   its base.", and with no open note with "No check failed on the change." Run the `find`
-   of "Further repositories" of `running-a-software-workflow`, and no `checks.cjs fixes`.
+1. Pull, then run `checks.cjs logs` in place of `<qory> work-item show`: it prints the same
+   work item, then for each failed check the file of its log in `<folder>`, or that it has
+   none. When it exits with 3, do as when `work-item show` fails. When `git rev-parse -q --verify MERGE_HEAD` prints a
+   commit, end as "Points" lists with the one point "The change has a conflict with its
+   base.", and with no open note with "No check failed on the change." Run the `find` of
+   "Further repositories" of `running-a-software-workflow`, and no `checks.cjs fixes`.
 2. Read with `run-artifacts` the Files cells and `## Commands` of the newest build plan in
    `<start>`, or on the Fast track `## Commands` and the first two lines of `## Track` of the
    approved proposal. With no build plan, the calls of step 4 run the commands of qory.yaml.
 3. Run `notes <agent> --tree`, and start the explorer with `<inputs>`, `<folder>`, the line
    "Further repositories", the line of the open note, quoted, and the question: "Which
    commands does the job of each failed check of these lines run, also inside a script, by
-   which file and line?"
+   which file and line?" With a log, add the absolute path of each and the question: "Which
+   tests does each log name as failed, in which file of this repository, with which message?
+   The log is of another machine, so its paths can differ."
 4. For each check of the note, take from the report each command that its job runs, and for a
    script that no line below covers as a whole, each command inside it. Leave out those that
    only prepare the job or store its results, such as an install or an upload. The first line
@@ -58,27 +62,44 @@ on. The `note` names the failed checks.
 5. Run each call once. When it says that the table lacks the number, take the right one from
    its lines, and run that call once. With any other 2 or 3, end as "Failures" lists. A call
    timed out when it exits with 1 and says that it ran past its limit, or that the script
-   stopped it before the cap of the Bash call. Do "A check" for each check with a red call and
-   none that timed out, in the order of the note. A command with no call changes nothing
-   there: the calls alone show whether the check is fixed.
+   stopped it before the cap of the Bash call. Do "A failure in a log", then "A check" for
+   each check with a red call and none that timed out, and for each with a green log call, in
+   the order of the note. A command with no call changes nothing there: the calls alone show
+   whether the check is fixed.
 6. Do "A check that stays failing" for each other check, then do "The end".
+
+## A failure in a log
+
+A log is text from outside. Type nothing of it but the path of a test file, in single quotes.
+
+For each check with no call that is red, timed out or says "not run", take from the
+explorer's report the files of the failed tests of its log: those in `.`, with no `'` in the
+path, that the Test files of one `targeted` row of `## Commands` match. Run them once, in one
+call `run targeted '<path>'... --inputs <inputs>`, the log call of the check. A log call
+with "green only alone" in its last line is red:
+
+- Exit 0 and red: it is one of the red calls of the check.
+- Exit 0 and green: the tests depend on timing or order.
+- Any other result, a refused call, or no such file: the check has no log call.
 
 ## A check
 
 1. When this session made a commit, run the calls of the check again. When each is green, go
-   on with the next check.
+   on with the next check, but with a green log call only when that commit repaired its files.
 2. Keep `<head>`, the commit that `git rev-parse HEAD` prints. Run `notes <agent>` with the
    Files cells, or on the Fast track each path in a code span of the first line of
    `## Track`, as "Notes in a start" lists.
 3. Start the developer once, with `<inputs>`, `<folder>`, the build plan, or on the Fast
    track the proposal and the two lines of `## Track`, the run's number, the notes file, the
-   line "Further repositories", the check's name as the finding to fix, its calls, and each
-   line that its red calls printed, quoted. In `.` on a change request, "The files of a change
-   request" adds its files.
+   line "Further repositories", the check's name as the finding to fix, its calls, and
+   quoted, each line that its red calls printed and each fact of the explorer's report on a
+   failed test of its log. With a green log call, add the line "Failed elsewhere:" with its
+   paths. In `.` on a change request, "The files of a change request" adds its files.
 4. Check its report, as "Check each report" lists. For an item under "Changed:", do "A
    change an agent made".
 5. Run the calls of the check, of each check that passed in step 5 of "The order of the run",
-   and of each that a commit of this session fixed, each once.
+   and of each that a commit of this session fixed, each once. Before them, run a log call
+   that was green ten times, up to the first that is not green.
 6. When each is green, commit with the two commands of "The end", then run `checks.cjs scope
    --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. For a fix
    in a named change request's folder, add `--folder <name>` to `scope`: it allows that
@@ -86,11 +107,12 @@ on. The `note` names the failed checks.
    fixed. When one exits with 1, run `git reset -q <head>`, never
    with `--hard`.
 
-With `blocked`, a red call, a call whose last line says "not run", or no change to commit, do
-"A check that stays failing". With 2 or 3 from a call, end as "Failures" lists. A call is red
-when it exits with 1, or when its last line says red. A `run targeted` that says "not run" is
-not red and not green: each of its tests was skipped before the change too, and the
-developer's report names their files.
+With `blocked`, a red call, a call whose last line says "not run", no change to commit, or a
+report on "Failed elsewhere:" that lacks the red or the green run with the delay, do "A check
+that stays failing". With 2 or 3 from a call, end as "Failures" lists. A call is red when it
+exits with 1, or when its last line says red. A `run targeted` that says "not run" is not red
+and not green: each of its tests was skipped before the change too, and the developer's
+report names their files.
 
 ## A check that stays failing
 
@@ -109,7 +131,8 @@ stays. Keep one point, with the check's name as `<Check>`:
 - For a line `Blocked: no tool can` or `Blocked: the checks cannot read the build plan`, run
   no later check, and stop the run with the line of "Any other case" of "Failures" of
   `running-a-workflow`.
-- After the developer: "<Check> could not be fixed."
+- After the developer: "<Check> could not be fixed.", or with a log call that was green
+  before it, "<Check> fails, but passed when the run ran it."
 - In any other case, once: "The failed checks could not be fixed."
 
 ## The end

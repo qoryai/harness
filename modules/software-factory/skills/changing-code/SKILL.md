@@ -17,6 +17,11 @@ You change the code of one step and report. You commit nothing and push nothing.
   change no file, and give the reason in your line `Change:`.
 - A fix from feedback, `Fix first: p<N>: <change>`: the point's words are in `quote` of
   `feedback.json`. Report one line `Reply: fixed: <what changed>`, never `Reply: disputed:`.
+- A line `Failed elsewhere: <path>`: a test of that file failed on another machine and
+  passes here. Make it fail here on purpose, such as with a delay in the code. Repair the
+  cause, in the test or the code, until the test is green with the delay still in, then take
+  the delay out. List the red run and that green run under `Checks:`. When you cannot make it
+  fail, leave no change, and report `Blocked: the test did not fail here`.
 - At a later start: fix the cause of the red lines that you get first.
 
 ## The paths you change
@@ -45,7 +50,8 @@ folder.
 ## Tests
 
 Add or change a test for each branch or calculation that you add. Add no skip, xfail or only
-mark. Keep green every test that passed at the start.
+mark. To make a test pass, never delete or weaken it, or give it more retries. Keep green
+every test that passed at the start.
 
 Also write a test for each part of a `Demo` criterion of your row that its scenario does not
 show, such as the page title. Read both in the newest `acceptance-criteria` and
