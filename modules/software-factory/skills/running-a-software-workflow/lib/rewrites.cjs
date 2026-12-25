@@ -74,13 +74,19 @@ const CALL = /^run-locked-[1-9][0-9]*\.json$/;
 // A run id that names a folder.
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
+// numberOf returns QORY_SESSION of env, the number of the session in the run, or null when it is
+// unset or not a whole number from 1 to 999999.
+function numberOf(env) {
+  const { QORY_SESSION: number } = env;
+  return typeof number === 'string' && SESSION.test(number) ? number : null;
+}
+
 // folderOf returns the folder of the records of the run and the session of env under root, or
 // null with no QORY_RUN_ID that names a folder.
 function folderOf(root, env) {
-  const { QORY_RUN_ID: run, QORY_SESSION: number } = env || process.env;
+  const { QORY_RUN_ID: run } = env || process.env;
   if (typeof run !== 'string' || !RUN.test(run)) return null;
-  return path.join(root, FOLDER, run, typeof number === 'string' && SESSION.test(number) ? number
-    : '0');
+  return path.join(root, FOLDER, run, numberOf(env || process.env) || '0');
 }
 
 // sessionOf returns "<run>/<session>" of env, the last two folders of folderOf, or null with no
@@ -541,6 +547,6 @@ module.exports = (lib) => {
 
   return { record, causes, recordInput, checking, idsIn, openIds, pointIds, openCauses,
     pointCauses, feedbackCauses, lockedChecks, unfinished, unfinishedLine, inputIds, sessionOf,
-    recordCall, recordReview, reviewIds, calls };
+    numberOf, recordCall, recordReview, reviewIds, calls };
 };
 Object.assign(module.exports, { FOLDER });

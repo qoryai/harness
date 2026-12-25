@@ -85,6 +85,10 @@ with "A new check must fail a test before the build."
    artifact folder. A review session runs no `probe` and no `run` but `run locked`.
 7. In Build, the session runs `run locked`, as an early warning.
 
+In Build, a last line of any kind of `run` that starts with "Did not run", such as "Did not run
+lint again on <commit>: it was green at 22:07, and no file changed since.", counts as green, and
+"Ran no check, so nothing passed or failed." does not.
+
 The targeted commands come from the newest version of `build-plan` that qory pulled at the
 start of the run. `run lint`, `run types` and `run build` run the command that `commands` of
 the repository's `qory.yaml` sets for the kind, which qory passes in `inputs.json`. With
@@ -233,7 +237,7 @@ there too does not make the run red. The run then prints a line such as "Name th
 your report: 31 tests are skipped, as on the start commit.", with the files below it: quote
 the line and each file under `Checks:` of your report.
 
-When every test of the run was skipped there too, the last line says "not run". Such a run is
+When every test of the run was skipped there too, the last line says ": not run". Such a run is
 not green and not red: a step may end on it only with those files in the report. A skipped
 test of a locked check, of a probe or of a new check of the step `checks` is always red.
 

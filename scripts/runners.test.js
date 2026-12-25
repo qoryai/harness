@@ -254,7 +254,7 @@ const OUTSIDE = composed.compose(path.join(tmp, 'outside-home'));
 // else from OUTSIDE, whose home has no inputs.json; plugin gives
 // another plugin folder. The call itself gets DECOY as QORY_HARNESS_HOME.
 function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/artifacts'], capMs,
-  proc, plugin } = {}) {
+  proc, plugin, everySkip } = {}) {
   let out = '';
   let err = '';
   const first = watch();
@@ -269,6 +269,8 @@ function call(dir, argv, { env = {}, minuteMs, cwd = dir, artifacts = ['.qory/ar
     minuteMs,
     // A folder in place of /proc, the process table that the supervisor reads.
     proc,
+    // The mark of a call from lock.
+    everySkip,
     // A short cap of the Bash call, counted from now, in place of 60 minutes from the start
     // of the process.
     ...(capMs === undefined ? {} : { capMs, callStart: Date.now() }),
@@ -4125,8 +4127,9 @@ function lockedCheckout(more = {}, plan = PLAN()) {
 }
 
 // fetchHome returns { plugin, inputs, env, fetched } of the home of a run, whose inputs.json,
-// at inputs, has the members of data and qory.fetch: a command that adds the folder it runs in
-// to the file fetched. env has a new HOME, where the marker of the fetch goes.
+// at inputs, has the members of data and, when data has none, qory.fetch: a command that adds
+// the folder it runs in to the file fetched. env has a new HOME, where the marker of the fetch
+// goes.
 function fetchHome(data = { qory: {} }) {
   const home = fs.mkdtempSync(path.join(tmp, 'fetch-home-'));
   const plugin = composed.compose(home);
@@ -4134,8 +4137,8 @@ function fetchHome(data = { qory: {} }) {
   const fetched = path.join(home, 'fetched.txt');
   const code = `require('fs').appendFileSync(${JSON.stringify(fetched)}, process.cwd() + '\\n')`;
   composed.writeInputs(inputs, { ...data, qory: { run_id: 'run_1', harness_extensions: {},
-    start_commits: [], start_artifacts: '', ...data.qory,
-    fetch: [`${process.execPath} -e ${JSON.stringify(code)}`] } });
+    start_commits: [], start_artifacts: '',
+    fetch: [`${process.execPath} -e ${JSON.stringify(code)}`], ...data.qory } });
   return { plugin, inputs, env: { HOME: fs.mkdtempSync(path.join(tmp, 'home-')) }, fetched };
 }
 
@@ -13239,6 +13242,382 @@ test('run targeted and run locked put back a file that a test changes', () => {
   assert.ok(locked.lines.includes(line), locked.out);
   assert.equal(lastRecord(dir).checks[0].state, 'green');
   assert.equal(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), 'one\n');
+});
+
+// ---- a green check runs once per state -------------------------------------------------------
+
+// countedCheckout returns a checkout whose lint, types, build and targeted commands, and the
+// locked checks of ac-1 and ac-2, are tool/count.js: it adds its arguments to the file ran in
+// the folder .qory, then runs tool/runner.js for tests, or exits 2 with FAKE_RED. With
+// FAKE_LEAVE it writes that file first, and with FAKE_REMOVE it removes that file.
+function countedCheckout() {
+  const row = '| targeted | `node tool/count.js tests` | `**` | `out/junit.xml` | junit | none | x |';
+  const locked = (at) => ({ criterion: `ac-${at}`, path: `tests/ac${at}.test.js`,
+    command: `node tool/count.js tests tests/ac${at}.test.js` });
+  const dir = lockedCheckout({ checks: [locked(1), locked(2)] }, PLAN({ targeted: row }));
+  commitFiles(dir, 'count', { '.gitignore': '.qory/\ncache/\n', 'tool/count.js': `
+const fs = require('fs');
+const [kind] = process.argv.splice(2, 1);
+fs.appendFileSync(${JSON.stringify(path.join(dir, '.qory/ran'))}, kind + '\\n');
+if (process.env.FAKE_LEAVE) fs.writeFileSync(process.env.FAKE_LEAVE, 'left\\n');
+if (process.env.FAKE_REMOVE) fs.rmSync(process.env.FAKE_REMOVE);
+process.argv = process.argv.filter((one) => one !== 'tests');
+if (kind === 'tests') require('./runner.js');
+else process.exitCode = process.env.FAKE_RED ? 2 : 0;
+` });
+  return dir;
+}
+
+// The commands of qory.yaml in the inputs of a counted checkout.
+const COUNTED = Object.fromEntries(['lint', 'types', 'build']
+  .map((kind) => [kind, `node tool/count.js ${kind}`]));
+
+// buildSession returns run(argv, options), a call in session 1 of a run in dir, a counted
+// checkout, which exits with exits, 0 by default, and returns the result with ran, the number of
+// commands that it ran.
+// qory has further members of qory in inputs.json, and home is the HOME of an earlier session.
+function buildSession(dir, qory = {}, home = undefined) {
+  const made = verifyRun(dir, { steps: false });
+  const data = JSON.parse(fs.readFileSync(path.join(made.home, 'inputs.json'), 'utf8'));
+  const session = fetchHome({ qory: { ...data.qory, commands: COUNTED,
+    workflow: { name: 'implement-plan' }, ...qory } });
+  const env = { ...made.env, ...session.env, ...(home ? { HOME: home } : {}), QORY_SESSION: '1',
+    QORY_HARNESS_HOME: path.dirname(session.inputs) };
+  const count = () => (fs.existsSync(path.join(dir, '.qory/ran'))
+    ? fs.readFileSync(path.join(dir, '.qory/ran'), 'utf8').split('\n').length - 1 : 0);
+  const run = (argv, { env: more = {}, exits = 0, ...options } = {}) => {
+    const before = count();
+    const got = call(options.cwd || dir, ['run', ...argv, '--inputs', session.inputs],
+      { ...options, env: { ...env, ...more } });
+    assert.equal(got.status, exits, got.out + got.err);
+    return { ...got, ran: count() - before };
+  };
+  return Object.assign(run, { home: env.HOME });
+}
+
+const A_TEST = ['targeted', 'tests/a.test.js'];
+// Each kind of check, with the number of commands of a run.
+const EACH_KIND = [[A_TEST, 1], [['lint'], 1], [['types'], 1], [['build'], 1],
+  [['locked', 'ac-1'], 1], [['locked'], 2]];
+
+// green asserts that run runs each check of list, that it is green, and that the same call then
+// runs no command.
+function green(run, list = [A_TEST, ['lint'], ['locked', 'ac-1']]) {
+  for (const argv of list) {
+    run(argv);
+    assert.equal(run(argv).ran, 0, argv.join(' '));
+  }
+}
+
+test('run in a Build session: a check that is green on the same state does not run again', () => {
+  // Catches: each check run by the developer, then again by the session, with no change between.
+  for (const name of ['implement-plan', 'implement-fast-track']) {
+    const dir = countedCheckout();
+    const run = buildSession(dir, { workflow: { name } });
+    const commit = sh(dir, 'rev-parse', 'HEAD').slice(0, 12);
+    for (const [argv, commands] of EACH_KIND) {
+      const [what, were] = argv.join() === 'locked' ? ['the locked checks', 'they were']
+        : [argv === A_TEST ? 'targeted' : argv.join(' '), 'it was'];
+      const first = run(argv);
+      assert.equal(first.ran, commands, first.out);
+      const kept = records(dir);
+      const again = run(argv);
+      assert.equal(again.ran, 0, again.out);
+      assert.deepEqual(again.lines, [
+        `The output and the record are in .reports/runs/, as ${kept.at(-1).id}.`,
+        `Did not run ${what} again on ${commit}: ${were} green at ` +
+        `${kept.at(-1).at.slice(11, 16)}, and no file changed since.`]);
+      assert.deepEqual(records(dir), kept);
+    }
+    // A file that git ignores is not seen.
+    write(dir, 'cache/x', 'x\n');
+    assert.equal(run(['locked', 'ac-1', 'ac-2']).ran, 0);
+  }
+});
+
+test('run in a Build session: the first check of a session installs before it compares', () => {
+  // Catches: a check that counts although its own call installs again, and an install that is
+  // newer than the check it ran for, so that the check runs twice.
+  const dir = countedCheckout();
+  const install = { install: 'node tool/count.js install' };
+  const first = buildSession(dir, install);
+  assert.equal(first(['lint']).ran, 2);
+  assert.equal(first(['lint']).ran, 0);
+  const second = buildSession(dir, install);
+  assert.equal(second(['lint']).ran, 2);
+  assert.equal(second(['lint']).ran, 0);
+  // The fetch comes with the first tests, and may change what lint reads.
+  assert.equal(second(A_TEST).ran, 1);
+  assert.equal(second(['lint']).ran, 1);
+  green(buildSession(dir), [['locked', 'ac-1']]);
+});
+
+test('run in a Build session: each session of a run runs each check once', () => {
+  // Catches: a session in a new container that counts the green of an earlier session.
+  const list = [['lint'], ['types'], ['build'], A_TEST, ['locked', 'ac-1']];
+  for (const more of [{}, { fetch: undefined }]) {
+    const dir = countedCheckout();
+    for (const number of ['1', '2']) {
+      const run = buildSession(dir, more);
+      const env = { QORY_SESSION: number };
+      for (const argv of list) assert.equal(run(argv, { env }).ran, 1, argv.join(' '));
+      for (const argv of list.slice(3)) assert.equal(run(argv, { env }).ran, 0, argv.join(' '));
+      // The fetch of the first tests ended the rule for the checks before it.
+      for (const argv of list.slice(0, 3)) {
+        assert.equal(run(argv, { env }).ran, 'fetch' in more ? 0 : 1, argv.join(' '));
+      }
+    }
+    assert.equal(records(dir).some((one) => one.verb === 'fetch'), !('fetch' in more));
+  }
+  // With no valid number, no session is known.
+  const run = buildSession(countedCheckout(), { fetch: undefined });
+  for (const number of [undefined, '', '0', 'x']) {
+    for (const argv of [['lint'], ['lint'], ['locked', 'ac-1'], ['locked', 'ac-1']]) {
+      assert.equal(run(argv, { env: { QORY_SESSION: number } }).ran, 1, argv.join(' '));
+    }
+  }
+});
+
+test('run locked in a Build session: a green run counts for each criterion that it has', () => {
+  // Catches: a criterion that runs again right after a green run of every locked check.
+  const dir = countedCheckout();
+  const run = buildSession(dir);
+  // Another session of the run, which runs each check, in the same container.
+  const verify = buildSession(dir, { workflow: { name: 'verify-implementation' } }, run.home);
+  const one = ['locked', 'ac-1'];
+  const red = (id) => verify(['locked', id], { env: { FAKE_MODE: 'zero' }, exits: 1 });
+  assert.equal(run(one).ran, 1);
+  // A green record with only some of the criteria, and none is put together.
+  assert.equal(run(['locked', 'ac-2']).ran, 1);
+  const full = run(['locked']);
+  assert.equal(full.ran, 2);
+  const fewer = run(one);
+  assert.equal(fewer.ran, 0);
+  assert.equal(fewer.lines[0], full.lines.at(-2));
+  assert.match(fewer.lines[1], /^Did not run locked ac-1 again on /);
+  // A newer green record with fewer criteria, and a red one with another criterion.
+  assert.equal(verify(one).ran, 1);
+  assert.equal(run(['locked']).ran, 0);
+  assert.equal(red('ac-2').ran, 1);
+  assert.equal(run(one).ran, 0);
+  // A red record with one of the criteria.
+  assert.equal(run(['locked']).ran, 2);
+  assert.equal(red('ac-1').ran, 1);
+  assert.equal(run(['locked']).ran, 2);
+  assert.equal(red('ac-1').ran, 1);
+  assert.equal(run(one).ran, 1);
+});
+
+test('run in a Build session: a check runs again on each other state', () => {
+  const dir = countedCheckout();
+  commitFiles(dir, 'more', { 'src/b.js': 'exports.b = 1;\n' });
+  write(dir, '.qory/kept.txt', 'kept\n');
+  sh(dir, 'add', '-f', '.qory/kept.txt');
+  commitFiles(dir, 'kept', { 'src/b.js': 'exports.b = 2;\n' });
+  const run = buildSession(dir);
+  const list = [A_TEST, ['lint'], ['locked', 'ac-1']];
+  green(run, list);
+  const again = (why, by = run, options = {}) => {
+    for (const argv of list) assert.equal(by(argv, options).ran, 1, `${why}: ${argv.join(' ')}`);
+  };
+  // A changed file and a new one; put back, the state is the same.
+  for (const [file, was] of [['src/b.js', 'exports.b = 2;\n'], ['new.txt', null]]) {
+    write(dir, file, 'changed\n');
+    again(file);
+    again(file);
+    if (was === null) fs.rmSync(path.join(dir, file));
+    else write(dir, file, was);
+    for (const argv of list) assert.equal(run(argv).ran, 0, `${file} ${argv.join(' ')}`);
+  }
+  // A tracked file under .qory, which clean of a record does not count.
+  write(dir, '.qory/kept.txt', 'changed\n');
+  again('.qory');
+  again('.qory');
+  write(dir, '.qory/kept.txt', 'kept\n');
+  again('.qory put back');
+  green(run, list);
+  // Another run, and another checkout with the same commit and records.
+  const other = `${dir}-other`;
+  fs.cpSync(dir, other, { recursive: true, verbatimSymlinks: true });
+  again('top', run, { cwd: other });
+  again('run id', buildSession(dir, { run_id: 'run_2' }, run.home));
+  // Another path, command, set of criteria.
+  assert.equal(run(['targeted', 'tests/ac1.test.js']).ran, 1);
+  assert.equal(run(['targeted']).ran, 1);
+  assert.equal(run(['locked', 'ac-2']).ran, 1);
+  assert.equal(run(['locked']).ran, 2);
+  assert.equal(buildSession(dir, { commands: { lint: 'node tool/count.js lint --all' } },
+    run.home)(['lint']).ran, 1);
+  // Two kinds with one command.
+  assert.equal(buildSession(dir, { commands: { ...COUNTED, types: COUNTED.lint } },
+    run.home)(['types']).ran, 1);
+  // A new commit, with no change of a file.
+  green(run, list);
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q',
+    '--allow-empty', '-m', 'empty');
+  again('commit');
+  green(run, list);
+  // A new version of the build plan, then of the lock.
+  const store = path.join(dir, '.qory/artifacts');
+  const second = (type) => {
+    fs.cpSync(path.join(store, type, 'main/v1'), path.join(store, type, 'main/v2'),
+      { recursive: true });
+    const index = JSON.parse(fs.readFileSync(path.join(store, 'index.json'), 'utf8'));
+    const listed = index.artifacts.find((one) => one.type === type);
+    listed.versions.unshift({ ...listed.versions[0], id: `${type}_2`, number: 2 });
+    listed.newest_version = 2;
+    fs.writeFileSync(path.join(store, 'index.json'), JSON.stringify(index));
+  };
+  second('build-plan');
+  again('build plan');
+  green(run, list);
+  second('acceptance-lock');
+  assert.equal(run(['locked', 'ac-1']).ran, 1);
+  assert.equal(run(['lint']).ran, 0);
+});
+
+test('run in a Build session: the commands of two targeted rows and the paths compare', () => {
+  const dir = countedCheckout();
+  const plan = path.join(dir, '.qory/artifacts/build-plan/main/v1/build-plan.md');
+  const row = (name, tests, more = '') => `| targeted | \`node tool/count.js tests${more}\` | ` +
+    `\`${tests}\` | \`out/junit.xml\` | junit | none | ${name} |`;
+  const rows = (more) => fs.writeFileSync(plan, PLAN({ targeted:
+    `${row('a', 'tests/a.test.js')}\n${row('b', 'tests/ac*.test.js', more)}` }));
+  rows('');
+  const run = buildSession(dir);
+  const both = ['targeted', 'tests/a.test.js', 'tests/ac1.test.js'];
+  assert.equal(run(both).ran, 2);
+  assert.equal(run(both).ran, 0);
+  rows(' tests/ac2.test.js');
+  assert.equal(run(both).ran, 2);
+  // The Result file and the format, of one row of several and of a single one.
+  for (const [argv, ran, made] of [[both, 2, (one) => `${row('a', 'tests/a.test.js')}\n${one}`],
+    [A_TEST, 1, (one) => one]]) {
+    const plain = row('b', argv === both ? 'tests/ac*.test.js' : '**');
+    const put = (one) => fs.writeFileSync(plan, PLAN({ targeted: made(one) }));
+    put(plain);
+    run(argv);
+    assert.equal(run(argv).ran, 0);
+    for (const [was, now] of [['out/junit.xml', 'out/other.xml'], ['| junit |', '| tap |']]) {
+      put(plain.replace(was, now));
+      assert.equal(run(argv, { exits: 1 }).ran, ran, now);
+      put(plain);
+      assert.equal(run(argv).ran, 0);
+    }
+  }
+  // Two files of one folder give the same command.
+  fs.writeFileSync(plan, PLAN({ targeted: row('a', '**', ' {folder}') }));
+  green(run, [A_TEST]);
+  assert.equal(run(['targeted', 'tests/ac1.test.js']).ran, 1);
+});
+
+test('run in a Build session: only a green record with no line, the newest of its state, counts', () => {
+  const dir = countedCheckout();
+  const run = buildSession(dir);
+  // Another session of the run, which runs each check, in the same container.
+  const verify = buildSession(dir, { workflow: { name: 'verify-implementation' } }, run.home);
+  green(run);
+  // A newer red run of the same state.
+  verify(['lint'], { env: { FAKE_RED: '1' } });
+  assert.equal(run(['lint']).ran, 1);
+  assert.equal(run(['lint']).ran, 0);
+  // A test that passed only alone: green, with a line.
+  const flaky = run(['targeted', 'tests/ac1.test.js', 'tests/ac2.test.js'],
+    { env: { FAKE_MODE: 'once', FAKE_COUNT: path.join(dir, '.qory/once') } });
+  assert.match(flaky.lines.at(-1), /: green, 2 tests, 2 files green only alone\.$/);
+  assert.equal(run(['targeted', 'tests/ac1.test.js', 'tests/ac2.test.js']).ran, 1);
+  // A check that leaves a new file, which is then removed.
+  for (const argv of [['types'], ['locked', 'ac-2']]) {
+    assert.equal(run(argv, { env: { FAKE_LEAVE: 'left.txt' } }).ran, 1);
+    fs.rmSync(path.join(dir, 'left.txt'));
+    assert.equal(run(argv).ran, 1, argv.join(' '));
+    assert.equal(run(argv).ran, 0, argv.join(' '));
+  }
+  // A check that removes the changed file: the next change is another state.
+  for (let at = 0; at < 2; at += 1) {
+    write(dir, 'left.txt', `${at}\n`);
+    assert.equal(run(['build'], { env: { FAKE_REMOVE: 'left.txt' } }).ran, 1);
+  }
+  assert.equal(run(['build']).ran, 1);
+  // A record that a second run writes is of another check.
+  green(run, [['locked']]);
+  assert.match(run(['locked', '--second-run']).lines.at(-1), /^Ran no locked check again /);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,
+    '.qory/artifacts/.reports/check-folders.json'), 'utf8')).record, lastRecord(dir).id);
+  assert.equal(run(['locked']).ran, 0);
+  // Each newer record that ends the rule, or that cannot be read.
+  const folder = path.join(dir, '.qory/artifacts/.reports/runs');
+  const newer = (text) => {
+    const file = path.join(folder, `9999-${sha256(__filename).slice(0, 6)}.json`);
+    fs.writeFileSync(file, text);
+    assert.equal(run(['lint']).ran, 1, text);
+    fs.rmSync(file);
+    assert.equal(run(['lint']).ran, 0);
+  };
+  for (const verb of ['install', 'fetch', 'command']) {
+    newer(JSON.stringify({ verb, state: 'green', reasons: [] }));
+  }
+  for (const text of ['{', 'null', '[]x']) newer(text);
+  // An old record lacks a member. The step checks write a red record with no reasons.
+  const { id } = records(dir).findLast((one) => one.kind === 'lint');
+  const file = path.join(folder, `${id}.json`);
+  const text = fs.readFileSync(file, 'utf8');
+  for (const [name, value] of [['run_id'], ['top'], ['clean_after'], ['reasons'], ['at'],
+    ['state', 'red']]) {
+    for (const one of records(dir)) {
+      if (one.kind === 'lint' && one.id !== id) fs.rmSync(path.join(folder, `${one.id}.json`));
+    }
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(text), [name]: value }));
+    assert.equal(run(['lint']).ran, 1, name);
+  }
+});
+
+test('run: a check always runs outside Build, for lock, in the step checks and on the start commit', () => {
+  const dir = countedCheckout();
+  const run = buildSession(dir);
+  const list = [A_TEST, ['lint'], ['locked', 'ac-1']];
+  green(run, list);
+  const always = (why, by, options, some = list) => {
+    for (const argv of some) assert.equal(by(argv, options).ran, 1, `${why}: ${argv.join(' ')}`);
+  };
+  for (const workflow of [{ name: 'verify-implementation' }, { name: 'resolve-conflicts' },
+    undefined]) {
+    always(workflow && workflow.name, buildSession(dir, { workflow }, run.home));
+  }
+  // A run with more checkouts than one: a further repository, or the folder of a change request.
+  const start = { path: dir, commit: sh(dir, 'rev-parse', 'HEAD') };
+  const further = { ...start, path: path.join(dir, '.qory/repositories/example-org/web') };
+  const folder = '.qory/change-requests/r-2';
+  always('further', buildSession(dir, { start_commits: [start, further] }, run.home));
+  always('folder', buildSession(dir, { start_commits: [start, { ...start,
+    path: path.join(dir, folder) }], change_requests: [{ name: 'r-1', folder: '.',
+    why: 'source' }, { name: 'r-2', folder, why: 'source' }] }, run.home));
+  // A read target is no checkout of the run's work.
+  green(buildSession(dir, { start_commits: [start, { ...further, read_only: true }] },
+    run.home), list);
+  green(run, list);
+  always('lock', run, { everySkip: true }, [A_TEST]);
+  ledgerAt(dir, start.commit);
+  always('--start', run, {}, [['lint', '--start'], ['lint', '--start']]);
+  green(run, list);
+  const ledger = path.join(dir, '.qory/artifacts/.reports/build-ledger.json');
+  fs.writeFileSync(ledger, fs.readFileSync(ledger, 'utf8').replace('"kind":"deliverable"',
+    '"kind":"checks"').replace('deliverable:d-1', 'checks').replace('"failed"', '"running"'));
+  always('step checks', run);
+});
+
+test('run locked in a Build session: a lock with a file in a further repository always runs', () => {
+  const { dir, web } = furtherCheckout();
+  write(dir, 'tool/runner.js', `require('fs').appendFileSync(${JSON.stringify(
+    path.join(dir, '.qory/ran'))}, 'x\\n');\n${RUNNER}`);
+  write(web, 'src/login.js', 'exports.ok = true;\n');
+  for (const top of [dir, web]) {
+    sh(top, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-a', '-m',
+      'work');
+  }
+  const run = buildSession(dir);
+  for (let at = 0; at < 2; at += 1) assert.equal(run(['locked']).ran, 1);
+  assert.deepEqual([lastRecord(dir).state, lastRecord(dir).clean], ['green', true]);
 });
 
 // ---- the app of the checks -------------------------------------------------------------------
