@@ -4960,6 +4960,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   A check with no earlier result is still refused, and where checks can run, such a check
   still needs a new run. Before, the step asked for a run that `run locked` does not do
   there, so the run stopped.
+- The end check asks for the record of a changed check only when the check did change: its
+  file, its path, its repository or its criterion. Before, it also asked for one when the
+  writer locked an unchanged check with `not_run`, a record that is not true.
 - Each step of a film, and of a scenario with pictures, ends 1 s after its last action, so
   the last picture of the step shows its result. These seconds count in the 415 s of waits
   of a demo script. Before, a step ended as soon as its last action returned, and its
