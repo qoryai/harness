@@ -2347,6 +2347,9 @@ test('browser: a click waits until its target is not covered, and else names wha
       <div class="box"><button id="half" style="width:300px">half</button><i class="over"
         style="left:100px;right:100px"></i></div>
       <div class="box"><x-button id="host"></x-button></div>
+      <div class="box"><input id="pick" style="width:290px;opacity:0"><span class="over">Alpha
+        </span></div>
+      <div class="box" id="around"><b id="through" style="pointer-events:none">go</b></div>
       <iframe id="frame" srcdoc="<body>frame"></iframe>
       <div class="box"><button id="under">under</button><input class="over" value="typed words">
         </div></main>
@@ -2370,6 +2373,12 @@ test('browser: a click waits until its target is not covered, and else names wha
     assert.deepEqual((await page.evaluate('hits')).filter((one) => ids.includes(one)), ids);
     await page.type('#named', 'Ada', 3000);
     assert.equal(await page.evaluate('named.value'), 'Ada');
+    // The widget of a field draws its value over the field, and gives the field the focus.
+    await page.evaluate('pick.nextSibling.onclick = () => pick.focus()');
+    await page.type('#pick', 'Be', 3000);
+    assert.equal(await page.evaluate('pick.value'), 'Be');
+    await page.click('#through', 3000);
+    assert.equal(await page.evaluate('hits.pop()'), 'around');
     for (const checked of [true, false]) {
       await page.click(checked ? '#check' : 'text=On', 3000);
       assert.equal(await page.evaluate('check.checked'), checked);

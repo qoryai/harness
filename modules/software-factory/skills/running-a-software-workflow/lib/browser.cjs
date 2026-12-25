@@ -426,13 +426,16 @@ function keyOf(given) {
 // matches. It keeps the element for FOCUSED, and returns the centre of its box, null for no
 // element, or { error } for a selector that the page cannot read. Unless only is true, it
 // first scrolls the element into view, and returns { why } when the centre is not the same in
-// two frames in a row, or is outside the window. An element that only an animation with no
-// end moves never stands still, so it needs no two equal frames. When the page replaces the
+// two frames in a row, or is outside the window. An element that only an animation with no end
+// moves never stands still, so it needs no two equal frames. When the page replaces the
 // element meanwhile, as a list that renders on scroll does, it finds the target again. With
 // click true, it returns the point nearest the centre where a click reaches the element, or
 // { covered } with what is over it. A click reaches the element also on the link, button or
-// label that it is in, on the control of that label, and, for an element in none of these, on
-// a control over it in the same positioned box, such as the link that covers a card.
+// label that it is in, on the control of that label, on a box around it that takes the click
+// in its place, and, for an element in no link, button or label, on a control over it in the
+// same positioned box, such as the link that covers a card. It reaches a field also on what
+// the widget of the field draws over it, which is in no control and in a box of about the size
+// of the field.
 const LOCATE = `async (target, only, click) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
@@ -491,13 +494,21 @@ const LOCATE = `async (target, only, click) => {
     .filter((spot) => spot.hit);
   const takes = getComputedStyle(el).pointerEvents !== 'none' && !el.closest('[inert]');
   const free = spots.find(({ hit }) => parts.some((one) => one.contains(hit))) ||
-    (takes && spots.find(({ hit }) => hit.contains(el))) ||
+    (!el.closest('[inert]') && spots.find(({ hit }) => hit.contains(el) &&
+      hit !== document.body && hit !== document.documentElement)) ||
     (own === el && !el.matches(control) && spots.find(({ hit }) => {
       const over = hit.closest(control);
       const card = over && over.offsetParent;
       return card && card !== document.body && card.contains(el);
     }));
-  if (free) return { x: free.x, y: free.y };
+  const near = !free && takes && el.matches('input, select, textarea') && spots.find(({ hit }) => {
+    if (hit.closest(control)) return false;
+    let both = el;
+    while (both && !both.contains(hit)) both = both.parentElement;
+    const wide = both && both.getBoundingClientRect();
+    return wide && wide.width <= box.width + 48 && wide.height <= box.height + 48;
+  });
+  if (free || near) return { x: (free || near).x, y: (free || near).y };
   const { hit } = spots[0] || {};
   if (!hit || hit.contains(el)) return { why: 'took no click' };
   const field = hit.isContentEditable || hit.matches('input, select, textarea');
