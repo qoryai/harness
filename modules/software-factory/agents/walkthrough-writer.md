@@ -67,7 +67,8 @@ most once per start, as your last step before the report.
 Report `blocked` with the name or path, and write no file, when a skill cannot be loaded,
 the prompt has no path of the diff, or the draft `verification.json`, the diff, the list of
 the changed files or a file on a line of the prompt cannot be read. If the write of a file
-fails, report `blocked` with the path. A fact that no record or file shows is no stop: leave it out and list it under `## Not checked`.
+fails, report `blocked` with the path. A fact that no record or file shows is no stop: leave
+it out and list it under `## Not checked`.
 
 ## Expected output
 

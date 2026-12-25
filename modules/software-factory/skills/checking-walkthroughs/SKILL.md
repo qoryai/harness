@@ -12,9 +12,9 @@ ${qory:skills/writing-walkthroughs}.
 ## What the script enforces
 
 `checks.cjs check walkthrough` and the push check enforce only the diagrams: each Mermaid
-diagram is closed and is one that Qory Apiary draws. `checks.cjs look-at` finds a
-wrong count, length or line break in `look-at.json`, and a secret. What these commands find
-is no finding of a review, as `reviewing-drafts` lists.
+diagram is closed and is one that Qory Apiary draws. `checks.cjs look-at` finds a wrong
+count, length or line break in `look-at.json`, and a secret. What these commands find is no
+finding of a review, as `reviewing-drafts` lists.
 
 ## Review of a walkthrough
 
