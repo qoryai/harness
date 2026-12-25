@@ -86,8 +86,8 @@ test('the failed checks come from the event notes, and their commands from the r
     'With no build plan, the calls of step 4 run the commands of qory.yaml.',
     'start the explorer', 'the line of the open note, quoted', 'Which commands does the job of ' +
     'each failed check of these lines run, also inside a script', 'For each check of the note, ' +
-    'take from the report each command that its job runs, and for a script that fits no line ' +
-    'below, each command inside it.', 'Leave out those that only prepare the job or store its ' +
+    'take from the report each command that its job runs, and for a script that no line below ' +
+    'covers as a whole, each command inside it.', 'Leave out those that only prepare the job or store its ' +
     'results, such as an install or an upload.', 'Type no command of the report.',
     'Run each call once', 'Do "A check" for each check with a red call', 'Do "A check that stays ' +
     'failing" for each other check, then do "The end".');
