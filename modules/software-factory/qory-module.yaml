@@ -70,14 +70,15 @@ description: >-
   checking-walkthroughs and the agents walkthrough-writer and walkthrough-reviewer, which
   write and review the walkthrough of Verify and what a person looks at before they accept
   the work, where the group role walkthrough-reviewers has the reviewer; the verb look-at,
-  which puts those sentences into the draft verification; the verb matrix of the checks script, which writes the draft verification of
-  Verify from the records of the run; the verb files, which writes the list of the changed
-  files of the pull request; the skill workflow-verify-implementation, which judges the
-  locked checks and pushes the verification; the skill workflow-review-verification, the
-  review session of Verify, which starts the two reviewers; the skill
-  workflow-record-demos, which films the demo scenarios and stores their demo evidence, with
-  the skill checking-demos and the agent demo-reviewer, which judges the frames; and
-  read_denied_commands, the commands that a read run may not run.
+  which puts those sentences into the draft verification; the verb matrix of the checks
+  script, which writes the draft verification of Verify from the records of the run; the
+  verb files, which writes the list of the changed files of the pull request; the skill
+  workflow-verify-implementation, which judges the locked checks and pushes the
+  verification; the skill workflow-review-verification, the review session of Verify, which
+  starts the two reviewers; the skill workflow-record-demos, which films the demo scenarios
+  and stores their demo evidence, with the skill checking-demos and the agent demo-reviewer,
+  which judges the frames; and read_denied_commands, the commands that a read run may not
+  run.
 roles:
   agents:
     reviewers: many

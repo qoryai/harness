@@ -218,8 +218,9 @@ chooses the model for each tier. An agent sets the tier that this table lists fo
 An agent that the table does not list sets no `model` key.
 
 An agent whose front matter has a `writes` key, such as
-`writes: [walkthrough.md, look-at.json]` of `walkthrough-writer`, writes only the files that the key lists, each a path below the
-artifact folder of the run. The tool guard denies the agent a write of any other file.
+`writes: [walkthrough.md, look-at.json]` of `walkthrough-writer`, writes only the files that
+the key lists, each a path below the artifact folder of the run. The tool guard denies the
+agent a write of any other file.
 
 Each agent that can write files writes its report to the file `.reports/<agent>-<n>.md`
 of the artifact folder whose path the session gives it at each start. When the agent wrote
