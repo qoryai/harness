@@ -397,10 +397,11 @@ such as a poll. After 240 s, a request with no answer stops no clock again, and 
 the failed action names its method and path.
 
 A click waits until the page has asked for nothing for 0.5 s and its scripts are idle, for
-the time of the action at most, and until nothing covers its target. A fetch with no answer
-keeps a click for 60 s at most. What the widget of a field draws over the field does not
-cover it. The line of a click that fails names what covers the target. A failed line leaves
-out a text of the page and an address that contain the value of a variable.
+the time of the action at most, and until nothing covers its target. Fetches of one
+address that get no answer keep the clicks of a script for 60 s at most. What the widget of a
+field draws over the field does not cover it. The line of a click that fails names what
+covers the target. A failed line leaves out a text of the page and an address that contain
+the value of a variable.
 
 `preflight` and `demo run` may take 570 s in all, and `film` 535 s, also when the app loads
 slowly. At the limit, `demo run` exits 3: that uses up no start of the demo author, and the
@@ -447,7 +448,7 @@ file (`skills/running-a-software-workflow/verbs/film.cjs:1185-1226`). In `record
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws
 them into the page while it records, so the film needs no later step
-(`skills/running-a-software-workflow/lib/browser.cjs:535-610`). They take no click, move no
+(`skills/running-a-software-workflow/lib/browser.cjs:533-608`). They take no click, move no
 element, and show in no picture of a step or of a page. A click waits 250 ms after its ring
 starts, so the ring shows also when the click opens another page. The ring has the colour of
 `highlight` in the session's `inputs.json`, which Qory Apiary sets. The step cannot read
@@ -788,7 +789,7 @@ below the window, with the images that a page loads only near the window: before
 picture, `film pages` scrolls to the end of the page and back, and waits for the images that
 still load. The scroll goes on as images make the page longer, to at most 4 times its first
 height. The pictures of a call share 54 s for that, and an image with no answer by then
-stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1050-1105`,
+stays blank (`skills/running-a-software-workflow/lib/browser.cjs:1056-1111`,
 `skills/running-a-software-workflow/lib/budget.cjs:37-41`). A page has 120 s to answer and
 load (`skills/running-a-software-workflow/lib/browser.cjs:37-39`). Three such pages and the
 start of the app fit in one call. A page that answers with a status

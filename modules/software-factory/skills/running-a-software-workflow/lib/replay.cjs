@@ -82,9 +82,11 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
       return fail('the time for the start of the app, the browser and the sign-in ran out');
     }
     try {
+      // A page that was not quiet in the time of the action gets no second wait for it.
+      let quiet = true;
       if (page.before && place > 0 && ['click', 'scroll', 'open'].includes(action.do)) {
         if (action.do !== 'open') await page.locate(action.target, limit(actionMs), true);
-        if (action.do === 'click') await page.quiet(limit(actionMs));
+        if (action.do === 'click') quiet = await page.quiet(limit(actionMs));
         await page.before(place + 1);
       }
       if (action.do === 'open') {
@@ -98,7 +100,7 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
         }
         await page.goto(url.href, openMs);
       } else if (action.do === 'click') {
-        await page.click(action.target, limit(actionMs));
+        await page.click(action.target, limit(actionMs), quiet);
       } else if (action.do === 'type') {
         const value = action.variable === undefined ? action.text : env[action.variable];
         if (typeof value !== 'string' || (action.variable !== undefined && !value)) {

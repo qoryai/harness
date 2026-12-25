@@ -2353,10 +2353,14 @@ test('browser: a wait does not run while the app has not answered, and runs besi
     await page.goto(`${origin}/never-asked`);
     assert.ok(await timed(assert.rejects(page.waitText('wrong', 1000), none)) < 2);
     // A call that has no answer keeps a click for callMs at most, not for loadMs.
-    page.callMs = 1500;
+    page.callMs = 2500;
     await page.goto(`${origin}/stuck`);
     const click = await timed(page.click('#out', 1000));
-    assert.ok(click > 1 && click < 4, `${click} s`);
+    assert.ok(click > 1.5 && click < 5, `${click} s`);
+    // The same call of the next document keeps no click.
+    await page.goto(`${origin}/stuck?again`);
+    const next = await timed(page.click('#out', 1000));
+    assert.ok(next < 2, `${next} s`);
     // A request that has no answer stops the clock up to a limit, once.
     page.loadMs = 2000;
     await page.goto(`${origin}/stuck?token=1`);
@@ -2415,6 +2419,11 @@ test('film: the picture before a click shows the page once it has loaded', { ski
   await paged((req, res) => {
     res.setHeader('Content-Type', 'text/html');
     if (req.url === '/rest') setTimeout(() => res.end('the rest'), 1000);
+    else if (req.url === '/busy') {
+      res.end(`<!doctype html><button id="go">go</button><p id="out"></p><script>(function draw() {
+        const until = performance.now() + 40; while (performance.now() < until);
+        requestAnimationFrame(draw); })();</script>`);
+    }
     else res.end(`<!doctype html><button id="go">go</button><p id="out"></p><script>
       fetch('/rest').then((one) => one.text()).then((text) => { out.textContent = text; });
       </script>`);
@@ -2425,6 +2434,17 @@ test('film: the picture before a click shows the page once it has loaded', { ski
       { do: 'click', target: '#go' }], { base: `${origin}/`, origin });
     assert.equal(done.failure, null);
     assert.deepEqual(seen, ['the rest']);
+    // A page that is never idle gets one wait for it, not one more in the click.
+    let waits = 0;
+    const quiet = page.quiet.bind(page);
+    page.quiet = (ms) => { waits += 1; return quiet(ms); };
+    for (const [url, expected] of [['/', 2], ['/busy', 1]]) {
+      waits = 0;
+      const { failure } = await replay.replay(page, [{ do: 'open', url },
+        { do: 'click', target: '#go' }], { base: `${origin}/`, origin, actionMs: 2000 });
+      assert.equal(failure, null);
+      assert.equal(waits, expected);
+    }
   });
 });
 

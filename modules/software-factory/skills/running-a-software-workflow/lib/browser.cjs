@@ -52,8 +52,8 @@ const SHELL = /["`$\\]/g;
 // The time with no open request after which a page counts as loaded: a script that has just
 // loaded sets up the page, or asks for the next one, right after.
 const QUIET_MS = 500;
-// The most time that one fetch keeps a page from counting as loaded, so that a call that never
-// gets an answer does not cost LOAD_MS before a click.
+// The most time that a fetch of one address keeps a page from counting as loaded, so that a call
+// that never gets an answer does not cost LOAD_MS before a click.
 const CALL_MS = 60000;
 // The most time that showImages stays at each part of the page: a script that loads an image
 // when it comes near the window may look only a few times a second. And the most time for the
@@ -639,6 +639,8 @@ class Page {
     this.changedAt = 0;
     this.loadMs = LOAD_MS;
     this.callMs = CALL_MS;
+    // The addresses of the fetches that kept the page from being quiet for callMs.
+    this.hung = new Set();
     // The values of the variables of the run, which no reason of a failed action may show. The
     // runner sets them before the page opens the app.
     this.values = [];
@@ -763,17 +765,22 @@ class Page {
   }
 
   // quiet resolves once the page has asked the app for nothing for QUIET_MS from now and its
-  // scripts are idle, or after ms, for a page that is never quiet. A fetch counts for callMs.
+  // scripts are idle, or after ms, for a page that is never quiet, and returns whether the page
+  // was quiet. A fetch counts for callMs, and its address not again after that.
   async quiet(ms) {
     const began = Date.now();
+    const holds = (one) => {
+      if (!one.held || one.whole) return one.held;
+      if (Date.now() - one.since >= this.callMs) this.hung.add(one.address);
+      return !this.hung.has(one.address);
+    };
     const still = () => Date.now() - Math.max(began, this.changedAt) >= QUIET_MS &&
-      ![...this.requests.values()].some((one) => one.held &&
-        (one.whole || Date.now() - one.since < this.callMs));
-    await this.poll(async () => {
+      ![...this.requests.values()].some(holds);
+    return Boolean(await this.poll(async () => {
       if (!still()) return null;
       await this.evaluate('new Promise((done) => requestIdleCallback(() => done()))');
       return still() ? true : null;
-    }, ms);
+    }, ms));
   }
 
   // guard sets the origin of the page: from then on, the page fails the load of each document
@@ -946,10 +953,10 @@ class Page {
 
   // click clicks the element of target once the page is quiet, because a page can show the
   // element before its script takes a click. The first locate scrolls to it, which can load
-  // more. The wait for quiet has its own ms.
-  async click(target, ms) {
+  // more. The wait for quiet has its own ms, and with quiet false there is none.
+  async click(target, ms, quiet = true) {
     await this.locate(target, ms);
-    await this.quiet(ms);
+    if (quiet) await this.quiet(ms);
     let { x, y } = await this.locate(target, ms, false, true);
     if (this.marks) {
       await this.mark({ x, y }, true);
