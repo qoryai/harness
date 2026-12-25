@@ -40,12 +40,13 @@ module.exports = (lib) => {
 
   // finish returns done(state, findings, last, extra, unknown) for the calls of record, whose
   // members are base: done writes the record with base, extra, state and the entries of
-  // findings in one list, prints each finding as one text, then the line of the record and
-  // last, and returns 1 when unknown is set, as a check with no result has it, else 0.
+  // findings in one list, prints each finding as one text, then the lines of notes, which no
+  // record has, the line of the record and last, and returns 1 when unknown is set, as a check
+  // with no result has it, else 0.
   function finish(io, record, base) {
-    return (state, findings, last, extra = {}, unknown = false) => {
+    return (state, findings, last, extra = {}, unknown = false, notes = []) => {
       record.write({ ...base, ...extra, state, reasons: findings.flat() });
-      io.print([...findings.map((one) => [].concat(one).join('\n')), record.line], last);
+      io.print([...findings.map((one) => [].concat(one).join('\n')), ...notes, record.line], last);
       return unknown ? 1 : 0;
     };
   }

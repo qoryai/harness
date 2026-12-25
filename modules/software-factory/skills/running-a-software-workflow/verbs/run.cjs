@@ -23,7 +23,7 @@
 //
 // With --row <n>, run targeted runs only the n-th targeted row of that table, counted from 1,
 // as with no path. On the fast track the table is that of the approved proposal, as for a path.
-// The record has n as row, and the last line names it.
+// The record has n as row, the last line names it, and a line before it has the row's command.
 //
 // With --start, run targeted, lint, types and build run the same command in a copy of the
 // checkout at its start commit, outside the working folder, and remove the copy after
@@ -296,6 +296,11 @@ module.exports = (lib) => {
     return true;
   }
 
+  // rowLine returns the line of row, the targeted row number at, with its command and no secret
+  // of io.
+  const rowLine = (io, at, row) => `Row ${at}: ${brief(secrets.shown(row.command || 'none',
+    secrets.secretValues(io.env)), 80)}`;
+
   // short returns the first 12 digits of a commit, or the words for none.
   const short = (commit) => (commit ? commit.slice(0, 12) : 'a checkout with no commit');
 
@@ -410,8 +415,7 @@ module.exports = (lib) => {
       const most = targeted.length;
       throw new Missing(fit(`Give --row ${most === 1 ? '1' : `a number from 1 to ${most}`}: ` +
         `${section} has ${plural(most, 'targeted row')}.`), targeted.map((one, at) =>
-        `Row ${at + 1}: ${brief(secrets.shown(one.command || 'none',
-          secrets.secretValues(io.env)), 80)}`));
+        rowLine(io, at + 1, one)));
     }
     const rows = kind !== 'targeted' || full ? null
       : number ? [targeted[number - 1]].filter(Boolean) : targeted;
@@ -618,7 +622,7 @@ module.exports = (lib) => {
       counts: counts && { tests: counts.tests, failed: counts.failed, skipped: counts.skipped },
       reruns: result.reruns,
       logs: result.logs.map((log) => log.split('/').pop()),
-    }, Boolean(result.unknown));
+    }, Boolean(result.unknown), number ? [rowLine(io, number, row)] : []);
   }
 
   // startOf returns the start commit of here, the checkout of the folder name of the run, for

@@ -425,6 +425,7 @@ test('run targeted --row: only that targeted row runs, as with no path', () => {
   assert.equal(got.status, 0, got.out);
   assert.match(got.lines.at(-1), /^Ran targeted row 3 on [0-9a-f]{12}: green, 1 test\.$/);
   assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e')], [[], [['--trace']]]);
+  assert.equal(got.lines.at(-3), 'Row 3: "node tool/args.js e2e {path} --trace"');
   const one = lastRecord(dir);
   assert.deepEqual([one.row, one.command, one.paths, Object.hasOwn(one, 'groups')],
     [3, 'node tool/args.js e2e --trace', [], false]);
@@ -434,10 +435,29 @@ test('run targeted --row: only that targeted row runs, as with no path', () => {
   const none = call(dir, ['run', 'targeted', '--row', '2']);
   assert.equal(none.status, 1, none.out);
   assert.match(none.lines.at(-1), /^Ran no targeted command on /);
-  // A run of every row has no row in its record.
-  assert.equal(call(dir, ['run', 'targeted']).status, 0);
+  // A run of every row has no row in its record, and prints none.
+  const all = call(dir, ['run', 'targeted']);
+  assert.equal(all.status, 0, all.out);
+  assert.doesNotMatch(all.out, /^Row /m);
   assert.deepEqual([Object.hasOwn(lastRecord(dir), 'row'), lastRecord(dir).groups.length],
     [false, 2]);
+});
+
+test('run targeted --row: the line of the row shows no secret and cuts a long command', () => {
+  const secret = 'hunter2hunter2hunter2';
+  const unit = (flag) => targetedRow('unit', 'tests/**', `node tool/args.js unit --${flag}`);
+  const dir = tools([unit(`key=${secret}`), unit('long'.repeat(30))]);
+  // The line of the run of each row, and the same line when the table lacks the number.
+  const line = (row, at = 0) => {
+    const got = call(dir, ['run', 'targeted', '--row', row], { env: { API_TOKEN: secret } });
+    assert.ok(!got.out.includes(secret), got.out);
+    return got.lines.filter((one) => /^ *Row /.test(one)).at(at).trim();
+  };
+  assert.match(line('1'), /^Row 1: "/);
+  assert.equal(line('1'), line('3'));
+  assert.match(line('2'), /^Row 2: "node tool\/args\.js unit --long/);
+  assert.ok(line('2').length < 100);
+  assert.equal(line('2'), line('3', 1));
 });
 
 test('run targeted --row: a wrong number, a path and another kind are refused, and no row runs', () => {
