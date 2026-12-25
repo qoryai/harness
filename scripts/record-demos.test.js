@@ -960,6 +960,16 @@ test('film frames: a picture before each action that before.json names, between 
   // A JPEG starts with FF D8.
   assert.equal(fs.readFileSync(path.join(dir, 'frames', 'step-2-before-2.jpg'))
     .subarray(0, 2).toString('hex'), 'ffd8');
+  // An action is part of a file name, so a list with anything but numbers takes no picture.
+  for (const text of ['{', '{}', '[null]', '[{"step":2,"action":"../x","at":1}]',
+    '[{"step":0,"action":2,"at":1}]', '[{"step":2,"action":1.5,"at":1}]',
+    '[{"step":2,"action":2,"at":"1"}]']) {
+    fs.writeFileSync(path.join(dir, 'before.json'), text);
+    const refused = call(['film', 'frames', 'scenario-1'],
+      { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
+    assert.equal(refused.status, 3, text);
+    assert.match(refused.out + refused.err, /^End the run: the film has a list of pictures that/);
+  }
 });
 
 test('film frames: a film that ends on its last whole frame before the last cue still has its pictures', { skip: NO_FFMPEG }, () => {

@@ -843,9 +843,29 @@ module.exports = (lib) => {
     });
   }
 
+  // beforeOf returns the entries { step, action, at } of BEFORE_FILE in dir, the folder of the
+  // film of scenario id, or none with no such file.
+  function beforeOf(dir, id) {
+    const file = path.join(dir, BEFORE_FILE);
+    if (!regular(file)) return [];
+    let list = null;
+    try {
+      list = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      // The check below refuses it.
+    }
+    const whole = (value) => Number.isSafeInteger(value) && value > 0;
+    if (!Array.isArray(list) || !list.every((one) => isObject(one) && whole(one.step) &&
+      whole(one.action) && Number.isFinite(one.at))) {
+      throw new Missing('End the run: the film has a list of pictures that cannot be read.\n' +
+        `${path.join(FOLDER, id, BEFORE_FILE)} has an entry that is no step, action and time.`);
+    }
+    return list;
+  }
+
   // framesOf takes the pictures of each step of the film of scenario id in root: the two of
   // pictureTimes, and between them one for each entry of BEFORE_FILE. That one is a JPEG, as a
-  // step can have nine and qory takes at most 64 MiB from the output folder of film steps.
+  // step can have 19 and qory takes at most 64 MiB from the output folder of film steps.
   function framesOf(io, id, root = artifactFolder(io)) {
     const dir = path.join(root, FOLDER, id);
     const film = path.join(dir, `${id}.mp4`);
@@ -860,8 +880,7 @@ module.exports = (lib) => {
         `No ffmpeg exists on this machine, and ${id} has a film.`);
     }
     const times = pictureTimes(cuesOf(fs.readFileSync(vtt, 'utf8')));
-    const kept = path.join(dir, BEFORE_FILE);
-    const before = regular(kept) ? JSON.parse(fs.readFileSync(kept, 'utf8')) : [];
+    const before = beforeOf(dir, id);
     const folder = path.join(dir, 'frames');
     fs.rmSync(folder, { recursive: true, force: true });
     fs.mkdirSync(folder);
