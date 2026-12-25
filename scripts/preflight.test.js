@@ -3124,7 +3124,7 @@ async function stopText(kind, fake = 'late') {
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
   assert.equal(done.status, 3, done.out + done.err);
   const limit = preflight.scriptLimitMs({ ...deps.preflight, maxMs: preflight.RUN_BUDGET_MS },
-    [...SIGN_IN, ...ORDERS[0]]);
+    [...SIGN_IN, ...ORDERS[0]], 1000); // The end of its one step takes 1 s.
   return { lines: done.out.split('\n').slice(0, 2), seconds: Math.ceil(limit / 1000),
     status: done.status };
 }
