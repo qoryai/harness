@@ -3759,6 +3759,7 @@ test('replay: a film gets each click, scroll and open after the first action of 
   const calls = [];
   const page = { before: async (action) => { calls.push(`before ${action}`); },
     locate: async (target, ms, still) => { calls.push(`locate ${target} ${still}`); },
+    quiet: async () => { calls.push('quiet'); },
     click: async (target) => { calls.push(`click ${target}`); },
     goto: async (url) => { calls.push(`goto ${url}`); },
     waitText: async () => { calls.push('wait'); } };
@@ -3766,8 +3767,8 @@ test('replay: a film gets each click, scroll and open after the first action of 
     { do: 'wait', text: 'Saved' }, { do: 'open', url: '/two' }, { do: 'scroll', target: '#b' }];
   const done = await replay.replay(page, actions, { base: 'http://127.0.0.1:1/' });
   assert.equal(done.failure, null);
-  assert.deepEqual(calls, ['goto http://127.0.0.1:1/', 'locate #a true', 'before 2', 'click #a',
-    'wait', 'before 4', 'goto http://127.0.0.1:1/two', 'locate #b true', 'before 5',
+  assert.deepEqual(calls, ['goto http://127.0.0.1:1/', 'locate #a true', 'quiet', 'before 2',
+    'click #a', 'wait', 'before 4', 'goto http://127.0.0.1:1/two', 'locate #b true', 'before 5',
     'locate #b undefined']);
 });
 
