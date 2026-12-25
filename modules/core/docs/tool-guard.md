@@ -34,6 +34,15 @@ on a Mac with Node 24, a call that the guard lets run took 30.5 ms, and `node -e
   allowed tools and hooks, or a command that a skill file contains and the session runs.
   The skills of this harness have none.
 
+## A file with the name of a locked file
+
+In a command whose writes the guard cannot read, such as `npx vitest run <file>`, the file
+name of a locked file denies the call, also when the call names another file of that name.
+`checks.cjs run targeted` with only its options and paths runs: there the guard compares each
+path with the locked files, after links. A folder above a locked file stays denied, and so
+does a path with a wildcard outside quotes that can match a locked file or a folder above
+one, or that has the file name of one.
+
 ## A guard that runs past its timeout or does not start
 
 The `PreToolUse` hook of Claude Code has a timeout of 290 seconds and the key
@@ -47,14 +56,14 @@ A change to a locked file still fails Verify's `lock --verify --version <N>`.
 
 qory links each module of the home to its source, so in a linked compose the file that the
 `writes` key is read from is the file of the module source
-(`hooks/tool-guard.cjs:3546-3555`). A session that runs with no wall can write that file by
+(`hooks/tool-guard.cjs:3563-3572`). A session that runs with no wall can write that file by
 its real path, as its user can. A walled run, or a run that hides the harness, copies the
 modules into the home, where the guard keeps them.
 
 ## Add a runtime to the guard
 
 The guard reads each fact of a runtime from its runtime adapter,
-`hooks/runtime-<runtime>.cjs`. `hooks/tool-guard.cjs:3841-3854` lists the members of a
+`hooks/runtime-<runtime>.cjs`. `hooks/tool-guard.cjs:3858-3871` lists the members of a
 runtime adapter. To add a runtime:
 
 1. Add `hooks/runtime-<runtime>.cjs`. If the runtime sends and reads the same fields as
