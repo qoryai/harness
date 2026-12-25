@@ -4938,6 +4938,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Each step of a film, and of a scenario with pictures, ends 1 s after its last action, so
+  the last picture of the step shows its result. These seconds count in the 415 s of waits
+  of a demo script. Before, a step ended as soon as its last action returned, and its
+  picture could miss what the action did.
 - A click and a type of a demo script and of a sign-in reach their target on a page with
   smooth scrolling, on a page that scrolls by itself after its load, and in a panel that
   slides in. The action goes once the target stands still in the window, and fails with the

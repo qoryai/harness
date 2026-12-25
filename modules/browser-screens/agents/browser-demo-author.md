@@ -16,8 +16,8 @@ The file is one JSON object with only `setup`, at most 20 actions that sign in a
 starting state, and `steps`, 1 to 10 actions for each row of the table, in order. Each
 action has a form that the lines "What a demo can show:" of the run list, with no other key.
 The waits of a script add up to at most 415 seconds; a wait with no `"timeout_ms"` counts 5
-seconds. For a variable, reuse the name that the build plan or an earlier demo script uses
-for the same value.
+seconds, and the end of each step 1 second. For a variable, reuse the name that the build
+plan or an earlier demo script uses for the same value.
 
 A target is a CSS selector, or `text=<the visible words>` for the innermost element that
 shows those words. Take each target from the code of the screens, and use no XPath, script

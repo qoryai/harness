@@ -2878,10 +2878,10 @@ test('film: the longest script that demo check accepts is not stopped by the run
     { do: 'wait', text: 'Done', timeout_ms: ms }]));
   const shortened = (data) => demoScript.scriptFindings({ title: data.title, lines: [] }, data,
     'scenario-1.json').filter((one) => one.startsWith('Shorten the waits'));
-  // The waits of the share, 415 s, in 7 steps: 6 of 60 s and one of 55 s.
-  const longest = waits(60000, 60000, 60000, 60000, 60000, 60000, 55000);
+  // The share, 415 s, in 7 steps: 6 waits of 60 s, one of 48 s, and 1 s at the end of each step.
+  const longest = waits(60000, 60000, 60000, 60000, 60000, 60000, 48000);
   assert.deepEqual(shortened(longest), []);
-  assert.equal(shortened(waits(60000, 60000, 60000, 60000, 60000, 60000, 56000)).length, 1);
+  assert.equal(shortened(waits(60000, 60000, 60000, 60000, 60000, 60000, 49000)).length, 1);
   const loaded = LIBRARY.schema.load(path.join(SKILL, 'schemas'), 'demo-script');
   assert.deepEqual(LIBRARY.schema.errors(loaded, longest, 'scenario-1.json'), []);
   const actions = [...longest.setup, ...longest.steps.flatMap((step) => step.actions)];
@@ -3422,6 +3422,19 @@ test('replay: a film gets each click and open after the first action of a step b
     'wait', 'before 4', 'goto http://127.0.0.1:1/two']);
 });
 
+test('capture: a step of a film or of pictures ends 1 s after its last action, and a page at once', async () => {
+  const held = async (kind) => {
+    const taken = await capture(fakePage(), { kind, widths: [360], imagesMs: 1, name: 'scenario-1',
+      dir: fs.mkdtempSync(path.join(tmp, 'capture-')) });
+    await taken.begin(0);
+    const began = Date.now();
+    await taken.end(0);
+    return Date.now() - began;
+  };
+  const [film, pictures, pages] = await Promise.all(['film', 'pictures', 'pages'].map(held));
+  assert.ok(film >= 995 && pictures >= 995 && pages < 500, [film, pictures, pages].join(' '));
+});
+
 test('capture: a film shows the page before an action for 4 frames more, and says when', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const page = fakePage();
@@ -3438,8 +3451,10 @@ test('capture: a film of 8 steps that run past 151 s keeps every frame of a page
   const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const page = fakePage();
   const realNow = Date.now;
+  const realWait = global.setTimeout;
   let now = 1000000;
   Date.now = () => now;
+  global.setTimeout = (done) => setImmediate(done);
   try {
     const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1' });
     // Steps of 58 s each: they start at 0, 58, 116, 174 ... 406 s, and the last ends at 464 s.
@@ -3474,6 +3489,7 @@ test('capture: a film of 8 steps that run past 151 s keeps every frame of a page
     assert.equal(ms(cues[7][2]), done.end);
   } finally {
     Date.now = realNow;
+    global.setTimeout = realWait;
   }
 });
 

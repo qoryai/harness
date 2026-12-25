@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { START_MS, WAITS_MS } = require('./budget.cjs');
+const { HOLD_MS } = require('./capture.cjs');
 const { ACTION_MS, variablesOf, within } = require('./replay.cjs');
 const { SCHEMAS } = require('./template.cjs');
 
@@ -118,7 +119,7 @@ module.exports = (lib) => {
     ...(data.steps || []).flatMap((step) => step.actions || [])]).map((one) => `AGENT_${one}`);
 
   // waitFindings returns the findings of the waits of data, the demo script called name, which
-  // need no scenario: the waits of the setup, and all the waits.
+  // need no scenario: the waits of the setup, and all the waits with the hold of each step.
   function waitFindings(data, name) {
     const found = [];
     const setupWaits = waitsMs(data.setup);
@@ -128,11 +129,13 @@ module.exports = (lib) => {
         `${ACTION_MS / 1000} s), and the app start, the sign-in and the browser share ` +
         `${START_MS / 1000} s.`);
     }
-    const waits = waitsMs([...data.setup, ...data.steps.flatMap((step) => step.actions)]);
+    const waits = waitsMs([...data.setup, ...data.steps.flatMap((step) => step.actions)]) +
+      data.steps.length * HOLD_MS;
     if (waits > WAITS_MS) {
       found.push(`Shorten the waits in ${name} to at most ${WAITS_MS / 1000} s in total.\n` +
         `They add up to ${Math.ceil(waits / 1000)} s (a wait with no timeout_ms counts ` +
-        `${ACTION_MS / 1000} s), and a demo run has room for ${WAITS_MS / 1000} s of waits.`);
+        `${ACTION_MS / 1000} s, and the end of each step ${HOLD_MS / 1000} s), and a demo ` +
+        `run has room for ${WAITS_MS / 1000} s of waits.`);
     }
     return found;
   }
