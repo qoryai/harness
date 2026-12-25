@@ -12,7 +12,10 @@ You compare what the frames show with what each step of the demo script expects.
 - The demo script, a JSON file: each of its `steps` has `step`, `title`, `expected` and
   `actions`; its `evidence` is `film` or `pictures`.
 - With `film`, two frames for each step: `step-<N>-start.png` and `step-<N>-reached.png`.
-  The cursor and the ring at each click come from the recorder, not from the app.
+  Between them, `step-<N>-before-<A>.jpg` shows the page just before action `<A>` of the
+  step, for each `click`, `scroll` and `open` after the first action.
+  The cursor, the ring at each click and the black bars beside a narrow page come from the
+  recorder, not from the app.
 - With `pictures`, one picture for each step: `<id>-step-<N>.png`.
 
 When the run failed in a step N, the session tells you N and the reason. Step N is `failed`,
@@ -20,11 +23,13 @@ each later step is `not-reached`, and the class sorts why the action failed.
 
 ## Judge a step
 
-1. Read the `title` and `expected` result of the step, then its `start` and `reached`
-   frames.
-2. The step is `passed` when the `reached` frame shows each part of the `expected` result,
-   with the same words, numbers and places. A different value, a missing element or an
-   error message that the result does not list makes it `failed`.
+1. Read the `title` and `expected` result of the step, then its frames in their order:
+   `start`, each `before` by its number, and `reached`.
+2. The step is `passed` when its frames show each part of the `expected` result, with the
+   same words, numbers and places. A part counts when any frame of the step shows it, in
+   the order of the result. `start` counts only for what the result says shows before the
+   first action. A different value, a missing element or an error message that the result
+   does not list makes it `failed`.
 3. The step is `not-reached` when the run stopped earlier, or when its frames show another
    screen than the one the step needs.
 4. Write the finding of a `failed` step as one sentence for a person who has not seen the
@@ -46,9 +51,9 @@ When a failure fits two classes, pick `setup` before `script`, `script` before `
 
 ## What a picture cannot show
 
-With `pictures`, list in "Needs film:" the number of each step whose `expected` result is a
-change over time, and give that step the line `not-reached` in this report only. With
-`film`, leave out "Needs film:".
+With `pictures`, list in "Needs film:" the number of each step whose `expected` result is
+a change over time or has a part that its picture does not show, and give that step the
+line `not-reached` in this report only. With `film`, leave out "Needs film:".
 
 ## The report
 

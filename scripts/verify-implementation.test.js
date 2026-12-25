@@ -366,7 +366,7 @@ test('each reviewer of Verify lists its tools, its tier, its skills and its repo
       assert.ok(text.includes(`\n${heading}\n`), `${name}: ${heading}`);
     }
     assert.ok(text.includes(
-      'Tool exception: Write, because it writes the one report file of a review round.'), name);
+      'Tool exception: Write, because it writes the one review file of a review round.'), name);
     for (const load of ['reviewing-changes', 'judging-findings', skill, 'reviewing-drafts',
       'simple-communication']) {
       assert.ok(text.includes(`\${qory:skills/${load}}`), `${name} loads ${load}`);
@@ -2306,6 +2306,9 @@ test('the reviewers of a verification go on with no lock only with the line of t
   assert.ok(judging.includes(`With a line "${NO_TESTS}" in the prompt, there is no lock: read ` +
     'none, and compare `criteria_version` with the `number` of the approved version of the ' +
     'criteria.'));
+  // A step of another scenario counts for the words of a criterion on the same commit.
+  assert.ok(judging.includes('Words that a passed step of another scenario shows count too, ' +
+    'when the newest `demo-evidence` of that scenario has the same `commit`.'));
   // The pictures of Build are in the snapshot of the launch, as the matrix names them.
   assert.ok(judging.includes('open it at `<start>/screenshot/pages/v<N>/<file>`'));
 });

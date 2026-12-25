@@ -49,11 +49,14 @@ in step 2 either.
 
 ## The reviewers
 
-Start ${qory:agents/tamper-reviewer}, then ${qory:agents/verification-reviewer}, each in the
-foreground. Before each start, run `<skill folder>/checks.cjs notes <agent>` with no
+Start ${qory:agents/tamper-reviewer}, then ${qory:agents/verification-reviewer}, each in
+the foreground. Before each start, run `<skill folder>/checks.cjs notes <agent>` with no
 `--files`, and count the start with `review-verification-1-<agent>` as `<name>`. When
 `starts` exits with 1, start no reviewer for that name. Pass each reviewer `<inputs>` and
-`<lines>`, and nothing else. Read no report, start no reviewer again, and fix no report.
+`<lines>`, and nothing else. For the verification reviewer, run `<skill folder>/checks.cjs
+demo surface` once, and also give it the line "What a demo can show:" and the lines under
+it, unchanged; with exit 1, give none. Read no report, start no reviewer again, and fix no
+report.
 
 ## The round
 

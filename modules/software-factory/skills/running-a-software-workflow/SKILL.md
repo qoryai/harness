@@ -208,11 +208,12 @@ other exit 2, 3 or 4, end as "Failures" lists for the checks script.
    reviewer on the file as it is, with no blocking finding. Before each start of that
    reviewer, and after each review before you push, lock or run the file, run
    `checks.cjs step end <id> done` with no flag. It records nothing. Act on these lines:
-   - "The report of this file is <path>.": give the reviewer `<folder>/<path>` as its report
-     file. With no such line before a start, end as "Failures" lists.
+   - "The report of this file is <path>.": give the reviewer `<folder>/<path>` as its review
+     file, beside the path of its text report. Run `report` only on the text report. With no
+     such line before a start, end as "Failures" lists.
    - A line that starts with "Start" and the reviewer's name: when the reviewed content did
      not change, start that reviewer again with its input, its text report and those lines,
-     to write only its report file, with no `starts`, and run the call again. After two such
+     to write only its review file, with no `starts`, and run the call again. After two such
      starts, run `step end <id> failed`, and end as "Failures" lists. The content changed
      with another report path than the call before that start printed, or, for `checks`, a
      changed file that the lock lists.

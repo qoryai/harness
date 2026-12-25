@@ -22,6 +22,7 @@ delete process.env.QORY_RUN_ID;
 const MODULES = path.join(__dirname, '../modules');
 const CORE = path.join(MODULES, 'core');
 const { main } = require(path.join(CORE, 'skills/running-a-workflow/checks.cjs'));
+const { LIBRARY } = require(path.join(CORE, 'skills/running-a-workflow/lib/registry.cjs'));
 const { watch } = require('./first-line.js');
 const homes = require('./composed-home.js');
 
@@ -349,7 +350,8 @@ test('demo check passes with no scenario left, also with no module that ships th
 
 // Shape decides by the ticket whether it gets a demo, as writing-specs lists, and no workflow of
 // Shape reads the stack. So a ticket that changes a screen gets a Demo criterion in any stack,
-// and Build stops on it with the fix of demo check when no module ships scripting-demos.
+// and Build stops on it with the fix of demo check when no module ships scripting-demos. The
+// scenarios of a planned demo are written with the lines of demo surface, its one use in Shape.
 test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack', () => {
   const read = (skill) => fs.readFileSync(path.join(MODULES, 'software-factory/skills', skill,
     'SKILL.md'), 'utf8').replace(/\s+/g, ' ');
@@ -357,9 +359,10 @@ test('Shape plans a demo by the ticket, and no workflow of Shape reads the stack
     `${name}.md`), 'utf8').replace(/\s+/g, ' ');
   const texts = [
     ...['workflow-write-specification', 'workflow-write-requirements',
-      'workflow-write-demo-scenarios',
       'planning-shape', 'writing-specs', 'checking-specs', 'checking-shape']
       .map((skill) => [skill, read(skill)]),
+    ['workflow-write-demo-scenarios', read('workflow-write-demo-scenarios')
+      .replace('run `<skill folder>/checks.cjs demo surface` once', '')],
     ...['shape-planner', 'shape-reviewer'].map((name) => [name, agent(name)]),
   ];
   for (const [name, text] of texts) {
@@ -676,6 +679,21 @@ test('demo write types no title: a title in the actions file is a fault', () => 
   assert.ok(!fs.existsSync(path.join(root, '.demo/scenario-2.json')));
 });
 
+test('the browser actions take a resize to a whole width from 320 to 1280 px, a reopen, and a scroll to a target, with no other key', () => {
+  const schema = LIBRARY.schema.load(path.join(MODULES, 'browser-screens/schemas'),
+    'browser-actions');
+  const faults = (action) => LIBRARY.schema.errors(schema, action, 'action').length;
+  for (const width of [320, 390, 1280]) assert.equal(faults({ do: 'resize', width }), 0, `${width}`);
+  for (const bad of [{ width: 319 }, { width: 1281 }, { width: 390.5 }, { width: '390' }, {},
+    { width: 390, height: 844 }]) {
+    assert.ok(faults({ do: 'resize', ...bad }) > 0, JSON.stringify(bad));
+  }
+  assert.equal(faults({ do: 'reopen' }), 0);
+  assert.equal(faults({ do: 'scroll', target: '#total' }), 0);
+  assert.ok(faults({ do: 'scroll' }) > 0);
+  assert.ok(faults({ do: 'reopen', url: '/' }) > 0);
+});
+
 test('demo write refuses an actions file with a wrong form and writes no script', () => {
   const cases = [
     [undefined, new RegExp(`^Write ${ACTIONS_2} with the actions of the scenario, then run demo ` +
@@ -688,7 +706,7 @@ test('demo write refuses an actions file with a wrong form and writes no script'
     [{ setup: SIGN_IN, steps: [{ do: 'click' }] },
       /^Give \.demo\/scenario-2\.actions\.json one list of actions/],
     [{ setup: SIGN_IN, steps: [[{ do: 'eval', code: 'alert(1)' }]] },
-      /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json in exactly one of its 5 /],
+      /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json in exactly one of its 8 /],
     [{ setup: SIGN_IN, steps: [[{ do: 'click', target: '#a', timeout: 1 }]] },
       /^Write action 1 of step 1 of /],
     [{ setup: SIGN_IN, steps: [[]] },
@@ -823,12 +841,49 @@ test('a session on a test application writes one script per scenario, with made 
     ['No demo script to write: each scenario has one.']);
 });
 
+test('the agents that write or judge a demo get its lines, and no text lists the actions again', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const software = (file) => read(`software-factory/${file}`);
+  // Each workflow that starts such an agent has the command. running-a-software-workflow, which
+  // every workflow loads, does not: the session that writes the locked checks may not run it.
+  for (const file of ['software-factory/skills/workflow-write-demo-scenarios/SKILL.md',
+    'software-factory/skills/workflow-analyze-feedback/SKILL.md',
+    'software-factory/skills/workflow-plan-implementation/SKILL.md',
+    'software-factory/skills/workflow-review-verification/SKILL.md',
+    'browser-screens/skills/scripting-demos/SKILL.md']) {
+    inText(read(file), 'run `<skill folder>/checks.cjs demo surface` once',
+      'line "What a demo can show:" and the lines under it, unchanged', 'with exit 1, give none.');
+  }
+  assert.ok(!software('skills/running-a-software-workflow/SKILL.md').includes('demo surface'));
+  for (const file of ['agents/scenario-writer.md', 'agents/scenario-reviewer.md',
+    'agents/verification-reviewer.md', 'skills/writing-demo-scenarios/SKILL.md',
+    'skills/checking-demo-scenarios/SKILL.md', 'skills/judging-criteria/SKILL.md',
+    'skills/workflow-review-verification/SKILL.md']) {
+    assert.ok(software(file).includes('"What a demo can show:"'), file);
+    assert.doesNotMatch(software(file), /"do": "|browser/, file);
+  }
+  for (const file of ['agents/browser-demo-author.md', 'skills/scripting-demos/SKILL.md']) {
+    assert.ok(read(`browser-screens/${file}`).includes('"What a demo can show:"'), file);
+    assert.ok(!read(`browser-screens/${file}`).includes('"do": "'), file);
+  }
+});
+
 test('demo surface prints the demo surface, and exits 1 with the fix when there is none', () => {
   const got = call(artifacts(), ['demo', 'surface']);
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual(got.lines, ['Surface: browser-screens, from the module browser-screens.',
     'Address: url.', 'Actions: browser-screens/schemas/browser-actions.schema.json',
-    'Replay: software-factory/replay/browser.cjs', LOAD]);
+    'Replay: software-factory/replay/browser.cjs', 'What a demo can show:',
+    ...got.lines.slice(5, -1), LOAD]);
+  // The indented lines are the whole descriptions of the schema and of each action, whose form
+  // is in them, so no other text lists the actions.
+  const { description, oneOf, $defs } = JSON.parse(fs.readFileSync(path.join(MODULES,
+    'browser-screens/schemas/browser-actions.schema.json'), 'utf8'));
+  const names = oneOf.map((one) => one.$ref.split('/').pop());
+  assert.ok(got.lines.slice(5, -1).every((line) => /^ {2}\S/.test(line)), got.out);
+  assert.equal(got.lines.slice(5, -1).map((line) => line.trim()).join(' '),
+    [description, ...names.map((name) => `- ${$defs[name].description}`)].join(' '));
+  for (const name of names) assert.ok($defs[name].description.includes(`{"do": "${name}"`), name);
   const none = call(artifacts(), ['demo', 'surface'], withoutScreens());
   assert.equal(none.status, 1, none.out);
   assert.deepEqual(none.lines, [NO_MODULE, '  No module of the composed harness has ' +
@@ -972,18 +1027,20 @@ test('demo check refuses a script with an action that is not listed', () => {
 // and the sign-in may take.
 const WAIT = (ms) => ({ do: 'wait', text: 'Hours', timeout_ms: ms });
 const SHORTEN = (total) => ['Shorten the waits in scenario-1.json to at most 415 s in total.',
-  `  They add up to ${total} s (a wait with no timeout_ms counts 5 s), and a demo run has ` +
-    'room for 415 s of waits.'];
+  `  They add up to ${total} s (a wait with no timeout_ms counts 5 s, and the end of each step ` +
+    '1 s), and a demo run has room for 415 s of waits.'];
 
 test('demo check: waits that add up to the share of a film pass, and one second over is refused', () => {
   const waits = (...list) => (id, script) => {
     script.steps[0].actions = list.map(WAIT);
   };
-  // The sign-in of the test script has one wait with no timeout_ms, 5 s, so the steps have 410 s.
+  // The sign-in of the test script has one wait with no timeout_ms, 5 s, and its 2 steps end
+  // after 1 s each, so the waits of the steps have 408 s.
   const six = [60000, 60000, 60000, 60000, 60000, 60000];
-  const at = call(drafted(['scenario-1'], waits(...six, 50000)), ['demo', 'check']);
+  const at = call(drafted(['scenario-1'], waits(...six, 48000)), ['demo', 'check']);
   assert.equal(at.status, 0, at.out);
-  const over = call(drafted(['scenario-1'], waits(...six, 51000)), ['demo', 'check']);
+  assert.ok(!at.out.includes('Shorten the waits'), at.out);
+  const over = call(drafted(['scenario-1'], waits(...six, 49000)), ['demo', 'check']);
   assert.equal(over.status, 0, over.out);
   assert.deepEqual(over.lines.slice(0, 2), SHORTEN(416));
   // A wait with no timeout_ms counts for the 5 s of the replay.
@@ -991,18 +1048,18 @@ test('demo check: waits that add up to the share of a film pass, and one second 
     script.steps[0].actions = [...six, 60000, { do: 'wait', text: 'Hours' }].map((one) =>
       (typeof one === 'number' ? WAIT(one) : one));
   }), ['demo', 'check']);
-  assert.deepEqual(bare.lines.slice(0, 2), SHORTEN(430));
+  assert.deepEqual(bare.lines.slice(0, 2), SHORTEN(432));
 });
 
 test('demo check counts the waits of the setup too', () => {
   const got = call(drafted(['scenario-1'], (id, script) => {
-    // 2 waits of 50 s in the sign-in, 100 s, 5 s of the wait that it has, and 360 s in the
-    // first step.
+    // 2 waits of 50 s in the sign-in, 100 s, 5 s of the wait that it has, 360 s in the
+    // first step, and 1 s at the end of each of the 2 steps.
     script.setup = [...script.setup, ...Array.from({ length: 2 }, () => WAIT(50000))];
     script.steps[0].actions = Array.from({ length: 6 }, () => WAIT(60000));
   }), ['demo', 'check']);
   assert.equal(got.status, 0, got.out);
-  assert.deepEqual(got.lines.slice(0, 2), SHORTEN(465));
+  assert.deepEqual(got.lines.slice(0, 2), SHORTEN(467));
 });
 
 test('demo check: setup waits of exactly 120 s pass, and 121 s are refused', () => {
@@ -1021,14 +1078,14 @@ test('demo check: setup waits of exactly 120 s pass, and 121 s are refused', () 
       'sign-in and the browser share 120 s.']);
 });
 
-test('demo check refuses the longest script that the schema allows: 8 steps of 10 waits of 60 s', () => {
+test('demo check refuses the longest script that the schema allows: 8 steps of 20 waits of 60 s', () => {
   const got = call(drafted(['scenario-1'], (id, script) => {
     const step = script.steps[0];
     script.steps = Array.from({ length: 8 }, (_, at) => ({ ...step, step: at + 1,
-      actions: Array.from({ length: 10 }, () => WAIT(60000)) }));
+      actions: Array.from({ length: 20 }, () => WAIT(60000)) }));
   }), ['demo', 'check']);
   assert.equal(got.status, 0, got.out);
-  assert.ok(got.out.includes(SHORTEN(4805).join('\n')), got.out);
+  assert.ok(got.out.includes(SHORTEN(9613).join('\n')), got.out);
 });
 
 test('demo check <scenario> reads that scenario alone', () => {
@@ -1521,7 +1578,7 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
   inText(SCRIPTING, 'With a fault line that starts with "Keep the script of"',
     'when a line starts with "Push the frozen script"', 'Otherwise run', 'a script has 2',
     'With no fault line, run `<skill folder>/checks.cjs step end <step> done` for the path ' +
-      'of the report file');
+      'of the review file');
   inText(SCRIPTING, 'When the line of `demo check` for `<id>` starts with ' +
     '"Start check-reviewer", do step 1, then go on from step 5.',
     'When it starts with "Push the frozen script", copy the pushed file',
@@ -1529,26 +1586,37 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
   inText(SCRIPTING, '5. Run `<skill folder>/checks.cjs demo check <id>',
     'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
       '1`; with 1, and for any other review, `starts <run> implement-plan-<n>-check-reviewer ' +
-      '2`. When a `starts` but the first exits with 1, run `step end <step> failed`',
+      '2`. For the review of a change after a failed `demo run`, it is only `starts <run> ' +
+      'implement-plan-check-reviewer-<id>-run-<k> 7`. When a `starts` but the first exits with ' +
+      '1, run `step end <step> failed`',
     'For `script:<id>`, add the line "Review the first demo script" and `<id>`; for a ' +
       'correction, the line "Review the change to a demo script" and the path of the script ' +
       'that passed.',
     // A review with only non-blocking findings after the last of the 3 starts gets no fix.
     'With `changes-needed` and only non-blocking findings, after a `starts` of ' +
-      '`implement-plan-<n>-check-reviewer 2` in this follow printed "This is the last start.", ' +
+      '`implement-plan-<n>-check-reviewer 2` or of `implement-plan-check-reviewer-<id>-run-<k> ' +
+      '7` in this follow printed "This is the last start.", ' +
       'go on to step 6 with the script as reviewed.',
     'With any other `changes-needed`, do "Start the author again", with each finding quoted.',
     'Review a script that changes after its review again.');
-  // The report file is read after each review, before the run and the push of the script.
+  // The review file is read after each review, before the run and the push of the script.
   inText(SCRIPTING, 'With `blocked`, run `step end <step> failed`, and end as "Failures" lists. ' +
-    'Run the same `step end` again for the report file, and do no step 6 to 9 while it prints ' +
+    'Run the same `step end` again for the review file, and do no step 6 to 9 while it prints ' +
     'a line that starts with "Start check-reviewer" or "Fix the blocking findings".',
     '8. Run `<skill folder>/checks.cjs demo run <id>',
     '9. Run `<skill folder>/checks.cjs step end <step> done` once more.',
     'go back to step 5. Otherwise push the script',
     'With a line that starts with "Run demo run", do steps 8 to 10 again, once; with that line ' +
       'again, run `step end <step> failed`');
-  inText(SCRIPTING, 'Start the demo author again at most twice');
+  inText(SCRIPTING, 'start it at most: - twice for the lines of `demo write`, `demo check` and ' +
+    'the review.', '- five times more for a failed `demo run`.');
+  // starts takes the name of those reviews seven times, one for each start of the author, and
+  // an eighth is refused.
+  const root = artifacts();
+  const [, name, limit] = SCRIPTING.match(/`starts <run> (\S+-run-<k>) (\d)`/);
+  const counted = Array.from({ length: Number(limit) + 1 }, () => call(root, ['starts', 'run-1',
+    name.replace('<id>', 'scenario-1').replace('<k>', '0'), limit]).status);
+  assert.deepEqual(counted, [0, 0, 0, 0, 0, 0, 0, 1]);
 });
 
 test('check-reviewer: a branch for the change to a demo script that passed', () => {
@@ -1557,8 +1625,8 @@ test('check-reviewer: a branch for the change to a demo script that passed', () 
       'passed and the new script',
     'You need no draft lock and no "Changed paths:"',
     'report each difference as a finding marked `writer`, `no direction` and `break`',
-    'a new target of a click or type action, a new text of a wait action, or one wait action ' +
-      'added', '## Stop conditions',
+    'a new target of a click, type or scroll action, a new text of a wait action, or one wait ' +
+      'or scroll action added', '## Stop conditions',
     'In the review of a demo script, you get none.');
 });
 
@@ -1572,9 +1640,10 @@ test('check-reviewer: a branch for the first demo script of a scenario', () => {
     'the paths of the input file, the artifact folder, the demo scenarios and the new script, ' +
       'and the id of the scenario', 'you need no draft lock and no "Changed paths:"',
     'Report each of these as a finding marked `writer`, `no direction` and `break`',
-    'the actions of a step do not do what its Action in the scenario describes',
+    'the actions of a step do not do what its Action in the scenario describes, or do more; ' +
+      'a `scroll` or a `wait` that only shows a part of What the viewer sees is no finding',
     'What the viewer sees', 'the starting state of the scenario',
-    'no code of the working folder can produce the target of a click or type action',
+    'no code of the working folder can produce the target of a click, type or scroll action',
     'a password, key or token', '## Stop conditions');
 });
 

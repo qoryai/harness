@@ -16,6 +16,39 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   and the run ends with "What to look at was not stored: <reason>." The list needs a Qory
   Apiary and a qory that take `look_at`, such as qory `aec3f351`: an older one refuses the
   second version.
+- What the viewer sees in a step of a demo scenario can have 1000 characters, not 500, and a
+  step of a demo script 20 actions, not 10. The check of the demo scenarios finds a longer
+  text, and an Action over 500 characters, in Shape. Before, such a text ended Build when the
+  demo script was written.
+- A demo script can scroll to an element, also inside a dialog, with the action
+  `{"do": "scroll", "target": "<target>"}`. The review of a script accepts a `scroll` or a
+  `wait` that only shows a part of the expected result. Before, no picture had what is
+  further down the page.
+- `film frames` also takes a picture just before each click, scroll and open of a step, except
+  its first action, so the demo reviewer sees a result that the next action hides. The film
+  shows the page there 0.16 s longer. A part of the expected result counts when any picture of
+  the step shows it, in the order of the result. The picture at the start counts only for what
+  shows before the first action. A step with the evidence pictures whose result has a part that
+  its picture does not show is reviewed on its film. Before, the reviewer saw only the start
+  and the end of a step, and a step with two results failed.
+- One list says what a demo can do and show: the descriptions in the action schema of the demo
+  surface. `checks.cjs demo surface` prints them under "What a demo can show:", and the run
+  gives these lines to the scenario writer and reviewer, the demo author and the verification
+  reviewer. A scenario has only steps and results that the lines allow, and a test shows the
+  rest of a criterion. Another system shows only as a stand-in inside the app, which the
+  Starting state and the step name, and which the build plan plans. In Verify, a part of a
+  criterion that no picture shows, or that needs a state which no action in the app reaches, is
+  met when a test asserts it. Before, a scenario could ask for the title of the browser tab or
+  the page source, and Build or Verify failed.
+- A demo script can set the width of the window with the action
+  `{"do": "resize", "width": 390}`, from 320 to 1280 px. The width stays until the next
+  `resize`, and each scenario starts at 1280. In the film, a narrow page keeps its shape, in
+  the middle, with black bars at its sides. Before, no action set the width, so the author of
+  a demo script reported `blocked` for such a step and the run ended.
+- A demo script can close the browser and open it again with the action `{"do": "reopen"}`.
+  The cookies that end with the browser and `sessionStorage` are gone, the other cookies,
+  `localStorage` and the width stay, and the page is empty. Pages outside the app stay
+  blocked, and the film goes on.
 - An acceptance check must stay green while the code stays the same.
   `writing-acceptance-checks` tells the writer to use a fixed date and stored answers, and to
   compare with a fixed past day when a criterion asks for something live, such as the newest
@@ -2520,7 +2553,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Every other word of the rule, and every other core file, stays refused.
 - Rule 2 of `scripts/check.sh` lets a `*-reviewer` agent, such as `code-reviewer`, list
   `Write` beside Read, Grep, Glob and Skill, when the body has the line `Tool exception:
-  Write, because it writes the one report file of a review round.` as a whole line outside a
+  Write, because it writes the one review file of a review round.` as a whole line outside a
   code fence. No other tool passes. An agent file that lists `Write` has a front-matter
   `name` equal to its file name without `.md`, because the tool guard reads that name. The
   tool guard limits that `Write` to the main session and the report path.
@@ -2973,6 +3006,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The demo author gets five more starts for a script whose `demo run` fails, beside the two
+  for the findings of the checks and the review. A failed run names only its first failed
+  action, so a long script often needed more than two.
+- In Verify, the words of a criterion also count when a passed step of another demo scenario
+  shows them, when its demo evidence is of the same commit. Before, only the scenario of the
+  criterion counted, and the review lowered such a criterion to not met.
 - In Build, `checks.cjs run` does not run a check again that was green on the same state: the
   same session, checkout, commit, command, paths, build plan and lock, with no changed file. It
   prints the line of the earlier record, then "Did not run lint again on <commit>: it was green
@@ -4926,6 +4965,27 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In a round where the branch can have Build's commits, `step end checks done` takes the
+  result that a kept check already has, also when a finding or a point names its criterion.
+  A check with no earlier result is still refused, and where checks can run, such a check
+  still needs a new run. Before, the step asked for a run that `run locked` does not do
+  there, so the run stopped.
+- The skills write `checks.cjs end` with a `/` after the folder, as qory's rule for a session
+  that writes the locked checks has it. They call the JSON file of a reviewer its review file,
+  and `checks.cjs report` runs only on the text report. Before, a session typed two commands
+  that qory denied: the end check without the `/`, and `report` on the JSON.
+- When `lock` keeps the stored acceptance lock, `write-acceptance-checks` ends the step
+  `checks` with `--pushed` and the version that it kept. Before, it left out `--pushed`, a
+  form that qory denies in this session, so the run could not end the step.
+- Each step of a film, and of a scenario with pictures, ends 1 s after its last action, so
+  the last picture of the step shows its result. These seconds count in the 415 s of waits
+  of a demo script. Before, a step ended as soon as its last action returned, and its
+  picture could miss what the action did.
+- A click and a type of a demo script and of a sign-in reach their target on a page with
+  smooth scrolling, on a page that scrolls by itself after its load, and in a panel that
+  slides in. The action goes once the target stands still in the window, and fails with the
+  reason when it does not in the time of the action. Before, the click took the place that
+  the target had while it moved, missed it, and passed.
 - After more than one Build run, the walkthrough covers the whole change of the work branch.
   `files` lists the change from `qory.branch_base` to HEAD for every work item, and reads no
   `pull-request`, so a merge of the base adds no file of the base. With no `branch_base`, it
@@ -5075,7 +5135,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   took 2 for the writer too, had no start left to remove false claims, and stored no
   walkthrough.
 - The guardrails of each read-only agent, such as `walkthrough-reviewer`, allow its report
-  file, and `reviewing-drafts` limits "The report file" to the JSON file. Before, the
+  file, and `reviewing-drafts` limits "The review file" to the JSON file. Before, the
   guardrails allowed no file, so an agent could refuse to write the report that the session
   asked for. The line that the session gives each agent now also covers an agent that may
   write only other files.
@@ -5406,7 +5466,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The spec writer writes acceptance criteria only on what the product does for its users; a criterion on internal work, such as lint, tests or CI, is dropped with no finding.
 - A read-only call reads a | or a line break inside single quotes as text, as in `grep 'a\|b'` of a file under `.reports/`.
 - The check writer stops with a Blocked: line when a check cannot fit the limit of the targeted checks.
-- A reviewer looks for its report file before it reads it.
+- A reviewer looks for its review file before it reads it.
 - The grep form of the check writer names `<harness home>`, which the agent types as the real path.
 - In the step checks, an expected red run prints no fix line and runs no file again with the same command; a failed vitest or playwright test runs again alone.
 - `checks.cjs diff --from <commit> --uncommitted` gives the check reviewer the diff under "Diff:".

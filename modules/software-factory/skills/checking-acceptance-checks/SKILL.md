@@ -23,7 +23,7 @@ review, with no line of a path under `.qory/`. A path `<name>: <path>` is in the
 
 Here `break` means that the run must not push the lock while the finding is left.
 
-In the report file, a finding on a check also has the member `file`: the `path` of its entry,
+In the review file, a finding on a check also has the member `file`: the `path` of its entry,
 after `<repository>: ` when the entry has a `repository`. The run lets the writer change each
 check in that file.
 

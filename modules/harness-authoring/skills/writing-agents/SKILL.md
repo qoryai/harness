@@ -86,8 +86,8 @@ A `<skill reference>` is a dollar sign followed by `{qory:skills/<name>}`.
 - List the fewest tools the role needs. List no Agent, NotebookEdit or MultiEdit, and no
   delegation tool: an agent starts no other agent, and never one in the background.
 - A reviewer lists `Read, Grep, Glob, Skill, Write` and has `writes: []`: it writes only its
-  report file. A reviewer that qory starts as the main agent of a separate session, such as
-  `code-reviewer`, has no `writes` key.
+  report file, or its review file where a step needs one. A reviewer that qory starts as the
+  main agent of a separate session, such as `code-reviewer`, has no `writes` key.
 - Each Bash, Edit, Write, WebFetch or WebSearch that you list needs a body line, outside a
   code fence, `Tool exception: <tool>, because <reason>`; Write with `writes: []` needs
   none. Rule 2 of `scripts/check.sh` lists the exact forms.

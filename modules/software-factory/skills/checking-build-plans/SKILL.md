@@ -29,10 +29,11 @@ A writer works through the check list before it reports. A reviewer does the sec
    lists is a finding. So is a path or a row that the change does not need.
 4. The Files rule: each Check path of a test file is also in the Files of the same row,
    and so is a folder for the new helpers and fixtures of the check, when the report shows
-   that tests there use some: the narrowest folder, at or below the first folder of the Check
-   path, that holds no file of the start commit that a check uses; a new folder fits, such as
-   `tests/support/` when it is new, never `tests/`. A missing path is a finding marked
-   `writer`, `no direction` and `no break`.
+   that tests there use some: the narrowest folder, at or below the first folder of the
+   Check path, that holds no file of the start commit that a check uses; a new folder
+   fits, such as `tests/support/` when it is new, never `tests/`. For a part of a `Demo`
+   criterion that its scenario does not show, the Files also list the test file that shows
+   it. A missing path is a finding marked `writer`, `no direction` and `no break`.
    So is a folder cell wider than the Change of its step needs, other than that helper
    folder, such as `tests/` when the step changes only files in `tests/support/`. So is
    a folder cell with a file cell of any row below it, other than a Check path, when the

@@ -47,6 +47,10 @@ folder.
 Add or change a test for each branch or calculation that you add. Add no skip, xfail or only
 mark. Keep green every test that passed at the start.
 
+Also write a test for each part of a `Demo` criterion of your row that its scenario does not
+show, such as the page title. Read both in the newest `acceptance-criteria` and
+`demo-scenarios` of the artifact folder.
+
 ## The checks you run
 
 Run each check in the forms that `running-checks` lists, with `--inputs <path>`. With the

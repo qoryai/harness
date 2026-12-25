@@ -109,6 +109,7 @@ module.exports = (lib) => {
   const { stepFiles } = require('./step-files.cjs')(lib);
   const { agentOf, homeOf } = require('./roles.cjs')(lib);
   const { keeps } = require('./kept-checks.cjs');
+  const branches = require('./branch-commits.cjs')(lib);
   const locks = require('./stored-locks.cjs')(lib);
 
   // git runs git in the working folder of the session.
@@ -797,6 +798,8 @@ module.exports = (lib) => {
   // A check that the lock keeps from the lock that the newest stored verification ran on
   // (baseline of lib/stored-locks.cjs), and that no cause names, needs no result either:
   // Verify ran it, so no run writes it again. It is not recorded as already met.
+  // Where run locked runs no check (offBase of lib/branch-commits.cjs), a cause asks for no new
+  // result: the kept check has the earlier one.
   // The findings fail closed: any other check with no result of that lock, and a check that
   // the lock has as already met and that did not pass. With no lock that counts, it returns
   // neither.
@@ -819,7 +822,8 @@ module.exports = (lib) => {
       ? data.checks.filter(isObject) : []);
     const held = checksOf(done ? locks.older(io, lock, done.lock, 'step end') : null);
     const met = new Set(done && Array.isArray(done.already_met) ? done.already_met : []);
-    const causes = rewrites.causes(root, io.env);
+    const causes = branches.offBase(branches.branchState(io, 'step end')) ? new Set()
+      : rewrites.causes(root, io.env);
     // The baseline costs pulls, so it is read once, for the first check that needs it.
     let taken = null;
     const verified = () => {

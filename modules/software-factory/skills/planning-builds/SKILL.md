@@ -43,6 +43,8 @@ The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`, at most 7 deliv
   file; for `Demo: <title>` criteria, the id of the scenario with that title in the newest
   `demo-scenarios`; else `n/a`. A `Person` criterion gets no check, so it joins a row of any
   check.
+- Plan each stand-in for another system that the Starting state of a scenario names, in the
+  row of that scenario or an earlier one.
 
 ## Other folders of the run
 
@@ -68,11 +70,13 @@ the Files cells: its own step, `fix:p<N>`, makes the rest. With nothing left, le
 
 The Files rule: each Check path of a test file is also in the Files of the same row. When
 tests of that area use a helper or a fixture, the Files also list a folder for the new
-helpers and fixtures of the check: the narrowest folder, at or below the first folder of the
-Check path, that holds no file of the start commit that a check uses; a new folder fits,
-such as `tests/support/` when it is new, never `tests/`. No other file cell lies below that
-folder. A folder cell covers every file in it, existing and new. List the narrowest folder
-that a step changes, such as `tests/support/`, not `tests/`.
+helpers and fixtures of the check: the narrowest folder, at or below the first folder of
+the Check path, that holds no file of the start commit that a check uses; a new folder
+fits, such as `tests/support/` when it is new, never `tests/`. No other file cell lies
+below that folder. A folder cell covers every file in it, existing and new. List the
+narrowest folder that a step changes, such as `tests/support/`, not `tests/`. For a part
+of a `Demo` criterion that its scenario does not show, the Files also list the test file
+that shows it.
 
 ## A change to the build plan
 

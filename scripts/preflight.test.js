@@ -2138,6 +2138,126 @@ test('highlightOf takes a CSS colour of 1 to 64 characters of the allowed ones, 
   }
 });
 
+test('replay: a scroll brings a target into the window, in the page and in a dialog, and clicks nothing', { skip: NO_BROWSER }, async () => {
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><body><div style="height:3000px"></div><p id="low">low</p>
+      <div style="height:3000px"></div><dialog style="height:300px;overflow:auto"><div
+      style="height:2000px"></div><p id="deep">deep</p><div style="height:900px"></div></dialog>
+      <script>window.clicks = 0; onclick = () => { clicks += 1; };
+      const dialog = document.querySelector('dialog');</script></body></html>`);
+  });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = new Browser(BROWSER, { origin });
+  // seen reports whether the point at the centre of the element id shows that element.
+  const seen = (page, id) => page.evaluate(`(() => { const one = document.getElementById('${id}');
+    const box = one.getBoundingClientRect(); return document.elementFromPoint(box.left +
+      box.width / 2, box.top + box.height / 2) === one; })()`);
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    const act = (...actions) => replay.replay(page, actions, { base: origin, origin });
+    assert.equal((await act({ do: 'open', url: '/' })).failure, null);
+    assert.equal(await seen(page, 'low'), false);
+    assert.equal((await act({ do: 'scroll', target: 'text=low' })).failure, null);
+    assert.equal(await seen(page, 'low'), true);
+    await page.evaluate('dialog.showModal()');
+    assert.equal(await seen(page, 'deep'), false);
+    assert.equal((await act({ do: 'scroll', target: '#deep' })).failure, null);
+    assert.equal(await seen(page, 'deep'), true);
+    assert.equal(await page.evaluate('clicks'), 0);
+    assert.match((await replay.replay(page, [{ do: 'scroll', target: '#none' }],
+      { base: origin, origin, actionMs: 300 })).failure.words,
+    /^action 1 \(scroll to #none\) failed: no element of the target showed/);
+  } finally {
+    await browser.stop();
+    server.close();
+  }
+});
+
+test('browser: a click waits until its target stands still in the window, and clicks one that an endless animation moves', { skip: NO_BROWSER }, async () => {
+  // Catches: a click that takes the place of a target which still moves, and so misses it.
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><html style="scroll-behavior:smooth"><body style="margin:0"><style>
+      button { width: 60px; height: 30px } #far { margin: 1800px 0 }
+      @keyframes bob { 50% { transform: translateY(-20px) } }
+      #bob { animation: bob 1s infinite }
+      #panel { position: fixed; top: 60px; right: 0; width: 280px;
+        transform: translateX(100%); transition: transform .4s }</style>
+      <button id="open">open</button><button id="bob">bob</button><button id="run"
+      style="position:absolute;top:200px">run</button><button id="off"
+      style="position:absolute;left:-900px">off</button><div id="panel"><button id="in">in
+      </button></div><button id="far">far</button><script>window.hits = [];
+      for (const one of document.querySelectorAll('button')) one.onclick = () => {
+        hits.push(one.id); if (one.id === 'open') panel.style.transform = 'none'; };
+      const began = performance.now(); (function hold() { scrollTo({ top: 0,
+        behavior: 'instant' }); if (performance.now() - began < 500) requestAnimationFrame(hold);
+      })(); let x = 0; (function run() { x = (x + 7) % 600;
+        document.getElementById('run').style.left = x + 'px'; requestAnimationFrame(run); })();
+      </script></body></html>`);
+  });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = new Browser(BROWSER, { origin });
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    await page.goto(`${origin}/`);
+    for (const id of ['far', 'open', 'in', 'bob']) await page.click(`#${id}`, 3000);
+    assert.deepEqual(await page.evaluate('hits'), ['far', 'open', 'in', 'bob']);
+    await assert.rejects(page.click('#run', 500),
+      { message: 'the element of the target did not stand still within 0.5 s' });
+    await assert.rejects(page.click('#off', 500),
+      { message: 'the element of the target did not come into the window within 0.5 s' });
+    assert.equal(await page.evaluate('hits.length'), 4);
+  } finally {
+    await browser.stop();
+    server.close();
+  }
+});
+
+test('browser: a click, a type and a scroll reach a target that the page replaces as it scrolls', { skip: NO_BROWSER }, async () => {
+  // Catches: a click at 0,0, the place of an element that is no longer in the page.
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><body style="margin:0"><button id="home" style="position:fixed;
+      left:0;top:0" onclick="hits.push('home')">home</button><div style="height:1500px"></div>
+      <div id="list"></div><div style="height:1500px"></div><script>window.hits = [];
+      const draw = () => { const kept = document.getElementById('name');
+        list.innerHTML = '<button id="go">go</button><input id="name">';
+        if (kept) document.getElementById('name').value = kept.value;
+        go.onclick = () => hits.push('go'); };
+      draw(); addEventListener('scroll', draw);
+      if (location.search) setInterval(draw, 50);</script></body>`);
+  });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = new Browser(BROWSER, { origin });
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    await page.goto(`${origin}/`);
+    await page.click('#go', 3000);
+    await page.evaluate('scrollTo(0, 0)');
+    await page.type('#name', 'Ada', 3000);
+    assert.equal(await page.evaluate('document.getElementById("name").value'), 'Ada');
+    await page.goto(`${origin}/?often`);
+    await page.click('text=go', 3000);
+    assert.deepEqual(await page.evaluate('hits'), ['go']);
+    await page.evaluate('scrollTo(0, 0)');
+    const at = await page.locate('#go', 3000);
+    assert.ok(at.y > 300 && at.y < 420, String(at.y));
+  } finally {
+    await browser.stop();
+    server.close();
+  }
+});
+
 test('a page with marks draws the cursor and a ring at a click, which take no click and show in no picture', { skip: NO_BROWSER }, async () => {
   // Catches: marks that catch the click, move the page, reach a check's selector or text, show
   // in a picture for a check, or take a colour that the browser does not read.
@@ -2513,6 +2633,25 @@ test('film: a step that fails keeps the film up to it for the review, with the s
   assert.equal(JSON.parse(fs.readFileSync(path.join(kept, 'failed.json'), 'utf8')).step, 2);
 });
 
+test('film frames: a result that the next open of the step hides is in the picture before it', { skip: NO_FILM }, async () => {
+  const here = await filming([scenario('scenario-1', 'film', [...CLOCK[0], ...CLOCK[1],
+    ...ORDERS[0]])]);
+  const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  const frames = call(['film', 'frames', 'scenario-1'], here.deps);
+  assert.equal(frames.status, 0, frames.out + frames.err);
+  const dir = path.join(here.root, '.film', 'scenario-1');
+  const [one, ...more] = JSON.parse(fs.readFileSync(path.join(dir, 'before.json'), 'utf8'));
+  assert.deepEqual([one.step, one.action, more], [1, 4, []]);
+  // The picture has the words of the clock, and not those of the orders after it.
+  const grey = (name) => childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i',
+    path.join(dir, 'frames', name), '-f', 'rawvideo', '-pix_fmt', 'gray', '-']).stdout;
+  const [before, reached] = [grey('step-1-before-4.jpg'), grey('step-1-reached.png')];
+  assert.equal(before.length, 1280 * 720);
+  assert.ok(before.some((value) => value < 80));
+  assert.ok(before.some((value, at) => Math.abs(value - reached[at]) > 150));
+});
+
 test('film steps: films the demo scripts of the inputs against the running app, into the output folder', { skip: NO_FILM }, async () => {
   // Catches: a step film that starts the app again, which fails as another process answers at
   // the address, or that leaves the frames of the capture in the output folder that qory copies.
@@ -2816,10 +2955,10 @@ test('film: the longest script that demo check accepts is not stopped by the run
     { do: 'wait', text: 'Done', timeout_ms: ms }]));
   const shortened = (data) => demoScript.scriptFindings({ title: data.title, lines: [] }, data,
     'scenario-1.json').filter((one) => one.startsWith('Shorten the waits'));
-  // The waits of the share, 415 s, in 7 steps: 6 of 60 s and one of 55 s.
-  const longest = waits(60000, 60000, 60000, 60000, 60000, 60000, 55000);
+  // The share, 415 s, in 7 steps: 6 waits of 60 s, one of 48 s, and 1 s at the end of each step.
+  const longest = waits(60000, 60000, 60000, 60000, 60000, 60000, 48000);
   assert.deepEqual(shortened(longest), []);
-  assert.equal(shortened(waits(60000, 60000, 60000, 60000, 60000, 60000, 56000)).length, 1);
+  assert.equal(shortened(waits(60000, 60000, 60000, 60000, 60000, 60000, 49000)).length, 1);
   const loaded = LIBRARY.schema.load(path.join(SKILL, 'schemas'), 'demo-script');
   assert.deepEqual(LIBRARY.schema.errors(loaded, longest, 'scenario-1.json'), []);
   const actions = [...longest.setup, ...longest.steps.flatMap((step) => step.actions)];
@@ -2845,7 +2984,37 @@ test('film pages: three pages that open as late as a page may still fit in a too
 
 test('film: the encode takes the arguments of ffmpeg that make 25 frames a second', () => {
   assert.ok(filmVerb.ffmpegArguments('scenario-1', '1.000').join(' ')
-    .includes('concat -i frames.txt -vf fps=25,tpad=stop_mode=clone:stop_duration=1.000'));
+    .includes('-i frames.txt -vf pad=1280:720:(ow-iw)/2:eval=frame,fps=25,' +
+      'tpad=stop_mode=clone:stop_duration=1.000'));
+});
+
+test('film: a frame of a narrow window keeps its shape and its time in the film, in both passes', { skip: !(FFMPEG && FFPROBE) && 'no ffmpeg and ffprobe' }, () => {
+  // Catches: a narrow frame stretched to the film, and a filter graph that starts again when the
+  // size changes, which moves the times.
+  const dir = fs.mkdtempSync(path.join(tmp, 'widths-'));
+  const lines = [];
+  for (const [at, width] of [1280, 390, 1280].entries()) {
+    assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
+      `color=white:s=${width}x720`, '-frames:v', '1', path.join(dir, `f${at}.jpg`)]).status, 0);
+    lines.push(`file 'f${at}.jpg'`, `duration ${at === 2 ? 0 : 0.4}`);
+  }
+  fs.writeFileSync(path.join(dir, 'frames.txt'), `${[...lines, "file 'f2.jpg'"].join('\n')}\n`);
+  for (const [pass, width] of filmVerb.passesOf(1).map((one, at) => [one, [1280, 960][at]])) {
+    const made = childProcess.spawnSync(FFMPEG, filmVerb.ffmpegArguments('scenario-1', '0.960',
+      pass), { cwd: dir, encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr);
+    // One grey value for each px of a row in the middle, for each frame of the film.
+    const rows = childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i', 'scenario-1.mp4.tmp', '-vf',
+      'crop=iw:2:0:ih/2,scale=iw:1,format=gray', '-f', 'rawvideo', '-'], { cwd: dir }).stdout;
+    const white = Array.from({ length: rows.length / width }, (_, at) => rows
+      .subarray(at * width, (at + 1) * width).filter((value) => value > 128).length);
+    assert.equal(white.length, 45, `${white}`);
+    const narrow = Math.round(390 * width / 1280);
+    white.forEach((count, at) => assert.ok(Math.abs(count - (at >= 10 && at < 20 ? narrow : width))
+      <= 4, `frame ${at} has ${count} px of the page`));
+    const middle = rows.subarray(15 * width, 16 * width);
+    assert.ok(Math.abs(middle.findIndex((value) => value > 128) - (width - narrow) / 2) <= 4);
+  }
 });
 
 test('film: the encode of a film of 480 s at 56 frames a second ends within the time of the call', { skip: !(FFMPEG && FFPROBE && process.env.FILM_ENCODE_TIMING) && 'set FILM_ENCODE_TIMING=1 to run this encode, which takes about 25 s' }, () => {
@@ -2993,7 +3162,7 @@ async function stopText(kind, fake = 'late') {
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
   assert.equal(done.status, 3, done.out + done.err);
   const limit = preflight.scriptLimitMs({ ...deps.preflight, maxMs: preflight.RUN_BUDGET_MS },
-    [...SIGN_IN, ...ORDERS[0]]);
+    [...SIGN_IN, ...ORDERS[0]], 1000); // The end of its one step takes 1 s.
   return { lines: done.out.split('\n').slice(0, 2), seconds: Math.ceil(limit / 1000),
     status: done.status };
 }
@@ -3049,6 +3218,69 @@ test('replay: an open of a step outside the App address fails, and an open under
   const under = await replay.replay(page, [{ do: 'open', url: '/app/orders' }], options);
   assert.equal(under.failure, null);
   assert.deepEqual(opened, ['http://127.0.0.1:41111/app/orders']);
+});
+
+test('replay: a resize sets the width of the page and lets a frame pass before the next action', async () => {
+  const calls = [];
+  const page = { resize: async (width) => { calls.push(`resize ${width}`); },
+    evaluate: async (text) => { calls.push(/requestAnimationFrame/.test(text) ? 'frame' : text); },
+    click: async (target) => { calls.push(`click ${target}`); } };
+  const done = await replay.replay(page, [{ do: 'resize', width: 390 },
+    { do: 'click', target: '#menu' }]);
+  assert.equal(done.failure, null);
+  assert.deepEqual(calls, ['resize 390', 'frame', 'click #menu']);
+  // A page that is loading runs no script, and the resize passes.
+  page.evaluate = async () => { throw new Error('the page is loading'); };
+  assert.equal((await replay.replay(page, [{ do: 'resize', width: 768 }])).failure, null);
+  page.resize = async () => { throw new Error('the browser stopped'); };
+  const failed = await replay.replay(page, [{ do: 'resize', width: 390 }]);
+  assert.equal(failed.failure.words, 'action 1 (resize to 390 px) failed: the browser stopped');
+});
+
+test('replay: a reopen ends the session cookies and the tab storage, and keeps the rest, the width and the block', { skip: NO_BROWSER }, async () => {
+  // Catches: a sessionStorage that the page writes as it closes, a service worker that answers
+  // in place of the empty document, and a page of another origin after the reopen.
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const other = await listen((req, res) => res.end('other'), '127.0.0.1');
+  const app = await listen((req, res) => {
+    if (req.url === '/worker.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript' });
+      res.end('addEventListener("activate", (event) => event.waitUntil(clients.claim()));' +
+        'addEventListener("fetch", (event) => event.respondWith(fetch(event.request)));');
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/html', 'set-cookie': req.url === '/visit'
+      ? ['ends=1; HttpOnly', 'lasts=1; HttpOnly; Max-Age=600'] : [] });
+    res.end(`<p>${req.headers.cookie || 'none'}</p><a href="http://127.0.0.1:${other.port}/">` +
+      'out</a><script>onpagehide = () => { sessionStorage.late = 1; };</script>');
+  }, '127.0.0.1');
+  const origin = `http://127.0.0.1:${app.port}`;
+  const browser = new Browser(BROWSER, { origin });
+  const act = (page, ...actions) => replay.replay(page, actions, { base: origin, origin,
+    actionMs: 2000 });
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    assert.equal((await act(page, { do: 'open', url: '/visit' }, { do: 'resize', width: 390 }))
+      .failure, null);
+    await page.evaluate('sessionStorage.tab = 1; localStorage.site = 1; ' +
+      'navigator.serviceWorker.register("/worker.js").then(() => new Promise((done) => { ' +
+      'if (navigator.serviceWorker.controller) done(); ' +
+      'navigator.serviceWorker.oncontrollerchange = () => done(); }))');
+    assert.equal((await act(page, { do: 'reopen' })).failure, null);
+    assert.equal(await page.evaluate('location.href + document.body.innerHTML'), 'about:blank');
+    assert.equal((await act(page, { do: 'open', url: '/' })).failure, null);
+    assert.deepEqual(await page.evaluate('({ cookies: document.querySelector("p").textContent, ' +
+      'tab: Object.keys(sessionStorage), site: Object.keys(localStorage), width: innerWidth })'),
+    { cookies: 'lasts=1', tab: [], site: ['site'], width: 390 });
+    const away = await act(page, { do: 'reopen' }, { do: 'open', url: '/' },
+      { do: 'click', target: 'text=out' }, { do: 'wait', text: 'other' });
+    assert.equal(away.failure.outside, `http://127.0.0.1:${other.port}`);
+  } finally {
+    await browser.stop();
+    app.server.close();
+    other.server.close();
+  }
 });
 
 test('replay: after the deadline of the start allowance, the next action fails and each wait is cut', async () => {
@@ -3252,12 +3484,55 @@ test('capture: a film keeps the frame of each change from the start of step 1, a
   assert.equal(fs.readFileSync(path.join(dir, 'f000002.jpg'), 'utf8'), 'a');
 });
 
+test('replay: a film gets each click, scroll and open after the first action of a step before it acts, once its target shows', async () => {
+  const calls = [];
+  const page = { before: async (action) => { calls.push(`before ${action}`); },
+    locate: async (target, ms, still) => { calls.push(`locate ${target} ${still}`); },
+    click: async (target) => { calls.push(`click ${target}`); },
+    goto: async (url) => { calls.push(`goto ${url}`); },
+    waitText: async () => { calls.push('wait'); } };
+  const actions = [{ do: 'open', url: '/' }, { do: 'click', target: '#a' },
+    { do: 'wait', text: 'Saved' }, { do: 'open', url: '/two' }, { do: 'scroll', target: '#b' }];
+  const done = await replay.replay(page, actions, { base: 'http://127.0.0.1:1/' });
+  assert.equal(done.failure, null);
+  assert.deepEqual(calls, ['goto http://127.0.0.1:1/', 'locate #a true', 'before 2', 'click #a',
+    'wait', 'before 4', 'goto http://127.0.0.1:1/two', 'locate #b true', 'before 5',
+    'locate #b undefined']);
+});
+
+test('capture: a step of a film or of pictures ends 1 s after its last action, and a page at once', async () => {
+  const held = async (kind) => {
+    const taken = await capture(fakePage(), { kind, widths: [360], imagesMs: 1, name: 'scenario-1',
+      dir: fs.mkdtempSync(path.join(tmp, 'capture-')) });
+    await taken.begin(0);
+    const began = Date.now();
+    await taken.end(0);
+    return Date.now() - began;
+  };
+  const [film, pictures, pages] = await Promise.all(['film', 'pictures', 'pages'].map(held));
+  assert.ok(film >= 995 && pictures >= 995 && pages < 500, [film, pictures, pages].join(' '));
+});
+
+test('capture: a film shows the page before an action for 4 frames more, and says when', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
+  const page = fakePage();
+  const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1' });
+  await taken.begin(0);
+  await taken.begin(1);
+  await page.before(3);
+  const { before, frames } = await taken.finish();
+  assert.deepEqual(before, [{ step: 2, action: 3, at: frames[1].at + 40 }]);
+  assert.ok(frames[2].at - frames[1].at >= 155, JSON.stringify(frames));
+});
+
 test('capture: a film of 8 steps that run past 151 s keeps every frame of a page that paints 56 times a second, and its captions end within it', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
   const page = fakePage();
   const realNow = Date.now;
+  const realWait = global.setTimeout;
   let now = 1000000;
   Date.now = () => now;
+  global.setTimeout = (done) => setImmediate(done);
   try {
     const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1' });
     // Steps of 58 s each: they start at 0, 58, 116, 174 ... 406 s, and the last ends at 464 s.
@@ -3292,6 +3567,7 @@ test('capture: a film of 8 steps that run past 151 s keeps every frame of a page
     assert.equal(ms(cues[7][2]), done.end);
   } finally {
     Date.now = realNow;
+    global.setTimeout = realWait;
   }
 });
 
