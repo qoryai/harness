@@ -533,7 +533,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:324-338`, `:749-771`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:336-350`, `:778-800`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. HEAD descends
@@ -573,10 +573,11 @@ The state is the run, the session, the top folder of the checkout, the commit, t
 its Result file and format, the paths and the version of the build plan, with no changed file
 before or after the check. For `run locked` it is also the version of the lock. The sessions of
 a run share the records, and each runs in a new container, so each session runs each check
-once.
+once. A green `run targeted --row <n>` counts for no run of several rows.
 
 Each record of `run` in `.reports/runs/` has these members, with `clean` for the time before the
-check and `clean_after` for the time after it.
+check and `clean_after` for the time after it. The record of `run targeted --row <n>` has the
+command of that one row, and the number as `row`.
 
 A green `run locked` counts for a later call for the same criteria or fewer. A record with none
 of the criteria of the call, or a green one with only some of them, is passed over, and the green
@@ -643,8 +644,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:373-396`, `:412-414`, `:429`,
-`:1539-1549`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:386-423`, `:439-441`, `:456`,
+`:1568-1583`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no

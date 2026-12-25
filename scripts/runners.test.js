@@ -361,6 +361,7 @@ const calls = (dir, name) => (fs.existsSync(path.join(dir, `calls-${name}.log`))
     .map((line) => JSON.parse(line)) : []);
 
 const UNIT = targetedRow('unit', 'tests/**');
+const NO_FILE = '| targeted | none | none | none | none | none | The tool runs no file. |';
 const E2E = targetedRow('e2e', 'e2e/**', 'node tool/args.js e2e {path} --trace');
 
 test('run targeted: the paths of two rows run each row once, and one red row makes the run red', () => {
@@ -408,12 +409,78 @@ test('run targeted: each row is judged by its Result format', () => {
 });
 
 test('run targeted: with no path, each targeted row runs once with no path', () => {
-  const dir = tools([UNIT, '| targeted | none | none | none | none | none | The tool runs no file. |', E2E]);
+  const dir = tools([UNIT, NO_FILE, E2E]);
   const got = call(dir, ['run', 'targeted']);
   assert.equal(got.status, 0, got.out);
   assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e')], [[[]], [['--trace']]]);
   assert.deepEqual(lastRecord(dir).groups.map((one) => one.command),
     ['node tool/args.js unit', 'node tool/args.js e2e --trace']);
+});
+
+// Catches: a run of one test tool that also runs a slow suite that nobody asked for, and a
+// record of one row that reads as a run of every row.
+test('run targeted --row: only that targeted row runs, as with no path', () => {
+  const dir = tools([UNIT, NO_FILE, E2E], { 'e2e/bad.spec.js': "throw new Error('bad');\n" });
+  const got = call(dir, ['run', 'targeted', '--row', '3']);
+  assert.equal(got.status, 0, got.out);
+  assert.match(got.lines.at(-1), /^Ran targeted row 3 on [0-9a-f]{12}: green, 1 test\.$/);
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e')], [[], [['--trace']]]);
+  assert.equal(got.lines.at(-3), 'Row 3: "node tool/args.js e2e {path} --trace"');
+  const one = lastRecord(dir);
+  assert.deepEqual([one.row, one.command, one.paths, Object.hasOwn(one, 'groups')],
+    [3, 'node tool/args.js e2e --trace', [], false]);
+  assert.equal(call(dir, ['run', 'targeted', '--row', '1']).status, 0);
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e').length], [[[]], 1]);
+  // A row with no command runs no test, which is red.
+  const none = call(dir, ['run', 'targeted', '--row', '2']);
+  assert.equal(none.status, 1, none.out);
+  assert.match(none.lines.at(-1), /^Ran no targeted command on /);
+  // A run of every row has no row in its record, and prints none.
+  const all = call(dir, ['run', 'targeted']);
+  assert.equal(all.status, 0, all.out);
+  assert.doesNotMatch(all.out, /^Row /m);
+  assert.deepEqual([Object.hasOwn(lastRecord(dir), 'row'), lastRecord(dir).groups.length],
+    [false, 2]);
+});
+
+test('run targeted --row: the line of the row shows no secret and cuts a long command', () => {
+  const secret = 'hunter2hunter2hunter2';
+  const unit = (flag) => targetedRow('unit', 'tests/**', `node tool/args.js unit --${flag}`);
+  const dir = tools([unit(`key=${secret}`), unit('long'.repeat(30))]);
+  // The line of the run of each row, and the same line when the table lacks the number.
+  const line = (row, at = 0) => {
+    const got = call(dir, ['run', 'targeted', '--row', row], { env: { API_TOKEN: secret } });
+    assert.ok(!got.out.includes(secret), got.out);
+    return got.lines.filter((one) => /^ *Row /.test(one)).at(at).trim();
+  };
+  assert.match(line('1'), /^Row 1: "/);
+  assert.equal(line('1'), line('3'));
+  assert.match(line('2'), /^Row 2: "node tool\/args\.js unit --long/);
+  assert.ok(line('2').length < 100);
+  assert.equal(line('2'), line('3', 1));
+});
+
+test('run targeted --row: a wrong number, a path and another kind are refused, and no row runs', () => {
+  const dir = tools([UNIT, E2E]);
+  const lacks = call(dir, ['run', 'targeted', '--row', '3']);
+  assert.equal(lacks.status, 3, lacks.out);
+  assert.deepEqual(lacks.lines.slice(0, 3), ['Give --row a number from 1 to 2: ## Commands has 2 targeted rows.',
+    '  Row 1: "node tool/args.js unit"', '  Row 2: "node tool/args.js e2e {path} --trace"']);
+  const single = call(tools([UNIT]), ['run', 'targeted', '--row', '2']);
+  assert.equal(single.status, 3, single.out);
+  assert.equal(single.lines[0], 'Give --row 1: ## Commands has 1 targeted row.');
+  const once = 'Give --row once, with the number of a targeted row, from 1.';
+  for (const [argv, line] of [
+    ...[['0'], ['-1'], ['1.5'], ['x'], ['01'], [], ['1', '--row', '2']].map((words) =>
+      [['targeted', '--row', ...words], once]),
+    [['targeted', '--row', '1', 'tests/a.test.js'], 'Give run targeted paths or --row <n>, not both.'],
+    [['lint', '--row', '1'], 'Give --row only to run targeted.'],
+    [['locked', '--row', '1'], 'Give --row only to run targeted.']]) {
+    const got = call(dir, ['run', ...argv]);
+    assert.equal(got.status, 2, argv.join(' '));
+    assert.equal(got.err.split('\n')[0], line, argv.join(' '));
+  }
+  assert.deepEqual([calls(dir, 'unit'), calls(dir, 'e2e')], [[], []]);
 });
 
 test('run targeted: with no path, {folder} is the top of the checkout and the word with {path} goes', () => {
@@ -1710,6 +1777,11 @@ test('run targeted: on the fast track, a path runs with the targeted row of the 
     ['node tool/lint.js tests/a.test.js', ['tests/a.test.js']]);
   assert.equal(one.lines[0], 'Make the targeted command write its results to its Result ' +
     'file, as proposal.md states.');
+  // --row takes that row too, with no path.
+  const byRow = call(dir, ['run', 'targeted', '--row', '1', '--inputs', inputs]);
+  assert.equal(byRow.status, 1, byRow.out);
+  assert.deepEqual([lastRecord(dir).command, lastRecord(dir).row, lastRecord(dir).limit_minutes],
+    ['node tool/lint.js', 1, 5]);
   const bare = call(dir, ['run', 'targeted', 'tests/a.test.js', '--inputs', proposed(dir,
     proposalText(FAST_TRACK, [...COMMAND_ROWS, row('none')]), { commands: TEST })]);
   assert.equal(bare.lines[0], 'Set the Result file of targeted in the proposal to a path in ' +
@@ -1792,6 +1864,17 @@ test('run: on the fast track, targeted with a path exits 3, and a proposal with 
   assert.deepEqual(got.lines.slice(0, 2), [
     'Give run targeted no path: the fast track runs only its full suite.',
     '  ## Commands of the approved proposal has no targeted row.']);
+  // --row needs a targeted row, of the proposal or of a build plan.
+  const none = 'Give run targeted no --row: with no targeted row, it runs the test command ' +
+    'of qory.yaml.';
+  const planned = inputsFile({ qory: { harness_extensions: {}, commands: TEST,
+    start_artifacts: planless() } });
+  for (const [file, cause] of [[inputs, '## Commands of the approved proposal has no targeted ' +
+    'row.'], [planned, 'The run has no build plan.']]) {
+    const row = call(dir, ['run', 'targeted', '--row', '1', '--inputs', file]);
+    assert.equal(row.status, 3, row.out);
+    assert.deepEqual(row.lines.slice(0, 2), [none, `  ${cause}`]);
+  }
   const bare = proposed(dir, '## Track\n\n' + FAST_TRACK + '\n');
   const lint = call(dir, ['run', 'lint', '--inputs', bare]);
   assert.equal(lint.status, 3, lint.out);
@@ -13200,8 +13283,9 @@ test('run targeted and run locked put back a file that a test changes', () => {
 // locked checks of ac-1 and ac-2, are tool/count.js: it adds its arguments to the file ran in
 // the folder .qory, then runs tool/runner.js for tests, or exits 2 with FAKE_RED. With
 // FAKE_LEAVE it writes that file first, and with FAKE_REMOVE it removes that file.
-function countedCheckout() {
-  const row = '| targeted | `node tool/count.js tests` | `**` | `out/junit.xml` | junit | none | x |';
+// row is the targeted rows of its plan.
+function countedCheckout(row = '| targeted | `node tool/count.js tests` | `**` | ' +
+  '`out/junit.xml` | junit | none | x |') {
   const locked = (at) => ({ criterion: `ac-${at}`, path: `tests/ac${at}.test.js`,
     command: `node tool/count.js tests tests/ac${at}.test.js` });
   const dir = lockedCheckout({ checks: [locked(1), locked(2)] }, PLAN({ targeted: row }));
@@ -13283,6 +13367,22 @@ test('run in a Build session: a check that is green on the same state does not r
     write(dir, 'cache/x', 'x\n');
     assert.equal(run(['locked', 'ac-1', 'ac-2']).ran, 0);
   }
+});
+
+test('run in a Build session: a green run of one row counts for that row, never for every row', () => {
+  // Catches: a run of every test tool that is left out because one of them was green.
+  const row = (name) => `| targeted | \`NAME=${name} node tool/count.js tests\` | \`${name}/**\` | ` +
+    '`out/junit.xml` | junit | none | x |';
+  const dir = countedCheckout(`${row('unit')}\n${row('e2e')}`);
+  const run = buildSession(dir);
+  const first = ['targeted', '--row', '1'];
+  assert.equal(run(first).ran, 1);
+  const again = run(first);
+  assert.equal(again.ran, 0);
+  assert.match(again.lines[1], /^Did not run targeted row 1 again on /);
+  assert.equal(run(['targeted', '--row', '2']).ran, 1);
+  assert.equal(run(['targeted']).ran, 2);
+  assert.equal(run(['targeted']).ran, 0);
 });
 
 test('run in a Build session: the first check of a session installs before it compares', () => {

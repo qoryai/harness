@@ -38,10 +38,10 @@ on a Mac with Node 24, a call that the guard lets run took 30.5 ms, and `node -e
 
 In a command whose writes the guard cannot read, such as `npx vitest run <file>`, the file
 name of a locked file denies the call, also when the call names another file of that name.
-`checks.cjs run targeted` with only its options and paths runs: there the guard compares each
-path with the locked files, after links. A folder above a locked file stays denied, and so
-does a path with a wildcard outside quotes that can match a locked file or a folder above
-one, or that has the file name of one.
+`checks.cjs run targeted` with only its options and paths, or with one `--row <n>` and no
+path, runs: there the guard compares each path with the locked files, after links. A
+folder above a locked file stays denied, and so does a path with a wildcard outside quotes
+that can match a locked file or a folder above one, or that has the file name of one.
 
 ## A guard that runs past its timeout or does not start
 
@@ -63,7 +63,7 @@ modules into the home, where the guard keeps them.
 ## Add a runtime to the guard
 
 The guard reads each fact of a runtime from its runtime adapter,
-`hooks/runtime-<runtime>.cjs`. `hooks/tool-guard.cjs:3858-3871` lists the members of a
+`hooks/runtime-<runtime>.cjs`. `hooks/tool-guard.cjs:3866-3879` lists the members of a
 runtime adapter. To add a runtime:
 
 1. Add `hooks/runtime-<runtime>.cjs`. If the runtime sends and reads the same fields as

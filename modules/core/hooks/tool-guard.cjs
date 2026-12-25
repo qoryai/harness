@@ -3705,12 +3705,14 @@ function checksVerb(command, env, script) {
 
 // The name of a folder of .qory/change-requests, as qory writes it.
 const CHANGE_FOLDER = /^[a-z0-9][a-z0-9-]{0,63}$/;
+// The number of --row of `run targeted`.
+const ROW = /^[1-9][0-9]*$/;
 
 // targetedWords returns { words, folder } for command, a call of the checks script alone with
-// `run targeted`, paths, and of the options only --start, --inputs <path> and --folder <name>,
-// or null for any other command: words are the paths, with their quotes, and the path of
-// --inputs, and folder the name of --folder, or null. The verb runs only the commands of the
-// build plan.
+// `run targeted`, paths, and of the options only --start, --inputs <path>, --folder <name> and,
+// with no path, one --row <n>, or null for any other command: words are the paths, with their
+// quotes, and the path of --inputs, and folder the name of --folder, or null. The verb runs only
+// the commands of the build plan.
 function targetedWords(command, env, script) {
   const [verb, kind, ...rest] = checksVerb(command, env, script) || [];
   if (verb !== 'run' || kind !== 'targeted') return null;
@@ -3719,6 +3721,12 @@ function targetedWords(command, env, script) {
   const words = calls[0].filter((word) => word !== '--start' && word !== '--inputs');
   const at = words.indexOf('--folder');
   const [, folder = null] = at < 0 ? [] : words.splice(at, 2);
+  const row = words.indexOf('--row');
+  const [, number = ''] = row < 0 ? [] : words.splice(row, 2);
+  // Beside --row, the only word left is the path of one --inputs.
+  const inputs = calls[0].flatMap((word, i) => (word === '--inputs' ? [calls[0][i + 1]] : []));
+  if (row >= 0 && (!ROW.test(number) || inputs.length > 1 ||
+    words.join(' ') !== inputs.join(' '))) return null;
   if ((at >= 0 && !CHANGE_FOLDER.test(folder || '')) ||
     words.some((word) => unquote(word).startsWith('-'))) return null;
   return { words, folder };

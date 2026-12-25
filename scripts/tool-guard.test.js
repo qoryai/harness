@@ -4677,6 +4677,28 @@ test('run targeted takes the path of a locked file, and no other verb or call do
   firstLine(call(bashAs(`${targeted} .qory/build/a.json`, type)), 'Leave .qory/build/ as it is');
 });
 
+test('run targeted takes one --row with a number from 1 and no path', () => {
+  // Catches: a run of one row that is denied because the path of --inputs has the name of a
+  // locked file, and a --row that lets any other word pass.
+  const { env, home, runFolder } = sessionSetup(() => ({}));
+  const inputs = path.join(home, 'inputs.json');
+  const call = (words) => decide({ input: bashAs(`node ${SESSION_CHECKS} run targeted ${words}`,
+    'harness:software-developer'), env, root: WORK, runFolder, script: SESSION_SCRIPT,
+  runtime: 'claude', locked: () => ({ what: 'acceptance-lock version 1',
+    files: [LOCKED, path.join(WORK, 'tests', 'inputs.json')] }) });
+  for (const words of [`--row 2 --inputs ${inputs}`, `--inputs ${inputs} --row 12 --start`,
+    `--row 1 --inputs ${inputs} --folder api`]) {
+    assert.equal(call(words), null, words);
+  }
+  for (const words of [...['0', '-1', '01', '1.5', 'x', "'1'", '1*', ''].map((one) =>
+    `--inputs ${inputs} --row ${one}`), `--row 1 --row 2 --inputs ${inputs}`,
+  `--row=1 --inputs ${inputs}`, `--row 1 'src/a.test.ts' --inputs ${inputs}`,
+  `'${CHECK_PATH}' --row 1`, `'${CHECK_PATH}' --row 1 --inputs`,
+  `--row 1 --inputs ${inputs} --inputs ${inputs}`]) {
+    firstLine(call(words), 'Run `checks.cjs run targeted <file>` or ');
+  }
+});
+
 test('run targeted takes a test file with the name of a locked file, and compares its path', () => {
   // Catches: a comparison by file name, which refuses a new test file beside a locked one of the
   // same name, and a comparison that lets a folder, a wildcard or a second command pass.

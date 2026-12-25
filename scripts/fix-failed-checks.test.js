@@ -84,12 +84,44 @@ test('the skill loads the shared skills and starts the explorer and the develope
 test('the failed checks come from the event notes, and their commands from the repository', () => {
   inOrder(section('The order of the run'), 'with no open note',
     'With no build plan, the calls of step 4 run the commands of qory.yaml.',
-    'start the explorer', 'the line of the open note, quoted', 'Which command of the ' +
-    'repository runs each failed check of these lines', 'For each check of the note, take what ' +
-    'runs it in the report', 'a kind of `commands` in `qory` of `<inputs>`, or a row of ' +
-    '`## Commands`', 'Type no command of the report.', 'Run each call once',
-  'Do "A check" for each check whose call exits with 1', 'Do "A check that stays failing" for ' +
-    'each other check, then do "The end".');
+    'start the explorer', 'the line of the open note, quoted', 'Which commands does the job of ' +
+    'each failed check of these lines run, also inside a script', 'For each check of the note, ' +
+    'take from the report each command that its job runs, and for a script that no line below ' +
+    'covers as a whole, each command inside it.', 'Leave out those that only prepare the job or store its ' +
+    'results, such as an install or an upload.', 'Type no command of the report.',
+    'Run each call once', 'Do "A check" for each check with a red call', 'Do "A check that stays ' +
+    'failing" for each other check, then do "The end".');
+});
+
+// Catches: a run whose time goes to a suite that the failed job does not run, and a Fast track
+// whose full suite runs as a row of the proposal, with the 5 minutes of the targeted checks.
+test('a command gets the call of the first line that fits, and no other call stands in for it', () => {
+  inOrder(section('The order of the run'), 'The first line that fits a command gives its calls',
+    'It is `lint`, `types` or `build` of `commands` in `qory` of `<inputs>`, or does the same ' +
+    'check: `run <kind>`.', 'On the Fast track or with no build plan, it is `test` of ' +
+    '`commands`, or runs the same tests: `run targeted` with no path.', 'It runs tests: ' +
+    '`run targeted --row <n>`, once for each `targeted` row of `## Commands` that runs them. ' +
+    '`<n>` counts only the `targeted` rows, from 1.', 'Any other command has no call, and no ' +
+    'other call stands in for it.');
+  inOrder(section('A check'), 'run the calls of the check again. When each is green',
+    'its calls, and each line that its red calls printed', 'Run the calls of the check');
+});
+
+// Catches: a developer that is started for a call with no result, one that is not started for a
+// failed test because a line names a limit, and a wrong number that ends the run.
+test('a call that timed out starts no developer, and a wrong number gets one more call', () => {
+  inOrder(section('The order of the run'), 'When it says that the table lacks the number, take ' +
+    'the right one from its lines, and run that call once. With any other 2 or 3, end as ' +
+    '"Failures" lists.', 'A call timed out when it exits with 1 and says that it ran past its ' +
+    'limit, or that the script stopped it before the cap of the Bash call.', 'Do "A check" for ' +
+    'each check with a red call and none that timed out, in the order of the note.',
+  'A command with no call changes nothing there: the calls alone show whether the check is ' +
+    'fixed.');
+  // The words of the two stops, as run prints them.
+  const runner = fs.readFileSync(path.join(MODULES, 'software-factory/skills',
+    'running-a-software-workflow/lib/runner.cjs'), 'utf8');
+  assert.match(runner, /`It ran past its limit of \$\{minutes\} minutes/);
+  assert.match(runner, /`The script stopped it \$\{[^}]+\} seconds before the cap of the ` \+\n\s*`Bash call/);
 });
 
 test('the rules name no forge, vendor, language or tool that runs checks', () => {
@@ -154,8 +186,9 @@ test('a check whose tests are all skipped is not fixed, and its point does not s
   // Catches: "passed when the run ran it" for a run in which no test ran.
   inOrder(section('A check'), 'a call whose last line says "not run"', 'do "A check that stays ' +
     'failing"');
-  inOrder(section('A check that stays failing'), 'or with "not run" in step 5 of "The order of ' +
-    'the run": "<Check> fails, but the run could not run it."');
+  inOrder(section('A check that stays failing'), 'or says "not run": "<Check> fails, but the ' +
+    'run could not run it."', 'at least one call, and each command with only green calls: ' +
+    '"<Check> fails, but passed');
 });
 
 // A merge of the base in progress is no failed check to fix: it ends at once with a point.
@@ -185,15 +218,16 @@ test('a merge in progress and a run with no open note end with a point', () => {
   assert.equal(merging.stdout.trim(), sh('git rev-parse base').stdout.trim());
 });
 
-test('the Fast track runs its full suite', () => {
-  assert.ok(section('The order of the run').includes('`run targeted` with no path for a ' +
-    '`targeted` row or for `test`.'));
+test('the Fast track runs its full suite, and a row of the proposal only for other tests', () => {
+  inOrder(section('The order of the run'), 'on the Fast track `## Commands` and the first two ' +
+    'lines of `## Track` of the approved proposal.', 'On the Fast track', '`run targeted` with ' +
+    'no path.', 'It runs tests: `run targeted --row <n>`');
 });
 
 // One attempt: the developer starts once, and a red check after it asks a member.
 test('the developer starts once, and the fix stays inside the plan', () => {
   inOrder(section('A check'), 'Keep `<head>`', 'Start the developer once', 'Check its report',
-    'Run the call of the check, of each check that passed in step 5 of "The order of the run", ' +
+    'Run the calls of the check, of each check that passed in step 5 of "The order of the run", ' +
     'and of each that a commit of this session fixed, each once.',
   'commit with the two commands of "The end"', 'scope --plan --inputs <inputs>',
   'off the Fast track, `checks.cjs lock --verify`', '`git reset -q <head>`, never with `--hard`',
@@ -215,12 +249,12 @@ test('the session passes only with a fix and no check left failing', () => {
   assert.doesNotMatch(FLAT, /changes-requested/);
 });
 
-test('the developer knows the workflow and its call with no path', () => {
+test('the developer knows the workflow and its calls with no path', () => {
   const agent = oneLine(fs.readFileSync(path.join(MODULES, 'software-factory/agents',
     'software-developer.md'), 'utf8'));
   assert.match(agent, /description: [^:]* Use in implement-plan[^:]* fix-failed-checks/);
-  assert.ok(agent.includes('`run targeted \'<path>\'...`, with no path only when the session ' +
-    'gives it'));
+  assert.ok(agent.includes('`run targeted \'<path>\'...`, with no path or with `--row <n>` only ' +
+    'when the session gives it'));
 });
 
 // ---- The texts and the lines ------------------------------------------------------------------
@@ -242,10 +276,11 @@ test('each text that a person reads is in the skill, and each point passes its c
 
 test('a check that stays failing gets the point of its case', () => {
   inOrder(section('A check that stays failing'),
-    'With no call, not in the report, at its time limit, or with "not run" in step 5 of "The ' +
-      'order of the run": "<Check> fails, but the run could not run it."',
-    'Green in step 5 of "The order of the run": "<Check> fails, but passed when the run ran ' +
-      'it."',
+    'With no developer started, when the report lacks the check, it has no call, one of its ' +
+      'commands has no call, or a call timed out or says "not run": "<Check> fails, but the ' +
+      'run could not run it."',
+    'With no developer started, at least one call, and each command with only green calls: ' +
+      '"<Check> fails, but passed when the run ran it."',
     'For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later ' +
       'check, and end as "A blocked criterion" or "A blocked answer"',
     'After the developer: "<Check> could not be fixed."',
