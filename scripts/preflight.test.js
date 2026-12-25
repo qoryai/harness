@@ -2220,6 +2220,44 @@ test('browser: a click waits until its target stands still in the window, and cl
   }
 });
 
+test('browser: a click, a type and a scroll reach a target that the page replaces as it scrolls', { skip: NO_BROWSER }, async () => {
+  // Catches: a click at 0,0, the place of an element that is no longer in the page.
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><body style="margin:0"><button id="home" style="position:fixed;
+      left:0;top:0" onclick="hits.push('home')">home</button><div style="height:1500px"></div>
+      <div id="list"></div><div style="height:1500px"></div><script>window.hits = [];
+      const draw = () => { const kept = document.getElementById('name');
+        list.innerHTML = '<button id="go">go</button><input id="name">';
+        if (kept) document.getElementById('name').value = kept.value;
+        go.onclick = () => hits.push('go'); };
+      draw(); addEventListener('scroll', draw);
+      if (location.search) setInterval(draw, 50);</script></body>`);
+  });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = new Browser(BROWSER, { origin });
+  try {
+    await browser.start(BROWSER_MS);
+    const page = await browser.page({ origin });
+    await page.goto(`${origin}/`);
+    await page.click('#go', 3000);
+    await page.evaluate('scrollTo(0, 0)');
+    await page.type('#name', 'Ada', 3000);
+    assert.equal(await page.evaluate('document.getElementById("name").value'), 'Ada');
+    await page.goto(`${origin}/?often`);
+    await page.click('text=go', 3000);
+    assert.deepEqual(await page.evaluate('hits'), ['go']);
+    await page.evaluate('scrollTo(0, 0)');
+    const at = await page.locate('#go', 3000);
+    assert.ok(at.y > 300 && at.y < 420, String(at.y));
+  } finally {
+    await browser.stop();
+    server.close();
+  }
+});
+
 test('a page with marks draws the cursor and a ring at a click, which take no click and show in no picture', { skip: NO_BROWSER }, async () => {
   // Catches: marks that catch the click, move the page, reach a check's selector or text, show
   // in a picture for a check, or take a colour that the browser does not read.

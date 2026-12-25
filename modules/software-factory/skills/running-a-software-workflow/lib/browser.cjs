@@ -414,7 +414,8 @@ function keyOf(given) {
 // element, or { error } for a selector that the page cannot read. Unless only is true, it
 // first scrolls the element into view, and returns { why } when the centre is not the same in
 // two frames in a row, or is outside the window. An element that only an animation with no
-// end moves never stands still, so it needs no two equal frames.
+// end moves never stands still, so it needs no two equal frames. When the page replaces the
+// element meanwhile, as a list that renders on scroll does, it finds the target again.
 const LOCATE = `async (target, only) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
@@ -422,22 +423,24 @@ const LOCATE = `async (target, only) => {
     return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' &&
       style.display !== 'none';
   };
-  let el = null;
-  if (target.startsWith('text=')) {
-    const words = target.slice(5).replace(/\\s+/g, ' ').trim().toLowerCase();
-    const all = new Set([...document.querySelectorAll('body *')].filter((one) =>
-      visible(one) && (one.innerText || '').replace(/\\s+/g, ' ').toLowerCase().includes(words)));
-    el = [...all].find((one) => ![...one.children].some((child) => all.has(child))) || null;
-  } else {
+  const find = () => {
+    if (target.startsWith('text=')) {
+      const words = target.slice(5).replace(/\\s+/g, ' ').trim().toLowerCase();
+      const all = new Set([...document.querySelectorAll('body *')].filter((one) => visible(one) &&
+        (one.innerText || '').replace(/\\s+/g, ' ').toLowerCase().includes(words)));
+      return [...all].find((one) => ![...one.children].some((child) => all.has(child))) || null;
+    }
     try {
-      el = [...document.querySelectorAll(target)].find(visible) || null;
+      return [...document.querySelectorAll(target)].find(visible) || null;
     } catch (error) {
       return { error: 'the target is no CSS selector and does not start with text=' };
     }
-  }
-  if (!el) return null;
-  window[Symbol.for('qory.located')] = el;
+  };
+  let el = find();
+  if (!el || el.error) return el;
   const centre = () => {
+    if (!el.isConnected) el = find() || el;
+    window[Symbol.for('qory.located')] = el;
     const box = el.getBoundingClientRect();
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   };
@@ -446,6 +449,7 @@ const LOCATE = `async (target, only) => {
   const frame = () => new Promise((done) => requestAnimationFrame(() => done(centre())));
   const first = await frame();
   const at = await frame();
+  if (!visible(el)) return { why: 'did not stand still' };
   if (first.x !== at.x || first.y !== at.y) {
     const ends = document.getAnimations().filter((one) => one.playState === 'running' &&
       one.effect && !one.effect.pseudoElement && one.effect.target &&
