@@ -52,6 +52,9 @@ const SHELL = /["`$\\]/g;
 // The time with no open request after which a page counts as loaded: a script that has just
 // loaded sets up the page, or asks for the next one, right after.
 const QUIET_MS = 500;
+// The most time that one fetch keeps a page from counting as loaded, so that a call that never
+// gets an answer does not cost LOAD_MS before a click.
+const CALL_MS = 60000;
 // The most time that showImages stays at each part of the page: a script that loads an image
 // when it comes near the window may look only a few times a second. And the most time for the
 // images to be decoded and for the transitions that end to end.
@@ -628,8 +631,8 @@ class Page {
     // What the page waits for, which track keeps: the open requests of LOADING by their id,
     // with held true for one that stops the clock; the addresses that this document fetched
     // already; the addresses that had no answer in LOAD_MS; the time in ms that the clock
-    // stood, and since when it stands, or null; the time of the last change; and LOAD_MS, which
-    // only a test sets lower.
+    // stood, and since when it stands, or null; the time of the last change; and LOAD_MS and
+    // CALL_MS, which only a test sets lower.
     this.requests = new Map();
     this.asked = new Set();
     this.unanswered = new Set();
@@ -637,6 +640,7 @@ class Page {
     this.standsSince = null;
     this.changedAt = 0;
     this.loadMs = LOAD_MS;
+    this.callMs = CALL_MS;
     // The texts that type entered, which no reason of a failed action may show.
     this.typed = new Set();
     // The ids of the image requests that have no end yet, after watchImages, or null before.
@@ -759,11 +763,12 @@ class Page {
   }
 
   // quiet resolves once the page has asked the app for nothing for QUIET_MS from now and its
-  // scripts are idle, or after ms, for a page that is never quiet.
+  // scripts are idle, or after ms, for a page that is never quiet. A fetch counts for callMs.
   async quiet(ms) {
     const began = Date.now();
-    const still = () => this.standsSince === null &&
-      Date.now() - Math.max(began, this.changedAt) >= QUIET_MS;
+    const still = () => Date.now() - Math.max(began, this.changedAt) >= QUIET_MS &&
+      ![...this.requests.values()].some((one) => one.held &&
+        (one.whole || Date.now() - one.since < this.callMs));
     await this.poll(async () => {
       if (!still()) return null;
       await this.evaluate('new Promise((done) => requestIdleCallback(() => done()))');
@@ -855,7 +860,9 @@ class Page {
     });
     if (navigation.errorText) throw new Error(`the page did not open: ${navigation.errorText}`);
     while (this.loads === before) {
-      if (Date.now() > until) throw new Error(`the page did not load within ${seconds} s`);
+      if (Date.now() > until) {
+        throw new Error(`the page did not load within ${seconds} s${this.open()}`);
+      }
       await sleep(POLL_MS);
     }
   }

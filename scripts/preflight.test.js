@@ -2291,10 +2291,12 @@ test('browser: a wait does not run while the app has not answered, and runs besi
       res.end();
     } else if (pathname === '/late') {
       setTimeout(() => res.end('the late answer'), 2500);
+    } else if (pathname === '/hangs') {
+      html('<script src="/never"></script>');
     } else if (pathname === '/next') {
       setTimeout(() => html('<p>the next page</p>'), 2500);
     } else {
-      html(`<!doctype html><a href="/next">next</a><p id="out"></p><script>const get = (url) =>
+      html(`<!doctype html><a href="/next">next</a><p id="out">out</p><script>const get = (url) =>
         fetch(url).then((one) => one.text()).then((text) => { out.textContent += text; });
         ({ '/slow': () => get('/late'), '/never-asked': () => {}, '/stuck': () => get('/never'),
           '/workers': () => { new Worker('/worker.js'); new SharedWorker('/worker.js'); },
@@ -2319,6 +2321,13 @@ test('browser: a wait does not run while the app has not answered, and runs besi
     await page.goto(`${origin}/polls`);
     const polls = await timed(assert.rejects(page.waitText('wrong', 1000), none));
     assert.ok(polls < 4, `${polls} s`);
+    await assert.rejects(page.goto(`${origin}/hangs`, 1000), { message: 'the page did not load ' +
+      'within 1 s, and the app had not answered GET /never for 1 s' });
+    // A call that has no answer keeps a click for callMs at most, not for loadMs.
+    page.callMs = 1500;
+    await page.goto(`${origin}/stuck`);
+    const click = await timed(page.click('#out', 1000));
+    assert.ok(click > 1 && click < 4, `${click} s`);
     // A request that has no answer stops the clock up to a limit, once.
     page.loadMs = 2000;
     await page.goto(`${origin}/stuck?token=1`);
@@ -2354,6 +2363,23 @@ test('browser: a click waits for the script of the page that takes it, also on a
           `${id} taken`);
       }
     }
+  });
+});
+
+test('film: the picture before a click shows the page once it has loaded', { skip: NO_BROWSER }, async () => {
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    if (req.url === '/rest') setTimeout(() => res.end('the rest'), 1000);
+    else res.end(`<!doctype html><button id="go">go</button><p id="out"></p><script>
+      fetch('/rest').then((one) => one.text()).then((text) => { out.textContent = text; });
+      </script>`);
+  }, async (page, origin) => {
+    const seen = [];
+    page.before = async () => { seen.push(await page.evaluate('out.textContent')); };
+    const done = await replay.replay(page, [{ do: 'open', url: '/' },
+      { do: 'click', target: '#go' }], { base: `${origin}/`, origin });
+    assert.equal(done.failure, null);
+    assert.deepEqual(seen, ['the rest']);
   });
 });
 

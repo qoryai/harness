@@ -60,7 +60,8 @@ const leftOf = (page, until) => (until === undefined ? Infinity
 // in env, or null. A why contains no typed value.
 // An open waits openMs at most for its page to answer and load. With page.before, which a film
 // sets, a click, a scroll and an open after the first action call it with their number just
-// before they act: a click and a scroll once their target shows, and before the page scrolls.
+// before they act: a click and a scroll once their target shows, a click also once the page is
+// quiet, and before the page scrolls.
 async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, openMs = LOAD_MS,
   origin, until } = {}) {
   if (origin && page.guard) await page.guard(origin);
@@ -83,6 +84,7 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
     try {
       if (page.before && place > 0 && ['click', 'scroll', 'open'].includes(action.do)) {
         if (action.do !== 'open') await page.locate(action.target, limit(actionMs), true);
+        if (action.do === 'click') await page.quiet(limit(actionMs));
         await page.before(place + 1);
       }
       if (action.do === 'open') {
