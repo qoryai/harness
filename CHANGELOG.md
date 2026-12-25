@@ -4916,6 +4916,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The description of a change lists only the checks that did not run. Before, it also listed
+  a planned command that is no check, such as the one that starts the app.
 - A failed walkthrough no longer stops Verify, which stores its result before the walkthrough
   starts. The writer and the reviewer of the walkthrough get the path of their report file. The
   end check finds nothing on a missing report of these two agents, or on a draft of the

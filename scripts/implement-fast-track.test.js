@@ -272,6 +272,20 @@ test('the session writes the short build report after the step, checks it and pu
     'the exact change of the first line of `## Track`');
 });
 
+test('the text of the change lists the checks that did not run, and no other command', () => {
+  // Catches: a description that says that the command that starts the app did not run.
+  const written = skill('writing-submissions');
+  contains(section(written, 'Disclosed'), '- each check that did not run: a check in ' +
+    '`## Commands` of the build plan that has no record, and each check that a record shows ' +
+    'as not run. A command that starts the app is no check.');
+  contains(section(written, 'The fast track'), 'and each check in `## Commands` of the ' +
+    'proposal that has no record. A command that starts the app is no check.');
+  // The rest of the section stays.
+  contains(section(written, 'Disclosed'), 'each planned change that is not built;');
+  contains(section(written, 'Disclosed'), '- each known limit that a record states;');
+  assert.doesNotMatch(oneLine(written), /each (?:row|command) of `## Commands`/);
+});
+
 test('a change that shows on a screen never stops the run, and the session takes pictures of a criterion or a screen file', () => {
   const text = section(WORKFLOW, 'Pictures');
   contains(text, 'No exit of a call of this section ends the run or fails the step.');
