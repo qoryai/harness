@@ -23,6 +23,10 @@ runtimes were checked by hand. Paths are relative to `modules/core/`.
   one folder that its main agent writes (`skills/running-a-workflow/verbs/end.cjs`, `pointsOf`).
   `endedOnPoints` looks only in the artifact folder. A review session has no `qory.outbox`,
   so the gate writes no `fault.json` there in any case.
+- It checks no draft of a type that the registry marks as `optional`, and finds no missing
+  report of the agents that the mark lists, so an output that a run can end without stops no
+  run (`skills/running-a-workflow/lib/registry.cjs`). `check` and `push` still check such an
+  output. Only a module sets the mark: no session, workspace or repository can.
 - At its third failed check, after the case of `ends_without_verdict` below, and unless the
   session recorded a verdict other than `passed`, when `qory.outbox` gives an outbox folder
   that takes the file, the end check writes `fault.json` there with the first finding and

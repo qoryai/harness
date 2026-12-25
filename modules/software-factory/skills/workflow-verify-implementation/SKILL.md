@@ -111,7 +111,8 @@ end in step 2 either. Skip steps 3 to 5, and in step 6 run `<skill folder>/check
 
 A step that says "keep the reason" ends this section: push no walkthrough, and go to "The
 end". Round 1 is the first write of `walkthrough.md`, and round 2 the write after its
-findings.
+findings. Check the report of each agent as "Check each report" lists. When `report` still
+fails, go on.
 
 1. Run `<skill folder>/checks.cjs files` once. With a status other than 0, keep the reason
    "the list of changed files was not written", or, when its first line starts with "Write
@@ -125,9 +126,10 @@ findings.
    `--files`, and count the start with `<skill folder>/checks.cjs starts <run>
    verify-implementation-1-walkthrough-writer 3`. When `notes` or `starts` exits with a
    status other than 0, keep the reason "an agent or the check script failed". Otherwise
-   start ${qory:agents/walkthrough-writer} with `<inputs>`, `<folder>`, `<diff>` and
-   `<lines>`, and nothing else. When the start fails, or `<folder>/walkthrough.md` does not
-   exist after it, keep the same reason.
+   start ${qory:agents/walkthrough-writer} with `<inputs>`, `<folder>`, `<diff>`, `<lines>`
+   and what "Starting agents" lists for its report, and nothing else. When the start fails,
+   its report ends with `blocked`, or `<folder>/walkthrough.md` does not exist after it,
+   keep the same reason.
 3. Run `<skill folder>/checks.cjs check walkthrough --inputs <inputs>
    <folder>/walkthrough.md`. With no finding, go on to 4. With findings, its lines are the
    findings of the round: after round 1 go to 6a, and
@@ -137,7 +139,8 @@ findings.
    `<skill folder>/checks.cjs starts <run> verify-implementation-1-walkthrough-reviewer 2`.
    When either exits with a status other than 0, keep the reason "the review of the
    walkthrough did not finish". Otherwise start ${qory:agents/walkthrough-reviewer} with
-   `<inputs>`, `<folder>`, `<diff>` and `<lines>`, and nothing else.
+   `<inputs>`, `<folder>`, `<diff>`, `<lines>` and what "Starting agents" lists for its
+   report, and nothing else.
 5. When the last line of the report is `clean`, go to 7. When it is `changes-needed`, its
    findings are the findings of the round: after round 1 go to 6a, and after round 2 go to
    6b. For any other result, keep the reason "the review of the walkthrough did not
