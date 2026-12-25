@@ -36,37 +36,41 @@ on. The `note` names the failed checks.
    its base.", and with no open note with "No check failed on the change." Run the `find`
    of "Further repositories" of `running-a-software-workflow`, and no `checks.cjs fixes`.
 2. Read with `run-artifacts` the Files cells and `## Commands` of the newest build plan in
-   `<start>`, or on the Fast track the first two lines of `## Track` of the approved
-   proposal. With no build plan, the calls of step 4 run the commands of qory.yaml.
+   `<start>`, or on the Fast track `## Commands` and the first two lines of `## Track` of the
+   approved proposal. With no build plan, the calls of step 4 run the commands of qory.yaml.
 3. Run `notes <agent> --tree`, and start the explorer with `<inputs>`, `<folder>`, the line
    "Further repositories", the line of the open note, quoted, and the question: "Which
-   command of the repository runs each failed check of these lines, by which file and
-   line?"
-4. For each check of the note, take what runs it in the report, or the same check: a kind
-   of `commands` in `qory` of `<inputs>`, or a row of `## Commands`. Its `checks.cjs` call,
-   with `--inputs <inputs>`, is `run <kind>` for `lint`, `types` or `build`, and `run
-   targeted` with no path for a `targeted` row or for `test`. Type no
-   command of the report.
-5. Run each call once. With 2 or 3, end as "Failures" lists. Do "A
-   check" for each check whose call exits with 1 or has a last line that says red, in the
-   order of the note.
+   commands does the job of each failed check of these lines run, by which file and line?"
+4. For each check of the note, take from the report each command that its job runs, but none
+   that only prepares the job, such as an install. Each has one `checks.cjs` call, with
+   `--inputs <inputs>`:
+   - `run <kind>` for `lint`, `types` or `build` of `commands` in `qory` of `<inputs>`.
+   - `run targeted --row <n>` for a test command: the `<n>`-th `targeted` row of
+     `## Commands`, from 1, with that command, or else the row that runs the same tests.
+   - `run targeted` with no path for `test` of `commands` on the Fast track, with no build
+     plan, or when no row fits.
+
+   Run no suite that the job does not run. Type no command of the report.
+5. Run each call once. With 2 or 3, end as "Failures" lists. Do "A check" for each check with
+   a red call, in the order of the note, but for none with a call that stopped at its time
+   limit.
 6. Do "A check that stays failing" for each other check, then do "The end".
 
 ## A check
 
-1. When this session made a commit, run the call of the check again. When it is green, go
+1. When this session made a commit, run the calls of the check again. When each is green, go
    on with the next check.
 2. Keep `<head>`, the commit that `git rev-parse HEAD` prints. Run `notes <agent>` with the
    Files cells, or on the Fast track each path in a code span of the first line of
    `## Track`, as "Notes in a start" lists.
 3. Start the developer once, with `<inputs>`, `<folder>`, the build plan, or on the Fast
    track the proposal and the two lines of `## Track`, the run's number, the notes file, the
-   line "Further repositories", the check's name as the finding to fix, its call, and each
-   line that the call printed, quoted. In `.` on a change request, "The files of a change
+   line "Further repositories", the check's name as the finding to fix, its calls, and each
+   line that its red calls printed, quoted. In `.` on a change request, "The files of a change
    request" adds its files.
 4. Check its report, as "Check each report" lists. For an item under "Changed:", do "A
    change an agent made".
-5. Run the call of the check, of each check that passed in step 5 of "The order of the run",
+5. Run the calls of the check, of each check that passed in step 5 of "The order of the run",
    and of each that a commit of this session fixed, each once.
 6. When each is green, commit with the two commands of "The end", then run `checks.cjs scope
    --plan --inputs <inputs>` and, off the Fast track, `checks.cjs lock --verify`. For a fix
@@ -87,9 +91,10 @@ When the checkout has a change, run
 `git stash push --include-untracked -- ':/' ':!/[.]qory/*'`. A commit of an earlier fix
 stays. Keep one point, with the check's name as `<Check>`:
 
-- With no call, not in the report, at its time limit, or with "not run" in step 5 of "The
-  order of the run": "<Check> fails, but the run could not run it."
-- Green in step 5 of "The order of the run": "<Check> fails, but passed when the run ran
+- With no developer started, when it is not in the report, a command of its job has no call,
+  or a call stopped at its time limit or says "not run": "<Check> fails, but the run could
+  not run it."
+- With no developer started and each call green: "<Check> fails, but passed when the run ran
   it."
 - For a line `Blocked: needs a change to criterion` or `to the answer of`, run no later
   check, and end as "A blocked criterion" or "A blocked answer" of

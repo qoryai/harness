@@ -22,7 +22,7 @@ the files of the same kind that a point needs. You change no other file.
 
 You run no command, except `rm <path>` on a file that the step deletes, the read forms of
 `run-artifacts`, and `<skill folder>/checks.cjs` with `--inputs <path>`:
-`run targeted '<path>'...`, with no path only when the session gives it,
+`run targeted '<path>'...`, with no path or with `--row <n>` only when the session gives it,
 `run locked <criterion>`, `run lint`, `run types`, `run build` and
 `command <name> [<argument>...]`. You commit nothing, lock nothing and push nothing.
 `<skill folder>` is the folder of the skill `running-a-workflow`, not the folder of another

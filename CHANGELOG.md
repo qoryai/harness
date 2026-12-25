@@ -31,6 +31,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   shows before the first action. A step with the evidence pictures whose result has a part that
   its picture does not show is reviewed on its film. Before, the reviewer saw only the start
   and the end of a step, and a step with two results failed.
+- `checks.cjs run targeted --row <n>` runs only the n-th `targeted` row of `## Commands`, with
+  no path. On the fast track it counts the rows of the approved proposal. The tool guard takes
+  it as any `run targeted`. `fix-failed-checks` uses it to run only the commands of the failed
+  job. Before, it ran every test command of the build plan, and a slow suite that the job does
+  not run used up the time.
 - One list says what a demo can do and show: the descriptions in the action schema of the demo
   surface. `checks.cjs demo surface` prints them under "What a demo can show:", and the run
   gives these lines to the scenario writer and reviewer, the demo author and the verification
@@ -4964,6 +4969,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `fix-failed-checks` no longer ends with "<Check> fails, but the run could not run it." when
+  every command of the failed job passed: the point is then "<Check> fails, but passed when
+  the run ran it." A command that stops at its time limit starts no developer. Before, one
+  rule started the developer and another one ended the check.
 - A demo script, a film and a sign-in no longer fail because the app still loads. The time in
   which the page waits for the app counts neither for a wait of a step nor for the 120 s of
   the start and the sign-in, up to 240 s for one action. An `open` has 240 s, not 120 s. Of
