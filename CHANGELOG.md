@@ -4982,6 +4982,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   was loading. When the app was loading for most of a film that ran past its limit, the line
   says to make the app load faster, and the session reports a setup fault. Before, it said to
   shorten the script.
+||||||| 88fc7d01
+- The tool guard lets `checks.cjs run targeted` run a test file that has the same file name as
+  a locked check in another folder. Before, it compared file names, so a developer could not
+  run such a new test, and the session ran the whole test suite in its place or left the test
+  out.
+- When the tool guard denies a command that it cannot read, such as `npx vitest run <file>`,
+  its line names `checks.cjs run targeted <file>`, `checks.cjs run locked` and `cat <file>`
+  as the forms that pass. Before, it said to run the checks with no file path, which runs the
+  whole test suite.
+- When the limit stops a failed test that `run targeted` runs again alone, the finding says
+  that the limit ran out before the test finished. The result stays red. Before, it said that
+  the test failed again when run alone, which the run did not show.
 - The end check of a review session asks for no record of a changed check or of a criterion
   that was already met, because the session may not write one. Before, the check failed three
   times after a clean review, and in the last round of Build the run ended with `escalate`.

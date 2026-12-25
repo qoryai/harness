@@ -133,7 +133,7 @@ another folder of the run is the head of that folder when the checks were locked
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
   temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:635`),
   and a step container of qory in Verify. In Build, each check runs once, with no rerun
-  (`skills/running-a-software-workflow/lib/runner.cjs:610-615`). In Verify, when the app
+  (`skills/running-a-software-workflow/lib/runner.cjs:622-627`). In Verify, when the app
   started, a check that exits with a status other than 0 runs once more in the same pass, and
   that result counts (`qory docs/run.md`, "A second run of a locked check", at `e9f6c5a9`).
   A check whose state differs between `run locked` and `run locked --second-run` is a finding
@@ -156,5 +156,5 @@ check of Verify reads the lock from the server, so a forged cache cannot pass Ve
 
 - A bare `qory artifact push` inside a program that the guard can name, such as `node`,
   resets no cache, and the guard reads the new lock within 5 minutes
-  (`modules/core/hooks/tool-guard.cjs:959-961`). `lock` and `lock --verify` refresh the
+  (`modules/core/hooks/tool-guard.cjs:962-964`). `lock` and `lock --verify` refresh the
   cache themselves.
