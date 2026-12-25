@@ -1004,6 +1004,7 @@ test('the session counts a check as green that the developer ran green on the sa
     lint: `echo lint >> ${ran}`, types: `echo types >> ${ran}`,
     build: `echo build >> ${ran}` } } }));
   const call = session(w);
+  call.env.QORY_SESSION = '1';
   lockFirst(w, call);
   assert.equal(qory(w, call, 'artifact', 'pull').status, 0);
   assert.equal(call('resume').status, 0);

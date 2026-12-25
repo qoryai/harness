@@ -1,10 +1,11 @@
-// The records of the check runners: one JSON file per call of run or probe, and the output of
-// each command it ran, in .reports/runs/ of the artifact folder. Each call writes files of a
-// new name, so that calls at once need no lock, and the deny rules of .reports/**/*.json keep
-// the records from an agent's edit. A check verb ends with finish: it exits 0 when its checks
-// gave a result, red or green, and its last line says which, so that the runtime records no
-// failed call for an expected red. It exits 1 only when a check gave no result, such as a
-// missing tool, a time-out, no Result file, zero or skipped tests, or a changed locked file.
+// The records of the check runners: one JSON file per call of run or probe that runs its check
+// (lib/earlier-green.cjs), and the output of each command it ran, in .reports/runs/ of the
+// artifact folder. Each call writes files of a new name, so that calls at once need no lock, and
+// the deny rules of .reports/**/*.json keep the records from an agent's edit. A check verb ends
+// with finish: it exits 0 when its checks gave a result, red or green, and its last line says
+// which, so that the runtime records no failed call for an expected red. It exits 1 only when a
+// check gave no result, such as a missing tool, a time-out, no Result file, zero or skipped
+// tests, or a changed locked file.
 'use strict';
 
 const crypto = require('node:crypto');

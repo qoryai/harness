@@ -2966,12 +2966,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - In Build, `checks.cjs run` does not run a check again that was green on the same state: the
-  same run, checkout, commit, command, paths, build plan and lock, with no changed file. It
+  same session, checkout, commit, command, paths, build plan and lock, with no changed file. It
   prints the line of the earlier record, then "Did not run lint again on <commit>: it was green
   at 22:07, and no file changed since." Before, the session ran each check again that the
   developer had run on the same commit. The check still runs after an install, a fetch or a
   change command, after a green run with a note, such as a flaky test, and in a run with more
-  than one checkout. Verify runs every check as before.
+  than one checkout to change. Verify runs each locked check as before.
 - An open comment on a change request of the work item reaches the next Build run, also when
   no member clicked it (1340 (a)). It needs a Qory Apiary that gives a run those comments,
   with `acted_by`.

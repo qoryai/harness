@@ -280,8 +280,8 @@ module.exports = (lib) => {
   // check must run (lib/earlier-green.cjs). It first runs prepare, the install and the fetch of
   // the session, whose records end the reuse. asked has the criteria of the locked checks.
   function reuse(io, verb, base, work, prepare, asked = []) {
-    if (!base.clean || work.qory.length || io.everySkip || checksRunning(io) ||
-      !earlier.inBuild(io, verb)) return false;
+    if (!base.clean || base.session === null || work.qory.length || io.everySkip ||
+      checksRunning(io) || !earlier.inBuild(io, verb)) return false;
     prepare();
     const lines = earlier.greenLines(lib.artifactFolder(io), base, asked);
     if (!lines) return false;
@@ -418,17 +418,19 @@ module.exports = (lib) => {
     let record = newRecord(lib.artifactFolder(io));
     const values = secrets.secretValues(io.env);
     const shown = (file) => secrets.shown(file, values);
-    // The record of a run of one row has its filled command as command, and that of two rows
-    // or more has groups, one entry per row, red until its run is green.
+    // The record of a run of one row has the members of rowOf, with its filled command, and that
+    // of two rows or more has groups, one entry per row, red until its run is green.
     const several = groups.length > 1;
-    const group = (one, ran) => ({ command: one.command && shown(one.command),
-      result_file: one.row.resultFile, format: one.row.format,
+    const rowOf = (one) => ({ command: one.command && shown(one.command),
+      result_file: one.row.resultFile, format: one.row.format });
+    const group = (one, ran) => ({ ...rowOf(one),
       exit: ran ? ran.result.exit : null, state: ran ? ran.state : 'red' });
     const base = {
       verb: 'run', kind, ...(folder === undefined ? {} : { folder }),
       ...(several ? { groups: groups.map((one) => group(one)) }
-        : { command: groups.length ? group(groups[0]).command : row.command }),
+        : rowOf(groups[0] || { row, command: row.command })),
       run_id: (starts.homeQory(io, `run ${kind}`) || {}).run_id || null,
+      session: rewrites.numberOf(io.env),
       top: shown(fs.realpathSync(work.top)), paths: paths.map(shown), commit: work.commit,
       clean: changed.length === 0 && !work.excluded, build_plan: plan.version,
       at: new Date().toISOString(),
@@ -956,6 +958,7 @@ module.exports = (lib) => {
     const values = secrets.secretValues(io.env);
     const base = {
       verb: 'run', kind: 'locked', run_id: starts.runId(io, 'run locked'),
+      session: rewrites.numberOf(io.env),
       top: secrets.shown(fs.realpathSync(work.top), values), criteria,
       lock: lock.version.number, commit: work.commit,
       clean: changed.length === 0 && dirty.length === 0 && !work.excluded,

@@ -134,7 +134,7 @@ has no fix.
   (`skills/running-a-software-workflow/verbs/scope.cjs:488`, `:535-536`, `:570-571`, `:739-749`).
 - `run`, `probe` and `command`:
   `The output and the record are in .reports/runs/, as <id>.`
-  (`skills/running-a-software-workflow/lib/records.cjs:18`). `probe` prints it as its last
+  (`skills/running-a-software-workflow/lib/records.cjs:19`). `probe` prints it as its last
   line at each exit but the ones for a caught or a missed fault, whose last line says which
   (`finish` of `skills/running-a-software-workflow/lib/records.cjs`).
 
@@ -510,7 +510,7 @@ folder of the type is a link. A link above those three folders is followed
 `run <kind> --start`, for `targeted`, `lint`, `types` and `build`, runs the command of
 `run <kind>` in a copy of the checkout at its start commit, in a new folder of the system's
 temporary folder, and removes the copy after
-(`skills/running-a-software-workflow/verbs/run.cjs:324-338`, `:747-769`). The start commit
+(`skills/running-a-software-workflow/verbs/run.cjs:324-338`, `:749-771`). The start commit
 is the `base` of the attempt's first row in the build ledger on the fast track
 (`attemptBase`), and the `base` of the folder's first row on another track; with none, the
 verb exits 3. HEAD descends
@@ -542,13 +542,18 @@ and the change of the stopped pass is in no step.
 In a session of `implement-plan` or `implement-fast-track`, `run` does not run a check again
 when the newest record of the same check on the same state is green. It prints the line of that
 record, then "Did not run lint again on <commit>: it was green at 22:07, and no file changed
-since.", with the time in UTC. It exits 0 and writes no record
+since.", with the time in UTC. For `run locked` with no criterion, the line starts "Did not run
+the locked checks again on <commit>: they were green at". It exits 0 and writes no record
 (`skills/running-a-software-workflow/lib/earlier-green.cjs`).
 
-The state is the run, the top folder of the checkout, the commit, the command, the paths and
-the version of the build plan, with no changed file before or after the check. For `run
-locked` it is also the version of the lock. Each record of `run` in `.reports/runs/` has these
-members, with `clean` for the time before the check and `clean_after` for the time after it.
+The state is the run, the session, the top folder of the checkout, the commit, the command with
+its Result file and format, the paths and the version of the build plan, with no changed file
+before or after the check. For `run locked` it is also the version of the lock. The sessions of
+a run share the records, and each has a container of its own, so each session runs each check
+once.
+
+Each record of `run` in `.reports/runs/` has these members, with `clean` for the time before the
+check and `clean_after` for the time after it.
 
 A green `run locked` counts for a later call for the same criteria or fewer. A record with none
 of the criteria of the call, or a green one with only some of them, is passed over, and the green
@@ -558,18 +563,25 @@ The check runs in each of these cases:
 
 - The newest record of the state that is not passed over is red, or has a line in `reasons`,
   such as for a test that passed only alone or a test that was skipped before.
+- The session has no valid number in `QORY_SESSION`.
 - An `install`, a `fetch` or a `command` has a newer record. `run` installs and fetches before
-  it compares, so a session in a new container that installs or fetches runs each check once.
+  it compares.
 - The newest record of the state, or a newer record, cannot be read.
-- `qory.start_commits` lists more than one checkout, or the lock has a file in another
-  repository: a record has the state of one checkout.
+- `qory.start_commits` lists more than one checkout without `read_only: true`, or the lock has
+  a file in another repository: a record has the state of one checkout.
 - The call has `--start` or `--second-run`, comes from `lock`, or runs while the step `checks`
   runs.
 
-`run` does not see a change of a file that git ignores, such as an installed package that an
-agent edits. Such a file is in no commit, and Verify runs each locked check without it. A
-program that a check starts can write a false record, as it can already change the result of the
-check that started it.
+`run` does not see a change of these:
+
+- a file that git ignores, such as an installed package that an agent edits;
+- a file outside the checkout, such as one in `HOME`;
+- the environment of the call;
+- a service that runs already, such as a database.
+
+Verify runs each locked check itself; only CI runs the other checks again. A program that a
+check starts can write a false record, as it can already change the result of the check that
+started it.
 
 ## The changed files of every folder
 
@@ -608,8 +620,8 @@ qory's scope check of a folder other than `.` gives the verb `--folder <name>` (
 folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and the other kinds
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
-`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:373-396`, `:412-414`, `:428`,
-`:1536-1546`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`--folder` (`skills/running-a-software-workflow/verbs/run.cjs:373-396`, `:412-414`, `:429`,
+`:1539-1549`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
