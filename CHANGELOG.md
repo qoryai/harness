@@ -2545,7 +2545,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   Every other word of the rule, and every other core file, stays refused.
 - Rule 2 of `scripts/check.sh` lets a `*-reviewer` agent, such as `code-reviewer`, list
   `Write` beside Read, Grep, Glob and Skill, when the body has the line `Tool exception:
-  Write, because it writes the one report file of a review round.` as a whole line outside a
+  Write, because it writes the one review file of a review round.` as a whole line outside a
   code fence. No other tool passes. An agent file that lists `Write` has a front-matter
   `name` equal to its file name without `.md`, because the tool guard reads that name. The
   tool guard limits that `Write` to the main session and the report path.
@@ -4963,6 +4963,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The end check asks for the record of a changed check only when the check did change: its
   file, its path, its repository or its criterion. Before, it also asked for one when the
   writer locked an unchanged check with `not_run`, a record that is not true.
+- The skills write `checks.cjs end` with a `/` after the folder, as qory's rule for a session
+  that writes the locked checks has it. They call the JSON file of a reviewer its review file,
+  and `checks.cjs report` runs only on the text report. Before, a session typed two commands
+  that qory denied: the end check without the `/`, and `report` on the JSON.
 - Each step of a film, and of a scenario with pictures, ends 1 s after its last action, so
   the last picture of the step shows its result. These seconds count in the 415 s of waits
   of a demo script. Before, a step ended as soon as its last action returned, and its
@@ -5121,7 +5125,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   took 2 for the writer too, had no start left to remove false claims, and stored no
   walkthrough.
 - The guardrails of each read-only agent, such as `walkthrough-reviewer`, allow its report
-  file, and `reviewing-drafts` limits "The report file" to the JSON file. Before, the
+  file, and `reviewing-drafts` limits "The review file" to the JSON file. Before, the
   guardrails allowed no file, so an agent could refuse to write the report that the session
   asked for. The line that the session gives each agent now also covers an agent that may
   write only other files.
@@ -5452,7 +5456,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - The spec writer writes acceptance criteria only on what the product does for its users; a criterion on internal work, such as lint, tests or CI, is dropped with no finding.
 - A read-only call reads a | or a line break inside single quotes as text, as in `grep 'a\|b'` of a file under `.reports/`.
 - The check writer stops with a Blocked: line when a check cannot fit the limit of the targeted checks.
-- A reviewer looks for its report file before it reads it.
+- A reviewer looks for its review file before it reads it.
 - The grep form of the check writer names `<harness home>`, which the agent types as the real path.
 - In the step checks, an expected red run prints no fix line and runs no file again with the same command; a failed vitest or playwright test runs again alone.
 - `checks.cjs diff --from <commit> --uncommitted` gives the check reviewer the diff under "Diff:".

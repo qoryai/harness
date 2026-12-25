@@ -187,10 +187,10 @@ test('each change of the plan is reviewed again, also after the last review', ()
   const order = section(skill('workflow-plan-implementation'), 'The order of the run')
     .replace(/\s+/g, ' ');
   assert.ok(order.includes('6. Run `<skill folder>/checks.cjs step end plan done` for the path ' +
-    'of the report file'));
+    'of the review file'));
   assert.ok(order.includes('After each start of the planner, do steps 5 and 6 again, also when ' +
     'the plan did not change'));
-  assert.ok(order.includes('After each review, run the same call for the reviewer\'s report, ' +
+  assert.ok(order.includes('After each review, run the same call for the review file, ' +
     'and do no step 7 while it prints a line that starts with "Start plan-reviewer" or "Fix ' +
     'the blocking findings".'));
   // The rule of each reviewed step, for the call with no flag before and after a review.
@@ -201,8 +201,11 @@ test('each change of the plan is reviewed again, also after the last review', ()
     'nothing.',
   'when the reviewed content did not change, start that reviewer again with its input, its ' +
     // A start that writes only the report runs no `starts`, for a demo script too.
-    'text report and those lines, to write only its report file, with no `starts`, and run the ' +
+    'text report and those lines, to write only its review file, with no `starts`, and run the ' +
     'call again.',
+  // The review file is JSON, which report refuses: only the text report is for it.
+  'give the reviewer `<folder>/<path>` as its review file, beside the path of its text ' +
+    'report. Run `report` only on the text report.',
   'After two such starts, run `step end <id> failed`',
   'A line that starts with "Fix the blocking findings": push, lock and run nothing']) {
     assert.ok(ledger.includes(part), part);
@@ -233,18 +236,18 @@ test('each change of the plan is reviewed again, also after the last review', ()
   // start, and start no writer after the last start.
   const core = read(CORE, 'skills/running-a-workflow/SKILL.md').replace(/\s+/g, ' ');
   assert.ok(core.includes('After a reviewer\'s last start, start no writer on its findings'));
-  assert.ok(core.includes('When a step needs the report file of its reviewer, review the file ' +
+  assert.ok(core.includes('When a step needs the review file of its reviewer, review the draft ' +
     'again after each such start.'));
 });
 
-test('the example of a report file passes the reader of findings round', () => {
+test('the example of a review file passes the reader of findings round', () => {
   const text = read(CORE, 'skills/reviewing-drafts/SKILL.md');
-  const report = JSON.parse(fenced(section(text, 'The report file')));
+  const report = JSON.parse(fenced(section(text, 'The review file')));
   const { reportProblem } = require(
     path.join(CORE, 'skills/running-a-workflow/lib/findings.cjs'));
   assert.equal(reportProblem(report, 'plan-reviewer', new Set()), null);
   // On Claude Code, Write fails on a file that the agent has not read, as in a second review.
-  assert.ok(section(text, 'The report file').replace(/\s+/g, ' ')
+  assert.ok(section(text, 'The review file').replace(/\s+/g, ' ')
     .includes('When the file exists, read it, then write it.'));
   for (const proof of ['failing check: ', 'failing input: ', 'broken rule: ']) {
     assert.ok(text.includes(`\`${proof}\``), proof);

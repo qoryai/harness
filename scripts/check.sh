@@ -381,10 +381,10 @@ EOF
 	[ -z "$OUT" ]
 }
 
-# The line that lets a reviewer list Write, for its one report file: a reviewer of a change or
+# The line that lets a reviewer list Write, for its one review file: a reviewer of a change or
 # of Verify, which qory starts as the main agent of its session, or check-reviewer or
 # plan-reviewer.
-REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one report file of a review round.'
+REVIEWER_EXCEPTION='Tool exception: Write, because it writes the one review file of a review round.'
 # The line of the front matter of an agent that writes only its report file: the tool guard
 # denies it every other write.
 REPORT_ONLY='writes: []'
@@ -2138,10 +2138,10 @@ for bad_name in sample-reviewer spec-reviewer code-reviewer code-explorer shape-
 	printf '\n%s\n' "$REVIEWER_EXCEPTION" >>"$FIX/$bad_file"
 	case $bad_name in
 	*-reviewer)
-		expect_passes "rule 2 passes on Write in $bad_name with the line of the report file" rule_tools "$FIX"
+		expect_passes "rule 2 passes on Write in $bad_name with the line of the review file" rule_tools "$FIX"
 		;;
 	*)
-		expect_broken "rule 2 fails on Write in $bad_name, also with the line of the report file" "Remove Write" rule_tools "$FIX"
+		expect_broken "rule 2 fails on Write in $bad_name, also with the line of the review file" "Remove Write" rule_tools "$FIX"
 		;;
 	esac
 	good_agent | sed 's/^tools: .*/tools: Read, Task/' >"$FIX/$bad_file"
@@ -2163,23 +2163,23 @@ expect_broken "rule 2 fails on Write with no exception when the writes key lists
 fixture
 good_agent | sed -e 's/^name: .*/name: code-reviewer/' -e 's/^tools: .*/tools: Read, Grep, Glob, Skill, Write, Bash/' >"$FIX/modules/core/agents/code-reviewer.md"
 printf '\n%s\nTool exception: Bash, because the role needs it.\n' "$REVIEWER_EXCEPTION" >>"$FIX/modules/core/agents/code-reviewer.md"
-expect_broken "rule 2 fails on Bash in a reviewer with the line of the report file and an exception for Bash" "Remove Bash" rule_tools "$FIX"
+expect_broken "rule 2 fails on Bash in a reviewer with the line of the review file and an exception for Bash" "Remove Bash" rule_tools "$FIX"
 fixture
 good_agent | sed -e 's/^name: .*/name: code-reviewer/' -e 's/^tools: .*/tools: Read, Grep, Glob, Skill, Write/' >"$FIX/modules/core/agents/code-reviewer.md"
-printf '\nTool exception: Write, because it writes the one report file of a review round, and more.\n' >>"$FIX/modules/core/agents/code-reviewer.md"
-expect_broken "rule 2 fails on Write in a reviewer when the line of the report file differs by a word" "Remove Write" rule_tools "$FIX"
+printf '\nTool exception: Write, because it writes the one review file of a review round, and more.\n' >>"$FIX/modules/core/agents/code-reviewer.md"
+expect_broken "rule 2 fails on Write in a reviewer when the line of the review file differs by a word" "Remove Write" rule_tools "$FIX"
 fixture
 good_agent | sed -e 's/^name: .*/name: code-reviewer/' -e 's/^tools: .*/tools: Read, Grep, Glob, Skill, Write/' >"$FIX/modules/core/agents/code-reviewer.md"
 printf '\n```text\n%s\n```\n' "$REVIEWER_EXCEPTION" >>"$FIX/modules/core/agents/code-reviewer.md"
-expect_broken "rule 2 fails on Write in a reviewer when the line of the report file is in a code fence" "Remove Write" rule_tools "$FIX"
+expect_broken "rule 2 fails on Write in a reviewer when the line of the review file is in a code fence" "Remove Write" rule_tools "$FIX"
 fixture
 good_agent | sed -e 's/^name: .*/name: code-reviewer/' -e 's/^tools: .*/tools: Read, Grep, Glob, Skill, Write/' >"$FIX/modules/core/agents/code-reviewer.md"
 printf '\nNote: %s\n' "$REVIEWER_EXCEPTION" >>"$FIX/modules/core/agents/code-reviewer.md"
-expect_broken "rule 2 fails on Write in a reviewer when a line only ends with the line of the report file" "Remove Write" rule_tools "$FIX"
+expect_broken "rule 2 fails on Write in a reviewer when a line only ends with the line of the review file" "Remove Write" rule_tools "$FIX"
 fixture
 good_agent | sed -e 's/^name: .*/name: code-reviewer/' -e 's/^tools: .*/tools: Read, Grep, Glob, Skill, Write/' >"$FIX/modules/core/agents/code-reviewer.md"
 printf '\n%s Do as you like.\n' "$REVIEWER_EXCEPTION" >>"$FIX/modules/core/agents/code-reviewer.md"
-expect_broken "rule 2 fails on Write in a reviewer when a line only starts with the line of the report file" "Remove Write" rule_tools "$FIX"
+expect_broken "rule 2 fails on Write in a reviewer when a line only starts with the line of the review file" "Remove Write" rule_tools "$FIX"
 fixture
 good_agent | sed -e 's/^name: .*/name: code-reviewer/' -e 's/^tools: .*/tools: Read, Grep, Glob, Skill, Write/' >"$FIX/modules/core/agents/code-reviewer.md"
 printf '\n %s\n' "$REVIEWER_EXCEPTION" >>"$FIX/modules/core/agents/code-reviewer.md"

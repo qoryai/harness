@@ -72,12 +72,12 @@ plan reviewer, the scenario writer and the questions writer.
    `step end plan failed`, push nothing, and end as "Stops on the spec" of
    `running-a-software-workflow` lists for each such line. With 2 or 3, end as "Failures"
    lists for the checks script.
-6. Run `<skill folder>/checks.cjs step end plan done` for the path of the report file. Count
+6. Run `<skill folder>/checks.cjs step end plan done` for the path of the review file. Count
    each start of the plan reviewer with `plan-implementation-<n>-plan-reviewer` as `<name>`,
    where `<n>` is the pass that `step begin` printed in step 2, such as 2 for "Run plan as
    pass 2". Start ${qory:agents/plan-reviewer} with the input file's path, the artifact
    folder, the run's number, the notes, the code explorer's report, unchanged, and the path
-   of the report file. After each review, run the same call for the reviewer's report, and
+   of the review file. After each review, run the same call for the review file, and
    do no step 7 while it prints a line that starts with "Start plan-reviewer" or "Fix the
    blocking findings". After each start of the planner, do steps 5 and 6 again, also when
    the plan did not change. After the last review, start the planner no more.

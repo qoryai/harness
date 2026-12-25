@@ -317,7 +317,7 @@
 // the limit. panel exits 1 when no member fits on the disk. end exits 1 while the session must
 // go on, and 0 when it may end. lock exits 1 when qory could not start, and lock --verify when
 // a listed file changed. step begin exits 0 when its line is a command for the session to run,
-// and step end when it only answers, such as with the report file to review or a reviewer to
+// and step end when it only answers, such as with the path of the review file or a reviewer to
 // start: it records nothing, and its last line is "Recorded nothing.". With a fault, such as a
 // change that no step kept, step exits 1. step and resume exit 4 when they crash, a fault of
 // the registry included, with the fix and the error on stderr, as `end --offline` does. Only

@@ -1,6 +1,6 @@
 ---
 name: reviewing-changes
-description: Load before you review a change that a run made, in any round. Contains the order of a review, a finding with its proof and severity, the earlier findings, and the report file.
+description: Load before you review a change that a run made, in any round. Contains the order of a review, a finding with its proof and severity, the earlier findings, and the review file.
 ---
 
 # Reviewing changes
@@ -87,7 +87,7 @@ A proof starts with its form and `: `, then the steps that repeat the problem:
 
 ## The report
 
-The report file is JSON, in this shape:
+The review file is JSON, in this shape:
 
 ```json
 {

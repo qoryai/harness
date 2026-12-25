@@ -4948,15 +4948,15 @@ test('check-reviewer gets the changed paths, writes one file and marks each miss
   const reviewer = agent('check-reviewer');
   assert.match(reviewer, /\ntools: Read, Grep, Glob, Skill, Write\n/);
   assert.ok(!reviewer.includes('Writer reports:'));
-  says(reviewer, 'You write one file: the report file, at the path that the run gives you');
-  says(reviewer, 'Write it as the section "The report file" of `reviewing-drafts` lists');
-  says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the report file');
+  says(reviewer, 'You write one file: the review file, at the path that the run gives you');
+  says(reviewer, 'Write it as the section "The review file" of `reviewing-drafts` lists');
+  says(order, '`<skill folder>/checks.cjs step end checks done` for the path of the review file');
   says(order, 'also when no file changed.');
   says(order, 'a line on the draft or on a listed file, such as "Write acceptance-lock.json as ' +
     'valid JSON.", or the line "Undo each change that no report of the writer lists under ' +
     '"Files:", or list it there.", do with it as step 8 lists for a line of `lock`.');
-  says(order, 'After each review, run the same `step end` for the report that the reviewer ' +
-    'wrote, and do no step 7 or 8 while it prints a line that starts with "Start ' +
+  says(order, 'After each review, run the same `step end` for the review file, and do ' +
+    'no step 7 or 8 while it prints a line that starts with "Start ' +
     'check-reviewer" or "Fix the blocking findings".');
   says(order, 'and starts no writer.');
   const checking = oneLine(skill('checking-acceptance-checks'));

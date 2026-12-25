@@ -13609,7 +13609,7 @@ test('Failures: a stop of the checks script writes fault.json in place of points
   assert.ok(text.includes('To stop the run with a line: when `qory.outbox` of the input file ' +
     'is an absolute path, write the line to `<folder>/fault.json` as `{"reason": "<the line>", ' +
     '"module": "<qory.workflow.module of the input file>"}`, in place of any file there, and ' +
-    'run `<skill folder>/checks.cjs end <folder> --inputs <input file>`.'));
+    'run `<skill folder>/checks.cjs end <folder>/ --inputs <input file>`.'));
   // A checks script that cannot run cannot run end either, nor can the end hook: the line goes
   // to the outbox folder, where qory reads it.
   assert.ok(text.includes('When the checks script cannot run, write that JSON to `fault.json` ' +
