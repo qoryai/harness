@@ -915,7 +915,7 @@ function reviewedLock(w, call, file) {
   return call('lock', file, '--inputs', w.inputs);
 }
 
-// reviewFile runs the call of step end with no flag and returns its lines and the report file.
+// reviewFile runs the call of step end with no flag and returns its lines and the review file.
 // The call only answers, with exit 0, also while the checks are not committed yet: freeze
 // commits them after the review.
 function reviewFile(w, call) {
@@ -947,7 +947,7 @@ test('an invalid report at the third review stores no lock, and the next session
       'object: it is no JSON.');
   };
   assert.deepEqual([started(), started(), started(), started()], [0, 0, 0, 1]);
-  // The third review, and its two starts to write the report file, which run no `starts`.
+  // The third review, and its two starts to write the review file, which run no `starts`.
   for (let write = 0; write < 3; write += 1) bad();
   assert.equal(first('step', 'end', 'checks', 'failed', '--report', writer).status, 0);
   assert.equal(newest(w, 'build-ledger', 'build-ledger.json').steps[0].state, 'failed');
@@ -2233,8 +2233,9 @@ function sharing(checks, given) {
   const stored = fs.readFileSync(path.join(w.store, 'index.json'), 'utf8');
   // round writes the files of changes over those of lock 1, locks them again after Verify ran
   // lock 1, and returns the ids that check questions and end ask a record for. frozen are
-  // files that an earlier session of the round committed.
-  return (changes, { frozen = {}, qory: more = {} } = {}) => {
+  // files that an earlier session of the round committed. With result, each check of lock 2
+  // has it in place of failed_with.
+  return (changes, { frozen = {}, qory: more = {}, result = null } = {}) => {
     git(w.repo, w.env, 'checkout', '-q', '--detach', base);
     fs.rmSync(path.join(w.store, 'acceptance-lock', 'main', 'v2'),
       { recursive: true, force: true });
@@ -2243,14 +2244,21 @@ function sharing(checks, given) {
     const commit = (files, message) => {
       for (const [name, text] of Object.entries(files)) writeFile(w, name, text);
       git(w.repo, w.env, 'add', '-A');
-      git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message);
+      git(w.repo, w.env, '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty',
+        '-m', message);
     };
     commit({ 'src/orders.cjs': `${ORDERS}// ${Object.keys(changes)}\n` }, 'd-1: Write lines');
     if (Object.keys(frozen).length) commit(frozen, 'checks');
     commit(changes, 'checks');
     const lock = JSON.parse(read(w.store, 'acceptance-lock/main/v1/acceptance-lock.json'));
     lock.commit = git(w.repo, w.env, 'rev-parse', 'HEAD');
-    for (const check of lock.checks) check.sha256 = sha(read(w.repo, check.path));
+    for (const check of lock.checks) {
+      check.sha256 = sha(read(w.repo, check.path));
+      if (result) {
+        delete check.failed_with;
+        Object.assign(check, result);
+      }
+    }
     const text = path.join(fresh('lock'), 'acceptance-lock.json');
     fs.writeFileSync(text, JSON.stringify(lock));
     version(w.store, 'acceptance-lock', 2, 'acceptance-lock.json', JSON.stringify(lock));
@@ -2295,6 +2303,18 @@ test('a change of the tests of ac-1 in a shared file needs no record for ac-2', 
   assert.deepEqual(round({ [file]: ONE_CHANGED }, { frozen: { 'data/orders.json': '[]\n' } }), all);
   // A file whose tests have no title with an id.
   assert.deepEqual(round({ [file]: ONE_CHANGED.replaceAll('AC-', 'Case ') }), all);
+});
+
+test('a check with only another result needs a record when a file beside it changed', () => {
+  // Catches: a record of a change that nobody made, and a changed helper of a check that ran
+  // nowhere, which no person sees.
+  const file = 'tests/lines.check.cjs';
+  const round = sharing([['ac-1', file, SHARED], ['ac-2', file, SHARED]],
+    { plan: PLAN.replaceAll(H, L) });
+  const result = { not_run: 'branch-commits' };
+  assert.deepEqual(round({}, { result }), []);
+  assert.deepEqual(round({ 'tests/helpers/orders.cjs': `${HELPER}// Two orders.\n` },
+    { result }), ['ac-1', 'ac-2']);
 });
 
 // GROUPED is a check file with a header comment that names both criteria and a describe for
