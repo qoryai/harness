@@ -46,6 +46,9 @@ const LOAD_MS = 240000;
 // it counts to its first answer.
 const WHOLE = ['Document', 'Script', 'Stylesheet'];
 const LOADING = [...WHOLE, 'Fetch', 'XHR'];
+// The characters that a shell reads in double quotes, where the reason of a failed action goes
+// as the cause of a verdict.
+const SHELL = /["`$\\]/g;
 // The time with no open request after which a page counts as loaded: a script that has just
 // loaded sets up the page, or asks for the next one, right after.
 const QUIET_MS = 500;
@@ -430,12 +433,12 @@ function keyOf(given) {
 // moves never stands still, so it needs no two equal frames. When the page replaces the
 // element meanwhile, as a list that renders on scroll does, it finds the target again. With
 // click true, it returns the point nearest the centre where a click reaches the element, or
-// { covered } with what is over it. A click reaches the element also on the link, button or
-// label that it is in, on the control of that label, on a box around it that takes the click
-// in its place, and, for an element in no link, button or label, on a control over it in the
-// same positioned box, such as the link that covers a card. It reaches a field also on what
-// the widget of the field draws over it, which is in no control and in a box of about the size
-// of the field.
+// { covered, label } with the tag and the text of what is over it. A click reaches the element
+// also on the link, button or label that it is in, on the control of that label, on a box
+// around it that takes the click in its place, and, for an element in no link, button or
+// label, on a control over it in the same positioned box, such as the link that covers a card.
+// It reaches a field also on what the widget of the field draws over it, which is in no
+// control and in a box of about the size of the field.
 const LOCATE = `async (target, only, click) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
@@ -512,9 +515,8 @@ const LOCATE = `async (target, only, click) => {
   const { hit } = spots[0] || {};
   if (!hit || hit.contains(el)) return { why: 'took no click' };
   const field = hit.isContentEditable || hit.matches('input, select, textarea');
-  const words = (hit.getAttribute('aria-label') || (field ? '' : hit.innerText) || '')
-    .replace(/\\s+/g, ' ').trim().slice(0, 40).trim();
-  return { covered: '<' + hit.tagName.toLowerCase() + '>' + (words ? ' "' + words + '"' : '') };
+  return { covered: hit.tagName.toLowerCase(),
+    label: hit.getAttribute('aria-label') || (field ? '' : hit.innerText) || '' };
 }`;
 
 // The script that returns the origin of the page, whether the focus is in a frame, and
@@ -635,6 +637,8 @@ class Page {
     this.standsSince = null;
     this.changedAt = 0;
     this.loadMs = LOAD_MS;
+    // The texts that type entered, which no reason of a failed action may show.
+    this.typed = new Set();
     // The ids of the image requests that have no end yet, after watchImages, or null before.
     this.images = null;
     // The y at which showImages stops its scroll, set by the first call after watchImages.
@@ -732,12 +736,25 @@ class Page {
     };
   }
 
+  // shown returns text, a text of the page or the address of a request, as a reason shows it: in
+  // one line of most characters, with none of SHELL, and '' for a text that has a typed text in
+  // it, in any case, also percent-encoded.
+  shown(text, most) {
+    const line = (one) => one.replace(/\s+/g, ' ').trim();
+    const decoded = text.replace(/(%[0-9a-f]{2})+/gi, (one) => (
+      Buffer.from(one.replace(/%/g, ''), 'hex').toString()));
+    const has = [text, decoded].map((one) => line(one).toLowerCase());
+    const typed = [...this.typed].map((one) => line(one).toLowerCase()).filter(Boolean);
+    if (typed.some((one) => has.some((where) => where.includes(one)))) return '';
+    const words = line(text.replace(SHELL, ''));
+    return words.length > most ? `${words.slice(0, most - 3)}...` : words;
+  }
+
   // open returns the words of a failed action for the oldest open request, or '' with none.
   open() {
     const [one] = this.requests.values();
     if (!one) return '';
-    const address = one.address.length > 100 ? `${one.address.slice(0, 97)}...` : one.address;
-    return `, and the app had not answered ${address} for ` +
+    return `, and the app had not answered ${this.shown(one.address, 100) || 'a request'} for ` +
       `${Math.round((Date.now() - one.since) / 1000)} s`;
   }
 
@@ -886,8 +903,10 @@ class Page {
     }, ms);
     if (found && found.error) throw new Error(found.error);
     if (!found) {
-      const { why, covered } = last || {};
-      const what = covered ? `the element of the target is covered by ${covered} after`
+      const { why, covered, label } = last || {};
+      const words = covered && this.shown(label, 40);
+      const what = covered ? 'the element of the target is covered by ' +
+        `<${covered.replace(SHELL, '')}>${words ? ` (${words})` : ''} after`
         : `${why ? `the element of the target ${why}` : 'no element of the target showed'} within`;
       throw new Error(`${what} ${ms / 1000} s${this.open()}`);
     }
@@ -955,6 +974,7 @@ class Page {
   async type(target, text, ms) {
     await this.click(target, ms);
     await this.here(true);
+    this.typed.add(text);
     await this.send('Input.insertText', { text });
   }
 

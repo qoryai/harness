@@ -947,6 +947,38 @@ test('preflight: an outside origin that contains a typed value is another origin
     { cwd: here.dir }).status, 0);
 });
 
+test('browser: a failed action shows no typed text, and none of the characters that a shell reads', { skip: NO_BROWSER }, async () => {
+  // Catches: a value of a variable in the label of what covers the target, or in the path of a
+  // request, also when only its first part is within the cut.
+  const value = 'Parcel Blue/41';
+  await paged((req, res) => {
+    if (req.url.startsWith('/api')) return;
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><input id="name"><div style="position:relative;width:200px">
+      <button id="under">under</button><p id="over" style="position:absolute;inset:0;margin:0">
+      </p></div>`);
+  }, async (page, origin) => {
+    page.loadMs = 100;
+    const failed = async (label, api) => {
+      await page.goto(`${origin}/`);
+      await page.evaluate(`over.textContent = ${JSON.stringify(label)}; void fetch('${api}')`);
+      const error = await page.click('#under', 300).catch((one) => one);
+      return error.message.replace(/ for \d+ s$/, '');
+    };
+    const covered = 'the element of the target is covered by <p>';
+    const words = 'Say "hi" to `me`\n$(now) \\o/';
+    assert.equal(await failed(words, '/api/$(id)/a'), `${covered} (Say hi to me (now) o/) after ` +
+      '0.3 s, and the app had not answered GET /api/(id)/a');
+    await page.goto(`${origin}/`);
+    await page.type('#name', value, 1000);
+    for (const [label, api] of [[`Hello ${value}`, `/api/${encodeURIComponent(value)}`],
+      [`${'long '.repeat(6)}  PARCEL\n blue/41`, `/api/${'x'.repeat(85)}/parcel%20blue%2f41`]]) {
+      assert.equal(await failed(label, api),
+        `${covered} after 0.3 s, and the app had not answered a request`);
+    }
+  });
+});
+
 test('preflight: a data: address keeps data: as the origin in the point', { skip: NO_BROWSER }, async () => {
   const { here, done, port } = await signIn([{ do: 'open', url: 'data:text/html,<p>Sign in</p>' },
     ...SIGN_IN.slice(1)], 'parcel-blue-41');
@@ -2361,7 +2393,7 @@ test('browser: a click waits until its target is not covered, and else names wha
   }, async (page, origin) => {
     await page.goto(`${origin}/`);
     await assert.rejects(page.click('#add', 500), { message: 'the element of the target is ' +
-      'covered by <a> "Home of the shop" after 0.5 s' });
+      'covered by <a> (Home of the shop) after 0.5 s' });
     await assert.rejects(page.click('#under', 500), { message: 'the element of the target is ' +
       'covered by <input> after 0.5 s' });
     assert.deepEqual(await page.evaluate('hits'), []);
