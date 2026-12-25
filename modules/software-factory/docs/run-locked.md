@@ -132,9 +132,11 @@ another folder of the run is the head of that folder when the checks were locked
 - A flaky check, or a check whose result depends on its absolute path, can give a false
   finding. The copy is in another folder: a new `qory-second-run-*` folder of the system's
   temporary folder in Build (`skills/running-a-software-workflow/lib/second-run.cjs:635`),
-  and a step container of qory in Verify. Each check runs once, with no rerun
-  (`skills/running-a-software-workflow/lib/runner.cjs:610-615`), and a check whose state
-  differs from the first run is a finding
+  and a step container of qory in Verify. In Build, each check runs once, with no rerun
+  (`skills/running-a-software-workflow/lib/runner.cjs:610-615`). In Verify, when the app
+  started, a check that exits with a status other than 0 runs once more in the same pass, and
+  that result counts (`qory docs/run.md`, "A second run of a locked check", at `e9f6c5a9`).
+  A check whose state differs between `run locked` and `run locked --second-run` is a finding
   (`skills/running-a-software-workflow/verbs/run.cjs:1476-1487`).
 - The files that the second run keeps come from the Files of the build plan that the lock
   records. On the fast track the lock records none: its step manifest follows the commands
