@@ -9,17 +9,11 @@
 // the target's history, or the base's head after a merge of the base with no conflict. After a
 // merge of the base with conflicts, qory.merge_start, it is the head of the base that the merge
 // took in, when that is newer (git.baseCommit). The trees give the change of the branch, also
-// in a checkout with no history. matrix writes the areas to the verification and its record;
-// report-build lists their files in the text of the pull request.
+// in a checkout with no history. matrix writes the areas to the verification and its record.
 // shortcut: a path under .qory counts as any other path; replace it when one is seen there.
 'use strict';
 
 const git = require('./git.cjs');
-
-// The most files of one area that the text of a pull request lists, and the most characters
-// of the part of the areas, so that the writer's text keeps the rest of the 20000 of qory.
-const MOST_LISTED = 50;
-const MOST_CHARACTERS = 4000;
 
 // The first line of each fault of the areas, which workflow-verify-implementation names: the
 // session stops the run with the line "The run could not list the sensitive areas of the
@@ -48,22 +42,21 @@ module.exports = (lib) => {
 
   // touchedAreas returns [{ area, files }] for the folders of the run, one entry for each area
   // with a changed file, in the order of the areas, each file in the order of the folders and
-  // of git, or null when a folder has no qory.branch_base, or with need, the fault. qory is the
-  // member qory of inputs, the path of the inputs.json of the run, whose
-  // qory.harness_extensions has the changes of qory.yaml; root is the artifact folder of the
-  // session, top the working folder, and head its commit.
-  function touchedAreas(io, { inputs, qory, root, top, head, need = false }) {
+  // of git. A folder with no qory.branch_base throws the fault. qory is the member qory of
+  // inputs, the path of the inputs.json of the run, whose qory.harness_extensions has the
+  // changes of qory.yaml; root is the artifact folder of the session, top the working folder,
+  // and head its commit.
+  function touchedAreas(io, { inputs, qory, root, top, head }) {
     const folders = [{ name: null, folder: '.', dir: top, head },
       ...starts.foldersOf(qory, fail).map(({ name, folder }) => {
         const dir = starts.folderTop(io, top, folder);
         return { name, folder, dir, head: git.head(dir, io.env) };
       })].map((one) => ({ ...one, ...starts.baseMembers(qory, fail, one.folder) }));
     const bare = folders.find((one) => !one.branchBase);
-    if (bare && need) {
+    if (bare) {
       throw fail(bare.name ? `qory wrote no branch_base for ${bare.folder} in ` +
         'qory.change_requests' : 'qory wrote no qory.branch_base');
     }
-    if (bare) return null;
     const context = new Context(root, 'check', io.home);
     context.inputs = inputs;
     context.plugin = io.plugin;
@@ -82,37 +75,7 @@ module.exports = (lib) => {
       .map((one) => ({ area: one.name, files: found.get(one.name) }));
   }
 
-  // codeSpan returns the Markdown code span of a file name on one line: each control, format
-  // or line separator character becomes U+FFFD, and the span has one backtick more than the
-  // longest run of backticks in the name, with a space inside each end when the name starts or
-  // ends with a backtick, so that no name ends the span or the line.
-  function codeSpan(file) {
-    const name = file.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, '\uFFFD');
-    const longest = Math.max(0, ...(name.match(/`+/g) || []).map((run) => run.length));
-    const fence = '`'.repeat(longest + 1);
-    const pad = /^`|`$/.test(name) ? ' ' : '';
-    return `${fence}${pad}${name}${pad}${fence}`;
-  }
-
-  // areasText returns the part of the text of a pull request for touched, as touchedAreas
-  // returns it: the heading, then under each area's name its files as code spans, and "and <N>
-  // more" for the rest. Each area lists the same most files, MOST_LISTED or fewer, the most
-  // that keep the part within MOST_CHARACTERS; every area's name stays. With no area it
-  // returns ''.
-  function areasText(touched) {
-    if (!touched || !touched.length) return '';
-    const part = (most) => ['## Sensitive areas', ...touched.map(({ area, files }) =>
-      [`### ${area}`, '', ...files.slice(0, most).map((file) => `- ${codeSpan(file)}`),
-        ...(files.length > most ? [`- and ${files.length - most} more`] : [])].join('\n'))]
-      .join('\n\n');
-    let most = MOST_LISTED;
-    while (most > 0 && part(most).length > MOST_CHARACTERS) most -= 1;
-    return part(most);
-  }
-
-  return { touchedAreas, areasText };
+  return { touchedAreas };
 };
 
-module.exports.MOST_LISTED = MOST_LISTED;
-module.exports.MOST_CHARACTERS = MOST_CHARACTERS;
 module.exports.FAULT = FAULT;

@@ -858,8 +858,7 @@ const withdrawals = (w) => logOf(w).filter((line) => line.includes('--withdraw')
 
 const SUBMISSION = ['# Write the order lines and a header in the export', '', '## Problem', '',
   'The export of orders has no lines.', '', '## Change', '',
-  'The export writes one line per order.', '', '## Tests', '', 'A locked check covers it.', '',
-  '## Disclosed', '', 'Nothing is left out.', ''].join('\n');
+  'The export writes one line per order.', ''].join('\n');
 
 // submit does "The submission" of the skill: the submission writer writes its text and its
 // report, report records it, report-build writes build-report.md and the outbox file,

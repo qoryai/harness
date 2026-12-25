@@ -95,12 +95,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   when no area is touched. With no `qory.branch_base`, or a checkout that lacks the base, it
   writes nothing, and the session stops the run with "The run could not list the sensitive
   areas of the change." The check of a verification refuses `sensitive_areas` other than
-  the record's. The pull request's description that `report-build` writes starts with "##
-  Sensitive areas", then each area's name with its files as code spans, at most 50, and
-  "and N more" for the rest, before the writer's text. Each area lists the same number of
-  files, fewer when needed, so that the part has at most 4000 characters; it has no such
-  part when no area is touched. It reads the bases from `inputs.json` of the harness home,
-  as `matrix` does.
+  the record's.
 - A criterion may have the check `Person`: one that no test or film can decide, which a
   member judges at the gate. `matrix` writes it with the state `person`, which blocks
   nothing and sends nothing back to Build. Its proof is the film, else each reached picture,
@@ -2108,8 +2103,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   stores them, when they exist. A claim in them that the diff or the records of the run do
   not show is a finding.
 - The agent `submission-writer` and the skill `writing-submissions` in `software-factory`.
-  The agent writes the title and the four-part description (`## Problem`, `## Change`,
-  `## Tests`, `## Disclosed`) of the pull request to `.reports/submission.md`, then
+  The agent writes the title and the two-part description (`## Problem`, `## Change`) of the
+  pull request to `.reports/submission.md`, then
   runs `checks.cjs report-build`. No workflow of this module starts the agent.
 - The verb `checks.cjs report-build [--inputs <path>]` in `software-factory`. It writes
   `build-report.md` in the artifact folder, with the tables of the standard track rendered
@@ -4936,6 +4931,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- The description of a pull request says only what changed and why, on both tracks (1351 (a)).
+  It no longer lists what was left out, the known limits, the checks that did not run, or the
+  files of the sensitive areas. The Verify page and a comment on the pull request show the
+  sensitive areas and what to look at before the merge.
 - `not_verified` of the verification: `matrix` no longer writes it, and the schema has no
   such member.
 
@@ -4991,8 +4990,6 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   `pull-request`, so a merge of the base adds no file of the base. With no `branch_base`, it
   writes no list. Before, the list started at the last Build run, so the walkthrough and its
   review left out the files of the earlier ones.
-- The description of a change lists only the checks that did not run. Before, it also listed
-  a planned command that is no check, such as the one that starts the app.
 - A failed walkthrough no longer stops Verify, which stores its result before the walkthrough
   starts. The writer and the reviewer of the walkthrough get the path of their report file. The
   end check finds nothing on a missing report of these two agents, or on a draft of the

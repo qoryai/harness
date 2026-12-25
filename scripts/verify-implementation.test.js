@@ -2170,6 +2170,29 @@ test('matrix: the files of a folder of qory.change_requests are named <name>: <p
     'qory.change_requests.']);
 });
 
+test('matrix: after a merge of the base with conflicts, the files of the base are no change of ' +
+  'the branch', () => {
+  const migration = { 'db/migrations/0042_orders.sql': 'select 1;\n' };
+  const wk = work({ records: [{ checks: [check('ac-4', 'green')] }], evidence: DEMO_1,
+    files: { ...migration, 'package.json': '{}\n' } });
+  // The base gets the migration after the cut, and qory.branch_base stays at the cut.
+  const commitOf = (files, ...parents) => childProcess.execFileSync('git', ['-C', wk.dir,
+    '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit-tree', '-m', 'one',
+    ...parents.flatMap((one) => ['-p', one]), treeOf(wk.dir, files)], { encoding: 'utf8' }).trim();
+  const cut = commitOf({ 'a.txt': 'a\n' });
+  const tip = commitOf({ 'a.txt': 'a\n', ...migration }, cut);
+  const draft = commitOf({ 'a.txt': 'b\n' }, cut);
+  const file = path.join(wk.home, 'inputs.json');
+  const inputs = JSON.parse(fs.readFileSync(file, 'utf8'));
+  Object.assign(inputs.qory, { merge_start: commitOf({ 'a.txt': 'b\n', ...migration }, draft, tip),
+    branch_base: { commit: cut, tree: treeOf(wk.dir, { 'a.txt': 'a\n' }) } });
+  write(file, inputs);
+  assert.equal(matrix(wk).status, 0);
+  // Catches: the migration of the base listed as a change of the branch.
+  assert.deepEqual(verification(wk).sensitive_areas, [{ area: 'dependencies',
+    files: ['package.json'] }]);
+});
+
 test('matrix: a work item with no criteria gets a verification with empty lists', () => {
   // The run has no step results: with no lock, qory runs no check before the session.
   const wk = work({ ...noSteps, served: takenIn() });

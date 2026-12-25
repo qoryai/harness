@@ -248,7 +248,7 @@ module.exports = (lib) => {
   function sensitive(io, { root, top, commit }) {
     const { inputs } = starts.homeStart(io, undefined, undefined, 'matrix');
     const touched = touchedAreas(io, { inputs, qory: starts.homeQory(io, 'matrix'), root, top,
-      head: commit, need: true });
+      head: commit });
     return touched.length ? { sensitive_areas: touched } : {};
   }
 

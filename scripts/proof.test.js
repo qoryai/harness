@@ -1119,7 +1119,7 @@ const { $defs: DEFS, ...WITHOUT_DEFS } = SCHEMA_FILE;
 const PULL_REQUEST = resolve(WITHOUT_DEFS, DEFS);
 const OUTPUTS = [{ type: 'pull-request', required: true, schema: PULL_REQUEST }];
 
-const PARTS = '## Problem\n\nx\n\n## Change\n\ny\n\n## Tests\n\nz\n\n## Disclosed\n\nNothing.';
+const PARTS = '## Problem\n\nx\n\n## Change\n\ny\n\n## Tests\n\nz';
 
 // pullRequest is a valid output file of a session: the members that the session writes, with
 // no target and no member that qory fills.
