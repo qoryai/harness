@@ -4,7 +4,7 @@
 // its setup and steps with replay.
 'use strict';
 
-const { OPEN_MS, originOf } = require('./browser.cjs');
+const { LOAD_MS, originOf } = require('./browser.cjs');
 
 // The time that click and type wait for their target, and wait for its text when the action
 // sets no timeout_ms.
@@ -44,6 +44,11 @@ function describe(action, place) {
   return `action ${place + 1} (${what ? what() : action.do})`;
 }
 
+// leftOf returns the time in ms from now to until, a time in ms of Date.now that moves on by
+// the time in which the app had not answered page.
+const leftOf = (page, until) => (until === undefined ? Infinity
+  : until + (page.loading ? page.loading() : 0) - Date.now());
+
 // replay runs actions in order in page. base is the address that a relative url of open is
 // read against, and env has the value of each variable of a type action. With origin set,
 // the page gets that origin with page.guard of lib/browser.cjs before the first action, an
@@ -56,12 +61,12 @@ function describe(action, place) {
 // An open waits openMs at most for its page to answer and load. With page.before, which a film
 // sets, a click, a scroll and an open after the first action call it with their number just
 // before they act: a click and a scroll once their target shows, and before the page scrolls.
-async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, openMs = OPEN_MS,
+async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, openMs = LOAD_MS,
   origin, until } = {}) {
   if (origin && page.guard) await page.guard(origin);
   for (const [place, action] of actions.entries()) {
-    // With until, a time in ms of Date.now, each action waits at most what is left of it.
-    const remaining = until === undefined ? Infinity : until - Date.now();
+    // With until, each action but an open waits at most what is left of it.
+    const remaining = leftOf(page, until);
     const limit = (ms) => Math.max(Math.min(ms, remaining), 1);
     const fail = (why, outside = null, variable = null) => ({ done: place, failure: { place,
       action, why, words: `${describe(action, place)} failed: ${why}`, outside, variable } });
@@ -89,7 +94,7 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
         if (origin && !within(action.url, base)) {
           return fail(`the address is outside the App address ${base}`);
         }
-        await page.goto(url.href, limit(openMs));
+        await page.goto(url.href, openMs);
       } else if (action.do === 'click') {
         await page.click(action.target, limit(actionMs));
       } else if (action.do === 'type') {
@@ -139,7 +144,7 @@ function variablesOf(actions) {
 // sign-in passes when each action passes and, unless the last action is a wait, which
 // already shows the page after the sign-in, each field that a variable was typed into is
 // gone from the page within signedInMs: a sign-in that fails shows its form again.
-async function signIn(page, actions, { base, env, actionMs = ACTION_MS, openMs = OPEN_MS,
+async function signIn(page, actions, { base, env, actionMs = ACTION_MS, openMs = LOAD_MS,
   signedInMs = SIGNED_IN_MS, until } = {}) {
   const origin = new URL(base).origin;
   const done = await replay(page, actions, { base, env, actionMs, openMs, origin, until });
@@ -154,7 +159,7 @@ async function signIn(page, actions, { base, env, actionMs = ACTION_MS, openMs =
       if (await page.visible(target)) return null;
     }
     return true;
-  }, until === undefined ? signedInMs : Math.max(Math.min(signedInMs, until - Date.now()), 1));
+  }, Math.max(Math.min(signedInMs, leftOf(page, until)), 1));
   if (page.settled) await page.settled();
   if (page.outside) {
     return { ok: false, why: `the page opened ${page.outside}, outside the app, after the ` +

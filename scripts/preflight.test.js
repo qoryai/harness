@@ -588,11 +588,6 @@ test('preflight: the setups that type a variable count once, with their scenario
     modifiers: 0 });
   assert.equal(keyOf('Control+a').modifiers, 2);
   assert.equal(keyOf('Hyper+a'), null);
-  // The runner may take the limit of each action of a setup: 15 s for the page, 120 s for an
-  // open, 1 s for a press, the time of a wait, the time of the other actions and the time
-  // after the last action.
-  assert.equal(preflight.signInMs([...SIGN_IN, { do: 'wait', text: 'x', timeout_ms: 60000 }],
-    5000, 10000), 15000 + 10000 + 120000 + 5000 + 5000 + 1000 + 60000);
 });
 
 // entry returns the entry of index.json for name of demo-script, with a version of each
@@ -2220,6 +2215,162 @@ test('browser: a click waits until its target stands still in the window, and cl
   }
 });
 
+// paged calls work with a Page of the app of serve, a request handler, and its origin.
+async function paged(serve, work) {
+  const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
+  const app = await listen(serve, '127.0.0.1');
+  const origin = `http://127.0.0.1:${app.port}`;
+  const browser = new Browser(BROWSER, { origin });
+  try {
+    await browser.start(BROWSER_MS);
+    await work(await browser.page({ origin }), origin);
+  } finally {
+    await browser.stop();
+    app.server.closeAllConnections();
+    app.server.close();
+  }
+}
+
+// timed returns the seconds that work takes.
+async function timed(work) {
+  const began = Date.now();
+  await work;
+  return (Date.now() - began) / 1000;
+}
+
+test('browser: a wait does not run while the app has not answered, and runs beside polls and open streams', { skip: NO_BROWSER }, async () => {
+  // Catches: a slow first load that uses up the wait of a step, and a page that polls, or keeps
+  // a stream open, whose wrong text never fails.
+  await paged((req, res) => {
+    const { pathname, search } = new URL(req.url, 'http://x');
+    const html = (body) => { res.setHeader('Content-Type', 'text/html'); res.end(body); };
+    if (pathname === '/events') {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('data: 1\n\n');
+    } else if (pathname === '/stream') {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.write('first');
+    } else if (pathname === '/never') {
+      // Has no answer.
+    } else if (pathname === '/held') {
+      setTimeout(() => res.end('held'), search ? 1500 : 0);
+    } else if (pathname === '/late') {
+      setTimeout(() => res.end('the late answer'), 2500);
+    } else if (pathname === '/next') {
+      setTimeout(() => html('<p>the next page</p>'), 2500);
+    } else {
+      html(`<!doctype html><a href="/next">next</a><p id="out"></p><script>const get = (url) =>
+        fetch(url).then((one) => one.text()).then((text) => { out.textContent += text; });
+        ({ '/slow': () => get('/late'), '/never-asked': () => {}, '/stuck': () => get('/never'),
+          '/polls': () => { setInterval(() => get('/held'), 100); new EventSource('/events');
+            fetch('/stream'); (async () => { for (let n = 1; ; n += 1) await get('/held?' + n); })();
+          } })[location.pathname]();</script>`);
+    }
+  }, async (page, origin) => {
+    const none = { message: 'the page showed no such text within 1 s' };
+    await page.goto(`${origin}/slow`);
+    assert.ok(await timed(page.waitText('the late answer', 1000)) > 1.5);
+    await page.click('text=next', 1000);
+    assert.ok(await timed(page.waitText('the next page', 1000)) > 1.5);
+    await page.goto(`${origin}/never-asked`);
+    const quick = await timed(assert.rejects(page.waitText('wrong', 1000), none));
+    assert.ok(quick < 2, `${quick} s`);
+    await page.goto(`${origin}/polls`);
+    const polls = await timed(assert.rejects(page.waitText('wrong', 1000), none));
+    assert.ok(polls < 4, `${polls} s`);
+    // A request that has no answer stops the clock up to a limit, once.
+    page.loadMs = 2000;
+    await page.goto(`${origin}/stuck?token=1`);
+    const stuck = await timed(assert.rejects(page.waitText('wrong', 1000), { message:
+      'the page showed no such text within 1 s, and the app had not answered GET /never for 3 s' }));
+    assert.ok(stuck > 2.5 && stuck < 5, `${stuck} s`);
+    const again = await timed(assert.rejects(page.waitText('wrong', 1000)));
+    assert.ok(again < 2, `${again} s`);
+  });
+});
+
+test('browser: a click waits for the script of the page that takes it, also on a part that loads as it shows', { skip: NO_BROWSER }, async () => {
+  // Catches: a click on a button that shows before the script of the page listens.
+  await paged((req, res) => {
+    if (req.url.startsWith('/part')) {
+      res.setHeader('Content-Type', 'text/javascript');
+      setTimeout(() => res.end(`document.getElementById('${req.url.slice(6)}').onclick = (event) =>
+        { event.target.textContent += ' taken'; };`), 700);
+      return;
+    }
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><button id="one">one</button><div style="height:3000px"></div>
+      <button id="two">two</button><script>addEventListener('load', () => { import('/part?one');
+      new IntersectionObserver(([entry]) => { if (entry.isIntersecting) import('/part?two'); })
+        .observe(two); });</script>`);
+  }, async (page, origin) => {
+    for (const marked of [false, true]) {
+      if (marked) page.showMarks();
+      await page.goto(`${origin}/?${marked}`);
+      for (const id of ['one', 'two']) {
+        await page.click(`#${id}`, 3000);
+        assert.equal(await page.evaluate(`document.getElementById('${id}').textContent`),
+          `${id} taken`);
+      }
+    }
+  });
+});
+
+test('browser: a click waits until its target is not covered, and else names what covers it', { skip: NO_BROWSER }, async () => {
+  // Catches: a click on a bar that stands still behind the header, which opens the link above.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><style>body { margin: 0 } .over { position: absolute; inset: 0 }
+      .box { display: block; position: relative; height: 40px; width: 300px } button { height: 40px }
+      header { position: fixed; top: 0; left: 0; right: 0; height: 60px; z-index: 2; background:
+        #ccc } #bar { position: fixed; top: 60px; left: 0; right: 0; height: 60px;
+        transform: translateY(-100%); transition: transform .3s; z-index: 1 }</style>
+      <header><a href="#home" class="over" aria-label="Home of the shop">Home</a></header>
+      <div id="bar" inert><button id="add">add</button></div><main style="padding-top:140px">
+      <div class="box"><button id="icon"><svg width="40" height="30"><rect width="40"
+        height="30"/></svg></button></div>
+      <div class="box"><input id="named"><label for="named" class="over">Name</label></div>
+      <label class="box"><input type="checkbox" id="check" style="position:absolute;left:9px">
+        <span id="track" class="over">On</span></label>
+      <div class="box"><p id="card">Card</p><a href="#card" class="over"></a></div>
+      <div class="box"><button id="clear">clear</button><i class="over"
+        style="pointer-events:none"></i></div>
+      <div class="box"><button id="half" style="width:300px">half</button><i class="over"
+        style="left:100px;right:100px"></i></div>
+      <div class="box"><x-button id="host"></x-button></div>
+      <iframe id="frame" srcdoc="<body>frame"></iframe>
+      <div class="box"><button id="under">under</button><input class="over" value="typed words">
+        </div></main>
+      <script>window.hits = []; host.attachShadow({ mode: 'open' }).innerHTML =
+        '<button>shadow</button>'; addEventListener('click', (event) => {
+          hits.push(event.target.closest('[id], a').id || event.target.closest('a').hash); });
+      if (location.search) setTimeout(() => { bar.inert = false; bar.style.transform = 'none'; },
+        800);</script>`);
+  }, async (page, origin) => {
+    await page.goto(`${origin}/`);
+    await assert.rejects(page.click('#add', 500), { message: 'the element of the target is ' +
+      'covered by <a> "Home of the shop" after 0.5 s' });
+    await assert.rejects(page.click('#under', 500), { message: 'the element of the target is ' +
+      'covered by <input> after 0.5 s' });
+    assert.deepEqual(await page.evaluate('hits'), []);
+    // A scroll needs no click.
+    await page.locate('#under', 500);
+    await page.goto(`${origin}/?slides`);
+    const ids = ['add', 'icon', 'named', 'clear', 'half', 'host'];
+    for (const id of ids) await page.click(`#${id}`, 3000);
+    assert.deepEqual((await page.evaluate('hits')).filter((one) => ids.includes(one)), ids);
+    await page.type('#named', 'Ada', 3000);
+    assert.equal(await page.evaluate('named.value'), 'Ada');
+    for (const checked of [true, false]) {
+      await page.click(checked ? '#check' : 'text=On', 3000);
+      assert.equal(await page.evaluate('check.checked'), checked);
+    }
+    await page.click('#frame', 3000);
+    await page.click('text=Card', 3000);
+    assert.equal(await page.evaluate('location.hash'), '#card');
+  });
+});
+
 test('browser: a click, a type and a scroll reach a target that the page replaces as it scrolls', { skip: NO_BROWSER }, async () => {
   // Catches: a click at 0,0, the place of an element that is no longer in the page.
   const { Browser } = require(path.join(SKILL, 'lib/browser.cjs'));
@@ -2961,25 +3112,17 @@ test('film: the longest script that demo check accepts is not stopped by the run
   assert.equal(shortened(waits(60000, 60000, 60000, 60000, 60000, 60000, 49000)).length, 1);
   const loaded = LIBRARY.schema.load(path.join(SKILL, 'schemas'), 'demo-script');
   assert.deepEqual(LIBRARY.schema.errors(loaded, longest, 'scenario-1.json'), []);
-  const actions = [...longest.setup, ...longest.steps.flatMap((step) => step.actions)];
-  const limit = preflight.scriptLimitMs({ maxMs: budget.RUN_BUDGET_MS }, actions);
-  assert.ok(limit >= budget.START_MS + budget.WAITS_MS);
-  // The start of the browser and the sign-in of a normal setup, whose page answers at once, fit
-  // in the start allowance and leave room for the app.
-  assert.ok(BROWSER_START_MS + preflight.signInMs(SIGN_IN, replay.ACTION_MS,
-    replay.SIGNED_IN_MS) - OPEN_MS < budget.START_MS);
+  assert.ok(budget.RUN_BUDGET_MS >= budget.START_MS + budget.WAITS_MS);
 });
 
 test('film pages: three pages that open as late as a page may still fit in a tool call of 600 s', () => {
   const budget = require(path.join(SKILL, 'lib/budget.cjs'));
-  const pages = (count) => preflight.scriptLimitMs({}, Array(count).fill({ do: 'open', url: '/' }),
-    budget.IMAGES_MS);
   // The start and three opens take 480 s, the images of the 9 pictures 54 s and up to 2 s more
   // for each picture, and 18 s are left to take the pictures.
   assert.equal(OPEN_MS, 120000);
-  assert.equal(pages(1), 120000 + 30000 + 25000 + OPEN_MS + budget.IMAGES_MS);
-  assert.equal(pages(3) - budget.START_MS - 3 * OPEN_MS - budget.IMAGES_MS - 9 * 2000, 18000);
-  assert.ok(pages(20) + budget.STOP_MS <= budget.CALL_MS && budget.CALL_MS < 600000);
+  assert.equal(preflight.MAX_MS - budget.START_MS - 3 * OPEN_MS - budget.IMAGES_MS - 9 * 2000,
+    18000);
+  assert.ok(preflight.MAX_MS + budget.STOP_MS <= budget.CALL_MS && budget.CALL_MS < 600000);
 });
 
 test('film: the encode takes the arguments of ffmpeg that make 25 frames a second', () => {
@@ -3064,19 +3207,19 @@ let capture = null;
 if (mode === 'pictures') {
   fs.writeFileSync(dir + '/scenario-1-step-1.png', 'png');
   capture = { kind: 'pictures', files: ['scenario-1-step-1.png'] };
-} else if (mode !== 'late' && mode !== 'start' && mode !== 'signin') {
+} else if (mode !== 'late' && mode !== 'loading' && mode !== 'start' && mode !== 'signin') {
   const files = mode === 'bad' ? ['../outside.jpg'] : ['f000001.jpg', 'f000002.jpg'];
   for (const file of files) if (mode !== 'bad') fs.writeFileSync(dir + '/' + file, 'x');
   capture = { kind: 'film', frames: files.map((file, at) => ({ file, at: at * 40 })),
     starts: [0], end: 1040 };
 }
-const run = mode === 'late' ? null : mode === 'start' ? { ok: false, step: 0, outside: null,
+const run = mode === 'late' || mode === 'loading' ? null : mode === 'start' ? { ok: false, step: 0, outside: null,
   why: 'the browser failed: the time for the start ran out before the browser started',
   browser: true, late: true } : mode === 'signin' ? { ok: false, step: 0, outside: null,
   why: 'action 2 (wait for Done) failed: the page showed no such text within 1 s', late: true } : { ok: true, step: null, why: null, outside: null, capture };
 const result = { app: { started: true, ran: true, why: null }, signIns: [],
-  runs: run ? [run] : [], unfinished: mode === 'late' ?
-    'the script runs ran past the limit of 535 s' : null };
+  runs: run ? [run] : [], unfinished: run ? null :
+    'the script runs ran past the limit of 535 s', loadingMs: mode === 'loading' ? 400000 : 0 };
 fs.writeFileSync(spec.resultFile, JSON.stringify(result) + '\\n', { flag: 'wx' });
 `);
 const FAKE_FFMPEG = path.join(tmp, 'fake-ffmpeg');
@@ -3161,33 +3304,30 @@ async function stopText(kind, fake = 'late') {
       ffmpegs: [FAKE_FFMPEG] } };
   const done = call(['film', 'scenario-1', '--artifacts', here.plan], deps);
   assert.equal(done.status, 3, done.out + done.err);
-  const limit = preflight.scriptLimitMs({ ...deps.preflight, maxMs: preflight.RUN_BUDGET_MS },
-    [...SIGN_IN, ...ORDERS[0]], 1000); // The end of its one step takes 1 s.
-  return { lines: done.out.split('\n').slice(0, 2), seconds: Math.ceil(limit / 1000),
-    status: done.status };
+  return done.out.split('\n').slice(0, 2);
 }
 
 test('film: a run that the limit stops prints the film text, not the text of preflight', async () => {
-  const film = await stopText('film');
-  assert.deepEqual(film.lines, ['Shorten the waits or the steps of scenario-1.json, then film ' +
-    'it again.', `  The film ran past its limit of ${film.seconds} s.`]);
-  const pictures = await stopText('pictures');
-  assert.deepEqual(pictures.lines, ['Shorten the waits or the steps of scenario-1.json, then ' +
-    'run it again.', `  The run ran past its limit of ${pictures.seconds} s.`]);
+  assert.deepEqual(await stopText('film'), ['Shorten the waits or the steps of ' +
+    'scenario-1.json, then film it again.', '  The film ran past its limit of 535 s.']);
+  assert.deepEqual(await stopText('pictures'), ['Shorten the waits or the steps of ' +
+    'scenario-1.json, then run it again.', '  The run ran past its limit of 535 s.']);
+  // The app was loading for most of the time, so the script is not at fault.
+  assert.deepEqual(await stopText('film', 'loading'), ['Make the app load faster, then film it ' +
+    'again.', '  The film ran past its limit of 535 s, and the app was loading for 400 s of it.']);
 });
 
 test('film: a start deadline that ran out before the browser started prints the fix first', async () => {
   const film = await stopText('film', 'start');
-  assert.deepEqual(film.lines, ['Shorten the sign-in steps of scenario-1.json, or make the app ' +
+  assert.deepEqual(film, ['Shorten the sign-in steps of scenario-1.json, or make the app ' +
     'start faster, then film it again.', '  The 120 s for the app start, the sign-in and the ' +
     'browser ran out before the browser started.']);
   const pictures = await stopText('pictures', 'start');
-  assert.equal(pictures.lines[0], 'Shorten the sign-in steps of scenario-1.json, or make the ' +
+  assert.equal(pictures[0], 'Shorten the sign-in steps of scenario-1.json, or make the ' +
     'app start faster, then run it again.');
   // A sign-in that fails after the deadline prints the same lines, not "Check the sign-in".
   const signin = await stopText('film', 'signin');
-  assert.deepEqual(signin.lines, film.lines);
-  assert.equal(signin.status, 3);
+  assert.deepEqual(signin, film);
 });
 
 test('film: the pictures have the names that screenshot reads, and running-checks lists the two pushes', async () => {
@@ -3318,6 +3458,23 @@ test('film: a slow start of the app and a sign-in that waits too long stop the r
   assert.equal(one.late, true);
   // The start allowance is 5 s from the start of the runner: the run ends near it, not at 60 s.
   assert.ok(seconds < 20, `${seconds} s`);
+});
+
+test('film: the time in which a page of the sign-in loads does not count against the deadline of the start', { skip: NO_BROWSER }, async () => {
+  const here = checkout();
+  const port = await freePort();
+  const app = path.join(here.dir, 'slow.cjs');
+  fs.writeFileSync(app, `require('node:http').createServer((req, res) => {
+    setTimeout(() => res.end('<p>Orders</p>'), req.url.startsWith('/orders') ? 6000 : 0);
+  }).listen(${port}, '127.0.0.1');`);
+  const spec = appSpec(here, port, port, { browsers: [BROWSER], browserMs: BROWSER_MS,
+    startMs: BROWSER_START_MS, limitMs: 120000, runs: [{ setup: [
+      { do: 'open', url: '/orders' }, { do: 'open', url: '/orders?again' },
+      { do: 'open', url: '/orders?more' }, { do: 'wait', text: 'Orders' }],
+    steps: [], names: [] }] });
+  spec.serve.command = `node ${app}`;
+  const [one] = JSON.parse((await runner(spec)).out).runs;
+  assert.equal(one.ok, true, one.why);
 });
 
 test('film: a start deadline with under 1 s left says the time ran out, not "did not start within 0.1 s"', { skip: NO_BROWSER }, async () => {

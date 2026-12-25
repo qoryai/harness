@@ -127,7 +127,7 @@
       "additionalProperties": false
     },
     "wait": {
-      "description": "Wait for a text: {\"do\": \"wait\", \"text\": \"<the words that show on the screen>\"}, with \"timeout_ms\" of at most 60000 when the page needs longer than 5 seconds.",
+      "description": "Wait for a text: {\"do\": \"wait\", \"text\": \"<the words that show on the screen>\"}, with \"timeout_ms\" of at most 60000 when the page needs longer than 5 seconds. The time in which the app loads does not count.",
       "required": [
         "do",
         "text"

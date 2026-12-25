@@ -25,7 +25,6 @@ const path = require('node:path');
 
 const { NEW_WINDOW, OPEN_MS, findBrowser } = require('./browser.cjs');
 const { CALL_MS, IMAGES_MS, RUN_BUDGET_MS, START_MS, STOP_MS } = require('./budget.cjs');
-const { HOLD_MS } = require('./capture.cjs');
 const git = require('./git.cjs');
 const { ACTION_MS, SIGNED_IN_MS, signInSetups, variablesOf } = require('./replay.cjs');
 const { credentialNames } = require('./run-lists.cjs');
@@ -34,23 +33,15 @@ const startOf = require('./start.cjs');
 
 const RUNNER = path.join(__dirname, 'preflight-run.cjs');
 
-// The time of a press, and the time to start the browser and a window for a sign-in.
-const PRESS_MS = 1000;
-const PAGE_MS = 15000;
-// The time of the runner besides the start and the sign-ins: the first GET of the address,
-// the start of the browser and the stop of the app. The runner stops its sign-ins at the
-// limit, which is at most MAX_MS, and the preflight stops the runner STOP_MS after it, so a
-// call ends within CALL_MS of lib/budget.cjs, 585 s.
-const MORE_MS = 30000;
+// The time of a runner that only looks for the browser.
+const TOOL_MS = 30000;
+// The time of any other runner. It is not the sum of the actions, because the time in which
+// the app loads is not known before. The runner stops its replay at this limit, and the
+// preflight stops the runner STOP_MS after it, so a call ends within CALL_MS of
+// lib/budget.cjs, 585 s.
 const MAX_MS = CALL_MS - STOP_MS;
 // The most bytes of the result file of the runner: 35,000 frames take about 1.4 MB.
 const MAX_RESULT = 64 * 1024 * 1024;
-
-// signInMs returns the most time that the replay of actions may take, by the limit of each
-// action, with the time after the last action and the time to open its page.
-const signInMs = (actions, actionMs, signedInMs) => PAGE_MS + signedInMs +
-  actions.reduce((sum, one) => sum + ({ open: OPEN_MS, press: PRESS_MS }[one.do] ||
-    (one.do === 'wait' && one.timeout_ms) || actionMs), 0);
 
 // The texts of the points. A text with a value of the run, such as the serve command, takes
 // the words of its fallback when the value would break the rules of a point, as a value with
@@ -317,13 +308,19 @@ module.exports = (lib) => {
 
   // stopped returns the Missing of a run of script, a demo script, that the limit stopped, for
   // limitMs, the limit of the runner: the fix, then the cause. The words say film for a film,
-  // and pictures for the pictures of pages, whose script no session wrote.
-  function stopped(script, kind, limitMs) {
+  // and pictures for the pictures of pages, whose script no session wrote. When the app was
+  // loading for most of the time, loadingMs, the fix is for the app and not for the script.
+  function stopped(script, kind, limitMs, loadingMs = 0) {
     if (kind === 'pages') {
       return new Missing('Open fewer pages, then run film pages again.\nThe pictures ran past ' +
         `their limit of ${Math.ceil(limitMs / 1000)} s.`);
     }
     const what = kind === 'film' ? 'film' : 'run';
+    if (loadingMs > limitMs / 2) {
+      return new Missing(`Make the app load faster, then ${what} it again.\nThe ${what} ran ` +
+        `past its limit of ${Math.ceil(limitMs / 1000)} s, and the app was loading for ` +
+        `${Math.round(loadingMs / 1000)} s of it.`);
+    }
     return new Missing(`Shorten the waits or the steps of ${script.scenario}.json, then ` +
       `${what === 'film' ? 'film it' : 'run it'} again.\nThe ${what} ran past its limit of ` +
       `${Math.ceil(limitMs / 1000)} s.`);
@@ -362,7 +359,7 @@ module.exports = (lib) => {
       fs.rmSync(file, { force: true });
     }
     if (result && isObject(result.app) && Array.isArray(result.signIns)) {
-      if (result.unfinished && past) throw past(spec.limitMs);
+      if (result.unfinished && past) throw past(spec.limitMs, result.loadingMs);
       if (result.unfinished) unfinished(result.unfinished);
       return result;
     }
@@ -590,7 +587,7 @@ module.exports = (lib) => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'qory-tool-'));
     try {
       const result = waited(io, { serve: null, browsers: (io.preflight || {}).browsers,
-        setups: [], limitMs: MORE_MS }, null, replay, { folder });
+        setups: [], limitMs: TOOL_MS }, null, replay, { folder });
       return { part: result.part, missing: result.missing || null };
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
@@ -635,14 +632,11 @@ module.exports = (lib) => {
     const startMs = options.startMs || START_MS;
     const actionMs = options.actionMs || ACTION_MS;
     const signedInMs = options.signedInMs || SIGNED_IN_MS;
-    // The time of the start, of each sign-in by its actions, and of the rest of the runner.
-    const limitMs = Math.min(startMs + MORE_MS + setups.reduce((sum, setup) =>
-      sum + signInMs(setup.actions, actionMs, signedInMs), 0), options.maxMs || MAX_MS);
     const result = waited(io, {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: setups.map(({ actions, names }) => ({ actions, names })),
       typed: typedNames(scripts),
-      startMs, actionMs, signedInMs, openMs: options.openMs, limitMs,
+      startMs, actionMs, signedInMs, openMs: options.openMs, limitMs: options.maxMs || MAX_MS,
       browserMs: options.browserMs, proc: options.proc,
     }, null, replay, { files: serve.files });
     if (result.part) did.push(result.part);
@@ -700,15 +694,6 @@ module.exports = (lib) => {
       'points.json has a point run_again for each.' };
   }
 
-  // scriptLimitMs returns the limit of the runner for the actions of a demo script: their
-  // time, the start of the app, MORE_MS and captureMs, the time for the images of pictures of
-  // pages or for the holds of the steps, at most options.maxMs, else MAX_MS.
-  function scriptLimitMs(options, actions, captureMs = 0) {
-    return Math.min((options.startMs || START_MS) + MORE_MS + captureMs + signInMs(actions,
-      options.actionMs || ACTION_MS, options.signedInMs || SIGNED_IN_MS),
-    options.maxMs || MAX_MS);
-  }
-
   // typedKey throws, for script, a demo script, the Missing of a variable of the run's
   // credentials that it types: its first line is keyFix, the fix of the caller, and its cause
   // names the setup or the demo script that types it. It reads only the script and the lists
@@ -727,8 +712,8 @@ module.exports = (lib) => {
   // setup as a sign-in, then each step. It returns { missing } when the machine lacks the tool
   // of the surface, as the program has it, else { app, run, log }: run is
   // { ok, step, why, outside } as lib/preflight-run.cjs has it, with no typed value in it, or
-  // null when the runner returned none. The time is that of preflight for the same actions,
-  // and IMAGES_MS more for the pictures of pages, which share it for their images to load.
+  // null when the runner returned none. The pictures of pages share IMAGES_MS for their images
+  // to load, and each of their pages has OPEN_MS to open, so that three fit in a call.
   // With capture, { kind, dir, name, widths } of lib/capture.cjs, the runner stores what that
   // file lists in dir, and run has capture, what it returns, besides. A script that types a
   // variable of the run's credentials throws, before the app starts, the Missing of typedKey.
@@ -750,22 +735,20 @@ module.exports = (lib) => {
     const imagesMs = pages ? options.imagesMs || IMAGES_MS : 0;
     const shared = pages ? { ...capture,
       imagesMs: Math.floor(imagesMs / (steps.length * capture.widths.length)) } : capture;
-    const holdsMs = capture && !pages ? steps.length * HOLD_MS : 0;
-    const limitMs = scriptLimitMs(options, actions, imagesMs + holdsMs);
     const result = waited(io, {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: [],
       runs: [{ setup: script.setup, steps, names, capture: shared }], typed: names,
-      startMs, actionMs, signedInMs, openMs: options.openMs, limitMs,
-      browserMs: options.browserMs, proc: options.proc,
-    }, capture && ((ms) => stopped(script, capture.kind, ms)), replay,
+      startMs, actionMs, signedInMs, openMs: options.openMs || (pages ? OPEN_MS : undefined),
+      limitMs: options.maxMs || MAX_MS, browserMs: options.browserMs, proc: options.proc,
+    }, capture && ((ms, loadingMs) => stopped(script, capture.kind, ms, loadingMs)), replay,
     { files: !capture || pages ? serve.files : undefined });
     if (result.missing) return { missing: result.missing };
     const [run] = hidden(result.runs || [], typedValues([{ names, actions }], io.env));
     return { app: result.app, run: run || null, log };
   }
 
-  return { preflight, runScript, toolCheck, typedKey, scriptLimitMs, serveOf, serveStart,
-    demoScripts, appStarted, pointOf, joined, signInMs, withCause, moduleFolders, MAX_MS,
+  return { preflight, runScript, toolCheck, typedKey, serveOf, serveStart,
+    demoScripts, appStarted, pointOf, joined, withCause, moduleFolders, MAX_MS,
     RUN_BUDGET_MS, STOP_MS };
 };

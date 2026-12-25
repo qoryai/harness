@@ -34,9 +34,21 @@ const STOP_MS = 2000;
 const HALT_MS = 1000;
 const RETRY_MS = 500;
 const POLL_MS = 100;
-// The most time for a page to open: its server answers, and the page loads. A dev server that
-// builds a page on its first request takes a minute and more to answer it.
+// The most time for a page of film pages to open: its server answers, and the page loads. A
+// dev server that builds a page on its first request takes a minute and more to answer it.
 const OPEN_MS = 120000;
+// The most time that one action of a replay gives the app to answer: an open for its page, and
+// each other action while its clock stands (clock of Page). The first page of a dev server
+// took 105 s in a run.
+const LOAD_MS = 240000;
+// The types of the requests that stop the clock. The page needs the whole of a document, a
+// script and a stylesheet, so those count to their end. A fetch can stay open as a stream, so
+// it counts to its first answer.
+const WHOLE = ['Document', 'Script', 'Stylesheet'];
+const LOADING = [...WHOLE, 'Fetch', 'XHR'];
+// The time with no open request after which a page counts as loaded: a script that has just
+// loaded sets up the page, or asks for the next one, right after.
+const QUIET_MS = 500;
 // The most time that showImages stays at each part of the page: a script that loads an image
 // when it comes near the window may look only a few times a second. And the most time for the
 // images to be decoded and for the transitions that end to end.
@@ -310,6 +322,7 @@ class Browser {
     if (origin) await page.guard(origin);
     await page.send('Page.enable');
     await page.send('Runtime.enable');
+    await page.send('Network.enable');
     await page.resize(WIDTH);
     return page;
   }
@@ -415,8 +428,12 @@ function keyOf(given) {
 // first scrolls the element into view, and returns { why } when the centre is not the same in
 // two frames in a row, or is outside the window. An element that only an animation with no
 // end moves never stands still, so it needs no two equal frames. When the page replaces the
-// element meanwhile, as a list that renders on scroll does, it finds the target again.
-const LOCATE = `async (target, only) => {
+// element meanwhile, as a list that renders on scroll does, it finds the target again. With
+// click true, it returns the point nearest the centre where a click reaches the element, or
+// { covered } with what is over it. A click reaches the element also on the link, button or
+// label that it is in, on the control of that label, and, for an element in none of these, on
+// a control over it in the same positioned box, such as the link that covers a card.
+const LOCATE = `async (target, only, click) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
     const style = getComputedStyle(el);
@@ -458,8 +475,35 @@ const LOCATE = `async (target, only) => {
       return { why: 'did not stand still' };
     }
   }
-  return at.x >= 0 && at.y >= 0 && at.x < innerWidth && at.y < innerHeight ? at
-    : { why: 'did not come into the window' };
+  const shown = ({ x, y }) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
+  if (!shown(at)) return { why: 'did not come into the window' };
+  if (!click) return at;
+  const control = 'a[href], button, input, select, textarea, summary, [role=button], ' +
+    '[role=link], [onclick], [tabindex]:not([tabindex^="-"])';
+  const own = el.closest(control) || el;
+  const label = el.closest('label');
+  const parts = [own, ...(own.labels || []), label, label && label.control].filter(Boolean);
+  const box = el.getBoundingClientRect();
+  const shares = [0.5, 0.3, 0.7, 0.1, 0.9];
+  const spots = shares.flatMap((down) => shares.map((right) => (
+    { x: box.left + box.width * right, y: box.top + box.height * down }))).filter(shown)
+    .map((spot) => ({ ...spot, hit: document.elementFromPoint(spot.x, spot.y) }))
+    .filter((spot) => spot.hit);
+  const takes = getComputedStyle(el).pointerEvents !== 'none' && !el.closest('[inert]');
+  const free = spots.find(({ hit }) => parts.some((one) => one.contains(hit))) ||
+    (takes && spots.find(({ hit }) => hit.contains(el))) ||
+    (own === el && !el.matches(control) && spots.find(({ hit }) => {
+      const over = hit.closest(control);
+      const card = over && over.offsetParent;
+      return card && card !== document.body && card.contains(el);
+    }));
+  if (free) return { x: free.x, y: free.y };
+  const { hit } = spots[0] || {};
+  if (!hit || hit.contains(el)) return { why: 'took no click' };
+  const field = hit.isContentEditable || hit.matches('input, select, textarea');
+  const words = (hit.getAttribute('aria-label') || (field ? '' : hit.innerText) || '')
+    .replace(/\\s+/g, ' ').trim().slice(0, 40).trim();
+  return { covered: '<' + hit.tagName.toLowerCase() + '>' + (words ? ' "' + words + '"' : '') };
 }`;
 
 // The script that returns the origin of the page, whether the focus is in a frame, and
@@ -568,6 +612,18 @@ class Page {
     this.origin = null;
     this.outside = null;
     this.loads = 0;
+    // What the page waits for, which track keeps: the open requests of LOADING by their id,
+    // with held true for one that stops the clock; the addresses that this document fetched
+    // already; the addresses that had no answer in LOAD_MS; the time in ms that the clock
+    // stood, and since when it stands, or null; the time of the last change; and LOAD_MS, which
+    // only a test sets lower.
+    this.requests = new Map();
+    this.asked = new Set();
+    this.unanswered = new Set();
+    this.stoodMs = 0;
+    this.standsSince = null;
+    this.changedAt = 0;
+    this.loadMs = LOAD_MS;
     // The ids of the image requests that have no end yet, after watchImages, or null before.
     this.images = null;
     // The y at which showImages stops its scroll, set by the first call after watchImages.
@@ -590,6 +646,7 @@ class Page {
         this.send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {});
       }
       if (message.method === 'Fetch.requestPaused') this.paused(message.params);
+      this.track(message);
       if (!this.images) return;
       if (message.method === 'Network.requestWillBeSent' && message.params.type === 'Image') {
         this.images.add(message.params.requestId);
@@ -599,6 +656,90 @@ class Page {
       }
     };
     browser.handlers.add(this.handler);
+  }
+
+  // track keeps the requests that the page waits for. A fetch to a method and path that the
+  // document asked for already does not count, or a page that polls would stop the clock for
+  // as long as it is open.
+  track({ method, params }) {
+    const { requestId: id } = params || {};
+    if (method === 'Network.requestWillBeSent') {
+      const { type, loaderId, request } = params;
+      if (!LOADING.includes(type) || !/^https?:/.test(request.url)) return;
+      const address = `${request.method} ${new URL(request.url).pathname}`;
+      const whole = WHOLE.includes(type);
+      if (!whole && this.asked.has(address)) return;
+      if (!whole) this.asked.add(address);
+      this.requests.set(id, { since: Date.now(), ...this.requests.get(id), address, loaderId,
+        whole, held: !this.unanswered.has(address) });
+    } else if (method === 'Page.frameNavigated' && !params.frame.parentId) {
+      // The browser may report no end for a request of the document before.
+      this.asked.clear();
+      for (const [key, one] of this.requests) {
+        if (one.loaderId !== params.frame.loaderId) this.requests.delete(key);
+      }
+    } else if (['Network.loadingFinished', 'Network.loadingFailed'].includes(method) ||
+      (method === 'Network.responseReceived' && !(this.requests.get(id) || {}).whole)) {
+      if (!this.requests.delete(id)) return;
+    } else {
+      return;
+    }
+    this.changed();
+  }
+
+  // changed stops or starts the clock after a change of the requests.
+  changed() {
+    this.changedAt = Date.now();
+    const held = [...this.requests.values()].some((one) => one.held);
+    if (held === (this.standsSince !== null)) return;
+    if (!held) this.stoodMs += this.changedAt - this.standsSince;
+    this.standsSince = held ? this.changedAt : null;
+  }
+
+  // loading returns the time in ms that the clock of the page stood, because the app had not
+  // answered.
+  loading() {
+    return this.stoodMs + (this.standsSince === null ? 0 : Date.now() - this.standsSince);
+  }
+
+  // clock returns a function that returns what is left of ms. The clock stands while the app
+  // has not answered, for LOAD_MS at most: then the open requests stop no clock any more.
+  clock(ms) {
+    const began = Date.now();
+    const stood = this.loading();
+    return () => {
+      const loading = Math.min(this.loading() - stood, this.loadMs);
+      if (loading === this.loadMs && this.standsSince !== null) {
+        for (const one of this.requests.values()) {
+          one.held = false;
+          this.unanswered.add(one.address);
+        }
+        this.changed();
+      }
+      return began + ms + loading - Date.now();
+    };
+  }
+
+  // open returns the words of a failed action for the oldest open request, or '' with none.
+  open() {
+    const [one] = this.requests.values();
+    if (!one) return '';
+    const address = one.address.length > 100 ? `${one.address.slice(0, 97)}...` : one.address;
+    return `, and the app had not answered ${address} for ` +
+      `${Math.round((Date.now() - one.since) / 1000)} s`;
+  }
+
+  // quiet resolves once the page has asked the app for nothing for QUIET_MS from now and its
+  // scripts are idle, or after ms, for a page that is never quiet.
+  async quiet(ms) {
+    const began = Date.now();
+    const still = () => this.standsSince === null &&
+      Date.now() - Math.max(began, this.changedAt) >= QUIET_MS;
+    await this.poll(async () => {
+      if (!still()) return null;
+      await this.evaluate('new Promise((done) => requestIdleCallback(() => done()))');
+      return still() ? true : null;
+    }, ms);
   }
 
   // guard sets the origin of the page: from then on, the page fails the load of each document
@@ -703,37 +844,40 @@ class Page {
   }
 
   // poll calls check until it returns a value other than null and undefined, and returns
-  // that value, or null after ms. A call that rejects, as during a load, or that runs past
-  // ms, counts as none.
+  // that value, or null after ms on the clock of the page. A call that rejects, as during a
+  // load, or that runs past ms, counts as none.
   async poll(check, ms) {
-    const until = Date.now() + ms;
+    const left = this.clock(ms);
     for (;;) {
       let value = null;
       try {
-        value = await limited(check(), Math.max(until - Date.now(), POLL_MS), 'late');
+        value = await limited(check(), Math.max(left(), POLL_MS), 'late');
       } catch {
         // The page is loading: try again.
       }
       if (value !== null && value !== undefined) return value;
-      if (Date.now() > until) return null;
+      if (left() < 0) return null;
       await sleep(POLL_MS);
     }
   }
 
   // locate returns the centre of the element of target once it stands still in the window, or
   // throws when it does not within ms. With only true it waits just until the element shows,
-  // and scrolls nothing.
-  async locate(target, ms, only = false) {
-    let why = null;
+  // and scrolls nothing. With click true it returns the point for a click, once one reaches
+  // the element.
+  async locate(target, ms, only = false, click = false) {
+    let last = null;
     const found = await this.poll(async () => {
-      const one = await this.evaluate(`(${LOCATE})(${JSON.stringify(target)}, ${only})`);
-      why = one && one.why;
-      return why ? null : one;
+      last = await this.evaluate(
+        `(${LOCATE})(${JSON.stringify(target)}, ${only}, ${click})`);
+      return last && (last.why || last.covered) ? null : last;
     }, ms);
     if (found && found.error) throw new Error(found.error);
     if (!found) {
-      throw new Error(`${why ? `the element of the target ${why}`
-        : 'no element of the target showed'} within ${ms / 1000} s`);
+      const { why, covered } = last || {};
+      const what = covered ? `the element of the target is covered by ${covered} after`
+        : `${why ? `the element of the target ${why}` : 'no element of the target showed'} within`;
+      throw new Error(`${what} ${ms / 1000} s${this.open()}`);
     }
     return found;
   }
@@ -762,12 +906,17 @@ class Page {
     await this.evaluate(`(${MARKS})(...${args})`).catch(() => {});
   }
 
+  // click clicks the element of target once the page is quiet, because a page can show the
+  // element before its script takes a click. The first locate scrolls to it, which can load
+  // more. The wait for quiet has its own ms.
   async click(target, ms) {
-    let { x, y } = await this.locate(target, ms);
+    await this.locate(target, ms);
+    await this.quiet(ms);
+    let { x, y } = await this.locate(target, ms, false, true);
     if (this.marks) {
       await this.mark({ x, y }, true);
       // The element can move while the ring spreads, so the click takes its place again.
-      const again = await this.locate(target, ms);
+      const again = await this.locate(target, ms, false, true);
       if (again.x !== x || again.y !== y) await this.mark(again, false);
       ({ x, y } = again);
     }
@@ -813,7 +962,9 @@ class Page {
     const found = await this.poll(async () => ((await this.evaluate(
       `Boolean(document.body && document.body.innerText.includes(${JSON.stringify(text)}))`))
       ? true : null), ms);
-    if (!found) throw new Error(`the page showed no such text within ${ms / 1000} s`);
+    if (!found) {
+      throw new Error(`the page showed no such text within ${ms / 1000} s${this.open()}`);
+    }
   }
 
   // resize sets the width of the window of the page, in px, with the height of the page.
@@ -969,5 +1120,5 @@ class Page {
   }
 }
 
-module.exports = { BROWSERS, BROWSER_START_MS: START_MS, Browser, FLAGS, HIGHLIGHT, NEW_WINDOW,
-  OPEN_MS, Page, findBrowser, highlightOf, keyOf, limited, originOf };
+module.exports = { BROWSERS, BROWSER_START_MS: START_MS, Browser, FLAGS, HIGHLIGHT, LOAD_MS,
+  NEW_WINDOW, OPEN_MS, Page, findBrowser, highlightOf, keyOf, limited, originOf };
