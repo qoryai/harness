@@ -8,6 +8,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- What the viewer sees in a step of a demo scenario can have 1000 characters, not 500, and a
+  step of a demo script 20 actions, not 10. The check of the demo scenarios finds a longer
+  text, and an Action over 500 characters, in Shape. Before, such a text ended Build when the
+  demo script was written.
 - A demo script can scroll to an element, also inside a dialog, with the action
   `{"do": "scroll", "target": "<target>"}`. The review of a script accepts a `scroll` or a
   `wait` that only shows a part of the expected result. Before, no picture had what is

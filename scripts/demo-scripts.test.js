@@ -704,7 +704,7 @@ test('demo write refuses an actions file with a wrong form and writes no script'
     [{ setup: SIGN_IN, steps: [{ do: 'click' }] },
       /^Give \.demo\/scenario-2\.actions\.json one list of actions/],
     [{ setup: SIGN_IN, steps: [[{ do: 'eval', code: 'alert(1)' }]] },
-      /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json in exactly one of its 7 /],
+      /^Write action 1 of step 1 of \.demo\/scenario-2\.actions\.json in exactly one of its 8 /],
     [{ setup: SIGN_IN, steps: [[{ do: 'click', target: '#a', timeout: 1 }]] },
       /^Write action 1 of step 1 of /],
     [{ setup: SIGN_IN, steps: [[]] },
@@ -1068,14 +1068,14 @@ test('demo check: setup waits of exactly 120 s pass, and 121 s are refused', () 
       'sign-in and the browser share 120 s.']);
 });
 
-test('demo check refuses the longest script that the schema allows: 8 steps of 10 waits of 60 s', () => {
+test('demo check refuses the longest script that the schema allows: 8 steps of 20 waits of 60 s', () => {
   const got = call(drafted(['scenario-1'], (id, script) => {
     const step = script.steps[0];
     script.steps = Array.from({ length: 8 }, (_, at) => ({ ...step, step: at + 1,
-      actions: Array.from({ length: 10 }, () => WAIT(60000)) }));
+      actions: Array.from({ length: 20 }, () => WAIT(60000)) }));
   }), ['demo', 'check']);
   assert.equal(got.status, 0, got.out);
-  assert.ok(got.out.includes(SHORTEN(4813).join('\n')), got.out);
+  assert.ok(got.out.includes(SHORTEN(9613).join('\n')), got.out);
 });
 
 test('demo check <scenario> reads that scenario alone', () => {

@@ -4,10 +4,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { SCHEMAS } = require('../lib/template.cjs');
+
 module.exports = (lib) => {
   const {
     blank, criterionMap, firstFilled, idHistory, lines, markdownText, quote, REMOVED, same,
-    sections, short, table,
+    schema, sections, short, table,
   } = lib;
 
   const STEP_COLUMNS = ['Step', 'Action', 'What the viewer sees', 'Screen'];
@@ -42,6 +44,22 @@ module.exports = (lib) => {
           shows: shows ? idList(shows.text.slice('Shows:'.length)) : [],
         };
       });
+  }
+
+  // lengths checks the Action and What the viewer sees of each row of the step table of the
+  // scenario id: the demo script has them word for word, in the lengths that its schema allows.
+  function lengths(run, id, rows) {
+    const { title, expected } = schema.load(SCHEMAS, 'demo-script').schema.$defs.step.properties;
+    rows.forEach(([, action = '', sees = ''], at) => {
+      for (const [name, text, most] of [[STEP_COLUMNS[1], action, title.maxLength],
+        [STEP_COLUMNS[2], sees, expected.maxLength]]) {
+        const count = [...text].length;
+        if (count > most) {
+          run.find(`Cut the cell "${name}" of step ${at + 1} of ${idOf(id)} to at most ${most} ` +
+            `characters.\nIt has ${count}.${whole(id)}`);
+        }
+      }
+    });
   }
 
   // evidence checks the Evidence line of scenario id, which evidenceOf of lib/demo-script.cjs
@@ -230,6 +248,7 @@ module.exports = (lib) => {
       if (mockup && found && same(found.header, STEP_COLUMNS)) {
         screens(run, scenario.id, found.rows, mockup);
       }
+      if (found && same(found.header, STEP_COLUMNS)) lengths(run, scenario.id, found.rows);
       if (found && found.rows.length > 8) {
         run.find(`Cut ${name} to 8 steps: it has ${found.rows.length}.${full}`);
       }

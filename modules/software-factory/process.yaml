@@ -1419,12 +1419,12 @@ artifact_types:
                 "type": "string",
                 "$ref": "#/$defs/line",
                 "minLength": 1,
-                "maxLength": 500
+                "maxLength": 1000
               },
               "actions": {
                 "type": "array",
                 "minItems": 1,
-                "maxItems": 10,
+                "maxItems": 20,
                 "items": {
                   "$ref": "#/$defs/action"
                 }
@@ -1589,7 +1589,7 @@ artifact_types:
                 "type": "string",
                 "$ref": "#/$defs/line",
                 "minLength": 1,
-                "maxLength": 500
+                "maxLength": 1000
               },
               "verdict": {
                 "enum": [

@@ -143,7 +143,8 @@ module.exports = (lib) => {
   // waitsMs returns the time that the wait actions of actions, of a demo script, take at most:
   // the timeout_ms of each, or ACTION_MS when it sets none.
   // shortcut: the actions other than wait are not counted, which add time only when the page is
-  // slow; count them when a film of a slow app runs past its limit.
+  // slow, or a film has a picture before them; count them when a film of a slow app runs past
+  // its limit.
   const waitsMs = (actions) => actions.filter((action) => action.do === 'wait')
     .reduce((sum, action) => sum + (action.timeout_ms || ACTION_MS), 0);
 
