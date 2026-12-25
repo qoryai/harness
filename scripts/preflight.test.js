@@ -2299,6 +2299,7 @@ test('browser: a wait does not run while the app has not answered, and runs besi
       html(`<!doctype html><a href="/next">next</a><p id="out">out</p><script>const get = (url) =>
         fetch(url).then((one) => one.text()).then((text) => { out.textContent += text; });
         ({ '/slow': () => get('/late'), '/never-asked': () => {}, '/stuck': () => get('/never'),
+          '/leaves': () => { fetch('/never', { method: 'POST', keepalive: true }); },
           '/workers': () => { new Worker('/worker.js'); new SharedWorker('/worker.js'); },
           '/polls': () => { setInterval(() => get('/held'), 100); new EventSource('/events');
             fetch('/stream'); (async () => { for (let n = 1; ; n += 1) await get('/held?' + n); })();
@@ -2323,6 +2324,10 @@ test('browser: a wait does not run while the app has not answered, and runs besi
     assert.ok(polls < 4, `${polls} s`);
     await assert.rejects(page.goto(`${origin}/hangs`, 1000), { message: 'the page did not load ' +
       'within 1 s, and the app had not answered GET /never for 1 s' });
+    // The browser reports no end for a request that goes on after its document.
+    await page.goto(`${origin}/leaves`);
+    await page.goto(`${origin}/never-asked`);
+    assert.ok(await timed(assert.rejects(page.waitText('wrong', 1000), none)) < 2);
     // A call that has no answer keeps a click for callMs at most, not for loadMs.
     page.callMs = 1500;
     await page.goto(`${origin}/stuck`);
@@ -2363,6 +2368,22 @@ test('browser: a click waits for the script of the page that takes it, also on a
           `${id} taken`);
       }
     }
+  });
+});
+
+test('browser: a click waits for a script that sets up the page in many short parts', { skip: NO_BROWSER }, async () => {
+  // Catches: a click between two parts of the start of a framework, which asks for nothing.
+  await paged((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><button id="go">go</button><script>const { port1, port2 } =
+      new MessageChannel(); const until = Date.now() + 2500; port1.onmessage = () => {
+        const part = Date.now() + 5; while (Date.now() < part);
+        if (Date.now() < until) port2.postMessage(0);
+        else go.onclick = () => { go.textContent = 'taken'; }; }; port2.postMessage(0);</script>`);
+  }, async (page, origin) => {
+    await page.goto(`${origin}/`);
+    await page.click('#go', 10000);
+    assert.equal(await page.evaluate('go.textContent'), 'taken');
   });
 });
 
@@ -3555,6 +3576,19 @@ test('film: the time in which a page of the sign-in loads does not count against
   spec.serve.command = `node ${app}`;
   const [one] = JSON.parse((await runner(spec)).out).runs;
   assert.equal(one.ok, true, one.why);
+  // A sign-in that fails for another cause, past the deadline only with the loads, is not late.
+  spec.runs[0].setup.splice(3, 1, { do: 'open', url: 'http://127.0.0.1:1/' });
+  const [other] = JSON.parse((await runner(spec)).out).runs;
+  assert.match(other.why, /outside the app/);
+  assert.equal(other.late, false);
+  // A run that the limit stops says how long the app was loading.
+  spec.limitMs = BROWSER_START_MS;
+  spec.runs = [{ setup: [{ do: 'open', url: '/' }], names: [], steps: [[{ do: 'open',
+    url: '/orders' }, { do: 'open', url: '/orders?again' }, { do: 'open', url: '/orders?more' },
+    { do: 'open', url: '/orders?last' }]] }];
+  const stopped = JSON.parse((await runner(spec)).out);
+  assert.ok(stopped.loadingMs > 5000 && stopped.loadingMs < spec.limitMs, stopped.loadingMs);
+  assert.match(stopped.unfinished, /, and the app was loading for \d+ s of it$/);
 });
 
 test('film: a start deadline with under 1 s left says the time ran out, not "did not start within 0.1 s"', { skip: NO_BROWSER }, async () => {
