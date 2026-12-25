@@ -4967,6 +4967,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   that writes the locked checks has it. They call the JSON file of a reviewer its review file,
   and `checks.cjs report` runs only on the text report. Before, a session typed two commands
   that qory denied: the end check without the `/`, and `report` on the JSON.
+- When `lock` keeps the stored acceptance lock, `write-acceptance-checks` ends the step
+  `checks` with `--pushed` and the version that it kept. Before, it left out `--pushed`, a
+  form that qory denies in this session, so the run could not end the step.
 - Each step of a film, and of a scenario with pictures, ends 1 s after its last action, so
   the last picture of the step shows its result. These seconds count in the 415 s of waits
   of a demo script. Before, a step ended as soon as its last action returned, and its

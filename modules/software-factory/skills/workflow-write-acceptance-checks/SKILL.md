@@ -149,14 +149,14 @@ reviewer and the questions writer.
    - A line that starts with "Keep acceptance-lock version <N>": start no writer and push
      nothing more. Copy `<folder>/acceptance-lock/main/v<N>/acceptance-lock.json` to
      `<folder>/acceptance-lock.json` with Read and Write, and do steps 9 and 10 with lock
-     version `<N>`, with no `--pushed` in step 10.
+     version `<N>`.
 9. Do "The run on the start commit".
 10. Run `step end checks done` with the writer's last report, one `--attempt
    <agent>,check-writer,thinking` for each of the last 3 starts of the writer, where
    `<agent>` is the name of ${qory:agents/check-writer} without the prefix of the runtime,
-   and `--pushed acceptance-lock/main/<N>`, with the
-   version `<N>` that the last `lock` stored. With a review finding left that gets a point,
-   run `step end checks failed` instead, as "Failures" lists. Then do "The end".
+   and `--pushed acceptance-lock/main/<N>`, with the version `<N>` that the last `lock`
+   stored or kept. With a review finding left that gets a point, run `step end checks
+   failed` instead, as "Failures" lists. Then do "The end".
 
 ## Folders of the run
 

@@ -1036,9 +1036,13 @@ test('a changed criterion keeps its locked check while the check still tests its
   }
 });
 
-test('a lock that changes no check keeps the stored lock, and the step ends with no version', () => {
+test('a lock that changes no check keeps the stored lock, and the step ends with it', () => {
   // Catches: a session that pushes a lock that changes nothing, a kept lock that the end check
-  // stops, and a step that records a version that the run did not store.
+  // stops, and a last call with no --pushed, which qory's rules for the session deny.
+  const order = oneLine(section(WORKFLOW, 'The order of the run'));
+  says(order, 'and do steps 9 and 10 with lock version `<N>`. 9.');
+  says(order, 'and `--pushed acceptance-lock/main/<N>`, with the version `<N>` that the last ' +
+    '`lock` stored or kept.');
   const w = work();
   const first = session(w);
   begin(w, first);
@@ -1085,7 +1089,7 @@ test('a lock that changes no check keeps the stored lock, and the step ends with
     'checks already.', '  The new lock changes no check, so push nothing more.']);
   assert.equal(locks(w), 1);
   // Step 8: the session writes the draft as a copy of lock 1, then does steps 9 and 10 with
-  // lock 1 and no --pushed.
+  // lock 1.
   fs.copyFileSync(stored, draft);
   const { file: again } = reviewFile(w, first);
   fs.mkdirSync(path.dirname(again), { recursive: true });
@@ -1093,19 +1097,23 @@ test('a lock that changes no check keeps the stored lock, and the step ends with
   first('run', 'locked', '--inputs', w.inputs);
   const ended = first('step', 'end', 'checks', 'done', '--report', writer,
     '--attempt', 'acceptance-check-writer,acceptance-check-writer,thinking',
-    '--attempt', 'check-reviewer,check-reviewer,thinking');
+    '--attempt', 'check-reviewer,check-reviewer,thinking',
+    '--pushed', 'acceptance-lock/main/1');
   assert.equal(ended.status, 0, ended.out);
   const step = newest(w, 'build-ledger', 'build-ledger.json').steps.at(-1);
   assert.equal(step.state, 'done');
-  assert.equal(step.pushed, undefined);
+  assert.deepEqual([step.lock, step.pushed], [1,
+    [{ type: 'acceptance-lock', name: 'main', version: 1 }]]);
   assert.equal(locks(w), 1);
   // The end check skips the draft, an unchanged copy of the stored lock. It runs on a copy of
   // the folder with no ledger draft, whose check needs the process of a composed home.
   const copy = fresh('ended');
   fs.cpSync(w.artifacts, copy, { recursive: true });
   fs.rmSync(path.join(copy, 'build-ledger.json'), { force: true });
-  const end = first('end', copy, '--inputs', w.inputs);
+  // The folder has a / at its end, as the skills write the call.
+  const end = first('end', `${copy}/`, '--inputs', w.inputs);
   assert.equal(end.status, 0, end.out + end.err);
+  assert.equal(end.err, 'Checked the drafts and reports at the end: 0 findings.\n');
   assert.ok(!`${end.out}${end.err}`.includes('Keep acceptance-lock'), end.out + end.err);
 });
 
