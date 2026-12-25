@@ -4641,13 +4641,14 @@ test('run targeted takes the path of a locked file, and no other verb or call do
   const run = `${checks} run targeted`;
   for (const command of [`${run} --start '${CHECK_PATH}' --inputs ${inputs}`,
     `${run} 'tests/a.test.ts' --inputs ${inputs} --folder api`,
-    `${run} --start 'tests/a.test.ts' --inputs ${inputs} --folder api`]) {
+    `${run} --start 'tests/a.test.ts' --inputs ${inputs} --folder api`,
+    // The same path in the other checkout is another file.
+    `${run} 'tests/a.test.ts' --inputs ${inputs}`,
+    `${run} '${CHECK_PATH}' --inputs ${inputs} --folder api`]) {
     assert.equal(inFolder(command), null, command);
   }
   const opaque = 'Run the checks with no file path or `checks.cjs run locked`';
-  for (const command of [`${run} 'tests/a.test.ts' --inputs ${inputs}`,
-    `${run} '${CHECK_PATH}' --inputs ${inputs} --folder api`,
-    ...['../api', 'api/x', '.', '..', '-x', "''", '*'].map((name) =>
+  for (const command of [...['../api', 'api/x', '.', '..', '-x', "''", '*'].map((name) =>
       `${run} 'tests/a.test.ts' --inputs ${inputs} --folder ${name}`),
     `${run} 'tests/a.test.ts' --inputs ${inputs} --folder`,
     `${run} 'tests/a.test.ts' --folder api --folder api`,
@@ -4674,6 +4675,62 @@ test('run targeted takes the path of a locked file, and no other verb or call do
   firstLine(call(bashAs(`${targeted}; rm ${CHECK_PATH}`, type)), 'Leave the locked file as it is');
   firstLine(call(bashAs(`${targeted} > ${CHECK_PATH}`, type)), 'Leave the locked file as it is');
   firstLine(call(bashAs(`${targeted} .qory/build/a.json`, type)), 'Leave .qory/build/ as it is');
+});
+
+test('run targeted takes a test file with the name of a locked file, and compares its path', () => {
+  // Catches: a comparison by file name, which refuses a new test file beside a locked one of the
+  // same name, and a comparison that lets a folder, a wildcard or a second command pass.
+  const { env, home, runFolder } = sessionSetup(() => ({}));
+  const inputs = path.join(home, 'inputs.json');
+  const run = `node ${SESSION_CHECKS} run targeted`;
+  const top = next('same-name');
+  const files = ['src/app/(site)/a.test.ts', 'src/app/[lang]/$id.test.ts'];
+  for (const dir of ['src/app/(site)', 'src/app/[lang]', 'src/lib', '.qory/build']) {
+    fs.mkdirSync(path.join(top, dir), { recursive: true });
+  }
+  for (const one of files) fs.writeFileSync(path.join(top, one), 'x');
+  fs.symlinkSync('../app/(site)/a.test.ts', path.join(top, 'src/lib/link.test.ts'));
+  fs.symlinkSync('../app', path.join(top, 'src/lib/linked'));
+  const real = fs.realpathSync(top);
+  const call = (command, cwd = real) => decide({ input: bashAs(command,
+    'harness:software-developer', cwd), env, root: real, runFolder, script: SESSION_SCRIPT,
+  runtime: 'claude', locked: () => ({ what: 'acceptance-lock version 1',
+    files: files.map((one) => path.join(real, one)) }) });
+  const lib = path.join(real, 'src', 'lib');
+  for (const [words, cwd] of [["'src/lib/a.test.ts'"], ['src/lib/a.test.ts'],
+    ["--start 'src/lib/a.test.ts'"], ["'src/lib/a.test.ts' 'src/app/(site)/a.test.ts'"],
+    ["'./src//lib/a.test.ts'"], ["'src/app/../lib/a.test.ts'"], [`'${lib}/a.test.ts'`],
+    // Beside a locked file, in a folder with a parenthesis, a bracket or a dollar sign.
+    ["'src/app/(site)/b.test.ts'"], ["'src/app/[lang]/b.test.ts'"],
+    ["'src/lib/$id.test.ts'"], ['"src/app/[lang]/a.test.ts"'],
+    // A link to a locked file is that file, and a name from another folder is not.
+    ["'src/lib/link.test.ts'"], ["'a.test.ts'", lib],
+    ["'a.test.ts'", path.join(real, 'src/app/(site)')]]) {
+    assert.equal(call(`${run} ${words} --inputs ${inputs}`, cwd), null, words);
+  }
+  for (const [words, cwd] of [["'src/app'"], ["'./src//app/'"], ["'src/lib/../app'"],
+    ["'src/lib/linked'"], [`'${real}/src'`], ["'../app'", lib], ["'app'", path.join(real, 'src')],
+    ["'src/lib/a.test.ts' 'src/app'"], ['src/*/a.test.ts'], ['src/app/*'],
+    ["'src/lib/gone/../a.test.ts'"], ["'src/lib/a.test.ts' -u"], ['"$X/a.test.ts"'],
+    ['{src,lib}/a.test.ts'], ["'src/lib/a.test.ts'; node x.js"],
+    ["'src/lib/a.test.ts' | node x.js"]]) {
+    firstLine(call(`${run} ${words}`, cwd), 'Run the checks with no file path');
+  }
+  for (const command of [`cd src/lib && ${run} a.test.ts`, `${run.replace(' targeted', ' lint')} ` +
+    "'src/lib/a.test.ts'", "npx vitest run 'src/lib/a.test.ts'"]) {
+    firstLine(call(command), 'Run the checks with no file path');
+  }
+  for (const word of ["'.qory/build/x.test.ts'", "'.qory/build'", "'.qory'"]) {
+    firstLine(call(`${run} ${word}`), 'Leave .qory/build/ as it is');
+  }
+  firstLine(call(`${run} 'src/lib/a.test.ts'; rm 'src/app/(site)/a.test.ts'`),
+    'Leave the locked file as it is');
+  // On a disk that ignores case, a folder in another case is the same folder.
+  if (fs.existsSync(path.join(real, 'SRC'))) {
+    firstLine(call(`${run} 'SRC/App'`), 'Run the checks with no file path');
+    assert.equal(call(`${run} 'SRC/App/(site)/A.test.ts'`), null);
+    assert.equal(call(`${run} 'SRC/Lib/A.test.ts'`), null);
+  }
 });
 
 test('only a reviewer writes a step report, and only its own', () => {

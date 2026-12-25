@@ -438,6 +438,9 @@ const PLAIN_TOKEN = new RegExp('[ \\t]+|(?:[12]?>[ \\t]*/dev/null|2>&1)(?=[ \\t;
   '(;|&&|\\|\\|?)|((?:[\\w./,:=@%+*?[\\]-]|\'[^\']*\'|' +
   '"(?:[^"\\\\$`]|\\\\.|\\$(?=["|) \\\\]))*")+)', 'y');
 
+// Each part of a word of plainCalls that is in quotes.
+const QUOTED = /'[^']*'|"(?:[^"\\]|\\.)*"/g;
+
 // plainCalls returns the words, with their quotes, of each simple command of command, split at
 // ; && || and | outside quotes. It returns null when it cannot tell each word that the shell
 // passes on: for any text that is no PLAIN_TOKEN, such as an expansion, an escape outside
@@ -456,7 +459,7 @@ function plainCalls(command) {
     if (word === undefined) continue;
     // The digits right before a redirect are its file descriptor, and no word of the command.
     if (/^\d+$/.test(word) && /[<>]/.test(command[PLAIN_TOKEN.lastIndex] || '')) return null;
-    if (/[*?[]/.test(word.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '')) &&
+    if (/[*?[]/.test(word.replace(QUOTED, '')) &&
       !/^(?:--[\w-]+=|[\w./])/.test(word)) return null;
     calls.at(-1).push(word);
   }
@@ -3171,8 +3174,10 @@ function stepsHit(all, steps, how) {
 // folder, as stepsHit reads it, or a file of the lock, as its text shows, or an opaque command
 // of it reaches .qory/build/ or a file of the lock. lockOf returns the files of the lock; with
 // nocase, a name matches in any case. It spends a unit of spend for each comparison. targeted is
-// what targetedWords returns: a word there that is the path of a locked file, from the folder
-// of --folder or else from cwd, passes.
+// what targetedWords returns: a word there is compared as a path, after links, from cwd and from
+// the folder of --folder. It passes unless it leads to .qory/build/ or to a folder above it or
+// above a file of the lock. A word with a wildcard outside quotes, or with a .. after a folder
+// that does not exist, passes only as the path of a locked file.
 function readShell(command, { cwd, root, lockOf, nocase, home, steps, spend, targeted = null }) {
   spend(command.length >> 10);
   const all = segments(command, cwd);
@@ -3230,9 +3235,20 @@ function readShell(command, { cwd, root, lockOf, nocase, home, steps, spend, tar
   // one command on to another, and so does one with an oddHead or a function definition.
   const from = targeted && targeted.folder !== null
     ? path.join(root, '.qory', 'change-requests', targeted.folder) : cwd;
-  const read = targeted === null ? readOf() : [{ text: '', cwds: [cwd, from], words: ['run',
-    ...targeted.words.filter((word) => !files.some((full) =>
-      fold(full) === fold(realOf(joined(from, unquote(word))))))] }];
+  const build = fold(path.join(root, BUILD));
+  const passes = (word) => {
+    const at = (folder) => walkPath(joined(folder, unquote(word)));
+    if (files.some((one) => fold(one) === fold(at(from).real))) return true;
+    return !/[*?[]/.test(word.replace(QUOTED, '')) && [cwd, from].every((folder) => {
+      spend();
+      const { real: found, unsure } = at(folder);
+      const full = fold(found);
+      return !unsure && !under(full, build) && ![build, ...files.map(fold)].some((one) =>
+        one !== full && under(one, full));
+    });
+  };
+  const read = targeted === null ? readOf() : [{ text: '', cwds: [cwd, from],
+    words: ['run', ...targeted.words.filter((word) => !passes(word))] }];
   const reached = dark && reaches(read, files, path.join(root, BUILD), root, how);
   if (reached) {
     const shown = under(reached.file, root) ? path.relative(root, reached.file) : reached.file;
