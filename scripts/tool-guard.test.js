@@ -4710,6 +4710,8 @@ test('run targeted takes a test file with the name of a locked file, and compare
   }
   for (const [words, cwd] of [["'src/app'"], ["'./src//app/'"], ["'src/lib/../app'"],
     ["'src/lib/linked'"], [`'${real}/src'`], ["'../app'", lib], ["'app'", path.join(real, 'src')],
+    // The path counts from the working folder too, not only from the checkout of --folder.
+    ["'src/app' --folder api"],
     ["'src/lib/a.test.ts' 'src/app'"], ['src/*/a.test.ts'], ['src/app/*'],
     ["'src/lib/gone/../a.test.ts'"], ["'src/lib/a.test.ts' -u"], ['"$X/a.test.ts"'],
     ['{src,lib}/a.test.ts'], ["'src/lib/a.test.ts'; node x.js"],
