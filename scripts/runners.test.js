@@ -13272,7 +13272,8 @@ const COUNTED = Object.fromEntries(['lint', 'types', 'build']
   .map((kind) => [kind, `node tool/count.js ${kind}`]));
 
 // buildSession returns run(argv, options), a call in a session of a run in dir, a counted
-// checkout, which exits 0 and returns the result with ran, the number of commands that it ran.
+// checkout, which exits with exits, 0 by default, and returns the result with ran, the number of
+// commands that it ran.
 // qory has further members of qory in inputs.json, and home is the HOME of an earlier session.
 function buildSession(dir, qory = {}, home = undefined) {
   const made = verifyRun(dir, { steps: false });
@@ -13283,11 +13284,11 @@ function buildSession(dir, qory = {}, home = undefined) {
     QORY_HARNESS_HOME: path.dirname(session.inputs) };
   const count = () => (fs.existsSync(path.join(dir, '.qory/ran'))
     ? fs.readFileSync(path.join(dir, '.qory/ran'), 'utf8').split('\n').length - 1 : 0);
-  const run = (argv, { env: more = {}, ...options } = {}) => {
+  const run = (argv, { env: more = {}, exits = 0, ...options } = {}) => {
     const before = count();
     const got = call(options.cwd || dir, ['run', ...argv, '--inputs', session.inputs],
       { ...options, env: { ...env, ...more } });
-    assert.equal(got.status, 0, got.out + got.err);
+    assert.equal(got.status, exits, got.out + got.err);
     return { ...got, ran: count() - before };
   };
   return Object.assign(run, { home: env.HOME });
@@ -13295,8 +13296,8 @@ function buildSession(dir, qory = {}, home = undefined) {
 
 const A_TEST = ['targeted', 'tests/a.test.js'];
 // Each kind of check, with the number of commands of a run.
-const EACH_KIND = [[A_TEST, 1], [['lint'], 1], [['types'], 1], [['build'], 1], [['locked'], 2],
-  [['locked', 'ac-1'], 1]];
+const EACH_KIND = [[A_TEST, 1], [['lint'], 1], [['types'], 1], [['build'], 1],
+  [['locked', 'ac-1'], 1], [['locked'], 2]];
 
 // green asserts that run runs each check of list, that it is green, and that the same call then
 // runs no command.
@@ -13325,8 +13326,7 @@ test('run in a Build session: a check that is green on the same state does not r
         `${commit}: it was green at ${kept.at(-1).at.slice(11, 16)}, and no file changed since.`]);
       assert.deepEqual(records(dir), kept);
     }
-    // The criteria are a set, and a file that git ignores is not seen.
-    run(['locked', 'ac-2', 'ac-1']);
+    // A file that git ignores is not seen.
     write(dir, 'cache/x', 'x\n');
     assert.equal(run(['locked', 'ac-1', 'ac-2']).ran, 0);
   }
@@ -13347,6 +13347,36 @@ test('run in a Build session: the first check of a session installs before it co
   assert.equal(second(A_TEST).ran, 1);
   assert.equal(second(['lint']).ran, 1);
   green(buildSession(dir), [['locked', 'ac-1']]);
+});
+
+test('run locked in a Build session: a green run counts for each criterion that it has', () => {
+  // Catches: a criterion that runs again right after a green run of every locked check.
+  const dir = countedCheckout();
+  const run = buildSession(dir);
+  // Another session of the run, which runs each check, in the same container.
+  const verify = buildSession(dir, { workflow: { name: 'verify-implementation' } }, run.home);
+  const one = ['locked', 'ac-1'];
+  const red = (id) => verify(['locked', id], { env: { FAKE_MODE: 'zero' }, exits: 1 });
+  assert.equal(run(one).ran, 1);
+  // A green record with only some of the criteria, and none is put together.
+  assert.equal(run(['locked', 'ac-2']).ran, 1);
+  const full = run(['locked']);
+  assert.equal(full.ran, 2);
+  const fewer = run(one);
+  assert.equal(fewer.ran, 0);
+  assert.equal(fewer.lines[0], full.lines.at(-2));
+  assert.match(fewer.lines[1], /^Did not run locked ac-1 again on /);
+  // A newer green record with fewer criteria, and a red one with another criterion.
+  assert.equal(verify(one).ran, 1);
+  assert.equal(run(['locked']).ran, 0);
+  assert.equal(red('ac-2').ran, 1);
+  assert.equal(run(one).ran, 0);
+  // A red record with one of the criteria.
+  assert.equal(run(['locked']).ran, 2);
+  assert.equal(red('ac-1').ran, 1);
+  assert.equal(run(['locked']).ran, 2);
+  assert.equal(red('ac-1').ran, 1);
+  assert.equal(run(one).ran, 1);
 });
 
 test('run in a Build session: a check runs again on each other state', () => {

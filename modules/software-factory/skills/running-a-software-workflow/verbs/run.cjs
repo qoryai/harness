@@ -278,12 +278,12 @@ module.exports = (lib) => {
   // reuse prints the lines of an earlier green run in place of the check of verb that would
   // write the record base in the checkout work, and returns true, or returns false when the
   // check must run (lib/earlier-green.cjs). It first runs prepare, the install and the fetch of
-  // the session, whose records end the reuse.
-  function reuse(io, verb, base, work, prepare) {
+  // the session, whose records end the reuse. asked has the criteria of the locked checks.
+  function reuse(io, verb, base, work, prepare, asked = []) {
     if (!base.clean || work.qory.length || io.everySkip || checksRunning(io) ||
       !earlier.inBuild(io, verb)) return false;
     prepare();
-    const lines = earlier.greenLines(lib.artifactFolder(io), base);
+    const lines = earlier.greenLines(lib.artifactFolder(io), base, asked);
     if (!lines) return false;
     io.print([lines[0]], lines[1]);
     return true;
@@ -1008,15 +1008,16 @@ module.exports = (lib) => {
     }
     const minutes = limit.minutes[KINDS.locked];
     const guarded = (body) => putBack.guard(io, guardedOf(io, plan, work.top, places), body);
+    const checks = lock.data.checks.filter((check) => !criteria.length ||
+      criteria.includes(check.criterion));
     if (!steps && !again && !further.length) {
       const prepare = () => guarded(() => prepareOnce(io, work.top, minutes, 'run locked',
         limit.minutes[FULL]));
-      if (reuse(io, 'run locked', base, work, prepare)) return 0;
+      const asked = checks.map((one) => one.criterion);
+      if (reuse(io, 'run locked', base, work, prepare, asked)) return 0;
       record = newRecord(lib.artifactFolder(io));
       done = finish(io, record, base);
     }
-    const checks = lock.data.checks.filter((check) => !criteria.length ||
-      criteria.includes(check.criterion));
     const ran = { io, def, lock, record, places, outputs, minutes, full: limit.minutes[FULL],
       values, steps, work, limited: limitOf(lock, steps, minutes, limit),
       serve: plan && appOf(io, plan) };

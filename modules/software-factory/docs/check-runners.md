@@ -547,13 +547,17 @@ since.", with the time in UTC. It exits 0 and writes no record
 
 The state is the run, the top folder of the checkout, the commit, the command, the paths and
 the version of the build plan, with no changed file before or after the check. For `run
-locked` it is also the version of the lock and the criteria of the call. Each record of `run`
-in `.reports/runs/` has these members, with `clean` for the time before the check and
+locked` it is also the version of the lock. Each record of `run` in `.reports/runs/` has these
+members, with `clean` for the time before the check and
 `clean_after` for the time after it.
+
+A green `run locked` counts for a later call for the same criteria or fewer. A record with none
+of the criteria of the call, or a green one with only some of them, is passed over, and the green
+results of several records are never put together.
 
 The check runs in each of these cases:
 
-- The newest record of the state is red, or has a line in `reasons`, such as for a test that
+- The newest record of the state that is not passed over is red, or has a line in `reasons`, such as for a test that
   passed only alone or a test that was skipped before.
 - An `install`, a `fetch` or a `command` has a newer record. `run` installs and fetches before
   it compares, so a session in a new container that installs or fetches runs each check once.
@@ -606,7 +610,7 @@ folder's checkout, `run targeted` runs the row of `## Commands in <name>`, and t
 run the `commands` of its entry, each with the `command_limits_minutes` of the
 `harness_extensions` of its entry, and its record has `folder: <name>`. `run locked` takes no
 `--folder` (`skills/running-a-software-workflow/verbs/run.cjs:373-396`, `:412-414`, `:428`,
-`:1535-1545`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
+`:1536-1546`, `skills/running-a-software-workflow/lib/repository-settings.cjs:344`,
 `:459-476`).
 `diff --from <commit> --folder <name>` writes the diff of that folder
 (`skills/running-a-software-workflow/verbs/diff.cjs:35-44`). A run with one folder has no
