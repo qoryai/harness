@@ -937,6 +937,31 @@ test('film frames: two pictures for each step, at the start of the step and a fr
   }
 });
 
+test('film frames: a picture before each action that before.json names, between the two of its step', { skip: NO_FFMPEG }, () => {
+  const here = checkout([script('scenario-1')]);
+  const dir = path.join(here.root, '.film', 'scenario-1');
+  fs.mkdirSync(dir, { recursive: true });
+  assert.equal(childProcess.spawnSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i',
+    'testsrc2=size=320x180:rate=25', '-t', '4', '-pix_fmt', 'yuv420p',
+    path.join(dir, 'scenario-1.mp4')]).status, 0);
+  fs.writeFileSync(path.join(dir, 'scenario-1.vtt'), filmVerb.captions(
+    { steps: [{ title: 'Open.' }, { title: 'Read.' }] }, { starts: [0, 2000], end: 4000 }));
+  fs.writeFileSync(path.join(dir, 'before.json'),
+    JSON.stringify([{ step: 2, action: 2, at: 2513 }, { step: 2, action: 10, at: 3100 }]));
+  const done = call(['film', 'frames', 'scenario-1'],
+    { ...here.deps, preflight: { ffmpegs: [ffmpegPath()] } });
+  assert.equal(done.status, 0, done.out + done.err);
+  assert.deepEqual(done.out.trim().split('\n'), [
+    'Step 1: step-1-start.png at 0 ms, step-1-reached.png at 1960 ms.',
+    'Step 2: step-2-start.png at 2000 ms, step-2-before-2.jpg at 2513 ms, ' +
+      'step-2-before-10.jpg at 3100 ms, step-2-reached.png at 3960 ms.',
+    'Took 6 pictures of scenario-1 in .film/scenario-1/frames/, two for each step and one ' +
+      'before each later click and open.']);
+  // A JPEG starts with FF D8.
+  assert.equal(fs.readFileSync(path.join(dir, 'frames', 'step-2-before-2.jpg'))
+    .subarray(0, 2).toString('hex'), 'ffd8');
+});
+
 test('film frames: a film that ends on its last whole frame before the last cue still has its pictures', { skip: NO_FFMPEG }, () => {
   // Catches: a picture time after the last frame of the film, where ffmpeg writes no picture
   // and exits 0, so the run ends with no frames.

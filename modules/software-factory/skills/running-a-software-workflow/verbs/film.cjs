@@ -37,7 +37,9 @@
 //                         takes two pictures of each step from <scenario>.mp4 of
 //                         <folder>/.film/<scenario>/, for demo-reviewer: the page at the start
 //                         of the step and the page when the step ended, as
-//                         frames/step-<N>-start.png and frames/step-<N>-reached.png.
+//                         frames/step-<N>-start.png and frames/step-<N>-reached.png. For each
+//                         click and each open after the first action of the step, it also takes
+//                         the page just before action <A>, as frames/step-<N>-before-<A>.jpg.
 //   film todo             prints the scenarios to film, those of the approved demo scenarios
 //                         with a demo script and no demo evidence for the commit of the working
 //                         folder and the version of that script, or with evidence of the class
@@ -214,6 +216,8 @@ const MOST_KBIT = 1500;
 // keeps the step that a run failed in, for film frames and film record.
 const CAPTURE_FILE = 'capture.json';
 const FAILED_FILE = 'failed.json';
+// The file with before of lib/capture.cjs, for film frames.
+const BEFORE_FILE = 'before.json';
 const CLASSES = ['product', 'script', 'setup'];
 const RECORD_USAGE = 'Give film record a scenario id, then --review and --media, or --class ' +
   'and --cause.\nAdd --step <N> with --class and --cause to name the failed step. A run that ' +
@@ -584,11 +588,11 @@ module.exports = (lib) => {
     }
   }
 
-  // encode makes <scenario>.vtt and, in pass 1, <scenario>.mp4 in dir from the frames of
-  // capture, which has the start of each of the begun steps: all steps of the script, or the
-  // steps up to the failed one. The captions come first, so that film recode finds them after a
-  // pass 1 that ran out of time. It keeps the frames, and returns the bytes that qory counts for
-  // the version.
+  // encode makes <scenario>.vtt, BEFORE_FILE and, in pass 1, <scenario>.mp4 in dir from the
+  // frames of capture, which has the start of each of the begun steps: all steps of the script,
+  // or the steps up to the failed one. The captions come first, so that film recode finds them
+  // after a pass 1 that ran out of time. It keeps the frames, and returns the bytes that qory
+  // counts for the version.
   function encode(io, dir, script, capture, ffmpeg, limitMs, begun = script.steps.length) {
     const id = script.scenario;
     if (!capture || capture.kind !== 'film' || !Array.isArray(capture.frames) ||
@@ -600,6 +604,9 @@ module.exports = (lib) => {
     const text = path.join(dir, `${id}.vtt`);
     fs.writeFileSync(`${text}.tmp`, captions(script, capture), { flag: 'wx' });
     place(`${text}.tmp`, text);
+    if ((capture.before || []).length) {
+      fs.writeFileSync(path.join(dir, BEFORE_FILE), JSON.stringify(capture.before));
+    }
     listFrames(io, dir, id, capture, ffmpeg, limitMs, passesOf(capture.end / 1000)[0]);
     return sizeOf(dir, id);
   }
@@ -836,7 +843,9 @@ module.exports = (lib) => {
     });
   }
 
-  // framesOf takes the two pictures of each step of the film of scenario id in root.
+  // framesOf takes the pictures of each step of the film of scenario id in root: the two of
+  // pictureTimes, and between them one for each entry of BEFORE_FILE. That one is a JPEG, as a
+  // step can have nine and qory takes at most 64 MiB from the output folder of film steps.
   function framesOf(io, id, root = artifactFolder(io)) {
     const dir = path.join(root, FOLDER, id);
     const film = path.join(dir, `${id}.mp4`);
@@ -851,6 +860,8 @@ module.exports = (lib) => {
         `No ffmpeg exists on this machine, and ${id} has a film.`);
     }
     const times = pictureTimes(cuesOf(fs.readFileSync(vtt, 'utf8')));
+    const kept = path.join(dir, BEFORE_FILE);
+    const before = regular(kept) ? JSON.parse(fs.readFileSync(kept, 'utf8')) : [];
     const folder = path.join(dir, 'frames');
     fs.rmSync(folder, { recursive: true, force: true });
     fs.mkdirSync(folder);
@@ -860,10 +871,14 @@ module.exports = (lib) => {
       lines.push(`The run failed in step ${stopped.step}: ${short(String(stopped.why), 300)}.`);
     }
     times.forEach((time, at) => {
-      const names = [['start', time.start], ['reached', time.reached]].map(([which, ms]) => {
-        const name = `step-${at + 1}-${which}.png`;
+      const names = [['start.png', time.start],
+        ...before.filter((one) => one.step === at + 1)
+          .map((one) => [`before-${one.action}.jpg`, one.at]),
+        ['reached.png', time.reached]].map(([which, ms]) => {
+        const name = `step-${at + 1}-${which}`;
         const made = childProcess.spawnSync(ffmpeg, ['-y', '-hide_banner', '-loglevel', 'error',
-          '-ss', (ms / 1000).toFixed(3), '-i', film, '-frames:v', '1', path.join(folder, name)],
+          '-ss', (ms / 1000).toFixed(3), '-i', film, '-frames:v', '1', '-q:v', '3',
+          path.join(folder, name)],
         { env: { PATH: io.env.PATH || '/usr/bin:/bin' }, encoding: 'utf8',
           timeout: FFMPEG_LEAST_MS * 6, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 });
         if (made.status !== 0 || !regular(path.join(folder, name))) {
@@ -874,8 +889,9 @@ module.exports = (lib) => {
       });
       lines.push(`Step ${at + 1}: ${names.join(', ')}.`);
     });
-    io.print(lines, `Took ${plural(times.length * 2, 'picture')} of ${id} in ` +
-      `${path.join(FOLDER, id, 'frames')}/, two for each step.`);
+    io.print(lines, `Took ${plural(times.length * 2 + before.length, 'picture')} of ${id} in ` +
+      `${path.join(FOLDER, id, 'frames')}/, two for each step` +
+      `${before.length ? ' and one before each later click and open' : ''}.`);
     return 0;
   }
 

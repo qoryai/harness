@@ -8,6 +8,11 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `film frames` also takes a picture just before each click and each open of a step, except
+  its first action, so the demo reviewer sees a result that the next action hides. The film
+  shows the page there 0.16 s longer. A part of the expected result counts when any picture
+  of the step shows it, in the order of the result. Before, the reviewer saw only the start
+  and the end of a step, and a step with two results failed.
 - One list says what a demo can do and show: the descriptions in the action schema of the
   demo surface. `checks.cjs demo surface` prints them under "What a demo can show:", and the
   run gives these lines to the scenario writer and reviewer, the demo author and the

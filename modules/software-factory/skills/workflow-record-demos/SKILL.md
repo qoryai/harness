@@ -57,8 +57,9 @@ and its frames of `<id>`, and with the evidence `pictures`, its pictures.
      the output as the cause and, after "it failed in step <k>.", `--step <k>`, as step 5
      lists. Push the evidence and go to the next scenario.
 2. With the evidence `film`, the frames are `<film>/frames/step-<N>-start.png` and
-   `<film>/frames/step-<N>-reached.png`. With the evidence `pictures`, the pictures
-   `<film>/<id>-step-<N>.png` are the frames.
+   `<film>/frames/step-<N>-reached.png`, and each `<film>/frames/step-<N>-before-<A>.jpg`
+   that exists. With the evidence `pictures`, the pictures `<film>/<id>-step-<N>.png` are the
+   frames.
 3. Do "The review".
 4. Push the media once, and take the number that the push printed: with `film`, `<qory>
    artifact push demo-video --name <id> <film>/<id>.mp4 <film>/<id>.vtt`; with `pictures`,

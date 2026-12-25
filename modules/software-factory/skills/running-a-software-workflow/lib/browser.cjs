@@ -410,9 +410,10 @@ function keyOf(given) {
 // The script that finds the element of a target in a page: text=<words> is the innermost
 // visible element whose text contains the words, in any case and with runs of white space as
 // one space; any other target is a CSS selector, and the first visible element that it
-// matches. It scrolls the element into view, keeps it for FOCUSED, and returns the centre of
-// its box, null for no element, or { error } for a selector that the page cannot read.
-const LOCATE = `(target) => {
+// matches. It scrolls the element into view, unless still is true, keeps it for FOCUSED, and
+// returns the centre of its box, null for no element, or { error } for a selector that the
+// page cannot read.
+const LOCATE = `(target, still) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
     const style = getComputedStyle(el);
@@ -434,7 +435,7 @@ const LOCATE = `(target) => {
   }
   if (!el) return null;
   window[Symbol.for('qory.located')] = el;
-  el.scrollIntoView({ block: 'center', inline: 'center' });
+  if (!still) el.scrollIntoView({ block: 'center', inline: 'center' });
   const box = el.getBoundingClientRect();
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 }`;
@@ -698,10 +699,10 @@ class Page {
   }
 
   // locate returns the centre of the element of target, or throws when no element shows
-  // within ms.
-  async locate(target, ms) {
-    const found = await this.poll(() => this.evaluate(`(${LOCATE})(${JSON.stringify(target)})`),
-      ms);
+  // within ms. With still true it scrolls nothing.
+  async locate(target, ms, still = false) {
+    const found = await this.poll(() => this.evaluate(
+      `(${LOCATE})(${JSON.stringify(target)}, ${still})`), ms);
     if (found && found.error) throw new Error(found.error);
     if (!found) throw new Error(`no element of the target showed within ${ms / 1000} s`);
     return found;

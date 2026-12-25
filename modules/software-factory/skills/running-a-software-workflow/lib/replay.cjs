@@ -52,7 +52,9 @@ function describe(action, place) {
 // { place, action, why, words, outside, variable } for the first action that failed, where
 // outside is the other origin, or null, and variable is the name of a variable that has no value
 // in env, or null. A why contains no typed value.
-// An open waits openMs at most for its page to answer and load.
+// An open waits openMs at most for its page to answer and load. With page.before, which a film
+// sets, a click and an open after the first action call it with their number just before they
+// act: a click once its target shows, and before it scrolls.
 async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, openMs = OPEN_MS,
   origin, until } = {}) {
   if (origin && page.guard) await page.guard(origin);
@@ -73,6 +75,10 @@ async function replay(page, actions, { base, env = {}, actionMs = ACTION_MS, ope
       return fail('the time for the start of the app, the browser and the sign-in ran out');
     }
     try {
+      if (page.before && place > 0 && ['click', 'open'].includes(action.do)) {
+        if (action.do === 'click') await page.locate(action.target, limit(actionMs), true);
+        await page.before(place + 1);
+      }
       if (action.do === 'open') {
         const url = new URL(action.url, base);
         if (origin && url.origin !== origin) {

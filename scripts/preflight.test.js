@@ -2513,6 +2513,25 @@ test('film: a step that fails keeps the film up to it for the review, with the s
   assert.equal(JSON.parse(fs.readFileSync(path.join(kept, 'failed.json'), 'utf8')).step, 2);
 });
 
+test('film frames: a result that the next open of the step hides is in the picture before it', { skip: NO_FILM }, async () => {
+  const here = await filming([scenario('scenario-1', 'film', [...CLOCK[0], ...CLOCK[1],
+    ...ORDERS[0]])]);
+  const done = call(['film', 'scenario-1', '--artifacts', here.plan], here.deps);
+  assert.equal(done.status, 0, done.out + done.err);
+  const frames = call(['film', 'frames', 'scenario-1'], here.deps);
+  assert.equal(frames.status, 0, frames.out + frames.err);
+  const dir = path.join(here.root, '.film', 'scenario-1');
+  const [one, ...more] = JSON.parse(fs.readFileSync(path.join(dir, 'before.json'), 'utf8'));
+  assert.deepEqual([one.step, one.action, more], [1, 4, []]);
+  // The picture has the words of the clock, and not those of the orders after it.
+  const grey = (name) => childProcess.spawnSync(FFMPEG, ['-v', 'error', '-i',
+    path.join(dir, 'frames', name), '-f', 'rawvideo', '-pix_fmt', 'gray', '-']).stdout;
+  const [before, reached] = [grey('step-1-before-4.jpg'), grey('step-1-reached.png')];
+  assert.equal(before.length, 1280 * 720);
+  assert.ok(before.some((value) => value < 80));
+  assert.ok(before.some((value, at) => Math.abs(value - reached[at]) > 150));
+});
+
 test('film steps: films the demo scripts of the inputs against the running app, into the output folder', { skip: NO_FILM }, async () => {
   // Catches: a step film that starts the app again, which fails as another process answers at
   // the address, or that leaves the frames of the capture in the output folder that qory copies.
@@ -3343,6 +3362,33 @@ test('capture: a film keeps the frame of each change from the start of step 1, a
   assert.equal(done.frames[0].at, 0);
   assert.equal(done.end, done.frames.at(-1).at + 1000);
   assert.equal(fs.readFileSync(path.join(dir, 'f000002.jpg'), 'utf8'), 'a');
+});
+
+test('replay: a film gets each click and open after the first action of a step before it acts, a click once its target shows', async () => {
+  const calls = [];
+  const page = { before: async (action) => { calls.push(`before ${action}`); },
+    locate: async (target, ms, still) => { calls.push(`locate ${target} ${still}`); },
+    click: async (target) => { calls.push(`click ${target}`); },
+    goto: async (url) => { calls.push(`goto ${url}`); },
+    waitText: async () => { calls.push('wait'); } };
+  const actions = [{ do: 'open', url: '/' }, { do: 'click', target: '#a' },
+    { do: 'wait', text: 'Saved' }, { do: 'open', url: '/two' }];
+  const done = await replay.replay(page, actions, { base: 'http://127.0.0.1:1/' });
+  assert.equal(done.failure, null);
+  assert.deepEqual(calls, ['goto http://127.0.0.1:1/', 'locate #a true', 'before 2', 'click #a',
+    'wait', 'before 4', 'goto http://127.0.0.1:1/two']);
+});
+
+test('capture: a film shows the page before an action for 4 frames more, and says when', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'capture-'));
+  const page = fakePage();
+  const taken = await capture(page, { kind: 'film', dir, name: 'scenario-1' });
+  await taken.begin(0);
+  await taken.begin(1);
+  await page.before(3);
+  const { before, frames } = await taken.finish();
+  assert.deepEqual(before, [{ step: 2, action: 3, at: frames[1].at + 40 }]);
+  assert.ok(frames[2].at - frames[1].at >= 155, JSON.stringify(frames));
 });
 
 test('capture: a film of 8 steps that run past 151 s keeps every frame of a page that paints 56 times a second, and its captions end within it', async () => {
