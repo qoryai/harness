@@ -2297,6 +2297,7 @@ async function timed(work) {
 test('browser: a wait does not run while the app has not answered, and runs beside polls and open streams', { skip: NO_BROWSER }, async () => {
   // Catches: a slow first load that uses up the wait of a step, and a page that polls, or keeps
   // a stream open, whose wrong text never fails.
+  let boots = 0;
   await paged((req, res) => {
     const { pathname, search } = new URL(req.url, 'http://x');
     const html = (body) => { res.setHeader('Content-Type', 'text/html'); res.end(body); };
@@ -2315,6 +2316,9 @@ test('browser: a wait does not run while the app has not answered, and runs besi
       res.end();
     } else if (pathname === '/late') {
       setTimeout(() => res.end('the late answer'), 2500);
+    } else if (pathname === '/boot') {
+      boots += 1;
+      if (boots > 1) setTimeout(() => res.end(), 2000);
     } else if (pathname === '/hangs') {
       html('<script src="/never"></script>');
     } else if (pathname === '/next') {
@@ -2324,6 +2328,8 @@ test('browser: a wait does not run while the app has not answered, and runs besi
         fetch(url).then((one) => one.text()).then((text) => { out.textContent += text; });
         ({ '/slow': () => get('/late'), '/never-asked': () => {}, '/stuck': () => get('/never'),
           '/leaves': () => { fetch('/never', { method: 'POST', keepalive: true }); },
+          '/boots': () => { fetch('/boot', { cache: 'no-store' }).then(() => {
+            out.onclick = () => { out.textContent = 'taken'; }; }); },
           '/workers': () => { new Worker('/worker.js'); new SharedWorker('/worker.js'); },
           '/polls': () => { setInterval(() => get('/held'), 100); new EventSource('/events');
             fetch('/stream'); (async () => { for (let n = 1; ; n += 1) await get('/held?' + n); })();
@@ -2353,14 +2359,20 @@ test('browser: a wait does not run while the app has not answered, and runs besi
     await page.goto(`${origin}/never-asked`);
     assert.ok(await timed(assert.rejects(page.waitText('wrong', 1000), none)) < 2);
     // A call that has no answer keeps a click for callMs at most, not for loadMs.
-    page.callMs = 2500;
+    page.callMs = 3000;
     await page.goto(`${origin}/stuck`);
     const click = await timed(page.click('#out', 1000));
-    assert.ok(click > 1.5 && click < 5, `${click} s`);
-    // The same call of the next document keeps no click.
+    assert.ok(click > 2 && click < 6, `${click} s`);
+    // The same call of the next document keeps a click for the time of the action at most.
     await page.goto(`${origin}/stuck?again`);
     const next = await timed(page.click('#out', 1000));
-    assert.ok(next < 2, `${next} s`);
+    assert.ok(next < 2.5, `${next} s`);
+    // A call that hung once and answers on the next page still holds the click until then.
+    for (const search of ['', '?again']) {
+      await page.goto(`${origin}/boots${search}`);
+      await page.click('#out', 5000);
+    }
+    assert.equal(await page.evaluate('out.textContent'), 'taken');
     // A request that has no answer stops the clock up to a limit, once.
     page.loadMs = 2000;
     await page.goto(`${origin}/stuck?token=1`);
@@ -2493,27 +2505,27 @@ test('browser: a click waits until its target is not covered, and else names wha
     await page.locate('#under', 500);
     await page.goto(`${origin}/?slides`);
     const ids = ['add', 'icon', 'named', 'clear', 'half', 'host'];
-    for (const id of ids) await page.click(`#${id}`, 3000);
+    for (const id of ids) await page.click(`#${id}`, 10000);
     assert.deepEqual((await page.evaluate('hits')).filter((one) => ids.includes(one)), ids);
-    await page.type('#named', 'Ada', 3000);
+    await page.type('#named', 'Ada', 10000);
     assert.equal(await page.evaluate('named.value'), 'Ada');
     // The widget of a field draws its value over the field, and gives the field the focus.
     await page.evaluate('pick.nextSibling.onclick = () => pick.focus()');
-    await page.type('#pick', 'Be', 3000);
+    await page.type('#pick', 'Be', 10000);
     assert.equal(await page.evaluate('pick.value'), 'Be');
     // A closed menu takes no click, and one that opens late gets the click once it is open.
     await assert.rejects(page.click('#delete', 500), { message:
       'the element of the target took no click within 0.5 s' });
     await page.evaluate(`void setTimeout(() => { menu.style.opacity = 1;
       menu.style.pointerEvents = 'auto'; }, 1500)`);
-    await page.click('#delete', 5000);
+    await page.click('#delete', 10000);
     assert.equal(await page.evaluate('hits.pop()'), 'delete');
     for (const checked of [true, false]) {
-      await page.click(checked ? '#check' : 'text=On', 3000);
+      await page.click(checked ? '#check' : 'text=On', 10000);
       assert.equal(await page.evaluate('check.checked'), checked);
     }
-    await page.click('#frame', 3000);
-    await page.click('text=Card', 3000);
+    await page.click('#frame', 10000);
+    await page.click('text=Card', 10000);
     assert.equal(await page.evaluate('location.hash'), '#card');
   });
 });

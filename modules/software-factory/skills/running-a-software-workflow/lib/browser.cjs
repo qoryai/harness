@@ -52,8 +52,8 @@ const SHELL = /["`$\\]/g;
 // The time with no open request after which a page counts as loaded: a script that has just
 // loaded sets up the page, or asks for the next one, right after.
 const QUIET_MS = 500;
-// The most time that a fetch of one address keeps a page from counting as loaded, so that a call
-// that never gets an answer does not cost LOAD_MS before a click.
+// The most time that a fetch keeps a page from counting as loaded, so that a call that never
+// gets an answer does not cost LOAD_MS before a click.
 const CALL_MS = 60000;
 // The most time that showImages stays at each part of the page: a script that loads an image
 // when it comes near the window may look only a few times a second. And the most time for the
@@ -766,13 +766,14 @@ class Page {
 
   // quiet resolves once the page has asked the app for nothing for QUIET_MS from now and its
   // scripts are idle, or after ms, for a page that is never quiet, and returns whether the page
-  // was quiet. A fetch counts for callMs, and its address not again after that.
+  // was quiet. A fetch counts for callMs, and later ones of its address for ms after that.
   async quiet(ms) {
     const began = Date.now();
     const holds = (one) => {
       if (!one.held || one.whole) return one.held;
-      if (Date.now() - one.since >= this.callMs) this.hung.add(one.address);
-      return !this.hung.has(one.address);
+      const age = Date.now() - one.since;
+      if (age >= this.callMs) this.hung.add(one.address);
+      return age < (this.hung.has(one.address) ? Math.min(ms, this.callMs) : this.callMs);
     };
     const still = () => Date.now() - Math.max(began, this.changedAt) >= QUIET_MS &&
       ![...this.requests.values()].some(holds);
