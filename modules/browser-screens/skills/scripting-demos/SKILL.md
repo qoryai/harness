@@ -69,7 +69,7 @@ each start; with exit 1, give none.
      <run> implement-plan-check-reviewer-<id> 1`; with 1, and for any other review,
      `starts <run> implement-plan-<n>-check-reviewer 2`. For the review of a change after
      a failed `demo run`, it is only `starts <run>
-     implement-plan-check-reviewer-<id>-run-<k> 5`. When a `starts` but the first exits
+     implement-plan-check-reviewer-<id>-run-<k> 7`. When a `starts` but the first exits
      with 1, run `step end <step> failed`, and end as "Failures" lists. Start
      ${qory:agents/check-reviewer} with the input file's path, `<folder>`, the run's
      number, the notes, the path of `<scenarios>`, `<folder>/.demo/<id>.json`, and the
@@ -79,10 +79,11 @@ each start; with exit 1, give none.
      and end as "Failures" lists. Run the same `step end` again for the report file, and
      do no step 6 to 9 while it prints a line that starts with "Start check-reviewer" or
      "Fix the blocking findings". With `changes-needed` and only non-blocking findings,
-     after a `starts` of `implement-plan-<n>-check-reviewer 2` in this follow printed
-     "This is the last start.", go on to step 6 with the script as reviewed. With any
-     other `changes-needed`, do "Start the author again", with each finding quoted. Review
-     a script that changes after its review again.
+     after a `starts` of `implement-plan-<n>-check-reviewer 2` or of
+     `implement-plan-check-reviewer-<id>-run-<k> 7` in this follow printed "This is the
+     last start.", go on to step 6 with the script as reviewed. With any other
+     `changes-needed`, do "Start the author again", with each finding quoted. Review a
+     script that changes after its review again.
 6. Run `<skill folder>/checks.cjs check demo-script --inputs <inputs>
    <folder>/.demo/<id>.json`. With findings, run `step end <step> failed`, and end as
    "Failures" lists, with the first line that `check` printed as the cause.

@@ -1587,14 +1587,15 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
     'for the first review of `script:<id>`, `starts <run> implement-plan-check-reviewer-<id> ' +
       '1`; with 1, and for any other review, `starts <run> implement-plan-<n>-check-reviewer ' +
       '2`. For the review of a change after a failed `demo run`, it is only `starts <run> ' +
-      'implement-plan-check-reviewer-<id>-run-<k> 5`. When a `starts` but the first exits with ' +
+      'implement-plan-check-reviewer-<id>-run-<k> 7`. When a `starts` but the first exits with ' +
       '1, run `step end <step> failed`',
     'For `script:<id>`, add the line "Review the first demo script" and `<id>`; for a ' +
       'correction, the line "Review the change to a demo script" and the path of the script ' +
       'that passed.',
     // A review with only non-blocking findings after the last of the 3 starts gets no fix.
     'With `changes-needed` and only non-blocking findings, after a `starts` of ' +
-      '`implement-plan-<n>-check-reviewer 2` in this follow printed "This is the last start.", ' +
+      '`implement-plan-<n>-check-reviewer 2` or of `implement-plan-check-reviewer-<id>-run-<k> ' +
+      '7` in this follow printed "This is the last start.", ' +
       'go on to step 6 with the script as reviewed.',
     'With any other `changes-needed`, do "Start the author again", with each finding quoted.',
     'Review a script that changes after its review again.');
@@ -1609,12 +1610,13 @@ test('scripting-demos: the steps of a scenario in order, with the freeze and the
       'again, run `step end <step> failed`');
   inText(SCRIPTING, 'start it at most: - twice for the lines of `demo write`, `demo check` and ' +
     'the review.', '- five times more for a failed `demo run`.');
-  // starts takes the name of those reviews five times, and a sixth is refused.
+  // starts takes the name of those reviews seven times, one for each start of the author, and
+  // an eighth is refused.
   const root = artifacts();
   const [, name, limit] = SCRIPTING.match(/`starts <run> (\S+-run-<k>) (\d)`/);
   const counted = Array.from({ length: Number(limit) + 1 }, () => call(root, ['starts', 'run-1',
     name.replace('<id>', 'scenario-1').replace('<k>', '0'), limit]).status);
-  assert.deepEqual(counted, [0, 0, 0, 0, 0, 1]);
+  assert.deepEqual(counted, [0, 0, 0, 0, 0, 0, 0, 1]);
 });
 
 test('check-reviewer: a branch for the change to a demo script that passed', () => {
