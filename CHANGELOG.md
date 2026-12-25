@@ -4966,19 +4966,22 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A demo script, a film and a sign-in no longer fail because the app still loads. The time in
   which the page waits for the app counts neither for a wait of a step nor for the 120 s of
-  the start and the sign-in, up to 240 s for one action. An `open` has 240 s, not 120 s. A
-  page that polls or keeps a stream open stops no wait. Before, the first load of each page
-  on a dev server used up the waits, and each such run took one of the five tries of the demo
-  author.
+  the start and the sign-in, up to 240 s for one action. An `open` has 240 s, not 120 s. Of
+  a call that a page repeats, only the first one counts, and of a stream only the time to its
+  first answer. Before, the first load of each page on a dev server used up the waits, and
+  each such run took one of the five tries of the demo author.
 - A click and a type of a demo script and of a sign-in wait until the page has loaded, and
   until nothing covers their target. A target that stays covered fails the step, with what
   covers it. Before, a click could come before the script of the page listened, or hit what
   was above the target, and the step still passed.
-- A failed action of a demo script names the request that the app had not answered.
+- A failed action of a demo script names the request that the app had not answered. The line
+  leaves out a text of the page and an address that contain a typed value.
+- The frame of a film just before a click shows the page after it has loaded.
 - `preflight`, `demo run` and `film` may take their whole time, 570 s and for a film 535 s,
   for any script. Before, a script with short waits was stopped earlier, also while the app
   was loading. When the app was loading for most of a film that ran past its limit, the line
-  says to make the app load faster. Before, it said to shorten the script.
+  says to make the app load faster, and the session reports a setup fault. Before, it said to
+  shorten the script.
 - The end check of a review session asks for no record of a changed check or of a criterion
   that was already met, because the session may not write one. Before, the check failed three
   times after a clean review, and in the last round of Build the run ended with `escalate`.

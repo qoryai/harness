@@ -27,7 +27,7 @@
 //   variables of names from its environment. With runs, { setup, steps, names } per script,
 //   it replays each setup as a sign-in, then each step, in place of setups.
 //   Only a test sets browserMs, the time for the browser to start, 15 s by default, and
-//   openMs, the time for a page to open, 120 s by default.
+//   openMs, the time for a page to open, 240 s by default.
 //   A run with capture, { kind, dir, name, widths }, stores a film, pictures or page pictures
 //   in dir, as lib/capture.cjs lists, and its result has capture.
 // Then it stops the browser, the process group of the command and each process with its

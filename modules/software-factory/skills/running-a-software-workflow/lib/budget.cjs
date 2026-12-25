@@ -3,7 +3,8 @@
 // script, in its setup and its steps, get what is left of the runner's time after START_MS.
 // lib/demo-script.cjs refuses a script whose waits add up to more than WAITS_MS, so that each
 // script that passes can be filmed. The time in which the app loads comes on top of the start
-// and the waits, so a film of a slow app can still reach the limit. Run the film call with a tool timeout of at least 600 s.
+// and the waits, so a film of a slow app can still reach the limit. Run the film call with a
+// tool timeout of at least 600 s.
 'use strict';
 
 // The limit of a tool call, and the reserve below it. The ffmpeg floor of 5 s is not used
