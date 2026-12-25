@@ -550,19 +550,23 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
         one), text: lib.fill(command, lib.valuesOf(command, [one])) }));
     }
     const unit = rerun ? 'test' : 'file';
-    const late = (what) => [tests.length !== 1
+    const late = (what, ...more) => [tests.length !== 1
       ? 'Fix each failed test, or give run targeted fewer files.' : minutes < MOST && !capped
       ? `Fix each failed test, or raise ${raise('targeted_checks')}.`
       : 'Fix each failed test, then run targeted again.', `${capped
       ? `The call ran out of time, ${RESERVE_MS / 1000} seconds before the cap of the Bash call,`
-      : `The limit of ${minutes} minutes ran out`} before ${what}.`];
-    // The names of the reruns that failed, and of the one that the deadline stopped.
+      : `The limit of ${minutes} minutes ran out`} before ${what}.`, ...more];
+    // The names of the reruns that failed, of the one that the deadline stopped, and of those
+    // that did not start.
     const still = [];
     const cut = [];
+    let rest = [];
     for (const [at, one] of runs.entries()) {
       if (Date.now() >= deadline) {
         out.timedOut = true;
-        return finish([...first.findings, late('the failed tests ran again alone')]);
+        if (!at) return finish([...first.findings, late('the failed tests ran again alone')]);
+        rest = runs.slice(at).map((each) => secrets.shown(each.name, values));
+        break;
       }
       const again = once(one.text, at + 1, one.args, excused);
       out.logs.push(again.log);
@@ -575,21 +579,22 @@ module.exports = (lib, readers = require('./result-readers.cjs')(lib)) => {
       out.reruns.push({ [unit]: name, state });
       if (state === 'red') (again.result.timedOut ? cut : still).push(name);
     }
-    if (!still.length && !cut.length) {
+    if (![...still, ...cut, ...rest].length) {
       out.state = 'green';
       return finish([]);
     }
-    const unfinished = cut.map((name) => late(rerun ? `the test ${shown(name)} finished when run ` +
-      'alone' : `the tests of ${shown(name)} finished when run alone`));
+    // listed names the tests of names, as in: tests of "a" and 2 more files.
+    const listed = (names) => `${rerun ? `test${names.length === 1 ? '' : 's'}` : 'tests of'} ` +
+      `${names.slice(0, 3).map(shown).join(', ')}` +
+      `${names.length > 3 ? ` and ${names.length - 3} more ${unit}s` : ''}`;
+    const unfinished = cut.length ? [late(`the ${listed(cut)} finished when run alone`,
+      ...(rest.length ? [`The ${listed(rest)} did not run again alone.`] : []))]
+      : rest.length ? [late(`the ${listed(rest)} ran again alone`)] : [];
     if (!still.length) return finish(unfinished);
-    const listed = `${still.slice(0, 3).map(shown).join(', ')}` +
-      `${still.length > 3 ? ` and ${still.length - 3} more ${unit}s` : ''}`;
-    return finish([rerun
-      ? [`Fix ${still.length === 1 ? 'the failed test' : `the ${still.length} failed tests`}, ` +
-        'then run targeted again.', `The test${still.length === 1 ? '' : 's'} ${listed} ` +
-        'failed again when run alone.']
-      : [`Fix the failed tests of ${still.length === 1 ? 'one file' : `${still.length} files`}, ` +
-        'then run targeted again.', `The tests of ${listed} failed again when run alone.`],
+    return finish([[`Fix ${rerun
+      ? still.length === 1 ? 'the failed test' : `the ${still.length} failed tests`
+      : `the failed tests of ${still.length === 1 ? 'one file' : `${still.length} files`}`}, ` +
+      'then run targeted again.', `The ${listed(still)} failed again when run alone.`],
     ...unfinished]);
   }
 

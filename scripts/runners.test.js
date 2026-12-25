@@ -4670,7 +4670,9 @@ test('run targeted: no failed test runs alone with tests failed in 11 files, wit
   sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'b');
   const stuck = call(dir, ['run', 'targeted'], { env: { FAKE_MODE: 'stuck' }, minuteMs: 300 });
   assert.equal(stuck.status, 0, stuck.out);
-  assert.match(stuck.out, /The limit of 5 minutes ran out before the failed tests ran again alone\./);
+  assert.deepEqual(stuck.lines.slice(0, 3), ['Fix each failed test, or give run targeted fewer files.',
+    '  The limit of 5 minutes ran out before the tests of "tests/a.test.js" finished when run alone.',
+    '  The tests of "tests/b.test.js" did not run again alone.']);
   assert.equal(lastRecord(dir).reruns.length, 1);
 });
 
@@ -4696,6 +4698,25 @@ test('run targeted: a rerun that the limit stopped did not finish, and is red', 
   const both = call(dir, ['run', 'targeted', ...files], { env: { FAKE_MODE: 'cutfail' }, minuteMs: 600 });
   assert.deepEqual(both.lines.slice(0, 4), ['Fix the failed tests of one file, then run targeted again.',
     '  The tests of "tests/a.test.js" failed again when run alone.', ...late]);
+  // With a file left to run, each file has its finding: one failed again, one was stopped and
+  // two did not run.
+  for (const one of ['c', 'd']) write(dir, `tests/${one}.test.js`, '\n');
+  sh(dir, 'add', 'tests');
+  sh(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'c');
+  const four = [...files, 'tests/c.test.js', 'tests/d.test.js'];
+  const left = '  The tests of "tests/c.test.js", "tests/d.test.js" did not run again alone.';
+  const mixed = call(dir, ['run', 'targeted', ...four], { env: { FAKE_MODE: 'cutfail' }, minuteMs: 600 });
+  assert.deepEqual(mixed.lines.slice(0, 5), ['Fix the failed tests of one file, then run targeted again.',
+    '  The tests of "tests/a.test.js" failed again when run alone.', ...late, left]);
+  assert.deepEqual(lastRecord(dir).reruns, files.map((file) => ({ file, state: 'red' })));
+  // The file that never ends first.
+  const first = call(dir, ['run', 'targeted', files[1], files[0], ...four.slice(2)],
+    { env: { FAKE_MODE: 'cutfail' }, minuteMs: 600 });
+  assert.equal(first.status, 0, first.out);
+  assert.deepEqual(first.lines.slice(0, 3), [...late,
+    '  The tests of "tests/a.test.js", "tests/c.test.js", "tests/d.test.js" did not run again alone.']);
+  assert.ok(!first.out.includes('failed again'), first.out);
+  assert.equal(lastRecord(dir).state, 'red');
   const capped = call(dir, ['run', 'targeted', ...files], { env: { FAKE_MODE: 'cut' }, capMs: 63000 });
   assert.equal(capped.lines[1], '  The call ran out of time, 60 seconds before the cap of the Bash ' +
     'call, before the tests of "tests/b.test.js" finished when run alone.', capped.out);
