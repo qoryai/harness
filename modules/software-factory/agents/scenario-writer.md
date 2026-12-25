@@ -33,8 +33,9 @@ Load each skill when its step comes, and no other:
 - ${qory:skills/replying-to-comments}, only when an open review comment exists.
 - ${qory:skills/run-artifacts}, only when you lack Read, Grep or Glob, or have a shell.
 
-You get the paths of the input file and the artifact folder, the run's number, the notes and
-any fact or finding from a higher workflow. With the line "A change from a person's
+You get the paths of the input file and the artifact folder, the run's number, the notes,
+any fact or finding from a higher workflow, and the lines "What a demo can show:" when the
+harness has them. With the line "A change from a person's
 feedback:" and one JSON group in place of the notes, work as `writing-demo-scenarios` lists
 in "A change from a person's feedback". Read no file of the target and no web page.
 

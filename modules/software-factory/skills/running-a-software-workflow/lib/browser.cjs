@@ -410,33 +410,56 @@ function keyOf(given) {
 // The script that finds the element of a target in a page: text=<words> is the innermost
 // visible element whose text contains the words, in any case and with runs of white space as
 // one space; any other target is a CSS selector, and the first visible element that it
-// matches. It scrolls the element into view, keeps it for FOCUSED, and returns the centre of
-// its box, null for no element, or { error } for a selector that the page cannot read.
-const LOCATE = `(target) => {
+// matches. It keeps the element for FOCUSED, and returns the centre of its box, null for no
+// element, or { error } for a selector that the page cannot read. Unless only is true, it
+// first scrolls the element into view, and returns { why } when the centre is not the same in
+// two frames in a row, or is outside the window. An element that only an animation with no
+// end moves never stands still, so it needs no two equal frames. When the page replaces the
+// element meanwhile, as a list that renders on scroll does, it finds the target again.
+const LOCATE = `async (target, only) => {
   const visible = (el) => {
     const box = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' &&
       style.display !== 'none';
   };
-  let el = null;
-  if (target.startsWith('text=')) {
-    const words = target.slice(5).replace(/\\s+/g, ' ').trim().toLowerCase();
-    const all = new Set([...document.querySelectorAll('body *')].filter((one) =>
-      visible(one) && (one.innerText || '').replace(/\\s+/g, ' ').toLowerCase().includes(words)));
-    el = [...all].find((one) => ![...one.children].some((child) => all.has(child))) || null;
-  } else {
+  const find = () => {
+    if (target.startsWith('text=')) {
+      const words = target.slice(5).replace(/\\s+/g, ' ').trim().toLowerCase();
+      const all = new Set([...document.querySelectorAll('body *')].filter((one) => visible(one) &&
+        (one.innerText || '').replace(/\\s+/g, ' ').toLowerCase().includes(words)));
+      return [...all].find((one) => ![...one.children].some((child) => all.has(child))) || null;
+    }
     try {
-      el = [...document.querySelectorAll(target)].find(visible) || null;
+      return [...document.querySelectorAll(target)].find(visible) || null;
     } catch (error) {
       return { error: 'the target is no CSS selector and does not start with text=' };
     }
+  };
+  let el = find();
+  if (!el || el.error) return el;
+  const centre = () => {
+    if (!el.isConnected) el = find() || el;
+    window[Symbol.for('qory.located')] = el;
+    const box = el.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  };
+  if (only) return centre();
+  el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  const frame = () => new Promise((done) => requestAnimationFrame(() => done(centre())));
+  const first = await frame();
+  const at = await frame();
+  if (!visible(el)) return { why: 'did not stand still' };
+  if (first.x !== at.x || first.y !== at.y) {
+    const ends = document.getAnimations().filter((one) => one.playState === 'running' &&
+      one.effect && !one.effect.pseudoElement && one.effect.target &&
+      one.effect.target.contains(el)).map((one) => one.effect.getComputedTiming().endTime);
+    if (!ends.length || !ends.every((end) => end === Infinity)) {
+      return { why: 'did not stand still' };
+    }
   }
-  if (!el) return null;
-  window[Symbol.for('qory.located')] = el;
-  el.scrollIntoView({ block: 'center', inline: 'center' });
-  const box = el.getBoundingClientRect();
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  return at.x >= 0 && at.y >= 0 && at.x < innerWidth && at.y < innerHeight ? at
+    : { why: 'did not come into the window' };
 }`;
 
 // The script that returns the origin of the page, whether the focus is in a frame, and
@@ -553,6 +576,8 @@ class Page {
     // place of the last click, where a new document gets the cursor.
     this.marks = null;
     this.pointer = null;
+    // Set while reopen opens an empty document of origin in place of the page of the app.
+    this.blank = false;
     // The new windows that wait for their first request, each a promise.
     this.popups = new Set();
     this.handler = (message) => {
@@ -627,9 +652,15 @@ class Page {
     await Promise.all([...this.popups]);
   }
 
-  // paused lets a load of a document of origin go on, and fails any other.
+  // paused lets a load of a document of origin go on, or with blank returns an empty document
+  // for it, and fails any other.
   paused({ requestId, request }) {
     const other = originOf(request.url);
+    if (this.blank && other === this.origin) {
+      this.send('Fetch.fulfillRequest', { requestId, responseCode: 200,
+        responseHeaders: [{ name: 'content-type', value: 'text/html' }] }).catch(() => {});
+      return;
+    }
     if (!this.origin || other === this.origin) {
       this.send('Fetch.continueRequest', { requestId }).catch(() => {});
       return;
@@ -689,20 +720,28 @@ class Page {
     }
   }
 
-  // locate returns the centre of the element of target, or throws when no element shows
-  // within ms.
-  async locate(target, ms) {
-    const found = await this.poll(() => this.evaluate(`(${LOCATE})(${JSON.stringify(target)})`),
-      ms);
+  // locate returns the centre of the element of target once it stands still in the window, or
+  // throws when it does not within ms. With only true it waits just until the element shows,
+  // and scrolls nothing.
+  async locate(target, ms, only = false) {
+    let why = null;
+    const found = await this.poll(async () => {
+      const one = await this.evaluate(`(${LOCATE})(${JSON.stringify(target)}, ${only})`);
+      why = one && one.why;
+      return why ? null : one;
+    }, ms);
     if (found && found.error) throw new Error(found.error);
-    if (!found) throw new Error(`no element of the target showed within ${ms / 1000} s`);
+    if (!found) {
+      throw new Error(`${why ? `the element of the target ${why}`
+        : 'no element of the target showed'} within ${ms / 1000} s`);
+    }
     return found;
   }
 
   // visible reports whether an element of target shows now.
   async visible(target) {
     try {
-      const found = await this.evaluate(`(${LOCATE})(${JSON.stringify(target)})`);
+      const found = await this.evaluate(`(${LOCATE})(${JSON.stringify(target)}, true)`);
       return Boolean(found && !found.error);
     } catch {
       return false;
@@ -781,6 +820,34 @@ class Page {
   resize(width) {
     return this.send('Emulation.setDeviceMetricsOverride',
       { width, height: this.height, deviceScaleFactor: 1, mobile: false });
+  }
+
+  // reopen leaves the page as a browser that a person closed and opened again: an empty page, with
+  // no cookie that ends with the browser and no sessionStorage of origin. The other cookies,
+  // localStorage and the width stay. It keeps the tab, so guard and a screencast go on. Each
+  // page that it opens has ms to load. The browser clears the sessionStorage of an origin only
+  // from a document of it, and a page can write to it as it closes, so an empty document of
+  // origin clears it after that.
+  async reopen(ms) {
+    await this.goto('about:blank', ms);
+    const { cookies } = await this.browser.send('Storage.getCookies',
+      { browserContextId: this.browserContextId });
+    for (const { name, domain, path: at, partitionKey } of cookies.filter((one) => one.session)) {
+      await this.send('Network.deleteCookies', { name, domain, path: at, partitionKey });
+    }
+    // A service worker of the app would answer in place of paused.
+    await this.send('Network.enable');
+    await this.send('Network.setBypassServiceWorker', { bypass: true });
+    this.blank = true;
+    try {
+      await this.goto(`${this.origin}/`, ms);
+      await this.evaluate('sessionStorage.clear()', ms);
+      await this.goto('about:blank', ms);
+    } finally {
+      this.blank = false;
+      await this.send('Network.setBypassServiceWorker', { bypass: false });
+    }
+    await this.send('Page.resetNavigationHistory');
   }
 
   // status returns the HTTP status of the document that the page shows, or 0 when the browser

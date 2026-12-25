@@ -1,15 +1,18 @@
 // What the runner of lib/preflight-run.cjs stores while it replays the steps of a demo script
-// in a Page of lib/browser.cjs, as the verb film (verbs/film.cjs) asks. The window is
+// in a Page of lib/browser.cjs, as the verb film (verbs/film.cjs) asks. The window starts at
 // 1280 x FILM_HEIGHT px, and every file goes to the folder dir, which the verb made new.
 // - film: frames of the page as JPEG files f<N>.jpg, from the start of step 1. The sign-in
 //   runs before, so no frame has it. finish returns { kind, frames, starts, end }: the
 //   time of each frame, the start of each step and the end of the film, in ms from the start
-//   of step 1. The film ends HOLD_MS after its last frame, which the page has after the last
-//   action, so that its last result shows. Each click of the steps draws the cursor and a
-//   ring in highlight, as showMarks of lib/browser.cjs draws them. With pictures, it also
+//   of step 1. Each step ends HOLD_MS after its last action, so that its result shows. The
+//   film ends HOLD_MS after its last frame. Each click of the steps draws the cursor and a
+//   ring in highlight, as showMarks of lib/browser.cjs draws them. Before each click,
+//   scroll and open of a step but its first action, the film shows the page for BEFORE_MS more, so that
+//   it has what the action can hide, and before of finish has { step, action, at }, a time in
+//   that part of the film. With pictures, it also
 //   takes the PNG <name>-step-<N>.png of the page after each step, without the marks, and
 //   finish returns them as files.
-// - pictures: the PNG <name>-step-<N>.png of the page after each step.
+// - pictures: the PNG <name>-step-<N>.png of the page HOLD_MS after the last action of each step.
 // - pages: with widths, the PNG pages-<N>-<width>.png of the whole page after each step, from
 //   its top to its end, at each width, then at the width of the window again. Before each, the
 //   images of the page get up to imagesMs to load (showImages of lib/browser.cjs). A page whose
@@ -33,7 +36,12 @@ const PAGES_FILE = 'pages.json';
 const SCREENSHOT_MOST_FILES = 10;
 const MOST_PAGES = Math.floor(SCREENSHOT_MOST_FILES / PAGE_WIDTHS.length);
 const HOLD_MS = 1000;
+// Four frames of the film: at of before is the second, so a film that is a frame off still
+// shows the page there.
+const BEFORE_MS = 160;
 const REFUSED = 400;
+
+const sleep = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 const frameName = (number) => `f${String(number).padStart(6, '0')}.jpg`;
 
@@ -44,6 +52,7 @@ async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
   const frames = [];
   const files = [];
   const starts = [];
+  const before = [];
   let t0 = 0;
   let stop = null;
   const frame = (data) => {
@@ -53,6 +62,11 @@ async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
   };
   return {
     async begin(place) {
+      page.before = async (action) => {
+        frame(await page.screenshot('jpeg', { marks: true }));
+        before.push({ step: place + 1, action, at: frames[frames.length - 1].at + BEFORE_MS / 4 });
+        await sleep(BEFORE_MS);
+      };
       if (place > 0) {
         starts.push(Date.now() - t0);
         return;
@@ -66,6 +80,7 @@ async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
       stop = await page.screencast(frame);
     },
     async end(place) {
+      await sleep(HOLD_MS);
       if (!pictures) return;
       const file = `${scenario}-step-${place + 1}.png`;
       put(dir, file, await page.screenshot());
@@ -80,7 +95,7 @@ async function startFilm(page, dir, { name: scenario, pictures, highlight }) {
       await this.stop();
       frame(await page.screenshot('jpeg', { marks: true }));
       frames.sort((a, b) => a.at - b.at);
-      return { kind: 'film', frames, starts, end: frames[frames.length - 1].at + HOLD_MS,
+      return { kind: 'film', frames, starts, before, end: frames[frames.length - 1].at + HOLD_MS,
         ...(pictures ? { files } : {}) };
     },
   };
@@ -95,6 +110,7 @@ function startPictures(page, dir, { kind, name: scenario, widths, imagesMs }) {
     },
     async end(place) {
       if (kind !== 'pages') {
+        await sleep(HOLD_MS);
         const file = `${scenario}-step-${place + 1}.png`;
         put(dir, file, await page.screenshot());
         files.push(file);

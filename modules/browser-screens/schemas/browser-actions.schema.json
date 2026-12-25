@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Browser actions, version 1",
-  "description": "One action of a demo script on the surface browser-screens: open a page under the App address, click or type into a target, press a key, or wait for a text.",
+  "description": "A demo has only these actions, each with no other key, and opens only pages of the app. A picture shows only what the window shows: no title of the browser tab, no label for screen readers and no page source. No demo shows a state that no action in the app reaches, such as a choice made before the change.",
   "oneOf": [
     {
       "$ref": "#/$defs/open"
@@ -17,10 +17,20 @@
     },
     {
       "$ref": "#/$defs/wait"
+    },
+    {
+      "$ref": "#/$defs/resize"
+    },
+    {
+      "$ref": "#/$defs/reopen"
+    },
+    {
+      "$ref": "#/$defs/scroll"
     }
   ],
   "$defs": {
     "open": {
+      "description": "Open a page of the app: {\"do\": \"open\", \"url\": \"<path>\"}, a path with no scheme or host.",
       "required": [
         "do",
         "url"
@@ -45,6 +55,7 @@
       "additionalProperties": false
     },
     "click": {
+      "description": "Click an element: {\"do\": \"click\", \"target\": \"<target>\"}.",
       "required": [
         "do",
         "target"
@@ -61,6 +72,7 @@
       "additionalProperties": false
     },
     "type": {
+      "description": "Type into a field: {\"do\": \"type\", \"target\": \"<target>\", \"text\": \"<text>\"}, or for a password, key or token {\"do\": \"type\", \"target\": \"<target>\", \"variable\": \"<NAME>\"}. <NAME> has capitals, digits and _, with no prefix AGENT_.",
       "required": [
         "do",
         "target"
@@ -97,6 +109,7 @@
       "additionalProperties": false
     },
     "press": {
+      "description": "Press a key: {\"do\": \"press\", \"key\": \"<key>\"}.",
       "required": [
         "do",
         "key"
@@ -114,6 +127,7 @@
       "additionalProperties": false
     },
     "wait": {
+      "description": "Wait for a text: {\"do\": \"wait\", \"text\": \"<the words that show on the screen>\"}, with \"timeout_ms\" of at most 60000 when the page needs longer than 5 seconds.",
       "required": [
         "do",
         "text"
@@ -131,6 +145,55 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 60000
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "resize": {
+      "description": "Set the width of the window in px, from 320 to 1280: {\"do\": \"resize\", \"width\": 390}, such as 390 for a phone, 768 for a tablet and 1280 for a desktop. It stays until the next resize; a scenario starts at 1280.",
+      "required": [
+        "do",
+        "width"
+      ],
+      "properties": {
+        "do": {
+          "const": "resize"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 320,
+          "maximum": 1280
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "reopen": {
+      "description": "Close the browser and open it again, with an empty page: {\"do\": \"reopen\"}. The cookies that end with the browser and sessionStorage are gone; the other cookies, localStorage and the width stay. The next action is an open.",
+      "required": [
+        "do"
+      ],
+      "properties": {
+        "do": {
+          "const": "reopen"
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "scroll": {
+      "description": "Scroll until an element is in the middle of the window, also inside a dialog that scrolls: {\"do\": \"scroll\", \"target\": \"<target>\"}. Take an element at the part to show.",
+      "required": [
+        "do",
+        "target"
+      ],
+      "properties": {
+        "do": {
+          "const": "scroll"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
         }
       },
       "type": "object",

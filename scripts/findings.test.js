@@ -182,7 +182,7 @@ test('reviewing-changes repeats and closes earlier findings by id, and caps a re
   assert.ok(REVIEWING.includes(cap));
   // So do plan-reviewer and check-reviewer, whose step reports reviewing-drafts lists.
   const drafts = fs.readFileSync(path.join(SKILLS, 'reviewing-drafts', 'SKILL.md'), 'utf8');
-  assert.ok(drafts.split('\n## The report file\n')[1].replace(/\s+/g, ' ').includes(cap));
+  assert.ok(drafts.split('\n## The review file\n')[1].replace(/\s+/g, ' ').includes(cap));
   for (const agent of ['code', 'test', 'acceptance', 'security', 'data', 'failure', 'tamper',
     'verification']) {
     const text = fs.readFileSync(path.join(MODULES, 'software-factory', 'agents',
@@ -958,7 +958,7 @@ test('findings round: a missing or invalid report is one blocking finding', () =
   fs.writeFileSync(real, JSON.stringify({ reviewer: name, findings: [] }));
   fs.symlinkSync(real, path.join(dir, `${name}.json`));
   assert.equal(round(dir, suite, [name]).lines[0], 'Blocking finding of code-reviewer: ' +
-    'Reviewer code-reviewer wrote no valid report: the report file is a link.');
+    'Reviewer code-reviewer wrote no valid report: the review file is a link.');
 });
 
 test('findings round: a suite that failed or has no result is blocking', () => {

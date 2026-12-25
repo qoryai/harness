@@ -25,6 +25,7 @@ const path = require('node:path');
 
 const { NEW_WINDOW, OPEN_MS, findBrowser } = require('./browser.cjs');
 const { CALL_MS, IMAGES_MS, RUN_BUDGET_MS, START_MS, STOP_MS } = require('./budget.cjs');
+const { HOLD_MS } = require('./capture.cjs');
 const git = require('./git.cjs');
 const { ACTION_MS, SIGNED_IN_MS, signInSetups, variablesOf } = require('./replay.cjs');
 const { credentialNames } = require('./run-lists.cjs');
@@ -700,10 +701,10 @@ module.exports = (lib) => {
   }
 
   // scriptLimitMs returns the limit of the runner for the actions of a demo script: their
-  // time, the start of the app, MORE_MS and imagesMs, the time for the images of pictures of
-  // pages, at most options.maxMs, else MAX_MS.
-  function scriptLimitMs(options, actions, imagesMs = 0) {
-    return Math.min((options.startMs || START_MS) + MORE_MS + imagesMs + signInMs(actions,
+  // time, the start of the app, MORE_MS and captureMs, the time for the images of pictures of
+  // pages or for the holds of the steps, at most options.maxMs, else MAX_MS.
+  function scriptLimitMs(options, actions, captureMs = 0) {
+    return Math.min((options.startMs || START_MS) + MORE_MS + captureMs + signInMs(actions,
       options.actionMs || ACTION_MS, options.signedInMs || SIGNED_IN_MS),
     options.maxMs || MAX_MS);
   }
@@ -749,7 +750,8 @@ module.exports = (lib) => {
     const imagesMs = pages ? options.imagesMs || IMAGES_MS : 0;
     const shared = pages ? { ...capture,
       imagesMs: Math.floor(imagesMs / (steps.length * capture.widths.length)) } : capture;
-    const limitMs = scriptLimitMs(options, actions, imagesMs);
+    const holdsMs = capture && !pages ? steps.length * HOLD_MS : 0;
+    const limitMs = scriptLimitMs(options, actions, imagesMs + holdsMs);
     const result = waited(io, {
       serve: { command: serve.command, url: serve.url, cwd: serve.cwd, log },
       browsers: options.browsers, setups: [],

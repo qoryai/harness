@@ -164,7 +164,7 @@ function roundArgs(rest) {
   }
   if (!reports || reports.startsWith('--') || !got['--reviewers']) return ROUND_FIX;
   // A name may have the prefix of the runtime, as the Start: lines of panel show it; the
-  // round uses the name after the prefix, which also names the report file.
+  // round uses the name after the prefix, which also names the review file.
   const names = got['--reviewers'].split(',').map((name) => STARTED.exec(name)?.[1] ?? null);
   if (names.some((name) => name === null || name === SUITE) ||
     new Set(names).size !== names.length) {
@@ -271,22 +271,22 @@ function reviewerFindings(file, name, mine = []) {
     stat = fs.lstatSync(file);
   } catch (error) {
     if (error.code === 'ENOENT') return missing(`Reviewer ${name} wrote no report.`);
-    return missing(`Reviewer ${name} wrote no valid report: the report file cannot be read.`);
+    return missing(`Reviewer ${name} wrote no valid report: the review file cannot be read.`);
   }
   if (stat.isSymbolicLink()) {
-    return missing(`Reviewer ${name} wrote no valid report: the report file is a link.`);
+    return missing(`Reviewer ${name} wrote no valid report: the review file is a link.`);
   }
   if (!stat.isFile()) {
-    return missing(`Reviewer ${name} wrote no valid report: the report file is no regular file.`);
+    return missing(`Reviewer ${name} wrote no valid report: the review file is no regular file.`);
   }
   if (stat.size > REPORT_BYTES) {
-    return missing(`Reviewer ${name} wrote no valid report: the report file has more than 1 MiB.`);
+    return missing(`Reviewer ${name} wrote no valid report: the review file has more than 1 MiB.`);
   }
   let bytes;
   try {
     bytes = readLimited(file, name, stat.size, REPORT_BYTES, true);
   } catch {
-    return missing(`Reviewer ${name} wrote no valid report: the report file cannot be read.`);
+    return missing(`Reviewer ${name} wrote no valid report: the review file cannot be read.`);
   }
   let text;
   try {

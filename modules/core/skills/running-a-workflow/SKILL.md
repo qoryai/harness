@@ -134,7 +134,7 @@ words, such as "the check of the proposal before its review". The cause is one o
 To stop the run with a line: when `qory.outbox` of the input file is an absolute path, write
 the line to `<folder>/fault.json` as `{"reason": "<the line>", "module":
 "<qory.workflow.module of the input file>"}`, in place of any file there, and run `<skill
-folder>/checks.cjs end <folder> --inputs <input file>`. When the checks script cannot run,
+folder>/checks.cjs end <folder>/ --inputs <input file>`. When the checks script cannot run,
 write that JSON to `fault.json` in the folder `qory.outbox` of the input file instead, and
 run no `end`. Then, also when `end` is refused or fails, write no `points.json`, run no
 verdict command, and end the session with the line of the stop, also under a higher
@@ -288,7 +288,7 @@ allow rule matches these forms:
 <skill folder>/checks.cjs begin
 <skill folder>/checks.cjs fixes
 <skill folder>/checks.cjs keep-points <name> [--back]
-<skill folder>/checks.cjs end <folder> --inputs <input file>
+<skill folder>/checks.cjs end <folder>/ --inputs <input file>
 ```
 
 `<type>` is the files' type, or `points`, and `<file>` is as for `versions.cjs`. The script
@@ -317,7 +317,7 @@ sends; when the prompt gives an input file, run
 
 After a `check` with findings, or a push that exits with 4, start the writer of the
 files as "Check before each review" lists, at most twice per push. When a step needs the
-report file of its reviewer, review the file again after each such start. Push only when
+review file of its reviewer, review the draft again after each such start. Push only when
 `check` has no finding. Otherwise push nothing more, and end as "Failures" lists for a later
 step, or, before the push of `<output>`, with "The draft of the <output> still breaks its
 format rules, so the run pushed no <output>."

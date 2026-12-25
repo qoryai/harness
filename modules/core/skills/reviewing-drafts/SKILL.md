@@ -124,9 +124,9 @@ The last line is one word:
 
 Leave out "Unverified:" when it has no item.
 
-## The report file
+## The review file
 
-Only an agent whose file refers to this section writes this JSON report file, at the path
+Only an agent whose file refers to this section writes this JSON review file, at the path
 the run gives, as its last step before the text report, also with no finding, and not with
 `blocked`. Look for the file first. When the file exists, read it, then write it.
 
