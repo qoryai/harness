@@ -354,8 +354,9 @@ check again, or keep a check of a criterion that is already met, the run records
   kind `already_met`, so that the member reads each claim. The fact is the result of `run
   locked` on the start commit, not the words of a report: `step end checks done` writes
   each criterion whose locked checks passed there to its row of the build ledger, and the
-  end check stops a session whose questions lack the record. The record stays due in the
-  next round. A member who answers "It isn't met yet" writes what is missing;
+  end check stops a session, other than a review session, whose questions lack the record.
+  The record stays due in the next round. A member who answers "It isn't met yet" writes
+  what is missing;
   `analyze-feedback` sorts the answer as a fix, and until Build built it, the criterion is a
   cause of the run
   (`skills/workflow-write-acceptance-checks/SKILL.md`, "A locked check that does not fail").
