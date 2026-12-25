@@ -43,6 +43,8 @@ The columns are `Id`, `Change`, `Criteria`, `Files` and `Check`, at most 7 deliv
   file; for `Demo: <title>` criteria, the id of the scenario with that title in the newest
   `demo-scenarios`; else `n/a`. A `Person` criterion gets no check, so it joins a row of any
   check.
+- Plan each stand-in for another system that the Starting state of a scenario names, in the
+  row of that scenario or an earlier one.
 
 ## Other folders of the run
 

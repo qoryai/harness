@@ -375,7 +375,7 @@ the verb:
 check before they look for ffmpeg or a browser, so a key in a script stops them on every
 machine (`skills/running-a-software-workflow/verbs/film.cjs:740-741`, `:1211-1212`).
 `demo run` checks in `runScript`
-(`skills/running-a-software-workflow/verbs/demo.cjs:432-435`,
+(`skills/running-a-software-workflow/verbs/demo.cjs:445-448`,
 `skills/running-a-software-workflow/lib/preflight.cjs:736-738`).
 
 The credential list keeps its variables only from the environment of the serve command
@@ -420,7 +420,7 @@ folder, and copies the film, captions and frames of each scenario to
 demo-reviewer finds a step that a picture cannot show, `record-demos` pushes that film. It
 writes the status and output of each scenario to `.qory/film-steps.json`, the step's result
 file (`skills/running-a-software-workflow/verbs/film.cjs:1150-1191`). In `record-demos`,
-`film result <id>` prints that output and exits with that status (`:1196-1229`), and
+`film result <id>` prints that output and exits with that status (`:1200-1233`), and
 `film record` reads the frames from `first/film/output/<id>/` of `qory.step_results`.
 
 Each film shows a cursor, and at each click a ring that spreads and fades. The browser draws

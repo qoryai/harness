@@ -43,6 +43,15 @@ Evidence: pictures
 - **Evidence:** the last line, after a blank line: `Evidence: pictures` when each step
   shows a state that stays on the screen, or `Evidence: film` for a change over time.
 
+## What a demo can show
+
+When the run gives you the lines "What a demo can show:":
+
+- A step has only what these lines list, and its result has only what they say a picture
+  shows. Leave the rest of a criterion out: a test shows it.
+- Show a page of another system only as a stand-in inside the app. Name the stand-in in the
+  Starting state and in the result of the step.
+
 ## Ids and titles
 
 - An id is `scenario-` and a number, kept in every later version. A new scenario takes the

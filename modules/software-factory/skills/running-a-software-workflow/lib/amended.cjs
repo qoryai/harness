@@ -588,7 +588,7 @@ module.exports = (lib) => {
 
   // kept reports whether now keeps the item old: the same bytes, or, when mockup returns what
   // mockupScreens returns, the same but a stale Screen that it fixes, as
-  // writing-demo-scenarios (SKILL.md:98-99: "set that Screen to a screen id of the mockup")
+  // writing-demo-scenarios (SKILL.md:107-108: "set that Screen to a screen id of the mockup")
   // lists. Each line that differs is a table row that differs only in its last cell, the
   // Screen, which is no screen id of the mockup in old and one in now.
   function kept(old, now, mockupOf) {

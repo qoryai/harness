@@ -9,6 +9,14 @@ Give the line "Working folder: read" at each start of `questions-writer`,
 `questions-reviewer` and `reply-writer`, whatever its reason: the checkout is the target
 also of a run whose input file has no `target`.
 
+## What a demo can show
+
+Before the first start of the scenario writer or reviewer, the demo author or the
+verification reviewer, run `<skill folder>/checks.cjs demo surface` once. Give each of them
+the line "What a demo can show:" and the indented lines under it, unchanged, at each start,
+whatever its reason. When the call exits with 1, the harness has no such lines: give none,
+and go on.
+
 ## Further repositories
 
 Before the first agent starts, run:

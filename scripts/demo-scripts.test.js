@@ -837,12 +837,41 @@ test('a session on a test application writes one script per scenario, with made 
     ['No demo script to write: each scenario has one.']);
 });
 
+test('the agents that write or judge a demo get its lines, and no text lists the actions again', () => {
+  const read = (file) => fs.readFileSync(path.join(MODULES, file), 'utf8').replace(/\s+/g, ' ');
+  const software = (file) => read(`software-factory/${file}`);
+  assert.ok(software('skills/running-a-software-workflow/SKILL.md').includes('Before the first ' +
+    'start of the scenario writer or reviewer, the demo author or the verification reviewer, run ' +
+    '`<skill folder>/checks.cjs demo surface` once.'));
+  for (const file of ['agents/scenario-writer.md', 'agents/scenario-reviewer.md',
+    'agents/verification-reviewer.md', 'skills/writing-demo-scenarios/SKILL.md',
+    'skills/checking-demo-scenarios/SKILL.md', 'skills/judging-criteria/SKILL.md',
+    'skills/workflow-review-verification/SKILL.md']) {
+    assert.ok(software(file).includes('"What a demo can show:"'), file);
+    assert.doesNotMatch(software(file), /"do": "|browser/, file);
+  }
+  for (const file of ['agents/browser-demo-author.md', 'skills/scripting-demos/SKILL.md']) {
+    assert.ok(read(`browser-screens/${file}`).includes('"What a demo can show:"'), file);
+    assert.ok(!read(`browser-screens/${file}`).includes('"do": "'), file);
+  }
+});
+
 test('demo surface prints the demo surface, and exits 1 with the fix when there is none', () => {
   const got = call(artifacts(), ['demo', 'surface']);
   assert.equal(got.status, 0, got.out + got.err);
   assert.deepEqual(got.lines, ['Surface: browser-screens, from the module browser-screens.',
     'Address: url.', 'Actions: browser-screens/schemas/browser-actions.schema.json',
-    'Replay: software-factory/replay/browser.cjs', LOAD]);
+    'Replay: software-factory/replay/browser.cjs', 'What a demo can show:',
+    ...got.lines.slice(5, -1), LOAD]);
+  // The indented lines are the whole descriptions of the schema and of each action, whose form
+  // is in them, so no other text lists the actions.
+  const { description, oneOf, $defs } = JSON.parse(fs.readFileSync(path.join(MODULES,
+    'browser-screens/schemas/browser-actions.schema.json'), 'utf8'));
+  const names = oneOf.map((one) => one.$ref.split('/').pop());
+  assert.ok(got.lines.slice(5, -1).every((line) => /^ {2}\S/.test(line)), got.out);
+  assert.equal(got.lines.slice(5, -1).map((line) => line.trim()).join(' '),
+    [description, ...names.map((name) => `- ${$defs[name].description}`)].join(' '));
+  for (const name of names) assert.ok($defs[name].description.includes(`{"do": "${name}"`), name);
   const none = call(artifacts(), ['demo', 'surface'], withoutScreens());
   assert.equal(none.status, 1, none.out);
   assert.deepEqual(none.lines, [NO_MODULE, '  No module of the composed harness has ' +

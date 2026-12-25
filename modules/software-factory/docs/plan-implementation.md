@@ -8,17 +8,17 @@ Paths are relative to `modules/software-factory/`.
 ## The member's answer to the limit of 7
 
 The explanation of option 2 contains "the build report records your answer and its date"
-(`skills/running-a-software-workflow/SKILL.md:85`, `:148-149`). No code writes the
+(`skills/running-a-software-workflow/SKILL.md:93`, `:156-157`). No code writes the
 answer into the build report: `lib/report-build.cjs` and `verbs/report-build.cjs` of
 `skills/running-a-software-workflow/` read no such note.
 
 The answer still sets the limit for the next round: the session passes the notes to the
 planner (`skills/workflow-plan-implementation/SKILL.md:58-59`), and the planner and the
-check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:87-89`,
+check read the newest such answer as the limit (`skills/planning-builds/SKILL.md:89-91`,
 `skills/running-a-software-workflow/lib/member-allowance.cjs:1-3`).
 
 The session ends the ledger step `plan` as `failed`
-(`skills/running-a-software-workflow/SKILL.md:71`). The ledger schema has the escalation
+(`skills/running-a-software-workflow/SKILL.md:79`). The ledger schema has the escalation
 reason `plan-limit`, but no code writes it
 (`skills/running-a-software-workflow/schemas/build-ledger.schema.json:287`).
 

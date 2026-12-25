@@ -36,10 +36,11 @@ go on from step 5. When it starts with "Push the frozen script", copy the pushed
 1. Run `<skill folder>/checks.cjs step begin <step> implement-plan --inputs <inputs>
    <scenarios>` once per `<step>`. With "Replay", go to the next scenario.
 2. Run `<skill folder>/checks.cjs notes browser-demo-author`, with no `--files`.
-3. Start ${qory:agents/demo-author} with the input file's path, `<folder>`, the path of the
-   build plan that the run started with, the run's number, the notes, `<id>`, the path of
-   `<scenarios>`, and the path `<folder>/.demo/<id>.actions.json`, where it writes its
-   file. For a correction, add the path of the script that passed,
+3. Start ${qory:agents/demo-author} with the input file's path, `<folder>`, the path of
+   the build plan that the run started with, the run's number, the notes, `<id>`, the path
+   of `<scenarios>`, the path `<folder>/.demo/<id>.actions.json`, where it writes its
+   file, and the lines "What a demo can show:", as `running-a-software-workflow` lists.
+   For a correction, add the path of the script that passed,
    `<folder>/demo-script/<id>/v<N>/<id>.json` with the largest `<N>`, and each line of
    `demo check` or `demo run` that asked for it. A report with `blocked`, and a start that
    fails, end the step with `step end <step> failed`, then end the run as "Failures" of
